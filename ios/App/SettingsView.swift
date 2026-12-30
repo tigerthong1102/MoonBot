@@ -51,16 +51,12 @@ struct SettingsView: View {
                     Label("Messages", image: "MessagesCrest")
                 }
             }
-            if session.isMobileAccount {
-                Section {
-                    NavigationLink { ConnectedComputersView() } label: {
-                        Label("Computers", systemImage: "laptopcomputer")
+            Section {
+                if session.isMobileAccount {
+                    ComputerConnectionActions(identifier: "settings-computers") { title, icon, _ in
+                        Label { title } icon: { Image(systemName: icon) }
                     }
-                    .accessibilityIdentifier("settings-computers")
-                }
-            } else {
-            Section("Computer") {
-                if let connection = session.connection {
+                } else if let connection = session.connection {
                     NavigationLink {
                         ConnectedComputersView()
                     } label: {
@@ -80,9 +76,9 @@ struct SettingsView: View {
                             connected: false
                         )
                     }
+                    .accessibilityIdentifier("settings-computers")
                     .disabled(onConnect == nil)
                 }
-            }
             }
 
             MobileChatButton(title: session.isMobileAccount ? "Sign in to another account" : "Sign up or sign in")
@@ -381,6 +377,36 @@ private struct SettingsIcon: View {
     }
 }
 
+struct ComputerConnectionActions<Row: View>: View {
+    @EnvironmentObject private var session: Session
+    let identifier: String
+    @ViewBuilder let row: (Text, String, Bool) -> Row
+
+    var body: some View {
+        if session.isMobileAccount && !session.hasSavedComputer {
+            let hasOtherAccounts = session.connections.contains { $0.id != session.connection?.id }
+            ProviderPairingButton {
+                Haptics.selection()
+                session.beginPairing()
+            } label: {
+                row(Text("Connect a computer"), "laptopcomputer", !hasOtherAccounts)
+            }
+            .accessibilityIdentifier(identifier)
+            if hasOtherAccounts {
+                NavigationLink { ConnectedComputersView() } label: {
+                    row(Text("Other accounts", tableName: "StartupBotMobile"), "person.2", true)
+                }
+                .accessibilityIdentifier(identifier + "-accounts")
+            }
+        } else {
+            NavigationLink { ConnectedComputersView() } label: {
+                row(Text("Computers"), "laptopcomputer", true)
+            }
+            .accessibilityIdentifier(identifier)
+        }
+    }
+}
+
 struct ConnectedComputersView: View {
     @EnvironmentObject private var session: Session
     @State private var pendingRemoval: Connection?
@@ -468,11 +494,16 @@ struct ConnectedComputersView: View {
                     Haptics.selection()
                     session.beginPairing()
                 } label: {
-                    Label("Connect another computer", systemImage: "plus.circle.fill")
+                    if session.hasSavedComputer {
+                        Label("Connect another computer", systemImage: "plus.circle.fill")
+                    } else {
+                        Label("Connect a computer", systemImage: "laptopcomputer")
+                    }
                 }
             }
         }
-        .navigationTitle("Computers")
+        .navigationTitle(session.isMobileAccount && !session.hasSavedComputer
+                         ? Text("Other accounts", tableName: "StartupBotMobile") : Text("Computers"))
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog(
             removalTitle,

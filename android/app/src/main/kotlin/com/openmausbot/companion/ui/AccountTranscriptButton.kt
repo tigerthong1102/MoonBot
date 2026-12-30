@@ -40,6 +40,7 @@ internal fun AccountTranscriptButton(session: Session, connectionId: String) {
         onDispose { lifecycle.removeObserver(observer) }
     }
     var thread by remember { mutableStateOf<String?>(null) }
+    var threadTitle by remember { mutableStateOf("") }
     var before by remember(thread) { mutableStateOf<String?>(null) }
     var retry by remember { mutableIntStateOf(0) }
     var page by remember(thread, before) { mutableStateOf<AccountTranscript?>(null) }
@@ -65,6 +66,11 @@ internal fun AccountTranscriptButton(session: Session, connectionId: String) {
                     }) { Text(stringResource(R.string.ui_continue) + " ↗") }
                 }
             }
+            val currentTitle = page?.title ?: threadTitle
+            if (page?.messages != null && currentTitle.isNotBlank()) {
+                Text(currentTitle, Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
         } else {
             DismissibleSheetTitle(stringResource(R.string.ui_messages), { open = false }, modifier = Modifier.padding(horizontal = 20.dp))
         }
@@ -79,7 +85,10 @@ internal fun AccountTranscriptButton(session: Session, connectionId: String) {
                     items(data.threads.orEmpty(), key = { it.id }) { row ->
                         SettingsButton(row.title, trailing = {
                             if (row.updated > 0L) Text(deviceClock(row.updated), color = secondaryTint)
-                        }) { thread = row.id }
+                        }) {
+                            threadTitle = row.title
+                            thread = row.id
+                        }
                     }
                     if (data.before != null) item {
                         TextButton(onClick = { before = data.before }) { Text(stringResource(R.string.ui_load_earlier_messages)) }
@@ -87,7 +96,8 @@ internal fun AccountTranscriptButton(session: Session, connectionId: String) {
                     items(data.messages.orEmpty(), key = { it.id }) { line ->
                         Column(Modifier.fillMaxWidth(), horizontalAlignment = if (line.role == "user")
                             androidx.compose.ui.Alignment.End else androidx.compose.ui.Alignment.Start) {
-                            Text(listOfNotNull(line.name, java.text.DateFormat.getDateTimeInstance().format(java.util.Date(line.at))).joinToString(" · "),
+                            val sender = line.name ?: if (line.role == "user") stringResource(R.string.account_group_you) else null
+                            Text(listOfNotNull(sender, java.text.DateFormat.getDateTimeInstance().format(java.util.Date(line.at))).joinToString(" · "),
                                 style = MaterialTheme.typography.labelSmall)
                             Text(line.text)
                             for (photo in line.photos) key(photo) {

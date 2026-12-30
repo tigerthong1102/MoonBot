@@ -10,6 +10,7 @@ import { CheckWorkSetting } from "./CheckWorkSetting";
 import { ThreadModelsLine } from "../ThreadModelsLine";
 import { modelName } from "@/lib/simple-model-menu";
 import { t } from "@/lib/i18n";
+import { engineDisplayName } from "@/lib/engine-name";
 import { Select } from "../Select";
 import { BackupReasoning } from "../BackupReasoning";
 import { backupNote } from "@/lib/engine-rail";
@@ -99,7 +100,7 @@ export function ImageModelRow({ bot }: { bot: Bot }) {
           </option>
         )}
         {usable.map((instance) => (
-          <optgroup key={instance.instanceId} label={instance.displayName || instance.driverKind}>
+          <optgroup key={instance.instanceId} label={engineDisplayName(instance) || instance.driverKind}>
             {instance.models.options.map((option) => (
               <option key={option.id} value={`${instance.instanceId}\u0000${option.id}`}>{option.label || option.id}</option>
             ))}
@@ -145,11 +146,15 @@ export function FallbackChain({ bot, onChange }: { bot: Bot; onChange: (fallback
     .find((model) => model.trim() && !taken(instance.instanceId, model));
   const available = state.instances.filter((instance) =>
     instance.snapshot.state === "available" && Boolean(instance.models.default.trim()) && freeModel(instance) !== undefined);
-  const nameOf = (instanceId: string) => state.instances.find((instance) => instance.instanceId === instanceId)?.displayName ?? instanceId;
+  const nameOf = (instanceId: string) => {
+    const instance = state.instances.find((item) => item.instanceId === instanceId);
+    return instance ? engineDisplayName(instance) : instanceId;
+  };
   const main = state.instances.find((instance) => instance.instanceId === bot.modelSelection.instanceId);
   const backupLabel = (instance: InstanceInfo) => {
     const note = backupNote(main, instance);
-    return note ? `${instance.displayName} · ${note}` : instance.displayName;
+    const name = engineDisplayName(instance);
+    return note ? `${name} · ${note}` : name;
   };
   const modelsOf = (entry: NonNullable<Bot["fallback"]>[number], index: number) => {
     const offered = offeredBy(state.instances.find((candidate) => candidate.instanceId === entry.instanceId))

@@ -1,7 +1,6 @@
 // Modified for StartupBot.
 // @vitest-environment happy-dom
-import { createElement } from "react";
-import { flushSync } from "react-dom";
+import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -9,9 +8,9 @@ import { setLocale } from "@/lib/i18n";
 import type { Message } from "@/state/store";
 import type { CompanionState } from "./PhoneSetupFlow";
 
-const f = vi.hoisted(() => ({ here: true, state: null as object | null, act: null as unknown }));
+const f = vi.hoisted(() => ({ here: true, state: null as object | null, act: null as unknown, messages: [] as Message[], forkPanel: undefined as object | undefined }));
 vi.mock("@/lib/companion-bridge", () => ({ pageIsThisComputer: () => f.here }));
-vi.mock("@/state/store", () => ({ useStore: () => ({ state: { config: {} }, dispatch: () => {} }), api: async () => ({}) }));
+vi.mock("@/state/store", () => ({ useStore: () => ({ state: { config: {}, forkPanel: f.forkPanel, bots: [{ id: "kiwi", threadId: "t-kiwi", messages: f.messages }] }, dispatch: () => {} }), api: async () => ({}) }));
 vi.mock("./ServerPairingCard", async () => {
   const { createElement: h } = await import("react");
   return { ServerPairingCard: (props: { forComputer?: boolean }) => h("div", { "data-pairing-card": props.forComputer ? "computer" : "phone" }) };
@@ -36,27 +35,93 @@ const state = (tailscale: object = off, extra: Partial<CompanionState> = {}) => 
 let host: HTMLDivElement;
 let root: Root;
 beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   setLocale("en");
   f.here = true;
+  f.messages = [];
+  f.forkPanel = undefined;
   f.state = state();
   f.act = vi.fn(async () => null);
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
 });
-afterEach(() => {
-  flushSync(() => root.unmount());
+afterEach(async () => {
+  await act(async () => root.unmount());
   host.remove();
+  vi.unstubAllGlobals();
 });
 
-async function show(row: Message = message) {
-  flushSync(() => root.render(createElement(RichMessageRow, { botId: "kiwi", botName: "Kiwi", threadId: "t-kiwi", message: row })));
-  await vi.waitFor(() => expect(host.querySelector("[data-settings-card] [data-route-row], [data-settings-card-elsewhere], p")).not.toBeNull());
+async function show(row: Message = message, history: Message[] = [row]) {
+  f.messages = history;
+  await act(async () => {
+    root.render(createElement(RichMessageRow, { botId: "kiwi", botName: "Kiwi", threadId: "t-kiwi", message: row }));
+  });
+  if (row.settingsCard?.id === "other-computers" && f.here) {
+    await act(async () => { await vi.dynamicImportSettled(); });
+    expect(host.querySelector('[data-route-row="tailscale-computers"] [role="switch"]')).not.toBeNull();
+  }
   return host;
 }
 const rowOf = (within: ParentNode) => within.querySelector('[data-settings-block="computers"]');
 
 describe("a settings card in chat", () => {
+  it("puts cancel first and keeps both clear-message choices at the same minimum height", async () => {
+    const chat = await show({ ...message, settingsCard: { id: "clear-messages", threadId: "t-kiwi" } });
+    const buttons = Array.from(chat.querySelectorAll('[data-settings-card="clear-messages"] button'));
+    expect(document.activeElement).toBe(buttons[0]);
+    expect(buttons.map(b => b.textContent)).toEqual(["Cancel", "Delete messages"]);
+    for (const b of buttons) expect(b.classList.contains("min-h-9")).toBe(true);
+    expect(buttons[1].classList.contains("bg-danger")).toBe(true);
+    expect(buttons[1].classList.contains("text-danger-ink")).toBe(true);
+    expect(buttons[1].className).not.toContain("brightness-110");
+  });
+
+  it.each([
+    ["kiwi", "side", false, true], ["mango", "side", false, false], ["kiwi", "other", false, false], ["kiwi", "side", true, false],
+  ] as const)("focuses Cancel only for the live fork (%s, %s, superseded=%s)", async (ownerId, threadId, superseded, expected) => {
+    const row: Message = { ...message, settingsCard: { id: "clear-messages", threadId: "side" } };
+    f.forkPanel = { kind: "bot", ownerId, threadId, messages: superseded ? [row, { id: "new", role: "user" }] : [row] };
+    await act(async () => root.render(createElement(RichMessageRow, { botId: "kiwi", botName: "Kiwi", threadId: "side", message: row })));
+    const cancel = host.querySelector('[data-settings-card="clear-messages"] button');
+    expect(cancel?.textContent).toBe("Cancel");
+    expect(document.activeElement === cancel).toBe(expected);
+  });
+
+  it.each(["", "unfinished message"])("protects a pending draft when a clear-messages confirmation arrives (%s)", async draft => {
+    const chat = document.createElement("main");
+    chat.dataset.look = "chat";
+    document.body.append(chat);
+    const row = document.createElement("div");
+    row.dataset.composerRow = "";
+    const composer = document.createElement("textarea");
+    composer.value = draft;
+    row.append(composer);
+    chat.append(host, row);
+    try {
+      composer.focus();
+      await show({ ...message, settingsCard: { id: "clear-messages", threadId: "t-kiwi" } });
+      expect(document.activeElement).toBe(draft ? composer : host.querySelector('[data-settings-card="clear-messages"] button'));
+      expect(composer.value).toBe(draft);
+    } finally {
+      document.body.append(host);
+      chat.remove();
+    }
+  });
+
+  it.each(["reply", "confirmation"])("does not focus an older card superseded by a %s", async newer => {
+    const old: Message = { ...message, settingsCard: { id: "clear-messages", threadId: "t-kiwi" } };
+    const latest: Message = newer === "reply"
+      ? { id: "user-2", at: 2, role: "user", kind: "text", text: "Keep this" }
+      : { ...old, id: "clear-2" };
+    await show(old, [old, latest]);
+    expect(document.activeElement).toBe(document.body);
+    if (newer === "confirmation") {
+      await show(latest, [old, latest]);
+      expect(document.activeElement).toBe(host.querySelector('[data-settings-card="clear-messages"] button'));
+    }
+  });
+
   it("is drawn as a card row, not as the bot's text", () => {
     expect(richRowKind(message)).toBe("widget");
   });
@@ -71,7 +136,7 @@ describe("a settings card in chat", () => {
     expect(inChat.textContent).toContain("Needs Tailscale on both.");
     const toggle = inChat.querySelector<HTMLButtonElement>('[data-route-row="tailscale-computers"] [role="switch"]')!;
     expect(toggle.getAttribute("aria-checked")).toBe("false");
-    toggle.click();
+    await act(async () => toggle.click());
     expect(f.act).toHaveBeenCalledTimes(1);
   });
 

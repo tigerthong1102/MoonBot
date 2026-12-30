@@ -39,6 +39,11 @@ struct TaskManagerView: View {
         }
     }
 
+    private func threadLabel(_ task: BotTask) -> String {
+        guard case let .bot(bot) = current else { return task.localizedDisplayTitle }
+        return bot.threadLabel(task, mobile: session.isMobileAccount)
+    }
+
     private var matchingRoomTasks: [BotTask] {
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
         return tasks.filter { query.isEmpty || $0.localizedDisplayTitle.localizedCaseInsensitiveContains(query) }
@@ -138,7 +143,7 @@ struct TaskManagerView: View {
             Button("Cancel", role: .cancel) { taskToDelete = nil }
         } message: {
             if let task = taskToDelete {
-                Text("Delete “\(task.localizedDisplayTitle)” and its conversation? This cannot be undone.")
+                Text("Delete “\(threadLabel(task))” and its conversation? This cannot be undone.")
             }
         }
     }
@@ -146,7 +151,7 @@ struct TaskManagerView: View {
     @ViewBuilder private var threadSections: some View {
         switch current {
         case let .bot(bot):
-            let groups = bot.localizedThreadGroups(matching: search)
+            let groups = bot.localizedThreadGroups(matching: search, mobile: session.isMobileAccount)
             if groups.isEmpty {
                 emptySearch
             } else {
@@ -210,7 +215,7 @@ struct TaskManagerView: View {
         Button {
             perform { await switchTo(task) }
         } label: {
-            BotThreadRow(task: task, selected: task.threadId == current.threadId)
+            BotThreadRow(task: task, title: threadLabel(task), selected: task.threadId == current.threadId)
         }
         .disabled(isMutating || (!current.isBot && current.busy && task.threadId != current.threadId))
         .accessibilityIdentifier("thread-\(task.threadId)")

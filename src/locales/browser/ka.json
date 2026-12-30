@@ -15,6 +15,7 @@
   "model.guide.economy": "ტექსტის იაფი დამუშავება",
   "brand.slogan": "შექმენით თქვენი AI გუნდი",
   "native.accountChat.deviceLogin": "რეგისტრაცია ან შესვლა",
+  "browser.preparationFailed": "შენახული შესვლის მონაცემების გამოყენება ვერ მოხერხდა. დახურეთ ეს ბრაუზერი და სცადეთ ხელახლა.",
   "native.accountChat.browserOpen": "ბრაუზერში გახსნა",
   "native.accountChat.deviceMatch": "შეიყვანეთ ეს კოდი ბრაუზერში, შემდეგ კი აქ დაბრუნდით ანგარიშში შესასვლელად.",
   "native.accountChat.deviceExpired": "მოწყობილობის ეს კოდი აღარ მოქმედებს. თავიდან დაიწყეთ ანგარიშში შესვლა.",

@@ -5,6 +5,7 @@ import { api } from "@/state/store";
 import { formatResetDuration, nextPlanTickDelay } from "@/lib/plan-reset-duration";
 import { intlLocale, t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
+import { CHATGPT_PLAN_NAME } from "@/lib/engine-name";
 import { Card, SIMPLE_CARD, SettingsEmptyRow, SettingsGroup, SettingsLook, SettingsRows } from "./SettingsPrimitives";
 import { UsageSummaryCard } from "./CloudUsageMeter";
 import { formatPlanSpend, type PlanSpend } from "@/lib/plan-spend";
@@ -92,7 +93,7 @@ function windowLabel(label: string): string {
 
 function providerLabel(provider: Pick<PlanProvider, "name">): string {
   const normalized = provider.name.trim().toLowerCase();
-  if (normalized === "chatgpt plan") return t("planUsage.provider.chatgptPlan");
+  if (normalized === "chatgpt plan") return CHATGPT_PLAN_NAME;
   if (normalized === "claude (api key)") return t("planUsage.provider.claudeApiKey");
   return provider.name;
 }

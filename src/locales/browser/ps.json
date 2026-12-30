@@ -15,6 +15,7 @@
   "model.guide.economy": "په لږ لګښت د متن پروسس",
   "brand.slogan": "د مصنوعي ځیرکتیا خپله ډله جوړه کړئ",
   "native.accountChat.deviceLogin": "کارن حساب جوړ کړئ یا ننوځئ",
+  "browser.preparationFailed": "د ننوتلو خوندي شوي معلومات ونه کارول شول. دا براوزر وتړئ او بیا هڅه وکړئ.",
   "native.accountChat.browserOpen": "په براوزر کې یې پرانیزئ",
   "native.accountChat.deviceMatch": "دا کوډ په خپل براوزر کې ولیکئ، بیا د ننوتلو لپاره بېرته دلته راشئ.",
   "native.accountChat.deviceExpired": "د وسیلې دا کوډ نور د اعتبار وړ نه دی. د ننوتلو بهیر بیا پیل کړئ.",

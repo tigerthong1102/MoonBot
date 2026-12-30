@@ -200,10 +200,11 @@ it("uses only account history and rejects unconfirmed, stale and concurrent send
   const operation = app.run("send", message(view));
   expect(await app.run("send", message(view))).toEqual({ error: "busy" });
   expect(await operation).toEqual({ ok: true });
-  expect((await app.run("read", { threadId: view.id })).messages.map((m) => m.text)).toEqual([
-    "A synthetic test",
-    "Xin chào",
-  ]);
+  const current = await app.run("read", { threadId: view.id });
+  expect(current.messages.map(m => m.text)).toEqual(["A synthetic test", "Xin chào"]);
+  expect(current.messages[0].name).toBeUndefined();
+  expect(current.messages[1].name).toBe("Ken");
+  expect(current.threads.find(row => row.id === current.id)).toMatchObject({botName:"Ken",chief:true});
   expect(f.generations).toHaveLength(1);
 });
 

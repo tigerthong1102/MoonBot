@@ -15,6 +15,7 @@
   "model.guide.economy": "Ugodna obdelava besedila",
   "brand.slogan": "Sestavite svojo ekipo agentov umetne inteligence",
   "native.accountChat.deviceLogin": "Registracija ali prijava",
+  "browser.preparationFailed": "Shranjenih podatkov za prijavo ni bilo mogoče uporabiti. Zaprite ta brskalnik in poskusite znova.",
   "native.accountChat.browserOpen": "Odpri v brskalniku",
   "native.accountChat.deviceMatch": "V brskalnik vnesite to kodo, nato pa se vrnite sem in se prijavite.",
   "native.accountChat.deviceExpired": "Ta koda naprave ni več veljavna. Znova začnite postopek prijave.",

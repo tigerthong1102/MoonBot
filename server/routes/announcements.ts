@@ -1,3 +1,4 @@
+import { welcomeForPage } from "../announcements/ken-welcome.ts";
 import { announcementStore } from "../announcements/feed.ts";
 import { promptsFlagStore } from "../announcements/prompts.ts";
 import { releaseNotesStore } from "../announcements/release-notes.ts";
@@ -13,9 +14,10 @@ export const ANNOUNCEMENTS_PATH = "/api/announcements";
  * page decides for itself which card, if any, it shows. `prompts` says which upgrade prompts this server lets its pages show
  * (announcements/prompts.ts; its copy is the one file this ask waits a moment for when it is past its hour). Asking refreshes this server's copies when they are an hour old;
  * it never fails for want of the network. */
-export const announcementRoutes: RouteHandler = async ({ res, path, method, json }) => {
+export const announcementRoutes: RouteHandler = async ({ res, path, url, method, json }) => {
   if (path !== ANNOUNCEMENTS_PATH) return PASS;
   if (method !== "GET") return json(res, 405, { error: "Use GET." });
+  if (url?.searchParams.get("kenWelcome") === "1") return json(res, 200, await welcomeForPage());
   const store = announcementStore();
   const notes = releaseNotesStore();
   // The thread-rows flag rides on the same ask (besides its own hourly one); never with OMB_THREAD_ROWS=off, which it

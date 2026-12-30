@@ -131,6 +131,7 @@ import com.openmausbot.companion.core.chat
 import com.openmausbot.companion.core.target
 import com.openmausbot.companion.core.transcriptRows
 import com.openmausbot.companion.core.unreadElsewhere
+import com.openmausbot.companion.storage.hasLegacyChiefTitle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.drop
@@ -1359,7 +1360,7 @@ private fun ChatHeader(
                     Modifier
                 },
             )
-            NamePill(chat = chat, onOpen = if (chat.supportsTasks) onOpenThreads else onOpenProfile)
+            NamePill(chat, mobile = !desktopControls, onOpen = if (chat.supportsTasks) onOpenThreads else onOpenProfile)
         }
     }
 }
@@ -1389,8 +1390,15 @@ private fun BackPill(unreadElsewhere: Int?, onBack: () -> Unit) {
     }
 }
 
+internal fun Chat.namePillSubtitle(title: String, mobile: Boolean): String {
+    if (!mobile || this !is Chat.BotChat || bot.chiefOfStaff != true || id != threadId) return title
+    val task = bot.tasks?.firstOrNull { it.threadId == threadId } ?: return title
+    if (task.titleMode == "manual") return title
+    return if (title == name || bot.hasLegacyChiefTitle(task)) "" else title
+}
+
 @Composable
-private fun NamePill(chat: Chat, onOpen: () -> Unit) {
+private fun NamePill(chat: Chat, mobile: Boolean, onOpen: () -> Unit) {
     val hasThreads = chat.supportsTasks
     Row(
         modifier = Modifier
@@ -1418,11 +1426,8 @@ private fun NamePill(chat: Chat, onOpen: () -> Unit) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
         )
-        val subtitle = if (hasThreads) chat.localizedThreadTitle() else chat.subtitle
-        val legacyChief = (chat as? Chat.BotChat)?.bot?.let {
-            it.chiefOfStaff == true && it.id == it.threadId && it.name == "Ken" && it.title == "CEO"
-        } == true && LocalCompanion.current.session.connection.collectAsState().value?.isMobileAccount == true
-        if (subtitle.isNotEmpty() && !(legacyChief && subtitle == "StartupBot")) {
+        val subtitle = chat.namePillSubtitle(if (hasThreads) chat.localizedThreadTitle() else chat.subtitle, mobile)
+        if (subtitle.isNotEmpty()) {
             Text(
                 text = subtitle,
                 fontSize = CompanionType.detail,

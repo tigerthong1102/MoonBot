@@ -1,0 +1,554 @@
+{
+  "en": [
+    "Password",
+    "Email address",
+    "Send code",
+    "Sign in",
+    "Check your details and try again.",
+    "Code expired. Request a new one."
+  ],
+  "de": [
+    "Passwort",
+    "E-Mail-Adresse",
+    "Code senden",
+    "Anmelden",
+    "Überprüfen Sie Ihre Angaben und versuchen Sie es erneut.",
+    "Der Code ist abgelaufen. Fordern Sie einen neuen an."
+  ],
+  "es": [
+    "Contraseña",
+    "Dirección de correo electrónico",
+    "Enviar código",
+    "Iniciar sesión",
+    "Comprueba tus datos y vuelve a intentarlo.",
+    "El código ha caducado. Solicita uno nuevo."
+  ],
+  "fr": [
+    "Mot de passe",
+    "Adresse e-mail",
+    "Envoyer le code",
+    "Se connecter",
+    "Vérifiez vos informations et réessayez.",
+    "Le code a expiré. Demandez-en un nouveau."
+  ],
+  "hi": [
+    "पासवर्ड",
+    "ईमेल पता",
+    "कोड भेजें",
+    "साइन इन करें",
+    "अपनी जानकारी जाँचें और फिर से प्रयास करें।",
+    "कोड की समय सीमा समाप्त हो गई है। नया कोड मँगाएँ।"
+  ],
+  "ja": [
+    "パスワード",
+    "メールアドレス",
+    "コードを送信",
+    "ログイン",
+    "入力内容を確認して、もう一度お試しください。",
+    "コードの有効期限が切れました。新しいコードをリクエストしてください。"
+  ],
+  "pt-br": [
+    "Senha",
+    "Endereço de e-mail",
+    "Enviar código",
+    "Entrar",
+    "Confira seus dados e tente novamente.",
+    "O código expirou. Solicite um novo."
+  ],
+  "zh": [
+    "密码",
+    "邮箱地址",
+    "发送验证码",
+    "登录",
+    "请检查输入的信息，然后重试。",
+    "验证码已过期，请重新获取。"
+  ],
+  "zh-tw": [
+    "密碼",
+    "電子郵件地址",
+    "傳送驗證碼",
+    "登入",
+    "請確認輸入的資料後再試一次。",
+    "驗證碼已過期，請重新索取。"
+  ],
+  "uk": [
+    "Пароль",
+    "Адреса електронної пошти",
+    "Надіслати код",
+    "Увійти",
+    "Перевірте введені дані й спробуйте ще раз.",
+    "Термін дії коду минув. Запросіть новий код."
+  ],
+  "vi": [
+    "Mật khẩu",
+    "Địa chỉ email",
+    "Gửi mã",
+    "Đăng nhập",
+    "Vui lòng kiểm tra thông tin và thử lại.",
+    "Mã đã hết hạn. Hãy yêu cầu mã mới."
+  ],
+  "tr": [
+    "Şifre",
+    "E-posta adresi",
+    "Kod gönder",
+    "Giriş yap",
+    "Bilgilerinizi kontrol edip tekrar deneyin.",
+    "Kodun süresi doldu. Yeni bir kod isteyin."
+  ],
+  "pl": [
+    "Hasło",
+    "Adres e-mail",
+    "Wyślij kod",
+    "Zaloguj się",
+    "Sprawdź wprowadzone dane i spróbuj ponownie.",
+    "Kod wygasł. Poproś o nowy."
+  ],
+  "ru": [
+    "Пароль",
+    "Адрес электронной почты",
+    "Отправить код",
+    "Войти",
+    "Проверьте введённые данные и повторите попытку.",
+    "Срок действия кода истёк. Запросите новый код."
+  ],
+  "it": [
+    "Password",
+    "Indirizzo email",
+    "Invia codice",
+    "Accedi",
+    "Controlla i dati inseriti e riprova.",
+    "Il codice è scaduto. Richiedine uno nuovo."
+  ],
+  "ko": [
+    "비밀번호",
+    "이메일 주소",
+    "인증 코드 보내기",
+    "로그인",
+    "입력한 정보를 확인하고 다시 시도하세요.",
+    "인증 코드가 만료되었습니다. 새 코드를 요청하세요."
+  ],
+  "id": [
+    "Kata sandi",
+    "Alamat email",
+    "Kirim kode",
+    "Masuk",
+    "Periksa data yang Anda masukkan dan coba lagi.",
+    "Kode sudah kedaluwarsa. Minta kode baru."
+  ],
+  "th": [
+    "รหัสผ่าน",
+    "ที่อยู่อีเมล",
+    "ส่งรหัส",
+    "เข้าสู่ระบบ",
+    "ตรวจสอบข้อมูลของคุณแล้วลองอีกครั้ง",
+    "รหัสหมดอายุแล้ว โปรดขอรหัสใหม่"
+  ],
+  "fa": [
+    "گذرواژه",
+    "نشانی ایمیل",
+    "ارسال کد",
+    "ورود",
+    "اطلاعات واردشده را بررسی کنید و دوباره تلاش کنید.",
+    "کد منقضی شده است. کد جدیدی درخواست کنید."
+  ],
+  "ar": [
+    "كلمة المرور",
+    "عنوان البريد الإلكتروني",
+    "إرسال الرمز",
+    "تسجيل الدخول",
+    "تحقّق من بياناتك وحاول مرة أخرى.",
+    "انتهت صلاحية الرمز. اطلب رمزًا جديدًا."
+  ],
+  "ms": [
+    "Kata laluan",
+    "Alamat e-mel",
+    "Hantar kod",
+    "Log masuk",
+    "Semak maklumat anda dan cuba lagi.",
+    "Kod telah luput. Minta kod baharu."
+  ],
+  "fil": [
+    "Password",
+    "Email address",
+    "Ipadala ang code",
+    "Mag-sign in",
+    "Suriin ang impormasyong inilagay mo at subukang muli.",
+    "Nag-expire na ang code. Humiling ng bagong code."
+  ],
+  "bn": [
+    "পাসওয়ার্ড",
+    "ইমেল ঠিকানা",
+    "কোড পাঠান",
+    "সাইন ইন করুন",
+    "আপনার দেওয়া তথ্য পরীক্ষা করে আবার চেষ্টা করুন।",
+    "কোডের মেয়াদ শেষ হয়েছে। নতুন কোডের জন্য অনুরোধ করুন।"
+  ],
+  "ur": [
+    "پاس ورڈ",
+    "ای میل کا پتہ",
+    "کوڈ بھیجیں",
+    "سائن ان کریں",
+    "اپنی معلومات چیک کریں اور دوبارہ کوشش کریں۔",
+    "کوڈ کی میعاد ختم ہو گئی ہے۔ نیا کوڈ منگوائیں۔"
+  ],
+  "nl": [
+    "Wachtwoord",
+    "E-mailadres",
+    "Code verzenden",
+    "Inloggen",
+    "Controleer je gegevens en probeer het opnieuw.",
+    "De code is verlopen. Vraag een nieuwe code aan."
+  ],
+  "he": [
+    "סיסמה",
+    "כתובת דוא״ל",
+    "שליחת קוד",
+    "כניסה",
+    "יש לבדוק את הפרטים שהוזנו ולנסות שוב.",
+    "תוקף הקוד פג. יש לבקש קוד חדש."
+  ],
+  "ro": [
+    "Parolă",
+    "Adresă de e-mail",
+    "Trimite codul",
+    "Conectează-te",
+    "Verifică datele introduse și încearcă din nou.",
+    "Codul a expirat. Solicită unul nou."
+  ],
+  "cs": [
+    "Heslo",
+    "E-mailová adresa",
+    "Odeslat kód",
+    "Přihlásit se",
+    "Zkontrolujte zadané údaje a zkuste to znovu.",
+    "Platnost kódu vypršela. Vyžádejte si nový."
+  ],
+  "sv": [
+    "Lösenord",
+    "E-postadress",
+    "Skicka kod",
+    "Logga in",
+    "Kontrollera dina uppgifter och försök igen.",
+    "Koden har gått ut. Begär en ny."
+  ],
+  "km": [
+    "ពាក្យសម្ងាត់",
+    "អាសយដ្ឋានអ៊ីមែល",
+    "ផ្ញើលេខកូដ",
+    "ចូលគណនី",
+    "សូមពិនិត្យព័ត៌មានរបស់អ្នក រួចព្យាយាមម្ដងទៀត។",
+    "លេខកូដបានផុតកំណត់ហើយ។ សូមស្នើសុំលេខកូដថ្មី។"
+  ],
+  "lo": [
+    "ລະຫັດຜ່ານ",
+    "ທີ່ຢູ່ອີເມວ",
+    "ສົ່ງລະຫັດ",
+    "ເຂົ້າສູ່ລະບົບ",
+    "ກະລຸນາກວດສອບຂໍ້ມູນຂອງທ່ານ ແລ້ວລອງອີກຄັ້ງ.",
+    "ລະຫັດໝົດອາຍຸແລ້ວ. ກະລຸນາຂໍລະຫັດໃໝ່."
+  ],
+  "my": [
+    "စကားဝှက်",
+    "အီးမေးလ်လိပ်စာ",
+    "ကုဒ်ပို့ရန်",
+    "အကောင့်ဝင်ရန်",
+    "ဖြည့်ထားသော အချက်အလက်များကို စစ်ဆေးပြီး ထပ်စမ်းကြည့်ပါ။",
+    "ကုဒ်၏ သက်တမ်းကုန်သွားပါပြီ။ ကုဒ်အသစ် တောင်းပါ။"
+  ],
+  "ta": [
+    "கடவுச்சொல்",
+    "மின்னஞ்சல் முகவரி",
+    "குறியீட்டை அனுப்பவும்",
+    "உள்நுழையவும்",
+    "உங்கள் விவரங்களைச் சரிபார்த்து மீண்டும் முயலவும்.",
+    "குறியீடு காலாவதியாகிவிட்டது. புதிய குறியீட்டைக் கோரவும்."
+  ],
+  "te": [
+    "పాస్‌వర్డ్",
+    "ఇమెయిల్ చిరునామా",
+    "కోడ్ పంపండి",
+    "సైన్ ఇన్ చేయండి",
+    "మీ వివరాలను తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.",
+    "కోడ్ గడువు ముగిసింది. కొత్త కోడ్ పంపమని కోరండి."
+  ],
+  "mr": [
+    "पासवर्ड",
+    "ईमेल पत्ता",
+    "कोड पाठवा",
+    "साइन इन करा",
+    "तुमची माहिती तपासा आणि पुन्हा प्रयत्न करा.",
+    "कोडची मुदत संपली आहे. नवीन कोड मागवा."
+  ],
+  "gu": [
+    "પાસવર્ડ",
+    "ઇમેઇલ સરનામું",
+    "કોડ મોકલો",
+    "સાઇન ઇન કરો",
+    "તમારી વિગતો તપાસીને ફરી પ્રયત્ન કરો.",
+    "કોડની સમયમર્યાદા પૂરી થઈ ગઈ છે. નવો કોડ મંગાવો."
+  ],
+  "pa": [
+    "ਪਾਸਵਰਡ",
+    "ਈਮੇਲ ਪਤਾ",
+    "ਕੋਡ ਭੇਜੋ",
+    "ਸਾਈਨ ਇਨ ਕਰੋ",
+    "ਆਪਣੇ ਵੇਰਵੇ ਜਾਂਚ ਕੇ ਮੁੜ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
+    "ਕੋਡ ਦੀ ਮਿਆਦ ਖ਼ਤਮ ਹੋ ਗਈ ਹੈ। ਨਵਾਂ ਕੋਡ ਮੰਗਵਾਓ।"
+  ],
+  "ne": [
+    "पासवर्ड",
+    "इमेल ठेगाना",
+    "कोड पठाउनुहोस्",
+    "साइन इन गर्नुहोस्",
+    "आफ्नो विवरण जाँचेर फेरि प्रयास गर्नुहोस्।",
+    "कोडको म्याद सकिएको छ। नयाँ कोड मगाउनुहोस्।"
+  ],
+  "si": [
+    "මුරපදය",
+    "ඊමේල් ලිපිනය",
+    "කේතය යවන්න",
+    "පිවිසෙන්න",
+    "ඔබේ තොරතුරු පරීක්ෂා කර නැවත උත්සාහ කරන්න.",
+    "කේතය කල් ඉකුත් වී ඇත. නව කේතයක් ඉල්ලන්න."
+  ],
+  "da": [
+    "Adgangskode",
+    "E-mailadresse",
+    "Send kode",
+    "Log ind",
+    "Kontrollér dine oplysninger, og prøv igen.",
+    "Koden er udløbet. Anmod om en ny."
+  ],
+  "nb": [
+    "Passord",
+    "E-postadresse",
+    "Send kode",
+    "Logg inn",
+    "Kontroller opplysningene dine og prøv igjen.",
+    "Koden er utløpt. Be om en ny."
+  ],
+  "fi": [
+    "Salasana",
+    "Sähköpostiosoite",
+    "Lähetä koodi",
+    "Kirjaudu sisään",
+    "Tarkista tietosi ja yritä uudelleen.",
+    "Koodi on vanhentunut. Pyydä uusi koodi."
+  ],
+  "el": [
+    "Κωδικός πρόσβασης",
+    "Διεύθυνση email",
+    "Αποστολή κωδικού",
+    "Σύνδεση",
+    "Ελέγξτε τα στοιχεία σας και δοκιμάστε ξανά.",
+    "Ο κωδικός έληξε. Ζητήστε νέο κωδικό."
+  ],
+  "hu": [
+    "Jelszó",
+    "E-mail-cím",
+    "Kód küldése",
+    "Bejelentkezés",
+    "Ellenőrizd az adataidat, és próbáld újra.",
+    "A kód lejárt. Kérj újat."
+  ],
+  "bg": [
+    "Парола",
+    "Имейл адрес",
+    "Изпращане на код",
+    "Вход",
+    "Проверете данните си и опитайте отново.",
+    "Валидността на кода изтече. Заявете нов код."
+  ],
+  "hr": [
+    "Lozinka",
+    "Adresa e-pošte",
+    "Pošalji kod",
+    "Prijavi se",
+    "Provjerite svoje podatke i pokušajte ponovno.",
+    "Kod je istekao. Zatražite novi."
+  ],
+  "sr": [
+    "Лозинка",
+    "Имејл адреса",
+    "Пошаљи код",
+    "Пријави се",
+    "Проверите податке и покушајте поново.",
+    "Код је истекао. Затражите нови."
+  ],
+  "sk": [
+    "Heslo",
+    "E-mailová adresa",
+    "Odoslať kód",
+    "Prihlásiť sa",
+    "Skontrolujte zadané údaje a skúste to znova.",
+    "Platnosť kódu vypršala. Vyžiadajte si nový."
+  ],
+  "sl": [
+    "Geslo",
+    "E-poštni naslov",
+    "Pošlji kodo",
+    "Prijavi se",
+    "Preverite svoje podatke in poskusite znova.",
+    "Koda je potekla. Zahtevajte novo."
+  ],
+  "sw": [
+    "Nenosiri",
+    "Anwani ya barua pepe",
+    "Tuma msimbo",
+    "Ingia",
+    "Kagua taarifa zako, kisha ujaribu tena.",
+    "Muda wa kutumia msimbo umeisha. Omba msimbo mpya."
+  ],
+  "ha": [
+    "Kalmar sirri",
+    "Adireshin imel",
+    "Aika lamba",
+    "Shiga",
+    "Duba bayananka sannan ka sake gwadawa.",
+    "Wa’adin lambar ya ƙare. Nemi sabuwar lamba."
+  ],
+  "yo": [
+    "Ọ̀rọ̀ aṣínà",
+    "Àdírẹ́sì ímeèlì",
+    "Fi kóòdù ránṣẹ́",
+    "Wọlé",
+    "Ṣàyẹ̀wò àwọn àlàyé rẹ kí o sì tún gbìyànjú.",
+    "Àkókò lílo kóòdù náà ti parí. Béèrè fún kóòdù tuntun."
+  ],
+  "ig": [
+    "Okwuntụghe",
+    "Adreesị ozi ịntanetị",
+    "Zipụ koodu",
+    "Banye",
+    "Lelee nkọwa gị ma nwaa ọzọ.",
+    "Oge iji koodu a agwụla. Rịọ maka koodu ọhụrụ."
+  ],
+  "am": [
+    "የይለፍ ቃል",
+    "የኢሜይል አድራሻ",
+    "ኮድ ይላኩ",
+    "ይግቡ",
+    "መረጃዎን ያረጋግጡና እንደገና ይሞክሩ።",
+    "የኮዱ ጊዜ አልፎበታል። አዲስ ኮድ ይጠይቁ።"
+  ],
+  "zu": [
+    "Iphasiwedi",
+    "Ikheli le-imeyili",
+    "Thumela ikhodi",
+    "Ngena ngemvume",
+    "Hlola imininingwane yakho bese uzama futhi.",
+    "Ikhodi isiphelelwe yisikhathi. Cela ikhodi entsha."
+  ],
+  "af": [
+    "Wagwoord",
+    "E-posadres",
+    "Stuur kode",
+    "Meld aan",
+    "Gaan jou besonderhede na en probeer weer.",
+    "Die kode het verval. Versoek ’n nuwe een."
+  ],
+  "so": [
+    "Furaha sirta ah",
+    "Cinwaanka iimaylka",
+    "Dir koodhka",
+    "Soo gal",
+    "Hubi xogtaada oo mar kale isku day.",
+    "Waqtigii lagu isticmaali lahaa koodhkan wuu dhammaaday. Codso koodh cusub."
+  ],
+  "rw": [
+    "Ijambobanga",
+    "Aderesi ya imeyili",
+    "Ohereza kode",
+    "Injira",
+    "Genzura amakuru yawe maze wongere ugerageze.",
+    "Igihe cyo gukoresha kode cyarangiye. Saba kode nshya."
+  ],
+  "om": [
+    "Jecha darbii",
+    "Teessoo imeelii",
+    "Koodii ergi",
+    "Seeni",
+    "Odeeffannoo kee sakatta'iitii irra deebi'ii yaali.",
+    "Yeroon koodichaa darbeera. Koodii haaraa gaafadhu."
+  ],
+  "kk": [
+    "Құпиясөз",
+    "Электрондық пошта мекенжайы",
+    "Код жіберу",
+    "Кіру",
+    "Деректеріңізді тексеріп, әрекетті қайталаңыз.",
+    "Кодтың жарамдылық мерзімі аяқталды. Жаңа код сұраңыз."
+  ],
+  "uz": [
+    "Parol",
+    "Elektron pochta manzili",
+    "Kod yuborish",
+    "Kirish",
+    "Maʼlumotlaringizni tekshirib, qayta urinib koʻring.",
+    "Kodning amal qilish muddati tugadi. Yangi kod soʻrang."
+  ],
+  "az": [
+    "Şifrə",
+    "E-poçt ünvanı",
+    "Kodu göndər",
+    "Daxil ol",
+    "Məlumatlarınızı yoxlayıb yenidən cəhd edin.",
+    "Kodun etibarlılıq müddəti bitib. Yeni kod istəyin."
+  ],
+  "ka": [
+    "პაროლი",
+    "ელფოსტის მისამართი",
+    "კოდის გაგზავნა",
+    "შესვლა",
+    "შეამოწმეთ თქვენი მონაცემები და კვლავ სცადეთ.",
+    "კოდს ვადა გაუვიდა. მოითხოვეთ ახალი კოდი."
+  ],
+  "hy": [
+    "Գաղտնաբառ",
+    "Էլփոստի հասցե",
+    "Ուղարկել կոդը",
+    "Մուտք գործել",
+    "Ստուգեք ձեր տվյալները և կրկին փորձեք։",
+    "Կոդի վավերականության ժամկետը լրացել է։ Նոր կոդ խնդրեք։"
+  ],
+  "mn": [
+    "Нууц үг",
+    "Имэйл хаяг",
+    "Код илгээх",
+    "Нэвтрэх",
+    "Мэдээллээ шалгаад дахин оролдоно уу.",
+    "Кодын хүчинтэй хугацаа дууссан. Шинэ код хүснэ үү."
+  ],
+  "kn": [
+    "ಪಾಸ್‌ವರ್ಡ್",
+    "ಇಮೇಲ್ ವಿಳಾಸ",
+    "ಕೋಡ್ ಕಳುಹಿಸಿ",
+    "ಸೈನ್ ಇನ್ ಮಾಡಿ",
+    "ನಿಮ್ಮ ವಿವರಗಳನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+    "ಕೋಡ್‌ನ ಅವಧಿ ಮುಗಿದಿದೆ. ಹೊಸ ಕೋಡ್‌ಗಾಗಿ ವಿನಂತಿಸಿ."
+  ],
+  "ml": [
+    "പാസ്‌വേഡ്",
+    "ഇമെയിൽ വിലാസം",
+    "കോഡ് അയയ്ക്കുക",
+    "സൈൻ ഇൻ ചെയ്യുക",
+    "നിങ്ങളുടെ വിവരങ്ങൾ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.",
+    "കോഡിന്റെ കാലാവധി കഴിഞ്ഞു. പുതിയ കോഡ് അഭ്യർഥിക്കുക."
+  ],
+  "ca": [
+    "Contrasenya",
+    "Adreça electrònica",
+    "Envia el codi",
+    "Inicia la sessió",
+    "Comprova les dades i torna-ho a provar.",
+    "El codi ha caducat. Sol·licita’n un de nou."
+  ],
+  "ps": [
+    "پټنوم",
+    "د برېښنالیک پته",
+    "کوډ ولېږئ",
+    "ننوتل",
+    "خپل معلومات وګورئ او بیا هڅه وکړئ.",
+    "د کوډ موده پای ته رسېدلې ده. نوی کوډ وغواړئ."
+  ]
+}

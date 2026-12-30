@@ -15,6 +15,7 @@
   "model.guide.economy": "कम खर्चमा पाठ प्रशोधन",
   "brand.slogan": "आफ्नो AI टोली बनाउनुहोस्",
   "native.accountChat.deviceLogin": "दर्ता गर्नुहोस् वा साइन इन गर्नुहोस्",
+  "browser.preparationFailed": "सुरक्षित गरिएका लगइन विवरणहरू प्रयोग गर्न सकिएन। यो ब्राउजर बन्द गरेर फेरि प्रयास गर्नुहोस्।",
   "native.accountChat.browserOpen": "ब्राउजरमा खोल्नुहोस्",
   "native.accountChat.deviceMatch": "आफ्नो ब्राउजरमा यो कोड हाल्नुहोस्। त्यसपछि साइन इन गर्न यहाँ फर्कनुहोस्।",
   "native.accountChat.deviceExpired": "यो डिभाइसको कोड अब मान्य छैन। साइन इन गर्ने प्रक्रिया फेरि सुरु गर्नुहोस्।",

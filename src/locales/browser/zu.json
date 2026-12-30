@@ -15,6 +15,7 @@
   "model.guide.economy": "Umbhalo ngezindleko eziphansi",
   "brand.slogan": "Yakha ithimba lakho le-AI",
   "native.accountChat.deviceLogin": "Bhalisa noma ungene ngemvume",
+  "browser.preparationFailed": "Ayikwazanga ukusebenzisa imininingwane yokungena elondoloziwe. Vala lesi siphequluli bese uzama futhi.",
   "native.accountChat.browserOpen": "Vula esipheqululini",
   "native.accountChat.deviceMatch": "Faka le khodi esipheqululini sakho, bese ubuyela lapha ukuze ungene ngemvume.",
   "native.accountChat.deviceExpired": "Le khodi yedivayisi ayisasebenzi. Qala kabusha inqubo yokungena ngemvume.",

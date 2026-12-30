@@ -37,7 +37,7 @@ final class AppsDashboardUITests: XCTestCase {
         ]
         if standalone { app.launchArguments.append("-standalone-threads-preview") }
         app.launch()
-        let bots = app.tabBars.buttons["AI Agents"]
+        let bots = app.primaryTab("AI Agents")
         XCTAssertTrue(bots.waitForExistence(timeout: 10))
         bots.tap()
         XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 5))

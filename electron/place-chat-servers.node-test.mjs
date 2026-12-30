@@ -266,6 +266,22 @@ test("a session the server refused is replaced when asked, and one made for a pl
   assert.deepEqual(g.w.of(A, "POST /api/auth/logout").map((one) => one.authorization), ["Bearer omb_sess_late-token-1"]);
 });
 
+test("renewing My Cloud keeps the connected server and its session", async () => {
+  let next = 0;
+  const f = chat({ servers: {
+    [A]: { environmentId: ID_A },
+    [CLOUD]: { environmentId: SELF, pair: () => response(200, { token: "omb_sess_cloud-token-" + (++next) }) },
+  } });
+  assert.deepEqual(await f.chat.ensure({ place: KEY_A }), { ok: true });
+  assert.deepEqual(await f.chat.ensure(), { ok: true });
+  assert.deepEqual(await f.chat.ensure({ fresh: true }), { ok: true });
+  assert.equal(f.grants, 2);
+  assert.equal(f.chat.open(KEY_A), true);
+  assert.equal(f.w.of(A, "POST /api/auth/logout").length, 0);
+  assert.equal(f.w.of(CLOUD, "POST /api/auth/logout").length, 1);
+  await f.chat.close();
+});
+
 test("letting go of one place leaves the others; letting go of all (the lists dropped, the app quitting) signs out of each", async () => {
   const f = chat({ servers: { [A]: { environmentId: ID_A }, [B]: { environmentId: ID_B }, [CLOUD]: { environmentId: SELF, pair: () => response(200, { token: "omb_sess_cloud-token-1" }) } },
     places: { [KEY_A]: { id: "a", origin: A, name: "Mac mini", environmentId: ID_A, state: "ready" }, [KEY_B]: { id: "b", origin: B, name: "VPS", environmentId: ID_B, state: "ready" } } });

@@ -80,6 +80,22 @@ describe("StartupBot shared email account", () => {
     }]);
   });
 
+  it("does not start a discovery write after the profile check exhausted its deadline", async () => {
+    const { account, storage } = fixture();
+    const time = vi.spyOn(Date, "now").mockReturnValue(100000);
+    try {
+      storage.cookies.get.mockResolvedValue([{}]);
+      storage.fetch.mockImplementationOnce(async () => {
+        time.mockReturnValue(116000);
+        return Response.json({ user, session: { userId: user.id } });
+      }).mockResolvedValueOnce(Response.json({ ok: true }));
+      await expect(account.discovery({action:"disable",owner:user.id,revision:"v1"})).rejects.toThrow();
+      expect(storage.fetch).toHaveBeenCalledTimes(1);
+    } finally {
+      time.mockRestore();
+    }
+  });
+
   it("keeps discovery in the signed account partition and rejects stale changes", async () => {
     const { account, storage } = fixture();
     const body = { action:"read", lang:"en", region:"auto" };

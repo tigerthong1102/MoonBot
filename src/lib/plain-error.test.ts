@@ -3,9 +3,26 @@ import { afterEach, describe, expect, it } from "vitest";
 import { isTechnicalError, plainErrorLine } from "./plain-error";
 import { setLocale } from "./i18n";
 import { registrySaveFailure } from "../../shared/registry-save-failure";
+import { BROWSER_PREPARATION_FAILED } from "../../shared/browser-preparation";
 import { requestTooLargeMessage } from "../../shared/request-too-large";
 
+afterEach(() => setLocale("en"));
+
 describe("plainErrorLine", () => {
+  it("preserves the recovery step when saved browser sign-ins cannot be prepared", () => {
+    setLocale("en");
+    expect(plainErrorLine(BROWSER_PREPARATION_FAILED)).toBe("Could not prepare saved sign-ins. Close this browser and try again.");
+    setLocale("vi");
+    expect(plainErrorLine(BROWSER_PREPARATION_FAILED)).toBe("Chưa thể dùng thông tin đăng nhập đã lưu. Hãy đóng trình duyệt này rồi thử lại.");
+    expect(plainErrorLine("Browser access changed while connecting.")).toBeUndefined();
+  });
+
+  it("identifies exhausted OpenAI API credit without blaming the subscription or another provider", () => {
+    const failure = "You have no credits remaining. Add credits to continue using the API at https://platform.openai.com/settings/organization/billing/. (credit_balance_exhausted)";
+    expect(plainErrorLine(failure)).toBe("Check OpenAI access and available credit in AI settings.");
+    expect(plainErrorLine(failure.replace("platform.openai.com", "another.example"))).toBeUndefined();
+  });
+
   it.each([
     ["Failed to fetch", "Couldn't reach StartupBot. Check that it's running, then try again."],
     ["NetworkError when attempting to fetch resource.", "Couldn't reach StartupBot. Check that it's running, then try again."],
@@ -60,8 +77,6 @@ describe("plainErrorLine", () => {
 });
 
 describe("a provider refusing a message as too large", () => {
-  afterEach(() => setLocale("en"));
-
   it("is said in the reader's language with the model's name", () => {
     const cause = requestTooLargeMessage("GLM 5.3 Flash");
     expect(plainErrorLine(cause)).toBe(cause);

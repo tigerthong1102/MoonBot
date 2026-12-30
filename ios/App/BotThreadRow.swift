@@ -9,13 +9,18 @@ extension BotTask {
 }
 
 extension Bot {
-    func localizedThreadGroups(matching query: String) -> [BotThreadGroup] {
-        threadGroups(matching: query, untitled: AppLanguage.message("Untitled thread"))
+    func threadLabel(_ task: BotTask, mobile: Bool) -> String {
+        HomeChatLaunch.displayThreadTitle(task.localizedDisplayTitle, threadID: task.threadId, bot: self, mobile: mobile)
+    }
+
+    func localizedThreadGroups(matching query: String, mobile: Bool = false) -> [BotThreadGroup] {
+        threadGroups(matching: query) { self.threadLabel($0, mobile: mobile) }
     }
 }
 
 struct BotThreadRow: View {
     let task: BotTask
+    let title: String
     @EnvironmentObject private var session: Session
     var selected = false
 
@@ -59,7 +64,7 @@ struct BotThreadRow: View {
                     } else if task.pinned == true {
                         Image(systemName: "pin.fill").accessibilityLabel(Text("Pinned"))
                     }
-                    ConversationHeading(title: task.localizedDisplayTitle, line: line)
+                    ConversationHeading(title: title, line: line)
                 }
                 ConversationExcerpt(line: line)
 

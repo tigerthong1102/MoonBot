@@ -5,12 +5,13 @@ import { appSwitchPatch, botAppScope } from "@/lib/bot-app-access";
 import type { ConnectorStatus } from "@/lib/connector-status";
 import { t } from "@/lib/i18n";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
-import { type Action, type Bot, type InstanceInfo } from "@/state/store";
+import { api, type Action, type Bot, type InstanceInfo } from "@/state/store";
 import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { EMAIL_SLUG } from "../../shared/email";
 import { BotAvatar } from "./Avatar";
 import { UndoToast } from "./bot-access/ShareBotButton";
 import { BotSwitch } from "./bot-panel/rows";
+import type { ComposioUsersAnswer } from "./keys/ComposioUsers";
 
 let connectingFromBot: string | null = null;
 let notice: { slug: string; text: string } | null = null;
@@ -80,6 +81,21 @@ function connectedAppSlugs(status: Record<string, ConnectorStatus>, emailConnect
   return emailConnected && !slugs.includes(EMAIL_SLUG) ? [...slugs, EMAIL_SLUG] : slugs;
 }
 
+async function currentUser(firstApp?: string) {
+  try {
+    const { available, current, personal }: ComposioUsersAnswer =
+      await api("/api/connectors/composio-users", { cache: "no-store", timeoutMs: 10_000 });
+    if (firstApp && current?.apps?.includes(firstApp)) return;
+    if (available && typeof current?.userId === "string" && current.userId.trim()) {
+      return JSON.stringify([current.userId, personal?.orgName]);
+    }
+  } catch {
+    return;
+  }
+}
+
+const grantState = (bot: Bot) => JSON.stringify([bot.composio, bot.connectorScopes, bot.connectorTools]);
+
 /** Security: only an owner or admin's connection gives an app to bots, and only they can change which bots use it. A bot
  * whose apps are off stays off, unless the connection was started from that bot. */
 export function useAppGrants({ status, emailConnected, inventoryReady }: { status: Record<string, ConnectorStatus>; emailConnected: boolean | null; inventoryReady: boolean }) {
@@ -115,23 +131,40 @@ export function useAppGrants({ status, emailConnected, inventoryReady }: { statu
   const latest = useRef({ admin, bots, allowed, startingBot, write });
   latest.current = { admin, bots, allowed, startingBot, write };
 
-  const appConnected = useCallback((slug: string, app: string) => {
-    const now = latest.current;
-    const fromBot = now.startingBot;
-    now.startingBot = null;
+  const reset = () => {
+    connectingFromBot = changeRequested = null;
+    latest.current.startingBot = null;
     setStartingBot(null);
+    setChanging(null);
+    showAppGrantNotice(null);
+  };
+  const appConnected = useCallback((slug: string, app: string, fromBot: string | null, before: ReadonlyMap<string, string>) => {
+    const now = latest.current;
     if (now.admin !== true || !now.bots.length) return;
     if (now.allowed && !now.allowed.allowAll && !now.allowed.allowlist.includes(slug)) return;
     let using = 0;
     for (const bot of now.bots) {
       if (botAppScope(bot, slug) !== null) using += 1;
-      else if (bot.composio !== false || bot.id === fromBot) {
+      else if ((bot.composio !== false || bot.id === fromBot) && before.get(bot.id) === grantState(bot)) {
         now.write(bot, slug, true);
         using += 1;
       }
     }
     showAppGrantNotice({ slug, text: t(using ? "apps.botsCanUse" : "apps.noBotsUse", { app }) });
   }, []);
+  const prepareGrant = async (slug: string, app: string, selfHosted: boolean) => {
+    if (admin !== true || !bots.length) return;
+    const before = new Map(bots.map(bot => [bot.id, grantState(bot)] as const));
+    const fromBot = latest.current.startingBot;
+    latest.current.startingBot = null;
+    setStartingBot(null);
+    const user = selfHosted ? await currentUser(slug) : undefined;
+    if (selfHosted && !user) return;
+    return async (current: () => boolean) => {
+      if (user && await currentUser() !== user) return;
+      if (current()) appConnected(slug, app, fromBot, before);
+    };
+  };
   const dismiss = useCallback(() => setChanging(null), []);
 
   const done = (on: ReadonlySet<string>) => {
@@ -141,7 +174,7 @@ export function useAppGrants({ status, emailConnected, inventoryReady }: { statu
     setChanging(null);
   };
 
-  return { canChange, appConnected, change: setChanging, dismiss, done, changing: canChange ? changing : null, bots };
+  return { canChange, prepareGrant, reset, change: setChanging, dismiss, done, changing: canChange ? changing : null, bots };
 }
 
 export function AppGrantPrompt({ app, slug, bots, onDone, onDismiss }: {

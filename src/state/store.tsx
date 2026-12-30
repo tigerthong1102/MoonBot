@@ -39,7 +39,9 @@ import { roomAdvisorText } from "@/lib/room-advisors";
 import { leafAfterOptimisticRollback, optimisticMessageId, optimisticUserMessage, sendArrived, sendReconciled } from "./optimistic-send";
 import { patchedGroups, roomAnswers, snapshotPatch } from "./room-frames";
 import { createdBotSnapshot } from "./created-bot-snapshot";
-import { openCreatedWorkBot } from "./open-created-work-bot";
+import { attachPlaceTranscripts, type PlaceTranscript } from "./place-transcript";
+import { submitDecision, updateWorkDecision, type WorkDecision, type WorkDecisionUpdate } from "./work-decisions";
+import { isRecoveredPlaceBot, openCreatedWorkBot } from "./open-created-work-bot";
 import { savedStateAction, type SavedOwner, type SavedSnapshot } from "./saved-state";
 import { hydratedSelectedId, keepBotNavigation, keepGroupNavigation, navigatedSince, switchBotBranch, visibleMessages } from "./snapshot-navigation";
 export { visibleMessages } from "./snapshot-navigation";
@@ -86,7 +88,7 @@ export { formatTime } from "@/lib/clock-time";
 import { createBotPatchQueue, flushWhenLeaving, keepaliveFits, type BotUpdatePatch } from "./bot-patch-queue"; import { createNewTaskOnce } from "./new-task-once"; import { createNewChat, reduceNewChat, type NewChatAction, type NewChat } from "./new-chat";
 import { liveCallFromFrame, nextLiveCallLookup } from "./live-call";
 import { isNoAiRefusal, useChatErrorClear } from "./chat-error";
-import { openLiveEvents, placeFrames, publishLiveFrame, publishMissedFrames, withoutScreenPixels } from "@/lib/live-events"; import { keptPlaceBots } from "@/lib/place-chat";
+import { openLiveEvents, placeFrames, publishLiveFrame, publishMissedFrames, withoutScreenPixels } from "@/lib/live-events"; import { beginPlaceSelection, keptPlaceBots } from "@/lib/place-chat";
 import { unlessRefused } from "@/lib/admin-scope";
 import { olderRunsSince, ROUTINE_RUNS_WINDOW_MS, trimRoutineRuns, withOlderRoutineRuns } from "./routine-runs";
 import { reconcileSnapshotQueues, rememberConsumedQueueId, replaceBotQueues } from "./queue-receipts";
@@ -133,7 +135,7 @@ export type SecretRequestCardData = Omit<import("../../shared/wire").SecretReque
 
 export type ComputerControlState = { held: boolean; helpReason: string | null; help?: import("../../shared/wire").ComputerHelpRef | null };
 
-export interface Message extends Pick<import("../../shared/wire").WireMessage, "kenDecision" | "widget" | "app" | "automated" | "waitId" | "fromApp" | "pointed" | "routedBy" | "quickModel" | "automation" | "publishedPage" | "template" | "media" | "sender" | "setupSuggestion" | "settingsCard" | "emailDraft" | "draftBlock" | "helperIntro" | "helperFollowup" | "setupOffer" | "savedSteps" | "setupChoices" | "setupChoicesPending" | "setupChoicesUpdating" | "setupRequest" | "relay" | "inbox" | "reach" | "handoffRefused" | "sentDirectly" | "doneWhen" | "checkBack" | "checkRound" | "handoff" | "bugReport" | "engineCompaction" | "itemId" | "stoppedBy" | "askedBy" | "spawn" | "subagent" | "workBotRouting" | "workBotExecutionUncertain" | "workBotReviewHold" | "workBotCopy"> {
+export interface Message extends Pick<import("../../shared/wire").WireMessage, "kenDecision" | "widget" | "app" | "automated" | "waitId" | "fromApp" | "pointed" | "routedBy" | "quickModel" | "automation" | "publishedPage" | "template" | "media" | "sender" | "setupSuggestion" | "settingsCard" | "emailDraft" | "draftBlock" | "helperIntro" | "kenWelcome" | "helperFollowup" | "setupOffer" | "savedSteps" | "setupChoices" | "setupChoicesPending" | "setupChoicesUpdating" | "setupRequest" | "relay" | "inbox" | "reach" | "handoffRefused" | "sentDirectly" | "doneWhen" | "checkBack" | "checkRound" | "handoff" | "bugReport" | "engineCompaction" | "itemId" | "stoppedBy" | "askedBy" | "spawn" | "subagent" | "workBotRouting" | "workBotExecutionUncertain" | "workBotReviewHold" | "workBotCopy"> {
   webDocuments?: WebFileParts; webPhoto?: boolean; webGallery?: {names: string[]; auto: boolean};
   id: string;
   role: "bot" | "user";
@@ -337,7 +339,7 @@ export interface Bot extends DefaultBotFields, Pick<WireBot, "councilRole" | "ma
   createdBy?: string; reportsTo?: string;
   composio?: boolean;
   connectorTools?: Record<string, ConnectorToolGrant>;
-  connectorScopes?: { apps: Record<string, "read" | "write"> }; phoneApps?: import("../../shared/phone-apps").PhoneApps;
+  connectorScopes?: import("../../shared/connector-scopes").ConnectorScopes; phoneApps?: import("../../shared/phone-apps").PhoneApps;
   outbound?: { policy: "ask" | "allow" };
   fallback?: ModelSelection[];
   browser?: boolean;
@@ -442,6 +444,7 @@ export interface ModelVariantSession {
 }
 
 export interface AppState {
+  workDecisions?: ReadonlyMap<string, WorkDecision>;
   bots: Bot[];
   groups: Group[];
   sections?: string[]; departmentMeta: DepartmentMetaSnapshot;
@@ -525,6 +528,7 @@ export interface AppState {
 export type BotAnnouncement = Omit<Bot, "messages"> & { messages?: Message[] };
 
 export type Action =
+  | WorkDecisionUpdate
   | {
       type: "hydrate";
       bots: Bot[];
@@ -649,7 +653,9 @@ export type Action =
       rememberCommand?: boolean;
       onError?: (message: string) => void;
       openCreatedBot?: boolean;
+      workOffer?: OptionCardData;
     } & SkillDecisions)
+  | { type: "openCreatedWorkBot"; threadId: string; id: string; targetThreadId?: string; signal: AbortSignal; onSettled: (opened: boolean, reason?: "overtaken") => void }
   | { type: "newTask"; botId: string; projectId?: string; cwd?: string; onCreated?: () => void; onError?: (message: string) => void; blankChat?: number }
   | { type: "switchTask"; botId: string; threadId: string; whole?: true; auto?: true; focusWait?: true }
   | { type: "switchTaskFailed"; botId: string; threadId: string }
@@ -672,6 +678,7 @@ export type Action =
   | { type: "duplicateBot"; botId: string }
   | { type: "markUnread"; botId: string }
   | { type: "botPatched"; bot: BotAnnouncement; tasksPartial?: true }
+  | PlaceTranscript
   | { type: "createdBotSnapshot"; bot: BotAnnouncement; since: AppState["transcriptGeneration"]; olderSince: AppState["olderPageRevision"]; deletionRevision: number; heldAtStart: readonly Message[] }
   | { type: "messageAdded"; threadId: string; message: Message }
   | { type: "messagePatched"; threadId: string; message: Message }
@@ -1041,6 +1048,8 @@ function reduceApp(state: AppState, action: Action): AppState {
     }
     case "dismissCard":
       return patchThreadCard(state, action, { dismissed: true });
+    case "workDecision": return updateWorkDecision(state, action);
+    case "openCreatedWorkBot":
     case "decideRequest":
       return state;
     case "botAdded":
@@ -1069,6 +1078,7 @@ function reduceApp(state: AppState, action: Action): AppState {
     case "markUnread":
       return updateBot(withMascotMotion(state, action.botId, "surprise"), action.botId, (b) => ({ ...b, unread: true }));
     case "createdBotSnapshot": return createdBotSnapshot(state, action, reducer, updateBot);
+    case "placeTranscript": return updateBot(state, action.id, bot => bot.threadId === action.threadId ? { ...bot, ...action.transcript } : bot);
     case "botPatched": {
       const before = state.bots.find((b) => b.id === action.bot.id);
       if (action.tasksPartial) return before ? reducer(state, { type: "botPatched", bot: wholeBotFrame(before, action.bot) }) : state;
@@ -2350,49 +2360,48 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             body: JSON.stringify({ messageId: action.messageId, threadId: action.threadId }),
           }).catch(showError);
           break;
+        case "openCreatedWorkBot":
         case "decideRequest": {
+          if (action.type === "openCreatedWorkBot") {
+            if (!isRecoveredPlaceBot(action.threadId, action.id) || action.signal.aborted) {
+              action.onSettled(false);
+              break;
+            }
+            selectionRevision.current++;
+          }
           const navigationAtDecision = selectionRevision.current;
-          const respond = () => api(`/api/threads/${action.threadId}/respond`, {
-              method: "POST",
-              body: JSON.stringify({
-                requestId: action.requestId,
-                behavior: action.behavior,
-                message: action.message,
-                reviewedSha256: action.reviewedSha256,
-                ...skillDecisionFields(action),
-                always: action.always,
-                rememberCommand: action.rememberCommand,
-              }),
-            });
-          void waitForExecutionSettings(executionBotsBeforeAction, action.threadId)
-            .then(async () => {
+          let placeCurrent = action.type === "openCreatedWorkBot" ? beginPlaceSelection() : undefined;
+          const isCurrent = () => selectionRevision.current === navigationAtDecision && (!placeCurrent || placeCurrent());
+          const openCreated = (id: string, targetThreadId?: string, signal?: AbortSignal) => openCreatedWorkBot(id, {
+            sourceThreadId: action.threadId, targetThreadId, isCurrent, state: () => stateRef.current, current: store.getState,
+            dispatch: rawDispatch, withTaskWrites, signal,
+          });
+          if (action.type === "openCreatedWorkBot") {
+            const settle = (opened: boolean) => isCurrent() ? action.onSettled(opened) : action.onSettled(false, "overtaken");
+            void openCreated(action.id, action.targetThreadId, action.signal).then(
+              () => settle(!action.signal.aborted && store.getState().selectedId === action.id &&
+                (!action.targetThreadId || store.getState().bots.some(bot => bot.id === action.id && bot.threadId === action.targetThreadId))),
+              () => settle(false),
+            ).finally(() => placeCurrent?.finish());
+            break;
+          }
+          void submitDecision(action, {
+            current: store.getState, dispatch: rawDispatch, showError,
+            openCreated,
+            prepare: async () => {
+              if (action.openCreatedBot && action.behavior === "allow") placeCurrent = beginPlaceSelection();
+              await waitForExecutionSettings(executionBotsBeforeAction, action.threadId);
               if (action.alwaysAllow) {
                 const bot = stateRef.current.bots.find((candidate) => candidate.id === action.alwaysAllow?.botId);
                 const owner = bot?.tasks?.some((task) => task.threadId === action.threadId);
                 const next = [...new Set([...(bot ? currentTaskBot(bot, action.threadId).alwaysAllow ?? [] : []), action.alwaysAllow.key])];
-                // Save the grant BEFORE releasing the bot: it may ask again within milliseconds. A grant that was not
-                // saved leaves the request waiting (the catch below), never allowed as if it had been remembered.
                 await api(owner ? `/api/bots/${action.alwaysAllow.botId}/always-allow` : `/api/bots/${action.alwaysAllow.botId}`, {
                   method: owner ? "POST" : "PATCH",
                   body: JSON.stringify(owner ? { threadId: action.threadId, allowKey: action.alwaysAllow.key } : { alwaysAllow: next }),
                 });
               }
-              const response = await respond();
-              if (response?.outcome === "unavailable") return action.onError?.(t("approval.status.expired"));
-              if (response?.settlementPending && typeof response.message === "string") {
-                showError(new Error(response.message));
-              }
-              if (action.openCreatedBot && !response?.settlementPending && response?.routingState === "interrupted") showError(new Error(t("workBotRouting.interrupted")));
-              if (action.openCreatedBot && action.behavior === "allow" && response?.result?.state === "applied" && (response?.routingState === "dispatched" || response?.routingState === "held_for_review")) {
-                const created = response.result.bots?.find((bot: { id?: unknown; action?: unknown }) => bot.action === "created" && typeof bot.id === "string");
-                if (created) await openCreatedWorkBot(created.id, navigationAtDecision, { revision: () => selectionRevision.current, state: () => stateRef.current, current: store.getState, dispatch: rawDispatch, withTaskWrites });
-              }
-            })
-            .catch((error) => {
-              // A failed settings flush or grant save stops the response so work never resumes under a stale approval level.
-              showError(error);
-              action.onError?.(error instanceof Error ? error.message : String(error));
-            });
+            },
+          }).finally(() => placeCurrent?.finish());
           break;
         }
         case "answerCard": {
@@ -2986,6 +2995,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       });
     };
     const stopFrames = store.handleFrames((frame) => { handleFrame(frame); stateRef.current = store.getState(); });
+    const stopPlaceTranscripts = attachPlaceTranscripts(store);
     handleFrame = (frame) => {
       if (frame.kind === "config") {
         refreshState("config").version++;
@@ -3158,7 +3168,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (refresh.timer) clearTimeout(refresh.timer);
         refresh.updates = null;
       }
-      stopLive(); stopFrames();
+      stopLive(); stopFrames(); stopPlaceTranscripts();
     };
   }, []);
 

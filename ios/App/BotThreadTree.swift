@@ -21,7 +21,7 @@ struct BotThreadTree<Header: View>: View {
     var body: some View {
         if let bot = session.state.bot(botID) {
             let isExpanded = searching || expanded
-            let groups = bot.localizedThreadGroups(matching: bot.name.localizedCaseInsensitiveContains(query) ? "" : query)
+            let groups = bot.localizedThreadGroups(matching: bot.name.localizedCaseInsensitiveContains(query) ? "" : query, mobile: session.isMobileAccount)
             let count = bot.threadGroups().reduce(0) { $0 + $1.tasks.count }
             let inline = !searching && count == 1 && groups.first?.tasks.first?.threadId == selectedThread
             VStack(alignment: .leading, spacing: 0) {
@@ -124,7 +124,7 @@ struct BotThreadTree<Header: View>: View {
         ForEach(tasks, id: \.threadId) { task in
             if let projected = bot.projected(forThread: task.threadId) {
                 NavigationLink(value: Chat.bot(projected)) {
-                    BotThreadRow(task: task)
+                    BotThreadRow(task: task, title: bot.threadLabel(task, mobile: session.isMobileAccount))
                         .padding(.vertical, 3)
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())

@@ -20,6 +20,7 @@ extension CompanionClient {
             public let photos: [String]?
         }
 
+        public let title: String?
         public let threads: [Conversation]?
         public let messages: [Line]?
         public let before: String?

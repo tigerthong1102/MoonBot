@@ -11,7 +11,7 @@ import { usePageLanguage, useLanguageChoice } from "@/lib/language-preference";
 import { BrowserLanguage } from "./BrowserLanguage";
 import { connectorLinkTarget, shopLinkTarget } from "@/lib/business-link";
 import { scopePictures } from "@/lib/browser-sent-pictures";
-import { keepGuestDraft } from "@/lib/browser-guest";
+import { keepGuestDraft, takeGuestDraft } from "@/lib/browser-guest";
 import { bindBrowserSession, serverFetch } from "@/lib/relay-server";
 import type { WebAccount } from "./BrowserEmail";
 import { BrowserAccount, watchSession } from "./BrowserAccount";
@@ -80,19 +80,28 @@ export function GuestChat({ account, offline = false }: { account?: {id: string;
     };
   }, [target]);
   const [user,setUser] = useState(account);
+  const [text,setText] = useState("");
+  useEffect(() => {
+    if (!account) return;
+    const draft = takeGuestDraft(account.id);
+    if (draft) setText(current => current || draft);
+  }, [account]);
   const [dialog,setDialog] = useState(Boolean(target) || location.pathname === "/connect" || (!account && location.pathname === "/sign-in"));
   useEffect(() => {
     const navigate = () => {
       const next = linkedApp();
-      if (next && user && shopLinkTarget(next)) { location.reload(); return; }
+      if (next && user && shopLinkTarget(next)) {
+        keepGuestDraft(user.id, text);
+        location.reload();
+        return;
+      }
       setTarget(next);
       if (next) setDialog(true);
     };
     window.addEventListener("hashchange", navigate);
     return () => window.removeEventListener("hashchange", navigate);
-  }, [user]);
+  }, [user, text]);
   const [drawer,setDrawer] = useState(false);
-  const [text,setText] = useState("");
   const prompted = useRef(false);
   const requireAccount = useCallback(() => { prompted.current = true; setDrawer(false); setDialog(true); }, []);
   const edit = useCallback((next: string,composing: boolean) => {
@@ -112,6 +121,7 @@ export function GuestChat({ account, offline = false }: { account?: {id: string;
     watchSession(session.id);
     scopePictures(session.id);
     if (linkedApp()) {
+      keepGuestDraft(session.id, text);
       location.reload();
       return;
     }

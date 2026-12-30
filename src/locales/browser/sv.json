@@ -15,6 +15,7 @@
   "model.guide.economy": "Billig texthantering",
   "brand.slogan": "Bygg ditt eget AI-team",
   "native.accountChat.deviceLogin": "Skapa konto eller logga in",
+  "browser.preparationFailed": "Det gick inte att använda de sparade inloggningsuppgifterna. Stäng den här webbläsaren och försök igen.",
   "native.accountChat.browserOpen": "Öppna i webbläsaren",
   "native.accountChat.deviceMatch": "Ange den här koden i webbläsaren och gå sedan tillbaka hit för att logga in.",
   "native.accountChat.deviceExpired": "Den här enhetskoden gäller inte längre. Börja om med inloggningen.",

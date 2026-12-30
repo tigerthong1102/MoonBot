@@ -315,7 +315,8 @@ export function createPlaceChatMain({ cloud, grant, wake, server, fetch: fetchIm
       if (place !== CLOUD) return ensureServer(String(place), fresh);
       const key = scope();
       // `fresh`: My Cloud refused the one held (it was signed out there): a new one replaces it.
-      if (session && (session.key !== key || fresh)) this.close();
+      if (session && session.key !== key) this.close();
+      else if (session && fresh) this.close(CLOUD);
       if (session) { tell({ origin: session.origin, token: session.token }); return Promise.resolve({ ok: true }); }
       if (!opening) {
         const mine = epoch;

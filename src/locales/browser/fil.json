@@ -15,6 +15,7 @@
   "model.guide.economy": "Matipid na pagproseso ng teksto",
   "brand.slogan": "Buuin ang iyong AI team",
   "native.accountChat.deviceLogin": "Mag-sign up o mag-sign in",
+  "browser.preparationFailed": "Hindi magamit ang mga naka-save na detalye sa pag-sign in. Isara ang browser na ito at subukan ulit.",
   "native.accountChat.browserOpen": "Buksan sa browser",
   "native.accountChat.deviceMatch": "Ilagay ang code na ito sa browser mo, pagkatapos ay bumalik dito para mag-sign in.",
   "native.accountChat.deviceExpired": "Hindi na valid ang code ng device na ito. Simulan ulit ang pag-sign in.",

@@ -85,7 +85,7 @@ export function Today({ view, now, onOpen }: { view: InboxView | null; now: numb
       {work(interrupted)}
     </TodaySection>}
     <div role="status" className="px-4 py-3 text-[13px] text-ink-secondary">
-      {error ? t("today.loadError") : !report ? t("mcp.loading")
+      {error ? t("today.loadError") : !report ? t("personalUpdates.loading")
         : !waiting.length && !needs.length && !blocked.length && !completed.length && !continued.length && !interrupted.length ? t("today.empty") : null}
     </div>
   </>;

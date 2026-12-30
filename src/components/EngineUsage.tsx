@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { CircleDashed } from "lucide-react";
 
 import { cn } from "@/lib/cn";
+import { planDisplayName } from "@/lib/engine-name";
 import { useComposerLayout } from "@/lib/composer-layout";
 import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { t } from "@/lib/i18n";
@@ -150,7 +151,7 @@ function unavailableUsage(instances: readonly InstanceInfo[], limits: readonly E
       : instance.driverKind === "grokBuild" ? "grokBuild" as const
       : instance.driverKind === "grokAgent" ? "superGrok" as const : null;
     return elsewhere ? [{
-      engine: instance.instanceId, name: instance.displayName, driver: elsewhere === "chatgpt" ? "codex" as const : elsewhere === "superGrok" ? "grok" as const : "grokBuild" as const, window: null, usedPercent: null, resetsAt: null,
+      engine: instance.instanceId, name: planDisplayName(instance.instanceId, instance.displayName), driver: elsewhere === "chatgpt" ? "codex" as const : elsewhere === "superGrok" ? "grok" as const : "grokBuild" as const, window: null, usedPercent: null, resetsAt: null,
       blocked: false, windows: [], usageUnavailable: true as const, usageElsewhere: elsewhere,
     }] : [];
   });
@@ -227,7 +228,9 @@ export function UsageRows({ limit }: { limit: EngineLimit }) {
  * the rows, and pressing a ring shows that AI's rows. */
 function UsageOverview({ engine }: { engine: string | undefined }) {
   const instances = useStoreSelector((state) => state.instances);
-  const reported = useEngineLimits().filter(reportsUsage);
+  const reported = useEngineLimits().filter(reportsUsage).map(limit => ({
+    ...limit, name: planDisplayName(limit.engine, limit.name),
+  }));
   const unavailable = unavailableUsage(instances, reported);
   const limits: EngineLimit[] = [...reported, ...unavailable];
   const [picked, setPicked] = useState<string>();

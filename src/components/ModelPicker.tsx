@@ -62,7 +62,7 @@ export function ModelPicker({
   className,
   contained = false,
   label,
-  size = "md", quiet = false, folded = false, compact = false,
+  size = "md", quiet = false, folded = false, compact = false, chatHeader = false,
 }: {
   bot: Bot;
   threadId?: string;
@@ -70,6 +70,7 @@ export function ModelPicker({
   contained?: boolean;
   label?: ReactNode;
   compact?: boolean;
+  chatHeader?: boolean;
   size?: "sm" | "md"; quiet?: boolean; /** The header's pill folds to its mark while a side panel narrows the chat. */ folded?: boolean;
 }) {
   const { dispatch: storeDispatch, refreshInstances, refreshModels: refreshInstanceModels } = useStoreActions(), state = useStoreSelector((s) => ({ instances: s.instances, modelVariantSessions: s.modelVariantSessions, profile: s.bots.find((candidate) => candidate.id === shown.id) }), sameFields);
@@ -489,7 +490,7 @@ export function ModelPicker({
     title: `${summary}${followLine}${attentionLine}${busyLine}`,
   };
 
-  const trigger = advanced ? (
+  const trigger = advanced && !chatHeader ? (
     <button
       {...triggerProps}
       className={cn(
@@ -534,7 +535,7 @@ export function ModelPicker({
         )}
       />
     </button>
-  ) : <SimpleModelTrigger {...triggerProps} active={active} selection={selection} attention={attention} contained={contained} size={size} folded={folded} summary={summary} />;
+  ) : <SimpleModelTrigger {...triggerProps} modelOnly={chatHeader} active={active} selection={selection} attention={attention} contained={contained} size={size} folded={folded} summary={summary} />;
 
   const simpleMenu = motion.shown && simpleView ? simpleModelMenu({
     instances,
@@ -665,7 +666,7 @@ export function ModelPicker({
                     />
                   )}
 
-                  <div data-model-list className="flex min-h-[min(180px,30dvh)] flex-1 flex-col gap-0.5 overflow-y-auto p-1.5">
+                  <div data-model-list className="flex min-h-[min(152px,30dvh)] flex-1 flex-col gap-0.5 overflow-y-auto p-1.5">
                     {pane === "main" && loadingList ? (
                       <div role="status" className={cn(MENU_LINE, "justify-center text-ink-tertiary")}>
                         <Loader2 size={14} className="shrink-0 animate-spin" aria-hidden="true" />

@@ -15,6 +15,7 @@
   "model.guide.economy": "Text la cost redus",
   "brand.slogan": "Creează-ți propria echipă de agenți AI",
   "native.accountChat.deviceLogin": "Creează un cont sau conectează-te",
+  "browser.preparationFailed": "Nu s-au putut utiliza datele de conectare salvate. Închide acest browser și încearcă din nou.",
   "native.accountChat.browserOpen": "Deschide în browser",
   "native.accountChat.deviceMatch": "Introdu acest cod în browser, apoi revino aici pentru a te conecta.",
   "native.accountChat.deviceExpired": "Acest cod de dispozitiv nu mai este valabil. Reia conectarea.",

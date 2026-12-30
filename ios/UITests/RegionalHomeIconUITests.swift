@@ -12,7 +12,7 @@ final class RegionalHomeIconUITests: XCTestCase {
         ]
         app.launch()
         func openGallery() {
-            app.tabBars.buttons["Home"].tap()
+            app.primaryTab("Home").tap()
             app.buttons["Settings"].tap()
             let row = app.descendants(matching: .any).matching(identifier: "settings-home-icon").firstMatch
             for _ in 0..<10 {
@@ -52,10 +52,10 @@ final class RegionalHomeIconUITests: XCTestCase {
         for style in [machiya, gassho, kominka] {
             XCTAssertTrue(style.waitForExistence(timeout: 5))
         }
-        let tab = app.tabBars.buttons["Home"]
         func reopen() throws -> [UInt8] {
             app.terminate()
             app.launch()
+            let tab = app.primaryTab("Home")
             XCTAssertTrue(tab.waitForExistence(timeout: 10))
             tab.tap()
             return try tabSignature(tab)

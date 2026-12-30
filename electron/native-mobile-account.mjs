@@ -188,6 +188,8 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
           bot.tasks.map((t) => ({
             id: t.threadId,
             bot: bot.id,
+            botName: bot.name,
+            chief: bot.chiefOfStaff === true,
             selected: t.threadId === bot.threadId,
             personal: t.provider === "openai-direct" && t.payer === "personal" && t.modelSelection?.instanceId === "openai-personal",
             phoneOnly: t.provider === "openai-direct" && (t.modelSelection?.instanceId !== "openai-personal" || t.payer !== "personal"),
@@ -205,7 +207,9 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
       drafts.clear();
       return {empty:true};
     }
-    const current = threadId ? threads.find((t) => t.id === threadId) : threads.find((t) => t.selected);
+    const current = threadId ? threads.find(t => t.id === threadId)
+      : threads.find(t => t.id === view?.threadId && t.selected)
+        ?? threads.find(t => t.selected && t.chief) ?? threads.find(t => t.selected);
     if (!current || !uuid.test(current.bot) || !uuid.test(current.id)) {
       view = undefined;
       throw Error("removed");
@@ -254,7 +258,10 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
       viewId: binding.id,
       validViews: Array.from(drafts.values(), saved => saved.id),
       before: cursor,
-      messages: messages.map((m) => ({ id: m.id, role: m.role, text: m.kind === "text" ? m.text : null })),
+      messages: messages.map(m => ({
+        id: m.id, role: m.role, text: m.kind === "text" ? m.text : null,
+        ...(m.role === "bot" && {name: m.from?.name || (current.chief ? current.botName : undefined)}),
+      })),
     };
   }
   async function run(op, args = {}) {

@@ -15,6 +15,7 @@
   "model.guide.economy": "עיבוד טקסט חסכוני",
   "brand.slogan": "בנו את צוות ה־AI שלכם",
   "native.accountChat.deviceLogin": "יצירת חשבון או כניסה לחשבון",
+  "browser.preparationFailed": "לא ניתן להשתמש בפרטי הכניסה השמורים. יש לסגור את הדפדפן הזה ולנסות שוב.",
   "native.accountChat.browserOpen": "פתיחה בדפדפן",
   "native.accountChat.deviceMatch": "הזינו את הקוד הזה בדפדפן ואז חזרו לכאן כדי להיכנס לחשבון.",
   "native.accountChat.deviceExpired": "קוד המכשיר הזה כבר לא בתוקף. התחילו מחדש את תהליך הכניסה לחשבון.",

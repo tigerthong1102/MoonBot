@@ -213,9 +213,12 @@ final class LocalizationLayoutTests: XCTestCase {
             XCTAssertTrue(skip.isHittable, tag)
             XCTAssertEqual(skip.frame.midX, skipFrame.midX, accuracy: 2, tag)
             XCTAssertEqual(skip.frame.midY, skipFrame.midY, accuracy: 2, tag)
+            let directChat = app.buttons["direct-chat-open"]
+            XCTAssertFalse(directChat.exists, tag)
             skip.tap()
             XCTAssertTrue(skip.waitForNonExistence(timeout: 5), tag)
             XCTAssertTrue(entry.waitForExistence(timeout: 5), tag)
+            XCTAssertTrue(directChat.waitForExistence(timeout: 5), tag)
         }
     }
 
@@ -234,20 +237,20 @@ final class LocalizationLayoutTests: XCTestCase {
         XCTAssertLessThanOrEqual(ContinuousClock.now, deadline, context, file: file, line: line)
     }
 
-    // The keyboard resizes the scroll view. The field's accessibility snapshot
-    // can be replaced in the process. Tap the field, then type through the app's
-    // first responder and assert the destination before taking another action.
-    // Only an empty field may be tapped again. Never retry typing or submitting.
     @MainActor
     private func focusEmptyField(_ field: XCUIElement, in app: XCUIApplication) -> Bool {
-        guard field.wait(for: \.isHittable, toEqual: true, timeout: 5) else { return false }
-        field.tap()
+        guard app.wait(for: .runningForeground, timeout: 5),
+              field.wait(for: \.isHittable, toEqual: true, timeout: 5) else { return false }
         let keyboard = app.keyboards.firstMatch
-        if !keyboard.exists, !field.hasFocus, !keyboard.waitForExistence(timeout: 2),
-           !field.hasFocus, field.isHittable {
+        field.tap()
+        if !field.hasFocus && !keyboard.waitForExistence(timeout: 2) {
+            let value = field.value as? String
+            guard app.state == .runningForeground, field.isHittable,
+                  value == nil || value == "" || value == field.placeholderValue else { return false }
             field.tap()
         }
-        return field.isHittable
+        return (field.hasFocus || keyboard.waitForExistence(timeout: 5))
+            && app.state == .runningForeground && field.isHittable
     }
 
     @MainActor

@@ -15,6 +15,7 @@
   "model.guide.economy": "စရိတ်သက်သာသော စာသားလုပ်ငန်း",
   "brand.slogan": "သင့် AI အဖွဲ့ကို ဖွဲ့စည်းပါ",
   "native.accountChat.deviceLogin": "အကောင့်ဖွင့်ပါ သို့မဟုတ် အကောင့်ဝင်ပါ",
+  "browser.preparationFailed": "သိမ်းထားသော အကောင့်ဝင်ရန် အချက်အလက်များကို အသုံးမပြုနိုင်ပါ။ ဤဘရောက်ဇာကို ပိတ်ပြီး ထပ်စမ်းကြည့်ပါ။",
   "native.accountChat.browserOpen": "ဘရောက်ဇာတွင် ဖွင့်ပါ",
   "native.accountChat.deviceMatch": "ဘရောက်ဇာတွင် ဤကုဒ်ကို ထည့်ပြီး အကောင့်ဝင်ရန် ဤနေရာသို့ ပြန်လာပါ။",
   "native.accountChat.deviceExpired": "ဤစက်အတွက် ကုဒ်ကို အသုံးပြု၍ မရတော့ပါ။ အကောင့်ဝင်ခြင်းကို အစမှ ပြန်လုပ်ပါ။",

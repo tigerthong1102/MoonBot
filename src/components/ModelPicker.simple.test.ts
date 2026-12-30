@@ -885,7 +885,7 @@ describe("the model picker in Simple mode", () => {
     };
     fixture.instances = [claude(), codex, plan];
     const opened = open(bot());
-    expect(list(opened).groups.map((entry) => entry.label)).toEqual(["Claude", "OpenAI · Codex", "OpenAI · ChatGPT plan"]);
+    expect(list(opened).groups.map((entry) => entry.label)).toEqual(["Claude", "OpenAI · Codex", "OpenAI · ChatGPT Plan"]);
     expect(labels(opened, "chatgpt")).toEqual(["GPT-5.6 (plan)"]);
     pane(opened)!.props.onPick(plan, "gpt-5.6-plan");
     expect(fixture.dispatch).toHaveBeenLastCalledWith(expect.objectContaining({

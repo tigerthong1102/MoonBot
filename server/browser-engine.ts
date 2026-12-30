@@ -6,6 +6,7 @@ import { chmodSync, constants, copyFileSync, existsSync, mkdirSync, readFileSync
 import { homedir, tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 
+import { BrowserPreparationError } from "../shared/browser-preparation.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import { DATA_DIR } from "./config.ts";
 import { bundledBrowserTarget, browserBundlePaths } from "./browser-bundle-release.ts";
@@ -290,7 +291,7 @@ export async function prepareBrowserSessionState(
       if (hasTarget()) return;
       check();
       if (!await closeBrowserSession(binaryPath, { ...env, AGENT_BROWSER_RESTORE: session }, options.timeoutMs)) {
-        throw new Error("Could not safely prepare saved browser logins. Close this browser and try again.");
+        throw new BrowserPreparationError();
       }
       check();
       if (hasTarget()) return;
@@ -316,8 +317,7 @@ export async function prepareBrowserSessionState(
     preparedBrowserSessions.set(key, pending);
     void pending.catch(() => { if (preparedBrowserSessions.get(key) === pending) preparedBrowserSessions.delete(key); });
   }
-  await pending;
-  check();
+  try { await pending; } finally { check(); }
 }
 
 export type BrowserEngineStatus =

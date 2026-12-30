@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 final class StructuredQuestionUITests: XCTestCase {
@@ -14,7 +15,9 @@ final class StructuredQuestionUITests: XCTestCase {
             "-companion.onboarding.notificationsSeen", "YES"
         ]
         app.launch()
-        let open = app.buttons["question-open-chat"]
+        let open = UIDevice.current.userInterfaceIdiom == .pad
+            ? app.buttons["home-thread.question-thread"]
+            : app.buttons["question-open-chat"]
         XCTAssertTrue(open.waitForExistence(timeout: 10))
         open.tap()
         let submit = app.buttons["question-submit"]

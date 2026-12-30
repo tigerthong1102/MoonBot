@@ -172,6 +172,24 @@ final class LocalChatDraftTests: XCTestCase {
         XCTAssertEqual(ChatView.displayedThreadTitle(.bot(bot), mobile: false), untitled)
         XCTAssertEqual(HomeChatLaunch.displayThreadTitle("Project", threadID: "root", bot: bot, mobile: true), "Project")
         var task = try XCTUnwrap(bot.threadGroups().first?.tasks.first)
+        XCTAssertEqual(bot.threadLabel(task, mobile: true), "Ken")
+        task.title = "StartupBot"
+        var child = task
+        child.threadId = "child"
+        bot.tasks = [task, child]
+        XCTAssertEqual(bot.threadLabel(task, mobile: true), "Ken")
+        XCTAssertEqual(bot.threadLabel(task, mobile: false), "StartupBot")
+        XCTAssertEqual(bot.threadLabel(child, mobile: true), "StartupBot")
+        XCTAssertEqual(bot.localizedThreadGroups(matching: "Ken", mobile: true).flatMap(\.tasks).map(\.threadId), ["root"])
+        XCTAssertEqual(bot.localizedThreadGroups(matching: "StartupBot", mobile: true).flatMap(\.tasks).map(\.threadId), ["child"])
+        XCTAssertTrue(bot.localizedThreadGroups(matching: "Ken", mobile: false).isEmpty)
+        let renamed = try JSONDecoder().decode(BotTask.self, from: Data(
+            #"{"threadId":"root","title":"StartupBot","titleMode":"manual","createdAt":1}"#.utf8
+        ))
+        bot.tasks = [renamed]
+        XCTAssertEqual(bot.threadLabel(renamed, mobile: true), "StartupBot")
+        XCTAssertEqual(ChatView.displayedThreadTitle(.bot(bot), mobile: true), "StartupBot")
+        XCTAssertEqual(bot.localizedThreadGroups(matching: "StartupBot", mobile: true).flatMap(\.tasks).map(\.threadId), ["root"])
         task.title = untitled
         bot.tasks = [task]
         XCTAssertEqual(ChatView.displayedThreadTitle(.bot(bot), mobile: true), untitled)

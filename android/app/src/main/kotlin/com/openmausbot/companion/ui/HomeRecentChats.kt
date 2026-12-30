@@ -41,15 +41,13 @@ internal fun ThreadShortcuts.homeEntries(
         if (root && chief.threadId == thread && state.hasLoadedPage(thread) && state.visibleTranscript(thread).isEmpty()) {
             return@mapNotNull null
         }
-        val title = if (root && entry.title == "StartupBot" && chief.name == "Ken" && chief.title == "CEO")
-            chief.name else entry.title
         val tasks = when (chat) {
             is Chat.BotChat -> chat.bot.tasks
             is Chat.RoomChat -> chat.room.tasks
         }
         val updated = tasks?.firstOrNull { it.threadId == thread }?.updatedAt ?: 0.0
         val latest = state.visibleTranscript(thread).lastOrNull()?.at ?: 0.0
-        HomeEntry(chat, title, lines[thread], maxOf(entry.created, updated, latest))
+        HomeEntry(chat, entry.title, lines[thread], maxOf(entry.created, updated, latest))
     }.sortedByDescending { it.last }
 }
 

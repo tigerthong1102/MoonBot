@@ -15,6 +15,7 @@
   "model.guide.economy": "Text de baix cost",
   "brand.slogan": "Crea el teu equip d’IA",
   "native.accountChat.deviceLogin": "Crea un compte o inicia la sessió",
+  "browser.preparationFailed": "No s’han pogut utilitzar les dades d’inici de sessió desades. Tanca aquest navegador i torna-ho a provar.",
   "native.accountChat.browserOpen": "Obre al navegador",
   "native.accountChat.deviceMatch": "Introdueix aquest codi al navegador i torna aquí per iniciar la sessió.",
   "native.accountChat.deviceExpired": "Aquest codi de dispositiu ja no és vàlid. Torna a començar el procés d’inici de sessió.",

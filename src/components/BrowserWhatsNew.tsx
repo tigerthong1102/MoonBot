@@ -1,4 +1,5 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+// Modified for StartupBot.
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { updatesPlacement } from "@/lib/updates-placement";
 import { UpdateChoices } from "./UpdateChoices";
 import { UpdateFeedback } from "./UpdateFeedback";
@@ -223,15 +224,6 @@ function Feed({
           </button>
         )}
       </div>
-      <a
-        className="flex min-h-9 shrink-0 flex-wrap items-center justify-center gap-1 border-t border-hairline px-2 text-[13px] font-medium text-ink-secondary hover:text-ink hover:underline touch:min-h-11"
-        {...external}
-        href={siteHome("news", lang)}
-        dir="ltr"
-      >
-        news.startupbot.ai · <bdi>{editionName(lang)}</bdi>
-        <ArrowUpRight size={14} aria-hidden="true" />
-      </a>
     </>
   );
 }
@@ -245,10 +237,17 @@ export function BrowserWhatsNew({ mobile = false }: { mobile?: boolean }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const picker = useRef<HTMLButtonElement>(null);
+  const personalize = useRef<HTMLButtonElement>(null);
+  const refresh = useRef<HTMLButtonElement>(null);
+  const close = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef<"refresh" | "personalize" | null>(null);
   const tabbing = useRef(false);
   const timer = useRef<number | undefined>(undefined);
   const [open, setOpen] = useState(false);
   const [editing, edit] = useState(false);
+  const pendingWrite = useRef<Promise<void> | null>(null);
+  const saveId = useRef(0);
+  const [reconciled, setReconciled] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const [choosing, setChoosing] = useState(false);
@@ -269,8 +268,10 @@ export function BrowserWhatsNew({ mobile = false }: { mobile?: boolean }) {
     window.clearTimeout(timer.current);
   }
   function dismiss() {
+    returnFocus.current = null;
     cancel();
     edit(false);
+    setBusy(false);
     setError(false);
     setResult(undefined);
     setOpen(false);
@@ -280,6 +281,9 @@ export function BrowserWhatsNew({ mobile = false }: { mobile?: boolean }) {
   useEffect(() => cancel, []);
   useEffect(() => {
     const reset = () => {
+      pendingWrite.current = null;
+      saveId.current++;
+      setReconciled(false);
       forgetUpdates();
       dismiss();
     };
@@ -287,29 +291,71 @@ export function BrowserWhatsNew({ mobile = false }: { mobile?: boolean }) {
     window.addEventListener("pagehide", reset);
     return () => {
       off?.();
+      saveId.current++;
+      pendingWrite.current = null;
       forgetUpdates();
       window.removeEventListener("pagehide", reset);
     };
   }, []);
-  async function save(action: Action, choices?: Choices) {
-    if (!data?.profile || busy) return;
-    setBusy(true);
-    try {
-      await updateChoices(data.profile, action, choices);
-      setError(false);
-    } catch {
-      setError(true);
-    } finally {
-      setBusy(false);
-      edit(false);
-      setRevision((n) => n + 1);
+  function closeEditor() {
+    if (panel.current?.contains(document.activeElement) || document.activeElement === document.body) {
+      personalize.current?.focus({ preventScroll: true });
     }
+    edit(false);
   }
+  const reload = useCallback((target: "refresh" | "personalize") => {
+    const active = document.activeElement;
+    const inRegionPicker = active === picker.current || picker.current?.getAttribute("aria-expanded") === "true";
+    if (panel.current && active !== close.current && !inRegionPicker && (panel.current.contains(active) || active === document.body)) {
+      returnFocus.current = target;
+      close.current?.focus({ preventScroll: true });
+    }
+    edit(false);
+    setRevision(n => n + 1);
+  }, []);
+  useLayoutEffect(() => {
+    if (!data || !returnFocus.current) return;
+    const destination = returnFocus.current === "refresh" ? refresh : personalize;
+    returnFocus.current = null;
+    if (document.activeElement === close.current) destination.current?.focus({ preventScroll: true });
+  }, [data]);
+  async function save(action: Action, choices?: Choices) {
+    const openedPanel = panel.current;
+    if (!openedPanel || !data?.profile || busy || reconciled) return;
+    setBusy(true);
+    setError(false);
+    const id = ++saveId.current;
+    setReconciled(false);
+    const write = updateChoices(data.profile, action, choices, () => {
+      if (id !== saveId.current) return;
+      setError(false);
+      setReconciled(true);
+    });
+    pendingWrite.current = write;
+    const failed = await write.then(() => false, () => true);
+    if (pendingWrite.current !== write) return;
+    pendingWrite.current = null;
+    setError(failed);
+    if (panel.current !== openedPanel) return;
+    setBusy(false);
+    reload("personalize");
+  }
+
+  useEffect(() => {
+    if (!reconciled || editing) return;
+    setReconciled(false);
+    reload("personalize");
+  }, [reconciled, editing, reload]);
 
   useEffect(() => {
     if (!open || !lang) return;
     const controller = new AbortController();
-    getBulletin(lang, region, controller.signal, revision > 0)
+    const read = async () => {
+      if (pendingWrite.current) await pendingWrite.current.catch(() => {});
+      controller.signal.throwIfAborted();
+      return getBulletin(lang, region, controller.signal, revision > 0);
+    };
+    read()
       .then((value) => {
         if (!controller.signal.aborted) {
           activate(value.profile);
@@ -345,14 +391,17 @@ export function BrowserWhatsNew({ mobile = false }: { mobile?: boolean }) {
       card.style.top = below ? rect.bottom + 4 + "px" : "auto";
       card.style.bottom = below ? "auto" : innerHeight - rect.top + 4 + "px";
       const room = below ? innerHeight - rect.bottom : rect.top;
-      card.style.maxHeight = Math.max(0, Math.min(456, room - 12)) + "px";
+      const height = Math.max(0, Math.min(456, room - 12));
+      card.style.maxHeight = height + "px";
+      const header = card.firstElementChild?.getBoundingClientRect().height ?? 0;
+      card.toggleAttribute("data-compact", height - header < 10 * parseFloat(getComputedStyle(document.documentElement).fontSize));
     }
     function escape(e: KeyboardEvent) {
       if (e.key !== "Escape" || e.isComposing) return;
       e.preventDefault();
       e.stopPropagation();
       if (editing) {
-        edit(false);
+        closeEditor();
       } else if (choosing) {
         setChoosing(false);
         picker.current?.focus({ preventScroll: true });
@@ -361,9 +410,11 @@ export function BrowserWhatsNew({ mobile = false }: { mobile?: boolean }) {
         dismiss();
       }
     }
+    card.scrollTop = 0;
     place();
     const observer = new ResizeObserver(place);
     observer.observe(anchor);
+    if (card.firstElementChild) observer.observe(card.firstElementChild);
     if (sidebar) observer.observe(sidebar);
     window.addEventListener("resize", place);
     window.addEventListener("keydown", escape, true);
@@ -435,56 +486,65 @@ export function BrowserWhatsNew({ mobile = false }: { mobile?: boolean }) {
           aria-label={copy.title}
           data-whats-new-panel=""
           className={
-            "popover-surface @container/updates fixed inset-auto z-50 m-0 flex box-border flex-col overflow-hidden rounded-xl border border-hairline p-0 text-ink [overflow-wrap:anywhere] " +
+            "popover-surface @container/updates fixed inset-auto z-50 m-0 flex box-border flex-col overflow-y-auto overscroll-contain rounded-xl data-compact:block border border-hairline p-0 text-ink [overflow-wrap:anywhere] " +
             (editing || choosing ? "h-[456px]" : "h-auto")
           }
         >
-          <div className="flex min-h-12 shrink-0 items-center gap-1 px-2 @max-[18rem]/updates:[--spacing:4px] @max-[18rem]/updates:[&>button]:min-h-11!">
-            <h2 className="min-w-0 flex-1 ps-2 text-[15px] font-semibold leading-5">
+          <div className="flex min-h-12 shrink-0 flex-wrap items-center gap-x-1 px-2 @min-[24rem]/updates:flex-nowrap">
+            <h2 title={choosing ? copy.country : copy.title}
+              className="min-w-0 flex-1 ps-2 text-[15px] font-semibold leading-5 @min-[24rem]/updates:min-w-28">
               {choosing ? copy.country : copy.title}
             </h2>
-            {data?.profile && !choosing && (
+            <div className={editing || choosing
+              ? "contents @max-[17rem]/updates:order-last @max-[17rem]/updates:flex @max-[17rem]/updates:basis-full"
+              : "order-last flex min-w-0 basis-full items-center gap-1 @max-[10rem]/updates:flex-wrap @min-[24rem]/updates:order-none @min-[24rem]/updates:max-w-[61.8%] @min-[24rem]/updates:basis-auto"}
+            >
               <button
                 type="button"
-                className={icon}
-                aria-label={t("personalUpdates.personalize")}
-                aria-expanded={editing}
-                onClick={() => edit(!editing)}
+                hidden={editing}
+                ref={picker}
+                data-market=""
+                aria-expanded={choosing}
+                aria-label={copy.country + " · " + country}
+                title={choosing ? undefined : country}
+                onClick={() => setChoosing(!choosing)}
+                className="ui-button ui-button-ghost me-auto min-w-0 gap-1! px-2! text-ink-secondary touch:min-h-11! touch:min-w-11!"
               >
-                <SlidersHorizontal size={16} />
+                {choosing ? (
+                  <ArrowLeft className="rtl:rotate-180" size={15} aria-hidden="true" />
+                ) : (
+                  <>
+                    <MapPin size={14} className="shrink-0" aria-hidden="true" />
+                    <span className="truncate">{country}</span>
+                  </>
+                )}
               </button>
-            )}
-            {!editing && !choosing && !!data?.stories.length && (
-              <button type="button" className="ui-icon-button size-11 shrink-0" disabled={busy}
-                aria-label={t("organization.refresh")} title={t("organization.refresh")}
-                onClick={() => setRevision(n => n + 1)}>
-                <RefreshCw size={16} aria-hidden="true" />
-              </button>
-            )}
-            <button
-              type="button"
-              hidden={editing}
-              ref={picker}
-              data-market=""
-              aria-expanded={choosing}
-              aria-label={copy.country + " · " + country}
-              title={choosing ? undefined : country}
-              onClick={() => setChoosing(!choosing)}
-              className="ui-button ui-button-ghost min-w-0 max-w-[46%] @max-[15rem]/updates:w-11 gap-1! px-2! text-ink-secondary touch:min-h-11!"
-            >
-              {choosing ? (
-                <ArrowLeft className="rtl:rotate-180" size={15} aria-hidden="true" />
-              ) : (
-                <>
-                  <MapPin size={14} className="shrink-0" aria-hidden="true" />
-                  <span className="truncate @max-[15rem]/updates:sr-only">{country}</span>
-                </>
+              {data?.profile && !choosing && (
+                <button
+                  type="button"
+                  className={icon}
+                  ref={personalize}
+                  aria-label={t("personalUpdates.personalize")}
+                  aria-expanded={editing}
+                  onClick={() => edit(!editing)}
+                >
+                  <SlidersHorizontal size={16} aria-hidden="true" />
+                </button>
               )}
-            </button>
+              {!editing && !choosing && !!data?.stories.length && (
+                <button type="button" className={icon} disabled={busy}
+                  aria-label={t("organization.refresh")} title={t("organization.refresh")}
+                  ref={refresh}
+                  onClick={() => reload("refresh")}>
+                  <RefreshCw size={16} aria-hidden="true" />
+                </button>
+              )}
+            </div>
             <button
               type="button"
               className={icon}
               aria-label={t("common.close")}
+              ref={close}
               onClick={() => {
                 trigger.current?.focus();
                 dismiss();
@@ -498,33 +558,54 @@ export function BrowserWhatsNew({ mobile = false }: { mobile?: boolean }) {
               {t("personalUpdates.couldNotSaveReviewYour")}
             </p>
           )}
+          {editing && reconciled && (
+            <button type="button" className="ui-button ui-button-ghost h-auto! whitespace-normal! px-3! touch:min-h-11!" onClick={closeEditor}>
+              {t("personalUpdates.refreshPreferences")}
+            </button>
+          )}
           {editing && data?.profile ? (
-            <UpdateChoices profile={data.profile} busy={busy} close={() => edit(false)} save={save} />
+            <UpdateChoices profile={data.profile} busy={busy} stale={reconciled} close={closeEditor} save={save} />
           ) : choosing ? (
             <RegionList lang={uiLang} region={region} detected={detected} choose={changeRegion} />
           ) : (
-            <div key={key} className="min-h-0 flex-auto overflow-y-auto overscroll-contain">
-              {data?.profile && !data.profile.settings.dismissed && (
-                <div className="flex flex-wrap items-center justify-center @max-[18rem]/updates:[--spacing:4px]">
-                  <button
-                    type="button"
-                    onClick={() => edit(true)}
-                    className="ui-button ui-button-ghost h-auto! whitespace-normal! px-2! text-accent touch:min-h-11!"
-                  >
-                    {t("personalUpdates.chooseYourInterests")}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => save("later")}
-                    className="ui-button ui-button-ghost px-2! touch:min-h-11!"
-                  >
-                    {t("personalUpdates.notNow")}
-                  </button>
-                </div>
+            <div key={key} className="flex min-h-0 flex-auto flex-col overflow-y-auto overscroll-contain">
+              <div className="min-h-12 overflow-y-auto">
+                {data?.profile && !data.profile.settings.dismissed && (
+                  <div className="flex flex-wrap items-center justify-center @max-[18rem]/updates:[--spacing:4px]">
+                    <button
+                      type="button"
+                      onClick={() => edit(true)}
+                      className="ui-button ui-button-ghost h-auto! whitespace-normal! px-2! text-accent touch:min-h-11!"
+                    >
+                      {t("personalUpdates.chooseYourInterests")}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => save("later")}
+                      className="ui-button ui-button-ghost px-2! touch:min-h-11!"
+                    >
+                      {t("personalUpdates.notNow")}
+                    </button>
+                  </div>
+                )}
+                {lang ? <Feed save={save} busy={busy} lang={lang} data={data} retry={() => reload("refresh")} /> :
+                  <p role="status" className="p-4 text-sm text-ink-secondary">{t("chat.find.noResults")}</p>}
+              </div>
+              {lang && (
+                <a
+                  className="block min-h-9 shrink-0 content-center border-t border-hairline px-2 py-1 text-center text-[13px] font-medium text-ink-secondary hover:text-ink hover:underline touch:min-h-11"
+                  {...external}
+                  href={siteHome("news", lang)}
+                  dir="ltr"
+                >
+                  news.startupbot.ai{" "}
+                  <span className="inline-flex max-w-full items-center gap-1 align-middle">
+                    · <bdi>{editionName(lang)}</bdi>
+                    <ArrowUpRight className="shrink-0" size={14} aria-hidden="true" />
+                  </span>
+                </a>
               )}
-              {lang ? <Feed save={save} busy={busy} lang={lang} data={data} retry={() => setRevision((n) => n + 1)} /> :
-                <p role="status" className="p-4 text-sm text-ink-secondary">{t("chat.find.noResults")}</p>}
             </div>
           )}
         </div>

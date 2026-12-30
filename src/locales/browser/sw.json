@@ -15,6 +15,7 @@
   "model.guide.economy": "Maandishi kwa gharama ndogo",
   "brand.slogan": "Unda timu yako ya AI",
   "native.accountChat.deviceLogin": "Fungua akaunti au ingia",
+  "browser.preparationFailed": "Imeshindikana kutumia maelezo ya kuingia yaliyohifadhiwa. Funga kivinjari hiki kisha ujaribu tena.",
   "native.accountChat.browserOpen": "Fungua kwenye kivinjari",
   "native.accountChat.deviceMatch": "Weka msimbo huu kwenye kivinjari chako, kisha urudi hapa ili uingie.",
   "native.accountChat.deviceExpired": "Msimbo huu wa kifaa si halali tena. Anza upya mchakato wa kuingia.",

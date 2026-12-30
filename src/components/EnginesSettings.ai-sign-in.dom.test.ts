@@ -44,8 +44,12 @@ afterEach(async () => { await act(async () => root.unmount()); container.remove(
 
 const show = async () => {
   await act(async () => { root.render(createElement(RichMessageRow, { botId: "kiwi", botName: "Kiwi", threadId: "t-kiwi", message: card })); });
-  await vi.waitFor(() => expect(container.querySelector("[data-ai-sign-in], [data-admin-only], [data-settings-card]:not(:empty)")).not.toBeNull(), { timeout: 5000 }).catch(() => {});
-  await act(async () => { await new Promise((done) => setTimeout(done, 0)); });
+  await act(async () => { await vi.dynamicImportSettled(); });
+  expect(container.querySelector('[data-settings-card="ai-sign-in"]')).not.toBeNull();
+  if (!fixture.team) {
+    const ready = fixture.admin ? "[data-ai-sign-in]" : "[data-admin-only]";
+    await vi.waitFor(() => expect(container.querySelector(ready)).not.toBeNull(), { timeout: 5000 });
+  }
 };
 const rows = () => [...container.querySelectorAll("[data-simple-engine]")].map((row) => row.getAttribute("data-simple-engine"));
 

@@ -141,7 +141,7 @@ class OnboardingRoutingTest {
 
         compose.onNodeWithContentDescription("Settings").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("Connect a computer").assertIsDisplayed()
+        compose.onNodeWithText("Connect Computer").assertIsDisplayed()
         compose.onNodeWithText("Enable notifications").assertDoesNotExist()
         compose.onNodeWithText("Privacy").assertExists()
         compose.onNodeWithText("Help improve StartupBot").assertDoesNotExist()

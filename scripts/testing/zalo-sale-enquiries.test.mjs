@@ -1,20 +1,20 @@
-import {afterEach,beforeEach,expect,it,vi} from "vitest";
+import {afterEach,beforeEach,expect,it,onTestFinished,vi} from "vitest";
 import {shopFixture} from "./zalo-shop-fixture.mjs";
 
-let test;
 beforeEach(()=>{
   vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_PILOT","1");
   vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_WEBHOOK_PILOT","1");
 });
-afterEach(async()=>{
-  try{await test?.f.close();}finally{test=undefined;vi.unstubAllEnvs();}
-});
+afterEach(()=>{vi.unstubAllEnvs();});
 async function setup(desk=true,products=[{name:"Cơm gà",price:45000,limit:5}]){
-  test=await shopFixture({shop:{products,fee:15000}});
-  test.f.settings.zaloInboxDesk=desk;
-  await test.f.reopen();
-  await test.activate();
-  return test;
+  const pending=shopFixture({shop:{products,fee:15000},zaloInboxDesk:desk});
+  onTestFinished(async()=>{
+    const {f}=await pending;
+    await f.close();
+  });
+  const fixture=await pending;
+  await fixture.activate();
+  return {...fixture,delivered:()=>deliverOrder(fixture)};
 }
 it.each(["2 cơm gà ship 23 Lê Lợi hết nhiêu?","2 com ga giao 23 le loi het bn"])(
   "quotes the delivery total without creating or reserving an order · %s",async query=>{
@@ -99,12 +99,12 @@ it.each([true,false])("prices each alternative for the requested quantity withou
   expect((await command("sync")).orders).toMatchObject([{id:"DH001",phase:"quote",total:90000}]);
 });
 
-async function delivered(){
-  const {hook,event,command}=test;
+async function deliverOrder({hook,event,command}){
   for(const text of ["1 cơm gà tự lấy","Chốt DH001-1"])
     expect((await hook(event("buyer",text))).status).toBe(200);
-  for(const step of ["ready","delivered"]){
+  for(const [phase,step] of [["kitchen","ready"],["shipping","delivered"]]){
     const row=await command("sync"),o=row.orders[0];
+    expect(o).toMatchObject({id:"DH001",phase,hold:""});
     await command("step",{step,id:o.id,authority:row.authority,orderAt:o.at,orderRevision:o.revision},row);
   }
   const s=await command("sync");
@@ -209,7 +209,7 @@ it.each([
 });
 
 it.each(["refund","collect","payment"])("invalidates only the affected drafts and queued replies on live %s",async action=>{
-  const {hook,event,command,bot,f}=await setup("manual");
+  const {hook,event,command,bot,f,delivered}=await setup("manual");
   if(action==="refund"){
     for(const text of ["2 cơm gà tự lấy, đã chuyển khoản cọc 30.000 đồng","Hủy đơn"])await hook(event("buyer",text));
     const row=await command("sync");
@@ -272,7 +272,7 @@ it.each([
   ["mình đã nhận hoàn tiền cọc đơn DH001 rồi","support"],["xin hủy đơn vừa rồi","support"],
   ["chuyển rồi nha","payment"],["coc 20k don DH001","payment"],["deposit for DH001","payment"],
 ])("keeps after-sales requests out of the next shift: %s",async(text,topic)=>{
-  const {hook,event,command,f}=await setup();
+  const {hook,event,command,f,delivered}=await setup();
   const old=await delivered(),e=event("buyer",text);
   for(const message of [e,e])expect((await hook(message)).status).toBe(200);
   const s=await command("sync");
@@ -287,7 +287,7 @@ it.each([
 });
 
 it.each([true,"manual"])("keeps payment follow-ups out of sales and permits normal settlement, desk %s",async desk=>{
-  const {bot,f,hook,event,command}=await setup(desk);
+  const {bot,f,hook,event,command,delivered}=await setup(desk);
   const old=await delivered(),before=bot.sent.length;
   const claim="Mình đã ck đơn DH001 rồi ạ",e=event("buyer",claim);
   for(const report of [e,e])expect((await hook(report)).status).toBe(200);
@@ -335,7 +335,7 @@ it.each([
   "I want to return my previous order and buy 2 cơm gà pickup",
   "I paid for DH001, please order 2 cơm gà pickup",
 ])("keeps an explicit new purchase with an after-sales request for order review · %s",async text=>{
-  const {hook,event,command,f}=await setup();
+  const {hook,event,command,f,delivered}=await setup();
   const previous=await delivered();
   await hook(event("buyer",text));
   const s=await command("sync");
@@ -387,7 +387,7 @@ it("does not confuse an accented cup with a customer deposit",async()=>{
 });
 
 it("never matches an order by the payment reference supplied by a different customer",async()=>{
-  const {command,hook,event,bot}=await setup();
+  const {command,hook,event,bot,delivered}=await setup();
   const old=await delivered();
   await hook(event("other","Đã chuyển khoản cho DH001"));
   await hook(event("buyer","Đã chuyển khoản rồi"));
@@ -403,7 +403,7 @@ it("never matches an order by the payment reference supplied by a different cust
 });
 
 it("keeps standalone past payments separate without losing a cancellation in the same message",async()=>{
-  const {command,event,hook}=await setup();
+  const {command,event,hook,delivered}=await setup();
   await delivered();
   await hook(event("buyer","1 com ga tu lay"));
   await hook(event("buyer","Mình đã CK đơn DH001 rồi ạ"));
@@ -484,7 +484,7 @@ it.each([
   "Mình đã CK tiền cơm gà rồi ạ","Mình đã ck cả tiền ship rồi nhé",
   "Mình đã CK 45.000đ cho cơm gà rồi","Đã ck luôn ship nhé",
 ])("keeps a payment note about delivered goods or fees out of a new order · %s",async text=>{
-  const {hook,event,command,bot}=await setup();
+  const {hook,event,command,bot,delivered}=await setup();
   const previous=await delivered();
   await hook(event("buyer",text));
   const row=await command("sync");
@@ -496,7 +496,7 @@ it.each([
 });
 
 it("still holds a new purchase that includes a payment claim for the owner to check",async()=>{
-  const {hook,event,command}=await setup();
+  const {hook,event,command,delivered}=await setup();
   const previous=await delivered();
   await hook(event("buyer","2 cơm gà đã CK rồi ạ"));
   const row=await command("sync");
@@ -506,7 +506,7 @@ it("still holds a new purchase that includes a payment claim for the owner to ch
 });
 
 it("ignores ordinary thanks after delivery and still recognizes a new purchase",async()=>{
-  const {hook,event,command,bot}=await setup();
+  const {hook,event,command,bot,delivered}=await setup();
   const previous=await delivered(),sent=bot.sent.length;
   for(const text of ["da","vang","Cảm ơn shop!","Thanks!","👍","OK ạ","Dạ cảm ơn nhiều nhé 👍🏽"])
     await hook(event("buyer",text));

@@ -294,6 +294,12 @@ it("keeps a native task preference when recovering an expired first turn", async
     expect(f.ledger.recoverPreparing("alice",body.id)).toBe(true);
     expect(f.ledger.db.prepare("SELECT id FROM mobile_threads WHERE owner=? AND id=?").get("alice",body.thread)).toEqual({id:body.thread});
     expect(JSON.parse(f.ledger.db.prepare("SELECT value FROM mobile_native_task_preferences WHERE owner=? AND thread=?").get("alice",body.thread).value).pinned).toBe(true);
+    const roster = async () => (await (await fetch(f.url + "/api/bots",{headers})).json()).bots;
+    const rename = await fetch(f.url + "/api/bots/" + bot.id + "/tasks/" + body.thread,{
+      method:"PATCH",headers,body:JSON.stringify({title:"Plans"}),
+    });
+    expect(rename.status).toBe(200);
+    expect((await roster())[0]).toMatchObject({id:bot.id,name:"Ken",tasks:[{title:"Plans",pinned:true}]});
   } finally {
     release.resolve();
     await first;

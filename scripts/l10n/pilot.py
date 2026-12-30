@@ -227,6 +227,7 @@ def ios_identities(english, ios):
         "mobile_allow_drafts": "App/StartupBotMobile/Send desktop tasks to my receiving computer",
         "mobile_erase_history_confirm": "App/StartupBotMobile/Permanently erase all standalone chats for this account from the active chat database? Inbox, wallet records and backups are outside this action.",
         "ui_onboardingcopy_welcome_subtitle": "App/Localizable/Build Your AI Team",
+        "ui_connect_a_computer": "App/Localizable/Connect a computer",
         "mobile_wait_for_turn": "App/Localizable/Wait for this turn to finish",
         "mobile_import_text": "App/Localizable/Import text",
         "mobile_import_text_limit": "App/Localizable/The file and draft together must fit within 8 KiB.",

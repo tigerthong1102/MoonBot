@@ -174,6 +174,15 @@ struct ChatListView: View {
         }
     }
 
+    private var agentTabLabel: some View {
+        Label {
+            Text(verbatim: AgentDirectory.title)
+        } icon: {
+            if let image = chiefTabImage { Image(uiImage: image).renderingMode(.original) }
+            else { Image(systemName: "person.crop.circle") }
+        }
+    }
+
     private var rosterTabs: some View {
         TabView(selection: $tab) {
             searchablePage(.home) { roster(.home) }
@@ -188,11 +197,11 @@ struct ChatListView: View {
                 .tag(RosterTab.home)
             searchablePage(.bots) { roster(.bots) }
                 .tabItem {
-                    Label {
-                        Text(verbatim: AgentDirectory.title)
-                    } icon: {
-                        if let image = chiefTabImage { Image(uiImage: image).renderingMode(.original) }
-                        else { Image(systemName: "person.crop.circle") }
+                    if UIDevice.current.userInterfaceIdiom == .pad {
+                        agentTabLabel.labelStyle(.iconOnly)
+                            .accessibilityLabel(Text(verbatim: AgentDirectory.title))
+                    } else {
+                        agentTabLabel
                     }
                 }
                 .tag(RosterTab.bots)
@@ -1164,7 +1173,7 @@ struct ChatListView: View {
 
     private func matchesThread(_ chat: Chat) -> Bool {
         guard case let .bot(bot) = chat else { return false }
-        return !bot.localizedThreadGroups(matching: query).isEmpty
+        return !bot.localizedThreadGroups(matching: query, mobile: session.isMobileAccount).isEmpty
     }
 
     private func summaries(for bots: [Bot]) -> [ChatSummary] {

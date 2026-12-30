@@ -129,3 +129,11 @@ Deploy the two named service bindings in `account-history.bindings.json` in stag
    Expose the private gateway method `replyAccountTranscript(identity,input)` only for the same owned issuer. Delegate to `replyAccountTranscript(this.ledger, mobileOrigin, request => this.fetch(request), identity, input)` from the bundle. Keep the `expectedLast` check in the gateway send transaction. Do not expose either RPC on the review gateway.
 3. Verify the companion endpoint with two isolated accounts. Bind `MOBILE_HISTORY` to the web Worker. The web client displays the history control when this binding and a verified account are available. Release compatible native clients only after both directions pass.
 4. Verify photo bytes, a refused request from another account, session revocation during a read, deletion and pagination. Use synthetic documents and isolated traffic. Restore the earlier client and Worker versions in reverse order to roll back. No database migration or workspace deletion is required.
+
+## Account services for the hosted app
+
+The live configuration also requires the StartupBot Accounts service to export
+`ReferralPortal` and serve `/account/referrals`. Check these before deployment.
+Keep the existing Accounts deployment when updating the web client. A checkout
+without those routes cannot replace Accounts. Verify sign-in, sign-out and
+referral navigation with a separate QA account after promotion.

@@ -1,5 +1,6 @@
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
+import { BROWSER_PREPARATION_FAILED } from "../../shared/browser-preparation";
 import { requestTooLargeModel } from "../../shared/request-too-large";
 
 const UNREACHABLE = /^(?:TypeError:\s*)?(?:Failed to fetch|NetworkError when attempting to fetch resource\.?|Load failed|fetch failed)$/i;
@@ -42,6 +43,10 @@ const STATUS_PREFIX = /^(?:[\w-]+ ){0,2}(?:API Error|HTTP|status(?: code)?)[:\s]
 const REASON_PHRASE = /^(?:[A-Z][a-z]+ ?){1,4}\.?$/;
 
 export function plainErrorLine(raw: string): string | undefined {
+  if (raw.trim() === BROWSER_PREPARATION_FAILED) return t("browser.preparationFailed");
+  if (/\bcredit_balance_exhausted\b/i.test(raw) && /https:\/\/platform\.openai\.com\/settings\/organization\/billing(?:\/|\b)/i.test(raw)) {
+    return t("browserVoice.billing");
+  }
   const tooLargeFor = requestTooLargeModel(raw);
   if (tooLargeFor) return t("chat.error.requestTooLarge", { model: tooLargeFor });
   if (!isTechnicalError(raw)) return undefined;

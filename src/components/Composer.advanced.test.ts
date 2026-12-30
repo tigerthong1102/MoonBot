@@ -125,7 +125,7 @@ describe("the Advanced composer in a bot chat", () => {
     expect(classes(".mention-editor")).toContain("basis-full");
   });
 
-  it("keeps the footer calm: a quiet paperclip, the model, Context, and one call button with no chevron of its own", () => {
+  it("keeps the footer calm: a quiet paperclip, Context, and one call button with no chevron of its own", () => {
     render({ bot });
     const tools = container.querySelector("[data-composer-tools]")!;
     expect(tools.querySelector("[data-composer-plus] .lucide-paperclip")).not.toBeNull();
@@ -136,8 +136,8 @@ describe("the Advanced composer in a bot chat", () => {
     expect(container.querySelector('[data-testid="place-chip"]')).toBeNull();
     expect(container.querySelector("[data-goal-chip]")).toBeNull();
     expect(container.querySelector("[data-approval-chip]")).toBeNull();
-    expect(tools.querySelector("[data-test-model]")).not.toBeNull();
-    expect(fixture.model).toMatchObject({ bot: { id: "atlas" }, threadId: "atlas-thread", quiet: true });
+    expect(tools.querySelector("[data-test-model]")).toBeNull();
+    expect(fixture.model).toBeNull();
     expect(container.querySelector("[data-composer-context]")).not.toBeNull();
     expect(fixture.call).toMatchObject({ bot: { id: "atlas" }, placement: "composer", modeMenu: false });
     expect(fixture.call?.fill).toBeUndefined();
@@ -290,10 +290,10 @@ describe("the Advanced composer in a bot chat", () => {
     }));
   });
 
-  it("keeps the model in the footer while the conversation loads, with the tools put away", () => {
+  it("does not duplicate the model in the footer while the conversation loads", () => {
     render({ bot: { ...bot, awaitingThreadSnapshot: true } });
     expect(plus()).toBeNull();
-    expect(container.querySelector("[data-test-model]")).not.toBeNull();
+    expect(container.querySelector("[data-test-model]")).toBeNull();
   });
 });
 

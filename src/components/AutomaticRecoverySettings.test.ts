@@ -63,6 +63,19 @@ beforeEach(() => {
 });
 
 describe("AutomaticRecoverySettings", () => {
+  it("keeps the subscription brand and a custom account name distinct", () => {
+    const [engine] = fixture.instances;
+    fixture.instances = [
+      { ...engine, instanceId: "chatgpt", displayName: "Kế hoạch ChatGPT" },
+      { ...engine, instanceId: "chatgpt-work", displayName: "Studio" },
+    ];
+    fixture.config = { automaticRecovery: { enabled: true, backup: { instanceId: "chatgpt", model: "m" } } };
+    const { html } = render();
+    expect(html).toContain("ChatGPT Plan");
+    expect(html).not.toContain("Kế hoạch ChatGPT");
+    expect(html).toContain("Studio");
+  });
+
   it("starts off with one short line and no Save; Learn more explains scope, no replay, provider charges and a bot's own backups", () => {
     const view = render();
     expect(view.toggle.props.checked).toBe(false);

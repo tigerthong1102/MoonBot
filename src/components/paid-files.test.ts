@@ -52,6 +52,23 @@ it.each(["cancel", "switch"])("does not publish pending bytes after %s, or queue
   expect(setFiles).not.toHaveBeenCalled();
 });
 
+it.each(["A", "B"])("reads once during verification and publishes only to the original owner, verified=%s", async owner => {
+  const pending = Promise.withResolvers<ArrayBuffer>();
+  const file = new File(["A"], "a.txt", {type:"text/plain"});
+  const read = vi.spyOn(file, "arrayBuffer").mockReturnValue(pending.promise);
+  flushSync(() => picker.pick([file]));
+  await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+  render("A", true);
+  await vi.dynamicImportSettled();
+  render(owner);
+  await vi.dynamicImportSettled();
+  pending.resolve(new Uint8Array([65]).buffer);
+  await vi.waitFor(() => expect(picker.pending).toBe(false));
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(setFiles).toHaveBeenCalledTimes(owner === "A" ? 1 : 0);
+  if (owner === "A") expect(setFiles.mock.calls[0]?.[0]).toMatchObject({documents:[{text:"a.txt\nA"}]});
+});
+
 it.each([
   ["large.txt", "ệ".repeat(3400)],
   ["escape.txt", '"'.repeat(5000)],

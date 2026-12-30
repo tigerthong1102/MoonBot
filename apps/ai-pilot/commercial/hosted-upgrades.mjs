@@ -230,10 +230,10 @@ export function hostedUpgrades(s, adapter, operations) {
       check(q.credit + q.amount + q.promoAmount === sub.amount, "upgrade_review");
       if (q.promoAmount) check(samePromo(q, s.promotions.redeem(q.request, ref(p.id))), "upgrade_review");
       if (p.heldPeriod || p.heldRenewal) holdReadback(ref(p.id));
+      complete(q, "paid", ref(p.id));
       const grant = applyPaidUpgrade(s, { grantId: g.id, payment: ref(p.id), subscription: c.subscription,
         amount: p.amount, tax: p.tax, start: p.start, end: p.end, plan: q.plan, carryUsed: 0 });
       run("UPDATE hosted_orders SET product=? WHERE orderId=?", q.product, q.orderId);
-      complete(q, "paid", ref(p.id));
       const referral = get("SELECT amount FROM ai_commissions WHERE payment=?", ref(p.id))?.amount ?? 0;
       s.audit("upgrade_cost_estimate", grant, {
         referral, contribution: upgradeContribution(q.amount, q.tax, referral,

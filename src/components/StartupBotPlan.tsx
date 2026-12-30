@@ -363,8 +363,8 @@ export function StartupBotPlan({detail=false,home=false,verifyOnSignIn=false,onM
       const res=plan.via==="purchase"?await purchase("draft",body,signal):await serverFetch(api,{
         method:"POST",headers:{"Content-Type":"application/json",...(files.payload?{"x-startupbot-files":"1"}:{})},body:JSON.stringify(body),cache:"no-store",redirect:"error",signal});
       const data=await readPlanReply(res,answer=>{
-        if(!current())return;
-        if(!first&&answer.trim())first=Math.max(1,Math.round(performance.now()-start));
+        if(!current()||(!first&&!answer.trim()))return;
+        first ||= Math.max(1,Math.round(performance.now()-start));
         setProgress(answer);
       });
       if(!current())return;

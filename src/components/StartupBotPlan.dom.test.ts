@@ -394,6 +394,29 @@ it.each(['{"done":true,"truncated":true}\n','{"text":"   "}\n{"done":true}\n','{
  expect(node.querySelector("textarea")?.value).toBe("Hi");
  expect(node.querySelector("details")).toBeNull();expect(sends).toHaveBeenCalledTimes(1);
 });
+it("waits for visible Smart Auto text and preserves the whole streamed answer",async()=>{
+ vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
+ let writer!:ReadableStreamDefaultController<Uint8Array>;
+ const body=new ReadableStream<Uint8Array>({start(controller){writer=controller}});
+ const frame=(data:unknown)=>writer.enqueue(new TextEncoder().encode(JSON.stringify(data)+"\n"));
+ vi.mocked(serverFetch).mockImplementation(async(_,options)=>{
+   if(options?.method!=="POST")return Response.json({...full,canPrepare:false});
+   expect(JSON.parse(String(options.body)).model).toBe("openrouter/auto");
+   return new Response(body,{headers:{"Content-Type":"application/x-ndjson"}});
+ });
+ const host=document.body.appendChild(document.createElement("div"));root=createRoot(host);
+ await act(async()=>root.render(createElement(StartupBotPlan,{home:true,draft:"Hi"})));
+ await act(async()=>host.querySelector<HTMLButtonElement>("[data-composer-send]")!.click());
+ const prefix="  \n\t";
+ await act(async()=>frame({text:prefix}));
+ expect(host.textContent).toContain(t("paidChat.working"));
+ await act(async()=>frame({text:"Hello"}));
+ expect(host.textContent).not.toContain(t("paidChat.working"));
+ expect(host.textContent).toContain(prefix+"Hello");
+ await act(async()=>{frame({text:"  "});frame({done:true});writer.close()});
+ expect(host.textContent).toContain(prefix+"Hello  ");
+ expect(host.querySelector("details")).not.toBeNull();
+});
 it.each([false,true])("distinguishes a pre-dispatch size rejection from a lost reply (partial=%s)",async partial=>{
  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
  const sends=vi.fn();

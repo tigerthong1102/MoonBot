@@ -37,7 +37,13 @@ export function applyPaidUpgrade(s, adjustment) {
   check(start <= now && now < end);
   const previous = s.get("SELECT owner FROM grants WHERE id=?", grantId);
   const g = previous && s.current(previous.owner, start);
-  check(g?.id === grantId && g.start < start && !g.frozen && g.state === "active" && !g.pending);
+  check(g?.id === grantId && g.start < start && g.state === "active" && !g.pending);
+  if (g.frozen) {
+    check(s.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='hosted_upgrades'") &&
+      s.get(`SELECT 1 FROM hosted_upgrades WHERE state='paid' AND payment=? AND orderId=?
+        AND grantId=? AND plan=? AND amount=? AND tax=? AND spent=?`,
+        payment, g.orderId, grantId, plan, amount, tax, g.spent));
+  }
   const c = s.contract(g.owner);
   check(c?.orderId === g.orderId && c.phase === "paid" && c.currency === "USD" &&
     c.subscription === subscription && c.renew !== 0 && !c.scheduledAction &&
@@ -60,6 +66,8 @@ export function applyPaidUpgrade(s, adjustment) {
   check(s.run("UPDATE grants SET end=? WHERE id=? AND end=?", start, grantId, g.end).changes);
   const issued = s.grant(c, { payment, subscription, plan, start, end, tax, fee: null, invoice: null });
   check(issued === id);
+  if (g.frozen && (carryUsed || beforePromotion < target.amount))
+    check(s.run("UPDATE ai_periods SET frozen=1 WHERE grantId=?", id).changes);
   if (g.ceiling !== null)
     s.run("UPDATE ai_periods SET ceiling=? WHERE grantId=?", Math.max(0, g.ceiling - g.spent), id);
   s.audit("paid_upgrade", id, {

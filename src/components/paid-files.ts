@@ -86,8 +86,9 @@ export function usePaidFiles(draft:Pick<ReturnType<typeof usePaidDraft>, "key" |
     queued.current = {key:owner, files:Array.from(list)};
     queue(queued.current);
   };
+  const waitingForOwner = !key && checking;
   useEffect(() => {
-    if (!work || queued.current !== work || (!key && checking)) return;
+    if (!work || queued.current !== work || waitingForOwner) return;
     if (!key || work.key !== key) { cancel(); return; }
     const ctl = new AbortController();
     active.current = ctl;
@@ -124,7 +125,7 @@ export function usePaidFiles(draft:Pick<ReturnType<typeof usePaidDraft>, "key" |
     })().catch(() => { if (!signal.aborted) report({key, message:t("chat.file.unavailable")}); })
       .finally(() => { if (!signal.aborted && queued.current === work) { queued.current = undefined; queue(undefined); } });
     return () => { ctl.abort(); if (active.current === ctl) active.current = null; };
-  }, [work, key, checking, docs, images, files, setFiles, cancel]);
+  }, [work, key, waitingForOwner, docs, images, files, setFiles, cancel]);
   return {
     accept, open, pick, payload, prompt, denied, pending:!!work, cancel,
     notice:oversized ? t("error.plain.tooLarge") : incompatible ? t(files.photos?.images.length && docs ? "composer.error.noImages" : "server.roomCouncil.textOnly") : key && error?.key === key ? error.message : null,

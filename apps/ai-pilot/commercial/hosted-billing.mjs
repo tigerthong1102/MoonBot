@@ -263,9 +263,6 @@ export function hostedBilling(s, adapter) {
     const intent = pendingCancellation(c);
     const change = pendingChange(c);
     const ending = scheduledAction || sub.state === "canceled";
-    if (sub.state === "active" && sub.renews && (c.scheduledAction === "cancel" || c.state === "paused")) {
-      run("DELETE FROM hosted_ending_products WHERE orderId=?", c.orderId);
-    }
     if (ending && c.nextPlan) {
       // A verified cancellation can arrive after a delayed downgrade was confirmed.
       // Only retire the matching local schedule once Dodo reports it is gone.
@@ -580,11 +577,13 @@ export function hostedBilling(s, adapter) {
       run("DELETE FROM hosted_payment_notices WHERE payment=? AND orderId IS NULL",id);
     });
     const held = p.heldPeriod || p.heldRenewal;
+    function notifyActive(grant) {
+      if (grant && !held && get("SELECT 1 FROM ai_periods WHERE grantId=? AND frozen=0", grant)) listener?.active(grant);
+    }
     // Dodo may carry a paid upgrade's metadata into later receipts. Only
     // a verified past reference can continue to the normal period checks.
     if (p.upgrade && !upgrades.historical(p)) {
-      const grant = await upgrades.settle(p);
-      if (grant && !held) listener?.active(grant);
+      notifyActive(await upgrades.settle(p));
       return;
     }
     const sub = await readPaidSubscription(adapter, marketing.fullPricePayment(p));
@@ -653,7 +652,7 @@ export function hostedBilling(s, adapter) {
       return grantId;
     });
     run("DELETE FROM hosted_payment_notices WHERE payment=?",id);
-    if (grant) listener?.active(grant);
+    notifyActive(grant);
   }
 
   async function refresh(id, event) {

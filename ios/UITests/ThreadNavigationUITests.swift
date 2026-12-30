@@ -389,6 +389,9 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()
         search.typeText("Email")
+        // The accessibility snapshot can still contain only the first keystroke.
+        let entered = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Email"), object: search)
+        XCTAssertEqual(XCTWaiter.wait(for: [entered], timeout: 5), .completed)
         XCTAssertEqual(search.value as? String, "Email")
         XCTAssertTrue(app.buttons["thread.preview-gmail"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["thread.preview-icloud"].exists)

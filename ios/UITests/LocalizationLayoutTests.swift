@@ -163,13 +163,13 @@ final class LocalizationLayoutTests: XCTestCase {
             XCTAssertLessThanOrEqual(initialSendFrame.maxX, screen.maxX, tag)
             XCTAssertTrue(skip.isHittable, tag)
             snapshot(app, "\(tag)-email")
-            guard focusEmptyField(email, in: app) else {
+            guard try await focusEmptyField(email, in: app) else {
                 XCTFail("Email field is not ready for input (\(tag))")
                 continue
             }
             let keyboard = app.keyboards.firstMatch
             let address = "layout@example.invalid"
-            try await typeEmail(address, into: email, in: app, context: tag)
+            try await typeEmail(address, into: email, context: tag)
             let cancel = skip
             XCTAssertEqual(email.value as? String, address, tag)
             XCTAssertTrue(send.isEnabled, tag)
@@ -223,9 +223,9 @@ final class LocalizationLayoutTests: XCTestCase {
     }
 
     @MainActor
-    private func typeEmail(_ address: String, into email: XCUIElement, in app: XCUIApplication,
+    private func typeEmail(_ address: String, into email: XCUIElement,
                            context: String = "", file: StaticString = #filePath, line: UInt = #line) async throws {
-        app.typeText(address)
+        email.typeText(address)
         // Accessibility can report just a prefix while the keyboard is still delivering events.
         let deadline = ContinuousClock.now.advanced(by: .seconds(15))
         var typed = email.value as? String
@@ -238,19 +238,35 @@ final class LocalizationLayoutTests: XCTestCase {
     }
 
     @MainActor
-    private func focusEmptyField(_ field: XCUIElement, in app: XCUIApplication) -> Bool {
+    private func focusEmptyField(_ field: XCUIElement, in app: XCUIApplication) async throws -> Bool {
         guard app.wait(for: .runningForeground, timeout: 5),
               field.wait(for: \.isHittable, toEqual: true, timeout: 5) else { return false }
+        let screen = app.frame
         let keyboard = app.keyboards.firstMatch
-        field.tap()
-        if !field.hasFocus && !keyboard.waitForExistence(timeout: 2) {
-            let value = field.value as? String
-            guard app.state == .runningForeground, field.isHittable,
-                  value == nil || value == "" || value == field.placeholderValue else { return false }
-            field.tap()
+        // During activation iOS can expose only a miniature keyboard preview overlapping the
+        // field. Wait for the docked keyboard below it, or field focus with a hardware keyboard.
+        func ready(within timeout: Duration) async throws -> Bool {
+            let deadline = ContinuousClock.now.advanced(by: timeout)
+            repeat {
+                guard app.state == .runningForeground, field.exists else { return false }
+                if keyboard.exists {
+                    let visible = screen.intersection(keyboard.frame)
+                    if !visible.isEmpty, visible.width >= screen.width / 2,
+                       visible.minY + 1 >= field.frame.maxY, field.isHittable { return true }
+                } else if field.hasFocus && field.isHittable {
+                    return true
+                }
+                try await Task.sleep(for: .milliseconds(200))
+            } while ContinuousClock.now < deadline
+            return false
         }
-        return (field.hasFocus || keyboard.waitForExistence(timeout: 5))
-            && app.state == .runningForeground && field.isHittable
+        field.tap()
+        if try await ready(within: .seconds(2)) { return true }
+        let value = field.value as? String
+        guard app.state == .runningForeground, field.isHittable,
+              value == nil || value == "" || value == field.placeholderValue else { return false }
+        field.tap()
+        return try await ready(within: .seconds(5))
     }
 
     @MainActor
@@ -265,8 +281,8 @@ final class LocalizationLayoutTests: XCTestCase {
         defer { app.terminate() }
         let email = app.textFields["mobile-login-email"]
         XCTAssertTrue(email.waitForExistence(timeout: 12))
-        guard focusEmptyField(email, in: app) else { return XCTFail("Email field is not ready") }
-        try await typeEmail("layout@example.invalid", into: email, in: app)
+        guard try await focusEmptyField(email, in: app) else { return XCTFail("Email field is not ready") }
+        try await typeEmail("layout@example.invalid", into: email)
         let action = app.buttons["mobile-login-send"]
         let keyboard = app.keyboards.firstMatch
         let usesScreenKeyboard = keyboard.exists
@@ -321,8 +337,8 @@ final class LocalizationLayoutTests: XCTestCase {
         defer { app.terminate() }
         let email = app.textFields["mobile-login-email"]
         XCTAssertTrue(email.waitForExistence(timeout: 12))
-        guard focusEmptyField(email, in: app) else { return XCTFail("Email field is not ready") }
-        try await typeEmail("layout@example.invalid", into: email, in: app)
+        guard try await focusEmptyField(email, in: app) else { return XCTFail("Email field is not ready") }
+        try await typeEmail("layout@example.invalid", into: email)
         let action = app.buttons["mobile-login-send"]
         XCTAssertTrue(action.wait(for: \.isHittable, toEqual: true, timeout: 5))
         action.tap()
@@ -373,8 +389,8 @@ final class LocalizationLayoutTests: XCTestCase {
         defer { app.terminate() }
         let email = app.textFields["mobile-login-email"]
         XCTAssertTrue(email.waitForExistence(timeout: 10))
-        guard focusEmptyField(email, in: app) else { return XCTFail("Email field is not ready") }
-        try await typeEmail("layout@example.invalid", into: email, in: app)
+        guard try await focusEmptyField(email, in: app) else { return XCTFail("Email field is not ready") }
+        try await typeEmail("layout@example.invalid", into: email)
         let signIn = app.buttons["mobile-login-send"]
         XCTAssertTrue(signIn.wait(for: \.isHittable, toEqual: true, timeout: 5))
         signIn.tap()

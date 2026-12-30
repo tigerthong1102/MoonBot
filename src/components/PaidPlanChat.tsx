@@ -116,10 +116,7 @@ export function usePaidPlanChat(threadId: string, eligible = true, scope = threa
     return true;
   }, [prepare, status, owner, route, failed, exhausted]);
 
-  // Auto-select only on first verified entitlement. A refresh must not undo a manual
-  // selection, re-enable a disabled plan, or carry a draft to a different account.
   useEffect(() => {
-    // The thread and personal providers arrive separately. An empty snapshot can be temporary.
     if (awaitingSource || active.current || busy || files.pending) return;
     if (selectedRoute && (selectedRoute === route || (hasPaidDraft(scope) && !(membership && paidDraftFor(scope, membership))))) return;
     if (eligible && owner && membership && route && status?.ready) {

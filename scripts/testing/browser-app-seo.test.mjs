@@ -19,16 +19,23 @@ function render(hosted) {
   return { assets, index: html("index.html"), rail: html("rail.html") };
 }
 
-it("ships a matching IndexNow proof and a heading only for the hosted app", () => {
+it("ships the deployed IndexNow proof only for the hosted app", () => {
+  const { assets } = render(true);
+  const key = "0f48bb483dcd46219cbea3164515e233";
+  const proofs = [...assets.keys()].filter(name => /^[a-f0-9]{32}\.txt$/.test(name));
+  expect(proofs).toEqual([`${key}.txt`]);
+  expect(assets.get(proofs[0])).toBe(key);
+  expect(render(false).assets.size).toBe(0);
+});
+
+it("limits the opening heading and recovery script to the hosted index", () => {
   const web = render(true);
   const desktop = render(false);
-  const proofs = [...web.assets.keys()].filter(name => /^[a-f0-9]{32}\.txt$/.test(name));
-  expect(proofs).toHaveLength(1);
-  expect(web.assets.get(proofs[0])).toBe(proofs[0].slice(0, -4));
   expect(web.index.match(/<h1\b/g)).toHaveLength(1);
-  expect(web.index).toMatch(/<h1\b[^>]*>StartupBot<\/h1>/);
-  expect(web.assets.has("startupbot-entry.js")).toBe(true);
-  expect(web.rail).toBe(desktop.rail);
-  expect(desktop.assets.size).toBe(0);
-  expect(desktop.index).not.toContain("web-opening");
+  expect(web.index).toMatch(/<h1\b[^>]*url\(['"]?\/startupbot-icon-192\.png['"]?\)[^>]*>StartupBot<\/h1>/);
+  expect(web.index).toContain('src="/startupbot-entry.js"');
+  expect(web.assets.get("startupbot-entry.js")).toBe(readFileSync(new URL("cloudflare/browser-app/entry-recovery.js", root), "utf8"));
+  expect(web.rail).toBe(readFileSync(new URL("rail.html", root), "utf8"));
+  expect(desktop.rail).toBe(web.rail);
+  expect(desktop.index).toBe(readFileSync(new URL("index.html", root), "utf8"));
 });

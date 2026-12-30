@@ -12,7 +12,7 @@ import { desktopPlans, desktopPlanNotice } from "@/lib/browser-plans";
 import { ProviderMark } from "./ProviderIcons";
 import { productName } from "@/lib/brand";
 import { t } from "@/lib/i18n";
-import { serverFetch } from "@/lib/relay-server";
+import { bindBrowserSession, serverFetch } from "@/lib/relay-server";
 import { BrowserEmail, type WebAccount } from "./BrowserEmail";
 import { FIELD, LINK, PRIMARY_WIDE } from "./cloud-buy/parts";
 
@@ -49,6 +49,7 @@ export function watchSession(id: string) {
 }
 
 type Provider = (typeof providers)[number];
+type ProviderCredential = {key:string} | {oauth:{state:string;code:string}};
 
 const vi = () => document.documentElement.lang.startsWith("vi");
 function ProviderOptions({ select }: { select(p: Provider): void }) {
@@ -69,9 +70,10 @@ function ProviderOptions({ select }: { select(p: Provider): void }) {
   </div>;
 }
 
-export function BrowserAccount({ offline, account, onSignedIn, beforeOpen, confirmConnect, confirmSignIn, emailOnly = false, connector }: {
+export function BrowserAccount({ offline, account, onSignedIn, beforeOpen, confirmConnect, onProviderWrite, confirmSignIn, emailOnly = false, connector }: {
   offline: boolean; emailOnly?: boolean; account?: WebAccount; connector?: ReturnType<typeof connectorLinkTarget>;
   onSignedIn(account: WebAccount): void; beforeOpen(id: string): void; confirmConnect?(): boolean;
+  onProviderWrite?(pending: boolean): void;
   confirmSignIn?(): boolean;
 }) {
   const [choice,setChoice] = useState<Provider>();
@@ -83,7 +85,7 @@ export function BrowserAccount({ offline, account, onSignedIn, beforeOpen, confi
       <p className="mt-1 text-[17px] font-semibold leading-6">{connector ? t("onboarding.meet.connectNamed", {name:connector.label}) : t("brand.slogan")}</p>
     </header>
     {choice && !emailOnly ? <ConnectModel key={choice.id} choice={choice} account={account}
-      beforeOpen={beforeOpen} confirmConnect={confirmConnect} cancel={()=>setChoice(undefined)} connector={connector} /> : <>
+      beforeOpen={beforeOpen} confirmConnect={confirmConnect} onProviderWrite={onProviderWrite} cancel={()=>setChoice(undefined)} connector={connector} /> : <>
     {!account ? <div className="w-full min-w-0 text-start">
     {offline && <p role="alert" className="mb-4 text-sm text-danger">{t("settings.account.connectionFailed")}</p>}
     <BrowserEmail onSignedIn={onSignedIn} confirmSignIn={confirmSignIn} />
@@ -122,11 +124,12 @@ function AccountActions() {
   </div>;
 }
 
-export function ConnectModel({ choice, account, beforeOpen, confirmConnect, cancel, manage, connector }: {
+export function ConnectModel({ choice, account, beforeOpen, confirmConnect, onProviderWrite, cancel, manage, connector }: {
   manage?: "add" | "replace" | "another";
   confirmConnect?(): boolean;
+  onProviderWrite?(pending: boolean): void;
   connector?: ReturnType<typeof connectorLinkTarget>;
-  choice: Provider; account?: {id:string;email?:string}; beforeOpen(id:string): void; cancel(): void;
+  choice: Provider; account?: WebAccount; beforeOpen(id:string): void; cancel(): void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -141,15 +144,27 @@ export function ConnectModel({ choice, account, beforeOpen, confirmConnect, canc
   const form = useRef<HTMLFormElement>(null);
   useEffect(()=>()=>pending.current?.abort(), []);
   const router = choice.id === "openrouter";
-  async function connect(credential: {key:string} | {oauth:{state:string;code:string}}) {
+  async function connect(credential: ProviderCredential) {
     if (confirmConnect?.() === false) return;
-    const response = await post(account || manage ? "/api/web/provider" : "/api/web/temporary", {...credential,provider:choice.id,...(model ? {model} : {autoModel:true}),manage});
+    onProviderWrite?.(true);
+    try {
+      await saveProvider(credential);
+    } finally {
+      onProviderWrite?.(false);
+    }
+  }
+  async function saveProvider(credential: ProviderCredential) {
+    // A paid chat can open setup with existing API keys. Omitting manage replaces them all.
+    const response = await post(account || manage ? "/api/web/provider" : "/api/web/temporary", {
+      ...credential, provider:choice.id, ...(model ? {model} : {autoModel:true}), manage:manage ?? (account ? "add" : undefined),
+    });
     if (response.ok) {
       const result = await response.json();
       // Settings writes rotate the browser session even after the sheet closes.
       if (!manage && !form.current) return;
       if (!result.connected || !result.id) throw Error();
       if (manage) return beforeOpen(result.id);
+      if (account && account.id !== result.id) bindBrowserSession(result.id, account.environmentId);
       if (!account || account.id !== result.id) watchSession(result.id);
       beforeOpen(result.id);
       if (connector && location.pathname === "/" && connectorLinkTarget(location.hash)?.slug === connector.slug) return location.reload();

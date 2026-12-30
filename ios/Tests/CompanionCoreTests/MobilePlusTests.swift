@@ -501,6 +501,13 @@ final class MobilePlusTests: XCTestCase {
         XCTAssertNil(held.verified(for: anotherSession))
         XCTAssertNil(held.verified(for: nil))
         XCTAssertNil(original.verifiedForDisplay(nil))
+        for flag in ["paid", "pending", "review"] {
+            PlusRequestStub.state = #"{"ready":false,"\#(flag)":true}"#
+            do {
+                _ = try await client.mobilePlusStatus(beforeDispatch: {})
+                XCTFail("A temporary plan hold must not erase the parked draft")
+            } catch let error as URLError { XCTAssertEqual(error.code, .resourceUnavailable) }
+        }
         PlusRequestStub.state = #"{"ready":false}"#
         let inactive = try await client.mobilePlusStatus(beforeDispatch: {})
         XCTAssertNil(original.verifiedForDisplay(inactive))

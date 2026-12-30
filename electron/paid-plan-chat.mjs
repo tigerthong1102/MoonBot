@@ -183,7 +183,13 @@ export function createPaidPlanChat({ account, fetchImpl = fetch }) {
       const value = await request("status", {});
       const current = account();
       if (current?.cleanupPending || current?.accountToken !== owner.accountToken || current?.userId !== owner.userId) return { ready: false };
-      if (value.ready !== true) return value.requiresSignIn ? { ready: false, requiresSignIn: true } : { ready: false };
+      if (value.ready !== true) {
+        if (value.requiresSignIn) return { ready: false, requiresSignIn: true };
+        if (value.ready === false && (value.paid === true || value.pending === true || value.review === true)) {
+          throw new Error("Paid plan temporarily unavailable.");
+        }
+        return { ready: false };
+      }
       const email = normalizeAccountEmail(value.email);
       if (!email || email !== normalizeAccountEmail(owner.email) || !owner.userId) return { ready: false, requiresSignIn: true };
       if (!["starter", "plus", "pro", "super", "max", "ultra"].includes(value.plan) || !Number.isSafeInteger(value.ends) || value.ends <= Date.now() || !Number.isFinite(value.remaining) || value.remaining < 0 || value.remaining > 100 || !Array.isArray(value.models) || !value.models.every(isModel)) {

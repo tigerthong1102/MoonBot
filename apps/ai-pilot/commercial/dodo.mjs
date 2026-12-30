@@ -64,15 +64,19 @@ async function payment(api, id, {verifyPass, retainHeldPeriod = false} = {}) {
   const subscription = p.subscription_id;
   const tax = p.tax ?? 0;
   const fraction = period?.proration_factor;
-  // A held renewal still advances the provider's billing dates. Only a
-  // complete receipt can establish that period, never a spendable key.
-  const heldRenewal = retainHeldPeriod && p.charge_type === "renewal" && Array.isArray(p.refunds) &&
-    Array.isArray(p.disputes) && !!(p.refund_status || p.refunds.length || p.disputes.length);
+  // An adjustment can be visible before either webhook. Preserve the verified
+  // billing period under a hold, never an upgrade or a spendable entitlement.
+  const identified = value => typeof value === "string" && /^[\w-]{1,255}$/.test(value);
+  const heldPeriod = retainHeldPeriod && Array.isArray(p.refunds) && Array.isArray(p.disputes) &&
+    (p.charge_type !== "plan_change" || p.metadata?.upgrade == null || identified(p.metadata.upgrade)) &&
+    (p.charge_type === "renewal" ? !!(p.refund_status || p.refunds.length || p.disputes.length) :
+      // No prior receipt for this product. Wait for explicit adjustment evidence.
+      p.refunds.some(row => identified(row?.refund_id)) || p.disputes.some(row => identified(row?.dispute_id)));
   check(p.payment_id === id && p.business_id === api.businessId &&
     typeof subscription === "string" && p.status === "succeeded" && p.currency === "USD" && !p.is_update_payment_method &&
     ["new", "renewal", "plan_change"].includes(p.charge_type) && !p.includes_usage && !p.is_multi_subscription &&
     !p.product_cart?.length && (fraction === 1 || (typeof fraction === "string" && /^1(?:\.0+)?$/.test(fraction))) &&
-    (heldRenewal || (!p.refund_status && p.refunds?.length === 0 && p.disputes?.length === 0)) &&
+    (heldPeriod || (!p.refund_status && p.refunds?.length === 0 && p.disputes?.length === 0)) &&
     p.subscription_ids?.length === 1 && p.subscription_ids[0] === subscription &&
     p.service_periods?.length === 1 && period.subscription_id === subscription &&
     p.customer?.customer_id && Number.isSafeInteger(p.total_amount) && Number.isSafeInteger(tax) && tax >= 0,
@@ -86,7 +90,7 @@ async function payment(api, id, {verifyPass, retainHeldPeriod = false} = {}) {
       discountId: p.discount_id ?? p.discounts?.[0]?.discount_id ?? null,
       discounts: p.discounts?.map(d => d.discount_id) ?? [],
     } : {}),
-    ...(heldRenewal && { heldRenewal: true }),
+    ...(heldPeriod && { heldPeriod: true }),
     renewal: p.charge_type !== "new", planChange: p.charge_type === "plan_change",
   };
 }

@@ -55,13 +55,18 @@ export async function consumeMobileStream(response, stream, rememberGeneration, 
           // Only report it after validating its generation and finish reason.
           if (finish) onFinalUsage?.(usage);
         }
-        if (visible !== undefined && visible.length > delivered) {
-          const unchanged = visible === answer && delivered + delta.length === visible.length;
-          await stream.delta(unchanged ? delta : visible.slice(delivered));
-          delivered = visible.length;
+        if (visible !== undefined) {
+          // Each downstream JSON frame must decode on its own, including in Swift.
+          const end = visible.length - Number(endsHigh);
+          if (end > delivered) {
+            const unchanged = end === answer.length && delivered + delta.length === end;
+            await stream.delta((unchanged ? delta : visible.slice(delivered, end)).toWellFormed());
+            delivered = end;
+          }
         }
       }
     }
+    answer = answer.toWellFormed();
     if (finish === "stop") answer = bareAnswer(answer, stream.shortAnswer);
     if (answer.length > delivered) await stream.delta(answer.slice(delivered));
     return { id, choices: [{ message: { role: "assistant", content: answer }, finish_reason: finish }], usage };

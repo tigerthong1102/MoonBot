@@ -180,24 +180,26 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
         body.product_cart[0].product_id === merchant.dodo.products[order.sku] && body.product_cart[0].quantity === 1 &&
         body.billing_currency === 'USD' && body.feature_flags?.allow_customer_editing_email === false &&
         body.return_url === origin+'/?checkout=returned' && !body.discount_codes, 'monthly_cart');
-      if (resume > Date.now()) {
-        // A concurrent read can start a cooldown after the final product check.
-        // Only retire this local order before its first dispatch intent. Once
-        // monthly_pending exists, even a missing URL is an ambiguous outcome.
+      const cooldown = resume > Date.now();
+      try {
+        if (cooldown) throw dodoRateLimit(resume);
+        s.enabled('checkout',order.owner);
+        s.funding.requireCoverage('checkout');
+      } catch (error) {
+        // A missing URL alone cannot establish that checkout was never sent.
         s.ledger.tx(() => {
           check(s.run(`UPDATE ai_contracts SET state='canceled',retired=1
             WHERE orderId=? AND owner=? AND state='pending' AND retired=0 AND subscription IS NULL
               AND EXISTS(SELECT 1 FROM hosted_orders h WHERE h.orderId=ai_contracts.orderId AND h.session IS NULL)
+              AND NOT EXISTS(SELECT 1 FROM hosted_payment_notices n WHERE n.orderId=ai_contracts.orderId)
               AND NOT EXISTS(SELECT 1 FROM monthly_pending p WHERE p.orderId=ai_contracts.orderId)`,
             id,order.owner).changes,'checkout_in_review');
           check(s.run(`UPDATE orders SET state='expired' WHERE id=? AND state='pending'
             AND session IS NULL AND url IS NULL`,id).changes,'checkout_in_review');
-          s.audit('checkout_expired',id,{reason:'cooldown_before_dispatch'});
+          s.audit('checkout_expired',id,{reason:cooldown?'cooldown_before_dispatch':'eligibility_before_dispatch'});
         });
-        throw dodoRateLimit(resume);
+        throw error;
       }
-      s.enabled('checkout',order.owner);
-      s.funding.requireCoverage('checkout');
       // Store the intent before the only outbound POST. An ambiguous response must
       // be investigated, including after eviction. Alarms perform reads only.
       s.ledger.tx(() => {

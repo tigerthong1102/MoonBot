@@ -17,6 +17,8 @@ import com.openmausbot.companion.core.MobilePlusCheck
 import com.openmausbot.companion.core.PhoneProvider
 import com.openmausbot.companion.core.StreamFrame
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -54,7 +56,8 @@ class MobilePlusChatTest {
         id = "mobile-" + "b".repeat(64), serverEnvironmentId = "startupbot-mobile:$base",
     )
     private val drafts = ConcurrentLinkedQueue<JSONObject>()
-    private val end = System.currentTimeMillis() + 600000
+    @Volatile private var end = System.currentTimeMillis() + 600000
+    @Volatile private var waitForStatus: CountDownLatch? = null
     @Volatile private var models = """["openai/gpt-6.3-astra","example/small","openai/gpt-6-luna","deepseek/deepseek-v4.1-flash-1214","openai/gpt-6.3-astra","openrouter/auto"]"""
     @Volatile private var responseOverride: String? = null
     @Volatile private var acceptsFiles = false
@@ -71,9 +74,11 @@ class MobilePlusChatTest {
         val body = when (request.url.encodedPath) {
             "/.well-known/openmausbot/environment" -> """{"environmentId":"startupbot-mobile:$base","label":"Fixture"}"""
             "/api/mobile-history" -> """{"account":"fixture","historyGeneration":$historyGeneration}"""
+            "/api/account-usage" -> """{"account":"fixture","unit":"microUSD","available":42,"expires":null,"byokTodayUTC":{"settled":0,"pending":0}}"""
             "/api/instances" -> """{"instances":[]}"""
             "/api/mobile-plan/status" -> {
                 statusReads++
+                waitForStatus?.await(15, TimeUnit.SECONDS)
                 if (offline) throw java.net.SocketTimeoutException("Fixture status timed out")
                 if (tier.isEmpty()) """{"ready":false}""" else """{"ready":true,"plan":"$tier","ends":$end,$allowance,"attachments":$acceptsFiles,$imageRules,"models":$models}"""
             }
@@ -100,13 +105,17 @@ class MobilePlusChatTest {
         compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
     }
 
-    private fun mount(label: String = "Plus", sources: PlusSources? = null, preferPaid: Boolean? = null) {
+    private fun wire() {
         scene = WiringScene(connection, "sb_mobile_fixture", http = http, events = {
             flow {
                 emit(StreamFrame(Frame.Hello(cursor = "fixture:1", resumed = false)))
                 awaitCancellation()
             }
         })
+    }
+
+    private fun mount(label: String = "Plus", sources: PlusSources? = null, preferPaid: Boolean? = null) {
+        wire()
         compose.setContent {
             CompositionLocalProvider(LocalCompanion provides scene.environment) {
                 CompanionTheme(darkTheme = false) {
@@ -160,6 +169,49 @@ class MobilePlusChatTest {
         compose.mainClock.advanceTimeBy(5_100)
         await("Chat · Startup AI Super")
         assertEquals(2, statusReads)
+        assertTrue(drafts.isEmpty())
+    }
+
+    @Test fun usageSeparatesUnavailableAndRecoveredPlanFromPilotBalance() {
+        offline = true
+        wire()
+        compose.setContent {
+            CompositionLocalProvider(LocalCompanion provides scene.environment) {
+                CompanionTheme(darkTheme = false) { AccountUsageButton(scene.session, connection.id) }
+            }
+        }
+        compose.runOnIdle { scene.session.connect() }
+        compose.waitUntil(10_000) { compose.runOnIdle { scene.session.accountWorkspaceScope != null } }
+        compose.onNodeWithText("Balance and usage").performClick()
+        await("Startup AI Plan")
+        await("USD 0.000042")
+        compose.onAllNodesWithText("Data unavailable").onFirst().assertIsDisplayed()
+        compose.onNodeWithText("StartupBot · Pilot").assertExists()
+        compose.onNodeWithText("StartupBot").assertDoesNotExist()
+        offline = false
+        compose.onNodeWithText("Refresh balance and usage").performScrollTo().performClick()
+        await("Available for AI · 98%")
+        compose.onNodeWithText("Startup AI Plus").assertExists()
+        compose.onNodeWithText("Startup AI Plan").assertDoesNotExist()
+        compose.onNodeWithText("StartupBot · Pilot").assertExists()
+        compose.onNodeWithText("USD 0.000042").assertExists()
+    }
+
+    @Test fun expiryHidesTheOldPlanWhileRecheckingBeforeTheNextMinute() {
+        end = System.currentTimeMillis() + 30_000
+        mount()
+        val release = CountDownLatch(1)
+        waitForStatus = release
+        tier = ""
+        try {
+            compose.mainClock.advanceTimeBy(31_000)
+            compose.waitUntil(10_000) { compose.runOnIdle { statusReads == 2 && homeStatus == MobilePlusCheck.Unavailable } }
+            compose.onNodeWithText("Model · Smart Auto").assertDoesNotExist()
+            compose.onNodeWithText("Send").assertDoesNotExist()
+        } finally {
+            release.countDown()
+        }
+        compose.waitUntil(10_000) { compose.runOnIdle { homeStatus == MobilePlusCheck.Inactive } }
         assertTrue(drafts.isEmpty())
     }
 

@@ -22,7 +22,7 @@ import { LayerContainer } from "./Layer";
 const BrowserProfileMenu = lazy(() => import("./BrowserProfileMenu"));
 const initialModel = providers.find(p => p.id === "openai")!.featuredModel!;
 const circle = "grid size-9 shrink-0 place-items-center rounded-full text-ink-secondary hover:bg-ink/10";
-function AccountDialog({ children, dismiss }: { children: ReactNode; dismiss(): void }) {
+function AccountDialog({ children, dismiss, saving }: { children: ReactNode; dismiss(): void; saving: boolean }) {
   const [dialog, setDialog] = useState<HTMLDialogElement | null>(null);
   useEffect(() => {
     if (!dialog) return;
@@ -32,9 +32,9 @@ function AccountDialog({ children, dismiss }: { children: ReactNode; dismiss(): 
     return () => dialog.close();
   }, [dialog]);
   return <dialog ref={setDialog} className="web-account-dialog fixed inset-0 m-auto max-h-[90dvh] max-w-[95vw] w-[min(630px,95vw)] overflow-y-auto rounded-2xl bg-app outline-none p-4 max-[359px]:px-3 sm:p-6 text-ink shadow-xl backdrop:bg-black/40"
-    aria-label={t("personalInbox.signIn")} onCancel={e => { e.preventDefault(); dismiss(); }}>
+    aria-label={t("personalInbox.signIn")} aria-busy={saving} onCancel={e => { e.preventDefault(); if (!saving) dismiss(); }}>
     <button className="absolute end-2 top-2 grid size-11 place-items-center rounded-full hover:bg-ink/10"
-      type="button" aria-label={t("common.close")} onClick={dismiss}><X size={18} /></button>
+      type="button" aria-label={t("common.close")} disabled={saving} onClick={dismiss}><X size={18} /></button>
     <LayerContainer.Provider value={dialog}>{children}</LayerContainer.Provider>
   </dialog>;
 }
@@ -90,9 +90,15 @@ export function GuestChat({ account, offline = false }: { account?: WebAccount; 
     if (draft) setText(current => current || draft);
   }, [account]);
   const [dialog,setDialog] = useState(Boolean(target) || location.pathname === "/connect" || (!account && location.pathname === "/sign-in"));
+  const [savingProvider, setSavingProvider] = useState(false);
   useEffect(() => {
     const navigate = () => {
       const next = linkedApp();
+      // Switching targets would unmount the form before it can bind the rotated session.
+      if (savingProvider) {
+        if (next !== target) history.replaceState(history.state, "", location.pathname + location.search + target);
+        return;
+      }
       if (next && user && shopLinkTarget(next)) {
         if (confirmPlanExit.current?.() === false) {
           history.replaceState(history.state, "", location.pathname + location.search);
@@ -107,7 +113,7 @@ export function GuestChat({ account, offline = false }: { account?: WebAccount; 
     };
     window.addEventListener("hashchange", navigate);
     return () => window.removeEventListener("hashchange", navigate);
-  }, [user, text]);
+  }, [user, text, savingProvider, target]);
   const [drawer,setDrawer] = useState(false);
   const [menuPlan, setMenuPlan] = useState<BrowserPlanEntry>();
   const prompted = useRef(false);
@@ -250,9 +256,10 @@ export function GuestChat({ account, offline = false }: { account?: WebAccount; 
         </StartupBotPlan>
       </main>
     </div>
-    {dialog && <AccountDialog dismiss={dismiss}>
+    {dialog && <AccountDialog dismiss={dismiss} saving={savingProvider}>
       <BrowserAccount key={target} emailOnly={Boolean(target && !user)} connector={connector}
         confirmConnect={() => confirmPlanExit.current?.() !== false}
+        onProviderWrite={user ? setSavingProvider : undefined}
         confirmSignIn={() => {
           if (confirmPlanExit.current?.() !== false) return true;
           dismiss();

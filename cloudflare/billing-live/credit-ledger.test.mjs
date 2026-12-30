@@ -39,7 +39,7 @@ function fixture(t){
    const signature=createHmac('sha256',key).update(id+'.'+timestamp+'.'+raw).digest('base64');
    return [raw,{'webhook-id':id,'webhook-timestamp':String(timestamp),'webhook-signature':'v1,'+signature}];
  };
- return {ledger,receipts,signed,step:()=>clock+=hour,db,api,products};
+ return {ledger,receipts,signed,step:(ms=hour)=>clock+=ms,db,api,products};
 }
 test('12 calendar months, leap years, different AI shares and monthly rounding',()=>{
  assert.equal(new Date(expiresAt(Date.parse('2028-02-29T12:00:00Z'))).toISOString(),'2029-02-28T12:00:00.000Z');
@@ -47,6 +47,37 @@ test('12 calendar months, leap years, different AI shares and monthly rounding',
  assert.deepEqual(creditPolicy.amounts.map(n=>quote(n,Date.now()).credits),[4000000,8000000,16000000]);
  assert.equal(quote(500,Date.now(),{...creditPolicy,aiShareBps:7500}).credits,3750000);
  assert.throws(()=>quote(1,Date.now()));
+});
+test('A lost checkout response cannot dispatch a second top-up after restart',async t=>{
+ const f=fixture(t);
+ const api={...f.api,checkout:async input=>{
+   await f.api.checkout(input);
+   throw Error('lost_response');
+ }};
+ const open=()=>creditLedger(f.db,{api,products:f.products});
+ await assert.rejects(open().checkout(opts),/lost_response/);
+ const restarted=open();
+ await assert.rejects(restarted.checkout(opts),/pending/);
+ await assert.rejects(restarted.checkout({...opts,request:'qa-credit-00000002'}),/pending/);
+ assert.equal(f.receipts.length,1);
+ assert.equal(restarted.balance(user.id).available,0);
+});
+test('Extra reservations skip expired lots and stop at the last expiry on the ledger clock',async t=>{
+ t.mock.method(Date,'now',()=>Date.UTC(2026,0,3));
+ const {ledger,db,step}=fixture(t);
+ const first=await ledger.reconcile((await ledger.checkout(opts)).id);
+ const secondStart=step();
+ const next=await ledger.reconcile((await ledger.checkout({...opts,request:'qa-credit-00000002'})).id);
+ step(first.expiresAt-secondStart);
+ assert.equal(ledger.balance(user.id).available,next.credits);
+ const reserve=()=>ledger.reserve({owner:user.id,id:randomUUID(),model:'demo',fingerprint:'fixture',
+   hold:1000,usage:()=>({active:true,remaining:0,extras:true})});
+ assert.equal(reserve(),'extra');
+ assert.equal(db.db.prepare('SELECT spent FROM grants WHERE end=?').get(first.expiresAt).spent,0);
+ assert.equal(ledger.balance(user.id).available,next.credits-1000);
+ step(next.expiresAt-first.expiresAt);
+ assert.equal(ledger.balance(user.id).available,0);
+ assert.throws(reserve,/personal_credit_exhausted/);
 });
 test('Only confirmed unused expired sessions unblock a distinct purchase',async t=>{
  const {ledger,receipts,step,db}=fixture(t);

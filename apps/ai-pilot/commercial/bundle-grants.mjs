@@ -90,7 +90,7 @@ export function bundleGrants(ledger, adapter) {
     const prior = recorded();
     if (prior) return prior;
     const p = await adapter.payment(payment);
-    check(p?.id === payment && p.currency === "USD" && !p.heldRenewal, "payment_review");
+    check(p?.id === payment && p.currency === "USD" && !p.heldPeriod && !p.heldRenewal, "payment_review");
     const sub = await readPaidSubscription(adapter, p);
     const duration = p.end - p.start;
     check(!p.planChange && !sub.scheduled && identifier(sub.order) &&

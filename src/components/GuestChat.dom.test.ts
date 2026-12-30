@@ -3,14 +3,17 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { setLocale, t } from "@/lib/i18n";
-import { bindBrowserSession, enterGuestMode } from "@/lib/relay-server";
+import { bindBrowserSession, browserStorageOwner, enterGuestMode, serverFetch } from "@/lib/relay-server";
 import { takeGuestDraft } from "@/lib/browser-guest";
 import { GuestChat } from "./GuestChat";
 import { ConnectModel } from "./BrowserAccount";
 import providers from "../../shared/browser-providers.json";
 
 vi.mock("@/lib/account-human-check", () => ({ checkHuman: async () => "test-proof" }));
-vi.mock("@/lib/relay-server", async load => ({ ...await load<object>(), bindBrowserSession: vi.fn() }));
+vi.mock("@/lib/relay-server", async load => {
+  const relay = await load<typeof import("@/lib/relay-server")>();
+  return { ...relay, bindBrowserSession: vi.fn(relay.bindBrowserSession) };
+});
 vi.mock("./BrowserProfileMenu", () => ({ default: () => null }));
 vi.mock("./BrowserDownloads", () => ({ BrowserDownloads: () => null, DesktopInstallers: () => null }));
 vi.mock("./BrowserLanguage", () => ({ BrowserLanguage: () => null }));
@@ -26,6 +29,7 @@ let root: ReturnType<typeof createRoot>;
 afterEach(() => {
   act(() => root.unmount());
   vi.unstubAllGlobals();
+  bindBrowserSession("");
   vi.clearAllMocks();
   vi.restoreAllMocks();
   document.body.replaceChildren();
@@ -522,9 +526,13 @@ it.each(["password","otp"])("asks before %s approval can replace a purchase sess
 });
 
 it.each([
-  {purchase:false,dismissed:false},{purchase:false,dismissed:true},
+  {purchase:false,dismissed:false},{purchase:false,dismissed:true,rotated:true},
+  {purchase:false,dismissed:false,connected:true},{purchase:false,dismissed:true,connected:true},
+  {purchase:false,dismissed:true,connected:true,rejected:true},
   {purchase:true,dismissed:false},{purchase:true,dismissed:true},
-])("guards paid drafts across provider changes, purchased=$purchase dismissed=$dismissed", async ({purchase,dismissed}) => {
+])("guards paid drafts across provider changes, purchased=$purchase dismissed=$dismissed connected=$connected rejected=$rejected", async ({
+  purchase, dismissed, connected=false, rejected=false, rotated=connected && !rejected,
+}) => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   setLocale("en");
   enterGuestMode();
@@ -534,13 +542,21 @@ it.each([
   vi.stubGlobal("confirm", confirm);
   let release!: () => void;
   const pending = new Promise<void>(resolve => { release = resolve; });
+  const nextSession = rotated ? "rotated-provider-session" : session.id;
+  if (!purchase) {
+    localStorage.setItem("startupbot.web.session", session.id);
+    bindBrowserSession(session.id, session.environmentId);
+  }
+  const providerSessions: (string | null)[] = [];
   const provider = vi.fn(async (_body:string) => {
     await pending;
-    return Response.json({connected:true,id:session.id});
+    if (rejected) return Response.json({error:"Already connected"}, {status:409});
+    return Response.json({connected:true,id:nextSession});
   });
   if(purchase)localStorage.setItem("sb.plan.refresh.v1",String(Date.now()));
   const paid = {ready:true, via:purchase?"purchase":"app", plan:"plus", email:address, remaining:80, ends:Date.now()+60000, models:["openrouter/auto"]};
   vi.stubGlobal("fetch", async (path:string, init?:RequestInit) => {
+    if (path === "/api/web/provider") providerSessions.push(new Headers(init?.headers).get("x-startupbot-session"));
     if (purchase && path === "/api/web/startupbot-plan") return Response.json({via:"purchase"});
     if (purchase && path === "https://startupbot.ai/billing/plan/status") return Response.json(paid);
     if (path === (purchase?"/api/web/temporary":"/api/web/provider") && init?.method === "POST") return provider(String(init.body));
@@ -549,7 +565,7 @@ it.each([
   });
   const host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
-  await act(async () => root.render(createElement(GuestChat, {account:purchase?undefined:{id:session.id, email:address, webConnected:false}})));
+  await act(async () => root.render(createElement(GuestChat, {account:purchase?undefined:{...session, email:address, webConnected:connected}})));
   expect(host.querySelector("[data-guest-model]")?.textContent).toContain("Smart Auto");
   typeDraft(host,"Private paid draft");
   const apps = Array.from(host.querySelectorAll<HTMLButtonElement>("aside button")).find(b => b.textContent === t("sidebar.connectApps"))!;
@@ -565,16 +581,41 @@ it.each([
   expect(host.querySelector("textarea")!.value).toBe("Private paid draft");
   await submit();
   expect(provider).toHaveBeenCalledOnce();
+  expect(JSON.parse(provider.mock.calls[0]![0]).manage).toBe(purchase ? undefined : "add");
   expect(provider.mock.calls[0]![0]).not.toContain("Private paid draft");
   if (dismissed) {
-    await act(async () => host.querySelector<HTMLButtonElement>("dialog > button")!.click());
-    typeDraft(host,"Continued after closing");
+    const close = host.querySelector<HTMLButtonElement>("dialog > button")!;
+    await act(async () => close.click());
+    if (!purchase) {
+      expect(close.disabled).toBe(true);
+      const form = host.querySelector("dialog form")!;
+      await act(async () => {
+        host.querySelector("dialog")!.dispatchEvent(new Event("cancel", {cancelable:true}));
+        location.hash = "#connect-gmail";
+        window.dispatchEvent(new Event("hashchange"));
+      });
+      expect(host.querySelector("dialog form")).toBe(form);
+      expect(host.querySelector("textarea")!.value).toBe("Private paid draft");
+    } else typeDraft(host,"Continued after closing");
   }
   await act(async () => release());
-  if (dismissed) {
+  if (rejected) {
+    const close = host.querySelector<HTMLButtonElement>("dialog > button")!;
+    expect(close.disabled).toBe(false);
+    await act(async () => close.click());
+    expect(host.querySelector("dialog")).toBeNull();
+    expect(host.querySelector("textarea")!.value).toBe("Private paid draft");
+    expect(replace).not.toHaveBeenCalled();
+  } else if (dismissed && purchase) {
     expect(replace).not.toHaveBeenCalled();
     expect(host.querySelector("textarea")!.value).toBe("Continued after closing");
   } else expect(replace).toHaveBeenCalledExactlyOnceWith("/");
+  if (!purchase) {
+    await serverFetch("/api/web/provider");
+    expect(providerSessions).toEqual([session.id, nextSession]);
+    expect(browserStorageOwner()).toBe(session.environmentId);
+    expect(localStorage.getItem("startupbot.web.session")).toBe(nextSession);
+  }
   expect(sessionStorage.getItem("startupbot.web.pending-message")).toBeNull();
 });
 

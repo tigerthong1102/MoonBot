@@ -212,25 +212,27 @@ struct HomeChats: View {
         .task(id: openedPlan == nil ? workspace.map { PlusPoll(scope: $0, refresh: refreshPlan) } : nil) {
             guard let scope = workspace, openedPlan == nil else { return }
             var checkedUsage = false
-            await PlanActivation.observe(while: {
-                scenePhase == .active && openedPlan == nil && scope == session.accountWorkspaceScope
-            }, read: { await session.checkMobilePlus(scope) }, needsRetry: { result in
+            @MainActor func isCurrent() -> Bool {
+                !Task.isCancelled && scenePhase == .active && openedPlan == nil && scope == session.accountWorkspaceScope
+            }
+            @MainActor func applyPlan(_ result: MobilePlusAvailability) async -> Bool {
                 checkedPlan = scope
                 plus = nil
                 switch result {
-                case .unavailable:
-                    managedPlan = nil
-                    failedPlan = scope
-                    checkedUsage = false
-                    return true
-                case .active(let entry):
+                case .active(let entry) where entry.plan.ends > .now:
                     failedPlan = nil
                     plus = entry
+                    checkedUsage = false
                     managedPlan = nil
                     if home.shouldOpenPaidChat(entry, in: session, idle: allowsSwitch && openingComputer == nil) {
                         openedPlan = entry
                     }
                     return false
+                case .unavailable, .active:
+                    managedPlan = nil
+                    failedPlan = scope
+                    checkedUsage = false
+                    return true
                 case .inactive: break
                 }
                 guard !session.state.planOnly else {
@@ -243,7 +245,7 @@ struct HomeChats: View {
                 managedPlan = nil
                 let identity = scope.identity
                 let usage = try? await session.accountUsage(connectionID: identity.connectionID, revision: identity.clientRevision)
-                guard !Task.isCancelled, scope == session.accountWorkspaceScope else { return false }
+                guard isCurrent() else { return false }
                 guard let usage else {
                     failedPlan = scope
                     return true
@@ -254,7 +256,18 @@ struct HomeChats: View {
                 let name = usage.usage.commercial.flatMap { $0.active ? $0.displayName : nil }
                 managedPlan = ManagedPlanCheck(scope: scope, name: name)
                 return true
-            })
+            }
+            while isCurrent() {
+                await PlanActivation.observe(while: { isCurrent() }, read: { await session.checkMobilePlus(scope) },
+                                             needsRetry: { await applyPlan($0) })
+                guard isCurrent(), let entry = plus, entry.scope == scope else { return }
+                do { try await PaidBalanceLookup.waitForExpiry(entry.plan.ends) } catch { return }
+                guard isCurrent(), plus == entry else { return }
+                // Renewal can still be pending. Reuse the bounded activation checks
+                // so transient failures preserve the draft and a new period can appear.
+                plus = nil
+                checkedPlan = nil
+            }
         }
         .task(id: routerWorkspace) {
             guard let workspace = routerWorkspace else { return }

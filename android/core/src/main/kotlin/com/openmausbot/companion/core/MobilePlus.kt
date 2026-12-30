@@ -84,13 +84,16 @@ class MobilePlus internal constructor(
         internal fun read(
             clientID: UUID, scope: AccountWorkspaceScope, owner: CompanionClient.MobileHistoryScope, data: JsonObject,
         ): MobilePlus? {
-            if (data["ready"] == JsonPrimitive(false)) return null
+            fun scalar(key: String) = data.getValue(key).jsonPrimitive.also { require(!it.isString) }
+            fun flag(key: String) = key in data && scalar(key).boolean
+            if (data["ready"] == JsonPrimitive(false)) {
+                require(!flag("paid") && !flag("pending") && !flag("review"))
+                return null
+            }
             require(data["ready"] == JsonPrimitive(true))
             val tier = data.getValue("plan").jsonPrimitive
             require(tier.isString && PlanModels.tierName(tier.content) != null)
             require(owner.account.isNotBlank() && owner.historyGeneration >= 0)
-            fun scalar(key: String) = data.getValue(key).jsonPrimitive.also { require(!it.isString) }
-            fun flag(key: String) = key in data && scalar(key).boolean
             val ends = scalar("ends").long
             val remaining = scalar("remaining").double
             require(ends in (System.currentTimeMillis() + 1)..9_007_199_254_740_991L && remaining in 0.0..100.0)

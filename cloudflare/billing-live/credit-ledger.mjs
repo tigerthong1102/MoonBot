@@ -66,14 +66,17 @@ export function creditLedger(ledger,{api,products,policy=creditPolicy,now=()=>Da
       const row=ledger.tx(()=>{
         ledger.requireOpen(owner);
         if(!get('SELECT id FROM users WHERE id=?',owner))ledger.issue(owner);
-        if(!order(id)){
+        const existing=order(id);
+        if(!existing){
           check(!get("SELECT id FROM orders WHERE owner=? AND state='pending'",owner),'pending');
           run("INSERT INTO orders(id,owner,sku,version,amount,currency,credits,created) VALUES(?,?,'topup',?,?,?,?,?)",id,owner,revision,amount,'USD',offer.credits,now());
           run("INSERT INTO prepaid_terms VALUES(?,?,?,?,?)",id,product,mailHash(user.email),offer.months,now());
         }
-        const prior=order(id);
+        const prior=existing??order(id);
         check(prior.state==='pending'&&prior.version===revision&&prior.amount===amount&&prior.product===product&&prior.mail===mailHash(user.email)&&
           prior.credits===offer.credits&&prior.months===offer.months&&now()-prior.created<23*3600000,'order_conflict');
+        // The committed order is the dispatch intent. A missing response never authorizes a second POST.
+        check(!existing||(prior.session&&prior.url),'pending');
         return prior;
       });
       check(!get("SELECT 1 FROM prepaid_confirmations WHERE orderId=?",id),'pending');
@@ -144,7 +147,7 @@ export function creditLedger(ledger,{api,products,policy=creditPolicy,now=()=>Da
     check(plan?.active===true&&Number.isSafeInteger(plan.remaining)&&plan.remaining>=0,'plan_required');
     if(plan.remaining>0)return 'plan';
     check(plan.extras===true,'extra_opt_in');
-    ledger.reserve(owner,id,fingerprint,hold,model);
+    ledger.reserve(owner,id,fingerprint,hold,model,null,null,now);
     return 'extra';
   }
   return {checkout,reconcile,accept,balance,reserve,settle:ledger.settle.bind(ledger)};

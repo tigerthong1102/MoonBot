@@ -219,7 +219,15 @@ private fun UsageSnapshot(
         }
     }
     val locale = LocalConfiguration.current.locales[0]
-    if (!fromChat) (rememberMobilePlus(session, connectionId, refresh) as? MobilePlusCheck.Active)?.plan?.let { PlusBalance(it) }
+    val plus = if (fromChat) null else rememberMobilePlus(session, connectionId, refresh)
+    when (plus) {
+        is MobilePlusCheck.Active -> PlusBalance(plus.plan)
+        MobilePlusCheck.Unavailable -> {
+            Text(PlanModels.TOP, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.usage_missing))
+        }
+        null, MobilePlusCheck.Inactive -> Unit
+    }
     val current = usage
     if (current != null) {
         if (fromChat) {
@@ -241,7 +249,8 @@ private fun UsageSnapshot(
                 PlanBreakdown(plan, locale)
             }
             if (current.commercial == null || current.available != 0L || current.expires != null) {
-                Text(if (current.commercial == null) "StartupBot" else "StartupBot · Pilot", Modifier.semantics { heading() })
+                val separatePlan = current.commercial != null || plus is MobilePlusCheck.Active || plus == MobilePlusCheck.Unavailable
+                Text(if (separatePlan) "StartupBot · Pilot" else "StartupBot", Modifier.semantics { heading() })
                 UsageValue(R.string.usage_available, usageAmount(current.available, locale))
                 current.expires?.let {
                     val format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.LONG, locale)

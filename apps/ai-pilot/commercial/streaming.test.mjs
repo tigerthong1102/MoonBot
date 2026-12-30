@@ -47,8 +47,10 @@ test("the response limit counts UTF-8 across deltas, including split and unmatch
       const sent = [];
       const result = consumeMobileStream(streamOf(parts), { delta: part => sent.push(part) });
       if (extra) await assert.rejects(result, /response_too_large/);
-      else assert.equal((await result).choices[0].message.content, parts.join(""));
-      assert.deepEqual(sent, parts.slice(0, extra ? -1 : parts.length).filter(Boolean));
+      else assert.equal((await result).choices[0].message.content, parts.join("").toWellFormed());
+      const expected = extra ? parts.slice(0, -1).join("").replace(/[\ud800-\udbff]$/, "") : parts.join("");
+      assert.equal(sent.join(""), expected.toWellFormed());
+      assert.ok(sent.every(part => part.length && part.isWellFormed()));
     }
   }
 });
@@ -65,5 +67,18 @@ test("streaming a short answer preserves a withheld period if the answer continu
     });
     assert.deepEqual(sent, expected);
     assert.equal(result.choices[0].message.content, expected.join(""));
+  }
+});
+
+test("a split scalar delays only the trailing surrogate until the next delta", async () => {
+  for (const [parts, expected] of [
+    [["Hi \ud83d", "", "\ude00!"], ["Hi ", "😀!"]],
+    [["\ud83d", "a"], ["�a"]],
+    [["OK\ud83d"], ["OK", "�"]],
+  ]) {
+    const sent = [];
+    const result = await consumeMobileStream(streamOf(parts), { delta: part => sent.push(part) });
+    assert.deepEqual(sent, expected);
+    assert.equal(result.choices[0].message.content, sent.join(""));
   }
 });

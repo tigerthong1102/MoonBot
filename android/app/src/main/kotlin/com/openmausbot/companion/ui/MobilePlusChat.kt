@@ -53,16 +53,30 @@ internal fun rememberMobilePlus(session: Session, connectionId: String, refresh:
         it.connectionId == connectionId && it.liveEpoch == live && it.clientEpoch == epoch
     } ?: return null
     var check by remember(session, scope) { mutableStateOf<MobilePlusCheck?>(null) }
+    val active = check as? MobilePlusCheck.Active
+    // A refresh can still be waiting on the network when the verified period ends.
+    LaunchedEffect(active) {
+        if (active != null) {
+            delay(active.plan.ends - System.currentTimeMillis())
+            if (check === active) check = MobilePlusCheck.Unavailable
+        }
+    }
     LaunchedEffect(session, scope, refresh, lifecycle) {
         val activationDelays = listOf(5_000L, 15_000L, 40_000L, 60_000L).iterator()
         fun current() = lifecycle.currentState == Lifecycle.State.RESUMED && session.accountWorkspaceScope == scope
         while (isActive && current()) {
-            val next = session.checkMobilePlus(scope)
+            val result = session.checkMobilePlus(scope)
             currentCoroutineContext().ensureActive()
             if (!current()) break
+            // The final account check may finish after the status response has expired.
+            val now = System.currentTimeMillis()
+            val next = if (result is MobilePlusCheck.Active && result.plan.ends <= now) MobilePlusCheck.Unavailable else result
             check = next
             when {
-                next is MobilePlusCheck.Active -> delay(if (next.plan.balancePending && !next.plan.receiptReview) 10_000L else 60_000L)
+                next is MobilePlusCheck.Active -> {
+                    val interval = if (next.plan.balancePending && !next.plan.receiptReview) 10_000L else 60_000L
+                    delay((next.plan.ends - now).coerceIn(1_000L, interval))
+                }
                 activationDelays.hasNext() -> delay(activationDelays.next())
                 else -> break
             }

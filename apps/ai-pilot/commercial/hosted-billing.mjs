@@ -42,7 +42,7 @@ export function hostedBilling(s, adapter) {
         grantId TEXT NOT NULL REFERENCES grants(id),plan TEXT NOT NULL,product TEXT NOT NULL,
         changeId TEXT,request TEXT UNIQUE);
       CREATE TABLE IF NOT EXISTS hosted_ending_products(orderId TEXT PRIMARY KEY REFERENCES hosted_orders(orderId),
-        grantId TEXT NOT NULL REFERENCES grants(id),plan TEXT NOT NULL,product TEXT NOT NULL,changeId TEXT);
+        grantId TEXT NOT NULL REFERENCES grants(id),plan TEXT NOT NULL,product TEXT NOT NULL,changeId TEXT,request TEXT);
       CREATE TABLE IF NOT EXISTS hosted_cancellations(orderId TEXT PRIMARY KEY REFERENCES hosted_orders(orderId),
         grantId TEXT NOT NULL REFERENCES grants(id),request TEXT UNIQUE NOT NULL);
       CREATE TABLE IF NOT EXISTS hosted_events(id TEXT PRIMARY KEY,kind TEXT NOT NULL,resource TEXT NOT NULL,
@@ -52,6 +52,9 @@ export function hostedBilling(s, adapter) {
       CREATE INDEX IF NOT EXISTS hosted_notice_order ON hosted_payment_notices(orderId,observed);
       CREATE INDEX IF NOT EXISTS hosted_queue ON hosted_events(state,nextAt);
     `);
+    if (!s.all("PRAGMA table_info(hosted_ending_products)").some(col => col.name === "request")) {
+      db.exec("ALTER TABLE hosted_ending_products ADD COLUMN request TEXT");
+    }
     run("INSERT OR IGNORE INTO hosted_merchant VALUES(1,?,?)", provider, merchant);
     check(get("SELECT 1 FROM hosted_merchant WHERE provider=? AND merchant=?", provider, merchant) &&
       !get("SELECT 1 FROM orders o LEFT JOIN hosted_orders h ON h.orderId=o.id WHERE o.currency='USD' AND h.orderId IS NULL"),
@@ -266,7 +269,9 @@ export function hostedBilling(s, adapter) {
       check(!sub.scheduled && change?.changeId && change.plan === c.nextPlan &&
         change.grantId === latest(c)?.id, "subscription_changed");
       retireChange(change);
-    } else if (intent && change?.request && !change.changeId && change.grantId === intent.grantId && !c.nextPlan) {
+    } else if ((intent || ending) && change?.request && !change.changeId && !c.nextPlan) {
+      // Portal cancellations have no local intent. Bind the uncertain request to this period too.
+      check(change.grantId === latest(c)?.id && (!intent || change.grantId === intent.grantId), "subscription_changed");
       if (ending) {
         check(!sub.scheduled, "subscription_changed");
         retireChange(change);
@@ -405,8 +410,8 @@ export function hostedBilling(s, adapter) {
   function retireChange(change) {
     // Keep evidence for terminal events and a payment racing cancellation,
     // separate from the actionable schedule used by management and funding.
-    run(`INSERT OR REPLACE INTO hosted_ending_products(orderId,grantId,plan,product,changeId)
-      VALUES(?,?,?,?,?)`, change.orderId, change.grantId, change.plan, change.product, change.changeId);
+    run(`INSERT OR REPLACE INTO hosted_ending_products(orderId,grantId,plan,product,changeId,request)
+      VALUES(?,?,?,?,?,?)`, change.orderId, change.grantId, change.plan, change.product, change.changeId, change.request);
     clearChange(change);
   }
   function clearChange(change) {
@@ -571,7 +576,11 @@ export function hostedBilling(s, adapter) {
       if (!p.upgrade && !p.renewal && (p.order || p.session)) rememberNotice(id,p);
       run("DELETE FROM hosted_payment_notices WHERE payment=? AND orderId IS NULL",id);
     });
+    const held = p.heldPeriod || p.heldRenewal;
+    // Dodo may carry a paid upgrade's metadata into later receipts. Only
+    // a verified past reference can continue to the normal period checks.
     if (p.upgrade && !upgrades.historical(p)) {
+      check(!held, "payment_review");
       const grant = await upgrades.settle(p);
       if (grant) listener?.active(grant);
       return;
@@ -592,8 +601,8 @@ export function hostedBilling(s, adapter) {
           // Only a verified, contiguous payment can recover a retired downgrade.
           // Restore nextPlan inside the grant transaction, never in the customer UI.
           const retired = !change && c.nextPlan === null && c.state !== "canceled" &&
-            !p.heldRenewal && endingProduct(c, prior);
-          if (retired?.changeId) change = retired;
+            endingProduct(c, prior);
+          if (retired?.changeId || retired?.request) change = retired;
           check(change?.grantId === prior.id && change.product === sub.product &&
             terms(c, change.plan).amount === p.amount, "renewal_review");
           if (change.changeId && !retired) check(change.plan === c.nextPlan, "renewal_review");
@@ -614,8 +623,11 @@ export function hostedBilling(s, adapter) {
           payment, c.orderId, ref(p.session)).changes, "payment_review");
       }
       marketing.redeem(c.orderId, payment, p, terms(c, plan).amount);
-      if (p.heldRenewal) {
-        check(p.renewal && !p.planChange && !p.upgrade, "renewal_review");
+      if (held) {
+        // Only a known downgrade at the verified renewal boundary can change
+        // products under a hold. The hold and period commit atomically.
+        check(!p.planChange || (p.renewal && change?.plan === plan &&
+          terms(c, prior.plan).amount > p.amount), "renewal_review");
         run("INSERT OR IGNORE INTO ai_adjustment_holds(payment,event) VALUES(?,?)", payment, "readback:" + payment);
       }
       const grantId = s.grant(s.contract(c.owner, c.orderId), {

@@ -339,6 +339,39 @@ test('a Dodo cooldown still permits signed refunds and disables a previously act
   assert.equal(f.service.receipt(buyer),null);
 });
 
+test('expired funding before dispatch releases the unsent order across restart',async t=>{
+  const f=await fixture(t);
+  let now=Date.now(),reads=0,delayed=false;
+  t.mock.method(Date,'now',()=>now);
+  const service=await monthlyService(f.ledger,f.env,async()=>{},async(url,init)=>{
+    const result=await f.transport(url,init);
+    const path=new URL(url).pathname;
+    if(path.endsWith('/budgets/lifetime') || path.endsWith('/credits')) now+=10000;
+    if(path==='/products/pdt_starter' && ++reads===2) now+=9999;
+    return result;
+  });
+  const tx=f.ledger.tx.bind(f.ledger);
+  t.mock.method(f.ledger,'tx',work=>{
+    const result=tx(work);
+    if(!delayed && f.query('SELECT 1 FROM hosted_orders WHERE session IS NULL')){
+      delayed=true;
+      now+=2;
+    }
+    return result;
+  });
+  await assert.rejects(service.checkout(buyer,starter.id,terms(starter)),/dodo_unavailable/);
+  assert.equal(f.calls.filter(path=>path==='/checkouts').length,0);
+  assert.equal(f.query('SELECT count(*) n FROM monthly_pending').n,0);
+  const prior=f.query('SELECT id,state FROM orders WHERE owner=?',buyer.id);
+  assert.equal(prior.state,'expired');
+  assert.equal(f.query('SELECT retired FROM ai_contracts WHERE orderId=?',prior.id).retired,1);
+  const fresh=await f.init();
+  const {url}=await fresh.checkout(buyer,starter.id,terms(starter));
+  const session=f.sessions.get(url.split('/').at(-1));
+  assert.notEqual(session.data.metadata.order,prior.id);
+  assert.equal(f.calls.filter(path=>path==='/checkouts').length,1);
+});
+
 test('a limited checkout POST stays in review and never offers a second purchase',async t => {
   const f = await fixture(t);
   let now = Date.now();
@@ -2022,6 +2055,46 @@ for(const scheduled of [false,true])test('a frozen buyer can stop renewal after 
   assert.equal(f.query('SELECT count(*) n FROM hosted_plan_changes').n,0);
 });
 
+for (const noticeFirst of [false, true])
+test('held initial payment can be canceled and does not block a later clean period, notice=' + noticeFirst, async t => {
+  const f = await fixture(t);
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  f.env.MONTHLY_PLAN_CHANGES = 'enabled';
+  const session = await f.purchase();
+  const payment = f.pay(session);
+  payment.disputes = [{dispute_id:'dp_initial'}];
+  if (noticeFirst) await f.event('dispute.opened', {payment_id:payment.payment_id});
+  await f.event('payment.succeeded', payment);
+  await f.event('payment.succeeded', payment);
+  const status = await f.service.status(buyer, starter.id);
+  assert.equal(status.ready, false);
+  assert.equal(status.review, true);
+  assert.equal(status.management?.action, 'cancel');
+  assert.equal(f.query('SELECT count(*) n FROM grants').n, 1);
+  assert.equal(f.or.keys.length, 0);
+  assert.equal(f.service.receipt(buyer), null);
+  now += month;
+  await f.event('payment.succeeded', f.pay(session, true));
+  assert.equal((await f.service.status(buyer)).ready, true);
+  assert.equal(f.or.keys.length, 1);
+  assert.equal(f.query('SELECT count(*) n FROM grants').n, 2);
+});
+
+for (const metadata of [{}, {upgrade:'unknown'}])
+test('an unmatched held plan change cannot advance the period, upgrade=' + !!metadata.upgrade, async t => {
+  const f = await managementFixture(t, proPlan);
+  f.advance(month);
+  f.session.data.product_cart[0].product_id = 'pdt_' + starter.id;
+  const held = f.pay(f.session, true);
+  held.charge_type = 'plan_change';
+  held.metadata = {...held.metadata, ...metadata};
+  held.disputes = [{dispute_id:'dp_other'}];
+  await f.event('payment.succeeded', held);
+  assert.equal(f.query('SELECT count(*) n FROM grants').n, 1);
+  assert.equal(f.or.keys.length, 1);
+});
+
 for(const adjustment of [{refund_status:'succeeded'},{refunds:[{refund_id:'rf_single'}]},{disputes:[{dispute_id:'dp_single'}]}])
 test('a verified held renewal preserves cancellation and continuity: '+Object.keys(adjustment)[0],async t=>{
   const f=await fixture(t);
@@ -2225,13 +2298,104 @@ for (const first of ['active', 'cancelled']) {
 }
 
 
-test('an exact paid downgrade arriving after cancellation readback still reconciles once', async t => {
+test('portal cancellation after an uncertain schedule preserves the active period', async t => {
+  const f = await managementFixture(t, proPlan);
+  f.env.MONTHLY_PLAN_CHANGES = 'enabled';
+  f.flags.changeLimited = true;
+  assert.deepEqual(await f.service.manage(buyer, await f.selection(starter)), {retryAfter:120});
+  delete f.flags.changeLimited;
+  f.sub.cancel_at_next_billing_date = true;
+  f.advance(120000);
+  await f.event('subscription.updated', {subscription_id:f.sub.subscription_id});
+  for (let i = 0; i < 17; i++) { f.advance(360000); await f.service.tick(); }
+  const status = await f.service.status(buyer, proPlan.id);
+  assert.equal(status.autoRenew, false);
+  assert.equal(status.ready, true);
+  assert.equal(status.management, undefined);
+  assert.equal(f.query("SELECT count(*) n FROM hosted_events WHERE kind='subscription' AND state='review'").n, 0);
+});
+
+test('a past upgrade reference cannot turn a held downgrade into another upgrade', async t => {
+  const f = await managementFixture(t);
+  f.env.MONTHLY_PLAN_CHANGES = 'enabled';
+  const input = await f.selection(proPlan);
+  const quote = await f.service.manage(buyer, {...input, action:'quote'});
+  await f.service.manage(buyer, {...input, ...quote});
+  const paid = f.settle();
+  await f.event('payment.succeeded', paid);
+  assert.equal((await f.service.status(buyer)).plan, proPlan.id);
+  await f.service.manage(buyer, await f.selection(starter));
+  delete f.sub.scheduled_change;
+  f.advance(month);
+  f.session.data.product_cart[0].product_id = 'pdt_' + starter.id;
+  const held = f.pay(f.session, true);
+  held.charge_type = 'plan_change';
+  held.metadata = {...paid.metadata};
+  assert.ok(held.metadata.upgrade);
+  held.disputes = [{dispute_id:'dp_held'}];
+  await f.event('payment.succeeded', held);
+  const state = await f.service.status(buyer, starter.id);
+  assert.equal(state.ready, false);
+  assert.equal(state.review, true);
+  assert.equal(state.management?.action, 'cancel');
+  assert.equal(f.query('SELECT count(*) n FROM grants').n, 3);
+  assert.equal(f.or.keys.length, 2);
+  f.advance(month);
+  await f.event('payment.succeeded', f.pay(f.session, true));
+  assert.equal((await f.service.status(buyer)).ready, true);
+  assert.equal(f.query('SELECT count(*) n FROM grants').n, 4);
+});
+
+for (const charge of ['renewal', 'plan_change'])
+for (const retired of [false, true])
+test('a disputed downgrade stays frozen without breaking the next renewal, ' + charge + ', retired=' + retired, async t => {
   const f = await managementFixture(t, proPlan);
   f.env.MONTHLY_PLAN_CHANGES = 'enabled';
   await f.service.manage(buyer, await f.selection(starter));
   delete f.sub.scheduled_change;
-  f.sub.cancel_at_next_billing_date = true;
-  await f.event('subscription.updated', {subscription_id:f.sub.subscription_id});
+  if (retired) {
+    f.sub.cancel_at_next_billing_date = true;
+    await f.event('subscription.updated', {subscription_id:f.sub.subscription_id});
+  }
+  f.advance(month);
+  f.session.data.product_cart[0].product_id = 'pdt_' + starter.id;
+  const held = f.pay(f.session, true);
+  held.charge_type = charge;
+  held.disputes = [{dispute_id:'dp_late'}];
+  await f.event('payment.succeeded', held);
+  await f.event('payment.succeeded', held);
+  const status = await f.service.status(buyer, starter.id);
+  assert.equal(status.ready, false);
+  assert.equal(status.review, true);
+  assert.equal(status.management?.action, 'cancel');
+  assert.equal(f.query('SELECT count(*) n FROM grants').n, 2);
+  assert.equal(f.or.keys.length, 1);
+  assert.equal(f.or.keys[0].disabled, true);
+  f.advance(month);
+  await f.event('payment.succeeded', f.pay(f.session, true));
+  assert.equal((await f.service.status(buyer)).ready, true);
+  assert.equal(f.query('SELECT count(*) n FROM grants').n, 3);
+});
+
+for (const uncertain of [true, false])
+test('an exact paid downgrade after cancellation reconciles once, uncertain=' + uncertain, async t => {
+  const f = await managementFixture(t, proPlan);
+  f.env.MONTHLY_PLAN_CHANGES = 'enabled';
+  if (uncertain) {
+    f.flags.changeLimited = true;
+    await f.service.manage(buyer, await f.selection(starter));
+    delete f.flags.changeLimited;
+    f.advance(120000);
+    for (let i = 0; i < 3; i++) { await f.service.tick(); f.advance(30000); }
+    await f.event('dispute.lost', {payment_id:f.session.payment_id});
+    await f.service.manage(buyer, await f.selection(proPlan));
+    assert.equal((await f.service.status(buyer)).autoRenew, false);
+  } else {
+    await f.service.manage(buyer, await f.selection(starter));
+    delete f.sub.scheduled_change;
+    f.sub.cancel_at_next_billing_date = true;
+    await f.event('subscription.updated', {subscription_id:f.sub.subscription_id});
+  }
   f.advance(month);
   f.session.data.product_cart[0].product_id = 'pdt_' + starter.id;
   const receipt = f.pay(f.session, true);

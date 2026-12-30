@@ -327,6 +327,11 @@ class MobilePlusTest {
         val scope = assertNotNull(session.accountWorkspaceScope)
         status = """{"ready":false}"""
         assertEquals(MobilePlusCheck.Inactive, session.checkMobilePlus(scope))
+        for (flag in listOf("paid", "pending", "review")) {
+            status = """{"ready":false,"$flag":true}"""
+            assertEquals(MobilePlusCheck.Unavailable, session.checkMobilePlus(scope), flag)
+            assertEquals(scope, session.accountWorkspaceScope)
+        }
         status = active
         for (inactive in listOf(403, 404)) {
             planCode = inactive

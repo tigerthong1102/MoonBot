@@ -69,10 +69,13 @@ public struct MobilePlusPlan: Sendable, Equatable {
             let ends, next: Int64?
             let autoRenew: Bool?
             let settling, reconciling, receiptReview, attachments, images: Bool?
-            let exhausted, pending, review: Bool?
+            let exhausted, paid, pending, review: Bool?
         }
         let value = try JSONDecoder().decode(Status.self, from: data)
-        guard value.ready else { return nil }
+        guard value.ready else {
+            if value.paid == true || value.pending == true || value.review == true { throw URLError(.resourceUnavailable) }
+            return nil
+        }
         if let scope = value.chatScope {
             guard scope.utf8.count == 64, scope.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) })
             else { throw URLError(.cannotParseResponse) }

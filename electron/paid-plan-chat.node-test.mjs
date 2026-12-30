@@ -44,6 +44,24 @@ test("paid plan status uses the saved bearer, fixed HTTPS origin and no redirect
   assert.equal(calls[0][1].body, "{}");
 });
 
+test("temporary plan holds block sends but retain the verified session until rechecked", async () => {
+  let value = STATUS;
+  const { handlers } = setup({ fetchImpl: async () => Response.json(value) });
+  const status = () => handlers.get("paid-plan:status")({});
+  const { sessionScope, plan, ends } = await status();
+  for (const flag of ["paid", "pending", "review"]) {
+    value = { ready: false, [flag]: true };
+    await assert.rejects(status(), /unavailable/);
+    assert.throws(() => handlers.get("paid-plan:start")({ sender: sender() }, { ...input(), sessionScope, plan, ends }), /unavailable/);
+    value = STATUS;
+    assert.equal((await status()).sessionScope, sessionScope);
+  }
+  value = { ready: false };
+  assert.deepEqual(await status(), { ready: false });
+  value = STATUS;
+  assert.notEqual((await status()).sessionScope, sessionScope);
+});
+
 test("only a final, explicitly exhausted zero can arm a switch", async () => {
   let details = {remaining:0};
   const {handlers} = setup({fetchImpl:async()=>Response.json({...STATUS,...details})});

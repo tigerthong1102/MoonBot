@@ -5,7 +5,7 @@ export function searchFile(request, path) {
   if (!xml && path !== "/robots.txt") return null;
   const body = xml
     ? `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${publicAppRoot}</loc></url></urlset>\n`
-    : `User-agent: *\nDisallow: /api/\n\nSitemap: ${publicAppRoot}sitemap.xml\n`;
+    : `User-agent: *\nDisallow: /api/\n\nSitemap: ${publicAppRoot}sitemap.xml\n#DaumWebMasterTool:a5ef93e54c077000c747d15227db692aaa4c53834fdfbb28b3153ddbf39c1bfb:dh67FadfobRs5bb1vxGG+A==\n`;
   return new Response(request.method === "HEAD" ? null : body, {headers: {
     "content-type": (xml ? "application/xml" : "text/plain") + "; charset=utf-8",
     "x-content-type-options": "nosniff"

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { searchFile, searchPolicy } from "./search.mjs";
@@ -40,8 +41,14 @@ test("private API and workspace data override cacheable upstream headers", async
 test("discovery stays public without exposing any account routes", async () => {
   const req = new Request(root);
   const robots = await searchFile(req,"/robots.txt").text();
-  assert.match(robots,/Disallow: \/api\//);
-  assert.ok(robots.includes("Sitemap: "+root+"sitemap.xml"));
+  const lines = robots.trimEnd().split("\n");
+  const proof = lines.pop();
+  assert.deepEqual(lines.filter(Boolean), ["User-agent: *", "Disallow: /api/", "Sitemap: "+root+"sitemap.xml"]);
+  assert.match(proof, /^#DaumWebMasterTool:/);
+  assert.equal(createHash("sha256").update(proof).digest("hex"), "225bb1ff4ea302e48df80b61b0ecff91afde2243de61fe5284fba2ec9c4f7009");
+  const head = searchFile(new Request(root, { method: "HEAD" }), "/robots.txt");
+  assert.equal(head.body, null);
+  assert.match(head.headers.get("content-type"), /^text\/plain/);
   const xml=await searchFile(req,"/sitemap.xml").text();
   assert.deepEqual([...xml.matchAll(/<loc>([^<]*)<\/loc>/g)].map(m=>m[1]),[root]);
 });

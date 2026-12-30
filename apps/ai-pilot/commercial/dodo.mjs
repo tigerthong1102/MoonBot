@@ -64,8 +64,7 @@ async function payment(api, id, {verifyPass, retainHeldPeriod = false} = {}) {
   const subscription = p.subscription_id;
   const tax = p.tax ?? 0;
   const fraction = period?.proration_factor;
-  // An adjustment can be visible before either webhook. Preserve the verified
-  // billing period under a hold, never an upgrade or a spendable entitlement.
+  // Dodo can show an adjustment on the payment before either webhook arrives.
   const identified = value => typeof value === "string" && /^[\w-]{1,255}$/.test(value);
   const heldPeriod = retainHeldPeriod && Array.isArray(p.refunds) && Array.isArray(p.disputes) &&
     (p.charge_type !== "plan_change" || p.metadata?.upgrade == null || identified(p.metadata.upgrade)) &&

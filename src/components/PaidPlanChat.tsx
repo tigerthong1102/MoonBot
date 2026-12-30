@@ -26,7 +26,7 @@ function groups(models: string[]) {
   return [...grouped];
 }
 
-export function usePaidPlanChat(threadId: string, eligible = true, scope = threadId, ordinaryDraft = false, sharedPlan?: ReturnType<typeof useStartupBotPlan>, awaitingSource = false) {
+export function usePaidPlanChat(threadId: string, eligible = true, scope = threadId, ordinaryDraft = false, sharedPlan?: ReturnType<typeof useStartupBotPlan>, awaitingSource = false, newChatRevision?: number) {
   const bridge = window.ogb?.remoteClient?.active ? undefined : window.ogb?.paidPlanChat;
   const localPlan = useStartupBotPlan(eligible && !sharedPlan);
   const {snapshot:status,membership,failed,refresh,busy:checking,accountRevision} = sharedPlan ?? localPlan;
@@ -140,7 +140,7 @@ export function usePaidPlanChat(threadId: string, eligible = true, scope = threa
     }
   }, [eligible, selectedRoute, owner, membership, status, prepare, scope, ordinaryDraft, route, awaitingSource, busy, files.pending]);
 
-  useEffect(() => () => cancel("thread_changed"), [threadId, scope, eligible, cancel]);
+  useEffect(() => () => cancel("thread_changed"), [threadId, scope, newChatRevision, eligible, cancel]);
   const leaveEmptyPlan = useCallback(() => {
     if (!active.current && membership && !paidDraftFor(scope, membership)) setEnabled(false);
   }, [scope, membership]);

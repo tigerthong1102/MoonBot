@@ -138,6 +138,42 @@ test('A successful webhook prevents expiring a stale empty checkout across resta
  await restarted.reconcile(first.id);
  assert.equal(restarted.balance(user.id).available,4000000);
 });
+function throttled(f){
+ const api={...f.api,payment:async()=>{throw Error('429')}};
+ return creditLedger(f.db,{api,products:f.products});
+}
+for(const name of ['dispute.opened','refund.pending'])test(name+' suspends confirmed credit before a payment read can fail',async t=>{
+ const f=fixture(t);
+ const o=await f.ledger.checkout(opts);
+ await f.ledger.reconcile(o.id);
+ const blocked=throttled(f);
+ const result=blocked.accept(...f.signed(name));
+ assert.equal(f.ledger.balance(user.id).available,0);
+ assert.deepEqual(await result,{paid:false,review:true});
+ assert.throws(()=>blocked.reserve({owner:user.id,id:randomUUID(),fingerprint:'held',model:'demo',hold:1,
+   usage:()=>({active:true,remaining:0,extras:true})}),/personal_credit_exhausted/);
+ await assert.rejects(f.ledger.accept(...f.signed()),/suspended/);
+});
+for(const hold of [false,true])test('signed credit notice survives 429, restart and an empty checkout, hold='+hold,async t=>{
+ const f=fixture(t);
+ const o=await f.ledger.checkout(opts);
+ f.receipts[0].lag=true;
+ await assert.rejects(throttled(f).accept(...f.signed(hold?'dispute.opened':'payment.succeeded')),/429/);
+ const recovered=creditLedger(f.db,{api:f.api,products:f.products});
+ assert.deepEqual(await recovered.reconcile(o.id),{paid:false});
+ await assert.rejects(recovered.checkout({...opts,request:'qa-credit-00000002'}),/pending/);
+ assert.equal(f.receipts.length,1);
+ assert.equal(recovered.balance(user.id).available,0);
+ f.receipts[0].lag=false;
+ if(hold){
+   await assert.rejects(recovered.reconcile(o.id),/suspended/);
+   await assert.rejects(recovered.accept(...f.signed()),/suspended/);
+ }else{
+   assert.equal((await recovered.reconcile(o.id)).paid,true);
+   assert.equal((await recovered.accept(...f.signed())).paid,true);
+ }
+ assert.equal(recovered.balance(user.id).available,hold?0:4000000);
+});
 test('No credit on pending, failed or unsigned notification. Concurrent valid deliveries create one lot',async t=>{
  const {ledger,receipts,signed,step}=fixture(t);
  const o=await ledger.checkout(opts);

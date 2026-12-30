@@ -4,6 +4,7 @@ import { BrowserPlanLinks, type BrowserPlanEntry } from "./BrowserPlanLinks";
 import { usePlanComposerFiles } from "./PlanComposerFiles";
 import { ArrowLeftRight, ArrowUp, Search, X, Plus, ChevronDown, Check, Clock3, Copy, Sparkles, Square } from "lucide-react";
 import { createPortal } from "react-dom";
+import { randomUuid } from "@/lib/random-uuid";
 import { useCopyFeedback } from "@/lib/copy-text";
 import { serverFetch } from "@/lib/relay-server";
 import { activeLocale, intlLocale, t } from "@/lib/i18n";
@@ -344,7 +345,7 @@ export function StartupBotPlan({detail=false,home=false,verifyOnSignIn=false,onM
     if(confirmRetry!==retry)return;
     if(plan&&Date.now()>=plan.ends){void refresh();return}
     if(disabled||checking.current||unverified||!plan||pending.current||files.capturingNow())return;
-    const start=performance.now(),id=crypto.randomUUID(),controller=new AbortController();
+    const start=performance.now(),id=randomUuid(),controller=new AbortController();
     const current=()=>pending.current?.id===id;
     let first=0;
     follow.current=true;pending.current={id,controller};focusComposer();warm.current={at:0,key:""};setBusy(true);setError("");
@@ -454,9 +455,11 @@ export function StartupBotPlan({detail=false,home=false,verifyOnSignIn=false,onM
     <form style={chatWidth}
       onPaste={e=>{if(files.pasteOrDrop(e.clipboardData.files))e.preventDefault()}} className="mx-auto shrink-0 px-3 pb-[max(12px,env(safe-area-inset-bottom))] md:px-6 md:pb-5" onSubmit={e=>{e.preventDefault();void send()}}>
       <div role="status" className="mb-2 text-center text-xs text-ink-secondary empty:hidden">{error||files.notice|| (depleted?note:!model?t("paidChat.chooseRequired"):blocked?t("paidChat.updatingUsage"):"")}{text.length>1000&&<p>{t("paidChat.characterLimit")}</p>}</div>
-      {retry&&!busy&&<p role="alert" className="mb-2 text-center text-xs text-ink-secondary">
-        {t("paidChat.interrupted")}
-      </p>}
+      {retry&&!busy&&<div className="mb-2 flex items-center justify-center gap-3">
+        <p role="alert" className="min-w-0 text-xs text-ink-secondary">{t("paidChat.interrupted")}</p>
+        <button type="button" data-composer-retry="" onClick={e=>{if(e.detail<=1)void send(true)}} disabled={disabled}
+          className="min-h-11 max-w-[45%] shrink-0 break-words rounded-full bg-ink px-3 text-sm font-medium text-app disabled:opacity-30">{t("paidChat.retry")}</button>
+      </div>}
       <div className="flex flex-col gap-1 rounded-[28px] border border-ink/15 bg-card p-2.5 shadow-[0_2px_6px_rgba(0,0,0,0.04),0_10px_34px_rgba(0,0,0,0.055)] transition-[border-color,box-shadow] focus-within:border-ink/30 focus-within:shadow-[0_4px_28px_rgba(0,0,0,0.09)]">
         {files.tray}
         <textarea ref={input} dir="auto" data-composer="" aria-label={t("paidChat.messageKen")} placeholder={t("paidChat.askAnything")} rows={1} readOnly={busy} aria-invalid={text.length>1000} value={busy?"":text} onFocus={()=>{setEditing(true);if(!showModels)prepare(model)}} onBlur={()=>setEditing(false)} onChange={e=>{lastEdit.current=Date.now();setText(e.target.value);if(e.target.value)prepare(model)}} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();if(!e.repeat)void send()}}} className="block max-h-[min(30dvh,220px)] min-h-11 w-full min-w-0 resize-none overflow-y-auto border-0 bg-transparent px-3 py-2 text-[16px] leading-6 text-ink outline-none placeholder:text-ink-tertiary focus:outline-none"/>
@@ -469,7 +472,7 @@ export function StartupBotPlan({detail=false,home=false,verifyOnSignIn=false,onM
           {model==="openrouter/auto"&&<Sparkles size={16} aria-hidden/>}<bdi className="truncate" dir="ltr">{model?modelLabel(model):t("paidChat.chooseModel")}</bdi><ChevronDown size={12} className="shrink-0" aria-hidden/>
         </button>
         {showModels&&welcome&&<div aria-hidden className="fixed inset-0 z-40 bg-black/15 backdrop-blur-[3px]" onPointerDown={e=>{e.preventDefault();showList(false);trigger.current?.focus()}}/>}
-        {showModels&&<div className={(welcome?"fixed start-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rtl:translate-x-1/2 max-h-[min(72dvh,388px)]":"absolute start-0 bottom-full mb-2 max-h-[min(60dvh,388px)]")+" z-50 flex w-[min(calc(100vw-48px),288px)] flex-col overflow-hidden rounded-2xl border border-hairline bg-card shadow-[0_6px_28px_rgba(0,0,0,.13)]"}
+        {showModels&&<div className={(welcome?"fixed left-[calc(50%+var(--rail-beside,0px)/2)] top-1/2 -translate-x-1/2 -translate-y-1/2 max-h-[min(72dvh,388px)]":"absolute start-0 bottom-full mb-2 max-h-[min(60dvh,388px)]")+" z-50 flex w-[min(calc(100vw-48px-var(--rail-beside,0px)),288px)] flex-col overflow-hidden rounded-2xl border border-hairline bg-card shadow-[0_6px_28px_rgba(0,0,0,.13)]"}
           onKeyDown={e=>{
             if(e.target instanceof HTMLInputElement){
               if(e.key==="Enter"){e.preventDefault();if(!e.nativeEvent.isComposing&&query.trim())e.currentTarget.querySelector<HTMLButtonElement>('[role=menuitemradio]')?.click();return}
@@ -503,11 +506,9 @@ export function StartupBotPlan({detail=false,home=false,verifyOnSignIn=false,onM
         </div>}
       </div>
         {text.length>=850&&!busy&&<output className="text-xs tabular-nums text-ink-secondary">{text.length}/1000</output>}
-        {busy?<button type="button" data-composer-stop="slot" onClick={stopReply} aria-label={t("chat.stopTurn")} title={t("chat.stop")}
+        {busy?<button type="button" key="stop" data-composer-stop="slot" onClick={e=>{if(e.detail<=1)stopReply()}} aria-label={t("chat.stopTurn")} title={t("chat.stop")}
           className="grid size-11 md:size-10 shrink-0 place-items-center rounded-full bg-ink text-app"><Square size={14} fill="currentColor"/></button>:
-        retry?<button type="button" data-composer-retry="" onClick={()=>void send(true)} disabled={disabled}
-          className="min-h-11 shrink-0 rounded-full bg-ink px-3 text-sm font-medium text-app disabled:opacity-30">{t("paidChat.retry")}</button>:
-        <button type="submit" className="grid size-11 md:size-10 shrink-0 place-items-center rounded-full bg-ink text-app transition-opacity disabled:opacity-30" data-composer-send="" aria-label={t("chat.send")} onPointerEnter={()=>{if(text.trim())prepare(model)}} disabled={disabled}><ArrowUp size={19}/></button>}</div>
+        <button key="send" type="submit" className="grid size-11 md:size-10 shrink-0 place-items-center rounded-full bg-ink text-app transition-opacity disabled:opacity-30" data-composer-send="" aria-label={t("chat.send")} onPointerEnter={()=>{if(text.trim())prepare(model)}} disabled={disabled||retry}><ArrowUp size={19}/></button>}</div>
       </div>
     </form>
     {welcome&&<div className="min-h-0 flex-[1.12] max-[550px]:flex-[1.35] [@media(max-height:450px)]:hidden" aria-hidden/>}

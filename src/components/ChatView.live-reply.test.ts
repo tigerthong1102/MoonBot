@@ -2,7 +2,8 @@
 import { act, createElement, type ComponentProps } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Bot, InstanceInfo, Message } from "@/state/store";
+import type { AppState, Bot, InstanceInfo, Message } from "@/state/store";
+import { newChatBot } from "@/state/new-chat";
 import type { RuntimeEvent } from "../../shared/runtime-events";
 import type { ApprovalModeSelector } from "./ApprovalModeSelector";
 import type { ModelPicker } from "./ModelPicker";
@@ -10,10 +11,11 @@ import type { ModelPicker } from "./ModelPicker";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const dispatch = vi.hoisted(() => vi.fn());
+let blankState: AppState | undefined;
 vi.mock("@/state/store", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/state/store")>();
   return { ...original, useStore: () => ({
-    state: { ...original.initialState, config: null, instances: [{ instanceId: "test", driverKind: "claudeAgent", displayName: "Test" } as InstanceInfo] },
+    state: { ...(blankState ?? original.initialState), config: null, instances: [{ instanceId: "test", driverKind: "claudeAgent", displayName: "Test" } as InstanceInfo] },
     dispatch,
   }) };
 });
@@ -85,6 +87,7 @@ beforeEach(() => {
 afterEach(() => {
   mode.advanced = true;
   act(() => root.unmount());
+  blankState = undefined;
   host.remove();
   vi.unstubAllGlobals();
   vi.useRealTimers();
@@ -223,6 +226,56 @@ describe("a conversation that streamed while nobody had it open", () => {
     expect(liveRows()).toHaveLength(0);
     expect(occurrences("Background reply")).toBe(0);
   });
+});
+
+it("starts fresh paid history on New Chat for the same bot and project while keeping the draft", async () => {
+  const { initialState, reducer } = await import("@/state/store");
+  const profile = bot([], false);
+  const open = async (blankChat: number) => {
+    blankState = reducer(blankState ?? initialState, { type:"newTask", botId:profile.id, projectId:"project", blankChat });
+    const shown = newChatBot(profile, blankState.newChat);
+    await act(async () => root.render(createElement(ChatView, {bot:shown})));
+  };
+  type Request = { streamId:string; threadId:string; accountId:string; text:string; history?:unknown[] };
+  let deliver!: (frame: Request & {seq:number; type:string; delta?:string}) => void;
+  const start = vi.fn(async (request:Request) => request);
+  const cancel = vi.fn(async () => true);
+  vi.stubGlobal("ogb", {paidPlanChat:{
+    status:async () => ({ready:true, accountId:"buyer-blank", sessionScope:"local", plan:"plus", ends:Date.now()+86400000,
+      remaining:80, models:["openrouter/auto"]}),
+    onStream:(callback:typeof deliver) => {deliver = callback; return () => {};},
+    start, cancel, prepare:async () => ({prepared:true}),
+  }});
+  const input = () => host.querySelector("textarea")!;
+  const type = async (text:string) => act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(input(), text);
+    input().dispatchEvent(new Event("input", {bubbles:true}));
+  });
+  const send = async () => act(async () => { host.querySelector<HTMLButtonElement>("[data-composer-send]")!.click(); });
+  await open(1);
+  const ordinary = blankState?.newChat;
+  await type("First private question");
+  await send();
+  const first = start.mock.calls[0]![0];
+  await act(async () => {
+    deliver({...first, type:"delta", seq:1, delta:"Private answer"});
+    deliver({...first, type:"done", seq:2});
+  });
+  expect(log().textContent).toContain("Private answer");
+  await type("Unsent draft");
+  await open(2);
+  expect(blankState?.newChat).toBe(ordinary);
+  expect(input().value).toBe("Unsent draft");
+  expect(start).toHaveBeenCalledOnce();
+  const visible = log().textContent;
+  await send();
+  expect(start).toHaveBeenCalledTimes(2);
+  const second = start.mock.calls[1]![0];
+  expect(second.text).toBe("Unsent draft");
+  expect(second.history).toBeUndefined();
+  expect(visible).not.toMatch(/First private question|Private answer/);
+  expect(cancel).not.toHaveBeenCalled();
+  expect(dispatch).not.toHaveBeenCalledWith(expect.objectContaining({type:"send"}));
 });
 
 it("hides completed and pending paid replies whenever their account is unverified", async () => {

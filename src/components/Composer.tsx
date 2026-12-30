@@ -20,6 +20,7 @@ import { cn } from "@/lib/cn";
 import { tapHaptic } from "@/lib/haptics";
 import { ELEVATED_CARD, ELEVATED_COMPOSER, ELEVATED_FLOAT } from "./elevated";
 import { activeLocale, t } from "@/lib/i18n";
+import { randomUuid } from "@/lib/random-uuid";
 import { isDictationToggle } from "@/lib/keyboard-shortcuts";
 import { applyComposerListKey } from "@/lib/composer-list";
 import { imeComposing, sendsMessage } from "@/lib/send-key";
@@ -130,10 +131,11 @@ export function Composer(props: ComposerProps) {
     }
     const owner = paidPlan.accountId;
     if (!transcript.paidMode || transcript.owner !== owner) return;
+    if (recording) stopDictation();
     const restore = paidPlan.takePrompt(confirm);
     if (!restore) return;
-    const sendId = crypto.randomUUID();
-    const streamId = crypto.randomUUID();
+    const sendId = randomUuid();
+    const streamId = randomUuid();
     const userMessage = { id: sendId, role: "user" as const, kind: "text" as const, text: question, at: Date.now(), parentId: null, sendId };
     const recent = transcript.history;
     const privateThread = `paid:${streamId}`;
@@ -162,7 +164,7 @@ export function Composer(props: ComposerProps) {
             restore();
             return;
           }
-          const message = { id: crypto.randomUUID(), role: "bot" as const, kind: "text" as const, text: answer, at: Date.now(), parentId: userMessage.id,
+          const message = { id: randomUuid(), role: "bot" as const, kind: "text" as const, text: answer, at: Date.now(), parentId: userMessage.id,
             turnId: streamId, itemId: streamId };
           transcript.update(userMessage, message);
         },

@@ -139,7 +139,7 @@ export function useComposerController({
   const keepOrdinary = ordinaryText || ordinaryAttachments.length || ordinaryPending || replyTo || busy || state.queued?.length ||
     composerTask?.followsBotModel === false || inheritedSource || ordinaryHistory;
   const paidPlan = usePaidPlanChat(threadId, !!paidTranscript && !group, paidTranscript?.scope,
-    Boolean(keepOrdinary), paidTranscript?.plan, locked || (followsDefault && !state.instancesLoaded));
+    Boolean(keepOrdinary), paidTranscript?.plan, locked || (followsDefault && !state.instancesLoaded), paidTranscript?.newChatRevision);
   const paidOnly = paidPlan.enabled;
   const setPaidMode = paidTranscript?.setPaidMode;
   useLayoutEffect(() => {
@@ -239,7 +239,8 @@ export function useComposerController({
     },
     [text, editText, editAttachments],
   );
-  const composerLayout = useComposerLayout(), { recording, ready: micReady, speechError, dismissSpeechError, toggle: toggleMic, stop: stopDictation, startBrowser } = useComposerDictation({ draftId:paidDraft?.key ?? draftId, text, onText: editText });
+  const dictationId = paidDraft?.key ? JSON.stringify([paidDraft.key, paidTranscript?.newChatRevision]) : draftId;
+  const composerLayout = useComposerLayout(), { recording, ready: micReady, speechError, dismissSpeechError, toggle: toggleMic, stop: stopDictation, startBrowser } = useComposerDictation({ draftId:dictationId, text, onText: editText });
   const fork = useComposerFork({ ownerId: forkOwnerId, kind: group ? "group" : "bot", threadId,
     branchLeafId: group ? undefined : bot?.activeLeafId ?? undefined, draftId, text, editText, stopDictation });
   const side = useComposerSideQuestion({ target: !group && bot && forkOwnerId && threadId ? { botId: bot.id, threadId } : undefined, text, editText, stopDictation, focusComposer: () => inputRef.current?.focus() });

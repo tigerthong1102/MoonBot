@@ -237,9 +237,12 @@ export function hostedBilling(s, adapter) {
     check(offer, "subscription_changed");
     return offer;
   }
+  function holdReadback(payment) {
+    run("INSERT OR IGNORE INTO ai_adjustment_holds(payment,event) VALUES(?,?)", payment, "readback:" + payment);
+  }
   const upgrades = hostedUpgrades(s, adapter, {
     tx, ref, busy, currentContract, terms, latest, matchesPeriod, pendingChange, pendingCancellation,
-    reconcile, applyState, readStatus, notify: () => listener?.queued(),
+    reconcile, applyState, readStatus, holdReadback, notify: () => listener?.queued(),
   });
   function matchesPeriod(c, g, sub) {
     check(c.subscription === ref(sub.id) && c.customer === ref(sub.customer) && c.orderId === sub.order,
@@ -580,9 +583,8 @@ export function hostedBilling(s, adapter) {
     // Dodo may carry a paid upgrade's metadata into later receipts. Only
     // a verified past reference can continue to the normal period checks.
     if (p.upgrade && !upgrades.historical(p)) {
-      check(!held, "payment_review");
       const grant = await upgrades.settle(p);
-      if (grant) listener?.active(grant);
+      if (grant && !held) listener?.active(grant);
       return;
     }
     const sub = await readPaidSubscription(adapter, marketing.fullPricePayment(p));
@@ -628,7 +630,7 @@ export function hostedBilling(s, adapter) {
         // products under a hold. The hold and period commit atomically.
         check(!p.planChange || (p.renewal && change?.plan === plan &&
           terms(c, prior.plan).amount > p.amount), "renewal_review");
-        run("INSERT OR IGNORE INTO ai_adjustment_holds(payment,event) VALUES(?,?)", payment, "readback:" + payment);
+        holdReadback(payment);
       }
       const grantId = s.grant(s.contract(c.owner, c.orderId), {
         payment, subscription: ref(sub.id), plan, start: p.start, end: p.end,

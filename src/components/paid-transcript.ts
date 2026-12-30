@@ -10,6 +10,7 @@ const privateRows = new WeakSet<Message>();
 export const isPaidRow = (row: Message) => privateRows.has(row);
 export type PaidTranscript = {
   scope: string;
+  newChatRevision?: number;
   paidMode: boolean;
   setPaidMode: (value:boolean) => void;
   plan: ReturnType<typeof useStartupBotPlan>;
@@ -23,10 +24,11 @@ export type PaidTranscript = {
 // Never feed its local IDs into the bot's persisted parent chain or another provider.
 export function usePaidTranscript(profile: Bot) {
   const session = useStoreSelector(s => isNewChatThread(profile.threadId) ? s.newChat?.session : undefined);
+  const newChatRevision = useStoreSelector(s => isNewChatThread(profile.threadId) ? s.newChatRevision : undefined);
   const scope = JSON.stringify([profile.id, profile.threadId, session]);
   const plan = useStartupBotPlan();
   const owner = plan.snapshot?.accountId;
-  const key = plan.membership && JSON.stringify([scope, plan.membership]);
+  const key = plan.membership && JSON.stringify([scope, plan.membership, newChatRevision]);
   const [records, set] = useState(() => new Map<string, Turn[]>());
   const [paidMode, setPaidMode] = useState(false);
   const current = key && paidMode ? records.get(key) : undefined;
@@ -45,10 +47,10 @@ export function usePaidTranscript(profile: Bot) {
     return new Map(previous).set(key, previous.get(key)!.filter(turn => turn.user.id !== id));
   }), [key]);
   const transcript = useMemo<PaidTranscript>(() => ({
-    scope, owner, plan, paidMode, setPaidMode, update, remove,
+    scope, newChatRevision, owner, plan, paidMode, setPaidMode, update, remove,
     history: (current ?? []).flatMap(({user, reply}) => user.text && reply?.text ?
       [{ question: user.text, answer: reply.text }] : []),
-  }), [scope, owner, plan, paidMode, current, update, remove]);
+  }), [scope, newChatRevision, owner, plan, paidMode, current, update, remove]);
   const bot = useMemo(() => {
     const result = currentTaskBot(profile);
     if (!paidMode) return result;

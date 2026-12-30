@@ -16,6 +16,8 @@ export function creditLedger(ledger,{api,products,policy=creditPolicy,now=()=>Da
       CREATE TABLE IF NOT EXISTS prepaid_terms(
         orderId TEXT PRIMARY KEY REFERENCES orders(id),product TEXT NOT NULL,mail TEXT NOT NULL,
         months INTEGER NOT NULL,approved INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS prepaid_notices(
+        paymentId TEXT PRIMARY KEY,observed INTEGER NOT NULL,held INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS prepaid_confirmations(
         orderId TEXT PRIMARY KEY REFERENCES orders(id),paymentId TEXT NOT NULL UNIQUE);
       CREATE UNIQUE INDEX IF NOT EXISTS prepaid_once ON grants(orderId);
@@ -37,14 +39,38 @@ export function creditLedger(ledger,{api,products,policy=creditPolicy,now=()=>Da
     return run(`UPDATE orders SET state='expired'
       WHERE id=? AND owner=? AND state='pending' AND session=?
       AND NOT EXISTS (SELECT 1 FROM grants WHERE orderId=?)
+      AND NOT EXISTS (SELECT 1 FROM prepaid_notices WHERE observed>=orders.created)
       AND NOT EXISTS (SELECT 1 FROM prepaid_confirmations WHERE orderId=?)`,o.id,o.owner,o.session,o.id,o.id).changes===1;
+  }
+  function suspend(o,pid){
+    const payment='dodo:'+pid;
+    run("INSERT OR IGNORE INTO reversals VALUES(?,?,?)",'review:'+payment,payment,o.amount);
+    run("UPDATE orders SET state='review' WHERE id=?",o.id);
   }
   function confirmPayment(id,pid){
     // The checkout read model may lag the signed success event. Remember the
     // verified payment even if the next GET fails, but never grant on it alone.
-    ledger.tx(()=>{
+    return ledger.tx(()=>{
       run("INSERT OR IGNORE INTO prepaid_confirmations VALUES(?,?)",id,pid);
       check(get("SELECT paymentId FROM prepaid_confirmations WHERE orderId=?",id)?.paymentId===pid,'payment_conflict');
+      const notice=get('SELECT held FROM prepaid_notices WHERE paymentId=?',pid);
+      if(notice?.held)suspend(order(id),pid);
+      if(notice)run('DELETE FROM prepaid_notices WHERE paymentId=?',pid);
+      return !!notice?.held;
+    });
+  }
+  function notePayment(pid,hold){
+    return ledger.tx(()=>{
+      const bound=get(`SELECT orderId FROM prepaid_confirmations WHERE paymentId=?
+        UNION SELECT orderId FROM grants WHERE payment=?`,pid,'dodo:'+pid);
+      if(bound){
+        if(hold)suspend(order(bound.orderId),pid);
+        return hold;
+      }
+      // A signed notice may have only a payment ID. It cannot identify a buyer or authorize a grant.
+      run(`INSERT INTO prepaid_notices VALUES(?,?,?) ON CONFLICT(paymentId) DO UPDATE
+        SET held=max(held,excluded.held)`,pid,now(),Number(hold));
+      return false;
     });
   }
   async function checkout({user,amount,request,revision,consent}){
@@ -76,9 +102,10 @@ export function creditLedger(ledger,{api,products,policy=creditPolicy,now=()=>Da
           prior.credits===offer.credits&&prior.months===offer.months&&now()-prior.created<23*3600000,'order_conflict');
         // The committed order is the dispatch intent. A missing response never authorizes a second POST.
         check(!existing||(prior.session&&prior.url),'pending');
+        if(existing)check(!get("SELECT 1 FROM prepaid_confirmations WHERE orderId=?",id) &&
+          !get("SELECT 1 FROM prepaid_notices WHERE observed>=?",prior.created),'pending');
         return prior;
       });
-      check(!get("SELECT 1 FROM prepaid_confirmations WHERE orderId=?",id),'pending');
       if(row.url)return {url:row.url,id};
       const session=await api.checkout({productId:product,email:user.email,metadata:{order:id,kind:'extra'},idempotencyKey:id,returnUrl:'https://startupbot.ai/billing/credits/test-return'});
       check(/^cks_[\w-]+$/.test(session.id)&&session.url==='https://test.checkout.dodopayments.com/session/'+session.id,'destination');
@@ -107,10 +134,7 @@ export function creditLedger(ledger,{api,products,policy=creditPolicy,now=()=>Da
     // A refund or dispute suspends this lot for manual review. A later
     // delayed success cannot undo a previously recorded suspension.
     if(p.refunds?.length!==0||p.disputes?.length!==0||p.refund_status){
-      ledger.tx(()=>{
-        run("INSERT OR IGNORE INTO reversals VALUES(?,?,?)",'review:'+receipt,receipt,o.amount);
-        run("UPDATE orders SET state='review' WHERE id=?",id);
-      });
+      ledger.tx(()=>suspend(o,p.payment_id));
       return {paid:false,review:true};
     }
     check(order(id).state!=='review','suspended');
@@ -123,18 +147,21 @@ export function creditLedger(ledger,{api,products,policy=creditPolicy,now=()=>Da
   async function accept(bytes,headers){
     const ev=api.verify(bytes,headers);
     check(ev.type==='payment.succeeded'||dodoHoldEvent(ev.type),'event');
-    const pid=ev.data.payment_id,p=await api.payment(pid);
+    const pid=ev.data.payment_id;
+    check(typeof pid==='string'&&/^pay_[A-Za-z0-9_-]{1,124}$/.test(pid),'receipt');
+    if(notePayment(pid,ev.type!=='payment.succeeded'))return {paid:false,review:true};
+    const p=await api.payment(pid);
+    check(p.payment_id===pid&&p.business_id===api.businessId,'receipt');
+    if(p.metadata?.kind!=='extra'&&!get('SELECT 1 FROM orders WHERE session=? OR id=?',
+      p.checkout_session_id??null,p.metadata?.order??null)){
+      run('DELETE FROM prepaid_notices WHERE paymentId=?',pid);
+      return {paid:false};
+    }
     check(p.metadata?.kind==='extra'&&p.metadata.order,'receipt');
     const o=order(p.metadata.order);
-    check(o?.session&&o.session===p.checkout_session_id&&p.payment_id===pid&&p.business_id===api.businessId);
-    if(ev.type!=='payment.succeeded'){
-      ledger.tx(()=>{
-        run("INSERT OR IGNORE INTO reversals VALUES(?,?,?)",'review:dodo:'+pid,'dodo:'+pid,o.amount);
-        run("UPDATE orders SET state='review' WHERE id=?",o.id);
-      });
-      return {paid:false,review:true};
-    }
-    confirmPayment(o.id,pid);
+    check(o?.session&&o.session===p.checkout_session_id);
+    const held=confirmPayment(o.id,pid);
+    if(ev.type!=='payment.succeeded'||held)return {paid:false,review:true};
     return reconcile(p.metadata.order,pid);
   }
   function balance(owner,at=now()){

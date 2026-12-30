@@ -1207,6 +1207,66 @@ test('monthly upgrade waits for a paid receipt, never replays an ambiguous POST 
   assert.equal(f.writes.length,1);
 });
 
+for (const cancel of [false, true])
+test('a disputed immediate upgrade stays frozen through replay and restart, cancel=' + cancel, async t => {
+  const f = await managementFixture(t);
+  f.env.MONTHLY_PLAN_CHANGES = 'enabled';
+  const model = (await f.service.status(buyer)).defaultModel;
+  const input = await f.selection(proPlan);
+  const quote = await f.service.manage(buyer, {...input, action:'quote'});
+  await f.service.manage(buyer, {...input, ...quote});
+  const paid = f.settle();
+  paid.disputes = [{dispute_id:'dp_upgrade'}];
+  if (cancel) f.or.options.credits.total_credits = 0;
+  await f.event('payment.succeeded', paid);
+  const held = await f.service.status(buyer, proPlan.id);
+  assert.equal(held.plan, proPlan.id);
+  assert.equal(held.review, true);
+  assert.equal(held.ready, false);
+  assert.equal(held.management?.action, 'cancel');
+  assert.equal(f.or.keys.length, 1);
+  assert.equal(f.or.keys[0].disabled, true);
+  const service = await f.restart();
+  paid.disputes = [];
+  await service.hook(...f.delivery('payment.succeeded', paid));
+  f.advance(31000);
+  await service.tick();
+  const status = await service.status(buyer, proPlan.id);
+  assert.equal(status.ready, false);
+  assert.equal(status.review, true);
+  assert.equal(service.receipt(buyer), null);
+  assert.equal(f.query('SELECT count(*) n FROM ai_paid_upgrades').n, 1);
+  assert.equal(f.query("SELECT count(*) n FROM hosted_upgrades WHERE state='pending'").n, 0);
+  await assert.rejects(service.draft(buyer, {...bound(status), id:randomUUID(), model, text:'held'}), /inactive/);
+  await assert.rejects(service.manage(buyer, {...input, ...quote}));
+  assert.equal(f.or.calls.length, 0);
+  assert.equal(f.or.keys.length, 1);
+  if (cancel) {
+    await service.manage(buyer, await f.selection(proPlan));
+    assert.equal((await service.status(buyer)).autoRenew, false);
+    assert.deepEqual(f.writes.map(w => w.method), ['POST','PATCH']);
+    f.or.options.credits.total_credits = 3000;
+    await service.tick();
+    assert.equal(f.or.keys.length, 1);
+    f.advance(month);
+    await service.tick();
+    assert.equal(f.or.keys.length, 1);
+  } else {
+    f.advance(month);
+    f.session.data.product_cart[0].product_id = 'pdt_' + proPlan.id;
+    const renewal = f.pay(f.session, true);
+    await service.hook(...f.delivery('payment.succeeded', renewal));
+    await service.tick();
+    const active = await service.status(buyer);
+    assert.equal(active.plan, proPlan.id);
+    assert.equal(active.ready, true);
+    assert.equal(f.or.keys.length, 2);
+    assert.equal(f.or.keys[1].limit, proPlan.allowance/1e6);
+    assert.equal(service.receipt(buyer).paymentId, renewal.payment_id);
+    assert.equal(f.writes.length, 1);
+  }
+});
+
 test('monthly management schedules a downgrade, keeps the original plan or stops renewal at period end',async t=>{
   const f=await managementFixture(t,proPlan);
   f.env.MONTHLY_PLAN_CHANGES='enabled';
@@ -1707,7 +1767,8 @@ test('monthly upgrade defers the replacement key until the previous key is confi
   assert.equal((await restart.status(buyer)).ready,true);
 });
 
-test('monthly upgrade rejects another paying owner’s quote and a mismatched payment readback',async t=>{
+for (const held of [false, true])
+test('monthly upgrade rejects another paying owner’s quote and a mismatched payment readback, held=' + held,async t=>{
   const f=await managementFixture(t);
   f.env.MONTHLY_PLAN_CHANGES='enabled';
   const other=user('another');
@@ -1723,9 +1784,11 @@ test('monthly upgrade rejects another paying owner’s quote and a mismatched pa
   assert.equal(f.writes.length,1);
   const paid=f.settle();
   paid.total_amount++;
+  if(held)paid.disputes=[{dispute_id:'dp_wrong_amount'}];
   await f.service.hook(...f.delivery('payment.succeeded',paid));
   await f.service.tick();
   assert.equal(f.query('SELECT count(*) n FROM ai_paid_upgrades').n,0);
+  assert.equal(f.query('SELECT count(*) n FROM ai_adjustment_holds').n,0);
   assert.equal(f.or.keys.length,2);
   assert.equal(f.service.receipt(buyer).plan,starter.id);
   assert.equal(f.service.receipt(other).plan,starter.id);

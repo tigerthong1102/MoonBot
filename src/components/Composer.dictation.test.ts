@@ -33,6 +33,7 @@ vi.mock("./DesktopCapabilities", async () => {
 });
 
 import { Composer } from "./Composer";
+import { usePaidTranscript } from "./paid-transcript";
 
 const bot: Bot = {
   id: "dictation-bot", threadId: "dictation-thread", name: "Fixture", title: "", description: "",
@@ -85,6 +86,38 @@ describe("native dictation in the real composer", () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
+  });
+
+  it("stops dictation before sending a paid file alone and ignores late words in the next draft", async () => {
+    flushSync(() => end({code:0}));
+    const profile = {...bot, threadId:"paid-dictation"};
+    function Chat() {
+      const {transcript} = usePaidTranscript(profile);
+      return createElement(Composer, {bot:profile, paidTranscript:transcript});
+    }
+    const start = vi.fn(async (request:{accountId:string; streamId:string}) => request);
+    Object.assign(window.ogb!, {paidPlanChat:{
+      status:async () => ({ready:true, accountId:"buyer", sessionScope:"local", plan:"plus", ends:Date.now()+86400000,
+        remaining:80, models:["openrouter/auto"], attachments:true}),
+      start, prepare:async () => ({prepared:true}), onStream:() => () => {}, cancel:async () => true,
+    }});
+    flushSync(() => root.render(createElement(Chat)));
+    await vi.waitFor(() => expect(container.querySelector("[data-paid-plan-picker] button")?.textContent).toContain("Smart Auto"));
+    const file = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    click(t("composer.attachFiles"));
+    Object.defineProperty(file, "files", {value:[new File(["Test"], "voice.txt", {type:"text/plain"})]});
+    flushSync(() => file.dispatchEvent(new Event("change", {bubbles:true})));
+    await vi.waitFor(() => expect(container.textContent).toContain("voice.txt"), {timeout:5000});
+    click(t("composer.dictation.start"));
+    expect(speechStart).toHaveBeenCalledTimes(2);
+    flushSync(() => container.querySelector<HTMLButtonElement>("[data-composer-send]")!.click());
+    expect(start).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      text:t("chat.file.summary"), attachments:{documents:["voice.txt\nTest"], images:[]},
+    }));
+    hear("Late speech");
+    expect(input().value).toBe("");
+    expect(speechStop).toHaveBeenCalledBefore(start);
+    expect(fixture.dispatch).not.toHaveBeenCalledWith(expect.objectContaining({type:"send"}));
   });
 
   it("finishes once on mic stop, accepts the final correction, and waits for explicit Send", () => {

@@ -604,6 +604,38 @@ it("stops a paid web reply without resending the draft or accepting a late resul
  expect(host.textContent).toContain("current response");
  expect(host.querySelector("[data-composer-stop]")).toBeNull();
 });
+it("keeps repeat clicks in the send slot from stopping or resubmitting a paid turn",async()=>{
+ vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
+ const requests:AbortSignal[]=[];
+ vi.mocked(serverFetch).mockImplementation(async(_,options)=>{
+   if(options?.method!=="POST")return Response.json({...full,chatScope:"A"});
+   if(JSON.parse(String(options.body)).prepare)return Response.json({prepared:true});
+   requests.push(options.signal!);
+   return new Promise<Response>((_,reject)=>options.signal!.addEventListener("abort",()=>reject(new Error("stop")),{once:true}));
+ });
+ const host=document.body.appendChild(document.createElement("div"));root=createRoot(host);
+ await act(async()=>root.render(createElement(StartupBotPlan,{home:true,draft:"keep this draft"})));
+ const find=(action:string)=>host.querySelector<HTMLButtonElement>("[data-composer-"+action+"]")!;
+ const click=(button:HTMLButtonElement,detail:number)=>act(async()=>{
+   button.dispatchEvent(new MouseEvent("click",{detail,bubbles:true,cancelable:true}));
+ });
+ await click(find("send"),1);
+ const oldStop=find("stop");
+ await click(oldStop,2);
+ expect(requests).toHaveLength(1);
+ expect(requests[0].aborted).toBe(false);
+ await click(oldStop,1);
+ expect(requests[0].aborted).toBe(true);
+ expect(find("retry")).not.toBe(oldStop);
+ expect(find("send").disabled).toBe(true);
+ await click(oldStop,2);
+ await click(find("retry"),2);
+ expect(requests).toHaveLength(1);
+ await click(find("retry"),1);
+ await click(find("stop"),2);
+ expect(requests).toHaveLength(2);
+ expect(requests[1].aborted).toBe(false);
+});
 it.each(["B","return to A"])("drops a stale stream without unlocking or refreshing a newer request for %s",async target=>{
  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
  let owner="A",checks=0;

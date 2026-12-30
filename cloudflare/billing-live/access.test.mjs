@@ -308,6 +308,12 @@ test('customer sessions report verified auto-renewal separately from checkout an
    assert.equal(s.autoRenew,undefined);
    assert.deepEqual(s.management,management);
  }
+ monthly.status=async()=>({...status,paid:false,ready:false,review:true,renewalReview:true,eligible:true,autoRenew:true});
+ const missed=await session();
+ assert.equal(missed.renewalReview,true);
+ assert.equal(missed.autoRenew,undefined);
+ assert.equal(missed.canPay,false);
+ assert.equal(missed.review,true);
  const verified={...status};
  for(const change of [{autoRenew:'false'},{autoRenew:undefined},{status:'paused'},{paid:false},{management:{waiting:true}}]){
    monthly.status=async()=>({...verified,...change});

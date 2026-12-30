@@ -576,6 +576,34 @@ it("restores the focused multiline draft and caret only after verifying the same
    expect([restored.selectionStart,restored.selectionEnd,restored.selectionDirection]).toEqual([3,9,"backward"]);
  } finally {height.mockRestore()}
 });
+it("stops a paid web reply without resending the draft or accepting a late result",async()=>{
+ vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
+ const sent:{signal:AbortSignal;finish:(res:Response)=>void}[]=[];
+ vi.mocked(serverFetch).mockImplementation(async(_,options)=>{
+   if(options?.method!=="POST")return Response.json({...full,chatScope:"A"});
+   if(JSON.parse(String(options.body)).prepare)return Response.json({prepared:true});
+   return new Promise<Response>(finish=>sent.push({signal:options.signal!,finish}));
+ });
+ const host=document.body.appendChild(document.createElement("div"));root=createRoot(host);
+ await act(async()=>root.render(createElement(StartupBotPlan,{home:true,draft:"keep this draft"})));
+ await act(async()=>host.querySelector<HTMLButtonElement>("[data-composer-send]")!.click());
+ const stop=host.querySelector<HTMLButtonElement>('[data-composer-stop="slot"]')!;
+ expect(stop.getAttribute("aria-label")).toBeTruthy();
+ await act(async()=>stop.click());
+ expect(sent[0].signal.aborted).toBe(true);
+ expect(host.querySelector("textarea")?.value).toBe("keep this draft");
+ expect(host.querySelector("textarea")?.readOnly).toBe(false);
+ await act(async()=>host.querySelector("form")!.dispatchEvent(new Event("submit",{bubbles:true,cancelable:true})));
+ expect(sent).toHaveLength(1);
+ await act(async()=>host.querySelector<HTMLButtonElement>("[data-composer-retry]")!.click());
+ expect(sent).toHaveLength(2);
+ await act(async()=>sent[0].finish(Response.json({reply:"late response"})));
+ expect(host.textContent).not.toContain("late response");
+ expect(host.querySelector("textarea")?.readOnly).toBe(true);
+ await act(async()=>sent[1].finish(Response.json({reply:"current response"})));
+ expect(host.textContent).toContain("current response");
+ expect(host.querySelector("[data-composer-stop]")).toBeNull();
+});
 it.each(["B","return to A"])("drops a stale stream without unlocking or refreshing a newer request for %s",async target=>{
  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
  let owner="A",checks=0;

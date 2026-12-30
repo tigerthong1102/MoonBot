@@ -151,6 +151,25 @@ test('No credit on pending, failed or unsigned notification. Concurrent valid de
  step();assert.equal((await ledger.accept(raw,h)).expiresAt,proof[0].expiresAt);
  assert.equal(ledger.balance(user.id).available,4000000);assert.equal(ledger.balance('somebody').available,0);
 });
+test('a weekly reset does not move an outstanding or settled credit request to the plan',async t=>{
+ const {ledger}=fixture(t);
+ await ledger.reconcile((await ledger.checkout(opts)).id);
+ const entry={owner:user.id,id:randomUUID(),fingerprint:'draft',model:'demo',hold:100000};
+ const extra=()=>({active:true,remaining:0,extras:true});
+ const restored=()=>({active:true,remaining:100,extras:true});
+ assert.equal(ledger.reserve({...entry,usage:extra}),'extra');
+ assert.throws(()=>ledger.reserve({...entry,usage:restored}),/request_held/);
+ ledger.settle(user.id,entry.id,'credit-usage',75000);
+ const balance=ledger.balance(user.id).available;
+ assert.throws(()=>ledger.reserve({...entry,usage:restored}),/request_settled/);
+ assert.throws(()=>ledger.reserve({...entry,usage:restored,fingerprint:'other'}),/request_conflict/);
+ const retry={...entry,id:randomUUID()};
+ assert.equal(ledger.reserve({...retry,usage:extra}),'extra');
+ ledger.settle(user.id,retry.id,'not-sent',0,{},true);
+ assert.throws(()=>ledger.reserve({...retry,usage:restored,fingerprint:'other'}),/request_conflict/);
+ assert.equal(ledger.reserve({...retry,usage:restored}),'plan');
+ assert.equal(ledger.balance(user.id).available,balance);
+});
 test('Usage consumes the plan first and then the earliest expiring lot. No extension on repeat purchase',async t=>{
  const {ledger,step}=fixture(t);
  const a=await ledger.reconcile((await ledger.checkout(opts)).id);step();

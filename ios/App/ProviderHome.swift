@@ -129,7 +129,6 @@ final class ProviderHome: ObservableObject {
         hasLocalChanges = changes
     }
 
-    // The API fallback is a transient sheet with its own composer but shares the account key.
     private weak var fallback: ProviderHome?
     private var fallbackScope: Scope?
 

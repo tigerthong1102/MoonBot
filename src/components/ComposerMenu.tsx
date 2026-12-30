@@ -13,7 +13,6 @@ export function ComposerMenu({ items, renderTrigger }: { items: SidebarMenuItem[
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
-  // The mouse opens it on the press; a tap, Enter and Space on the click. A key press lands on the first row.
   const press = useMenuPress((how) => {
     const opening = !open;
     setOpen(opening);

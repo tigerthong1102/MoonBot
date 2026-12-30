@@ -20,7 +20,6 @@ final class DirectChatUITests: XCTestCase {
         let key = app.secureTextFields["direct-chat-key"]
         let intro = app.buttons["home-api-key"]
         XCTAssertTrue(intro.waitForExistence(timeout: 8))
-        // This standalone account cannot verify its plan. A personal key is still an option.
         XCTAssertFalse(app.staticTexts["Connect AI to get started"].exists)
         XCTAssertFalse(app.buttons["home-subscription-help"].exists)
         intro.tap()

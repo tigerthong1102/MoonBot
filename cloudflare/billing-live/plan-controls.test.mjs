@@ -515,6 +515,15 @@ test('a temporary read failure and account switch preserve the original checkout
   assert.deepEqual(p.orders().map(c=>c.body.email),[email,'other@example.org']);
 });
 
+for(const lang of ['en','vi'])test('missed renewal shows how to stop recurring payments '+lang,async t=>{
+  const p=await fixture(t,{lang});
+  Object.assign(p.session,{paid:false,ready:false,management:undefined,review:true,renewalReview:true,canPay:true});
+  await p.click('update');
+  assert.equal(p.el('order').hidden,true);
+  assert.equal(p.el('retry').hidden,true);
+  assert.match(p.el('state').textContent,/Dodo/);
+  assert.match(p.el('state').textContent,lang==='vi'?/hủy gia hạn/i:/cancel renewal/i);
+});
 for(const lang of ['en','vi'])test('verified renewal status after cancellation '+lang+' respects access and the paid end',async t=>{
   const m={...upgrade,action:'cancel',from:'pro'};
   const p=await fixture(t,{lang,m}),{el}=p;

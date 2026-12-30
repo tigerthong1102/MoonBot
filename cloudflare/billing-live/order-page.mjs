@@ -150,6 +150,8 @@ async function refresh(){
 
  el('state').textContent=s.retryAfter>0&&!invoice&&!s.ready&&!s.paid&&!s.review?
  t('Dodo đang tạm giới hạn yêu cầu. Kiểm tra lại sau ','Dodo is temporarily busy. Check again in ')+s.retryAfter+t(' giây.',' seconds.'):
+ s.review&&s.renewalReview?t('Đang đối soát kỳ gia hạn. Đừng thanh toán lại. Để hủy gia hạn, mở email biên nhận của Dodo hoặc liên hệ support@startupbot.ai.',
+   'Your renewal is being reviewed. Do not pay again. To cancel renewal, open your Dodo receipt email or contact support@startupbot.ai.'):
  s.review&&managing?t('Đang kiểm tra quyền sử dụng. Bạn vẫn có thể quản lý gói.','Checking access. You can still manage your plan.'):
  s.review?t('Đang đối soát giao dịch.','Your payment is being reviewed.'):
  s.ready?label+t(' đang hoạt động.',' is active.'):s.paid?t('Đã nhận tiền. Đang kiểm tra quyền sử dụng.','Payment received. Checking access.'):

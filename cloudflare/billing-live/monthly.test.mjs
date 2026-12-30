@@ -572,8 +572,6 @@ test('frozen-before-success and a conflict on a webhook ID never issue a key',as
   assert.equal(f.service.receipt(buyer),null);
 });
 
-// Optional local boundary test: provide an installed Wrangler package.json path.
-// This builds in memory. The synthetic provider handles every outgoing request.
 if (process.env.MONTHLY_TEST_WRANGLER) test('workerd: SQLite DO, RPC, alarm and streamed chat',async t => {
   const {build} = await import('esbuild');
   const {realpathSync} = await import('node:fs');
@@ -1308,6 +1306,36 @@ test('a freeze with a scheduled downgrade requires separate keep and cancel conf
   assert.equal(after.review,true);
 });
 
+for(const downgrade of [false,true])test('missed renewals stay in review across restart, downgrade='+downgrade,async t=>{
+  const f=await managementFixture(t,proPlan);
+  f.env.MONTHLY_PLAN_CHANGES='enabled';
+  if(downgrade){
+    await f.service.manage(buyer,await f.selection(starter));
+    f.session.data.product_cart[0].product_id='pdt_starter';
+  }
+  f.advance(month);
+  const prior=f.pay(f.session,true);
+  if(downgrade)prior.charge_type='plan_change';
+  f.advance(month);
+  for(const p of [f.pay(f.session,true),prior]){
+    await f.service.hook(...f.delivery('payment.succeeded',p));
+    await f.service.tick();
+  }
+  const service=await f.restart();
+  for(let i=0;i<20;i++){f.advance(360000);await service.tick()}
+  assert.equal(f.query("SELECT count(*) n FROM hosted_events WHERE kind='payment' AND state='review'").n,2);
+  const status=await service.status(buyer,downgrade?starter.id:proPlan.id);
+  assert.equal(status.review,true);
+  assert.equal(status.renewalReview,true);
+  assert.equal(status.eligible,false);
+  assert.equal(status.paid,false);
+  assert.equal(status.ready,false);
+  const client=routes({PRIVATE_CONFIG:'{}',MONTHLY_CONFIG:'configured',MONTHLY:{getByName:()=>service}});
+  assert.deepEqual(await planForUser(client,buyer,'status',{},'app'),{ready:false,paid:false,pending:false,review:true});
+  assert.equal(f.query('SELECT count(*) n FROM grants').n,1);
+  assert.equal(f.or.keys.filter(k=>!k.disabled).length,0);
+  assert.equal((await service.status(user('other'))).ready,false);
+});
 test('monthly management activates a downgrade only on the next matching paid renewal',async t=>{
   const f=await managementFixture(t,proPlan);
   f.env.MONTHLY_PLAN_CHANGES='enabled';
@@ -1813,7 +1841,6 @@ test('a complete monthly stream returns while the provider receipt is outstandin
   const row=()=>f.query('SELECT state,cost FROM requests WHERE owner=? AND id=?',buyer.id,req.id);
   try {
     await Promise.race([started.promise,answer]);
-    // Any local promise continuations finish without requiring the slow GET.
     const result=await Promise.race([answer,new Promise(resolve=>setImmediate(resolve))]);
     assert.equal(result?.reply,'Done');
     assert.equal(result?.settling,true);
@@ -2232,7 +2259,6 @@ for (const discovered of ['readback', 'fresh confirmation']) {
       await assert.rejects(f.service.manage(buyer, fresh), /subscription_changed/);
     }
     assert.deepEqual(f.writes.map(w => w.method), ['POST', 'PATCH']);
-    // Both delayed writes become visible in sequence. No Keep submission intervenes.
     delete f.sub.scheduled_change;
     f.sub.cancel_at_next_billing_date = true;
     await f.event('subscription.updated', {subscription_id:f.sub.subscription_id});

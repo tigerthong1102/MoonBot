@@ -250,7 +250,6 @@ struct HomeChats: View {
                     failedPlan = scope
                     return true
                 }
-                // Only cache a successful lookup. Transient failures share the bounded plan retry schedule.
                 checkedUsage = true
                 failedPlan = nil
                 let name = usage.usage.commercial.flatMap { $0.active ? $0.displayName : nil }

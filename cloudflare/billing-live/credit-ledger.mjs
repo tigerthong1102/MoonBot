@@ -27,7 +27,6 @@ export function creditLedger(ledger,{api,products,policy=creditPolicy,now=()=>Da
   const order=id=>get('SELECT o.*,t.product,t.mail,t.months,t.approved FROM orders o JOIN prepaid_terms t ON o.id=t.orderId WHERE o.id=?',id);
   const mailHash=email=>digest(email.trim().toLowerCase());
   const pending=new Set();
-  // The same checkout lifetime and clock buffer as the subscription adapter.
   // A missing callback, a failed payment or a provider error is not proof
   // that nobody is paying. Require the provider to confirm an unused session.
   const staleAfter=25*3600000;
@@ -145,7 +144,15 @@ export function creditLedger(ledger,{api,products,policy=creditPolicy,now=()=>Da
   function reserve({owner,id,model,hold,fingerprint,usage}){
     const plan=usage(owner);
     check(plan?.active===true&&Number.isSafeInteger(plan.remaining)&&plan.remaining>=0,'plan_required');
-    if(plan.remaining>0)return 'plan';
+    if(plan.remaining>0){
+      ledger.assertRequestPayer(owner,id,'managed');
+      const prior=get('SELECT fingerprint,state FROM requests WHERE owner=? AND id=?',owner,id);
+      if(prior){
+        check(prior.fingerprint===fingerprint,'request_conflict');
+        check(prior.state==='retryable','request_'+prior.state);
+      }
+      return 'plan';
+    }
     check(plan.extras===true,'extra_opt_in');
     ledger.reserve(owner,id,fingerprint,hold,model,null,null,now);
     return 'extra';

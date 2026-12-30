@@ -115,7 +115,6 @@ test("paid worker from private checkout through verified Auto stream and settlem
   assert.match(res.headers.get("content-type"),/ndjson/);
   assert.deepEqual((await res.text()).trim().split("\n").map(JSON.parse),[{text:"Answer"},
     {done:true,model:actual.id,provider:actual.provider,historyTruncated:true}]);
-  // A complete answer is visible while verification is still outstanding.
   assert.ok(object.init().s.current(user.id).pending>0);
   const pending=object.request("status",user,{});
   setTimeout(releaseReceipt,5);

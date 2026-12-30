@@ -145,7 +145,9 @@ export async function customerAction(req,env,action){
  // Recovery can offer a fresh cancel action before the original write is confirmed.
  const autoRenew=kind==='subscription'&&s.paid===true&&s.status==='active'&&!s.pending&&!m?.waiting&&!s.cancellationPending&&
    typeof s.autoRenew==='boolean'?s.autoRenew:undefined;
- return json({management,autoRenew,retryAfter:s.retryAfter||0,invoiceScope:binding(user,receipt),invoicePlan:receipt?.plan,pass:kind!=='subscription'&&s.paid&&s.cents===50?s.kind:null,email:user.email,plan:s.plan,ready:s.ready===true,paid:s.paid===true,pending:!!s.pending,review:!!s.review,ends:s.ends,canPay:monthly,cents,monthly,revision:managedTermsRevision});
+ return json({management,autoRenew,
+   ...(kind==='subscription'&&s.review&&s.renewalReview&&!s.paid&&{renewalReview:true}),
+   retryAfter:s.retryAfter||0,invoiceScope:binding(user,receipt),invoicePlan:receipt?.plan,pass:kind!=='subscription'&&s.paid&&s.cents===50?s.kind:null,email:user.email,plan:s.plan,ready:s.ready===true,paid:s.paid===true,pending:!!s.pending,review:!!s.review,ends:s.ends,canPay:monthly,cents,monthly,revision:managedTermsRevision});
  }
  if(action!=='checkout'||!selected||!monthly||body.cents!==cents||body.agree!==true||body.revision!==managedTermsRevision||body.monthly!==monthly||body.email!==user.email)return json({error:'changed'},409);
  const result=await stub.checkout(user,body.plan,body);

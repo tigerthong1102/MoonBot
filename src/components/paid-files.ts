@@ -114,7 +114,6 @@ export function usePaidFiles(draft:Pick<ReturnType<typeof usePaidDraft>, "key" |
         else if (new TextEncoder().encode(JSON.stringify(next.documents.map(item=>item.text))).length > 10_000)
           report({key, message:t("error.plain.tooLarge")});
         else {
-          // The external draft store notifies synchronously. Retire this read first.
           queued.current = undefined;
           queue(undefined);
           setFiles(next);

@@ -28,8 +28,6 @@ test("Restricted paid inventories share the default without adding any concrete 
   assert.equal(paidDefault([r.id]),undefined);
 });
 
-// Real SQLite reservation, key checks, route inventory, stream parser and
-// reconciler. Only the upstream HTTP responses are synthetic.
 async function fixture(t, native=false, vision=false) {
   const f = inferenceFixture(undefined, undefined, true);
   const { s, options, config, calls } = f;

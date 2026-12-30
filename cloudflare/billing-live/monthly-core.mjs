@@ -1,4 +1,3 @@
-// Pure service shared by the SQLite Durable Object and offline provider fixtures.
 // Exactly one ledger owns the monthly workspace and all outstanding commitments.
 import { chatBinding,periodTag } from './chat-binding.mjs';
 import { planManager,verifyPlanWrite } from './monthly-management.mjs';
@@ -417,7 +416,15 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
     const state = {eligible:eligible && canResume,kind:'subscription',email:user.email,ready:false,paid:!!g,pending:c?.state === 'pending',
       review:c?.state === 'pending' && inReview(c.orderId),retryAfter:retryAfter(),
       ...(g&&{periodTag:periodTag(g.id)}),plan:g?.plan ?? c?.sku,status:c?.state ?? 'new',renew:c?.renew === 1,autoRenew:c?.renew === 1,ends:g?.end};
-    if (!g) return state;
+    if (!g) {
+      if (c?.subscription && c.phase==='paid' && c.state==='active' && c.renew===1) {
+        const last=s.get(`SELECT p.plan,g.end FROM grants g JOIN ai_periods p ON p.grantId=g.id
+          WHERE g.owner=? AND g.orderId=? ORDER BY g.start DESC LIMIT 1`,owner,c.orderId);
+        if (last && last.end<=Date.now())
+          return {...state,plan:last.plan,eligible:false,review:true,renewalReview:true};
+      }
+      return state;
+    }
     const k = s.get('SELECT state,cap FROM ai_keys WHERE grantId=?',g.id);
     if (ai && !k && !g.frozen && g.state === 'active') await wake(Date.now()+500);
     const review = !!g.frozen || !!(k && k.state !== 'ready') ||

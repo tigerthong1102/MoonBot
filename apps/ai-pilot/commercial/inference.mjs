@@ -750,7 +750,6 @@ export function inference(s, config, api = openRouter()) {
             item.output <= previous.output,
           "model_unavailable",
         );
-      // Re-evaluate price caps, provider, effort and actual message size at submission.
       const endpoint=pass?async path=>{
         check(path==="models/"+model+"/endpoints","model_unavailable");
         return pass.endpoint;
@@ -916,7 +915,6 @@ export function inference(s, config, api = openRouter()) {
       // A failed delivery write must never prevent reconciliation.
       if(clock)clock.finished=Date.now();
       // The streaming service keeps the full reservation and receipt alarm in SQLite.
-      // The account must never pay the network round-trip for the receipt in its chat UI.
       if (onDelta && s.deferReceipt) {
         const receipt=reconcile(owner,id,auto,!!reply && !exhausted);
         if (auto) s.observeReceipt?.(owner,receipt);

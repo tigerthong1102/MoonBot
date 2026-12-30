@@ -129,7 +129,6 @@ export function useComposerController({
     draftId,
     !group && bot && !state.config?.team ? `bot:${bot.id}` : undefined,
   );
-  // The local helper is seeded with a greeting before anyone chooses an AI.
   const greetingOnly = bot?.defaultBot && !bot.defaultBot.person && !bot.hasMore && bot.messages[0]?.helperIntro &&
     bot.messages.every(message => message.role === "bot" && (message.helperIntro || message.helperFollowup));
   const ordinaryPending = useDraftAttachmentPending(draftId);
@@ -145,7 +144,6 @@ export function useComposerController({
   const setPaidMode = paidTranscript?.setPaidMode;
   useLayoutEffect(() => {
     setPaidMode?.(paidOnly);
-    // A read-only destination reuses ChatView without mounting another composer.
     return () => setPaidMode?.(false);
   }, [setPaidMode, paidOnly]);
   const paidDraft = paidOnly ? paidPlan.draft : undefined;

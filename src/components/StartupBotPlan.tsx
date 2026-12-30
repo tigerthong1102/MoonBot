@@ -2,7 +2,7 @@ import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, u
 import { autoRoute, modelMatcher, modelSearchHint, planEndLabel, planNames, planRemaining, popularModels, rankedModels } from "./paid-models";
 import { BrowserPlanLinks, type BrowserPlanEntry } from "./BrowserPlanLinks";
 import { usePlanComposerFiles } from "./PlanComposerFiles";
-import { ArrowLeftRight, ArrowUp, Search, X, Plus, ChevronDown, Check, Clock3, Copy, Sparkles } from "lucide-react";
+import { ArrowLeftRight, ArrowUp, Search, X, Plus, ChevronDown, Check, Clock3, Copy, Sparkles, Square } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useCopyFeedback } from "@/lib/copy-text";
 import { serverFetch } from "@/lib/relay-server";
@@ -283,7 +283,6 @@ export function StartupBotPlan({detail=false,home=false,verifyOnSignIn=false,onM
     const changed=(e:StorageEvent)=>{if(e.key===null||e.key===signalKey)verifyOwner()};
     const resume=()=>{if(!document.hidden)verifyOwner()};
     visible();
-    // Only the periodic check yields to an in-flight read. Focus and owner changes still supersede it.
     const timer=setInterval(()=>{if(!checking.current)visible()},(plan?.settling||plan?.reconciling)?7000:60000);
     window.addEventListener("focus",resume);
     window.addEventListener("pageshow",resume);
@@ -330,6 +329,16 @@ export function StartupBotPlan({detail=false,home=false,verifyOnSignIn=false,onM
   const question=text.trim()||files.prompt;
   const settingsModel=lastReply && lastReply.scope===plan.chatScope && lastReply.ends===plan.ends && lastReply.plan===plan.plan ? lastReply.model : undefined;
   const disabled=busy||checkingAccount||!model||plan.ends<=Date.now()||blocked||files.pending||files.denied||!question||text.length>1000||plan.remaining<=0;
+  function stopReply(){
+    const active=pending.current;
+    if(!active)return;
+    pending.current=null;
+    active.controller.abort();
+    setProgress("");
+    setBusy(false);
+    setRetry(true);
+    void refresh();
+  }
   async function send(confirmRetry=false){
     // Never turn Enter or form submission into a second charge after a lost reply.
     if(confirmRetry!==retry)return;
@@ -494,7 +503,9 @@ export function StartupBotPlan({detail=false,home=false,verifyOnSignIn=false,onM
         </div>}
       </div>
         {text.length>=850&&!busy&&<output className="text-xs tabular-nums text-ink-secondary">{text.length}/1000</output>}
-        {retry?<button type="button" data-composer-retry="" onClick={()=>void send(true)} disabled={disabled}
+        {busy?<button type="button" data-composer-stop="slot" onClick={stopReply} aria-label={t("chat.stopTurn")} title={t("chat.stop")}
+          className="grid size-11 md:size-10 shrink-0 place-items-center rounded-full bg-ink text-app"><Square size={14} fill="currentColor"/></button>:
+        retry?<button type="button" data-composer-retry="" onClick={()=>void send(true)} disabled={disabled}
           className="min-h-11 shrink-0 rounded-full bg-ink px-3 text-sm font-medium text-app disabled:opacity-30">{t("paidChat.retry")}</button>:
         <button type="submit" className="grid size-11 md:size-10 shrink-0 place-items-center rounded-full bg-ink text-app transition-opacity disabled:opacity-30" data-composer-send="" aria-label={t("chat.send")} onPointerEnter={()=>{if(text.trim())prepare(model)}} disabled={disabled}><ArrowUp size={19}/></button>}</div>
       </div>

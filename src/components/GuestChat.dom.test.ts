@@ -630,7 +630,6 @@ it("takes the signed-in draft once and protects a new paid draft when opening a 
   };
   compose("First guest draft");
   // happy-dom emits an extra hashchange for replaceState, unlike browser history.
-  // Dispatch one event per shop visit, with a silent URL change on cancellation.
   const reload = vi.fn();
   const page = Object.assign(new URL(location.pathname, "https://app.startupbot.ai"), { reload });
   vi.stubGlobal("location", page);

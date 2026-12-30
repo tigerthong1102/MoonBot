@@ -293,13 +293,12 @@ class ZaloDashboardTest {
     }
 
     @Test fun fullRefreshAtQuotaDoesNotInterruptConfirmation() {
+        val desk = ZaloDesk("main", "shop", 1, 2, true, true, 0, 1,
+            ZaloDesk.Totals(0, 0, 0, 0, 0, 0, 0), phase = "active", canManage = true, sendLimitReached = true,
+            orders = emptyList(), stock = emptyList(), messages = emptyList(), tickets = emptyList())
+        val response = Json.encodeToString(ZaloConnection.serializer(), ZaloConnection("desk", desk = desk))
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-        val session = localSession(scope) {
-            val desk = ZaloDesk("main", "shop", 1, 2, true, true, 0, 1,
-                ZaloDesk.Totals(0, 0, 0, 0, 0, 0, 0), phase = "active", canManage = true, sendLimitReached = true,
-                orders = emptyList(), stock = emptyList(), messages = emptyList(), tickets = emptyList())
-            Json.encodeToString(ZaloConnection.serializer(), ZaloConnection("desk", desk = desk))
-        }
+        val session = localSession(scope) { response }
         try {
             compose.setContent {
                 CompanionTheme(darkTheme = false) {
@@ -308,7 +307,10 @@ class ZaloDashboardTest {
                     }
                 }
             }
-            compose.waitUntil(8_000) { compose.onAllNodesWithText("Đã hết lượt gửi.", substring = true).fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(8_000) {
+                requests.isNotEmpty() && compose.onAllNodesWithText("Đã hết lượt gửi.", substring = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
             compose.onNodeWithText("Sổ ca").performClick()
             compose.onNodeWithText("Tạm dừng Bot").performScrollTo().performClick()
             val count = requests.size
@@ -317,8 +319,11 @@ class ZaloDashboardTest {
             assertEquals(count, requests.size)
             compose.onNodeWithText("Hủy").performClick()
             compose.onNodeWithContentDescription("Làm mới").performClick()
-            compose.waitUntil(8_000) { requests.size > count }
-            assertTrue(requests.all { it["action"] == JsonPrimitive("desk") })
+            compose.waitUntil(8_000) {
+                requests.size > count && compose.onAllNodes(hasContentDescription("Làm mới") and isEnabled())
+                    .fetchSemanticsNodes().size == 1
+            }
+            assertTrue(requests.all { it["action"] == JsonPrimitive("desk") && "revision" !in it })
         } finally { scope.cancel() }
     }
 

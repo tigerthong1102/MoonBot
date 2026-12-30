@@ -130,6 +130,18 @@ class ZaloDashboardTest {
         }, InMemoryOnboardingStore(), { "Test" }, httpClient = http)
     }
 
+    private val quota = "Đã hết lượt gửi."
+
+    private fun waitForInitialQuota() {
+        // Avoid querying the Compose tree during session restore, before the first desk request.
+        compose.waitUntil(8_000) {
+            requests.isNotEmpty() && compose.onAllNodesWithText(quota, substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals(JsonPrimitive("desk"), requests.first()["action"])
+        assertFalse("revision" in requests.first())
+    }
+
     @Test fun historyIgnoresSearchAndStaysOutOfSharedSlipsWhileQuotaRefreshes() {
         val response = AtomicReference(snapshot(atQuota = true))
         val available = snapshot()
@@ -145,8 +157,7 @@ class ZaloDashboardTest {
                 }
             }
             fun visible(text: String) = compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
-            val quota = "Đã hết lượt gửi."
-            compose.waitUntil(8_000) { visible(quota) }
+            waitForInitialQuota()
             val initialReads = requests.size
             compose.mainClock.advanceTimeBy(16_000)
             compose.waitUntil(8_000) {
@@ -307,10 +318,7 @@ class ZaloDashboardTest {
                     }
                 }
             }
-            compose.waitUntil(8_000) {
-                requests.isNotEmpty() && compose.onAllNodesWithText("Đã hết lượt gửi.", substring = true)
-                    .fetchSemanticsNodes().isNotEmpty()
-            }
+            waitForInitialQuota()
             compose.onNodeWithText("Sổ ca").performClick()
             compose.onNodeWithText("Tạm dừng Bot").performScrollTo().performClick()
             val count = requests.size

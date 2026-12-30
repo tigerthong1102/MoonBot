@@ -13,6 +13,46 @@ final class CompanyMemoryDraftTests: XCTestCase {
                                   companyID: "one", item: item)
     }
 
+    func testOnlyConfirmedSizeRejectionUnlocksTheSubmittedDraftForCorrection() throws {
+        let index = try JSONDecoder().decode(CompanyMemoryIndex.self, from: Data("""
+        {"id":"one","companies":[{"id":"one","name":"Shop","paused":false,"work":[{"id":"hours","title":"Hours"}]}],"items":[]}
+        """.utf8))
+        var form = draft()
+        let file = try CompanyMemoryAttachment(name: "hours.txt", bytes: Data(String(repeating: "界", count: 1500).utf8))
+        form.attach(file)
+        form.allWork = false
+        form.value.workIds = ["hours"]
+        form.value.approved = true
+        let submitted = form.value
+        XCTAssertGreaterThan(submitted.note.utf8.count, 4000)
+        let limit = APIError.status(code: 409, message: "opc_limit")
+        let uploading = CompanyMemoryDraft.SaveStage.uploading(form.editID)
+        XCTAssertNil(form.rejectedLimit(limit, during: nil))
+        XCTAssertNil(form.rejectedLimit(limit, during: .uploading(draft().editID)))
+        XCTAssertNil(form.rejectedLimit(APIError.status(code: 503, message: "opc_limit"), during: uploading))
+        XCTAssertEqual(form.rejectedLimit(limit, during: uploading), .upload)
+        XCTAssertEqual(form.value, submitted)
+        XCTAssertEqual(form.attachment, file)
+        XCTAssertTrue(form.ready(in: index))
+
+        try form.beginSave(in: index)
+        let saving = CompanyMemoryDraft.SaveStage.submitting(form.editID)
+        XCTAssertNil(form.rejectedLimit(limit, during: uploading))
+        XCTAssertNil(form.rejectedLimit(limit, during: .submitting(draft().editID)))
+        XCTAssertNil(form.rejectedLimit(APIError.status(code: 503, message: "opc_limit"), during: saving))
+        XCTAssertNil(form.rejectedLimit(APIError.status(code: 409, message: "opc_changed"), during: saving))
+        XCTAssertFalse(form.ready(in: index))
+        XCTAssertThrowsError(try form.beginSave(in: index))
+
+        XCTAssertEqual(form.rejectedLimit(limit, during: saving), .text)
+        XCTAssertEqual(form.value, submitted)
+        XCTAssertEqual(form.attachment, file)
+        XCTAssertTrue(form.ready(in: index))
+        form.value.note = "Weekdays"
+        try form.beginSave(in: index)
+        XCTAssertFalse(form.ready(in: index))
+    }
+
     func testDismissedEditorCannotRestoreOrOverwriteAnotherDraft() throws {
         let initial = draft()
         var pending: CompanyMemoryDraft? = initial

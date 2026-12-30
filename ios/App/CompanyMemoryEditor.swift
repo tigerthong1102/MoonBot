@@ -4,7 +4,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct CompanyMemoryDraft {
-    private let editID = UUID()
+    let editID = UUID()
     let identity: AccountWorkspaceIdentity
     let owner: CompanyOwner
     let companyID: String
@@ -63,6 +63,20 @@ struct CompanyMemoryDraft {
     }
 
     mutating func rejectSave() { keysBeforeCreate = nil }
+
+    enum SaveStage { case uploading(UUID), submitting(UUID) }
+    enum SaveLimit { case upload, text }
+
+    mutating func rejectedLimit(_ error: Error, during stage: SaveStage?) -> SaveLimit? {
+        guard case APIError.status(code: 409, message: "opc_limit") = error else { return nil }
+        switch stage {
+        case .uploading(let id) where id == editID && attachment != nil && keysBeforeCreate == nil: return .upload
+        case .submitting(let id) where id == editID:
+            rejectSave()
+            return .text
+        default: return nil
+        }
+    }
 
     mutating func reconcile(in index: CompanyMemoryIndex) -> Recovery {
         guard index.id == companyID else { return .conflict }

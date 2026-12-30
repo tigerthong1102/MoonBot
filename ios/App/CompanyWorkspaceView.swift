@@ -68,7 +68,8 @@ extension Session {
     }
 
     func performCompanyMemory(_ action: CompanyMemoryRequest, company: CompanyRecord, in scope: AccountWorkspaceScope,
-                              owner: CompanyOwner, beforeSave: @escaping @MainActor @Sendable () throws -> Void = {},
+                              owner: CompanyOwner, beforeTransfer: @escaping @MainActor @Sendable () throws -> Void = {},
+                              beforeSave: @escaping @MainActor @Sendable () throws -> Void = {},
                               whilePresented: @escaping @MainActor @Sendable () -> Bool)
         async throws -> CompanyMemoryResult {
         guard company.registrationAvailable == true, !company.revoked else { throw CancellationError() }
@@ -77,10 +78,13 @@ extension Session {
             // The sheet may have closed. Only the original verified owner can discard this upload.
             _ = try await self.verifiedCompanyOwner(in: scope, expecting: verified, whilePresented: { true })
         }
-        return try await companyWorkspaceRequest(in: scope, whilePresented: whilePresented) {
-            try await $0.companyMemory(account: verified.account, historyGeneration: verified.historyGeneration,
-                                       company: company, action: action, beforeSave: { try await beforeSave() },
-                                       beforeDiscard: { try await authorizeDiscard() }, beforeDispatch: $1)
+        return try await companyWorkspaceRequest(in: scope, whilePresented: whilePresented) { client, authorize in
+            try await client.companyMemory(account: verified.account, historyGeneration: verified.historyGeneration,
+                                           company: company, action: action, beforeSave: { try await beforeSave() },
+                                           beforeDiscard: { try await authorizeDiscard() }, beforeDispatch: {
+                try await authorize()
+                if case .save(_, _, .some) = action { try await beforeTransfer() }
+            })
         }
     }
 }

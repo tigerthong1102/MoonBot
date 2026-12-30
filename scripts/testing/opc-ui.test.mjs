@@ -1,7 +1,11 @@
 import languageNames from "../../shared/app-language-names.json" with {type:"json"};
 import { leaveBusinessProfile } from "../../src/lib/leave-business-profile.ts";
 import { Window } from "happy-dom";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
+import { Ledger } from "../../apps/ai-pilot/ledger.mjs";
+import { companyStore } from "../../apps/ai-pilot/opc.mjs";
+import { companyProfiles } from "../../apps/ai-pilot/opc-profiles.mjs";
+import { kenMemory } from "../../apps/ai-pilot/opc-memory.mjs";
 import { installCompany } from "../../apps/ai-pilot/opc-ui.js";
 import { companyText } from "../../apps/ai-pilot/opc-copy.js";
 import { startMobileFixture } from "./mobile-chat-fixture.mjs";
@@ -720,30 +724,31 @@ it("keeps a busy memory draft until the local profile locks",async()=>{
   expect(errors).toHaveLength(0);
 });
 
-it("retries an interrupted file from the current draft without replaying an uncertain save",async()=>{
+it.each([false,true])("retries an interrupted file from the current draft without replaying an uncertain save, localOnly=%s",async localOnly=>{
   const window=new Window();
   vi.stubGlobal("document",window.document);
   document.body.innerHTML='<details id="tools" open><summary>Settings</summary><details id="opc"><summary id="opcTitle"></summary><div id="opcStatus"></div><div id="opcContent"></div></details></details>';
-  const panel=el("opc"),t=companyText("en"),id="studio",companies=[{name:"Film",id,work:[]}];
+  const panel=el("opc"),t=companyText("en"),ledger=new Ledger(":memory:");
+  onTestFinished(()=>ledger.db.close());
+  const company=companyStore(ledger.db,{localOnly,privateProfile:localOnly});
+  const handle=localOnly ? company : companyProfiles(ledger.db,company);
+  const send=body=>ledger.tx(()=>handle("alice",body));
+  const {id}=send({action:"create",version:0,profile:{version:1,approved:true,locale:"en",template:"agency",
+    stage:"new",consent:false,name:"Film",goal:"Design",product:"Studio",audience:"Teams",source:"QA"}});
   const uploads=[],discarded=[],saves=[];
   const api=async (_,body)=>{
-    if (body.action==="list") return Response.json({companies});
-    if (body.action==="read") return Response.json({id,revision:1,profile:{name:"Film",goal:"Test",source:"File"},
-      history:[],tasks:[],registrationAvailable:true});
-    if (body.action==="memoryList") return Response.json({id,companies,items:[]});
-    if (body.action==="memoryPart" && body.discard) {
-      discarded.push(body.upload);
-      return Response.json({discarded:true});
-    }
+    const result=send(body);
     if (body.action==="memoryPart") {
-      uploads.push(body.upload);
-      if (uploads.length>1) return Response.json(body);
+      if (body.discard) discarded.push(body.upload);
+      else uploads.push(body.upload);
     }
     if (body.action==="memorySave") saves.push(body.item);
-    throw Object.assign(Error(),{code:"opc_unavailable",status:503});
+    if (body.action==="memorySave" || (body.action==="memoryPart" && !body.discard && uploads.length===1))
+      throw Object.assign(Error(),{code:"opc_unavailable",status:503});
+    return Response.json(result);
   };
-  const reset=installCompany({el,api,locale:"en",owner:()=>"alice"});
-  reset("profiles");
+  const reset=installCompany({el,api,locale:"en",localOnly,privateProfile:localOnly,owner:()=>"alice"});
+  reset(localOnly?"pilot":"profiles");
   panel.open=true;
   panel.ontoggle();
   for (const label of ["Film",t("memoryLibrary"),t("memoryAdd")]) {
@@ -753,8 +758,15 @@ it("retries an interrupted file from the current draft without replaying an unce
   }
   const form=panel.querySelector("[data-memory-editor]");
   const file=form.querySelector('[name="file"]');
-  Object.defineProperty(file,"files",{value:[new File(["x".repeat(13000)],"plan.txt")]});
-  form.querySelector('[name="title"]').value="Plan";
+  const choose=async(name,note)=>{
+    Object.defineProperty(file,"files",{configurable:true,value:[new File([note.padEnd(13000)],name)]});
+    file.dispatchEvent(new window.Event("change",{bubbles:true}));
+    await vi.waitFor(()=>expect(form.querySelector('[name="noteText"]').value).toBe(note));
+    expect(file.disabled).toBe(false);
+  };
+  await choose("one.txt","First source");
+  const approved=form.querySelector('[name="approved"]');
+  approved.click();
   const submit=form.querySelector("button[type=submit]");
   form.requestSubmit();
   await vi.waitFor(()=>expect(discarded).toHaveLength(1));
@@ -765,6 +777,23 @@ it("retries an interrupted file from the current draft without replaying an unce
   await vi.waitFor(()=>expect(submit.disabled).toBe(true));
   expect(new Set(uploads).size).toBe(2);
   expect(saves).toHaveLength(1);
+  await choose("two.txt","Second source");
+  expect(approved.checked).toBe(false);
+  expect(submit.disabled).toBe(true);
+  submit.disabled=false;
   form.requestSubmit();
+  expect(el("opcContent").inert).toBe(false);
+  const retry=el("opcStatus").querySelector("button");
+  retry.click();
+  panel.querySelector("[data-discard] button").click();
+  expect(form.isConnected).toBe(true);
+  expect(form.querySelector('[name="noteText"]').value).toBe("Second source");
+  retry.click();
+  panel.querySelector("[data-discard] button:last-child").click();
+  await vi.waitFor(()=>expect(form.isConnected).toBe(false));
+  expect(uploads).toHaveLength(2);
   expect(saves).toHaveLength(1);
+  expect(send({action:"memoryList",id}).items).toEqual([
+    expect.objectContaining({approved:true,note:"First source",file:expect.objectContaining({name:"one.txt"})})]);
+  expect(kenMemory(ledger.db,"alice",id).context().references.map(row=>row.note)).toEqual(["First source"]);
 });

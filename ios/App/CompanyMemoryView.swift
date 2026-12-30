@@ -23,6 +23,8 @@ struct CompanyMemoryView: View {
     @State private var confirmingDelete = false
     @State private var confirmingDiscard = false
     @State private var sensitive = false
+    @State private var tooLong = false
+    @State private var uploadLimited = false
     @State private var reloadAfterDiscard = false
     @State private var importing = false
     @State private var exporting = false
@@ -113,6 +115,14 @@ struct CompanyMemoryView: View {
                isPresented: $sensitive) {
             Button("OK", role: .cancel) {}
         }
+        .alert("Shorten your question or remove an attachment.", isPresented: $tooLong) {
+            Button("OK", role: .cancel) {}
+        }
+        .alert(Text("Size limit", tableName: "BotMemoryUsage"), isPresented: $uploadLimited) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            if active, let file = pending?.attachment?.file { Text("Remove \(file.name)") }
+        }
         .fileExporter(isPresented: $exporting, document: export, contentType: export?.contentType ?? .data,
                       defaultFilename: export?.attachment.file.name) { result in
             export = nil
@@ -128,6 +138,8 @@ struct CompanyMemoryView: View {
                 confirmingDelete = false
                 confirmingDiscard = false
                 sensitive = false
+                tooLong = false
+                uploadLimited = false
             }
         }
         .onDisappear {
@@ -237,14 +249,25 @@ struct CompanyMemoryView: View {
         problem = nil
         let nonce = UUID()
         ticket = nonce
-        let presented: @MainActor @Sendable () -> Bool = { ticket == nonce && active }
+        let draftID = pending?.editID
+        let presented: @MainActor @Sendable () -> Bool = {
+            guard ticket == nonce, active else { return false }
+            guard case .save = action, saving else { return true }
+            return pending?.editID == draftID && pending?.belongs(to: scope, owner: owner, companyID: company.id) == true
+        }
         request = Task { @MainActor in
             defer { if ticket == nonce { request = nil; saving = false } }
+            var stage: CompanyMemoryDraft.SaveStage?
             do {
                 let result = try await session.performCompanyMemory(action, company: company, in: scope, owner: owner,
+                    beforeTransfer: {
+                        guard presented(), let draftID else { throw CancellationError() }
+                        if stage == nil { stage = .uploading(draftID) }
+                    },
                     beforeSave: {
-                        guard presented(), let index, pending != nil else { throw CancellationError() }
+                        guard presented(), let index, let draftID else { throw CancellationError() }
                         try pending?.beginSave(in: index)
+                        stage = .submitting(draftID)
                     }, whilePresented: presented)
                 guard presented() else { return }
                 switch result {
@@ -264,6 +287,11 @@ struct CompanyMemoryView: View {
                 }
             } catch {
                 guard presented() else { return }
+                if case .save = action, saving, let limit = pending?.rejectedLimit(error, during: stage) {
+                    tooLong = limit == .text
+                    uploadLimited = limit == .upload
+                    return
+                }
                 if case APIError.status(code: 400, message: "opc_sensitive") = error, saving {
                     pending?.rejectSave()
                     pending?.value.approved = false

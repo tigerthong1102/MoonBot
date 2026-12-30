@@ -128,8 +128,12 @@ export function installCompany({el,api,owner,locale,profileLocale=locale,languag
       }
       notice.textContent = t(error.code) || t("error");
       if (savingSource && !denied && (!error.status || error.status===408 || error.status>=500)) {
-        const submit=content.querySelector("[data-memory-editor] button[type=submit]");
-        if (submit) submit.disabled=true;
+        const editor=content.querySelector("form[data-memory-editor]");
+        if (editor && !editor.hasAttribute("data-committed")) {
+          editor.dataset.saveUncertain="";
+          const submit=editor.querySelector("button[type=submit]");
+          if (submit) submit.disabled=true;
+        }
       }
       const reload=error.code === "opc_stale" ? ()=>request("read",{id:fields.id}) : list;
       notice.append(button("retry",()=>{

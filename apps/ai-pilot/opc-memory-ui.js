@@ -254,6 +254,7 @@ export function memoryLibrary({id,content,node,t,button,request,guardEditor,pick
       const message=node("p");
       message.setAttribute("role","status");
       const save=button("memorySave",null);
+      const saveLocked=()=>form.hasAttribute("data-committed") || form.hasAttribute("data-save-uncertain");
       save.type="submit";
       form.append(message,button("cancel",()=>leave(open)),save);
       let generatedTitle,generatedNote,generatedKind;
@@ -310,11 +311,15 @@ export function memoryLibrary({id,content,node,t,button,request,guardEditor,pick
           approved.checked=false;
           message.textContent=raw.length>3000 ? t("memoryExcerpt") : "";
         } catch { message.textContent=t("memoryManual"); }
-        finally { extracting=false;file.disabled=save.disabled=false; }
+        finally {
+          extracting=false;
+          file.disabled=false;
+          save.disabled=saveLocked();
+        }
       };
       form.onsubmit=event=>{
         event.preventDefault();
-        if (extracting || save.disabled || form.hasAttribute("data-committed")) return;
+        if (extracting || save.disabled || saveLocked()) return;
         const source=file.files[0];
         const editedNote=note.value.trim();
         const item={key:prior?.key ?? "",revision:prior?.revision ?? 0,kind:kind.value,title:title.value.trim(),

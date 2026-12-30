@@ -3,7 +3,10 @@
 // sidebar by its switch, and still holding a Chief's tools once another bot is the Chief. The fake engine holds its turn
 // open so this test can start the agents server that turn was handed and call create_bot the way the engine would.
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, it } from "vitest";
 import { launchVerificationServer, runControlOmb } from "../scripts/control-omb.ts";
 import { waitForExit } from "./testing/cleanup.ts";
@@ -44,7 +47,7 @@ it("makes StartupBot a new install's first bot, never deleted, hidden by its swi
     const [maus] = await bots();
     // The fixture renames its starter; it is still the new install's MausBot.
     expect(maus).toMatchObject({ name: "Fixture Starter", title: "CEO", color: "chrome", chiefOfStaff: true, defaultBot: {} });
-    expect(maus.messages[0].text).toContain("I'm Ken. I'm new here. I'm your AI CEO.");
+    expect(maus.messages[0].text).toContain("Hi, I’m Ken, your AI CEO at StartupBot. What’s your top priority today?");
     expect(maus.messages.map((message: any) => [message.kind, message.helperIntro])).toEqual([["options", true]]);
 
     const refused = await api("DELETE", `/api/bots/${maus.id}`);
@@ -81,11 +84,12 @@ it("makes StartupBot a new install's first bot, never deleted, hidden by its swi
     expect(agents.env.OMB_CHIEF_OF_STAFF).toBe("1");
     expect(launched.systemPrompt).toContain("You are also this person's built-in helper in StartupBot");
     expect(launched.systemPrompt).toContain("but you are not the Chief");
-    const created = await callTool(agents, "create_bot", { name: "Scout", role: "Researcher", instructions: "Find what the person asks for." });
+    const created = await callTool(agents, "create_bot", { name: "Scout", role: "Researcher", instructions: "Find what the person asks for.", mascotBody: "animal-dog-2" });
     expect(created.error).toBeUndefined();
     expect(created.result?.isError, created.result?.content?.[0]?.text).toBeFalsy();
     const after = await bots();
     expect(after.find((bot) => bot.name === "Scout")?.chiefOfStaff).toBeFalsy();
+    expect(after.find((bot) => bot.name === "Scout")?.mascotBody).toBe("animal-dog-2");
     expect(after.filter((bot) => bot.chiefOfStaff).map((bot) => bot.id)).toEqual([clive.id]);
     expect(after.filter((bot) => bot.defaultBot).map((bot) => bot.id)).toEqual([maus.id]);
     await control(["interrupt", "--bot", maus.id]);
@@ -140,6 +144,57 @@ it("lets StartupBot read the unread notifications and mark finished work read, n
     await fixture.close();
   }
 }, 180_000);
+
+it("Ken creates 100 dog agents with distinct IDs only after the owner approves the reviewed batch", async () => {
+  const home = mkdtempSync(join(tmpdir(), "ken-numbered-"));
+  const gate = join(home, "finish");
+  const owner = randomBytes(32).toString("base64url");
+  const fixture = await launchVerificationServer({ OMB_TEST_DESKTOP_OWNER_TOKEN: owner, FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: gate });
+  const api = async (path: string, body?: unknown) => {
+    const response = await fetch(fixture.info.url + path, { method: body ? "POST" : "GET",
+      headers: { origin: fixture.info.url, "content-type": "application/json", "x-openmausbot-desktop-owner": owner },
+      ...(body ? { body: JSON.stringify(body) } : {}) });
+    expect(response.ok, `${path} ${response.status}`).toBe(true);
+    return await response.json() as any;
+  };
+  try {
+    const bots = async () => (await api("/api/bots?messages=0")).bots as Array<{ id: string; threadId: string; name: string; mascotBody?: string; busy?: boolean }>;
+    const [ken] = await bots();
+    const text = "Tạo 100 AI Agent có hình chó";
+    await api(`/api/bots/${ken!.id}/messages`, { threadId: ken!.threadId, text });
+    await expect.poll(() => existsSync(fixture.fixtureDumpPath) && readFileSync(fixture.fixtureDumpPath, "utf8").includes(text), { timeout: 30_000 }).toBe(true);
+    const { systemPrompt, mcpConfig } = JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8"));
+    expect(systemPrompt).toContain("animal-dog");
+    const plan = await callTool(mcpConfig.mcpServers.agents, "propose_team_setup", {
+      reason: text, operations: [{ action: "create", key: "dogs", count: 100,
+        fields: { name: "Pup", title: "Reviewer", soul: "Review assigned reports.", mascotBody: "animal-dog", modelWorkload: "routine" } }],
+    });
+    expect(plan.error).toBeUndefined();
+    expect(plan.result?.isError, plan.result?.content?.[0]?.text).toBeFalsy();
+    expect(await bots()).toHaveLength(1);
+    const thread = `/api/threads/${ken!.threadId}`;
+    const card = (await api(thread + "/messages")).messages.find((row: any) => row.card?.teamSetupRequest)?.card;
+    expect(card.title).toBe("Apply setup for 100 bots?");
+    expect(card.subtitle).toContain("animal-dog");
+    const proposed = card.teamSetupRequest.operations as Array<{ botId: string; threadId: string; fields: { name: string; mascotBody: string } }>;
+    expect(proposed).toHaveLength(100);
+    expect(new Set(proposed.map(op => op.botId)).size).toBe(100);
+    expect(new Set(proposed.map(op => op.threadId)).size).toBe(100);
+    writeFileSync(gate, "finish");
+    await expect.poll(async () => (await bots()).find(bot => bot.id === ken!.id)?.busy, { timeout: 30_000 }).toBe(false);
+    const decision = await api(thread + "/respond", { requestId: card.requestId, behavior: "allow" });
+    expect(decision.result.state).toBe("applied");
+    const after = await bots();
+    expect(after).toHaveLength(101);
+    for (const [i, op] of proposed.entries()) {
+      expect(op.fields).toMatchObject({ name: `Pup ${i + 1}`, mascotBody: "animal-dog" });
+      expect(after.find(bot => bot.id === op.botId)).toMatchObject({ threadId: op.threadId, name: op.fields.name, mascotBody: "animal-dog" });
+    }
+  } finally {
+    await fixture.close();
+    rmSync(home, { recursive: true, force: true });
+  }
+}, 120_000);
 
 it("Ken proposes individual models from the connected account before creating specialists", async () => {
   const fixture = await launchVerificationServer({ FAKE_CLAUDE_MODE: "hang" });

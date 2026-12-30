@@ -59,6 +59,49 @@ afterAll(() => {
 });
 
 describe("conversational replies", () => {
+  it("expands and collapses handoffs independently with focus on the same control", async () => {
+    const { workBotMarkers } = await import("../../shared/work-bot-markers");
+    const copies = ["a", "a", "b", "b"].map((requestMessageId, i) => ({
+      id: "c" + i, parentId: i ? "c" + (i - 1) : undefined, role: "user", kind: "text", at: i + 1, text: workBotMarkers.assigned,
+      workBotCopy: { requestMessageId, sourceThreadId: "origin", sourceMessageId: "s" + i },
+    } as Message));
+    await draw(profile({ messages: copies, activeLeafId: "c3" }));
+    const button = (i: number) => document.querySelector<HTMLButtonElement>(`[data-mid="c${i}"] button[aria-expanded]`)!;
+    const first = button(0), second = button(2);
+    const group = (toggle: HTMLButtonElement) => document.getElementById(toggle.getAttribute("aria-controls")!)!;
+    const a = group(first), b = group(second);
+    expect(a).not.toBeNull();
+    expect(b).not.toBeNull();
+    expect(a).not.toBe(b);
+    expect(a.hidden).toBe(true);
+    expect(b.hidden).toBe(true);
+    expect(first.getAttribute("aria-expanded")).toBe("false");
+    expect(second.getAttribute("aria-expanded")).toBe("false");
+    first.focus();
+    flushSync(() => first.click());
+    expect(document.activeElement).toBe(first);
+    expect(first.getAttribute("aria-expanded")).toBe("true");
+    expect(document.querySelector('[data-mid="c1"]')).not.toBeNull();
+    expect(document.querySelector('[data-mid="c3"]')).toBeNull();
+    expect(group(first)).toBe(a);
+    expect(a.hidden).toBe(false);
+    expect(a.querySelectorAll("[data-mid]")).toHaveLength(2);
+    expect(b.hidden).toBe(true);
+    flushSync(() => second.click());
+    expect(document.querySelector('[data-mid="c3"]')).not.toBeNull();
+    expect(document.querySelectorAll("[data-mid] [data-mid]")).toHaveLength(0);
+    expect(group(second)).toBe(b);
+    expect(b.querySelectorAll("[data-mid]")).toHaveLength(2);
+    flushSync(() => first.click());
+    expect(document.querySelector('[data-mid="c1"]')).toBeNull();
+    expect(group(first)).toBe(a);
+    expect(a.hidden).toBe(true);
+    expect(b.hidden).toBe(false);
+    expect(second.isConnected).toBe(true);
+    expect(second.getAttribute("aria-expanded")).toBe("true");
+    expect(first.getAttribute("aria-expanded")).toBe("false");
+  });
+
   it("draws one bubble per message break and keeps the code block whole", async () => {
     await draw(profile({ replyStyle: "conversational" }));
     expect(segments()).toEqual(["Found it.", "```ts\nconst a = 1;\n\nconst b = 2;\n```", "Want me to run it?"]);

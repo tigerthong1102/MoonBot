@@ -2,6 +2,7 @@
 package com.openmausbot.companion.onboarding
 
 import androidx.compose.runtime.CompositionLocalProvider
+import com.openmausbot.companion.ui.renderFixture
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -82,7 +83,8 @@ class OnboardingRoutingTest {
     }
 
     @Test
-    @Config(qualifiers = "vi-rVN")
+    @Config(qualifiers = "vi-rVN-w390dp-h844dp-mdpi")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     fun `Vietnamese welcome and unpaired home follow the device locale`() {
         mount(OnboardingScene())
         compose.onNodeWithText(OnboardingCopy.WELCOME_TITLE).assertIsDisplayed()
@@ -91,7 +93,14 @@ class OnboardingRoutingTest {
         if (mobile) {
             mobileEntry.assertIsDisplayed()
             compose.onNodeWithText("Gửi mã qua email").assertDoesNotExist()
-            compose.onNodeWithText("ChatGPT").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("API").assertIsDisplayed()
+            compose.runOnIdle { compose.activity.renderFixture("welcome-vi") }
+            for (provider in listOf("OpenAI", "Claude", "Gemini", "OpenRouter", "Grok", "DeepSeek")) {
+                compose.onNodeWithText(provider).performScrollTo().assertIsDisplayed()
+            }
+            for (name in listOf("ChatGPT", "SuperGrok", "Gemini (Antigravity)", "Mistral", "Qwen", "Kimi")) {
+                compose.onNodeWithText(name).assertDoesNotExist()
+            }
             assertNull(org.robolectric.Shadows.shadowOf(compose.activity).nextStartedActivity)
         } else mobileEntry.assertDoesNotExist()
         compose.onNodeWithText("Kết nối với máy tính").performScrollTo().assertIsDisplayed()
@@ -132,7 +141,7 @@ class OnboardingRoutingTest {
 
         compose.onNodeWithContentDescription("Settings").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("Connect a computer").assertIsDisplayed()
+        compose.onNodeWithText("Connect Computer").assertIsDisplayed()
         compose.onNodeWithText("Enable notifications").assertDoesNotExist()
         compose.onNodeWithText("Privacy").assertExists()
         compose.onNodeWithText("Help improve StartupBot").assertDoesNotExist()

@@ -1,4 +1,7 @@
+import {REVIEW_PATH, validReview} from "../../shared/workspace-review.ts";
+import {historyQuery,transcriptReply} from "../../shared/account-transcript.mjs";
 import {browserBinding,browserSeconds,renewAfter} from "./browser-session.mjs";
+import {approveEmail} from "./email-approval.mjs";
 import {proxyDiscovery} from "./discovery-proxy.mjs";
 import {connectProvider,flowCookie,startOpenRouter} from "./openrouter.mjs";
 import {provider as getProvider} from "./providers.mjs";
@@ -9,9 +12,25 @@ export const json = (data, status = 200, extra = {}) => Response.json(data, {
   status, headers: { "cache-control": "private, no-store", "x-content-type-options": "nosniff", ...extra }
 });
 export const fail = (status, error) => json({ error }, status);
+export function invitationRedirect(path) {
+  const compact = /^\/([A-Z][A-Z0-9]{8}[0-9])\/?$/.exec(path);
+  const legacy = /^\/invite\/([a-f0-9]{24})\/([a-z-]{2,10})\/?$/.exec(path);
+  if (!compact && !legacy) return fail(404, "Invalid invitation");
+  const fragment = compact ? compact[1] : legacy[1] + "&lang=" + legacy[2];
+  return new Response(null, { status: 302, headers: {
+    location: issuer + "/account#ref=" + fragment,
+    "referrer-policy":"no-referrer", "cache-control":"private, no-store",
+  } });
+}
+
 function cookie(res, name, value = "", seconds = 0) {
   res.headers.append("set-cookie", name + "=" + value + "; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=" + seconds);
+  if (name === session && !value) return disconnectReferrals(res);
   return res;
+}
+
+export function disconnectReferrals(response) {
+  return cookie(response,"__Host-sb-referrals","off",30*86400);
 }
 // Separate cookies avoid overflowing a single cookie when a session has several
 // providers. Only the primary cookie may list additional session-bound keys.
@@ -34,11 +53,13 @@ export function vault(env, request) {
   const key = crypto.subtle.importKey("raw", toBytes(env.WEB_SECRET), "AES-GCM", false, ["encrypt","decrypt"]);
   const tokens = (request.headers.get("cookie") || "").split(/;\s*/);
   return {
-    async set(response, name, data, seconds, exp = Date.now() + seconds * 1000) {
+    async set(response, name, data, seconds, exp = Date.now() + seconds * 1000, {renewal=false} = {}) {
       const iv = crypto.getRandomValues(new Uint8Array(12));
       const payload = encoder.encode(JSON.stringify({ ...data, exp }));
       const sealed = await crypto.subtle.encrypt({name:"AES-GCM", iv, additionalData:encoder.encode(name)}, await key, payload);
-      return cookie(response, name, btoa(String.fromCharCode(...iv, ...new Uint8Array(sealed))), seconds);
+      cookie(response, name, btoa(String.fromCharCode(...iv, ...new Uint8Array(sealed))), seconds);
+      if (name === session && !renewal && !data.temporary && data.token && data.userId) cookie(response, "__Host-sb-referrals");
+      return response;
     },
     async get(name) {
       const token = tokens.find(part => part.startsWith(name + "="))?.slice(name.length + 1);
@@ -80,7 +101,7 @@ export async function authorize(request, env, dispatch) {
   const vaultForRequest = vault(env, request);
   const ip = request.headers.get("cf-connecting-ip") || "unknown";
   const account = (route, body, bearer, extra = {}) => env.ACCOUNTS.fetch(new Request(issuer + route, {
-    method: body ? "POST" : "GET", redirect:"manual", signal: AbortSignal.timeout(10000),
+    method: body ? "POST" : "GET", redirect:"manual", signal: AbortSignal.timeout(route==="/v1/connections/business"?60000:10000),
     headers: { "content-type":"application/json", origin:issuer, "cf-connecting-ip":ip,
       "user-agent":"StartupBot Web", ...(bearer && {authorization:"Bearer " + bearer}), ...extra },
     ...(body && {body:JSON.stringify(body)})
@@ -92,27 +113,34 @@ export async function authorize(request, env, dispatch) {
     const {user} = await res.json();
     return user?.emailVerified === true && typeof user.id === "string" && user.id && user.email ? user : null;
   }
-  if (post && (path === "/api/web/start" || path === "/api/web/poll")) {
+  if (post && (path === "/api/web/start" || path === "/api/web/poll" || path === "/api/web/approve")) {
     if (!(await env.LOGIN.limit({key:ip})).success) return fail(429, "Try again later");
     const data = await readBody(request);
     if (path.endsWith("/start")) {
       const email = typeof data?.email === "string" && data.email.trim().toLowerCase();
       if (!email || email.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return fail(400,"Enter a valid email");
+      const raw = data.ref ?? "";
+      if (typeof raw !== "string" || (raw && !/^(?:[a-zA-Z][a-zA-Z0-9]{8}[0-9]|[a-fA-F0-9]{24})$/.test(raw)))
+        return fail(400,"Invalid invitation code");
+      const ref = raw.length === 10 ? raw.toUpperCase() : raw.toLowerCase();
       const response = await account("/v1/device/start",{email});
       if (!response.ok) return fail(response.status,"Unable to start sign-in");
       const {code,secret} = await response.json();
       if (!/^[A-F0-9]{10}$/.test(code) || !/^[a-f0-9]{64}$/.test(secret)) return fail(502,"Invalid sign-in");
-      return vaultForRequest.set(json({code}), login, {email,code,secret,retry:crypto.randomUUID()}, 600);
+      const sessionId = crypto.randomUUID();
+      return vaultForRequest.set(json({code,sessionId}), login, {email,code,secret,sessionId,retry:crypto.randomUUID(),...(ref ? {ref} : {})}, 600);
     }
     const pending = await vaultForRequest.get(login);
     if (!pending || pending.code !== data?.code) return fail(410, "Start again");
+    if (path === "/api/web/approve") return approveEmail(account, pending, data, json, fail);
     const response = await account("/v1/device/poll",{code:pending.code,secret:pending.secret},null,{"idempotency-key":pending.retry});
     if (response.status === 202) return json({pending:true},202);
     const token = response.headers.get("set-auth-token");
     if (response.status !== 200 || !token) return fail(response.ok ? 502 : response.status, "Verification failed");
     const user = await identity(token);
     if (user?.email.toLowerCase() !== pending.email) return ended();
-    return vaultForRequest.set(clearExtra(request,cookie(cookie(json({ok:true}),login),provider)),session,{token,id:crypto.randomUUID(),userId:user.id},browserSeconds);
+    const id = pending.sessionId ?? crypto.randomUUID();
+    return vaultForRequest.set(clearExtra(request,cookie(cookie(json({ok:true,sessionId:id}),login),provider)),session,{token,id,userId:user.id},browserSeconds);
   }
   const auth = await vaultForRequest.get(session);
   const startRouter = post && path === "/api/web/openrouter/start";
@@ -150,6 +178,71 @@ export async function authorize(request, env, dispatch) {
   const user = auth.temporary ? {id:auth.userId,name:"Temporary workspace"} : await identity(auth.token);
   if (user?.id !== auth.userId) return ended();
   const owner = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode((auth.temporary ? "startupbot-web-temporary/" : "startupbot-web-v1/") + user.id))), b => b.toString(16).padStart(2,"0")).join("");
+  if (path === REVIEW_PATH) {
+    if (auth.temporary || !sid) return fail(403,"Sign in with your account");
+    if (write && !post) return fail(405,"Method not allowed");
+    if (url.search) return fail(400,"Invalid request");
+    const change = post ? await readBody(request) : undefined;
+    if (post && !validReview(change)) return fail(422,"invalid_review");
+    try {
+      if (!await browserBinding(env,auth,auth.id)) return ended();
+      const workspace = env.WORKSPACES.get(env.WORKSPACES.idFromName(owner));
+      const result = await workspace.workspaceReview(owner, change);
+      if ((await identity(auth.token))?.id!==user.id || !await browserBinding(env,auth,auth.id)) return ended();
+      return result.status === 200 ? json(result.review) : fail(result.status,result.error);
+    } catch { return fail(503,"review_unavailable"); }
+  }
+  if (path==="/api/connections/zalo" || path==="/api/connections/business") {
+    if (!post || auth.temporary || !sid || url.search) return fail(403,"Sign in with your account");
+    const command = await readBody(request,65536);
+    if (typeof command?.action!=="string") return fail(400,"Invalid request");
+    const result = await account(path==="/api/connections/business"?"/v1/connections/business":"/v1/connections/zalo",command,auth.token);
+    return new Response(result.body,{status:result.status,headers:{
+      "content-type":"application/json; charset=utf-8","cache-control":"private, no-store","x-content-type-options":"nosniff",
+    }});
+  }
+  if (post && path==="/api/account-history") {
+    if (auth.temporary || !sid) return fail(403,"Sign in with your account");
+    if (!env.MOBILE_HISTORY) return fail(503,"History unavailable");
+    const input=transcriptReply(await readBody(request,53248));
+    if (!input || url.search) return fail(400,"Invalid request");
+    try {
+      if (!await browserBinding(env,auth,auth.id)) return ended();
+      const {status}=await env.MOBILE_HISTORY.reply({account:user.id,email:user.email,token:auth.token},input);
+      if ((await identity(auth.token))?.id!==user.id || !await browserBinding(env,auth,auth.id)) return ended();
+      return status===200 ? json({ok:true}) : fail([402,403,409,429].includes(status)?status:503,"Reply unavailable");
+    } catch { return fail(503,"Reply unavailable"); }
+  }
+  if (!write && path==="/api/account-history") {
+    if (auth.temporary || !sid) return fail(403,"Sign in with your account");
+    const query=historyQuery(url);
+    if (!query) return fail(400,"Invalid request");
+    if(!env.MOBILE_HISTORY) return fail(503,"History unavailable");
+    try {
+      const page=await env.MOBILE_HISTORY.read(user.id,query);
+      if ((await identity(auth.token))?.id!==user.id || !await browserBinding(env,auth,auth.id)) return ended();
+      return page ? json(page) : fail(404,"Conversation unavailable");
+    } catch { return fail(503,"History unavailable"); }
+  }
+  if (!write && path === "/api/web/friend-invites") {
+    if (auth.temporary || !sid) return fail(403, "Sign in with your account");
+    const res = await account("/v1/friend-referral", { locale: request.headers.get("x-startupbot-invite-locale") ?? undefined }, auth.token);
+    if (!res.ok) return fail(503, "Invitation unavailable");
+    const profile = await res.json();
+    if (profile.sender !== user.email || !await browserBinding(env, auth, auth.id)) return ended();
+    return json({sender:user.email,code:profile.code});
+  }
+  if (post && path === "/api/web/friend-invites") {
+    if (auth.temporary || !sid) return fail(403, "Sign in with your account");
+    const data = await readBody(request, 1024);
+    if (!data) return fail(400, "Invalid request");
+    try {
+      if (!await browserBinding(env, auth, auth.id)) return ended();
+      const res = await account("/v1/friend-invites", data, auth.token);
+      if (res.status === 202 && (await res.json())?.accepted === true) return json({accepted:true}, 202);
+      return fail([400,401,403,429].includes(res.status) ? res.status : 503, "Invitation unavailable");
+    } catch { return fail(503, "Invitation unavailable"); }
+  }
   if(post && path==="/api/web/discovery")return proxyDiscovery(account,auth,await readBody(request,16384),json);
 
   if (startRouter) {
@@ -187,7 +280,7 @@ export async function authorize(request, env, dispatch) {
       expiresAt,environmentId:owner});
     if (!renew) return response;
     if (!await browserBinding(env,auth,auth.id,expiresAt)) return ended();
-    await vaultForRequest.set(response,session,auth,browserSeconds,expiresAt);
+    await vaultForRequest.set(response,session,auth,browserSeconds,expiresAt,{renewal:true});
     if (connection) {
       for (const item of connections) {
         const name=item===connection ? provider : extraName(item.id);
@@ -265,5 +358,5 @@ export async function authorize(request, env, dispatch) {
     return vaultForRequest.set(res,provider,{...envelope(primary),extra},seconds);
   }
   if (!connection) return fail(428,"Connect an AI first");
-  return dispatch({owner, user, appsId:auth.appsId ?? auth.id, connection, connections, expires:auth.temporary ? auth.exp : 0});
+  return dispatch({owner, user, sessionId:auth.id, appsId:auth.appsId ?? auth.id, connection, connections, expires:auth.temporary ? auth.exp : 0});
 }

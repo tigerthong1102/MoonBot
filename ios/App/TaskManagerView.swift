@@ -39,6 +39,11 @@ struct TaskManagerView: View {
         }
     }
 
+    private func threadLabel(_ task: BotTask) -> String {
+        guard case let .bot(bot) = current else { return task.localizedDisplayTitle }
+        return bot.threadLabel(task, mobile: session.isMobileAccount)
+    }
+
     private var matchingRoomTasks: [BotTask] {
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
         return tasks.filter { query.isEmpty || $0.localizedDisplayTitle.localizedCaseInsensitiveContains(query) }
@@ -138,7 +143,7 @@ struct TaskManagerView: View {
             Button("Cancel", role: .cancel) { taskToDelete = nil }
         } message: {
             if let task = taskToDelete {
-                Text("Delete “\(task.localizedDisplayTitle)” and its conversation? This cannot be undone.")
+                Text("Delete “\(threadLabel(task))” and its conversation? This cannot be undone.")
             }
         }
     }
@@ -146,7 +151,7 @@ struct TaskManagerView: View {
     @ViewBuilder private var threadSections: some View {
         switch current {
         case let .bot(bot):
-            let groups = bot.localizedThreadGroups(matching: search)
+            let groups = bot.localizedThreadGroups(matching: search, mobile: session.isMobileAccount)
             if groups.isEmpty {
                 emptySearch
             } else {
@@ -198,17 +203,53 @@ struct TaskManagerView: View {
         ContentUnavailableView.search(text: search)
     }
 
-    private func threadButton(_ task: BotTask) -> some View {
+    @ViewBuilder private func threadButton(_ task: BotTask) -> some View {
+        if task.shopReadOnly == true {
+            threadLink(task)
+        } else {
+            editableThread(task)
+        }
+    }
+
+    private func threadLink(_ task: BotTask) -> some View {
         Button {
             perform { await switchTo(task) }
         } label: {
-            BotThreadRow(task: task, selected: task.threadId == current.threadId)
+            BotThreadRow(task: task, title: threadLabel(task), selected: task.threadId == current.threadId)
         }
         .disabled(isMutating || (!current.isBot && current.busy && task.threadId != current.threadId))
         .accessibilityIdentifier("thread-\(task.threadId)")
+    }
+
+    private func editableThread(_ task: BotTask) -> some View {
+        threadLink(task)
         .contextMenu {
             if session.isMobileAccount, case let .bot(bot) = current {
                 preferenceButtons(task, bot)
+            }
+            if case let .bot(bot) = current, session.canMoveThreadFolder,
+               ThreadFolderMovePolicy.canOffer(bot: bot, task: task) {
+                let scope = ThreadFolderMoveScope(connectionId: session.connection?.id,
+                    revision: session.clientRevision, streamEpoch: session.pairedReadStreamEpoch)
+                Menu {
+                    Button {
+                        moveToFolder(task, bot: bot, projectId: nil, scope: scope)
+                    } label: { Text("thread_folder_none", tableName: "ThreadFolderMove") }
+                    .disabled(task.projectId == nil)
+                    ForEach(bot.projects ?? []) { project in
+                        Button {
+                            moveToFolder(task, bot: bot, projectId: project.id, scope: scope)
+                        } label: {
+                            Label { Text(verbatim: project.name) } icon: { Image(systemName: "folder") }
+                        }
+                        .disabled(task.projectId == project.id)
+                    }
+                } label: {
+                    Label {
+                        Text("thread_folder_move", tableName: "ThreadFolderMove")
+                    } icon: { Image(systemName: "folder") }
+                }
+                .disabled(isMutating)
             }
             Button("Rename", systemImage: "pencil") { beginRename(task) }
                 .disabled(isMutating)
@@ -262,8 +303,25 @@ struct TaskManagerView: View {
         }
     }
 
+    static func hasWritableSibling(_ task: BotTask, in tasks: [BotTask]) -> Bool {
+        task.shopReadOnly != true && tasks.contains { $0.threadId != task.threadId && $0.shopReadOnly != true }
+    }
+
+    private func permitsDeletion(_ task: BotTask) -> Bool {
+        if current.isBot { return task.busy != true && Self.hasWritableSibling(task, in: tasks) }
+        return tasks.count > 1 && !current.busy
+    }
+
     private func canDelete(_ task: BotTask) -> Bool {
-        !isMutating && tasks.count > 1 && (current.isBot ? task.busy != true : !current.busy)
+        !isMutating && permitsDeletion(task)
+    }
+
+    private func moveToFolder(_ task: BotTask, bot: Bot, projectId: String?, scope: ThreadFolderMoveScope) {
+        perform {
+            if !(await session.moveThreadFolder(task, botId: bot.id, projectId: projectId, scope: scope)) {
+                showError("The workspace changed. Refresh and try again.")
+            }
+        }
     }
 
     private func beginRename(_ task: BotTask) {
@@ -348,9 +406,8 @@ struct TaskManagerView: View {
     }
 
     private func delete(_ task: BotTask) async {
-        guard tasks.count > 1,
-              let liveTask = tasks.first(where: { $0.threadId == task.threadId }),
-              current.isBot ? liveTask.busy != true : !current.busy else {
+        guard let liveTask = tasks.first(where: { $0.threadId == task.threadId }),
+              permitsDeletion(liveTask) else {
             showError("This thread can't be deleted while it's working or if it's the last thread.")
             return
         }

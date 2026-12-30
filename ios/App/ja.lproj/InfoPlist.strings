@@ -2,4 +2,3 @@
 "NSCameraUsageDescription" = "StartupBot は、パソコンに表示されたペアリング用のQRコードを読み取るときだけカメラを使用します。";
 "NSMicrophoneUsageDescription" = "StartupBot は、メッセージの音声入力やボイスメッセージの録音にマイクを使用します。";
 "NSSpeechRecognitionUsageDescription" = "StartupBot では、メッセージを音声で入力できます。対応している場合は、このデバイス上で音声を認識します。非対応の場合は、音声認識のために音声が Apple に送信されることがあります。";
-"NSFaceIDUsageDescription" = "この端末で AI Twin のプライベートチャットのロックを解除します。";

@@ -2,7 +2,8 @@
 import CompanionCore
 import SwiftUI
 
-struct BotThreadTree: View {
+struct BotThreadTree<Header: View>: View {
+    let selectedThread: String
     let botID: String
     @Binding var query: String
     @Binding var expanded: Bool
@@ -10,6 +11,7 @@ struct BotThreadTree: View {
     @Binding var creating: Bool
     let open: (Chat) -> Void
     let manage: (Chat) -> Void
+    let header: (Bool) -> Header
     @EnvironmentObject private var session: Session
 
     private var searching: Bool {
@@ -19,46 +21,22 @@ struct BotThreadTree: View {
     var body: some View {
         if let bot = session.state.bot(botID) {
             let isExpanded = searching || expanded
-            let groups = bot.localizedThreadGroups(matching: bot.name.localizedCaseInsensitiveContains(query) ? "" : query)
+            let groups = bot.localizedThreadGroups(matching: bot.name.localizedCaseInsensitiveContains(query) ? "" : query, mobile: session.isMobileAccount)
             let count = bot.threadGroups().reduce(0) { $0 + $1.tasks.count }
+            let inline = !searching && count == 1 && groups.first?.tasks.first?.threadId == selectedThread
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 8) {
-                    Button {
-                        Haptics.selection()
-                        expanded.toggle()
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
-                                .font(.system(size: 10, weight: .semibold))
-                            Text("Threads")
-                            Text("\(count)").foregroundStyle(.secondary)
-                            Spacer(minLength: 0)
-                        }
-                        .font(CompanionType.detail.weight(.medium))
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
+                if inline {
+                    HStack(alignment: .top, spacing: 0) {
+                        header(true)
+                        controls(for: bot, count: count, isExpanded: isExpanded, inline: true)
+                            .padding(.trailing, CompanionSpacing.small)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("\(bot.name)’s threads")
-                    .accessibilityValue(threadState(isExpanded, count: count))
-                    .accessibilityIdentifier("threads-toggle.\(bot.id)")
-                    .disabled(searching)
-
-                    if isExpanded {
-                        Button { createThread(for: bot) } label: {
-                            Image(systemName: "plus").frame(width: 44, height: 44)
-                        }
-                        .disabled(creating)
-                        .accessibilityLabel("New thread with \(bot.name)")
-                        Button { manage(.bot(bot)) } label: {
-                            Image(systemName: "ellipsis").frame(width: 44, height: 44)
-                        }
-                        .accessibilityLabel("Manage \(bot.name)'s threads")
-                    }
+                } else {
+                    header(false)
+                    controls(for: bot, count: count, isExpanded: isExpanded, inline: false)
+                        .padding(.horizontal, CompanionLayout.listInset)
                 }
-                .foregroundStyle(.secondary)
-
-                if isExpanded {
+                if isExpanded && (!inline || bot.tasks != nil) {
                     ForEach(groups) { group in
                         if let folder = group.project {
                             DisclosureGroup(isExpanded: Binding(
@@ -77,19 +55,62 @@ struct BotThreadTree: View {
                                     Text(folder.name).lineLimit(1)
                                 }
                                 .font(CompanionType.detail.weight(.medium))
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.primary)
                                 .frame(minHeight: 44)
                             }
+                            .tint(.primary)
                         } else {
                             threadLinks(group.tasks, bot: bot)
                         }
                     }
+                    .padding(.horizontal, CompanionLayout.listInset)
                 }
             }
-            .padding(.leading, 88)
-            .padding(.trailing, 18)
-            .padding(.bottom, isExpanded ? 12 : 0)
+            .padding(.bottom, isExpanded ? CompanionSpacing.small : 0)
+        } else {
+            header(false)
         }
+    }
+
+    private func controls(for bot: Bot, count: Int, isExpanded: Bool, inline: Bool) -> some View {
+        HStack(spacing: inline ? 0 : CompanionSpacing.small) {
+            Button {
+                Haptics.selection()
+                expanded.toggle()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: isExpanded ? "chevron.down" : "chevron.forward")
+                        .font(CompanionType.detail.weight(.semibold))
+                    if !inline {
+                        Text("Threads")
+                        Text("\(count)")
+                        Spacer(minLength: 0)
+                    }
+                }
+                .font(CompanionType.detail.weight(.medium))
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(bot.name)’s threads")
+            .accessibilityValue(threadState(isExpanded, count: count))
+            .accessibilityIdentifier("threads-toggle.\(bot.id)")
+            .disabled(searching)
+
+            if isExpanded {
+                Button { createThread(for: bot) } label: {
+                    Image(systemName: "plus").frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .disabled(creating)
+                .accessibilityLabel("New thread with \(bot.name)")
+                Button { manage(.bot(bot)) } label: {
+                    Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .accessibilityLabel("Manage \(bot.name)'s threads")
+            }
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Color.primary.opacity(0.72))
     }
 
     private func threadState(_ expanded: Bool, count: Int) -> Text {
@@ -103,8 +124,8 @@ struct BotThreadTree: View {
         ForEach(tasks, id: \.threadId) { task in
             if let projected = bot.projected(forThread: task.threadId) {
                 NavigationLink(value: Chat.bot(projected)) {
-                    BotThreadRow(task: task)
-                        .padding(.vertical, 8)
+                    BotThreadRow(task: task, title: bot.threadLabel(task, mobile: session.isMobileAccount))
+                        .padding(.vertical, 3)
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
                 }

@@ -280,6 +280,8 @@ export class SessionRegistry {
   private readonly ended: EndedSessions;
   private readonly removals: InstallationRemovals;
   private pairings: PairingCode[] = [];
+  // Public IDs only. Allow one minute to observe a last-second exchange without extending code validity.
+  private readonly redeemed = new WeakMap<SessionRecord, { id: string; expiresAt: number }>();
   private tickets = new Map<string, { sessionId: string; expiresAt: number }>();
   private failures: Failures = new Map();
   private codeFailures: Failures = new Map();
@@ -462,6 +464,12 @@ export class SessionRegistry {
     return { id: pairing.id, code, credential, expiresAt: pairing.expiresAt };
   }
 
+  pairingResult(id: string | null): { pairedSessionId?: string | null } {
+    if (!id) return {};
+    const match = this.sessions.find((s) => this.redeemed.get(s)?.id === id);
+    return { pairedSessionId: match && this.redeemed.get(match)!.expiresAt > this.now() && this.isLive(match.id) ? match.id : null };
+  }
+
   openPairings(): PublicPairing[] {
     this.prune();
     return this.pairings.map((p) => ({ id: p.id, label: p.label, scopes: [...p.scopes], createdAt: p.createdAt, expiresAt: p.expiresAt,
@@ -636,6 +644,7 @@ export class SessionRegistry {
     this.sessions.push(record);
     this.lastSeenWrites.set(record.id, now);
     this.persist();
+    if (!pairing.browser) this.redeemed.set(record, { id: pairing.id, expiresAt: pairing.expiresAt + 60_000 });
     for (const listener of this.onIssued) listener({ ...record, pairingLabel: record.token ? "" : pairing.label });
     const result: ExchangeResult = { ok: true, token, session: publicSession(record) };
     if (attemptId) this.replays.push({ codeHash: presented, attemptId, browser, result, expiresAt: now + EXCHANGE_REPLAY_MS });

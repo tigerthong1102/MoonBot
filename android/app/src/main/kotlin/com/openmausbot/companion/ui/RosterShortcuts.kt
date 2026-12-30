@@ -47,7 +47,10 @@ internal fun RosterShortcuts(onOpen: (Chat) -> Unit) {
         key(current.id, current.serverEnvironmentId, current.localPairingId, epoch) {
             val store = remember { environment.chatPreferences.shortcuts(current) }
             val revision = epoch
-            ThreadSwitchSheet(store, session, close = { showing = false }) { entry ->
+            ThreadSwitchSheet(store, session, current.id.takeIf { current.isMobileAccount }, close = { showing = false }, openReviewChat = { chat ->
+                showing = false
+                onOpen(chat)
+            }) { entry ->
                 val state = session.state.value
                 if (session.clientEpoch.value == revision && current.id == session.connection.value?.id &&
                     current.serverEnvironmentId == session.connection.value?.serverEnvironmentId &&
@@ -68,7 +71,9 @@ internal fun RosterShortcuts(onOpen: (Chat) -> Unit) {
 private fun ThreadSwitchSheet(
     store: ThreadShortcuts,
     session: Session,
+    accountId: String?,
     close: () -> Unit,
+    openReviewChat: (Chat) -> Unit,
     open: (ThreadShortcuts.Entry) -> Unit,
 ) {
     val state by session.state.collectAsState()
@@ -95,6 +100,8 @@ private fun ThreadSwitchSheet(
                 Text(stringResource(R.string.switch_title), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                 TextButton(onClick = close) { Text(stringResource(R.string.ui_done)) }
             }
+            if (accountId != null && !state.planOnly) AccountTranscriptButton(session, accountId)
+            ReviewShelf(session, state, openReviewChat)
             if (browsing && (all.size > 6 || query.isNotEmpty())) {
                 OutlinedTextField(
                     value = query, onValueChange = { query = it }, singleLine = true,
@@ -164,17 +171,20 @@ private fun RecentMenu(clear: () -> Unit) {
 
 @Composable
 private fun SwitchRow(entry: ThreadShortcuts.Entry, saved: Boolean, open: () -> Unit, toggle: () -> Unit) {
+    val preview = LocalThreadRows.current[entry.target.threadId]
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(
             Modifier.weight(1f).heightIn(min = 52.dp).clickable(role = Role.Button, onClick = open)
                 .padding(vertical = 6.dp),
             verticalArrangement = Arrangement.Center,
         ) {
-            Text(entry.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(entry.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                color = listColor(preview?.unread == true), fontWeight = listWeight(preview?.unread == true))
             if (entry.name != entry.title) {
                 Text(entry.name, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            ThreadPreview(preview)
         }
         val label = stringResource(if (saved) R.string.switch_remove else R.string.switch_save) + ", " + entry.title
         IconButton(onClick = toggle) {

@@ -116,7 +116,7 @@ const windowsPowerShell = () =>
   path.win32.join(process.env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
 
 // The script is read from the app (inside the asar archive when packaged) and run from a session folder PowerShell can open.
-function startWindowsSpeech(sink, endpointMs) {
+function startWindowsSpeech(sink, endpointMs, fallbackLanguage) {
   let sessionDir;
   let script;
   try {
@@ -155,7 +155,8 @@ function startWindowsSpeech(sink, endpointMs) {
     // stdin is the helper's lifeline too: when this app is gone the pipe closes and the helper exits.
     proc = spawn(
       windowsPowerShell(),
-      ["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script, "-EndpointMs", String(endpointMs)],
+      ["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script, "-EndpointMs", String(endpointMs),
+        ...(fallbackLanguage ? ["-FallbackLanguage", fallbackLanguage] : [])],
       { stdio: ["pipe", "pipe", "ignore"], windowsHide: true },
     );
   } catch {
@@ -201,11 +202,14 @@ export function startSpeech(target, options = {}) {
   const endpointMs = Number.isFinite(requested) && requested > 0
     ? Math.min(5_000, Math.max(250, Math.round(requested)))
     : 0;
+  const fallbackLanguage = typeof options?.fallbackLanguage === "string" &&
+    /^[a-z]{2,3}(?:-[a-z]{4})?(?:-[a-z]{2}|-\d{3})?$/i.test(options.fallbackLanguage) ? options.fallbackLanguage : "";
   if (process.platform === "win32") {
-    startWindowsSpeech(sink, endpointMs);
+    startWindowsSpeech(sink, endpointMs, fallbackLanguage);
     return;
   }
   const args = endpointMs ? ["--endpoint-ms", String(endpointMs)] : [];
+  if (fallbackLanguage) args.push("--fallback-language", fallbackLanguage);
   const release = [...new Set(Array.isArray(options?.finishOnRelease) ? options.finishOnRelease : [])]
     .filter((name) => RELEASE_MODIFIERS.includes(name));
   if (release.length) args.push("--finish-on-release", release.join(","));

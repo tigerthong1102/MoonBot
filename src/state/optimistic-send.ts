@@ -11,6 +11,7 @@ export function optimisticUserMessage(
   replyToId?: string,
   parentId?: string | null,
   channelMode?: "chat" | "goal",
+  webDocuments?: Message["webDocuments"],
 ): Message {
   return {
     id: optimisticMessageId(sendId),
@@ -22,6 +23,7 @@ export function optimisticUserMessage(
     replyToId,
     sendId,
     channelMode,
+    ...(webDocuments && {webDocuments}),
   };
 }
 

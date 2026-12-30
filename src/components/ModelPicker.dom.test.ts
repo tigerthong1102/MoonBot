@@ -135,9 +135,9 @@ describe("choosing a model with the keyboard", () => {
     expect(chip().getAttribute("aria-expanded")).toBe("true");
 
     press("ArrowDown");
-    expect(focused()?.textContent).toBe("Sonnet 5.5");
+    expect(focused()?.querySelector("[data-simple-model-text] > span")?.textContent).toBe("Sonnet 5.5");
     press("ArrowDown");
-    expect(focused()?.textContent).toBe("Haiku 5.5");
+    expect(focused()?.querySelector("[data-simple-model-text] > span")?.textContent).toBe("Haiku 5.5");
     press("ArrowUp");
     press("Enter");
     await settle();
@@ -147,6 +147,19 @@ describe("choosing a model with the keyboard", () => {
     }));
     expect(menu()).toBeNull();
     expect(focused()).toBe(chip());
+  });
+
+  it("shows each API quote on two labelled lines while preserving the model row as the keyboard choice", async () => {
+    const model = "gpt-6.3-astra";
+    const connected = {...claude([{id:model,label:"Astra 6.3",tokenRates:{inputUsdPerMillion:8,outputUsdPerMillion:40,expiresAt:Date.now()+60000}},
+      {id:"gpt-6-luna",label:"Luna 6"}]),instanceId:"openai",driverKind:"openai-compat",access:"api" as const,displayName:"OpenAI"};
+    fixture.instances=[connected];
+    render({...scout(),modelSelection:{instanceId:"openai",model}});
+    await openWith("ArrowDown");
+    const active=menu()?.querySelector("[data-current-model]");
+    expect(Array.from(active?.querySelectorAll("[data-model-rate]") ?? [],e=>e.textContent)).toEqual(["Input: 8 USD/1M","Output: 40 USD/1M"]);
+    expect(active?.querySelector("[data-model-guidance]")?.textContent).toBe("Coding · Web games");
+    expect(focused()).toBe(active);
   });
 
   it("closes on Enter right after opening, from the checked row it starts on, changing nothing", async () => {
@@ -165,10 +178,10 @@ describe("choosing a model with the keyboard", () => {
     render(scout("claude-sonnet-5-5"));
     await openWith("click");
     press("o");
-    expect(focused()?.textContent).toBe("Opus 5.5");
+    expect(focused()?.querySelector("[data-simple-model-text] > span")?.textContent).toBe("Opus 5.5");
     press("p");
     expect(press(" ").defaultPrevented).toBe(true);
-    expect(focused()?.textContent).toBe("Opus 5.5");
+    expect(focused()?.querySelector("[data-simple-model-text] > span")?.textContent).toBe("Opus 5.5");
     expect(fixture.dispatch).not.toHaveBeenCalled();
     expect(menu()).not.toBeNull();
   });
@@ -180,7 +193,7 @@ describe("choosing a model with the keyboard", () => {
     press("ArrowDown");
     expect(focused()?.hasAttribute("data-current-model")).toBe(true);
     press("h");
-    expect(focused()?.textContent).toBe("Haiku 5.5");
+    expect(focused()?.querySelector("[data-simple-model-text] > span")?.textContent).toBe("Haiku 5.5");
     press("End");
     expect(focused()?.hasAttribute("data-simple-manage")).toBe(true);
     press("Home");

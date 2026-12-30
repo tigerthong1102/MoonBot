@@ -73,6 +73,15 @@ class OfflineTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "analytics consent"):
                     check_account(sample, english)
 
+    def test_staged_connection_disclosure_names_credential_recipient(self):
+        sample = read(STAGING / "ar.json")
+        english = account_source()
+        check_account(sample, english)
+        key = "mobile_connect_disclosure"
+        sample["mobile"][key] = sample["mobile"][key].replace("MISA", "Example")
+        with self.assertRaisesRegex(ValueError, "MISA"):
+            check_account(sample, english)
+
     def test_staged_share_review_requires_current_source_target_and_profile(self):
         english = account_source()
         sample = read(STAGING / "ar.json")
@@ -128,11 +137,11 @@ class OfflineTests(unittest.TestCase):
         self.assertEqual(reuse("desktop"), sample["desktop"])
         phone = "ui_you_choose_which_trusted_computer_this_phone_connects_to"
         self.assertEqual(reuse("android"), {"main/" + k: v for k, v in sample["mobile"].items() if k not in IOS_ONLY})
-        self.assertEqual(len(reuse("android")), 143)
+        self.assertEqual(len(reuse("android")), 170)
         self.assertEqual(reuse("android")["main/mobile_native_retry"], sample["mobile"]["mobile_native_retry"])
         self.assertNotIn("main/ui_onboardingcopy_welcome_connect", reuse("android"))
         mobile = reuse("ios")
-        self.assertEqual(len(mobile), 100)
+        self.assertEqual(len(mobile), 127)
         for key in ("mobile_native_factor", "mobile_native_credentials", "mobile_native_password"):
             identity = "App/StartupBotMobile/" + english["mobile"][key]
             self.assertEqual(mobile[identity], sample["mobile"][key])
@@ -165,6 +174,26 @@ class OfflineTests(unittest.TestCase):
             local = read(out / "Localizable.xcstrings")["strings"]
             account = read(out / "StartupBotMobile.xcstrings")["strings"]
             arabic = samples["ar"]["mobile"]
+            self.assertEqual(english["mobile"]["ui_connect_a_computer"], "Connect Computer")
+            self.assertEqual(local["Connect a computer"]["localizations"]["ar"]["stringUnit"]["value"],
+                             arabic["ui_connect_a_computer"])
+            self.assertNotIn("Connect Computer", local)
+            api = read(out / "ConnectAPI.xcstrings")["strings"]
+            directory = read(out / "ConnectorDirectory.xcstrings")["strings"]
+            self.assertEqual(len(api), 11)
+            self.assertEqual(len(directory), 12)
+            for key, table in (
+                ("mobile_connect_disclosure", api),
+                ("mobile_connect_paste_hint", api),
+                ("mobile_connect_paste_error", api),
+                ("mobile_connect_help", api),
+                ("mobile_connect_files", directory),
+                ("mobile_connect_needs_pairing", local),
+            ):
+                name = english["mobile"][key]
+                self.assertEqual(table[name]["localizations"]["ar"]["stringUnit"]["value"], arabic[key])
+                self.assertNotIn(name, account)
+                self.assertIn(f'name="{key}"', (out / "res" / rows["ar"]["folder"] / "strings.xml").read_text())
             for key in ("share_google_analytics", "google_analytics_details"):
                 name = english["mobile"][key]
                 self.assertEqual(local[name]["localizations"]["ar"]["stringUnit"]["value"], arabic[key])
@@ -306,6 +335,24 @@ class OfflineTests(unittest.TestCase):
             ])
             self.assertEqual(len(report["StartupBotShareExtension"]["missing"]), 2)
             self.assertEqual(len(report["StartupBotWidgets"]["missing"]), 1)
+
+    def test_all_app_review_modes_override_historical_signoff_without_editing_input(self):
+        from types import SimpleNamespace
+        from review import TASK
+        from work import INSTRUCTIONS, LANGUAGE_POLICY
+        job = {"profile": "Require additional native review of billing and permissions before release."}
+        events = [{"type": "thread.started", "thread_id": "fixture"},
+                  {"type": "item.completed", "item": {"type": "agent_message", "text": "{}"}},
+                  {"type": "turn.completed"}]
+        for instruction in [*INSTRUCTIONS.values(), TASK]:
+            with self.subTest(instruction=instruction), patch.dict(os.environ, CI=""), patch("work.subprocess.run") as run:
+                run.side_effect = [SimpleNamespace(returncode=0, stderr="", stdout="Logged in using ChatGPT"),
+                                   SimpleNamespace(returncode=0, stdout="\n".join(map(json.dumps, events)))]
+                invoke(instruction, job)
+                prompt = run.call_args.kwargs["input"]
+                self.assertTrue(prompt.startswith(LANGUAGE_POLICY + "\n" + instruction + "\n"))
+                self.assertIn("human linguistic approval is optional", LANGUAGE_POLICY)
+                self.assertEqual(json.loads(prompt.splitlines()[-1]), job)
 
     def test_ci_cannot_run_inference(self):
         with patch.dict(os.environ, CI="true"), patch("work.subprocess.run") as command:

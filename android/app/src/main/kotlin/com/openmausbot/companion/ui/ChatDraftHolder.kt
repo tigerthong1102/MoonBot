@@ -47,6 +47,10 @@ class ChatDraftHolder {
 
     private val entries = mutableMapOf<String, Entry>()
 
+    internal fun hasUnsentContent(): Boolean =
+        composers.values.any { it.text.isNotEmpty() } || entries.values.any { it.text.isNotEmpty() } ||
+            attachments.values.any { it.items.isNotEmpty() || it.preparing.value || it.sending.value }
+
     fun get(chatId: String): Entry? = entries[chatId]
 
     fun put(chatId: String, text: String, provenance: DraftProvenance) {

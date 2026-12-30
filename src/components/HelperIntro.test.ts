@@ -14,11 +14,12 @@ import type { HelperFollowupFacts } from "../../shared/helper-followup";
 const f = vi.hoisted(() => ({
   state: {} as Record<string, unknown>, dispatch: vi.fn(), advanced: false, local: false, reduced: false,
   services: {} as Record<string, { connected: boolean }>, phones: [] as unknown[], found: null as unknown, detect: vi.fn(),
-  followups: [] as unknown[], saves: true, bots: 0, routines: 0,
+  followups: [] as unknown[], saves: true, bots: 0, routines: 0, welcome: vi.fn(),
 }));
 vi.mock("@/state/store", () => ({
   useStore: () => ({ state: f.state, dispatch: f.dispatch }),
   api: async (path: string, init?: { body?: string }) => {
+    if (path === "/api/announcements?kenWelcome=1") return f.welcome();
     if (path === "/api/phones") return { phones: f.phones };
     if (path.endsWith("/helper-followup")) {
       const body = JSON.parse(init?.body ?? "{}");
@@ -77,6 +78,7 @@ const tick = async (ms: number) => {
 beforeEach(() => {
   setLocale("en");
   f.dispatch.mockReset();
+  f.welcome.mockReset();
   f.detect.mockReset();
   analytics.track.mockReset();
   f.advanced = false;
@@ -349,5 +351,94 @@ describe("in Advanced mode", () => {
     expect(setupAction("apps")).toEqual({ type: "togglePlugins", open: true, surface: "apps" });
     expect(setupAction("phone")).toMatchObject({ type: "toggleAppSettings", section: "phone", phonePairing: true });
     expect(setupAction("cloud")).toEqual({ type: "openCloudAdd", source: "app_onboarding" });
+  });
+});
+
+describe("StartupBot CEO greetings", () => {
+  const view = async (id: string, answered = false) => {
+    await act(async () => {
+      root.render(createElement(HelperIntro, { botId: "maus", threadId: "t", message: { ...intro, id, kenWelcome: true }, answered }));
+    });
+    await settle();
+  };
+
+  it.each([true, false])("respects a change of chief before answering the greeting (advanced: %s)", async advanced => {
+    f.advanced = advanced;
+    f.state = { ...f.state, bots: [maus({ chiefOfStaff: false })] };
+    await view("former-chief-" + advanced);
+    expect(host.textContent).toContain(t(advanced ? "helperIntro.title" : "helperIntro.hi.helper", { name: "Ken" }));
+    expect(f.welcome).not.toHaveBeenCalled();
+    expect(f.followups).toEqual([]);
+  });
+
+  it("uses the approved text once for the new intro, without an inventory report or a change of model context", async () => {
+    f.welcome.mockResolvedValue({ schema: 1, updatedAt: "2025-01-01T00:00:00.000Z",
+      languages: { en: { greeting: "Welcome, I’m {name}.", question: "What comes first?" } } });
+    f.state = { ...f.state, bots: [maus({ name: "Mika" })] };
+    stageIntro("maus");
+    await view("new-ken");
+    expect(lines()).toEqual(["Welcome, I’m Mika.", "What comes first?"]);
+    expect(host.querySelector("[data-helper-typing]")).toBeNull();
+    expect(chips()).toContain("phone");
+    expect(f.followups).toEqual([]);
+    expect(f.dispatch).not.toHaveBeenCalled();
+    f.welcome.mockRejectedValue(new Error("offline"));
+    f.advanced = true;
+    await view("new-ken", true);
+    expect(host.textContent).toContain("Welcome, I’m Mika.");
+    expect(host.textContent).toContain("What comes first?");
+    expect(chips()).toEqual([]);
+    expect(f.welcome).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the offline greeting, the name fallback and AI setup guidance", async () => {
+    f.welcome.mockRejectedValue(new Error("offline"));
+    f.state = { ...f.state, bots: [maus({ name: "  " })], instances: [claude(false)] };
+    await view("offline-ken");
+    expect(lines()[0]).toBe("Hi, I’m Ken, your AI CEO at StartupBot.");
+    expect(lines()[1]).toContain("What’s your top priority today?");
+    expect(lines()[2]).toBe(t("helperIntro.followup.noAi"));
+    expect(chips()[0]).toBe("ai");
+    expect(f.followups).toEqual([]);
+  });
+
+  it("shows a greeting saved by another tab while its own request is pending", async () => {
+    const pending = Promise.withResolvers<unknown>();
+    f.welcome.mockReturnValue(pending.promise);
+    const id = "parallel-tab";
+    await view(id);
+    const key = "startupbot:welcome:v1:" + id;
+    const saved = JSON.stringify({ schema: 1, updatedAt: "2025-01-01T00:00:00.000Z",
+      languages: { en: { greeting: "Hello, I’m {name}.", question: "Where shall we start?" } } });
+    localStorage.setItem(key, saved);
+    try {
+      await act(async () => pending.resolve(undefined));
+      await settle();
+      expect(lines()).toEqual(["Hello, I’m Ken.", "Where shall we start?"]);
+      expect(localStorage.getItem(key)).toBe(saved);
+    } finally {
+      localStorage.removeItem(key);
+    }
+  });
+
+  it("keeps an intro stable when the user answers before the website responds", async () => {
+    const pending = Promise.withResolvers<unknown>();
+    f.welcome.mockReturnValue(pending.promise);
+    await view("fast-answer");
+    await view("fast-answer", true);
+    const original = lines();
+    expect(original).toHaveLength(2);
+    await act(async () => pending.resolve({ schema: 1, updatedAt: "2025-01-01T00:00:00.000Z",
+      languages: { en: { greeting: "Late, {name}.", question: "Did this arrive?" } } }));
+    await settle();
+    expect(lines()).toEqual(original);
+  });
+
+  it("does not go online to replace an old conversation or a member introduction", async () => {
+    await view("old-answered", true);
+    expect(lines()).toHaveLength(2);
+    await show(true, saved({ ai: "own", apps: [], bots: 0, routines: 0 }));
+    expect(lines()).toHaveLength(4);
+    expect(f.welcome).not.toHaveBeenCalled();
   });
 });

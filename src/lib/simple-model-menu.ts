@@ -1,5 +1,6 @@
 // Modified for StartupBot.
 import type { InstanceInfo, ModelSelection } from "@/state/store";
+import { modelGuidance } from "./model-guidance";
 import { needsCli, needsSignIn } from "@/components/EngineSetup";
 import { t } from "./i18n";
 import { modelOptionLabel } from "./model-label";
@@ -19,6 +20,7 @@ export const GROUP_SUGGESTIONS = 3;
 export interface MenuModelRow {
   option: ModelChoice;
   model?: string;
+  guidance?: ReturnType<typeof modelGuidance>;
   variant?: string;
   label: string;
   route?: string;
@@ -54,6 +56,7 @@ export interface MenuGroup {
 }
 
 export interface MenuCurrent {
+  guidance?: ReturnType<typeof modelGuidance>;
   instance?: InstanceInfo;
   label: string;
   title: string;
@@ -155,7 +158,7 @@ function currentRow(input: SimpleMenuInput): MenuCurrent {
   const option = active?.models.options.find((candidate) => candidate.id === selection.model);
   const name = option ? modelOptionLabel(option) : selection.model;
   const detail = localModelDetail(option?.local);
-  const row = { instance: active, label: modelName(active, selection.model, selection.variant), title: `${active ? `${engineDisplayName(active)} · ${name}${variantSuffix(active, selection.model, selection.variant)}` : name}${detail ? ` · ${detail}` : ""}`, warning: false, pending: false };
+  const row = { guidance: modelGuidance(active,selection.model), instance: active, label: modelName(active, selection.model, selection.variant), title: `${active ? `${engineDisplayName(active)} · ${name}${variantSuffix(active, selection.model, selection.variant)}` : name}${detail ? ` · ${detail}` : ""}`, warning: false, pending: false };
   if (!active) return loading ? { ...row, pending: true } : { ...row, meta: t("model.simple.unavailable"), warning: true };
   if (!option && input.refreshing === active.instanceId) return { ...row, pending: true };
   if (option?.unavailableInChat) return { ...row, meta: t("model.simple.unavailable"), warning: true, blocked: true };
@@ -195,6 +198,7 @@ export function simpleModelMenu(input: SimpleMenuInput): SimpleMenu {
       const detail = localModelDetail(option.local);
       return {
         option,
+        guidance:modelGuidance(instance,option.nativeModel ?? option.id),
         ...(option.nativeModel ? { model: option.nativeModel } : {}),
         ...(option.variant ? { variant: option.variant } : {}),
         label: shortModelLabel(modelOptionLabel(option), provider),

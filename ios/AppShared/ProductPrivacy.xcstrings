@@ -1,6 +1,11 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "delete": {"extractionState": "manual", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Request account deletion"}}, "vi": {"stringUnit": {"state": "translated", "value": "Yêu cầu xóa tài khoản"}}, "de": {"stringUnit": {"state": "translated", "value": "Kontolöschung beantragen"}}, "es": {"stringUnit": {"state": "translated", "value": "Solicitar eliminación de cuenta"}}, "fr": {"stringUnit": {"state": "translated", "value": "Demander la suppression du compte"}}, "it": {"stringUnit": {"state": "translated", "value": "Richiedi eliminazione account"}}, "pl": {"stringUnit": {"state": "translated", "value": "Poproś o usunięcie konta"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Solicitar exclusão da conta"}}, "uk": {"stringUnit": {"state": "translated", "value": "Запит на видалення облікового запису"}}, "ru": {"stringUnit": {"state": "translated", "value": "Запросить удаление аккаунта"}}, "tr": {"stringUnit": {"state": "translated", "value": "Hesap silme isteği"}}, "ja": {"stringUnit": {"state": "translated", "value": "アカウント削除を申請"}}, "ko": {"stringUnit": {"state": "translated", "value": "계정 삭제 요청"}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "申请删除账户"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "申請刪除帳號"}}, "id": {"stringUnit": {"state": "translated", "value": "Minta penghapusan akun"}}, "hi": {"stringUnit": {"state": "translated", "value": "खाता मिटाने का अनुरोध"}}, "th": {"stringUnit": {"state": "translated", "value": "ขอลบบัญชี"}}, "fa": {"stringUnit": {"state": "translated", "value": "درخواست حذف حساب"}}}},
+    "deleteHelp": {"extractionState": "manual", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Continue on the web with the same account. Save your data and resolve any credit or subscriptions first. Deletion requires confirmation and review."}}, "vi": {"stringUnit": {"state": "translated", "value": "Tiếp tục trên web bằng cùng tài khoản. Lưu dữ liệu và xử lý số dư hoặc thuê bao trước. Việc xóa cần xác nhận và xét duyệt."}}, "de": {"stringUnit": {"state": "translated", "value": "Mit demselben Konto im Web fortfahren. Zuerst Daten sichern und Guthaben oder Abos klären. Die Löschung erfordert Bestätigung und Prüfung."}}, "es": {"stringUnit": {"state": "translated", "value": "Continúa en la web con la misma cuenta. Guarda los datos y resuelve saldos o suscripciones. Se requiere confirmación y revisión."}}, "fr": {"stringUnit": {"state": "translated", "value": "Continuez sur le Web avec le même compte. Sauvegardez vos données et réglez soldes et abonnements. Une confirmation et un examen sont nécessaires."}}, "it": {"stringUnit": {"state": "translated", "value": "Continua sul web con lo stesso account. Salva i dati e gestisci saldo e abbonamenti. Servono conferma e verifica."}}, "pl": {"stringUnit": {"state": "translated", "value": "Kontynuuj w przeglądarce na tym samym koncie. Zapisz dane i ureguluj saldo oraz subskrypcje. Wymagane są potwierdzenie i weryfikacja."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Continue na web com a mesma conta. Salve os dados e resolva saldos e assinaturas. A exclusão requer confirmação e análise."}}, "uk": {"stringUnit": {"state": "translated", "value": "Продовжте у вебверсії з тим самим обліковим записом. Збережіть дані, перевірте баланс і підписки. Потрібні підтвердження й перевірка."}}, "ru": {"stringUnit": {"state": "translated", "value": "Продолжите в браузере с тем же аккаунтом. Сохраните данные и решите вопросы баланса и подписок. Нужны подтверждение и проверка."}}, "tr": {"stringUnit": {"state": "translated", "value": "Aynı hesapla web’de devam edin. Verileri kaydedin, bakiyeyi ve abonelikleri kontrol edin. Silme onay ve inceleme gerektirir."}}, "ja": {"stringUnit": {"state": "translated", "value": "同じアカウントでウェブに進みます。データの保存と残高や契約の確認を先に行ってください。削除には確認と審査が必要です。"}}, "ko": {"stringUnit": {"state": "translated", "value": "웹에서 같은 계정으로 계속하세요. 먼저 데이터를 저장하고 잔액과 구독을 처리하세요. 삭제에는 확인과 검토가 필요합니다."}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "请在网页上使用同一账户继续。先保存数据并处理余额或订阅。删除需要确认和审核。"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "請在網頁上使用同一帳號繼續。先儲存資料並處理餘額或訂閱。刪除需要確認與審核。"}}, "id": {"stringUnit": {"state": "translated", "value": "Lanjutkan di web dengan akun sama. Simpan data dan selesaikan saldo atau langganan. Penghapusan memerlukan konfirmasi dan peninjauan."}}, "hi": {"stringUnit": {"state": "translated", "value": "वेब पर इसी खाते से आगे बढ़ें। डेटा सहेजें और शेष राशि या सदस्यताएँ जाँचें। मिटाने के लिए पुष्टि और समीक्षा चाहिए।"}}, "th": {"stringUnit": {"state": "translated", "value": "ดำเนินการบนเว็บด้วยบัญชีเดิม บันทึกข้อมูลและจัดการยอดเงินหรือการสมัครก่อน การลบต้องยืนยันและตรวจสอบ"}}, "fa": {"stringUnit": {"state": "translated", "value": "در وب با همان حساب ادامه دهید. ابتدا داده‌ها را ذخیره و مانده یا اشتراک‌ها را بررسی کنید. حذف نیازمند تأیید و بررسی است."}}}},
+    "terms": {"extractionState": "manual", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Terms of use"}}, "vi": {"stringUnit": {"state": "translated", "value": "Điều khoản sử dụng"}}, "de": {"stringUnit": {"state": "translated", "value": "Nutzungsbedingungen"}}, "es": {"stringUnit": {"state": "translated", "value": "Condiciones de uso"}}, "fr": {"stringUnit": {"state": "translated", "value": "Conditions d’utilisation"}}, "it": {"stringUnit": {"state": "translated", "value": "Condizioni d’uso"}}, "pl": {"stringUnit": {"state": "translated", "value": "Warunki korzystania"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Termos de uso"}}, "uk": {"stringUnit": {"state": "translated", "value": "Умови використання"}}, "ru": {"stringUnit": {"state": "translated", "value": "Условия использования"}}, "tr": {"stringUnit": {"state": "translated", "value": "Kullanım koşulları"}}, "ja": {"stringUnit": {"state": "translated", "value": "利用規約"}}, "ko": {"stringUnit": {"state": "translated", "value": "이용약관"}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "使用条款"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "使用條款"}}, "id": {"stringUnit": {"state": "translated", "value": "Ketentuan penggunaan"}}, "hi": {"stringUnit": {"state": "translated", "value": "उपयोग की शर्तें"}}, "th": {"stringUnit": {"state": "translated", "value": "ข้อกำหนดการใช้"}}, "fa": {"stringUnit": {"state": "translated", "value": "شرایط استفاده"}}}},
+    "privacyPolicy": {"extractionState": "manual", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Privacy policy"}}, "vi": {"stringUnit": {"state": "translated", "value": "Chính sách quyền riêng tư"}}, "de": {"stringUnit": {"state": "translated", "value": "Datenschutz"}}, "es": {"stringUnit": {"state": "translated", "value": "Privacidad"}}, "fr": {"stringUnit": {"state": "translated", "value": "Confidentialité"}}, "it": {"stringUnit": {"state": "translated", "value": "Privacy"}}, "pl": {"stringUnit": {"state": "translated", "value": "Prywatność"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Privacidade"}}, "uk": {"stringUnit": {"state": "translated", "value": "Конфіденційність"}}, "ru": {"stringUnit": {"state": "translated", "value": "Конфиденциальность"}}, "tr": {"stringUnit": {"state": "translated", "value": "Gizlilik"}}, "ja": {"stringUnit": {"state": "translated", "value": "プライバシー"}}, "ko": {"stringUnit": {"state": "translated", "value": "개인정보 처리방침"}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "隐私政策"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "隱私權政策"}}, "id": {"stringUnit": {"state": "translated", "value": "Privasi"}}, "hi": {"stringUnit": {"state": "translated", "value": "गोपनीयता नीति"}}, "th": {"stringUnit": {"state": "translated", "value": "ความเป็นส่วนตัว"}}, "fa": {"stringUnit": {"state": "translated", "value": "حریم خصوصی"}}}},
+    "shareOnce": {"extractionState": "manual", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Allow this item and your instructions to be sent to the selected computer and its configured AI providers and tools? AI can make mistakes."}}, "vi": {"stringUnit": {"state": "translated", "value": "Cho phép gửi nội dung này và chỉ dẫn của bạn đến máy tính đã chọn cùng nhà cung cấp AI và công cụ đã cấu hình trên đó? AI có thể sai."}}, "de": {"stringUnit": {"state": "translated", "value": "Diesen Inhalt und Ihre Anweisungen an den ausgewählten Computer und dessen KI-Anbieter und Tools senden? KI kann irren."}}, "es": {"stringUnit": {"state": "translated", "value": "¿Enviar este contenido e instrucciones al equipo elegido y a sus proveedores de IA y herramientas? La IA puede fallar."}}, "fr": {"stringUnit": {"state": "translated", "value": "Envoyer ce contenu et vos instructions à l’ordinateur choisi et à ses outils et fournisseurs d’IA ? L’IA peut se tromper."}}, "it": {"stringUnit": {"state": "translated", "value": "Inviare contenuto e istruzioni al computer scelto e ai suoi fornitori IA e strumenti? L’IA può sbagliare."}}, "pl": {"stringUnit": {"state": "translated", "value": "Wysłać treść i instrukcje do wybranego komputera oraz jego dostawców AI i narzędzi? AI może się mylić."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Enviar este conteúdo e instruções ao computador escolhido e a seus provedores de IA e ferramentas? A IA pode errar."}}, "uk": {"stringUnit": {"state": "translated", "value": "Надіслати матеріал та інструкції обраному комп’ютеру, його постачальникам ШІ та інструментам? ШІ може помилятися."}}, "ru": {"stringUnit": {"state": "translated", "value": "Отправить материал и инструкции выбранному компьютеру, его поставщикам ИИ и инструментам? ИИ может ошибаться."}}, "tr": {"stringUnit": {"state": "translated", "value": "İçerik ve talimatlar seçilen bilgisayara, yapay zekâ sağlayıcılarına ve araçlarına gönderilsin mi? Yapay zekâ yanılabilir."}}, "ja": {"stringUnit": {"state": "translated", "value": "この内容と指示を選択したパソコンとそのAI事業者やツールに送りますか？AIは誤ることがあります。"}}, "ko": {"stringUnit": {"state": "translated", "value": "이 항목과 지시 사항을 선택한 컴퓨터와 해당 AI 제공업체 및 도구로 보낼까요? AI는 틀릴 수 있습니다."}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "将此内容和指示发送至所选电脑及其 AI 提供商和工具？AI 可能出错。"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "將此內容與指示傳送至所選電腦及其 AI 供應商和工具？AI 可能出錯。"}}, "id": {"stringUnit": {"state": "translated", "value": "Kirim item dan instruksi ini ke komputer yang dipilih beserta penyedia AI dan alatnya? AI bisa keliru."}}, "hi": {"stringUnit": {"state": "translated", "value": "यह सामग्री और निर्देश चुने हुए कंप्यूटर तथा उसके एआई प्रदाताओं और टूल को भेजें? एआई गलत हो सकता है।"}}, "th": {"stringUnit": {"state": "translated", "value": "ส่งข้อมูลนี้และคำสั่งไปยังคอมพิวเตอร์ที่เลือก รวมทั้งผู้ให้บริการ AI และเครื่องมือหรือไม่ AI อาจผิดพลาด"}}, "fa": {"stringUnit": {"state": "translated", "value": "این مورد و دستورها به رایانهٔ انتخابی و ارائه‌دهندگان هوش مصنوعی و ابزارهای آن ارسال شود؟ هوش مصنوعی ممکن است اشتباه کند."}}}},
     "sharing": {
       "extractionState": "manual",
       "localizations": {
@@ -358,121 +363,122 @@
         }
       }
     },
+    "pairedDisclosure": {"extractionState": "manual", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Share messages, files and context with your AI providers and tools for this connection?"}}, "vi": {"stringUnit": {"state": "translated", "value": "Cho phép chia sẻ tin nhắn, tệp và ngữ cảnh với nhà cung cấp AI và công cụ của bạn trong kết nối này?"}}, "de": {"stringUnit": {"state": "translated", "value": "Nachrichten, Dateien und Kontext für diese Verbindung mit deinen KI-Anbietern und Tools teilen?"}}, "es": {"stringUnit": {"state": "translated", "value": "¿Compartir mensajes, archivos y contexto con tus proveedores y herramientas de IA durante esta conexión?"}}, "fr": {"stringUnit": {"state": "translated", "value": "Partager les messages, les fichiers et le contexte avec vos fournisseurs et outils d’IA pour cette connexion ?"}}, "it": {"stringUnit": {"state": "translated", "value": "Condividere messaggi, file e contesto con i tuoi fornitori e strumenti di IA per questa connessione?"}}, "pl": {"stringUnit": {"state": "translated", "value": "Udostępnić wiadomości, pliki i kontekst Twoim dostawcom usług AI i narzędziom w ramach tego połączenia?"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Compartilhar mensagens, arquivos e contexto com seus provedores e ferramentas de IA nesta conexão?"}}, "uk": {"stringUnit": {"state": "translated", "value": "Передавати повідомлення, файли й контекст вашим постачальникам послуг ШІ та інструментам для цього з’єднання?"}}, "ru": {"stringUnit": {"state": "translated", "value": "Передавать сообщения, файлы и контекст вашим поставщикам ИИ и инструментам в рамках этого подключения?"}}, "tr": {"stringUnit": {"state": "translated", "value": "Bu bağlantıda mesajlar, dosyalar ve bağlam yapay zekâ sağlayıcılarınız ve araçlarınızla paylaşılsın mı?"}}, "ja": {"stringUnit": {"state": "translated", "value": "この接続のために、ご利用のAIプロバイダーおよびツールとメッセージ、ファイル、コンテキストを共有しますか？"}}, "ko": {"stringUnit": {"state": "translated", "value": "이번 연결에 한해 이용 중인 AI 제공업체 및 도구와 메시지, 파일, 컨텍스트를 공유할까요?"}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "允许在此次连接中与所用的 AI 提供商和工具共享消息、文件和上下文吗？"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "允許在此次連線中與所用的 AI 供應商和工具分享訊息、檔案和上下文嗎？"}}, "id": {"stringUnit": {"state": "translated", "value": "Bagikan pesan, file, dan konteks kepada penyedia dan alat AI Anda selama koneksi ini?"}}, "hi": {"stringUnit": {"state": "translated", "value": "इस कनेक्शन के लिए अपने एआई प्रदाताओं और टूल के साथ संदेश, फ़ाइलें और संदर्भ शेयर करें?"}}, "th": {"stringUnit": {"state": "translated", "value": "แชร์ข้อความ ไฟล์ และบริบทกับผู้ให้บริการและเครื่องมือ AI ของคุณสำหรับการเชื่อมต่อนี้ไหม"}}, "fa": {"stringUnit": {"state": "translated", "value": "آیا اجازه می‌دهید فقط برای این اتصال، پیام‌ها، فایل‌ها و اطلاعات زمینه‌ای با ارائه‌دهندگان و ابزارهای هوش مصنوعی شما به اشتراک گذاشته شوند؟"}}}},
     "sendDisclosure": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Share messages, files and context with your AI providers and tools for this connection?"
+            "value": "Share messages, files and context with your AI providers and tools for this connection? (for example, ChatGPT, Claude or Grok)"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cho phép chia sẻ tin nhắn, tệp và ngữ cảnh với nhà cung cấp AI và công cụ của bạn trong kết nối này?"
+            "value": "Cho phép chia sẻ tin nhắn, tệp và ngữ cảnh với nhà cung cấp AI và công cụ của bạn trong kết nối này? (ví dụ như ChatGPT, Claude hoặc Grok)"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nachrichten, Dateien und Kontext für diese Verbindung mit deinen KI-Anbietern und Tools teilen?"
+            "value": "Nachrichten, Dateien und Kontext für diese Verbindung mit deinen KI-Anbietern und Tools teilen? (z. B. ChatGPT, Claude oder Grok)"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "¿Compartir mensajes, archivos y contexto con tus proveedores y herramientas de IA durante esta conexión?"
+            "value": "¿Compartir mensajes, archivos y contexto con tus proveedores y herramientas de IA durante esta conexión? (por ejemplo, ChatGPT, Claude o Grok)"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Partager les messages, les fichiers et le contexte avec vos fournisseurs et outils d’IA pour cette connexion ?"
+            "value": "Partager les messages, les fichiers et le contexte avec vos fournisseurs et outils d’IA pour cette connexion ? (par exemple ChatGPT, Claude ou Grok)"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Condividere messaggi, file e contesto con i tuoi fornitori e strumenti di IA per questa connessione?"
+            "value": "Condividere messaggi, file e contesto con i tuoi fornitori e strumenti di IA per questa connessione? (ad esempio ChatGPT, Claude o Grok)"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Udostępnić wiadomości, pliki i kontekst Twoim dostawcom usług AI i narzędziom w ramach tego połączenia?"
+            "value": "Udostępnić wiadomości, pliki i kontekst Twoim dostawcom usług AI i narzędziom w ramach tego połączenia? (np. ChatGPT, Claude lub Grok)"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compartilhar mensagens, arquivos e contexto com seus provedores e ferramentas de IA nesta conexão?"
+            "value": "Compartilhar mensagens, arquivos e contexto com seus provedores e ferramentas de IA nesta conexão? (por exemplo, ChatGPT, Claude ou Grok)"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Передавати повідомлення, файли й контекст вашим постачальникам послуг ШІ та інструментам для цього з’єднання?"
+            "value": "Передавати повідомлення, файли й контекст вашим постачальникам послуг ШІ та інструментам для цього з’єднання? (наприклад, ChatGPT, Claude або Grok)"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Передавать сообщения, файлы и контекст вашим поставщикам ИИ и инструментам в рамках этого подключения?"
+            "value": "Передавать сообщения, файлы и контекст вашим поставщикам ИИ и инструментам в рамках этого подключения? (например, ChatGPT, Claude или Grok)"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bu bağlantıda mesajlar, dosyalar ve bağlam yapay zekâ sağlayıcılarınız ve araçlarınızla paylaşılsın mı?"
+            "value": "Bu bağlantıda mesajlar, dosyalar ve bağlam yapay zekâ sağlayıcılarınız ve araçlarınızla paylaşılsın mı? (örneğin ChatGPT, Claude veya Grok)"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "この接続のために、ご利用のAIプロバイダーおよびツールとメッセージ、ファイル、コンテキストを共有しますか？"
+            "value": "この接続のために、ご利用のAIプロバイダーおよびツールとメッセージ、ファイル、コンテキストを共有しますか？（例：ChatGPT、Claude、Grok）"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이번 연결에 한해 이용 중인 AI 제공업체 및 도구와 메시지, 파일, 컨텍스트를 공유할까요?"
+            "value": "이번 연결에 한해 이용 중인 AI 제공업체 및 도구와 메시지, 파일, 컨텍스트를 공유할까요? (예: ChatGPT, Claude, Grok)"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "允许在此次连接中与所用的 AI 提供商和工具共享消息、文件和上下文吗？"
+            "value": "允许在此次连接中与所用的 AI 提供商和工具共享消息、文件和上下文吗？（如 ChatGPT、Claude 或 Grok）"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "允許在此次連線中與所用的 AI 供應商和工具分享訊息、檔案和上下文嗎？"
+            "value": "允許在此次連線中與所用的 AI 供應商和工具分享訊息、檔案和上下文嗎？（例如 ChatGPT、Claude 或 Grok）"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bagikan pesan, file, dan konteks kepada penyedia dan alat AI Anda selama koneksi ini?"
+            "value": "Bagikan pesan, file, dan konteks kepada penyedia dan alat AI Anda selama koneksi ini? (misalnya ChatGPT, Claude, atau Grok)"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "इस कनेक्शन के लिए अपने एआई प्रदाताओं और टूल के साथ संदेश, फ़ाइलें और संदर्भ शेयर करें?"
+            "value": "इस कनेक्शन के लिए अपने एआई प्रदाताओं और टूल के साथ संदेश, फ़ाइलें और संदर्भ शेयर करें? (जैसे ChatGPT, Claude या Grok)"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "แชร์ข้อความ ไฟล์ และบริบทกับผู้ให้บริการและเครื่องมือ AI ของคุณสำหรับการเชื่อมต่อนี้ไหม"
+            "value": "แชร์ข้อความ ไฟล์ และบริบทกับผู้ให้บริการและเครื่องมือ AI ของคุณสำหรับการเชื่อมต่อนี้ไหม (เช่น ChatGPT, Claude หรือ Grok)"
           }
         },
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "آیا اجازه می‌دهید فقط برای این اتصال، پیام‌ها، فایل‌ها و اطلاعات زمینه‌ای با ارائه‌دهندگان و ابزارهای هوش مصنوعی شما به اشتراک گذاشته شوند؟"
+            "value": "آیا اجازه می‌دهید فقط برای این اتصال، پیام‌ها، فایل‌ها و اطلاعات زمینه‌ای با ارائه‌دهندگان و ابزارهای هوش مصنوعی شما به اشتراک گذاشته شوند؟ (برای نمونه ChatGPT، Claude یا Grok)"
           }
         }
       }
@@ -1197,115 +1203,472 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "For replies, StartupBot sends your messages and recent chat history to third-party AI providers. AI usage may cost credits. Change this in Privacy."
+            "value": "Your AI (for example, ChatGPT, Claude or Grok) gets your messages and may receive saved context. StartupBot saves chats for sync. Credits may apply. Sharing stays on until you sign out or turn it off in Privacy."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Để trả lời, StartupBot gửi tin nhắn và lịch sử trò chuyện gần đây của bạn cho nhà cung cấp AI bên thứ ba. Dùng AI có thể tốn tín dụng. Bạn có thể thay đổi trong Quyền riêng tư."
+            "value": "AI bạn chọn (như ChatGPT, Claude hoặc Grok) nhận tin nhắn và có thể nhận thêm ngữ cảnh đã lưu. StartupBot lưu chat để đồng bộ. Có thể tốn tín dụng. Chia sẻ đến khi bạn đăng xuất hoặc tắt trong Quyền riêng tư."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Für Antworten sendet StartupBot deine Nachrichten und den jüngsten Chatverlauf an externe KI-Anbieter. KI kann Guthaben verbrauchen. Änderbar unter Datenschutz."
+            "value": "Deine KI (z. B. ChatGPT, Claude oder Grok) erhält deine Nachrichten und ggf. gespeicherten Kontext. StartupBot speichert Chats zum Abgleich. Das kann Credits kosten. Die Freigabe gilt bis zur Abmeldung oder bis du sie unter „Datenschutz“ aufhebst."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Para responder, StartupBot envía tus mensajes y el historial reciente a proveedores de IA externos. El uso de IA puede consumir créditos. Puedes cambiarlo en Privacidad."
+            "value": "Tu IA (como ChatGPT, Claude o Grok) recibe tus mensajes y quizá contexto guardado. StartupBot guarda los chats para sincronizarlos. Puede usar créditos. El permiso dura hasta que cierres sesión o lo desactives en Privacidad."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pour répondre, StartupBot envoie vos messages et les échanges récents à des fournisseurs d’IA tiers. L’IA peut consommer des crédits. Vous pouvez modifier ce choix dans Confidentialité."
+            "value": "Votre IA (ChatGPT, Claude ou Grok, par exemple) reçoit vos messages et parfois du contexte enregistré. StartupBot garde les chats pour les synchroniser. Des crédits peuvent être débités. Le partage cesse à la déconnexion ou si vous le coupez dans Confidentialité."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "जवाब पाने के लिए StartupBot आपके संदेश और चैट का हाल का इतिहास बाहरी AI प्रदाताओं को भेजता है। AI के इस्तेमाल पर क्रेडिट खर्च हो सकते हैं। निजता में इसे बदलें।"
+            "value": "आपकी AI सेवा (जैसे ChatGPT, Claude या Grok) को आपके संदेश और कभी-कभी सहेजा गया संदर्भ मिलता है। StartupBot सिंक के लिए चैट सहेजता है। क्रेडिट खर्च हो सकते हैं। साइन आउट करने या निजता में बंद करने तक शेयरिंग चालू रहेगी।"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "回答を得るため、StartupBot はメッセージと直近の会話履歴を外部の AI 提供元に送信します。AI の利用でクレジットを消費する場合があります。プライバシーから変更できます。"
+            "value": "選択したAI（ChatGPT、Claude、Grokなど）にメッセージを送り、保存済みの関連情報も送る場合があります。StartupBotは同期用にチャットを保存します。クレジットを使う場合があります。ログアウトするか「プライバシー」でオフにするまで共有が続きます。"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Para responder, o StartupBot envia suas mensagens e o histórico recente a provedores externos de IA. O uso de IA pode consumir créditos. Altere essa opção em Privacidade."
+            "value": "Sua IA (como ChatGPT, Claude ou Grok) recebe suas mensagens e às vezes o contexto salvo. O StartupBot salva os chats para sincronizá-los. Pode haver uso de créditos. A permissão vale até você sair da conta ou desativá-la em Privacidade."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "为了回答问题，StartupBot 会将您的消息和近期聊天记录发送给第三方 AI 提供商。使用 AI 可能会消耗点数。您可以在隐私设置中更改此选项。"
+            "value": "你选择的 AI（如 ChatGPT、Claude 或 Grok）会收到你的消息，也可能收到已保存的上下文。StartupBot 会保存聊天记录以便同步。可能会消耗点数。共享会持续到你退出登录或在“隐私”中关闭共享。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "為了回覆您，StartupBot 會將您的訊息和近期聊天記錄傳送給第三方 AI 供應商。使用 AI 可能會消耗點數。您可以在隱私權設定中變更此選項。"
+            "value": "你選擇的 AI（如 ChatGPT、Claude 或 Grok）會收到你的訊息，也可能收到已儲存的上下文。StartupBot 會儲存聊天記錄以便同步。可能會消耗點數。分享會持續到你登出或在「隱私權」中關閉分享。"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Для відповідей StartupBot надсилає ваші повідомлення та нещодавню історію чату стороннім постачальникам ШІ. Використання ШІ може витрачати кредити. Змінити вибір можна в розділі «Конфіденційність»."
+            "value": "Ваш ШІ (як-от ChatGPT, Claude чи Grok) отримує повідомлення й іноді збережений контекст. StartupBot зберігає чати для синхронізації. Можуть списуватися кредити. Дозвіл діє до виходу з акаунта або вимкнення в розділі «Конфіденційність»."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "StartupBot, yanıt vermek için mesajlarınızı ve son sohbet geçmişinizi üçüncü taraf yapay zekâ sağlayıcılarına gönderir. Kredi harcanabilir. Bu seçimi Gizlilik bölümünden değiştirebilirsiniz."
+            "value": "Yapay zekânız (ör. ChatGPT, Claude veya Grok) mesajlarınızı ve bazen kayıtlı bağlamı alır. StartupBot sohbetleri eşitlemek için kaydeder. Kredi harcanabilir. Siz çıkış yapana veya Gizlilik bölümünde kapatana kadar paylaşım sürer."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aby uzyskać odpowiedź, StartupBot przesyła Twoje wiadomości i ostatnią historię czatu zewnętrznym dostawcom AI. Korzystanie z AI może zużywać kredyty. Zmień wybór w ustawieniach prywatności."
+            "value": "Twoja AI (np. ChatGPT, Claude lub Grok) otrzymuje wiadomości i czasem zapisany kontekst. StartupBot zapisuje czaty do synchronizacji. Może to zużywać kredyty. Zgoda obowiązuje do wylogowania lub cofnięcia jej w sekcji Prywatność."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Для ответа StartupBot отправляет ваши сообщения и недавнюю историю чата сторонним поставщикам ИИ. Работа ИИ может расходовать кредиты. Изменить выбор можно в настройках конфиденциальности."
+            "value": "Ваш ИИ (например, ChatGPT, Claude или Grok) получает сообщения и иногда сохранённый контекст. StartupBot сохраняет чаты для синхронизации. Могут списываться кредиты. Разрешение действует до выхода из аккаунта или отмены в разделе «Конфиденциальность»."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Per rispondere, StartupBot invia messaggi e cronologia recente della chat a fornitori di IA esterni. L’uso dell’IA può consumare crediti. Puoi cambiare scelta in Privacy."
+            "value": "La tua IA (come ChatGPT, Claude o Grok) riceve i messaggi e a volte il contesto salvato. StartupBot salva le chat per sincronizzarle. Potresti usare crediti. La condivisione resta attiva finché non esci o la disattivi in Privacy."
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "답변을 위해 StartupBot이 메시지와 최근 대화 기록을 외부 AI 제공업체에 전송합니다. AI 사용 시 크레딧이 소모될 수 있습니다. 개인정보 보호에서 변경할 수 있습니다."
+            "value": "선택한 AI(예: ChatGPT, Claude, Grok)에 메시지를 보내며 저장된 맥락 정보도 보낼 수 있습니다. StartupBot은 동기화를 위해 채팅을 저장합니다. 크레딧이 쓰일 수 있습니다. 로그아웃하거나 개인정보 보호에서 끌 때까지 공유가 유지됩니다."
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Untuk memberikan jawaban, StartupBot mengirim pesan dan riwayat obrolan terbaru Anda ke penyedia AI pihak ketiga. Penggunaan AI dapat menghabiskan kredit. Ubah pilihan di Privasi."
+            "value": "AI Anda (misalnya ChatGPT, Claude, atau Grok) menerima pesan Anda dan terkadang konteks tersimpan. StartupBot menyimpan obrolan untuk sinkronisasi. Kredit mungkin terpakai. Berbagi tetap aktif hingga Anda keluar atau menonaktifkannya di Privasi."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "StartupBot จะส่งข้อความและประวัติแชทล่าสุดของคุณไปยังผู้ให้บริการ AI ภายนอกเพื่อสร้างคำตอบ การใช้ AI อาจใช้เครดิต เปลี่ยนได้ในความเป็นส่วนตัว"
+            "value": "AI ที่คุณใช้ (เช่น ChatGPT, Claude หรือ Grok) จะได้รับข้อความและอาจได้รับบริบทที่บันทึกไว้ด้วย StartupBot บันทึกแชตไว้เพื่อซิงค์ อาจใช้เครดิต การแชร์จะเปิดอยู่จนกว่าคุณจะออกจากระบบหรือปิดในเมนูความเป็นส่วนตัว"
           }
         },
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "برای پاسخ، StartupBot پیام‌ها و سابقهٔ اخیر گفت‌وگوی شما را به ارائه‌دهندگان هوش مصنوعی شخص ثالث می‌فرستد. استفاده از هوش مصنوعی ممکن است اعتبار مصرف کند. این انتخاب در حریم خصوصی قابل تغییر است."
+            "value": "هوش مصنوعی شما (مثل ChatGPT، Claude یا Grok) پیام‌ها و گاهی اطلاعات زمینه‌ای ذخیره‌شده را دریافت می‌کند. StartupBot گفت‌وگوها را برای همگام‌سازی ذخیره می‌کند. ممکن است اعتبار مصرف شود. اشتراک‌گذاری تا خروج از حساب یا خاموش کردن آن در «حریم خصوصی» ادامه دارد."
+          }
+        }
+      }
+    },
+    "chat_recipient": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ gets your messages and may receive saved context. StartupBot saves chats for sync. Credits may apply. Sharing stays on until you sign out or turn it off in Privacy."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ nhận tin nhắn và có thể nhận thêm ngữ cảnh đã lưu. StartupBot lưu chat để đồng bộ. Có thể tốn tín dụng. Chia sẻ đến khi bạn đăng xuất hoặc tắt trong Quyền riêng tư."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ erhält deine Nachrichten und ggf. gespeicherten Kontext. StartupBot speichert Chats zum Abgleich. Das kann Credits kosten. Die Freigabe gilt bis zur Abmeldung oder bis du sie unter „Datenschutz“ aufhebst."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ recibe tus mensajes y quizá contexto guardado. StartupBot guarda los chats para sincronizarlos. Puede usar créditos. El permiso dura hasta que cierres sesión o lo desactives en Privacidad."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ reçoit vos messages et parfois du contexte enregistré. StartupBot garde les chats pour les synchroniser. Des crédits peuvent être débités. Le partage cesse à la déconnexion ou si vous le coupez dans Confidentialité."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ को आपके संदेश और कभी-कभी सहेजा गया संदर्भ मिलता है। StartupBot सिंक के लिए चैट सहेजता है। क्रेडिट खर्च हो सकते हैं। साइन आउट करने या निजता में बंद करने तक शेयरिंग चालू रहेगी।"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@にメッセージを送り、保存済みの関連情報も送る場合があります。StartupBotは同期用にチャットを保存します。クレジットを使う場合があります。ログアウトするか「プライバシー」でオフにするまで共有が続きます。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ recebe suas mensagens e às vezes o contexto salvo. O StartupBot salva os chats para sincronizá-los. Pode haver uso de créditos. A permissão vale até você sair da conta ou desativá-la em Privacidade."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@会收到你的消息，也可能收到已保存的上下文。StartupBot 会保存聊天记录以便同步。可能会消耗点数。共享会持续到你退出登录或在“隐私”中关闭共享。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@會收到你的訊息，也可能收到已儲存的上下文。StartupBot 會儲存聊天記錄以便同步。可能會消耗點數。分享會持續到你登出或在「隱私權」中關閉分享。"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ отримує повідомлення й іноді збережений контекст. StartupBot зберігає чати для синхронізації. Можуть списуватися кредити. Дозвіл діє до виходу з акаунта або вимкнення в розділі «Конфіденційність»."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ mesajlarınızı ve bazen kayıtlı bağlamı alır. StartupBot sohbetleri eşitlemek için kaydeder. Kredi harcanabilir. Siz çıkış yapana veya Gizlilik bölümünde kapatana kadar paylaşım sürer."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ otrzymuje wiadomości i czasem zapisany kontekst. StartupBot zapisuje czaty do synchronizacji. Może to zużywać kredyty. Zgoda obowiązuje do wylogowania lub cofnięcia jej w sekcji Prywatność."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ получает сообщения и иногда сохранённый контекст. StartupBot сохраняет чаты для синхронизации. Могут списываться кредиты. Разрешение действует до выхода из аккаунта или отмены в разделе «Конфиденциальность»."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ riceve i messaggi e a volte il contesto salvato. StartupBot salva le chat per sincronizzarle. Potresti usare crediti. La condivisione resta attiva finché non esci o la disattivi in Privacy."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@에 메시지를 보내며 저장된 맥락 정보도 보낼 수 있습니다. StartupBot은 동기화를 위해 채팅을 저장합니다. 크레딧이 쓰일 수 있습니다. 로그아웃하거나 개인정보 보호에서 끌 때까지 공유가 유지됩니다."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ menerima pesan Anda dan terkadang konteks tersimpan. StartupBot menyimpan obrolan untuk sinkronisasi. Kredit mungkin terpakai. Berbagi tetap aktif hingga Anda keluar atau menonaktifkannya di Privasi."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ จะได้รับข้อความและอาจได้รับบริบทที่บันทึกไว้ด้วย StartupBot บันทึกแชตไว้เพื่อซิงค์ อาจใช้เครดิต การแชร์จะเปิดอยู่จนกว่าคุณจะออกจากระบบหรือปิดในเมนูความเป็นส่วนตัว"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ پیام‌ها و گاهی اطلاعات زمینه‌ای ذخیره‌شده را دریافت می‌کند. StartupBot گفت‌وگوها را برای همگام‌سازی ذخیره می‌کند. ممکن است اعتبار مصرف شود. اشتراک‌گذاری تا خروج از حساب یا خاموش کردن آن در «حریم خصوصی» ادامه دارد."
+          }
+        }
+      }
+    },
+    "messageDot": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unread message dot"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chấm đỏ báo tin chưa đọc"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Punkt bei ungelesenen Nachrichten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Punto de mensajes sin leer"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Point pour les messages non lus"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अपठित संदेशों के लिए बिंदु"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未読メッセージの赤い点"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ponto de mensagens não lidas"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未读消息红点"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未讀訊息紅點"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Крапка біля непрочитаних повідомлень"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Okunmamış mesaj noktası"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kropka przy nieprzeczytanych wiadomościach"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Точка у непрочитанных сообщений"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Punto per i messaggi non letti"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "읽지 않은 메시지 표시 점"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Titik pesan belum dibaca"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "จุดแสดงข้อความที่ยังไม่ได้อ่าน"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نقطهٔ پیام‌های خوانده‌نشده"
+          }
+        }
+      }
+    },
+    "messageSound": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New message sound"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Âm báo tin nhắn mới"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ton für neue Nachrichten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sonido de mensajes nuevos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Son des nouveaux messages"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "नए संदेश की ध्वनि"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新着メッセージの通知音"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Som de novas mensagens"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新消息提示音"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新訊息提示音"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Звук нових повідомлень"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yeni mesaj sesi"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dźwięk nowych wiadomości"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Звук новых сообщений"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suono dei nuovi messaggi"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "새 메시지 알림음"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suara pesan baru"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เสียงข้อความใหม่"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صدای پیام جدید"
           }
         }
       }

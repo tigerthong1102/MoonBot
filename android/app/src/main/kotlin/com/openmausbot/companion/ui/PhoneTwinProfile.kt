@@ -1,6 +1,8 @@
 package com.openmausbot.companion.ui
 
 import android.net.Uri
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
@@ -9,7 +11,7 @@ import com.openmausbot.companion.R
 import com.openmausbot.companion.storage.PhoneTwinChat
 
 @Composable
-internal fun PhoneTwinProfile(store: PhoneTwinChat, pending: Uri?, choose: () -> Unit, clear: () -> Unit, changed: () -> Unit, deleted: () -> Unit) {
+internal fun PhoneTwinProfile(store: PhoneTwinChat, pending: Uri?, choose: () -> Unit, clear: () -> Unit, changed: () -> Unit, canAccess: () -> Boolean, deleted: () -> Unit, memoryEditing: Boolean = false) {
     val resolver = LocalContext.current.contentResolver
     var expanded by remember { mutableStateOf(false) }
     var delete by remember { mutableStateOf(false) }
@@ -17,10 +19,23 @@ internal fun PhoneTwinProfile(store: PhoneTwinChat, pending: Uri?, choose: () ->
     var name by remember { mutableStateOf("") }
     var failed by remember { mutableStateOf(false) }
     LaunchedEffect(store, pending) {
+        if (!canAccess()) return@LaunchedEffect
         try { current = store.profile(); name = current.name } catch (_: Exception) { failed = true }
-        if (pending != null) expanded = true
+        if (pending != null) {
+            expanded = true
+            try {
+                check(canAccess() && !current.paused)
+                val bytes = store.exportLessons().toByteArray(Charsets.UTF_8)
+                if (canAccess()) withContext(Dispatchers.IO) {
+                    requireNotNull(resolver.openOutputStream(pending,"wt")).use { it.write(bytes) }
+                }
+            } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+            catch (_: Exception) { failed = true }
+            finally { clear() }
+        }
     }
     fun save(value: String, pause: Boolean) {
+        if (!canAccess()) return
         try { store.saveProfile(value, pause); current = store.profile(); name = current.name; failed = false; changed() }
         catch (_: Exception) { failed = true }
     }
@@ -32,27 +47,21 @@ internal fun PhoneTwinProfile(store: PhoneTwinChat, pending: Uri?, choose: () ->
     TextButton(enabled = name.isNotBlank() && name != current.name, onClick = { save(name, current.paused) }) {
         Text(stringResource(if (current.name.isEmpty()) R.string.twin_profile_create else R.string.twin_profile_save))
     }
-    TextButton(onClick = { save(current.name, !current.paused) }) {
+    TextButton(enabled = !memoryEditing || current.paused, onClick = { save(current.name, !current.paused) }) {
         Text(stringResource(if (current.paused) R.string.twin_profile_resume else R.string.twin_profile_pause))
     }
     Text(stringResource(R.string.twin_profile_export_help))
-    if (pending == null) {
-        Button(enabled = !current.paused, onClick = choose) { Text(stringResource(R.string.twin_profile_export)) }
-    } else {
-        Button(enabled = !current.paused, onClick = {
-            try {
-                val bytes = store.exportLessons().toByteArray(Charsets.UTF_8)
-                val stream = resolver.openOutputStream(pending, "wt") ?: error("Unavailable destination")
-                stream.use { it.write(bytes) }
-                clear(); failed = false
-            } catch (_: Exception) { failed = true }
-        }) { Text(stringResource(R.string.twin_profile_write)) }
-        TextButton(onClick = clear) { Text(stringResource(R.string.twin_profile_cancel)) }
-    }
+    Button(enabled = pending == null && !current.paused && !memoryEditing, onClick = {
+        if (canAccess()) choose()
+    }) { Text(stringResource(R.string.twin_profile_export)) }
     TextButton(onClick = { delete = true }) { Text(stringResource(R.string.twin_profile_delete)) }
     if (delete) AlertDialog(onDismissRequest = { delete = false },
-        text = { Text(stringResource(R.string.twin_profile_delete_question)) },
+        text = { androidx.compose.foundation.layout.Column {
+            Text(stringResource(R.string.twin_profile_delete_question))
+            Text(stringResource(R.string.device_memory_deletion))
+        } },
         confirmButton = { TextButton(onClick = {
+            if (!canAccess()) return@TextButton
             try { store.deleteTwin(); delete = false; deleted() } catch (_: Exception) { failed = true }
         }) { Text(stringResource(R.string.twin_profile_delete)) } },
         dismissButton = { TextButton(onClick = { delete = false }) { Text(stringResource(R.string.twin_profile_cancel)) } })

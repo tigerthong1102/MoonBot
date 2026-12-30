@@ -89,7 +89,7 @@ export function headlinesFor(source: Feed, lang: Edition) {
 
 // Only public guest editions may be reused between sessions.
 let last: { url: string; data: Bulletin; until: number } | undefined;
-export async function getBulletin(lang: Edition, region: string, signal: AbortSignal): Promise<Bulletin> {
+export async function getBulletin(lang: Edition, region: string, signal: AbortSignal, refresh = false): Promise<Bulletin> {
   const web = import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1";
   // A failed preferences read must not replace a filtered list with unfiltered guest stories.
   const signed = (await discoveryRequest({ action: "read", lang, region }, signal)) as
@@ -109,7 +109,7 @@ export async function getBulletin(lang: Edition, region: string, signal: AbortSi
   if (signed != null) throw Error("Invalid updates response");
   if (!web) return { signIn: true, stories: [], detected: null };
   const url = "/api/web/whats-new?lang=" + lang + "&region=" + encodeURIComponent(region);
-  if (last && last.url === url && last.until > Date.now()) return last.data;
+  if (!refresh && last && last.url === url && last.until > Date.now()) return last.data;
   const response = await serverFetch(url, { signal, credentials: "omit", redirect: "error" });
   if (!response.ok) throw Error("Unavailable");
   const body = await response.json();

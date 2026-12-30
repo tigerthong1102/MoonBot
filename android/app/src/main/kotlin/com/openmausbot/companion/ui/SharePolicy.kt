@@ -142,12 +142,21 @@ object SharePolicy {
         imageCompatibilityMessage(preview, destination) == null &&
         instructionValidationMessage(instruction) == null
 
-    fun computers(connections: List<Connection>, selected: Connection?): List<ShareComputer> =
-        connections.map { connection ->
+    fun acceptsShare(connection: Connection, preview: SharePreview): Boolean =
+        !connection.isMobileAccount || (preview.attachmentNames.isEmpty() && preview.imageCount == 0)
+
+    fun computers(
+        connections: List<Connection>,
+        selected: Connection?,
+        preview: SharePreview = SharePreview(),
+    ): List<ShareComputer> =
+        connections.mapNotNull { connection ->
+            val current = if (connection.id == selected?.id) selected else connection
+            if (!acceptsShare(current, preview)) return@mapNotNull null
             ShareComputer(
-                id = connection.id,
-                name = connection.name,
-                routeLabel = routeLabel(if (connection.id == selected?.id) selected else connection),
+                id = current.id,
+                name = current.name,
+                routeLabel = routeLabel(current),
             )
         }
 
@@ -204,7 +213,8 @@ object SharePolicy {
         rememberedId?.takeIf { id -> destinations.any { it.id == id } }
             ?: destinations.firstOrNull()?.id
 
-    fun shouldPreservePreparedDelivery(error: Throwable): Boolean {
+    fun shouldPreservePreparedDelivery(error: Throwable, alreadyUnconfirmed: Boolean = false): Boolean {
+        if (alreadyUnconfirmed) return true
         val api = generateSequence(error) { it.cause }.filterIsInstance<APIError>().firstOrNull()
             ?: return true
         return when (api) {

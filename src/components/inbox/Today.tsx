@@ -10,11 +10,9 @@ import { api, openThread } from "@/state/store";
 import { useStoreDispatch, useStoreSelector, sameFields } from "@/state/store-select";
 import { closeInbox } from "@/state/inbox";
 import { AttentionThreadRows, attentionJumpAction, crossBotAttentionThreads } from "../SidebarBotActivity";
-import { NeedsYouLine } from "../TeamOwner";
+import { TodayRequests } from "./TodayRequests";
 import { TodayTaskDetails } from "./TodayTaskDetails";
-import { InboxRowItem } from "./InboxRow";
 import { rowsIn } from "./inbox-view";
-import { useInboxActions } from "./use-inbox-actions";
 
 function TodaySection({ title, children }: { title: string; children: ReactNode }) {
   return <section className="border-t border-hairline/40 px-2 py-2">
@@ -27,7 +25,6 @@ export function Today({ view, now, onOpen }: { view: InboxView | null; now: numb
   const dispatch = useStoreDispatch();
   const state = useStoreSelector(({ bots, config, groups, pendingQueued, routines }) => ({ bots, config, groups, pendingQueued, routines }), sameFields);
   const showThreads = useShowThreads();
-  const { run } = useInboxActions(view);
   const [report, setReport] = useState<TodayReport | null>(null);
   const [error, setError] = useState(false);
   const since = new Date(now).setHours(0, 0, 0, 0);
@@ -79,8 +76,7 @@ export function Today({ view, now, onOpen }: { view: InboxView | null; now: numb
   return <>
     {localSetupImport(state.config?.cloudHome === true) && <ZaloPeriodReports />}
     {(waiting.length > 0 || needs.length > 0) && <TodaySection title={t("inbox.waitsOnYou")}>
-      <div role="list">{waiting.map((row) => <InboxRowItem key={row.id} row={row} now={now} onOpen={onOpen} onAction={run} />)}</div>
-      {needs.map((item) => <NeedsYouLine key={item.id} item={item} onOpened={closeInbox} menuItem={false} />)}
+      <TodayRequests view={view} now={now} waiting={waiting} needs={needs} onOpen={onOpen} />
     </TodaySection>}
     {blocked.length > 0 && <TodaySection title={t("today.failed")}>{work(blocked)}</TodaySection>}
     {completed.length > 0 && <TodaySection title={t("today.completed")}>{work(completed)}</TodaySection>}
@@ -89,7 +85,7 @@ export function Today({ view, now, onOpen }: { view: InboxView | null; now: numb
       {work(interrupted)}
     </TodaySection>}
     <div role="status" className="px-4 py-3 text-[13px] text-ink-secondary">
-      {error ? t("today.loadError") : !report ? t("mcp.loading")
+      {error ? t("today.loadError") : !report ? t("personalUpdates.loading")
         : !waiting.length && !needs.length && !blocked.length && !completed.length && !continued.length && !interrupted.length ? t("today.empty") : null}
     </div>
   </>;

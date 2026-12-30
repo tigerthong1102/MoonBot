@@ -1,9 +1,11 @@
 // Modified for StartupBot.
 import { describe, expect, it } from "vitest";
 
+import { BrowserPreparationError } from "../shared/browser-preparation.ts";
 import englishCatalog from "../src/locales/en.json" with { type: "json" };
 import {
   browserIsThePlace,
+  directBrowserTurn,
   chosenPin,
   cloudPlaceRefusal,
   computerSelectionPrompt,
@@ -79,6 +81,80 @@ describe("handoffUsesOwnCloud", () => {
 });
 
 describe("openBrowserBeside", () => {
+  const chat = (plan: ReturnType<typeof resolveSurface>) => ({ plan, bot: () => ({}), task: () => ({}) });
+
+  it("recovers a fresh strict-resume chat while keeping delegated work and continuations explicit", async () => {
+    const plan = resolveSurface({ destination: undefined, browserOn: true });
+    const failure = new BrowserPreparationError();
+    const origin = { kind: "user", request: "Hello" } as const;
+    const fresh = { personLine: true, workBotHandoff: false, origin, handoff: { instanceId: "codex", resumeCursor: undefined } };
+    const attempt = (turn: Parameters<typeof directBrowserTurn>[0]) =>
+      openBrowserBeside(() => Promise.reject(failure), null, () => {}, directBrowserTurn(turn) ? chat(plan) : undefined);
+    for (const change of [{ workBotHandoff: true }, { handed: origin }, { continued: origin }, { unattended: true }, { personLine: false }, { origin: { kind: "outside" as const } }]) {
+      await expect(attempt({ ...fresh, ...change })).rejects.toBe(failure);
+      expect(plan.browserUnavailable).toBeFalsy();
+    }
+    await expect(attempt(fresh)).resolves.toBeNull();
+    expect(plan.browserUnavailable).toBe(true);
+  });
+
+  it("lets a direct Auto chat reply without mounting a browser that could not start safely", async () => {
+    const plan = resolveSurface({ destination: undefined, browserOn: true });
+    const failure = new BrowserPreparationError();
+    const skipped: unknown[] = [];
+    await expect(openBrowserBeside(() => Promise.reject(failure), null, error => skipped.push(error), chat(plan))).resolves.toBeNull();
+    expect(skipped).toEqual([failure]);
+    const prompt = surfacePrompt({ computer: null, browser: false }, { browserUnavailable: plan.browserUnavailable, canSelect: true });
+    expect(prompt).toContain("No browser or computer is mounted");
+    expect(prompt).toContain("close the bot’s browser and retry");
+    expect(prompt).not.toContain("select_computer");
+    expect(plan.pinned).toBeNull();
+    expect(plan.computer).toBeUndefined();
+  });
+
+  it("preserves an automatic browser pin and respects changes during preparation", async () => {
+    const pin = { surface: "browser" as const, surfaceSource: "auto" as const };
+    const pinned = () => resolveSurface({ destination: undefined, browserOn: true, pinnedSurface: pin.surface });
+    const failure = new BrowserPreparationError();
+    const plan = pinned();
+    await expect(openBrowserBeside(() => Promise.reject(failure), null, () => {}, {
+      ...chat(plan), task: () => pin,
+    })).resolves.toBeNull();
+    expect(plan).toEqual({ ...pinned(), browserUnavailable: true });
+    for (const changed of [
+      { task: () => ({ ...pin, surfaceSource: "user" as const }) },
+      { task: () => undefined },
+      { bot: () => ({ browserProfile: "finance" }) },
+      { bot: () => ({ computer: "browser" as const }) },
+      { bot: () => ({ browser: false }) },
+    ]) {
+      const context = { ...chat(pinned()), task: () => pin };
+      const open = async () => { Object.assign(context, changed); throw failure; };
+      await expect(openBrowserBeside(open, null, () => {}, context)).rejects.toBe(failure);
+      expect(context.plan).toEqual(pinned());
+    }
+  });
+
+  it("never substitutes chat for a chosen place, delegated work or an access failure", async () => {
+    const auto = resolveSurface({ destination: undefined, browserOn: true });
+    const failure = new BrowserPreparationError();
+    const skipped: unknown[] = [];
+    for (const plan of [
+      undefined,
+      resolveSurface({ destination: "browser", browserOn: true }),
+      resolveSurface({ destination: undefined, browserOn: true, pinnedSurface: "browser" }),
+      resolveSurface({ destination: "local", browserOn: true }),
+      resolveSurface({ destination: undefined, browserOn: true, botOpened: true }),
+    ]) {
+      await expect(openBrowserBeside(() => Promise.reject(failure), null, error => skipped.push(error), plan && chat(plan))).rejects.toBe(failure);
+    }
+    for (const error of [new Error("Browser access changed while connecting."), new Error(failure.message)]) {
+      await expect(openBrowserBeside(() => Promise.reject(error), null, e => skipped.push(e), chat(auto))).rejects.toBe(error);
+    }
+    expect(skipped).toEqual([]);
+    expect(auto.note).toBe("");
+  });
+
   it("leaves out a browser that fails beside a computer, so the turn goes on with the computer", async () => {
     const skipped: unknown[] = [];
     const failing = () => Promise.reject(new Error("Could not safely prepare saved browser logins."));

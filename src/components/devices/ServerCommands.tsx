@@ -8,6 +8,15 @@ import { CommandRow } from "./PairCodePanel";
 
 const release = startupbotRelease(appVersion());
 
+function checkoutLine() {
+  const text = t("devicesPage.addFlow.serverCheckout", { app: productName() });
+  const flag = "--frozen-lockfile";
+  const command = "pnpm install " + flag;
+  const start = text.indexOf(command);
+  if (start < 0) return text;
+  return <>{text.slice(0, start)}<bdi dir="ltr">pnpm install <span className="whitespace-nowrap">{flag}</span></bdi>{text.slice(start + command.length)}</>;
+}
+
 /** An archive URL derived from a version is only a candidate until GitHub lists that exact uploaded asset. */
 export function ServerCommands() {
   const [state, setState] = useState<"checkout" | "checking" | "unavailable" | "published">("checkout");
@@ -32,7 +41,7 @@ export function ServerCommands() {
   }
   return <>
     <p data-add-server-why="" className="text-[13px] leading-[18px] text-ink-secondary">
-      {t(published ? "devicesPage.addFlow.serverCommandsLine" : "devicesPage.addFlow.serverCheckout", { app: productName() })}
+      {published ? t("devicesPage.addFlow.serverCommandsLine", { app: productName() }) : checkoutLine()}
     </p>
     <CommandRow label={t("devicesPage.route.anywhere", { app: productName() })} command={`${cli} account login && ${cli} serve --tunnel`} />
     <CommandRow label={t("devicesPage.addFlow.serverPrivate")} command={`${cli} serve --tailscale`} />

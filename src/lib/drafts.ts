@@ -33,6 +33,7 @@ export interface FailedComposerSend {
   webImage?: string | string[];
   webPhotoOnly?: boolean;
   webPhotoHistory?: boolean[];
+  webDocuments?: import("../../shared/browser-documents.js").WebFileParts;
   webPhotoSizes?: number[];
   webPhotoOwners?: string[];
   sourceReferences?: SourceLineReference[];
@@ -371,13 +372,24 @@ export function appendComposerDraft(id: string, text: string): void {
   });
 }
 
-export function prependComposerDraft(id: string, text: string): void {
+export function availableChatDraft(id: string): boolean {
+  const store = getStore();
+  return getDraftChannelMode(store, id) === "chat" && !getDraft(store, id) && !getDraftAttachments(store, id).length &&
+    !isDraftAttachmentPending(id) && !restoredSendId(id);
+}
+
+export function draftImagesFit(id: string, count: number, bytes: number, limits: { count: number; bytes: number }): boolean {
+  const images = getDraftAttachments(getStore(), id).filter(a => a.kind === "image");
+  return images.length + count <= limits.count && images.reduce((n, a) => n + a.size, bytes) <= limits.bytes;
+}
+
+export function prependComposerDraft(id: string, text: string, additions: Attachment[] = []): void {
   const store = getStore();
   const current = getDraft(store, id);
   markDraftEdited(id);
   restoreComposerDraft(id, {
     text: current.trim() ? `${text}\n\n${current}` : text,
-    attachments: getDraftAttachments(store, id),
+    attachments: [...getDraftAttachments(store, id), ...additions],
     channelMode: getDraftChannelMode(store, id),
   });
 }
@@ -592,6 +604,7 @@ export function recoverFailedComposerSend(sent: ComposerSendSnapshot, keepBeside
   sent = landedSend(sent);
   if (keepBeside || draftRevision(sent.draftId) !== sent.revision) {
     rememberFailedComposerSend(sent.draftId, {
+      ...(sent.webDocuments ? {webDocuments: sent.webDocuments} : {}),
       ...(sent.webAppRoute ? { webAppRoute: sent.webAppRoute } : {}),
       ...(sent.webImage ? { ...retryPhotos(sent), webPhotoSizes:sent.webPhotoSizes, webPhotoOwners:sent.webPhotoOwners } : {}),
       sourceReferences: sent.sourceReferences,

@@ -21,13 +21,16 @@ export function SignOutConfirm({ here, cloud, browser = false, onConfirm, onClos
   return (
     <SettingsDialog title={t(browser ? "settings.signOut.browserTitle" : "settings.signOut.title", { app: productName() })} onClose={onClose}
       footer={<>
-        <button type="button" className="ui-button ui-button-md rounded-full" data-autofocus="" onClick={onClose}>{t("common.cancel")}</button>
-        <button type="button" disabled={busy} data-sign-out-confirm="" className="ui-button ui-button-md rounded-full !bg-danger !text-danger-ink"
+        <button type="button" className="ui-button ui-button-md rounded-full touch:min-h-11!" data-autofocus="" onClick={onClose}>{t("common.cancel")}</button>
+        <button type="button" disabled={busy} data-sign-out-confirm="" className="ui-button ui-button-md rounded-full touch:min-h-11! !bg-danger !text-danger-ink"
           onClick={() => { setBusy(true); setFailed(false); void Promise.resolve(onConfirm()).then(onClose, () => { setBusy(false); setFailed(true); }); }}>
           {t("settings.account.signOutShort")}
         </button>
       </>}>
       <p className="text-[13px] leading-[18px] text-ink-secondary">{line}</p>
+      {browser && <p className="mt-2 text-[13px] leading-[18px] text-danger" role="alert">
+        {t("localMemory.signOut", {twin:t("settings.aiTwin.title"), memory:t("memory.title")})}
+      </p>}
       {failed && <p role="alert" className="text-[12px] leading-4 text-danger">{t("cloudAccount.actionFailed")}</p>}
     </SettingsDialog>
   );

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_file_review_title">Nhận xét tệp</string>
+    <string name="native_file_review_select">Chọn đoạn văn bản trong tệp gốc rồi viết nhận xét.</string>
+    <string name="native_file_review_note">Nhận xét của bạn</string>
+    <string name="native_file_review_send">Gửi nhận xét cho AI</string>
+    <string name="native_file_review_retry">Thử gửi lại cùng nhận xét</string>
+    <string name="native_file_review_unknown">Chưa xác nhận được nhận xét. Hãy kiểm tra cuộc trò chuyện trước khi thử lại.</string>
+    <string name="native_file_review_unavailable">Không thể nhận xét tệp này. Hãy mở tệp Markdown hoặc văn bản được liên kết từ máy tính đã cập nhật.</string>
+    <string name="native_file_review_scope_changed">Kết nối đã thay đổi. Hãy kiểm tra cuộc trò chuyện ban đầu trước khi thử lại.</string>
+    <string name="native_file_review_queued">Mục đang chờ</string>
+    <string name="native_file_review_privacy">Trước tiên hãy cho phép chia sẻ với AI trong phần Quyền riêng tư.</string>
+</resources>

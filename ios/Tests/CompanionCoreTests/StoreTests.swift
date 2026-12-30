@@ -24,6 +24,41 @@ final class StoreTests: XCTestCase {
     }
 
 
+    func testHomeChatIdentifiesOnlyOneActualVisibleUnsectionedChief() throws {
+        var state = CompanionState()
+        var chief = try XCTUnwrap(fleet().bots.first)
+        chief.id = "real-chief"
+        chief.threadId = "real-chief-thread"
+        chief.name = "Owner renamed chief"
+        chief.hidden = false
+        chief.chiefOfStaff = true
+        chief.section = nil
+        var sameNameImpostor = chief
+        sameNameImpostor.id = "other"
+        sameNameImpostor.threadId = "other-thread"
+        sameNameImpostor.name = "Ken CEO"
+        sameNameImpostor.chiefOfStaff = false
+        var hidden = chief
+        hidden.id = "hidden"
+        hidden.hidden = true
+        var departmental = chief
+        departmental.id = "section-chief"
+        departmental.section = "Operations"
+        state.bots = [sameNameImpostor, departmental, hidden]
+        XCTAssertNil(state.homeChatChief)
+        state.bots.append(chief)
+        XCTAssertEqual(state.homeChatChief?.id, chief.id)
+        XCTAssertEqual(state.homeChatChief?.threadId, chief.threadId)
+        var duplicate = chief
+        duplicate.id = "duplicate"
+        state.bots.append(duplicate)
+        XCTAssertNil(state.homeChatChief)
+        state.bots.removeLast()
+        chief.threadId = ""
+        state.bots[state.bots.count - 1] = chief
+        XCTAssertNil(state.homeChatChief)
+    }
+
     func testMobileReconnectReplaysOnlyTheCurrentTurnPrefix() throws {
         var bot = try XCTUnwrap(fleet().bots.first)
         let thread = bot.threadId
@@ -158,6 +193,85 @@ final class StoreTests: XCTestCase {
         state.apply(.roomDeleted(groupId: room.id))
         XCTAssertFalse(state.hasLoadedPage(forThread: bot.threadId))
         XCTAssertFalse(state.hasLoadedPage(forThread: room.threadId))
+    }
+
+    func testRemountSeesFinalDraftReceiptWithoutReinsertingDeletedMessages() throws {
+        var state = CompanionState()
+        let initial = #"{"id":"m1","role":"bot","kind":"text","at":1,"draftBlock":{"botId":"b1","text":"Before","editedAt":10}}"#
+        let final = #"{"ok":true,"draftBlock":{"botId":"b1","title":"News","text":"After","editedAt":9007199254740991}}"#
+        let receipt = try JSONDecoder().decode(DraftBlockSaveReceipt.self, from: Data(final.utf8))
+        state.messages["t"] = [try JSONDecoder().decode(Message.self, from: Data(initial.utf8))]
+        state.acceptDraftReceipt(receipt, threadId: "t", messageId: "m1")
+        let row = try XCTUnwrap(state.messages["t"]?.first)
+        XCTAssertEqual(row.text, "News\n\nAfter")
+        XCTAssertEqual(row.draftBlock?.canAdvanceRevision, false)
+        let late = final.replacingOccurrences(of: "9007199254740991", with: "11").replacingOccurrences(of: "After", with: "Other")
+        let stale = try JSONDecoder().decode(DraftBlockSaveReceipt.self, from: Data(late.utf8))
+        state.acceptDraftReceipt(stale, threadId: "t", messageId: "m1")
+        XCTAssertEqual(state.messages["t"]?.first, row)
+        var delayed = try JSONDecoder().decode(Message.self, from: Data(initial.utf8))
+        delayed.at = 90
+        state.apply(.messagePatch(threadId: "t", message: delayed))
+        XCTAssertEqual(state.transcript(forThread: "t").first?.at, 90)
+        XCTAssertEqual(state.transcript(forThread: "t").first?.draftBlock, receipt.draftBlock)
+        state.merge(ThreadPage(messages: [delayed], hasMore: false), intoThread: "t")
+        XCTAssertEqual(state.transcript(forThread: "t").first?.text, row.text)
+        XCTAssertEqual(state.transcript(forThread: "t").first?.draftBlock?.canAdvanceRevision, false)
+        var bot = try XCTUnwrap(fleet().bots.first)
+        bot.id = "b1"
+        bot.threadId = "t"
+        bot.messages = [delayed]
+        state.bots = [bot]
+        state.apply(.bot(bot))
+        XCTAssertEqual(state.transcript(forThread: "t").first?.draftBlock, receipt.draftBlock)
+        let staleFleet = Fleet(bots: [bot], groups: [])
+        XCTAssertTrue(state.hydrate(staleFleet, ifCursorMatches: nil, preservingLiveDraftEdits: true))
+        XCTAssertEqual(state.transcript(forThread: "t").first?.draftBlock, receipt.draftBlock)
+        XCTAssertEqual(state.bots.first?.messages?.first?.text, row.text)
+        var revoked = state
+        XCTAssertTrue(revoked.hydrate(Fleet(bots: [], groups: []), ifCursorMatches: nil, preservingLiveDraftEdits: true))
+        XCTAssertTrue(revoked.transcript(forThread: "t").isEmpty)
+        bot.messages = []
+        var empty = state
+        XCTAssertTrue(empty.hydrate(Fleet(bots: [bot], groups: []), ifCursorMatches: nil, preservingLiveDraftEdits: true))
+        XCTAssertTrue(empty.transcript(forThread: "t").isEmpty)
+        delayed.draftBlock = nil
+        state.apply(.messagePatch(threadId: "t", message: delayed))
+        XCTAssertNil(state.transcript(forThread: "t").first?.draftBlock)
+        state.messages["t"] = nil
+        state.acceptDraftReceipt(receipt, threadId: "t", messageId: "m1")
+        XCTAssertNil(state.messages["t"])
+    }
+
+    func testRoomRevocationEvictsChildPagesWithoutTouchingAnotherRoom() throws {
+        var state = try hydrated()
+        var room = try XCTUnwrap(state.rooms.first)
+        var other = room
+        other.id = "unrelated"
+        other.threadId = "retained"
+        other.tasks = nil
+        room.tasks = try JSONDecoder().decode([BotTask].self, from: Data(#"[{"threadId":"child-a","title":"One","createdAt":1},{"threadId":"child-b","title":"Two","createdAt":2}]"#.utf8))
+        state.rooms = [room, other]
+        let removed = [room.threadId, "child-a", "child-b"]
+        for thread in removed + [other.threadId] {
+            state.messages[thread] = [message(thread)]
+            state.hasMore[thread] = true
+            state.activeLeafIds[thread] = thread
+            state.streaming[thread] = "Partial"
+            state.reasoning[thread] = "Pending"
+        }
+        state.apply(.roomDeleted(groupId: room.id))
+        for thread in removed {
+            XCTAssertNil(state.room(forThread: thread))
+            XCTAssertNil(state.messages[thread])
+            XCTAssertNil(state.hasMore[thread])
+            XCTAssertNil(state.activeLeafIds[thread])
+            XCTAssertNil(state.streaming[thread])
+            XCTAssertNil(state.reasoning[thread])
+        }
+        XCTAssertEqual(state.room(forThread: other.threadId)?.id, other.id)
+        XCTAssertEqual(state.messages[other.threadId]?.first?.id, other.threadId)
+        XCTAssertEqual(state.streaming[other.threadId], "Partial")
     }
 
     func testSidebarSectionsGroupBotsAndChannelsInNaturalOrder() throws {
@@ -309,6 +423,101 @@ final class StoreTests: XCTestCase {
         XCTAssertTrue(state.hydrate(Fleet(bots: [updated], groups: []), ifCursorMatches: nil, retainingAccountHistory: true))
         XCTAssertEqual(state.messages[id]?.map(\.id), ["e", "f"])
         XCTAssertEqual(state.hasMore[id], true)
+    }
+
+    func testSelectedAccountThreadRetainsScrollbackOnlyWhenItsPageIsDeferredAndTaskUnchanged() throws {
+        var bot = try XCTUnwrap(fleet().bots.first)
+        let id = bot.threadId
+        var task = BotTask(threadId: id, title: "Chat", createdAt: 1)
+        bot.tasks = [task]
+        bot.messages = nil
+        bot.hasMore = nil
+        bot.activeLeafId = nil
+        var state = CompanionState()
+        state.hydrate(Fleet(bots: [bot], groups: []))
+        XCTAssertFalse(state.hasLoadedPage(forThread: id))
+        var reply = message("reply", at: 2)
+        reply.parentId = "older"
+        state.merge(ThreadPage(messages: [reply], hasMore: true, activeLeafId: reply.id), intoThread: id)
+        state.prepend(ThreadPage(messages: [message("older")], hasMore: false), toThread: id)
+        func refresh(_ next: Bot) -> CompanionState {
+            var refreshed = state
+            XCTAssertTrue(refreshed.hydrate(Fleet(bots: [next], groups: []), ifCursorMatches: nil, retainingAccountHistory: true))
+            return refreshed
+        }
+        let retained = refresh(bot)
+        XCTAssertEqual(retained.visibleTranscript(forThread: id).map(\.id), ["older", "reply"])
+        XCTAssertEqual(retained.activeLeafIds[id], reply.id)
+        XCTAssertEqual(retained.hasMore[id], false)
+
+        var cleared = bot
+        cleared.messages = []
+        cleared.hasMore = false
+        let empty = refresh(cleared)
+        XCTAssertTrue(empty.hasLoadedPage(forThread: id))
+        XCTAssertTrue(empty.transcript(forThread: id).isEmpty)
+        XCTAssertNil(empty.activeLeafIds[id])
+
+        var changed = bot
+        task.updatedAt = 3
+        changed.tasks = [task]
+        var removed = bot
+        removed.tasks = []
+        var hidden = bot
+        hidden.hidden = true
+        var replaced = bot
+        replaced.id = "another-bot"
+        for next in [changed, removed, hidden, replaced] {
+            let refreshed = refresh(next)
+            XCTAssertFalse(refreshed.hasLoadedPage(forThread: id))
+            XCTAssertTrue(refreshed.transcript(forThread: id).isEmpty)
+            XCTAssertNil(refreshed.activeLeafIds[id])
+        }
+    }
+
+    func testReadingASiblingRetainsItsPagesUntilTheTranscriptChanges() throws {
+        var bot = try XCTUnwrap(fleet().bots.first)
+        let id = bot.threadId
+        var task = BotTask(threadId: id, title: "Chat", createdAt: 1, unread: true, unreadCount: 2,
+                           unreadThroughId: "b-answer", unreadThroughAt: 2)
+        var reply = message("b-answer", at: 2)
+        reply.parentId = "a"
+        bot.tasks = [task]
+        bot.messages = [reply]
+        bot.hasMore = true
+        bot.activeLeafId = reply.id
+        var state = CompanionState()
+        state.hydrate(Fleet(bots: [bot], groups: []))
+        state.prepend(ThreadPage(messages: [message("a")], hasMore: false), toThread: id)
+        bot.threadId = "other"
+        bot.messages = []
+        bot.activeLeafId = nil
+        func refresh(_ next: BotTask) -> CompanionState {
+            var refreshed = state
+            bot.tasks = [next]
+            XCTAssertTrue(refreshed.hydrate(Fleet(bots: [bot], groups: []), ifCursorMatches: nil, retainingAccountHistory: true))
+            return refreshed
+        }
+        task.unreadCount = 1
+        task.lastReadMessageId = "a"
+        state = refresh(task)
+        XCTAssertEqual(state.messages[id]?.map(\.id), ["a", "b-answer"])
+        task.unread = false
+        task.lastReadMessageId = reply.id
+        task.unreadCount = nil
+        task.unreadThroughId = nil
+        task.unreadThroughAt = nil
+        state = refresh(task)
+        XCTAssertEqual(state.messages[id]?.map(\.id), ["a", "b-answer"])
+        XCTAssertEqual(state.hasMore[id], false)
+        XCTAssertEqual(state.activeLeafIds[id], reply.id)
+        XCTAssertEqual(state.bots.first?.tasks?.first?.unread, false)
+        var changed = task
+        changed.updatedAt = 3
+        XCTAssertFalse(refresh(changed).hasLoadedPage(forThread: id))
+        task.unread = true
+        task.unreadThroughId = "new-answer"
+        XCTAssertFalse(refresh(task).hasLoadedPage(forThread: id))
     }
 
     func testAccountRefreshKeepsLoadedPagesOnlyAcrossMatchingHistory() throws {
@@ -750,6 +959,36 @@ final class StreamingTests: XCTestCase {
             state.apply(.runtime(RuntimeEvent(type: ending, threadId: "t1", delta: nil, streamKind: nil)))
             XCTAssertNil(state.streaming["t1"], "\(ending) should end the live bubble")
         }
+    }
+
+    func testOnlyAnExplicitPlanOnlyAccountReplacesTheEmptyRoster() throws {
+        var state = CompanionState()
+        let plan = try JSONDecoder().decode(Fleet.self, from: Data(#"{"bots":[],"groups":[],"planOnly":true}"#.utf8))
+        state.hydrate(plan)
+        XCTAssertTrue(state.planOnly)
+        for json in [#"{"bots":[],"groups":[]}"#, #"{"planOnly":"true"}"#] {
+            state.hydrate(try JSONDecoder().decode(Fleet.self, from: Data(json.utf8)))
+            XCTAssertFalse(state.planOnly)
+        }
+    }
+
+    func testDelayedCompletionCannotClearTheNextTurn() throws {
+        var state = CompanionState()
+        let start = try JSONDecoder().decode(RuntimeEvent.self, from: Data(
+            #"{"type":"turn.started","threadId":"t1","turnId":"B"}"#.utf8))
+        state.apply(.runtime(RuntimeEvent(type: "turn.started", threadId: "t1", turnId: "A")))
+        state.apply(delta("Reply A"))
+        state.apply(.runtime(start))
+        state.apply(delta("Reply B"))
+        state.apply(.runtime(start))
+        state.apply(.runtime(RuntimeEvent(type: "turn.completed", threadId: "t1", turnId: "A")))
+        XCTAssertEqual(state.liveTurns["t1"], "B")
+        XCTAssertEqual(state.streaming["t1"], "Reply B")
+        state.apply(.runtime(RuntimeEvent(type: "turn.completed", threadId: "t1", turnId: "B")))
+        XCTAssertNil(state.liveTurns["t1"])
+        state.apply(.runtime(start))
+        state.resetCursor("new:0")
+        XCTAssertTrue(state.liveTurns.isEmpty)
     }
 
     func testThreadsStreamIndependently() {

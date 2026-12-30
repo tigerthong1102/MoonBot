@@ -162,6 +162,16 @@ const __APP_VERSION__: string;
         report(id: string, result: { text: string } | { status: "done" | "failed" | "unavailable" }): Promise<void>;
       };
       personalAccount?: {
+        direct?(input: {
+          attempt: string; action: "email" | "password" | "confirm" | "cancel";
+          email?: string; value?: string; factor?: string;
+        }): Promise<"email" | "password" | "uncertain" | "reenter" | "factor" | "pending" | "ok" | "cancelled" |
+          "credentials" | "code" | "deviceExpired" | "signInLimited" | "invalid" | "verification">;
+        friendCode?(sender: string, locale: string): Promise<string | null>;
+        inviteFriend?(sender: string, email: string, lang: string): Promise<number>;
+        businessApi?(body: unknown): Promise<{status:number;data?:unknown}>;
+        zaloShop?(body: unknown): Promise<{status:number;data?:unknown}>;
+        localOwner?(): Promise<string | null>;
         discovery?(body: unknown): Promise<unknown>;
         browser?: {
           open(code?: string): Promise<void>;
@@ -201,6 +211,7 @@ const __APP_VERSION__: string;
       };
       app?: { version: string; ownPage: boolean };
       appZoom?(percent?: number): number;
+      onPageReviewInvalidated?(callback:()=>void):()=>void;
       organization?: import("../../electron/managed-desktop.mjs").ManagedDesktopBridge;
       cloudAccount?: import("../../electron/cloud-account.mjs").CloudAccountBridge;
       accounts?: import("../../electron/cloud-account.mjs").AccountsBridge;
@@ -266,7 +277,9 @@ const __APP_VERSION__: string;
         /** ＋'s fixed choices: buy a Cloud (this computer's own sheet), connect to a server (`link`: the sheet's link or
          * address, `code` the pairing code typed apart; without `link`, the clipboard's), or type its address. With `code`
          * (even empty) it resolves with the outcome; without, false when the person cancels Connect. */
-        add?: (choice: "cloud" | "link" | "address", link?: string, code?: string) => Promise<import("../../electron/server-probe.mjs").ConnectOutcome | boolean | void>;
+        add?: (choice: "cloud" | "link" | "address", link?: string, code?: string, id?: string) => Promise<import("../../electron/server-probe.mjs").ConnectOutcome | boolean | void>;
+        /** Withdraw only this form's still-pending native probe. */
+        cancelAdd?: (id: string) => Promise<void>;
         /** Finds the MausBot server at what the Connect sheet holds, without connecting. Absent on an older app. */
         probe?: (address: string, code?: string) => Promise<import("../../electron/server-probe.mjs").ServerProbe>;
       tailscalePeers?: () => Promise<{
@@ -402,7 +415,7 @@ const __APP_VERSION__: string;
         choose?(id: string | null): Promise<boolean>;
         /** The add form's switch (this app's own page only): lend to the server about to be paired at `address` if it
          * turns out to be the person's own. */
-        wish?(address: string, on: boolean): Promise<boolean>;
+        wish?(address: string, on: boolean, attempt?: string, deferUntilOpen?: boolean): Promise<boolean>;
       };
       confirm(message: string): Promise<boolean>;
       getCapabilities(): Promise<DesktopCapabilities>;
@@ -456,7 +469,7 @@ const __APP_VERSION__: string;
       };
       /** Start native dictation. Call mode supplies endpointMs so silence
        * finalizes a turn; composer dictation omits it and remains manual. */
-      speechStart(options?: { endpointMs?: number }): Promise<void>;
+      speechStart(options?: { endpointMs?: number; fallbackLanguage?: string }): Promise<void>;
       speechStop(): Promise<void>;
       /** Finish capture and emit the recognizer's final transcript. */
       speechFinish?(): Promise<void>;
@@ -492,6 +505,7 @@ const __APP_VERSION__: string;
         list(): Promise<{ id: string; name: string }[]>;
         read(pane: string): Promise<string>;
         send(pane: string, text: string): Promise<void>;
+        annotation?(pane: string, text: string): Promise<void>;
       };
       /** Copies an engine install command and opens a blank terminal. False
        * when no terminal could be launched; the clipboard still has it. */

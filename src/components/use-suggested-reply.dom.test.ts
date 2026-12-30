@@ -221,3 +221,43 @@ describe("useSuggestedReply", () => {
     expect(latest.text).toBeNull();
   });
 });
+
+describe("completion from visible personal prompts", () => {
+  const messages = [{ ...ask("row", "Draft the launch email"), sendId: "local" }];
+  it("never requests a model while typing or submits a history completion", async () => {
+    render({ messages, draft: "Draft the", historyAtEnd: true });
+    await settle();
+    expect(fixture.calls).toEqual([]);
+    expect(latest.text).toBeNull();
+    expect(latest.completion).toBe("Draft the launch email");
+    expect(latest.onKeyDown(key("Enter"))).toBe(false);
+    expect(latest.onKeyDown(key("ArrowRight", { shiftKey: true }))).toBe(false);
+    act(() => { expect(latest.onKeyDown(key("ArrowRight"))).toBe(true); });
+    expect(filled).toEqual(["Draft the launch email"]);
+    expect(latest.completion).toBeNull();
+  });
+
+  it("respects Escape, scope changes, attachments, pending work and the existing opt-in", () => {
+    render({ messages, draft: "Draft", historyAtEnd: true });
+    act(() => { latest.onKeyDown(key("Escape")); });
+    render({ draft: "Draft the" });
+    expect(latest.completion).toBeNull();
+    render({ threadId: "other", messages: [] });
+    expect(latest.completion).toBeNull();
+    render({ messages, historyAtEnd: false });
+    expect(latest.completion).toBeNull();
+    render({ historyAtEnd: true, attached: true });
+    expect(latest.completion).toBeNull();
+    render({ attached: false, held: true });
+    expect(latest.completion).toBeNull();
+    render({ held: false, working: true });
+    expect(latest.completion).toBeNull();
+    fixture.on = false;
+    render({ working: false });
+    expect(latest.completion).toBeNull();
+    fixture.on = true;
+    render();
+    act(() => { expect(latest.onKeyDown(key("End"))).toBe(true); });
+    expect(filled).toEqual(["Draft the launch email"]);
+  });
+});

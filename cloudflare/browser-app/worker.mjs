@@ -1,3 +1,4 @@
+import {reviewTransaction} from "./workspace-review.mjs";
 import {guestArtwork} from "./ken.mjs";
 import {catalogEfforts} from "./routes.mjs";
 import { connectorRoute, readApps } from "./connections.mjs";
@@ -8,10 +9,14 @@ import {media} from "./media.mjs";
 import {callback, callbackPage} from "./openrouter.mjs";
 import languageRegistry from "../../shared/localization/registry.json" with {type:"json"};
 import { isHtmlResponse, searchFile, searchPolicy } from "./search.mjs";
-import { DurableObject } from "cloudflare:workers";
+import { WorkerEntrypoint, DurableObject } from "cloudflare:workers";
 import { webVoice } from "./voice.mjs";
-import { authorize, fail, readBody, json } from "./auth.mjs";
-import { answer, availableCatalog, provider, remaining } from "./providers.mjs";
+import { accountEntry } from "./referral-entry.mjs";
+import { referralGateway } from "./referral-gateway.mjs";
+import { authorize, fail, readBody, json, invitationRedirect } from "./auth.mjs";
+import { answer, availableCatalog, firstChatEffort, provider, remaining } from "./providers.mjs";
+import {createGuidancePriceStore,isGuidanceRoute} from "../../shared/model-guidance-refresh.ts";
+import {approvedTrackerFlatRate,createTrackerPriceStore,trackerBrowserRoute,TRACKER_PRODUCTION_KEY} from "../../shared/startupbot-tracker-prices.ts";
 import { desktop, webInstance } from "./desktop.mjs";
 import catalog from "./catalog.generated.json" with { type: "json" };
 import { digest } from "./notes.mjs";
@@ -21,7 +26,35 @@ import { store } from "./workspace.mjs";
 // The short-lived language links are aliases only. Never use them to set preferences.
 const previousPaths = new Set(languageRegistry.map(({id}) => "/" + (id === "zh" ? "zh-cn" : id)));
 const hello = (cursor, resumed) => JSON.stringify({frame:{kind:"hello",cursor,resumed}});
+// This RPC is available only through the account gateway's private service binding.
+// No public route accepts a workspace owner from the caller.
+export class BrowserTranscripts extends WorkerEntrypoint {
+  async workspaceReview(account, change) {
+    if (typeof account !== "string" || !/^[a-zA-Z0-9_-]{1,128}$/.test(account)) throw Error("Missing account");
+    const owner = await digest("startupbot-web-v1/" + account);
+    return this.env.WORKSPACES.getByName(owner).workspaceReview(owner, change);
+  }
+  async read(account,query) {
+    if (typeof account!=="string" || !account) throw Error("Missing account");
+    const owner=await digest("startupbot-web-v1/"+account);
+    return this.env.WORKSPACES.getByName(owner).readTranscript(owner,query);
+  }
+}
+
 export class Workspace extends DurableObject {
+  async workspaceReview(owner, change) {
+    if (this.ctx.id.toString() !== this.env.WORKSPACES.idFromName(owner).toString()) throw Error("Invalid owner");
+    return reviewTransaction(this.ctx.storage, change);
+  }
+  readTranscript(owner,query) {
+    if (this.ctx.id.toString()!==this.env.WORKSPACES.idFromName(owner).toString()) throw Error("Invalid owner");
+    const db=this.ctx.storage;
+    const sql=(q,...args)=>db.sql.exec(q,...args).toArray();
+    if (!sql("SELECT 1 FROM sqlite_master WHERE type='table' AND name='meta'").length ||
+        !sql("SELECT 1 FROM meta WHERE id=1 AND owner=?",owner).length)
+      return query.thread || query.photo ? null : {threads:[]};
+    return store(sql,fn=>db.transactionSync(fn),owner,()=>{}).readTranscript(query);
+  }
   constructor(ctx, env) {
     super(ctx,env);
     this.runningTurns=new Map();
@@ -58,14 +91,14 @@ export class Workspace extends DurableObject {
         await db.setAlarm(expiry);
       }
     }
-    const selection = {instanceId:req.headers.get("x-engine"),model:req.headers.get("x-engine-model")};
+    const selection = {instanceId:req.headers.get("x-engine"),model:req.headers.get("x-engine-model"),firstUseEffort:req.headers.get("x-first-use-effort")};
     const allowed = JSON.parse(req.headers.get("x-model-options") || "[]");
     const workspace = store((statement,...args)=>db.sql.exec(statement,...args).toArray(),fn=>db.transactionSync(fn),owner,cursor=>{
       for(const socket of this.ctx.getWebSockets()) {
         try { socket.send(hello(cursor,false)); } catch {}
       }
     },selection,allowed,catalog,Boolean(expiry),this.runningTurns,
-      JSON.parse(req.headers.get("x-new-bot-efforts") || "null"),req.headers.get("x-language"));
+      JSON.parse(req.headers.get("x-new-bot-efforts") || "null"),req.headers.get("x-language"),JSON.parse(req.headers.get("x-image-capabilities")||"[]"));
     if (url.pathname === "/api/events" && req.headers.get("upgrade") === "websocket") {
       if (this.ctx.getWebSockets().length >= 16) return fail(429,"Too many open windows");
       const [client,server] = Object.values(new WebSocketPair());
@@ -91,7 +124,7 @@ export class Workspace extends DurableObject {
         const record=await meter(id);
         return answer({id,model,key:keys.get(id)},prompt.instructions,[{role:"user",text:prompt.text}],
           undefined,undefined,false,(result,headers)=>record(capture(id,model,result,headers)));
-      });
+      },workspace.reports);
     }
     if(req.method==="GET" && url.pathname==="/api/web/meter"){
       const id=url.searchParams.get("provider");
@@ -130,15 +163,33 @@ export class Workspace extends DurableObject {
         ...(receipt.priced?{nanos:receipt.nanos}:{}),
       });
       return text;
-    });
+    },req.headers.get("x-knowledge-session"));
     if (response.ok && req.method==="PATCH" && url.pathname==="/api/config") {
       return desktop(url.pathname,owner,user,selection,workspace.prefs());
     }
     return response;
   }
 }
-async function route(request,env) {
+// Public display prices are provider-wide, not tied to a credential. Never send account or model data to the pricing site.
+const publicPriceGuide=createGuidancePriceStore();
+const trackerPriceGuide=createTrackerPriceStore({publicKey:TRACKER_PRODUCTION_KEY});
+async function route(request,env,ctx) {
   const url = new URL(request.url), path = url.pathname;
+  if (path==="/referrals" || path==="/referrals/" || path==="/admin/ref" || path.startsWith("/admin/ref/") ||
+      path==="/admin/referrals" || path.startsWith("/admin/referrals/")) {
+    if (["/admin/ref","/referrals"].includes(path) && ["start","finish"].includes(url.searchParams.get("connect")) &&
+        request.method==="GET" && url.origin==="https://app.startupbot.ai" &&
+        request.headers.get("accept")?.includes("text/html") && !request.headers.has("authorization") && !request.headers.has("upgrade"))
+      return accountEntry(request,true);
+    const result=await referralGateway(request,env);
+    if (result?.status===404 && request.method==="GET" && url.origin==="https://app.startupbot.ai" &&
+        ["/admin/ref","/admin/ref/","/admin/referrals","/admin/referrals/"].includes(path) && request.headers.get("accept")?.includes("text/html") &&
+        !request.headers.has("authorization") && !request.headers.has("upgrade")) return accountEntry(request);
+    if (result) return result;
+    if ((path!=="/referrals" && path!=="/referrals/") || !["GET","HEAD"].includes(request.method))
+      return fail(404,"Not found");
+    return appShell(request,env,new URL("/",url.origin));
+  }
   if (path === "/api/web/guest-mascot" && request.method==="GET") {
     const asset=await guestArtwork(request.headers.get("cf-connecting-ip"),url.searchParams.get("lang")?.slice(0,24),env.WEB_SECRET);
     const response=await env.ASSETS.fetch(new Request(new URL(asset,url.origin)));
@@ -151,7 +202,7 @@ async function route(request,env) {
   if (path === "/api/web/whats-new" && request.method === "GET") return whatsNew(request, env);
   if (path === "/api/brand" && request.method==="GET") return desktop(path);
   if (path.startsWith("/api/") || path === "/.well-known/openmausbot/environment") {
-    return authorize(request,env,async ({owner,user,appsId,connection,connections,expires})=>{
+    return authorize(request,env,async ({owner,user,sessionId,appsId,connection,connections,expires})=>{
       if (path==="/api/web/balance" && request.method==="GET") {
         const active=connections.find(c=>c.id===url.searchParams.get("provider"));
         if(!active)return fail(404,"Connect this provider first");
@@ -164,11 +215,30 @@ async function route(request,env) {
       if ((path==="/api/instances" && request.method==="GET") || refresh) {
         const instances=await Promise.all(connections.map(async c=>{
           const models=await availableCatalog(c,c===refresh || url.searchParams.get("fresh")==="1");
-          return webInstance(provider(c.id),c.model,models.ids,true,models.supported);
+          const rates=new Map(models.prices);
+          if (ctx?.waitUntil && isGuidanceRoute(c.id) && models.ids.length && env.OMB_DISABLE_MODEL_CATALOG_FETCH!=="1") {
+            ctx.waitUntil(publicPriceGuide.refresh(c.id));
+            const trackerRoute=trackerBrowserRoute(c.id);
+            ctx.waitUntil(trackerPriceGuide.refresh());
+            for (const id of models.ids) {
+              if (!rates.has(id)) { const price=publicPriceGuide.get(c.id,id)??(trackerRoute && trackerPriceGuide.get(trackerRoute,id,approvedTrackerFlatRate(trackerRoute,id,Date.now()))); if (price) rates.set(id,price); }
+            }
+          }
+          return webInstance(provider(c.id),c.model,models.ids,true,models.supported,models.images,rates,models);
         }));
         return Response.json({instances,claudeSignIn:false},{headers:{"cache-control":"private, no-store","x-content-type-options":"nosniff"}});
       }
-      const headers = new Headers({"x-language":(request.headers.get("accept-language")??"").split(/[,;]/,1)[0].slice(0,24),"x-owner":owner,"x-profile":encodeURIComponent(JSON.stringify({name:user.name,email:user.email}))});
+      const headers = new Headers({"x-language":(request.headers.get("accept-language")??"").split(/[,;]/,1)[0].slice(0,24),"x-owner":owner,"x-profile":encodeURIComponent(JSON.stringify({name:user.name,email:user.email,accountHistory:!!(env.MOBILE_HISTORY && user.email)}))});
+      if (request.method==="GET" && path.endsWith("/knowledge-access") && !expires)
+        headers.set("x-knowledge-session",sessionId);
+      const setVision=(picks,ids,catalogs)=>{
+        const caps=new Map();
+        for (const {instanceId,model} of picks) {
+          const value=catalogs[ids.indexOf(instanceId)]?.images?.get(model);
+          if (value!==undefined) caps.set(instanceId+":"+model,[instanceId,model,value]);
+        }
+        headers.set("x-image-capabilities",JSON.stringify([...caps.values()]));
+      };
       const changesBot = (request.method==="PATCH" || request.method==="POST") && /^\/api\/bots(?:\/[^/]+(?:\/tasks(?:\/[^/]+)?)?)?$/.test(path);
       let body=request.body;
       if (changesBot) {
@@ -184,6 +254,7 @@ async function route(request,env) {
         if(providers.some(p=>!p)) return fail(422,"Connect this provider first");
         if (providers.length) {
           const catalogs=await Promise.all(providers.map(c=>availableCatalog(c)));
+          setVision(choices,ids,catalogs);
           for (const pick of choices) {
             if (pick.effort===undefined) continue;
             const supported=catalogs[ids.indexOf(pick.instanceId)].supported.get(pick.model);
@@ -212,11 +283,13 @@ async function route(request,env) {
       }
       headers.set("x-engine",connection.id);
       headers.set("x-engine-model",connection.model);
+      const firstUseEffort=await firstChatEffort(connection);
+      if (firstUseEffort) headers.set("x-first-use-effort",firstUseEffort);
       if (expires) headers.set("x-temporary-until",String(expires));
       // No credentials on reads, model choices, notes, exports or unrelated routes.
       // The workspace checks the expected selection again against its saved state.
       if(path==="/api/web/twin" && request.method==="POST"){
-        const data=await readBody(request,16384);
+        const data=await readBody(request,32768);
         if(!data)return fail(400,"Invalid request");
         if(data.action==="preview")headers.set("x-model-keys",JSON.stringify([[connection.id,connection.key]]));
         body=JSON.stringify(data);
@@ -240,6 +313,12 @@ async function route(request,env) {
         const wanted=group && data.webMembers ? Object.values(data.webMembers).map(s=>s?.instanceId)
           : [(path.endsWith("/compact") ? data.selection : data.webSelection)?.instanceId ?? connection.id];
         const keys=connections.filter(c=>wanted.includes(c.id)).map(c=>[c.id,c.key]);
+        if (data.webImage) {
+          const picks=group && data.webMembers ? Object.values(data.webMembers) : [data.webSelection ?? {instanceId:connection.id,model:connection.model}];
+          if (picks.length>100 || picks.some(p=>!p || typeof p.instanceId!=="string" || typeof p.model!=="string" || p.model.length>100)) return fail(422,"Check image models");
+          const accounts=connections.filter(c=>wanted.includes(c.id));
+          setVision(picks,accounts.map(c=>c.id),await Promise.all(accounts.map(c=>availableCatalog(c))));
+        }
         if (!keys.length) return fail(428,"Reconnect the selected provider or choose another model in AI settings.");
         headers.set("x-model-keys",JSON.stringify(keys));
       }
@@ -250,6 +329,8 @@ async function route(request,env) {
   }
   if (!["GET","HEAD"].includes(request.method)) return fail(405,"Method not allowed");
   if (path===callback) return callbackPage();
+
+  if (path.startsWith("/invite/") || /^\/[A-Z][A-Z0-9]{8}[0-9]\/?$/.test(path)) return invitationRedirect(path);
   if (previousPaths.has(path.replace(/\/$/, ""))) {
     url.pathname = "/";
     return Response.redirect(url.href, 301);
@@ -257,6 +338,9 @@ async function route(request,env) {
   const discovery = searchFile(request, path);
   if (discovery) return discovery;
   if (["/pair","/connect","/sign-in","/home"].includes(path)) url.pathname="/";
+  return appShell(request,env,url);
+}
+async function appShell(request,env,url) {
   const source = await env.ASSETS.fetch(new Request(url,{method:request.method}));
   const res = new Response(source.body,source);
   res.headers.set("x-content-type-options","nosniff");
@@ -264,13 +348,13 @@ async function route(request,env) {
   res.headers.set("referrer-policy","no-referrer");
   if (isHtmlResponse(res)) {
     res.headers.set("cache-control","private, no-store");
-    res.headers.set("content-security-policy","default-src 'self'; script-src 'self'; connect-src 'self' wss://app.startupbot.ai; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; font-src 'self' data:; worker-src 'self' blob:; frame-ancestors 'none'; frame-src 'none'; base-uri 'none'; form-action 'self'; object-src 'none'");
+    res.headers.set("content-security-policy","default-src 'self'; script-src 'self'; connect-src 'self' wss://app.startupbot.ai; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; font-src 'self' data:; worker-src 'self' blob:; frame-ancestors 'none'; frame-src https://startupbot-accounts.startupbot-pilot-038904.workers.dev/account/web-check; base-uri 'none'; form-action 'self'; object-src 'none'");
   }
   return res;
 }
 export default {
-  async fetch(request,env) {
-    try { return searchPolicy(request, await route(request, env)); }
+  async fetch(request,env,ctx) {
+    try { return searchPolicy(request, await route(request, env, ctx)); }
     catch { return searchPolicy(request, fail(503, "StartupBot is temporarily unavailable")); }
   }
 };

@@ -1,29 +1,110 @@
 import CompanionCore
 import SwiftUI
 
+extension Session {
+    var homeCompanyIdentity: AccountWorkspaceIdentity? {
+        state.planOnly ? nil : accountWorkspaceIdentity
+    }
+
+    var homeCompanyScope: AccountWorkspaceScope? {
+        state.planOnly ? nil : accountWorkspaceScope
+    }
+
+    func companyWorkspaceRequest<T>(in scope: AccountWorkspaceScope,
+                                    whilePresented: @escaping @MainActor @Sendable () -> Bool,
+                                    operation: (CompanionClient, @Sendable () async throws -> Void) async throws -> T) async throws -> T {
+        let current: @MainActor @Sendable () -> Bool = {
+            !Task.isCancelled && self.homeCompanyScope == scope && whilePresented()
+        }
+        guard current() else { throw CancellationError() }
+        let result = try await accountWorkspaceRequest(scope) { client in
+            try await operation(client) {
+                guard await current() else { throw CancellationError() }
+            }
+        }
+        guard current() else { throw CancellationError() }
+        return result
+    }
+
+    func verifiedCompanyAccount(in scope: AccountWorkspaceScope,
+                                whilePresented: @escaping @MainActor @Sendable () -> Bool = { true }) async throws -> String? {
+        let since = Calendar.current.startOfDay(for: Date()).timeIntervalSince1970
+        async let activity = companyWorkspaceRequest(in: scope, whilePresented: whilePresented) {
+            try await $0.mobileToday(since: Int64(since * 1000), beforeDispatch: $1)
+        }
+        async let schedules = companyWorkspaceRequest(in: scope, whilePresented: whilePresented) {
+            try await $0.mobileReminders(beforeDispatch: $1)
+        }
+        let (today, reminders) = try await (activity, schedules)
+        guard !Task.isCancelled, scope == homeCompanyScope, whilePresented() else { throw CancellationError() }
+        guard let account = today.opcAccount else { return nil }
+        guard !account.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              account == reminders.account else { throw URLError(.cannotParseResponse) }
+        return account
+    }
+}
+
 struct CompanyWorkspaceView: View {
+    let identity: AccountWorkspaceIdentity
+    @EnvironmentObject private var session: Session
+    @EnvironmentObject private var home: ProviderHome
+    @Environment(\.dismiss) private var dismiss
+    @State private var draft = CompanyCreationDraft()
+    @State private var editorID = UUID()
+
+    var body: some View {
+        workspace
+            .modifier(PairingLinkConfirmation(editorID: editorID))
+            .onChange(of: draft.needsDiscardConfirmation, initial: true) { _, dirty in
+                home.setEditorDirty(dirty, editorID: editorID)
+            }
+            .onDisappear { home.setEditorDirty(false, editorID: editorID) }
+    }
+
+    @ViewBuilder private var workspace: some View {
+        if let scope = session.homeCompanyScope, scope.identity == identity {
+            LiveCompanyWorkspace(scope: scope, draft: $draft).id(scope)
+        } else {
+            NavigationStack {
+                Text("Not connected").foregroundStyle(.secondary)
+                    .navigationTitle("Business profiles")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                    }
+            }
+        }
+    }
+}
+
+private struct LiveCompanyWorkspace: View {
     @EnvironmentObject private var session: Session
     @Environment(\.scenePhase) private var phase
     @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismiss
-    let connectionID: String
-    let revision: UUID
-    let account: String
+    let scope: AccountWorkspaceScope
+    @State private var account: String?
+    @State private var unavailable = false
+    @State private var reviewOnly = true
     @State private var index: CompanyIndex?
+    @State private var companyQuery = ""
+    @State private var selection: AgentDirectory.NamedRow<CompanyIndex.Entry>?
     @State private var record: CompanyRecord?
-    @State private var setup = CompanySetup()
-    @State private var companyLanguage: AppLanguage = .system
+    @Binding var draft: CompanyCreationDraft
+    private var setup: CompanySetup { draft.setup }
     @State private var editing = false
     @State private var preview = false
     @State private var failed = false
     @State private var kenLimited = false
     @State private var kenTooLong = false
-    @State private var busy = false
     @State private var ticket = UUID()
+    @State private var operation: Task<Void, Never>?
     @State private var preparedID: String?
 
+    private var busy: Bool { operation != nil }
+
     private var current: Bool {
-        session.isMobileAccount && session.connection?.id == connectionID && session.clientRevision == revision
+        scope == session.homeCompanyScope
     }
 
     var body: some View {
@@ -31,25 +112,18 @@ struct CompanyWorkspaceView: View {
             ScrollViewReader { reader in
                 Form {
                     if current, phase == .active {
-                        if failed {
-                            Text("Could not confirm the change. Review the current list before trying again.")
+                        if unavailable {
+                            Text("Business profiles aren’t available for this account.")
+                        } else if failed {
+                            if account == nil { Text("Couldn't load") }
+                            else { Text("Could not confirm the change. Review the current list before trying again.") }
                             Button("Refresh") { run(nil) }
                         } else if editing, let index {
                             companySetup(index)
                         } else if let record {
                             company(record)
                         } else if let index {
-                            ForEach(index.companies) { entry in
-                                Button { run(.visit(entry.id)) } label: { Text(verbatim: entry.name) }
-                            }
-                            if index.reviewOnly == true {
-                                Text("Ken is temporarily unavailable. Check your allowance or try again later.")
-                            } else if index.companies.count < 8 {
-                                Button("Create") {
-                                    if companyLanguage == .system { companyLanguage = .companyDefault(for: locale) }
-                                    editing = true
-                                }
-                            } else { Text("Limit of 8 companies reached.") }
+                            companyPicker(index)
                         }
                         if busy { ProgressView() }
                     }
@@ -60,20 +134,21 @@ struct CompanyWorkspaceView: View {
                 }
             }
             .disabled(busy)
-            .navigationTitle("My company")
+            .navigationTitle("Business profiles")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     if editing {
-                        Button("Back") {
-                            if preview { preview = false } else { editing = false }
+                        SheetBackButton {
+                            if preview { preview = false }
+                            else { editing = false; draft.resumeEditing = false }
                         }.disabled(busy)
                     } else if record != nil {
-                        Button("Back") { run(nil) }.disabled(busy)
+                        SheetBackButton { run(nil) }.disabled(busy)
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }.disabled(busy)
+                    Button("Done") { close() }.disabled(busy && account != nil)
                 }
             }
         }
@@ -83,22 +158,62 @@ struct CompanyWorkspaceView: View {
         .alert("Shorten your question or remove an attachment.", isPresented: $kenTooLong) {
             Button("OK", role: .cancel) { }
         }
-        .interactiveDismissDisabled(busy)
-        .onChange(of: current, initial: true) { _, valid in if !valid { dismiss() } }
+        .interactiveDismissDisabled(busy && account != nil)
         .onChange(of: phase, initial: true) { _, value in
             if value == .active {
-                if current && !editing && !failed { run(nil) }
+                if current && !editing && !failed && !unavailable { run(nil) }
             } else {
                 kenLimited = false
                 kenTooLong = false
-                ticket = UUID()
                 if busy { failed = true; editing = false; preview = false }
-                busy = false
+                cancelRequest()
+                selection = nil
                 record = nil
                 if !editing { index = nil }
             }
         }
-        .onDisappear { ticket = UUID() }
+        .onDisappear { cancelRequest() }
+    }
+
+    @ViewBuilder private func companyPicker(_ index: CompanyIndex) -> some View {
+        let rows = AgentDirectory.namedRows(index.companies, name: \.name, matching: companyQuery)
+        if index.companies.count > 1 || !companyQuery.isEmpty {
+            HStack {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+                TextField("Search", text: $companyQuery)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                    .accessibilityIdentifier("company-search")
+                if !companyQuery.isEmpty {
+                    Button("Clear", systemImage: "xmark.circle.fill") { companyQuery = "" }
+                        .labelStyle(.iconOnly).buttonStyle(.borderless)
+                }
+            }
+        }
+        if index.reviewOnly == true {
+            Text("Ken is temporarily unavailable. Check your allowance or try again later.")
+        } else {
+            Button {
+                draft.begin(in: locale)
+                editing = true
+            } label: {
+                Label("Create", systemImage: "plus")
+            }
+            .accessibilityIdentifier("company-create")
+        }
+        if rows.isEmpty && !companyQuery.isEmpty {
+            ContentUnavailableView.search(text: companyQuery)
+        } else if index.companies.isEmpty {
+            Text("Nothing to show yet").foregroundStyle(.secondary)
+        }
+        ForEach(rows) { row in
+            Button {
+                selection = row
+                run(.visit(row.id))
+            } label: {
+                Text(verbatim: row.title)
+            }
+        }
     }
 
     @ViewBuilder private func companySetup(_ index: CompanyIndex) -> some View {
@@ -106,7 +221,7 @@ struct CompanyWorkspaceView: View {
         if preview {
             Section {
                 LabeledContent("Company name", value: setup.name)
-                LabeledContent("Language") { Text(companyLanguage.label) }
+                LabeledContent("Language") { Text(draft.language.label) }
                 LabeledContent("Business stage") { Text(setup.stage == "existing" ? "Operating" : "Testing an idea") }
                 LabeledContent("Business type", value: businessName(setup.template, setup.businessLabel, locale))
                 KenReference(title: "Goal", value: setup.goal)
@@ -115,27 +230,29 @@ struct CompanyWorkspaceView: View {
                 KenReference(title: "Source", value: setup.source)
             }
             Button("Save") {
-                run(.create(setup, version: index.version, language: companyLanguage.companyCode))
+                draft.resumeEditing = false
+                run(.create(setup, version: index.version, language: draft.language.companyCode))
             }
         } else {
             Section {
-                TextField("Company name", text: $setup.name)
-                Picker("Language", selection: $companyLanguage) {
+                TextField("Company name", text: $draft.setup.name)
+                    .accessibilityIdentifier("company-name")
+                Picker("Language", selection: $draft.language) {
                     ForEach(AppLanguage.companyChoices) { language in
                         Text(language.label).tag(language)
                     }
                 }
                 .accessibilityIdentifier("company-language")
-                Picker("Business stage", selection: $setup.stage) {
+                Picker("Business stage", selection: $draft.setup.stage) {
                     Text(verbatim: "—").tag("")
                     Text("Testing an idea").tag("new")
                     Text("Operating").tag("existing")
                 }
-                BusinessTypePicker(selection: $setup.template, custom: $setup.businessLabel)
-                TextField("Goal", text: $setup.goal, axis: .vertical)
-                TextField("Product or service", text: $setup.product, axis: .vertical)
-                TextField("Target customers", text: $setup.audience, axis: .vertical)
-                TextField("Source", text: $setup.source, axis: .vertical)
+                BusinessTypePicker(selection: $draft.setup.template, custom: $draft.setup.businessLabel)
+                TextField("Goal", text: $draft.setup.goal, axis: .vertical)
+                TextField("Product or service", text: $draft.setup.product, axis: .vertical)
+                TextField("Target customers", text: $draft.setup.audience, axis: .vertical)
+                TextField("Source", text: $draft.setup.source, axis: .vertical)
             }
             .autocorrectionDisabled()
             if !setup.complete { Text("Complete all fields. Use one line per field.").foregroundStyle(.secondary) }
@@ -145,7 +262,11 @@ struct CompanyWorkspaceView: View {
 
     @ViewBuilder private func company(_ value: CompanyRecord) -> some View {
         Section {
-            Text(verbatim: value.name).font(.headline)
+            if let selection, selection.id == value.id, selection.item.name == value.name {
+                Text(verbatim: selection.title).font(.headline)
+            } else {
+                Text(verbatim: value.name).font(.headline)
+            }
             if let language = AppLanguage.companyChoices.first(where: { $0.companyCode == value.locale }) {
                 LabeledContent("Language") { Text(language.label) }
             }
@@ -181,7 +302,7 @@ struct CompanyWorkspaceView: View {
             }
         }
         if !value.revoked {
-            CompanyCompetitors(company: value, readOnly: value.paused || index?.reviewOnly == true) { run($0) }
+            CompanyCompetitors(company: value, readOnly: value.paused || reviewOnly) { run($0) }
                 .id(value.id)
             if let offer = value.ken, !value.tasks.contains(where: { $0.ken == true }), !value.stale, !value.paused {
                 KenPlanSection(offer: offer, revision: value.revision, goal: value.goal, company: value) { model, question, contextFrom, includeOutcome, sendType in
@@ -264,24 +385,35 @@ struct CompanyWorkspaceView: View {
         }
     }
 
+    private func cancelRequest() {
+        ticket = UUID()
+        operation?.cancel()
+        operation = nil
+    }
+
+    private func close() {
+        cancelRequest()
+        dismiss()
+    }
+
     private func run(_ action: CompanyAction?) {
         guard current, phase == .active, !busy else { return }
         let request = UUID()
         ticket = request
-        busy = true
         failed = false
-        Task { @MainActor in
-            defer { if ticket == request { busy = false } }
+        let presented: @MainActor @Sendable () -> Bool = { ticket == request && phase == .active }
+        operation = Task { @MainActor in
+            defer { if ticket == request { operation = nil } }
             do {
-                guard ticket == request, current else { return }
+                guard presented(), current else { return }
                 if let action {
-                    let next = try await session.mobileAccountRequest(connectionID: connectionID) {
-                        try await $0.company(account: account, action: action)
+                    guard let account else { throw CancellationError() }
+                    let next = try await session.companyWorkspaceRequest(in: scope, whilePresented: presented) {
+                        try await $0.company(account: account, action: action, beforeDispatch: $1)
                     }
-                    guard ticket == request, current else { return }
+                    guard presented(), current else { return }
                     if case .create = action {
-                        setup = CompanySetup()
-                        companyLanguage = .system
+                        draft = CompanyCreationDraft()
                     }
                     record = next
                     if case .kenPlan = action { preparedID = next.tasks.first(where: { $0.ken == true })?.id }
@@ -290,15 +422,31 @@ struct CompanyWorkspaceView: View {
                     }
                     index = nil
                 } else {
-                    let next = try await session.mobileAccountRequest(connectionID: connectionID) {
-                        try await $0.companies(account: account)
+                    let owner: String
+                    if let account { owner = account }
+                    else if let verified = try await session.verifiedCompanyAccount(in: scope, whilePresented: presented) {
+                        owner = verified
+                    } else {
+                        if presented(), current { draft = CompanyCreationDraft(); unavailable = true }
+                        return
                     }
-                    guard ticket == request, current else { return }
+                    guard presented(), current else { return }
+                    let next = try await session.companyWorkspaceRequest(in: scope, whilePresented: presented) {
+                        try await $0.companies(account: owner, beforeDispatch: $1)
+                    }
+                    guard presented(), current else { return }
+                    account = owner
+                    reviewOnly = next.reviewOnly == true
+                    draft.bind(to: scope, owner: owner, canCreate: !reviewOnly)
                     index = next
+                    selection = nil
                     record = nil
+                    editing = draft.resumeEditing
+                    preview = false
+                    return
                 }
             } catch {
-                guard ticket == request, current else { return }
+                guard presented(), current else { return }
                 if case .kenPlan = action, case APIError.status(code: 409, message: "invalid_work") = error {
                     kenTooLong = true
                     return
@@ -307,6 +455,7 @@ struct CompanyWorkspaceView: View {
                     kenLimited = true
                     return
                 }
+                selection = nil
                 record = nil
                 index = nil
                 failed = true
@@ -627,4 +776,198 @@ private struct KenPlanSection: View {
             }
         }
     }
+}
+
+struct WorkspaceSwitchButton<Content: View>: View {
+    @EnvironmentObject private var session: Session
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.hasHomeDraft) private var hasHomeDraft
+    @State private var pending: Request?
+    let saved: Connection
+    let revision: UUID
+    var beforeSwitch: () -> Void = {}
+    @ViewBuilder let label: () -> Content
+
+    private struct Request {
+        let saved: Connection
+        let revision: UUID
+    }
+
+    private func current(_ request: Request) -> Bool {
+        phase == .active && request.revision == session.clientRevision &&
+            request.saved == saved && session.connections.contains(request.saved) &&
+            session.connection?.id != request.saved.id
+    }
+
+    private func switchWorkspace(_ request: Request) {
+        guard current(request) else { return }
+        beforeSwitch()
+        session.switchComputer(to: request.saved.id)
+    }
+
+    var body: some View {
+        Button {
+            let request = Request(saved: saved, revision: revision)
+            guard current(request) else { return }
+            if hasHomeDraft { pending = request }
+            else { switchWorkspace(request) }
+        } label: { label() }
+        .alert(Text("Discard unsaved changes?", tableName: "StartupBotMobile"),
+               isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
+               presenting: pending) { request in
+            Button(role: .destructive) { switchWorkspace(request) } label: {
+                Text("Discard changes", tableName: "StartupBotMobile")
+            }
+            Button("Cancel", role: .cancel) {}
+        }
+    }
+}
+
+struct AgentWorkspaceDirectory: View {
+    @EnvironmentObject private var session: Session
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
+    @State private var filter = ""
+    let revision: UUID
+    let open: (Chat) -> Void
+
+    private var current: Bool { phase == .active && revision == session.clientRevision }
+
+    static func available(in state: CompanionState, connectionCount: Int) -> Bool {
+        connectionCount > 1 || !state.sidebarSections.isEmpty || state.bots.contains { bot in
+            bot.hidden != true && bot.projects?.isEmpty == false && bot.threadGroups().contains { $0.project != nil }
+        }
+    }
+
+    private func matches(_ value: String) -> Bool {
+        filter.isEmpty || value.localizedCaseInsensitiveContains(filter)
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if current {
+                    if session.connections.count > 1 {
+                        Section {
+                            ForEach(session.connections.filter { matches(AgentDirectory.workspaceName($0, among: session.connections)) }) { saved in
+                                let selected = saved.id == session.connection?.id
+                                WorkspaceSwitchButton(saved: saved, revision: revision, beforeSwitch: { dismiss() }) {
+                                    Label { Text(verbatim: AgentDirectory.workspaceName(saved, among: session.connections)) } icon: {
+                                        Image(systemName: selected ? "checkmark" : "arrow.left.arrow.right")
+                                    }
+                                }
+                                .disabled(selected)
+                            }
+                        }
+                    }
+                    let labels = AgentDirectory.displayNames(session.state.bots)
+                    let rooms = session.state.sidebarSections.flatMap(\.channels)
+                    let roomLabels = AgentDirectory.qualifiers(rooms.map { ($0.id, $0.name, nil) })
+                    departments(labels, roomLabels: roomLabels)
+                    projects(labels)
+                    if !filter.isEmpty && !hasMatches(labels, roomLabels: roomLabels) {
+                        ContentUnavailableView.search(text: filter)
+                    }
+                }
+            }
+            .navigationTitle("Workspace")
+            .navigationBarTitleDisplayMode(.inline)
+            .searchable(text: $filter, placement: .navigationBarDrawer(displayMode: .always))
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly)
+                }
+            }
+        }
+    }
+
+    private func roomName(_ room: Room, _ labels: [String: String]) -> String {
+        [room.name, labels[room.id]].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private func hasMatches(_ labels: [String: String], roomLabels: [String: String]) -> Bool {
+        if session.connections.count > 1 && session.connections.contains(where: {
+            matches(AgentDirectory.workspaceName($0, among: session.connections))
+        }) { return true }
+        if session.state.sidebarSections.contains(where: { section in
+            matches(section.name) || (section.chiefs + section.bots).contains { matches(labels[$0.id] ?? $0.name) }
+                || section.channels.contains { matches(roomName($0, roomLabels)) }
+        }) { return true }
+        return session.state.bots.contains { bot in
+            bot.hidden != true && bot.projects?.isEmpty == false &&
+                bot.localizedThreadGroups(matching: matches(labels[bot.id] ?? bot.name) ? "" : filter).contains { $0.project != nil }
+        }
+    }
+
+    private func departments(_ labels: [String: String], roomLabels: [String: String]) -> some View {
+        Section {
+            ForEach(session.state.sidebarSections) { section in
+                let members = section.chiefs + section.bots
+                let full = matches(section.name)
+                let bots = members.filter { full || matches(labels[$0.id] ?? $0.name) }
+                let rooms = section.channels.filter { full || matches(roomName($0, roomLabels)) }
+                if !bots.isEmpty || !rooms.isEmpty {
+                    DisclosureGroup {
+                        ForEach(bots) { bot in
+                            Button {
+                                guard current, let latest = session.state.bot(bot.id), latest.hidden != true else { return }
+                                open(.bot(latest))
+                            } label: {
+                                VStack(alignment: .leading) {
+                                    Text(verbatim: labels[bot.id] ?? bot.name)
+                                    if !bot.title.isEmpty {
+                                        Text(verbatim: bot.title).font(CompanionType.detail).foregroundStyle(.secondary)
+                                    }
+                                }
+                            }
+                        }
+                        ForEach(rooms) { room in
+                            Button {
+                                guard current, let latest = session.state.sidebarSections.first(where: { $0.id == section.id })?
+                                    .channels.first(where: { $0.id == room.id }) else { return }
+                                open(.room(latest))
+                            } label: { Text(verbatim: roomName(room, roomLabels)) }
+                        }
+                    } label: {
+                        HStack {
+                            Label { Text(verbatim: section.name) } icon: { Image(systemName: "person.3") }
+                            Spacer()
+                            Text(members.count + section.channels.count, format: .number).monospacedDigit().foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func projects(_ labels: [String: String]) -> some View {
+        Section {
+            ForEach(session.state.bots.filter { $0.hidden != true && $0.projects?.isEmpty == false }) { bot in
+                ForEach(bot.localizedThreadGroups(matching: matches(labels[bot.id] ?? bot.name) ? "" : filter)) { group in
+                    if let project = group.project {
+                        DisclosureGroup {
+                            ForEach(group.tasks, id: \.threadId) { task in
+                                Button {
+                                    guard current, let latest = session.state.bot(bot.id), latest.hidden != true,
+                                          latest.tasks?.contains(where: { $0.threadId == task.threadId && $0.projectId == project.id }) == true,
+                                          let target = latest.projected(forThread: task.threadId) else { return }
+                                    open(.bot(target))
+                                } label: { Text(verbatim: task.displayTitle(untitled: String(localized: "Untitled thread"))) }
+                                .accessibilityIdentifier("directory-thread." + task.threadId)
+                            }
+                        } label: {
+                            Label {
+                                VStack(alignment: .leading) {
+                                    Text(verbatim: project.name)
+                                    Text(verbatim: labels[bot.id] ?? bot.name).font(CompanionType.detail).foregroundStyle(.secondary)
+                                }
+                            } icon: { Image(systemName: "folder") }
+                        }
+
+                    }
+                }
+            }
+        }
+    }
+
 }

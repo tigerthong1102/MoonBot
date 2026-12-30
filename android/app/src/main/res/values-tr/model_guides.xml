@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guide_fast">Hızlı · Ekonomik</string>
+    <string name="guide_analysis">Günlük analiz</string>
+    <string name="guide_games">Kod · Web oyunları</string>
+    <string name="guide_debug">Karmaşık hata ayıklama</string>
+    <string name="guide_fix">Kod düzeltme</string>
+    <string name="guide_classify">Toplu sınıflandırma</string>
+    <string name="guide_docs">Belge analizi</string>
+    <string name="guide_code">Kodlama</string>
+    <string name="guide_steps">Çok adımlı işler</string>
+    <string name="guide_economy">Düşük maliyetli metin</string>
+    <string name="guide_effort_low">Low</string>
+    <string name="guide_effort_medium">Medium</string>
+    <string name="guide_effort_high">High</string>
+    <string name="guide_rate_input">Girdi</string>
+    <string name="guide_rate_output">Çıktı</string>
+    <string name="guide_rate_unknown">Fiyat bilgisi yok</string>
+    <string name="guide_rate_non_api">API tarifesi uygulanmaz</string>
+</resources>

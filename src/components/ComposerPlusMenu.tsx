@@ -1,6 +1,6 @@
 import { DesktopMenuEntry } from "./BrowserDesktopButton";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Globe, ScanLine, Image, Video, AudioLines, Check, GraduationCap, ListChecks, Paperclip, Phone, Plus, Target, X } from "lucide-react";
+import { Globe, ScanLine, Image, Video, AudioLines, Check, GraduationCap, ListChecks, Paperclip, Phone, Puzzle, Target, X } from "lucide-react";
 import { approvalModeFor } from "../../shared/approval-mode";
 import {
   approvalModeOptions,
@@ -133,13 +133,9 @@ export function ApprovalChip({ choice, quiet = false }: { choice: ApprovalChoice
   );
 }
 
-/**
- * The composer's round +: attach files, Work until done (Finish together in a group) and Teach a task. A phone's + and
- * Advanced mode's also hold the thread's approval level, the call mode and where the bot works.
- * With attaching the only choice, the + opens the file picker.
- */
-export function ComposerPlusMenu({ onAttach, onMedia, onVoice, webFind, goal, teach, approval, callBotId, extraItems = [], circle = false, quiet = false }: {
+export function ComposerPlusMenu({ onAttach, onConnectApps, onMedia, onVoice, webFind, goal, teach, approval, callBotId, extraItems = [], circle = false, quiet = false }: {
   onAttach: () => void;
+  onConnectApps?: () => void;
   onVoice?: (mode:import("@/lib/browser-voice").VoiceMode)=>void;
   onMedia?: (type:"image"|"video"|"screen")=>void;
   /** Starts a /learn draft in the field, where the composer offers /learn. */
@@ -149,7 +145,6 @@ export function ComposerPlusMenu({ onAttach, onMedia, onVoice, webFind, goal, te
   extraItems?: SidebarMenuItem[];
   /** The phone dock: a round button of its own beside the field, not a small chip inside it. */
   circle?: boolean;
-  /** Advanced mode's footer: a bare + that opens the full menu, submenus included. */
   quiet?: boolean;
   goal?: { on: boolean; onToggle: () => void; solo?: boolean };
   approval?: { name: string; choice: ApprovalChoice };
@@ -171,6 +166,7 @@ export function ComposerPlusMenu({ onAttach, onMedia, onVoice, webFind, goal, te
   const simple = !useAdvancedMode();
   const items: SidebarMenuItem[] = [
     { key: "attach", label: t("composer.attachFiles"), icon: <Paperclip size={16} />, onSelect: onAttach },
+    ...(onConnectApps ? [{ key: "apps", label: t("sidebar.connectApps"), icon: <Puzzle size={16} />, onSelect: onConnectApps }] : []),
     ...(onMedia ? [
       ...(window.isSecureContext && typeof navigator.mediaDevices?.getDisplayMedia==="function" ?
         [{key:"screen",label:t("chat.file.screen"),icon:<ScanLine size={16}/>,onSelect:()=>onMedia("screen")}] : []),
@@ -205,7 +201,6 @@ export function ComposerPlusMenu({ onAttach, onMedia, onVoice, webFind, goal, te
         heading: index === 0 ? t("call.mode.menu") : undefined,
         separatorBefore: index === 0,
         label: t(entry.label),
-        // Only a reason it can't be used: the modes' long hints would make the + menu a page.
         note: unavailable ? `${unavailable.label}. ${unavailable.reason}` : undefined,
         icon: entry.id === "live" ? <Phone size={16} /> : <AudioLines size={16} />,
         trailing: callMode === entry.id ? check : undefined,
@@ -222,7 +217,7 @@ export function ComposerPlusMenu({ onAttach, onMedia, onVoice, webFind, goal, te
         open && "bg-control text-ink",
       )}
     >
-      <Plus size={16} aria-hidden="true" />
+      <Paperclip size={16} aria-hidden="true" />
     </span>
   ) : circle ? (
     <span
@@ -233,11 +228,11 @@ export function ComposerPlusMenu({ onAttach, onMedia, onVoice, webFind, goal, te
         open ? "bg-ink/[0.12]" : "bg-ink/[0.05] hover:bg-ink/[0.1]",
       )}
     >
-      <Plus size={22} aria-hidden="true" />
+      <Paperclip size={22} aria-hidden="true" />
     </span>
   ) : (
     <span data-composer-plus className={cn("flex items-center justify-center transition-colors", SIMPLE_CONTROL, open && "bg-ink/[0.09] text-ink")}>
-      <Plus size={16} aria-hidden="true" />
+      <Paperclip size={16} aria-hidden="true" />
     </span>
   );
   if (!circle && items.length === 1) {
@@ -259,8 +254,6 @@ export function ComposerPlusMenu({ onAttach, onMedia, onVoice, webFind, goal, te
   );
 }
 
-/** The composer's own + menu: a short list just above the +, in the app's large menu style. Escape or a click
- * elsewhere closes it and hands focus back to the +. */
 function ComposerMenu({ items, renderTrigger }: { items: SidebarMenuItem[]; renderTrigger: (open: boolean) => ReactNode }) {
   const [open, setOpen] = useState(false);
   const motion = useMenuMotion(open);

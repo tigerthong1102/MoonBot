@@ -1,15 +1,12 @@
 import { DatabaseSync } from "node:sqlite";
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { budgetExposure, initializeManagedBudget } from "./managed-budget.mjs";
+import { digest } from "./ledger-digest.mjs";
+import { Fault } from "./fault.mjs";
 
-export class Fault extends Error {
-  constructor(status, code) {
-    super(code);
-    this.status = status;
-  }
-}
-export const digest = (value) => createHash("sha256").update(value).digest("hex");
+export { Fault };
+export { digest };
 export function catalog(file) {
   const data = JSON.parse(readFileSync(file, "utf8"));
   const integer = (n, max) => Number.isSafeInteger(n) && n > 0 && n <= max;

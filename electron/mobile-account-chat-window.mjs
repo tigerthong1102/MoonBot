@@ -29,6 +29,8 @@ function accountText(language) {
       eraseHistoryConfirm: t("mobileChat.eraseHistoryConfirm"),
       tools: t("sidebar.tools"),
       history: t("personalInbox.conversations"),
+      you: t("sidebar.profile.you"),
+      openBrowser: t("native.accountChat.browserOpen"),
       search: t("sidebar.search"),
       noResults: t("chat.find.noResults"),
       rename: t("rail.rename"),

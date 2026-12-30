@@ -20,11 +20,11 @@ import { ChatFindBar } from "./ChatFindBar";
 
 afterEach(() => { vi.clearAllMocks(); vi.unstubAllGlobals(); });
 
-it("focuses a fork search hit without selecting or switching the main conversation", async () => {
+it.each(["Matching text", ""])("focuses the fork without switching the main conversation for snippet %j", async (snippet) => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   fixture.api.mockImplementation(async (path: string) => path.startsWith("/api/search?") ? { hits: [{
     botId: "bot", name: "Bot", threadId: "fork", messageId: "copied", role: "bot", kind: "text", at: 1,
-    snippet: "Matching text", matchStart: 0, matchLength: 8, onActivePath: true,
+    snippet, matchStart: 0, matchLength: snippet ? 8 : 0, onActivePath: true,
   }] } : {});
   const host = document.createElement("div");
   document.body.append(host);

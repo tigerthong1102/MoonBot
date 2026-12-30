@@ -11,8 +11,10 @@ import { t } from "@/lib/i18n";
 import { importOutcome, localSetupImport, setupImportApi, skillsSummary, toolsSummary, type SetupImportClient } from "@/lib/setup-import";
 import { useStoreSelector } from "@/state/store-select";
 import { detectionCount, detectionSources, type SetupDetection, type SetupImportResult, type SetupSource } from "../../shared/setup-import";
+import { ZaloSandbox } from "./ZaloSandbox";
 import { ZaloOfficialSetup } from "./ZaloOfficialSetup";
 import { ZaloPersonalLogin } from "./ZaloPersonalLogin";
+import { ZaloAccessNotice } from "./ZaloAccessNotice";
 import { ZaloOaPilot } from "./ZaloOaPilot";
 import { ZaloImportSection } from "./ZaloImportSection";
 import { GrokBotMark } from "./GrokBotMark";
@@ -255,8 +257,9 @@ export function ImportSettings({ client = setupImportApi, children }: { client?:
   const local = localSetupImport(cloudHome);
   const bot = useStoreSelector(s => s.bots?.find(item => item.id === s.selectedId));
   const twinEnabled = useStoreSelector(s => s.config?.features?.aiTwin === true);
-  const zalo = local && <><ZaloOfficialSetup /><ZaloPersonalLogin /><ZaloOaPilot /><ZaloImportSection key={bot?.threadId} bot={bot} twinEnabled={twinEnabled} /></>;
-  if (useContext(SettingsLook)) {
+  const inSettings = useContext(SettingsLook);
+  const zalo = local && <>{inSettings ? <div className="px-4 pt-3"><ZaloAccessNotice /></div> : <ZaloAccessNotice />}<ZaloOfficialSetup /><ZaloOaPilot /><ZaloSandbox initialChannel="bot" /><ZaloPersonalLogin /><ZaloImportSection key={bot?.threadId} bot={bot} twinEnabled={twinEnabled} /></>;
+  if (inSettings) {
     return (
       <SettingsRows>
         <GrokImportSection />

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guide_fast">快速 · 省钱</string>
+    <string name="guide_analysis">日常分析</string>
+    <string name="guide_games">编程 · 网页游戏</string>
+    <string name="guide_debug">复杂调试</string>
+    <string name="guide_fix">代码修复</string>
+    <string name="guide_classify">批量分类</string>
+    <string name="guide_docs">文档分析</string>
+    <string name="guide_code">编程</string>
+    <string name="guide_steps">多步骤任务</string>
+    <string name="guide_economy">低成本文本处理</string>
+    <string name="guide_effort_low">低</string>
+    <string name="guide_effort_medium">中</string>
+    <string name="guide_effort_high">高</string>
+    <string name="guide_rate_input">输入</string>
+    <string name="guide_rate_output">输出</string>
+    <string name="guide_rate_unknown">暂无报价</string>
+    <string name="guide_rate_non_api">不按 API 计费</string>
+</resources>

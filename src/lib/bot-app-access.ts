@@ -19,6 +19,12 @@ export function botAppScope(bot: AccessBot, slug: string): ConnectorScope | null
   return bot.connectorScopes.apps[slug] ?? null;
 }
 
+function scopedApps(apps: ConnectorScopes["apps"], limits: ConnectorScopes["accounts"]): ConnectorScopes {
+  if (!limits) return { apps };
+  const accounts = Object.fromEntries(Object.entries(limits).filter(([slug]) => Object.hasOwn(apps, slug)));
+  return Object.keys(accounts).length ? { apps, accounts } : { apps };
+}
+
 export function withBotApp(
   scopes: ConnectorScopes | undefined,
   connected: readonly string[],
@@ -33,13 +39,13 @@ export function withBotApp(
   }
   const apps = { ...scopes.apps };
   if (on) {
-    if (apps[slug]) return undefined;
+    if (Object.hasOwn(apps, slug)) return undefined;
     apps[slug] = "write";
   } else {
-    if (!apps[slug]) return undefined;
+    if (!Object.hasOwn(apps, slug)) return undefined;
     delete apps[slug];
   }
-  return { apps };
+  return scopedApps(apps, scopes.accounts);
 }
 
 /** The first app switched on while the bot's apps are off turns them on with only that app granted. */
@@ -50,9 +56,10 @@ export function appSwitchPatch(
   on: boolean,
 ): AccessBot {
   const enabling = on && bot.composio === false;
-  const connectorScopes = enabling && !bot.connectorScopes
-    ? { apps: { [slug]: "write" as const } }
-    : withBotApp(bot.connectorScopes, connected, slug, on);
+  const scopes = bot.connectorScopes;
+  const connectorScopes = enabling
+    ? scopedApps({ [slug]: scopes?.apps[slug] === "read" ? "read" : "write" }, scopes?.accounts)
+    : withBotApp(scopes, connected, slug, on);
   return {
     ...(enabling ? { composio: true } : {}),
     ...(connectorScopes ? { connectorScopes } : {}),

@@ -163,9 +163,174 @@ public struct CommChip: Codable, Hashable, Sendable {
     public var withColor: String
 }
 
+public struct DraftBlockCardData: Codable, Hashable, Sendable {
+    public let botId: String
+    public let title: String?
+    public let text: String
+    public let editedAt: Double?
+
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.botId == rhs.botId && lhs.title == rhs.title && lhs.editedAt == rhs.editedAt &&
+            lhs.text.utf8.elementsEqual(rhs.text.utf8)
+    }
+
+    public var canAdvanceRevision: Bool { (editedAt ?? 0) < 9_007_199_254_740_991 }
+
+    public func editable(by directBotId: String?, pairedAndLive: Bool) -> Bool {
+        canAdvanceRevision && pairedAndLive && directBotId == botId
+    }
+
+    public static let textLimit = 100_000
+    public static func accepts(_ text: String) -> Bool {
+        text.utf16.count <= textLimit && text.unicodeScalars.contains { scalar in
+            switch scalar.value {
+            case 0x09...0x0d, 0x20, 0xa0, 0x1680, 0x2000...0x200a, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff:
+                return false
+            default: return true
+            }
+        }
+    }
+}
+
+public struct DraftBlockEditorIdentity: Hashable, Sendable {
+    public let connectionID: String?
+    public let generation: Int
+
+    public init(connectionID: String?, generation: Int) {
+        self.connectionID = connectionID
+        self.generation = generation
+    }
+}
+
+public struct DraftBlockRequestScope: Equatable, Sendable {
+    public let connectionID: String?
+    public let revision: UUID
+    public let streamEpoch: UInt64?
+
+    public init(connectionID: String?, revision: UUID, streamEpoch: UInt64? = nil) {
+        self.connectionID = connectionID
+        self.revision = revision
+        self.streamEpoch = streamEpoch
+    }
+
+    public func authorizes(_ current: Self) -> Bool {
+        connectionID != nil && self == current
+    }
+}
+
+public struct DraftBlockSaveReceipt: Codable, Hashable, Sendable {
+    public let ok: Bool
+    public let draftBlock: DraftBlockCardData?
+
+    public init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        ok = try fields.decode(Bool.self, forKey: .ok)
+        guard fields.contains(.draftBlock) else {
+            draftBlock = nil
+            return
+        }
+        let block = try fields.decode(DraftBlockCardData.self, forKey: .draftBlock)
+        guard block.validReceipt else {
+            throw DecodingError.dataCorruptedError(forKey: .draftBlock, in: fields, debugDescription: "Invalid draft receipt")
+        }
+        draftBlock = block
+    }
+
+    public func matches(botID: String, after baseline: Double?) -> Bool {
+        guard ok else { return false }
+        guard let draftBlock else { return true }
+        guard draftBlock.botId == botID, let revision = draftBlock.editedAt else { return false }
+        return revision > (baseline ?? 0)
+    }
+}
+
+private extension DraftBlockCardData {
+    var validReceipt: Bool {
+        guard let editedAt else { return false }
+        return !botId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && Self.accepts(text) &&
+            editedAt > 0 && editedAt <= 9_007_199_254_740_991 && editedAt.rounded() == editedAt
+    }
+}
+
+private extension KeyedDecodingContainer {
+    // An explicit null is a broken receipt, not permission to display its private fallback.
+    func decodeIfPresent(_ type: PublishedPagePreview.Type, forKey key: Key) throws -> PublishedPagePreview? {
+        guard contains(key) else { return nil }
+        return try PublishedPagePreview(from: superDecoder(forKey: key))
+    }
+
+    func decodeIfPresent(_ type: DraftBlockCardData.Type, forKey key: Key) throws -> DraftBlockCardData? {
+        guard let block = try? decode(type, forKey: key),
+              !block.botId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              block.editedAt == nil || block.validReceipt else { return nil }
+        return block
+    }
+}
+
+public struct DraftBlockEditState: Equatable, Sendable {
+    public private(set) var saved: String
+    public private(set) var editedAt: Double?
+    public var text: String {
+        didSet {
+            if !oldValue.utf8.elementsEqual(text.utf8) { awaitingConfirmation = false }
+            if !isDirty { hasConflict = false }
+        }
+    }
+    public private(set) var hasConflict = false
+    public private(set) var awaitingConfirmation = false
+
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.editedAt == rhs.editedAt && lhs.hasConflict == rhs.hasConflict && lhs.awaitingConfirmation == rhs.awaitingConfirmation &&
+            lhs.saved.utf8.elementsEqual(rhs.saved.utf8) && lhs.text.utf8.elementsEqual(rhs.text.utf8)
+    }
+
+    public init(_ initial: String, editedAt: Double? = nil) {
+        saved = initial
+        text = initial
+        self.editedAt = editedAt
+        awaitingConfirmation = false
+    }
+
+    public mutating func observe(_ current: String, editedAt revision: Double? = nil) {
+        if let editedAt, (revision ?? -.infinity) < editedAt { return }
+        let changed = revision != editedAt || !saved.utf8.elementsEqual(current.utf8)
+        if !isDirty { text = current }
+        if text.utf8.elementsEqual(current.utf8) {
+            awaitingConfirmation = false
+            hasConflict = false
+        } else if changed {
+            hasConflict = true
+        }
+        saved = current
+        editedAt = revision
+    }
+
+    public var canAdvanceRevision: Bool { (editedAt ?? 0) < 9_007_199_254_740_991 }
+    public var isDirty: Bool { !text.utf8.elementsEqual(saved.utf8) }
+
+    public mutating func beginSave() { awaitingConfirmation = false }
+
+    public mutating func confirmLegacy(submitted: String) {
+        awaitingConfirmation = text.utf8.elementsEqual(submitted.utf8) && isDirty
+    }
+
+    public mutating func confirm(submitted: String, receipt: DraftBlockCardData) {
+        guard receipt.validReceipt else { return }
+        awaitingConfirmation = false
+        let unchanged = text.utf8.elementsEqual(submitted.utf8)
+        let conflictsWithPatch = editedAt == receipt.editedAt && !saved.utf8.elementsEqual(receipt.text.utf8)
+        if !conflictsWithPatch {
+            observe(receipt.text, editedAt: receipt.editedAt)
+        }
+        if unchanged { text = saved }
+    }
+
+    public mutating func cancel() { awaitingConfirmation = false; text = saved }
+}
+
 public struct Message: Codable, Hashable, Identifiable, Sendable {
     public enum Kind: String, Codable, Sendable {
-        case text, options, activity, screen, secret, digest
+        case text, options, activity, screen, secret, digest, app
         /// A kind this build has never heard of.
         ///
         /// Not decorative. `kind` is not optional, so without this a single
@@ -185,19 +350,20 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
     }
 
     public enum Role: String, Codable, Sendable {
-        case bot, user
+        case bot, user, unknown
 
-        /// Same reasoning, and `bot` rather than a third case: an unplaceable
-        /// message drawn as yours would be the phone claiming you said
-        /// something you did not.
+        /// Preserve role provenance for privileged actions, including after a cache round trip.
         public init(from decoder: any Decoder) throws {
             let raw = try decoder.singleValueContainer().decode(String.self)
-            self = Role(rawValue: raw) ?? .bot
+            self = Role(rawValue: raw) ?? .unknown
         }
     }
 
     public var id: String
     public var role: Role
+    /// An unrecognized sender stays on the bot side without acquiring bot actions.
+    public var displayRole: Role { role == .user ? .user : .bot }
+    public var validPublicationSource: Bool { role == .bot && (kind == .text || kind == .app) }
     public var kind: Kind
     public var at: Double
     public var text: String?
@@ -214,6 +380,21 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
     public var from: Sender?
     public var reactions: [Reaction]?
     public var comm: CommChip?
+    struct SourceMarker: Codable, Hashable, Sendable {
+        init(from _: Decoder) {}
+    }
+    var inbox: SourceMarker?
+    var relay: SourceMarker?
+    var peerAsk: SourceMarker?
+    var peerPost: SourceMarker?
+    var reaction: SourceMarker?
+    var webhookContent: SourceMarker?
+    var automated: Bool?
+    var relayed: Bool?
+    var aside: Bool?
+    var webhookPost: Bool?
+    var turnId: String?
+    var turnTerminal: Bool?
     /// Screen messages in the paged shape: the pixels live behind
     /// `/api/threads/:threadId/messages/:id/image` rather than inline.
     public var hasImage: Bool?
@@ -228,8 +409,14 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
     /// when the real line finally lands.
     public var queueId: String?
     public var computerNeeded: Bool?
+    public var publishedPage: PublishedPagePreview?
+    public var draftBlock: DraftBlockCardData? = nil
+    public var app: PageReviewHint?
+    public var sendId: String?
+    public var pointed: [FilePointedRef]?
 
     public var selectableText: String {
+        if let publishedPage { return publishedPage.title }
         guard kind != .digest else { return "" }
         return AttachedMessageContent.parse(text ?? "").text
     }
@@ -239,6 +426,36 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
 
 
 public struct ModelSelection: Codable, Hashable, Sendable {
+    public var approvedMobileModel: String? {
+        instanceId == "startupbot-text" && !model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? model : nil
+    }
+
+    public var accountRecipient: String? {
+        switch instanceId {
+        case "openai-direct", "openai-personal": return "OpenAI"
+        case "startupbot-text":
+            let parts = model.lowercased().split(separator: "/", omittingEmptySubsequences: false)
+            guard parts.count == 2, !parts[1].isEmpty else { return "OpenRouter" }
+            let family: String
+            switch parts[0] {
+            case "deepseek": family = "DeepSeek"
+            case "openai": family = "OpenAI"
+            case "anthropic": family = "Claude"
+            case "google": family = parts[1].hasPrefix("gemini") ? "Gemini" : "Google"
+            case "x-ai": family = "Grok"
+            case "mistralai": family = "Mistral AI"
+            case "qwen": family = "Qwen"
+            case "meta-llama": family = "Llama"
+            case "moonshotai": family = parts[1].hasPrefix("kimi") ? "Kimi" : "Moonshot AI"
+            case "minimax": family = "MiniMax"
+            case "z-ai": family = "Z.ai"
+            default: return "OpenRouter"
+            }
+            return family + " (OpenRouter)"
+        default: return nil
+        }
+    }
+
     public var instanceId: String
     public var model: String
     /// Optional reasoning effort passed through to engines that support it.
@@ -285,6 +502,8 @@ public struct KenBrief: Codable, Hashable, Sendable {
 }
 
 public struct BotTask: Codable, Hashable, Sendable {
+    public var shopReadOnly: Bool?
+    public var `private`: Bool?
     public var kenBrief: KenBrief?
     public var kenPulse: String?
     public var working: Bool?
@@ -292,6 +511,7 @@ public struct BotTask: Codable, Hashable, Sendable {
     public var updatedAt: Double?
     public var threadId: String
     public var title: String
+    public var titleMode: String?
     public var createdAt: Double
     public var modelSelection: ModelSelection?
     public var busy: Bool?
@@ -301,6 +521,11 @@ public struct BotTask: Codable, Hashable, Sendable {
     /// Optional runtime state for tasks on computers that report background approvals.
     public var activity: String?
     public var unread: Bool?
+    public var lastReadMessageId: String?
+    public var heldUnread: String?
+    public var unreadCount: Int?
+    public var unreadThroughId: String?
+    public var unreadThroughAt: Double?
     public var approvalMode: String?
     public var autoApprove: Bool?
     public var alwaysAllow: [String]?
@@ -314,6 +539,27 @@ public struct BotTask: Codable, Hashable, Sendable {
     /// The thread list's quiet second line, worded as the desktop words it.
     public var openedByLabel: String? {
         openedBy.map { "opened by \($0.name)" }
+    }
+}
+
+/// Only absence is the legacy owner contract. Null, view, and future grants fail closed.
+public struct DraftBotAccess: Codable, Hashable, Sendable {
+    private let grant: String
+    public var permitsChat: Bool { grant == "chat" || grant == "edit" }
+    public init(from decoder: Decoder) throws {
+        let grant = try? decoder.singleValueContainer().decode(String.self)
+        self.grant = grant ?? "view"
+    }
+    public func encode(to encoder: Encoder) throws {
+        var value = encoder.singleValueContainer()
+        try value.encode(grant)
+    }
+}
+
+private extension KeyedDecodingContainer {
+    func decodeIfPresent(_ type: DraftBotAccess.Type, forKey key: Key) throws -> DraftBotAccess? {
+        guard contains(key) else { return nil }
+        return try decode(type, forKey: key)
     }
 }
 
@@ -358,6 +604,9 @@ public struct Bot: Codable, Hashable, Identifiable, Sendable {
     public var mascotBody: String?
     public var tasks: [BotTask]?
     public var projects: [BotProject]?
+    public var yourAccess: DraftBotAccess? = nil
+    public func permitsDraftEdit(directOwner: Bool) -> Bool { yourAccess?.permitsChat ?? directOwner }
+    public var mainThreadId: String? = nil
     public var messages: [Message]?
     public var activeLeafId: String?
     /// Paged responses only: there is more transcript above what you got.
@@ -455,6 +704,7 @@ public struct Room: Codable, Hashable, Identifiable, Sendable {
     public var defaultResponder: GroupResponder
     public var bulletin: String
     public var unread: Bool
+    public var lastReadMessageId: String?
     public var createdAt: Double
     public var dm: Bool?
     public var councilAvailable: Bool?
@@ -475,6 +725,7 @@ public struct Room: Codable, Hashable, Identifiable, Sendable {
         let task = tasks?.first(where: { $0.threadId == selectedThreadId })
         guard task != nil || threadId == selectedThreadId else { return nil }
         var view = self
+        view.lastReadMessageId = threadId == selectedThreadId ? lastReadMessageId ?? task?.lastReadMessageId : task?.lastReadMessageId
         view.unread = task?.unread ?? (tasks == nil && threadId == selectedThreadId ? unread : false)
         if threadId != selectedThreadId {
             view.threadId = selectedThreadId
@@ -498,13 +749,17 @@ private struct Lossy<Element: Decodable>: Decodable {
 public struct Fleet: Decodable, Sendable {
     public var bots: [Bot]
     public var groups: [Room]
+    public var sections: [String]
     public var botQueuedMessages: [String: [QueuedSend]]?
 
-    private enum CodingKeys: String, CodingKey { case bots, groups, botQueuedMessages }
+    public private(set) var planOnly = false
 
-    public init(bots: [Bot], groups: [Room], botQueuedMessages: [String: [QueuedSend]]? = nil) {
+    private enum CodingKeys: String, CodingKey { case bots, groups, sections, botQueuedMessages, planOnly }
+
+    public init(bots: [Bot], groups: [Room], botQueuedMessages: [String: [QueuedSend]]? = nil, sections: [String] = []) {
         self.bots = bots
         self.groups = groups
+        self.sections = sections
         self.botQueuedMessages = botQueuedMessages
     }
 
@@ -512,6 +767,8 @@ public struct Fleet: Decodable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         bots = try container.decodeIfPresent([Lossy<Bot>].self, forKey: .bots)?.compactMap(\.value) ?? []
         groups = try container.decodeIfPresent([Lossy<Room>].self, forKey: .groups)?.compactMap(\.value) ?? []
+        planOnly = (try? container.decode(Bool.self, forKey: .planOnly)) == true
+        sections = (try? container.decode([String].self, forKey: .sections)) ?? []
         botQueuedMessages = try? container.decodeIfPresent([String: [QueuedSend]].self, forKey: .botQueuedMessages)
     }
 }
@@ -536,6 +793,7 @@ public struct SearchHit: Codable, Hashable, Identifiable, Sendable {
     public var name: String
     public var task: String?
     public var onActivePath: Bool
+    public var previewSafe: Bool?
 
     public var id: String { "\(threadId):\(messageId)" }
 }
@@ -671,13 +929,81 @@ public struct ProviderSnapshot: Codable, Hashable, Sendable {
     public var reason: String?
     public var authenticated: Bool?
     public var version: String?
+    public var billing: String? = nil
+    public var chatgptPlan: Bool? = nil
+    public var freeFallback: Bool? = nil
+    public var unverified: Bool? = nil
 
     public var isAvailable: Bool { state == "available" }
+}
+
+/// Display-only rates in USD per million text tokens from the server catalog.
+public struct ModelTokenRates: Codable, Hashable, Sendable {
+    public var inputUsdPerMillion: Double
+    public var outputUsdPerMillion: Double
+    public var expiresAt: Double?
+    public var maxContextExclusive: Int?
+    public var estimated: Bool?
+    public var maxInputUsdPerMillion: Double?
+    public var maxOutputUsdPerMillion: Double?
+
+    public func isFresh(at now: Date = Date()) -> Bool {
+        guard let expiresAt, expiresAt.isFinite,
+              expiresAt > now.timeIntervalSince1970 * 1000,
+              expiresAt - now.timeIntervalSince1970 * 1000 <= 7 * 24 * 60 * 60 * 1000,
+              inputUsdPerMillion.isFinite, outputUsdPerMillion.isFinite,
+              inputUsdPerMillion >= 0, outputUsdPerMillion >= 0,
+              inputUsdPerMillion <= 1_000_000, outputUsdPerMillion <= 1_000_000
+        else { return false }
+        if let maxContextExclusive, maxContextExclusive <= 0 || maxContextExclusive > 1_000_000_000 { return false }
+        if let maxInputUsdPerMillion {
+            guard maxInputUsdPerMillion.isFinite, maxInputUsdPerMillion <= 1_000_000, maxInputUsdPerMillion >= inputUsdPerMillion,
+                  let maxOutputUsdPerMillion, maxOutputUsdPerMillion.isFinite,
+                  maxOutputUsdPerMillion <= 1_000_000, maxOutputUsdPerMillion >= outputUsdPerMillion else { return false }
+        } else if maxOutputUsdPerMillion != nil { return false }
+        return true
+    }
 }
 
 public struct ModelOption: Codable, Hashable, Identifiable, Sendable {
     public var id: String
     public var label: String
+    public var tokenRates: ModelTokenRates? = nil
+    public var priceApplicable: Bool? = nil
+    public var custom: Bool? = nil
+    public var orgBlocked: Bool? = nil
+    public var needsCliUpdate: String? = nil
+    public var unavailableInChat: Bool? = nil
+    public var effortLevels: [String]? = nil
+    public var isBlockedForChat: Bool {
+        orgBlocked == true || needsCliUpdate != nil || unavailableInChat == true
+    }
+
+    private enum CodingKeys: String, CodingKey { case id, label, tokenRates, priceApplicable, custom, orgBlocked, needsCliUpdate, unavailableInChat, effortLevels }
+
+    public init(id: String, label: String, tokenRates: ModelTokenRates? = nil) {
+        self.id = id
+        self.label = label
+        self.tokenRates = tokenRates
+    }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(String.self, forKey: .id)
+        label = try values.decode(String.self, forKey: .label)
+        tokenRates = try? values.decodeIfPresent(ModelTokenRates.self, forKey: .tokenRates)
+        priceApplicable = try? values.decodeIfPresent(Bool.self, forKey: .priceApplicable)
+        do { custom = try values.decodeIfPresent(Bool.self, forKey: .custom) }
+        catch { custom = true }
+        do { orgBlocked = try values.decodeIfPresent(Bool.self, forKey: .orgBlocked) }
+        catch { orgBlocked = true }
+        do { needsCliUpdate = try values.decodeIfPresent(String.self, forKey: .needsCliUpdate) }
+        catch { needsCliUpdate = "unknown" }
+        do { unavailableInChat = try values.decodeIfPresent(Bool.self, forKey: .unavailableInChat) }
+        catch { unavailableInChat = true }
+        do { effortLevels = try values.decodeIfPresent([String].self, forKey: .effortLevels) }
+        catch { effortLevels = [] }
+    }
 }
 
 public struct ModelCatalog: Codable, Hashable, Sendable {
@@ -709,6 +1035,92 @@ public struct Instance: Codable, Hashable, Identifiable, Sendable {
     public var snapshot: ProviderSnapshot
     public var models: ModelCatalog
     public var capabilities: InstanceCapabilities? = nil
+    public var access: String? = nil
+    public var modelsUnconfirmed: Bool? = nil
+    public var readOnly: Bool? = nil
+
+    private struct Override: Codable, Hashable, Sendable {
+        init(from decoder: Decoder) throws {}
+    }
+    private var url: String? = nil
+    private var customHeaders: Override? = nil
+    private var managed: Override? = nil
+    private var managedModels: Override? = nil
+    private var policy: Override? = nil
+    private var claudeBedrock: Override? = nil
+    private var claudeEndpoint: Override? = nil
+    private var codexEndpoint: Override? = nil
+    private var placeholderKey: Bool? = nil
+
+    public var pairedModelRecipients: [String: String] {
+        guard let name = pairedRecipient else { return [:] }
+        let options = models.options + (models.otherModels ?? [])
+        let localPrefixes = ["omlx-", "ollama-", "local_ollama-", "local-ollama-", "exo-", "lmstudio-", "unsloth-", "rapid_mlx-"]
+        return Dictionary(grouping: options, by: \.id).compactMapValues { matches in
+            guard matches.count == 1, let option = matches.first, !option.isBlockedForChat,
+                  option.custom != true, !option.id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  !option.id.contains("::"), !localPrefixes.contains(where: option.id.lowercased().hasPrefix) else { return nil }
+            return name
+        }
+    }
+
+    public var pairedRecipient: String? {
+        guard readOnly != true, policy == nil, !instanceId.isEmpty, hasConfirmedModelCatalog, snapshot.authenticated != false,
+              snapshot.freeFallback != true, placeholderKey != true, access != "custom",
+              managed == nil, managedModels == nil, customHeaders == nil,
+              claudeBedrock == nil, claudeEndpoint == nil, codexEndpoint == nil else { return nil }
+        if let url {
+            switch url.hasSuffix("/") ? String(url.dropLast()) : url {
+            case "https://openrouter.ai/api/v1": return "OpenRouter"
+            case "https://api.openai.com/v1": return "OpenAI"
+            case "https://api.anthropic.com/v1": return "Claude"
+            case "https://api.deepseek.com", "https://api.deepseek.com/v1": return "DeepSeek"
+            case "https://generativelanguage.googleapis.com/v1beta/openai": return "Gemini"
+            case "https://api.x.ai/v1": return "Grok"
+            default: return nil
+            }
+        }
+        switch driverKind {
+        case "codex":
+            return snapshot.chatgptPlan == true && snapshot.authenticated == true ? "ChatGPT" : "OpenAI"
+        case "openai": return "OpenAI"
+        case "claude", "anthropic", "claudeAgent": return "Claude"
+        case "deepseek", "deepseekAgent": return "DeepSeek"
+        case "openrouter": return "OpenRouter"
+        case "gemini", "geminiAgent", "antigravityAgent": return "Gemini"
+        case "xai", "grok", "grokAgent", "grokBuild": return "Grok"
+        case "kimiAgent": return "Kimi"
+        case "qwenAgent": return "Qwen"
+        case "mistral", "mistralVibeAgent": return "Mistral AI"
+        case "minimax", "minimaxCodeAgent": return "MiniMax"
+        case "groq": return "Groq"
+        case "cerebras": return "Cerebras"
+        case "copilotAgent": return "GitHub Copilot"
+        default: return nil
+        }
+    }
+
+    /// Retain a saved model identity, but never offer a stale/unverified account catalog as a new choice.
+    public var hasConfirmedModelCatalog: Bool {
+        snapshot.isAvailable && snapshot.unverified != true && modelsUnconfirmed != true &&
+            (access != "api" || snapshot.authenticated != false)
+    }
+
+    public func offeredEfforts(for model: String) -> [String] {
+        guard hasConfirmedModelCatalog else { return [] }
+        let option = models.options.first { $0.id == model }
+        guard option?.isBlockedForChat != true else { return [] }
+        var seen = Set<String>()
+        return (option?.effortLevels ?? capabilities?.effortLevels ?? []).filter {
+            !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && seen.insert($0).inserted
+        }
+    }
+
+    public func displayTokenRates(_ option: ModelOption?) -> ModelTokenRates? {
+        guard access == "api", hasConfirmedModelCatalog, snapshot.authenticated != false, snapshot.billing != "subscription",
+              let option, option.priceApplicable == true, !option.isBlockedForChat else { return nil }
+        return option.tokenRates
+    }
 
     public var id: String { instanceId }
 }
@@ -865,6 +1277,8 @@ public struct RoutineSchedule: Codable, Hashable, Sendable {
     public var weekdays: [Int]?
     public var everyMinutes: Int?
     public var anchorAt: Int64?
+    public var expression: String?
+    public var timeZone: String?
 
     public static func once(at: Date) -> Self {
         .init(type: .once, at: at.timeIntervalSince1970 * 1_000, time: nil, weekdays: nil)
@@ -921,6 +1335,31 @@ public struct RoutineRun: Codable, Hashable, Identifiable, Sendable {
     public var error: String?
     public var createdAt: Double
     public var seenAt: Double?
+}
+
+public enum RoutineRunAction: String, Sendable {
+    case cancel, seen
+
+    public func permits(_ run: RoutineRun) -> Bool {
+        switch self {
+        case .cancel: return ["queued", "running", "waiting"].contains(run.status)
+        case .seen: return ["failed", "missed"].contains(run.status) && (run.seenAt ?? 0) == 0
+        }
+    }
+
+    public func acknowledged(_ run: RoutineRun) -> Bool {
+        switch self {
+        case .cancel: return run.status == "cancelled"
+        case .seen: return (run.seenAt ?? 0) > 0
+        }
+    }
+}
+
+public extension RoutineRun {
+    func sameReceipt(as other: RoutineRun) -> Bool {
+        id == other.id && routineId == other.routineId && botId == other.botId &&
+            scheduledFor == other.scheduledFor && createdAt == other.createdAt
+    }
 }
 
 public struct RoutineInput: Encodable, Sendable {
@@ -1002,6 +1441,11 @@ public extension Routine {
         RoutineRunLocation(rawValue: runOn) ?? .maus
     }
 
+    func showsPausedBadge(at date: Date = Date()) -> Bool {
+        !enabled && (canToggle(at: date) || (schedule.type == .unknown &&
+            schedule.expression?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false))
+    }
+
     /// Mirrors the desktop `canToggleRoutine` policy. A one-time routine has
     /// no meaningful Resume action once its scheduled instant has passed.
     func canToggle(at date: Date = Date()) -> Bool {
@@ -1050,6 +1494,7 @@ public struct ConnectorCard: Codable, Hashable, Identifiable, Sendable {
     public var blurb: String
     public var logo: String?
     public var domain: String?
+    public var categories: [String]?
     public var id: String { slug }
 }
 
@@ -1066,6 +1511,7 @@ public struct ConnectorAccount: Codable, Hashable, Identifiable, Sendable {
 }
 
 public struct ConnectorStatus: Codable, Hashable, Sendable {
+    public var own: Bool?
     public var connected: Bool
     public var pending: Bool?
     public var status: String?
@@ -1086,6 +1532,43 @@ public struct ConnectorStatuses: Codable, Sendable {
     /// field. Read it through `isAuthoritative`; nothing should compare it
     /// directly.
     public var credentialStore: String?
+    public var inventoryComplete: Bool?
+    public var ownApps: Bool?
+    public var accountDisconnectScope: String?
+
+    /// Older hosts may interpret a single-account action as a service-wide change.
+    public var supportsAccountDisconnect: Bool {
+        confirmedInventory && accountDisconnectScope == "account-v1" && ownApps != true &&
+            !services.values.contains(where: { $0.own == true })
+    }
+
+    public func permitsDisconnect(slug: String, account: ConnectorAccount) -> Bool {
+        guard supportsAccountDisconnect, CompanionClient.validConnectorSlug(slug),
+              CompanionClient.validConnectorAccountID(account.id),
+              !services.contains(where: { $0.key != slug && $0.value.accounts?.contains(where: { $0.id == account.id }) == true }),
+              let service = services[slug], service.pending != true,
+              let rows = service.accounts, rows.filter({ $0.id == account.id }) == [account] else { return false }
+        let pending = ["PENDING", "INITIATED", "INITIALIZING"]
+        let state = account.status.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        return !state.isEmpty && !pending.contains(state) &&
+            !pending.contains(service.status?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() ?? "")
+    }
+
+    public func confirmsDisconnect(slug: String, accountID: String) -> Bool {
+        guard supportsAccountDisconnect, CompanionClient.validConnectorSlug(slug),
+              CompanionClient.validConnectorAccountID(accountID),
+              !services.values.contains(where: { $0.accounts?.contains(where: { $0.id == accountID }) == true }) else { return false }
+        guard let service = services[slug] else { return true }
+        guard service.pending != true, let rows = service.accounts,
+              !service.connected || rows.contains(where: { $0.isActive }) else { return false }
+        return !rows.contains { $0.id == accountID }
+    }
+
+    /// Legacy responses remain decodable. Mutations and current account labels
+    /// require positive confirmation of both store health and inventory scope.
+    public var confirmedInventory: Bool {
+        configured && credentialStore == "ok" && inventoryComplete == true
+    }
 
     /// `credentialStore: "unavailable"` means the connected-account inventory is unknown, including when `services` is empty.
     public var isAuthoritative: Bool {
@@ -1139,6 +1622,31 @@ struct ActiveBranchResponse: Codable, Sendable {
 
 struct BotResponse: Codable, Sendable {
     var bot: Bot
+}
+
+struct ThreadFolderMoveReceipt: Decodable, Sendable {
+    struct Move: Decodable, Sendable {
+        let botId: String
+        let threadId: String
+        let projectId: String?
+
+        private enum Keys: CodingKey { case botId, threadId, projectId }
+
+        init(from decoder: Decoder) throws {
+            let values = try decoder.container(keyedBy: Keys.self)
+            botId = try values.decode(String.self, forKey: .botId)
+            threadId = try values.decode(String.self, forKey: .threadId)
+            projectId = try values.decode(String?.self, forKey: .projectId)
+        }
+    }
+    let folderMove: Move?
+    struct Task: Decodable, Sendable {
+        let threadId: String
+        let projectId: String?
+    }
+    struct Bot: Decodable, Sendable { let id: String }
+    let task: Task
+    let bot: Bot
 }
 struct SidebarSectionResponse: Codable, Sendable {
     var section: String

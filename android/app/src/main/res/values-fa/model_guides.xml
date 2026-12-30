@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guide_fast">سریع · کم‌هزینه</string>
+    <string name="guide_analysis">تحلیل روزمره</string>
+    <string name="guide_games">کدنویسی · بازی وب</string>
+    <string name="guide_debug">اشکال‌زدایی پیچیده</string>
+    <string name="guide_fix">اصلاح کد</string>
+    <string name="guide_classify">دسته‌بندی انبوه</string>
+    <string name="guide_docs">تحلیل اسناد</string>
+    <string name="guide_code">برنامه‌نویسی</string>
+    <string name="guide_steps">کارهای چندمرحله‌ای</string>
+    <string name="guide_economy">متن کم‌هزینه</string>
+    <string name="guide_effort_low">Low</string>
+    <string name="guide_effort_medium">Medium</string>
+    <string name="guide_effort_high">High</string>
+    <string name="guide_rate_input">ورودی</string>
+    <string name="guide_rate_output">خروجی</string>
+    <string name="guide_rate_unknown">قیمت در دسترس نیست</string>
+    <string name="guide_rate_non_api">تعرفهٔ API اعمال نمی‌شود</string>
+</resources>

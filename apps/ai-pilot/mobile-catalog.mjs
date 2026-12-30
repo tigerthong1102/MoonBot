@@ -1,8 +1,14 @@
 import { readFileSync } from "node:fs";
 import { catalogDirection, catalogLanguage, catalogTranslator } from "../../cloudflare/control-plane/inbox/public/catalog-i18n.js";
 import languageNames from "../../shared/app-language-names.json" with { type: "json" };
+import animals from "../../shared/animal-library/words.json" with { type: "json" };
 
 export const sharedKeys = {
+  agentCreate: "rail.localCreate",
+  agentCount: "native.lendTray.bots",
+  agentDone: "common.done",
+  agentAskKen: "kenGoal.direct",
+  zaloTrial: "zaloDemo.bot",
   personal_credit_exhausted: "native.accountChat.balance",
   reportTokens: "native.accountChat.reportTokens",
   reportInput: "native.accountChat.reportInput",
@@ -26,6 +32,7 @@ export const sharedKeys = {
   deviceExpired: "native.accountChat.deviceExpired",
   browserOpen: "native.accountChat.browserOpen",
   legacyCode: "native.accountChat.legacyCode",
+  invalidLoginCode: "personalInbox.invalidCode",
   chooseModel: "model.choose",
   findModel: "model.search",
   refreshModels: "model.refreshTitle",
@@ -51,6 +58,7 @@ export const sharedKeys = {
   you: "personalInbox.you",
 };
 const cached = new Map();
+const batchWords = new Map();
 
 function loadPack(language) {
   if (!cached.has(language)) {
@@ -71,7 +79,13 @@ export function mobileCatalog(tag) {
   const english = loadPack("en");
   const t = catalogTranslator(loadPack(locale), english);
   const messages = Object.fromEntries(Object.keys(english).map(key => [key, t(key)]));
-  return { locale, messages, languageNames };
+  if (!batchWords.has(locale)) {
+    const names = animals.names[locale] ?? animals.names.en;
+    batchWords.set(locale,Object.entries(animals.names.en).map(([key,name]) => [
+      key, names[key] ?? name, name, animals.names.vi[key], ...(animals.aliases.en[key] ?? []), ...(animals.aliases.vi[key] ?? []),
+    ]));
+  }
+  return { locale, messages, languageNames, agentAnimals:batchWords.get(locale) };
 }
 
 export function preferredMobileLanguage(header = "") {

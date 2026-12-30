@@ -29,10 +29,14 @@ const cloud = createHttpsServer({ key, cert }, async (req, res) => {
   const reply = (status, body, headers = {}) => { res.writeHead(status, { "content-type": "application/json", ...headers }); res.end(JSON.stringify(body)); };
   try {
     const url = new URL(req.url, origin), pathname = url.pathname;
-    if (pathname === "/") { res.writeHead(200, { "content-type": "text/html" }); res.end(`<button id="fixture-invite" onclick="window.open('/desktop/invite-bot/${room}', '_blank')">Fixture invite</button>`); return; }
     if (pathname === "/api/auth/email-otp/send-verification-otp") return reply(200, { ok: true });
     if (pathname === "/api/auth/sign-in/email-otp") return reply(200, { ok: true }, { "set-cookie": "fixture_session=1; Secure; HttpOnly; SameSite=Lax; Path=/" });
     if (!String(req.headers.cookie ?? "").includes("fixture_session=1")) return reply(401, { error: "unauthorized" });
+    if (pathname === "/") {
+      res.writeHead(200, { "content-type": "text/html" });
+      res.end(`<!doctype html><div id="inbox"><button id="fixture-invite" onclick="window.open('/desktop/invite-bot/${room}', '_blank')">Fixture invite</button></div>`);
+      return;
+    }
     if (pathname === "/api/me") return reply(200, { id: owner, email: "synthetic@example.test" });
     if (pathname === "/api/bot-turns") { counts.turns++; return reply(200, { jobs: [] }); }
     if (req.method !== "POST" || !["/api/bot-identities", `/api/rooms/${room}/bots`].includes(pathname)) return reply(404, { error: "unavailable" });
@@ -104,7 +108,7 @@ try {
   console.log("Fixture: preparing signed identities");
   await until(async () => registered.size >= 2 && await evaluate(renderer, "fetch('/api/personal-inbox/bots').then(r=>r.json()).then(x=>x.bots.filter(b=>b.name==='Synthetic Inbox Bot'&&b.username).length===2)"), "two registered identities");
   assert.equal(members.size, 0, "Preparing identities must not join a room");
-  await evaluate(inbox, "document.getElementById('fixture-invite').click()");
+  await evaluate(inbox, "document.querySelector('#inbox:not([hidden]) #fixture-invite').click()");
   const labels = await until(() => evaluate(inspector, "globalThis.__fixtureMenus.at(-1)?.items.map(item=>item.label)"), "native bot menu");
   const matching = labels.filter(label => /^Synthetic Inbox Bot \(@bot_k[a-f0-9]{64}\)$/.test(label));
   assert.equal(matching.length, 2, "Two same-name bots must have distinct registered usernames"); assert.notEqual(matching[0], matching[1]); assert.equal(members.size, 0, "Preparing identities must not join a room");

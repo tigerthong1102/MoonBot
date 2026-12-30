@@ -1,6 +1,7 @@
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { loadLocale, t } from "@/lib/i18n";
+import { formatTime } from "@/lib/clock-time";
 import { StoreContext } from "@/state/store";
 import { Segmented } from "@/components/bot-panel/rows";
 import { ServerCommands } from "@/components/devices/ServerCommands";
@@ -28,13 +29,14 @@ window.renderScene = async (code, view) => {
   flushSync(() => root.render(null));
   document.getElementById("root").scrollTop = 0;
   if (await loadLocale(code) !== code) throw Error("Wrong locale " + code);
+  const expiresAt = Date.now() + 600000;
   window.fetch = async (input, init) => {
     const path = new URL(input, "https://app.example.invalid").pathname;
     if (init?.method === "DELETE" && path === "/api/auth/pairing/fixture") return Response.json({ ok: true });
     if (path === "/api/auth/session") return Response.json({ kind: "loopback" });
     if (path === "/api/config") return Response.json({ membership: { authority: "local", pairingCodes: true } });
     if (path === "/api/auth/sessions") return Response.json({ sessions: [], current: null });
-    if (path === "/api/auth/pairing") return Response.json({ id: "fixture", expiresAt: Date.now() + 600000, code: "ABCD-EFGH-IJKL", url: null });
+    if (path === "/api/auth/pairing") return Response.json({ id: "fixture", expiresAt, code: "ABCD-EFGH-IJKL", url: null });
     if (path === "/api/share/addresses") return Response.json({ port: 8799, addresses: view === "emptyShare" ? [] : [{ origin, kind: "lan", open: true }], lanAllowed: true, lanOn: false, lanError: null });
     throw Error("Unexpected path " + path);
   };
@@ -79,9 +81,14 @@ window.renderScene = async (code, view) => {
         Math.abs(thumb.left + thumb.width / 2 - (track.left + track.width / 2 + (rtl !== shared ? 6 : -6))) > 1) throw Error("Incorrect switch layout " + code);
   }
   if (panel && (!find("[data-computer-code-access]")?.getClientRects().length || find("[data-pairing-code]")?.dir !== "ltr")) throw Error("Missing access scope or code direction");
+  if (panel && find("[data-pairing-code]").nextElementSibling?.textContent !== t("pairing.worksOnceUntil", { time: formatTime(expiresAt) })) throw Error("Wrong localized expiry " + code);
+  if (view === "linked" && find("[data-copy-link]")?.textContent !== t("remote.serverPairing.copyLink")) throw Error("Wrong copy label " + code);
   if (share && !find("[data-share-safety=" + (view === "guestShare" ? "guest" : "own") + "]")) throw Error("Missing share notice");
   if (/devices(Page)?[.][a-zA-Z]+[.]/.test(document.body.innerText)) throw Error("Untranslated device label");
   if (view === "serverCommands") {
+    const install = find("[data-add-server-why] bdi[dir=ltr]");
+    const flag = install?.querySelector("span");
+    if (install?.textContent !== "pnpm install --frozen-lockfile" || flag?.textContent !== "--frozen-lockfile" || flag.getClientRects().length !== 1) throw Error("Split install option " + code);
     const commands = document.querySelectorAll("[data-server-command]");
     if (commands.length !== 2) throw Error("Missing server command");
     for (const [idx, flag] of ["--tunnel", "--tailscale"].entries()) {

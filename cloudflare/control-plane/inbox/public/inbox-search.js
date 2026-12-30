@@ -140,7 +140,7 @@ export function messageSearch(options) {
           text.className = "room-name";
           head.className = "room-line";
           const created = new Date(hit.created);
-          const time = node("time", roomTime(created, language, localCalendar));
+          const time = node("time", roomTime(created, language, localCalendar, !!document.documentElement.dataset.inboxMobile));
           time.dateTime = created.toISOString();
           head.append(node("strong", roomName(room)), time);
           text.append(head);

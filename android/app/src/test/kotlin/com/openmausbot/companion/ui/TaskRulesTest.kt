@@ -12,6 +12,16 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class TaskRulesTest {
+    @Test
+    fun `read only shop history cannot replace the last writable thread`() {
+        val root = task("t1")
+        val shop = task("shop").copy(shopReadOnly = true)
+        val rows = listOf(root, shop)
+        assertFalse(TaskRules.canDelete(root, bot(rows)))
+        assertFalse(TaskRules.canDelete(shop, bot(rows)))
+        assertTrue(TaskRules.canDelete(root, bot(rows + task("t2"))))
+    }
+
 
     private fun task(id: String, title: String = "Research") =
         BotTask(threadId = id, title = title, createdAt = 0.0)

@@ -1,3 +1,4 @@
+import { SentDocuments } from "./BrowserDocumentCards";
 import { WebCeo } from "./WebCeo";
 /* Modified for StartupBot. */ import { BrowserComputerButton } from "./BrowserDesktopButton";
 import { memo, use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -137,7 +138,7 @@ import { pendingApprovals } from "./PendingApproval";
 import { TranscriptAnnouncer } from "./TranscriptAnnouncer";
 import { JumpToLatestButton } from "./JumpToLatestButton";
 import { BOT_BUBBLE_FINISH, isBotTextRow, joinedCorners, needsStamp, quietRow, simpleRowLayout, SIMPLE_BOT_BUBBLE, SIMPLE_BUBBLE_MAX, SIMPLE_BUBBLE_TEXT, SIMPLE_STACKED, SIMPLE_USER_BUBBLE, USER_COLLAPSE_CHARS, USER_COLLAPSE_LINES, type BubbleJoin } from "./chat-bubble";
-import { workBotCopyText, WorkBotRoutingStatus } from "./WorkBotRoutingStatus";
+import { useAssignedCopies, workBotCopyText, WorkBotRoutingStatus } from "./WorkBotRoutingStatus";
 import { ThreadGoals } from "./ThreadGoals";
 
 export function ErrorRow({
@@ -335,7 +336,6 @@ const Bubble = memo(function Bubble({
   });
   const scanText = !user && !isLiveReply(message) && !isSourceAnswer(message);
   const { attached, linkedFiles, group } = useMemo(() => replyDisplayFiles(text, message.attachments, scanText), [text, message.attachments, scanText]);
-  const generatedPaths = attached.images;
   const voiceNotes = useMemo(
     () => message.attachments?.filter((attachment): attachment is VoiceNoteAttachment => attachment.kind === "audio") ?? [],
     [message.attachments],
@@ -347,11 +347,10 @@ const Bubble = memo(function Bubble({
   const blocks = useMemo(() => simple && !user && !peer && !viewRaw && !split && text ? splitReplyBlocks(text) : null, [simple, user, peer, viewRaw, split, text]);
   const tabled = Boolean(blocks?.some((block) => block.kind === "table"));
   const formatted = !simple && !user && !split && isFormattedReply(text);
-  const { webhookView, cited, attachments, localImages, visibleText, hasAttachments } = useMessageAttachments(user, text, threadId, message.sendId, false, message.webGallery);
+  const { documents, hasInlineMedia, webhookView, cited, attachments, localImages, visibleText, hasAttachments } = useMessageAttachments(user, text, threadId, message.sendId, false, message.webGallery, message.webDocuments);
   const forward = peer || webhookView || isLiveReply(message) ? undefined : workForwardSource("bot", botId, threadId, message, visibleText, attachments);
-  const sentPhoto = Boolean(localImages?.length);
   const attachmentsOnly = !webhookView && !replyTarget && !visibleText.trim() &&
-    (user ? hasAttachments : generatedPaths.length + linkedFiles.length > 0);
+    (user ? hasAttachments : attached.images.length + linkedFiles.length > 0);
   const collapsible =
     user && !webhookView && !expanded && (visibleText.length > USER_COLLAPSE_CHARS || visibleText.split("\n").length > USER_COLLAPSE_LINES);
   useEffect(() => {
@@ -418,7 +417,7 @@ const Bubble = memo(function Bubble({
             emerging && !streamedReply(message.id) && "turn-answer",
             user && webhookView
               ? cn("overflow-hidden border border-accent/25 bg-card text-ink", simple ? cn("rounded-[18px]", SIMPLE_BUBBLE_TEXT) : "shadow-[0_10px_30px_rgba(0,0,0,0.18)]")
-              : sentPhoto || attachmentsOnly || split || tabled
+              : hasInlineMedia || attachmentsOnly || split || tabled
                 ? cn("text-ink", simple && SIMPLE_BUBBLE_TEXT)
                 : user
                   ? cn("whitespace-pre-wrap [overflow-wrap:anywhere] text-ink", simple ? SIMPLE_USER_BUBBLE : "bg-bubble-user px-4 py-2.5", ownBubbleStyle && "user-bubble-colored", simple && ownBubbleStyle && "antialiased")
@@ -427,7 +426,7 @@ const Bubble = memo(function Bubble({
                     : simple ? SIMPLE_BOT_BUBBLE : cn("bg-card px-4 py-2.5 text-ink", BOT_BUBBLE_FINISH),
             simple && join && !split && !attachmentsOnly && !tabled && joinedCorners(user ? "end" : "start", join),
           )}
-          style={user && !webhookView && !attachmentsOnly && !sentPhoto ? ownBubbleStyle : undefined}
+          style={user && !webhookView && !attachmentsOnly && !hasInlineMedia ? ownBubbleStyle : undefined}
           title={workedFor === undefined ? new Date(message.at).toLocaleString(intlLocale()) : `${workedLabel(workedFor)} · ${new Date(message.at).toLocaleString(intlLocale())}`}
         >
           {replyTarget && (
@@ -463,10 +462,11 @@ const Bubble = memo(function Bubble({
           ) : user ? (
             <>
               {attachments && (localImages?.length || attachments.images.length + attachments.files.length > 0) && <AttachmentGallery localImages={localImages} images={attachments.images} files={attachments.files} message={{ threadId, messageId: message.id }} wholePictures={pickPictures(message.pointed)} eager={eagerAttachments} className={!visibleText ? "mb-0" : undefined} />}
+              {documents && <SentDocuments files={documents} />}
               {visibleText && (
                 <div
-                  style={sentPhoto ? ownBubbleStyle : undefined}
-                  className={cn("chat-text", sentPhoto && cn("ms-auto mt-2 w-fit max-w-full whitespace-pre-wrap rounded-2xl [overflow-wrap:anywhere]",simple ? SIMPLE_USER_BUBBLE : "bg-bubble-user px-4 py-2.5",ownBubbleStyle && "user-bubble-colored"), collapsible && "max-h-40 overflow-hidden [mask-image:linear-gradient(to_bottom,black_60%,transparent)]")}
+                  style={hasInlineMedia ? ownBubbleStyle : undefined}
+                  className={cn("chat-text", hasInlineMedia && cn("ms-auto mt-2 w-fit max-w-full whitespace-pre-wrap rounded-2xl [overflow-wrap:anywhere]",simple ? SIMPLE_USER_BUBBLE : "bg-bubble-user px-4 py-2.5",ownBubbleStyle && "user-bubble-colored"), collapsible && "max-h-40 overflow-hidden [mask-image:linear-gradient(to_bottom,black_60%,transparent)]")}
                   data-citation-source={message.id}
                   data-citation-owner-type="bot"
                   data-citation-owner={botId}
@@ -489,7 +489,7 @@ const Bubble = memo(function Bubble({
                 </div>
               )}
               {message.quickModel && <QuickModelNote model={message.quickModel} />}
-              <UserLineNote message={message} />
+              {Boolean(message.bugReport || message.pointed?.length || message.fromApp?.title || message.via) && <UserLineNote message={message} />}
               {(message.workBotRouting || message.workBotExecutionUncertain || message.workBotReviewHold) && <WorkBotRoutingStatus message={message} botId={botId} threadId={threadId} dispatch={dispatch} />}
               {collapsible && (
                 <button onClick={() => setExpanded(true)} className="mt-1 text-[13px] text-ink-secondary hover:text-ink">
@@ -505,13 +505,13 @@ const Bubble = memo(function Bubble({
           ) : (
             <MessageBoundary key={viewRaw ? "raw" : "rendered"} fallbackText={text || t("chat.generatedImage")}>
               {voiceNotes.length > 0 && (
-                <div className={cn("flex flex-col", (text || generatedPaths.length > 0 || linkedFiles.length > 0) && "mb-2")}>
+                <div className={cn("flex flex-col", (text || attached.images.length > 0 || linkedFiles.length > 0) && "mb-2")}>
                   {voiceNotes.map((note) => (
                     <VoiceNoteBubble key={note.path} attachment={note} playbackRate={playbackRate} />
                   ))}
                 </div>
               )}
-              {!group && generatedPaths.length + linkedFiles.length > 0 && <AttachmentGallery images={generatedPaths} files={linkedFiles} originals={attached.originals} message={{ threadId, messageId: message.id, botOutput: true }} className={text ? undefined : "mb-0"} eager={eagerAttachments} />}
+              {!group && attached.images.length + linkedFiles.length > 0 && <AttachmentGallery images={attached.images} files={linkedFiles} originals={attached.originals} message={{ threadId, messageId: message.id, botOutput: true }} className={text ? undefined : "mb-0"} eager={eagerAttachments} />}
               {split ? (
                 <ConversationalReply simple={simple} join={join} segments={reply.segments} firstNew={reply.firstNew} citation={{ messageId: message.id, botId, threadId }}
                   renderSegment={(segment) => <ChatMarkdown text={segment} mentionPeers={mentionPeers} mentionPerson={mentionPerson} message={{ threadId, messageId: message.id, botOutput: true }} delivered={group?.delivered} originals={group?.originals} />} />
@@ -560,11 +560,7 @@ const MessagesList = memo(function MessagesList({
   engine,
   unreadDividerId,
   unreadDividerFading,
-  onStartEdit,
-  onCancelEdit,
-  onSubmitEdit,
-  onRegenerate,
-  onReply,
+  onStartEdit, onCancelEdit, onSubmitEdit, onRegenerate, onReply,
 }: {
   messages: Message[];
   /** The oldest row this commit draws; the rows above it keep their places for the next. */
@@ -603,6 +599,7 @@ const MessagesList = memo(function MessagesList({
   let dividerPlaced = false;
   const layout = useMemo(() => simple ? simpleRowLayout(items, { botId, showToolCalls, unreadIds }) : null, [simple, items, unreadIds, showToolCalls, botId]);
   const durations = useMemo(() => simple ? turnDurations(messages) : null, [messages, simple]);
+  const renderTranscript = useAssignedCopies(items, drawnFrom, simple, threadId, focus?.messageId, pinnedMessageId, editingId, unreadDividerId);
   const stepChip = useCallback((step: Message) => <div key={step.id} className="contents" data-mid={step.id}><ActivityChip message={step} place={place} subagents={subagentsFor(step)} /></div>, [place, subagentsFor]);
   const dividerAbove = (rows: readonly Message[]) => {
     if (!unreadIds || dividerPlaced || !rows.some((row) => unreadIds.has(row.id))) return null;
@@ -611,7 +608,7 @@ const MessagesList = memo(function MessagesList({
   };
   return (
     <PeerMessagesContext value={transcript}>
-      {items.map((item, i) => {
+      {renderTranscript((item, i, summary) => {
         const previous = items[i - 1];
         const prev = previous && (previous.kind === "message" ? previous.message : previous.messages.at(-1));
         const first = item.kind === "message" ? item.message : item.messages[0];
@@ -633,6 +630,7 @@ const MessagesList = memo(function MessagesList({
         }
         const m = item.message;
         const row = (() => {
+          if (summary && !summary.open) return null;
           if (isCancelledTranscriptRow(m)) {
             return (
               <CancelledTurnRow
@@ -709,13 +707,13 @@ const MessagesList = memo(function MessagesList({
             }
           }
         })();
-        if (!row) return divider && <div key={rowKeys.get(m.id) ?? m.id} className="contents">{divider}</div>;
+        if (!row && !summary) return divider && <div key={rowKeys.get(m.id) ?? m.id} className="contents">{divider}</div>;
         return (
-          <div key={rowKeys.get(m.id) ?? m.id} className="contents" data-mid={m.id} data-tuck={layout?.tucks[i] ? "" : undefined}>
+          <div key={rowKeys.get(m.id) ?? m.id} className="contents" data-mid={summary?.open ? undefined : m.id} data-tuck={layout?.tucks[i] ? "" : undefined}>
             {newDay && <DaySeparator at={m.at} today={today} simple={simple} />}
             {divider}
             {m.automation && !(m.kind === "widget" && m.automation.copyOf && prev?.automation?.runId === m.automation.runId) && <AutomationCaption message={m} line={m.automation} botId={botId} />}{m.inbox && <InboxCaption message={m} />}
-            <StreamingReplyContext value={isLiveReply(m)}>{row}</StreamingReplyContext>{m.role === "bot" && m.kind === "text" && <PublishedSiteCards message={m} />}{m.inbox?.answers && <InboxAnswers message={m} />}{m.inbox && <InboxCardSlot threadId={threadId} messageId={m.id} />}{m.setupOffer && <SetupOffer botId={botId} threadId={threadId} message={m} transcript={transcript} />}{m.savedSteps && <SavedStepsChip botId={botId} message={m} />}
+            <StreamingReplyContext value={isLiveReply(m)}>{summary ? summary.wrap(row) : row}</StreamingReplyContext>{m.role === "bot" && m.kind === "text" && <PublishedSiteCards message={m} />}{m.inbox?.answers && <InboxAnswers message={m} />}{m.inbox && <InboxCardSlot threadId={threadId} messageId={m.id} />}{m.setupOffer && <SetupOffer botId={botId} threadId={threadId} message={m} transcript={transcript} />}{m.savedSteps && <SavedStepsChip botId={botId} message={m} />}
           </div>
         );
       })}
@@ -1003,8 +1001,9 @@ export const ChatView = memo(function ChatView({ bot: profile, inForkPanel = fal
           )}
           <ThreadContextWarning bot={bot} messages={messages} />
           {phone && <UsageAlert engine={bot.modelSelection?.instanceId} />}
-          {/* Simple mode keeps the model here and moves only ⋯ into the bot panel; On wider screens Advanced moves it under the field. The single-row phone composer has no tools row. */}
-          {(!phone || (webApp && bot.id !== "welcome")) && (!advanced || canWrite === false || (webApp && phone)) && (isPlaceId(bot.id) ? <PlacedModelPill bot={bot} /> : <ModelPicker key={bot.threadId} bot={bot} threadId={bot.threadId} compact={webApp && phone} folded={phone || state.settingsOpen || state.computerOpen} />)}
+          {(!phone || (webApp && bot.id !== "welcome")) && (isPlaceId(bot.id)
+            ? <PlacedModelPill bot={bot} chatHeader />
+            : <ModelPicker key={bot.threadId} bot={bot} threadId={bot.threadId} chatHeader compact={webApp && phone} folded={phone || state.settingsOpen || state.computerOpen} />)}
           <LiveCallChip currentBotId={bot.id} onOpen={(botId, threadId) => openThread(dispatch, { botId, threadId }, store.state(), showThreads)} />
           {!webApp && !phoneMenu && <WatchScreenButton botId={bot.id} messages={messages} liveTools={liveTools} place={place} />}
           <PinnedMessagesMenu

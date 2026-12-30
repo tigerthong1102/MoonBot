@@ -6,7 +6,12 @@
     <string name="startupbot_account_terms">Wenn du fortfährst, stimmst du den Nutzungsbedingungen von StartupBot zu.</string>
     <string name="startupbot_sign_in_with_ai">KI erlauben und anmelden</string>
     <string name="startupbot_sign_in_without_ai">Ohne KI anmelden</string>
-    <string name="startupbot_chat_disclosure">Für Antworten sendet StartupBot deine Nachrichten und den jüngsten Chatverlauf an externe KI-Anbieter. KI kann Guthaben verbrauchen. Änderbar unter Datenschutz.</string>
+    <string name="startupbot_chat_disclosure">Deine KI (z. B. ChatGPT, Claude oder Grok) erhält deine Nachrichten und ggf. gespeicherten Kontext. StartupBot speichert Chats zum Abgleich. Das kann Credits kosten. Die Freigabe gilt bis zur Abmeldung oder bis du sie unter „Datenschutz“ aufhebst.</string>
     <string name="startupbot_sharing">Datenweitergabe an KI-Anbieter und Tools erlauben</string>
     <string name="startupbot_allow_and_send">Erlauben und senden</string>
+    <string name="startupbot_chat_recipient">%1$s erhält deine Nachrichten und ggf. gespeicherten Kontext. StartupBot speichert Chats zum Abgleich. Das kann Credits kosten. Die Freigabe gilt bis zur Abmeldung oder bis du sie unter „Datenschutz“ aufhebst.</string>
+    <string name="startupbot_message_dot">Punkt bei ungelesenen Nachrichten</string>
+    <string name="startupbot_message_sound">Ton für neue Nachrichten</string>
+    <string name="startupbot_paired_disclosure">Nachrichten, Dateien und Kontext für diese Verbindung mit deinen KI-Anbietern und Tools teilen?</string>
+    <string name="startupbot_paired_examples">Nachrichten, Dateien und Kontext für diese Verbindung mit deinen KI-Anbietern und Tools teilen? (z. B. ChatGPT, Claude oder Grok)</string>
 </resources>

@@ -10,6 +10,10 @@ exclusions remain in force by blob.
 The two locally replaced geometry tools retain their original paths. Their
 excluded upstream blobs remain denied. Do not assume a path establishes origin.
 
+## Scope of a feature PR
+
+Implementation, tests, documentation and cross-platform clients can share one PR when the trusted base already covers every required input and notice. Check the full history and final tree against both policies. For example, the [Orca workbench](../docs/orca-workbench-sources.md) retains the existing desktop and server notices and uses StartupBot's own mobile roster views. A new import, notice destination or other unreviewed input still requires the separate prior approval described below. A feature PR cannot approve its own exceptions.
+
 ## Import
 
 1. Use a separate bare store and fetch both original commits. Resolve a
@@ -302,3 +306,42 @@ products. Use the LICENSE or LICENSE.txt files at the linked revisions in
 third_party/ios/swift-package-credits.txt, grouping identical texts only.
 ZIPFoundation has a separate notice. A repository license does not establish
 the terms of every binary SDK. Recheck binary terms when updating the lock.
+
+## Routine version PR
+
+Fetch origin/main. In a clean release branch at that commit, identify the last published
+source by a verified tag or full commit and check the next build number in App Store Connect.
+Run the planner first without changes and then with the same arguments and --write.
+
+```sh
+python3 -B compliance/prepare_version.py "$VERSION" "$IOS_BUILD" --published "$PRIOR"
+python3 -B compliance/prepare_version.py "$VERSION" "$IOS_BUILD" --published "$PRIOR" --write
+git diff --check
+git diff
+```
+
+Only package.json, android/app/build.gradle.kts, ios/project.yml and
+server/data-format-released.json may differ. Keep the four changes in one commit.
+The planner retains the published read and write levels. Plan a storage migration separately.
+For the initial transition the published 1.0.2 source supersedes the 1.0.1 source record;
+the planner and guard reject an older publication baseline or an iOS build at or below 26.
+The planner also checks the iOS version and build in the verified prior source.
+The 1.0.3 build 27 candidate stayed internal. Its successor must keep the 1.0.2
+published record with the same read and write levels and advance beyond both
+the internal version and build. Verify the [Apple Silicon feed](https://startupbot.ai/updates/macos/stable-arm64-mac.yml),
+[Intel feed](https://startupbot.ai/updates/macos/stable-x64-mac.yml),
+[desktop feed](https://startupbot.ai/updates/desktop.json) and
+[App Store](https://apps.apple.com/app/id6846740770) before preparing the next version.
+Use the verified 1.0.2 source `ad92bfaddae2f7cb7e1d94ad40b3d65be821fa81`.
+If a different version has shipped, reconcile the baseline in a separate review first.
+
+After committing, run the source guard from the trusted base and the proposed checkout,
+the compliance suite, package version tests, data compatibility tests and normal CI.
+Use one PR. Recheck the merged SHA before packaging. If main moved, recalculate the plan.
+Do not mix in fixes, lockfiles, workflow edits, binaries or signing configuration.
+
+Each pinned product manifest has a versionAnchor. Restoring that literal in the current
+base must reproduce the reviewed SHA-256. A future independent dependency review must
+pin the new bytes and their actual version together. The exception applies only to the
+final product tree. Intermediate changes, imports, exclusions, licenses and releaseProducts
+keep their normal controls. Independent artifact decisions on main remain mandatory.

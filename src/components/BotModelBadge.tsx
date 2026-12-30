@@ -1,4 +1,5 @@
 // Modified for StartupBot.
+import { distinctRole } from "./BotRole";
 import { chiefRole } from "@/lib/chief-role";
 import type { Bot, InstanceInfo } from "@/state/store";
 import { cn } from "@/lib/cn";
@@ -45,7 +46,7 @@ export function botTooltip(bot: Pick<Bot, "name" | "title" | "chiefOfStaff" | "m
   const model = botModel(bot, instances);
   return [
     bot.name,
-    bot.title.trim(),
+    distinctRole(bot),
     bot.chiefOfStaff && bot.title.trim() !== chiefRole(bot) ? chiefRole(bot) : "",
     model ? botModelDescription(model) : "",
   ].filter(Boolean).join(" · ");

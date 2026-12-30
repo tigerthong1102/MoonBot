@@ -4,8 +4,11 @@ const { contextBridge, ipcRenderer, webFrame, webUtils } = require("electron");
 
 function listen(channel, handler) {
   ipcRenderer.on(channel, handler);
-  return () => ipcRenderer.removeListener(channel, handler);
+  return () => { ipcRenderer.removeListener(channel, handler); };
 }
+
+// Signal-only subscriptions never forward the Electron event or any payload to the page.
+const subscribeToSignal = channel => callback => listen(channel, () => callback());
 
 // Sandboxed preloads get Electron's restricted `require`, which cannot load sibling CommonJS files.
 const desktopRemoteClient = process.argv.includes("--openmausbot-remote-client");
@@ -71,7 +74,8 @@ ipcRenderer.on("app:open-settings", (_event, section) => {
 const localOrigin = process.argv.find((arg) => arg.startsWith("--omb-local-origin="))?.slice("--omb-local-origin=".length) ?? null;
 const isLocalPage = !localOrigin || location.origin === localOrigin;
 const inboxEnabled = isLocalPage && process.argv.includes("--startupbot-personal-inbox");
-const personalAccountEnabled = inboxEnabled || (isLocalPage && process.argv.includes("--startupbot-shared-account"));
+const sharedAccountEnabled = isLocalPage && process.argv.includes("--startupbot-shared-account");
+const personalAccountEnabled = inboxEnabled || sharedAccountEnabled;
 let pendingAccountPrompt = null;
 let accountPromptListener = null;
 if (personalAccountEnabled) ipcRenderer.on("personal-account:prompt", (_event, inbox) => {
@@ -202,14 +206,21 @@ ipcRenderer.on("twin:review-focus", (_event, open) => {
   twinReviewFocusUntil = open === true ? Infinity : performance.now() + 1000;
 });
 const bridge = {
+  ...(isLocalPage ? { onPageReviewInvalidated: subscribeToSignal("page-review:invalidated") } : {}),
   isReturningFromTwinReview: () => performance.now() < twinReviewFocusUntil,
   platform: process.platform,
   ...(personalAccountEnabled ? {
     personalAccount: {
+      direct: sharedAccountEnabled && process.argv.includes("--startupbot-direct-account")
+        ? input => ipcRenderer.invoke("personal-account:direct", input) : undefined,
       open: () => ipcRenderer.invoke("personal-account:open"),
       state: () => ipcRenderer.invoke("personal-account:state"),
-      discovery: isLocalPage && process.argv.includes("--startupbot-shared-account")
-        ? (body) => ipcRenderer.invoke("personal-account:discovery", body) : undefined,
+      friendCode: sharedAccountEnabled ? (sender, locale) => ipcRenderer.invoke("personal-account:friend-code", sender, locale) : undefined,
+      inviteFriend: sharedAccountEnabled ? (sender, email, lang) => ipcRenderer.invoke("personal-account:invite-friend", sender, email, lang) : undefined,
+      localOwner: () => ipcRenderer.invoke("personal-account:local-owner"),
+      discovery: sharedAccountEnabled ? (body) => ipcRenderer.invoke("personal-account:discovery", body) : undefined,
+      businessApi: sharedAccountEnabled ? (body) => ipcRenderer.invoke("business:request", body) : undefined,
+      zaloShop: sharedAccountEnabled ? (body) => ipcRenderer.invoke("personal-account:zalo-shop", body) : undefined,
       profile: () => ipcRenderer.invoke("personal-account:profile"),
       signOut: () => ipcRenderer.invoke("personal-account:sign-out"),
       updatesConsent: inboxEnabled ? {
@@ -231,9 +242,7 @@ const bridge = {
         }
         return () => { if (accountPromptListener === callback) accountPromptListener = null; };
       },
-      onChange: callback => {
-        return listen("personal-account:changed", () => callback());
-      },
+      onChange: subscribeToSignal("personal-account:changed"),
     },
   } : {}),
   ...(inboxEnabled ? {
@@ -261,9 +270,7 @@ const bridge = {
       create: draft => ipcRenderer.invoke("personal-inbox:create", draft),
       close: () => ipcRenderer.invoke("personal-inbox:close"),
       bounds: rect => ipcRenderer.invoke("personal-inbox:bounds", rect),
-      onVisibility: callback => {
-        return listen("personal-inbox:visibility", (_event, shown) => callback(shown));
-      },
+      onVisibility: callback => listen("personal-inbox:visibility", (_event, shown) => callback(shown)),
     },
   } : {}),
   /** Linux without a GPU (electron/linux-gpu.mjs): the page drops its backdrop blurs. */
@@ -283,8 +290,9 @@ const bridge = {
     places: () => ipcRenderer.invoke("workspaces:places"),
     open: (id) => isLocalPage || navigator.userActivation?.isActive === true
       ? ipcRenderer.invoke("workspaces:open", String(id)) : Promise.reject(new Error("Choose a place to open it.")),
-    add: (choice, link, code) => isLocalPage || navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("workspaces:add", String(choice), ...(typeof link === "string" ? [link, ...(typeof code === "string" ? [code] : [])] : [])) : Promise.reject(new Error("Choose what to add.")),
+    add: (choice, link, code, id) => isLocalPage || navigator.userActivation?.isActive === true
+      ? ipcRenderer.invoke("workspaces:add", String(choice), ...(typeof link === "string" ? [link, ...(typeof code === "string" ? [code, ...(typeof id === "string" ? [id] : [])] : [])] : [])) : Promise.reject(new Error("Choose what to add.")),
+    cancelAdd: (id) => ipcRenderer.invoke("workspaces:cancel-add", String(id)),
     probe: (address, code) => ipcRenderer.invoke("workspaces:probe", String(address ?? ""), String(code ?? "")),
     tailscalePeers: () => ipcRenderer.invoke("workspaces:tailscale-peers"),
     // Back to This computer, from a saved server's sign-in page: one fixed place, only from the person's click.
@@ -486,7 +494,6 @@ const bridge = {
   permRequestMic: () => ipcRenderer.invoke("perm:request-mic"),
   permOpenSettings: (pane) => ipcRenderer.invoke("perm:open-settings", pane),
   relaunch: () => ipcRenderer.invoke("desktop:relaunch"),
-
   localSimulator: {
     list: () => ipcRenderer.invoke("simulator:inspect", "list"),
     capture: (id) => ipcRenderer.invoke("simulator:inspect", "capture", id),
@@ -495,6 +502,7 @@ const bridge = {
     list: () => ipcRenderer.invoke("terminal:pane", "list"),
     read: (pane) => ipcRenderer.invoke("terminal:pane", "read", pane),
     send: (pane, text) => ipcRenderer.invoke("terminal:pane", "send", pane, text),
+    annotation: (pane, text) => ipcRenderer.invoke("terminal:pane", "annotation", pane, text),
   },
   readClaudeTerminalAccount: () => ipcRenderer.invoke("engine:claude-native-account"),
   openClaudeTerminal: (action) => ipcRenderer.invoke("engine:claude-native-terminal", action),
@@ -589,7 +597,8 @@ const bridge = {
   },
 
   updater: {
-    check: () => ipcRenderer.invoke("update:check"),
+    check: () => navigator.userActivation?.isActive === true
+      ? ipcRenderer.invoke("update:check") : Promise.reject(new Error("Choose Check for updates.")),
     install: () => isLocalPage || navigator.userActivation?.isActive === true
       ? ipcRenderer.invoke("update:install") : Promise.reject(new Error("Choose Restart to update.")),
     setAutomatic: (on) => isLocalPage || navigator.userActivation?.isActive === true
@@ -768,9 +777,7 @@ const bridge = {
     retry: () => ipcRenderer.invoke("place-move:retry"),
     seen: botId => ipcRenderer.invoke("place-move:seen", String(botId)),
     open: key => ipcRenderer.invoke("place-move:open", String(key)),
-    onChanged: cb => {
-      return listen("place-move:changed", () => cb());
-    },
+    onChanged: subscribeToSignal("place-move:changed"),
   } : undefined,
   // This computer's page and My Cloud's own page (main refuses any other): the other one's bots, listed beside this one's.
   placesTogether: process.argv.includes("--omb-company-desktop=1") ? {
@@ -787,9 +794,7 @@ const bridge = {
     openInPlace: (botId, fresh, key) => (isLocalPage ? ipcRenderer.invoke("places-together:open-in-place", ...(typeof key === "string" && key !== "cloud" ? [key] : []), String(botId), fresh === true) : Promise.resolve({ ok: false })),
     // Where the person dragged bots in the one list: main keeps it beside the switch, and checks every entry.
     arrange: entries => ipcRenderer.invoke("places-together:arrange", Array.isArray(entries) ? entries.slice(0, 2000) : []),
-    onChanged: cb => {
-      return listen("places-together:changed", () => cb());
-    },
+    onChanged: subscribeToSignal("places-together:changed"),
     // The notice of the default was drawn on this page, and the person closed it (main answers this computer's page only).
     noticeShown: () => ipcRenderer.invoke("places-together:notice-shown"),
     noticeDone: () => ipcRenderer.invoke("places-together:notice-done"),
@@ -813,9 +818,7 @@ const bridge = {
     state: () => ipcRenderer.invoke("two-places:state"),
     accept: key => ipcRenderer.invoke("two-places:accept", String(key)),
     dismiss: key => ipcRenderer.invoke("two-places:dismiss", String(key)),
-    onChanged: cb => {
-      return listen("two-places:changed", () => cb());
-    },
+    onChanged: subscribeToSignal("two-places:changed"),
   },
   // Who is signed in on this device: this app's own pages only (main checks the sender). No token ever comes through here.
   accounts: process.argv.includes("--omb-company-desktop=1") ? {
@@ -829,12 +832,8 @@ const bridge = {
     addCancel: () => ipcRenderer.invoke("accounts:add-cancel"),
     sheetPending: () => ipcRenderer.invoke("accounts:sheet-pending"),
     sheetClosed: () => ipcRenderer.invoke("accounts:sheet-closed"),
-    onChanged: cb => {
-      return listen("accounts:changed", () => cb());
-    },
-    onOpenSheet: cb => {
-      return listen("accounts:open-sheet", () => cb());
-    },
+    onChanged: subscribeToSignal("accounts:changed"),
+    onOpenSheet: subscribeToSignal("accounts:open-sheet"),
   } : undefined,
   // Any place's page: opens the accounts sheet on the rail's page, from the person's click. The page learns nothing of them.
   accountSheet: process.argv.includes("--omb-company-desktop=1") ? {
@@ -914,7 +913,8 @@ const bridge = {
       ? ipcRenderer.invoke("lend:allow-screen", isLocalPage ? id : null) : Promise.reject(new Error("Use the button to allow this.")),
     choose: id => isLocalPage || navigator.userActivation?.isActive === true
       ? ipcRenderer.invoke("lend:choose", isLocalPage ? id : null) : Promise.reject(new Error("Use the button to choose this.")),
-    wish: isLocalPage ? (address, on) => ipcRenderer.invoke("lend:wish", String(address ?? ""), on === true) : undefined,
+    wish: isLocalPage ? (address, on, attempt, deferUntilOpen) => ipcRenderer.invoke("lend:wish", String(address ?? ""), on === true,
+      typeof attempt === "string" ? attempt : undefined, ...(deferUntilOpen === true ? [true] : [])) : undefined,
   },
   confirm: message => ipcRenderer.invoke("dialog:confirm", message),
   /** The window onto My Cloud once it is the person's home: this computer's screen while My Cloud can't be opened, and

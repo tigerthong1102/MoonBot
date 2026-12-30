@@ -34,14 +34,20 @@ export function MoveChooser({ onClose }: { onClose: () => void }) {
   const root = useRef<HTMLDivElement>(null);
   const found = useMemo(() => filterBots(bots ?? [], query), [bots, query]);
   const chosenIds = useMemo(() => (bots ?? []).filter((bot) => chosen.has(bot.id)).map((bot) => bot.id), [bots, chosen]);
-  const changes = useMoveChanges(chosenIds, chosenIds.length === 1 ? (bots ?? []).find((bot) => bot.id === chosenIds[0])?.name ?? null : null);
+  const changes = useMoveChanges(chosenIds, chosenIds.length === 1 ? (bots ?? []).find((bot) => bot.id === chosenIds[0])?.name ?? null : null, busy);
   const allFound = found.length > 0 && found.every((bot) => chosen.has(bot.id));
   useEffect(() => {
     root.current?.querySelector<HTMLElement>("input")?.focus();
-    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); onClose(); } };
+  }, []);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); if (!busy) onClose(); }
+      if (busy && event.key === "Tab") { event.preventDefault(); event.stopPropagation(); root.current?.focus(); }
+    };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [onClose]);
+  }, [onClose, busy]);
+  useEffect(() => { if (busy) root.current?.focus({ preventScroll: true }); }, [busy]);
   const toggle = (id: string) => setChosen((before) => {
     const next = new Set(before);
     if (!next.delete(id)) next.add(id);
@@ -53,23 +59,23 @@ export function MoveChooser({ onClose }: { onClose: () => void }) {
     return next;
   });
   const go = (work: (() => Promise<unknown>) | undefined) => {
-    if (!work) return;
+    if (busy || !work) return;
     setBusy(true);
     setError(null);
     void work().then(onClose, (cause: unknown) => setError(ipcErrorText(cause) ?? t("cloudSend.choose.failed"))).finally(() => setBusy(false));
   };
   const page = bridge();
   return createPortal(<div className="ui-scrim fixed inset-0 z-[80] flex items-center justify-center p-4">
-    <div ref={root} role="dialog" aria-modal="true" aria-labelledby="move-chooser-title" data-move-chooser=""
+    <div ref={root} role="dialog" aria-modal="true" aria-labelledby="move-chooser-title" data-move-chooser="" aria-busy={busy} tabIndex={-1}
       className={`ui-modal relative flex max-h-[min(640px,calc(100dvh-32px))] w-[min(440px,calc(100vw-32px))] flex-col border-0 p-5 text-ink${changes.view ? " overflow-y-auto" : ""}`}>
       <h2 id="move-chooser-title" className="pe-8 text-[17px] font-semibold">{t("cloudSend.choose.title")}</h2>
       <p className="mt-1 text-[14px] leading-5 text-ink-secondary">{t("cloudSend.choose.line")} {t("cloudSend.dataStays")}</p>
       <button type="button" disabled={busy} data-move-everything="" className={`${PRIMARY_BUTTON} mt-4 w-full justify-center`}
         onClick={() => go(page?.moveEverything)}>{t("cloudSend.choose.everything")}</button>
       <div className="mt-4 flex items-center gap-2">
-        <input type="search" value={query} placeholder={t("cloudSend.choose.search")} aria-label={t("cloudSend.choose.search")} data-move-search=""
+        <input type="search" disabled={busy} value={query} placeholder={t("cloudSend.choose.search")} aria-label={t("cloudSend.choose.search")} data-move-search=""
           onChange={(event) => { setQuery(event.target.value); setShown(CHOOSER_PAGE); }} className="min-w-0 flex-1 rounded-lg border border-hairline/50 bg-inset px-3 py-2 text-[13px] text-ink placeholder:text-ink-secondary focus:border-accent focus:outline-none disabled:opacity-50" />
-        <button type="button" data-move-select-all="" disabled={!found.length} onClick={toggleFound} className="ui-button whitespace-nowrap px-2.5 py-1.5 text-[13px]">
+        <button type="button" data-move-select-all="" disabled={busy || !found.length} onClick={toggleFound} className="ui-button whitespace-nowrap px-2.5 py-1.5 text-[13px]">
           {t(allFound ? "cloudSend.choose.clear" : "cloudSend.choose.selectAll")}
         </button>
       </div>
@@ -78,14 +84,14 @@ export function MoveChooser({ onClose }: { onClose: () => void }) {
         {found.slice(0, shown).map((bot) => {
           const on = chosen.has(bot.id);
           return <li key={bot.id}>
-            <button type="button" role="checkbox" aria-checked={on} data-move-bot={bot.id} onClick={() => toggle(bot.id)} className="flex w-full items-center gap-2.5 px-3 py-2 text-start text-[14px] hover:bg-raised">
+            <button type="button" role="checkbox" aria-checked={on} disabled={busy} data-move-bot={bot.id} onClick={() => toggle(bot.id)} className="flex w-full items-center gap-2.5 px-3 py-2 text-start text-[14px] hover:bg-raised">
               <span className="min-w-0 flex-1 truncate" dir="auto">{bot.name}</span>
               {on && <Check size={15} aria-hidden="true" />}
             </button>
           </li>;
         })}
         {bots !== null && !found.length && <li className="px-3 py-3 text-[13px] text-ink-tertiary">{t("cloudSend.choose.none")}</li>}
-        {found.length > shown && <li><button type="button" data-move-more="" className="w-full px-3 py-2 text-[13px] text-ink-secondary hover:bg-raised" onClick={() => setShown((count) => count + CHOOSER_PAGE)}>
+        {found.length > shown && <li><button type="button" data-move-more="" disabled={busy} className="w-full px-3 py-2 text-[13px] text-ink-secondary hover:bg-raised" onClick={() => setShown((count) => count + CHOOSER_PAGE)}>
           {t("cloudSend.choose.more", { count: found.length - shown })}
         </button></li>}
       </ul>
@@ -96,8 +102,8 @@ export function MoveChooser({ onClose }: { onClose: () => void }) {
         {busy && <Loader2 size={14} aria-hidden="true" className="me-1.5 animate-spin" />}
         {chosen.size === 1 ? t("cloudSend.choose.moveOne") : t("cloudSend.choose.moveSome", { count: chosen.size })}
       </button>
-      <div className="mt-1 flex justify-center"><NotNowButton onClick={onClose} /></div>
-      <button type="button" onClick={onClose} aria-label={t("common.close")} className="ui-icon-button absolute end-3 top-3"><X size={16} /></button>
+      <div className="mt-1 flex justify-center"><NotNowButton onClick={onClose} disabled={busy} /></div>
+      <button type="button" disabled={busy} onClick={onClose} aria-label={t("common.close")} className="ui-icon-button absolute end-3 top-3"><X size={16} /></button>
     </div>
   </div>, document.body);
 }
@@ -121,19 +127,19 @@ function useBotMoveState(): BotMoveState | null {
 export function useMoveToMyCloud() {
   const known = useBotMoveState();
   const [asked, setAsked] = useState<Bot | null>(null);
-  const changes = useMoveChanges(asked ? [asked.id] : [], asked?.name ?? null);
   const [busy, setBusy] = useState(false);
+  const changes = useMoveChanges(asked ? [asked.id] : [], asked?.name ?? null, busy);
   const [error, setError] = useState<string | null>(null);
   const confirm = () => {
     const page = bridge();
-    if (!asked || !page?.moveBots) return;
+    if (busy || !asked || !page?.moveBots) return;
     setBusy(true);
     setError(null);
     void page.moveBots([asked.id], changes.choice ?? undefined).then(() => setAsked(null), (cause: unknown) => setError(ipcErrorText(cause) ?? t("cloudSend.choose.failed"))).finally(() => setBusy(false));
   };
   const names = { bot: asked?.name ?? "" };
   const can = (bot: Bot) => Boolean(known?.available && !bot.defaultBot && !bot.movedTo && !known.moving.includes(bot.id));
-  const ask = (bot: Bot) => { setError(null); setAsked(bot); };
+  const ask = (bot: Bot) => { if (!busy) { setError(null); setAsked(bot); } };
   return {
     /** Whether this bot can move to My Cloud now, and the confirm that moves it. `moving`: it is on its way there. */
     can, ask, moving: (bot: Bot) => Boolean(known?.moving.includes(bot.id)),
@@ -146,7 +152,7 @@ export function useMoveToMyCloud() {
         {changes.view}
         {error && <span role="alert" className="text-danger">{error}</span>}
       </span>}
-      confirmLabel={t("cloudSend.botMove.confirm")} pending={busy} onCancel={() => setAsked(null)} onConfirm={confirm} />,
+      confirmLabel={t("cloudSend.botMove.confirm")} pending={busy} onCancel={() => { if (!busy) setAsked(null); }} onConfirm={confirm} />,
   };
 }
 

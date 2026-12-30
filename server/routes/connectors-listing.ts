@@ -3,7 +3,7 @@
 import type { AppConfig } from "../config.ts";
 import type * as Composio from "../composio.ts";
 import type { ConnectorServiceState } from "../composio.ts";
-import type { RequestAuth } from "../request-auth.ts";
+import { ownerOrAdmin, type RequestAuth } from "../request-auth.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 export interface ConnectorListingDeps {
@@ -43,11 +43,18 @@ export function createConnectorListingRoutes(deps: ConnectorListingDeps): RouteH
       }
       // The page's Refresh asks with no-cache; every other reader shares one read.
       const inventory = await composio.sharedConnectedInventory(cfg, { fresh: req.headers["cache-control"] === "no-cache" });
+      const listing = deps.own ? await deps.own(auth, inventory.services) : { services: inventory.services };
+      // An older broker can supply display rows without proving absence of other accounts.
+      const inventoryComplete = inventory.complete && inventory.accountProof === true;
+      const canManage = auth && ownerOrAdmin(auth) && !("ownApps" in listing && listing.ownApps)
+        && !Object.values(listing.services).some((row) => row && typeof row === "object" && "own" in row && row.own);
       return json(res, 200, {
         configured: true,
         credentialStore: "ok",
-        inventoryComplete: inventory.complete,
-        ...(deps.own ? await deps.own(auth, inventory.services) : { services: inventory.services }),
+        inventoryComplete,
+        ...listing,
+        ...(canManage && inventory.complete && inventory.legacyBroker ? { verifyFirstConnection: true } : {}),
+        ...(canManage && inventoryComplete ? { accountDisconnectScope: "account-v1" } : {}),
       });
     }
     return PASS;

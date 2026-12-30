@@ -52,5 +52,6 @@ export function routineIncidents(visibleRuns: readonly IncidentRun[]): Map<strin
 
 export function incidentReminderDue(runs: readonly IncidentRun[], run: IncidentRun): boolean {
   const incident = routineIncidents(runs.filter(r => r.routineId === run.routineId)).get(run.id);
-  return !!incident && !incident.seen && (incident.runs.length === 1 || incident.lastAt - (incident.reminderAt ?? incident.firstAt) >= REMINDER_INTERVAL);
+  if (!incident || incident.resolved || incident.seen || incident.runs.at(-1) !== run.id) return false;
+  return (incident.runs.length === 1 || incident.lastAt - (incident.reminderAt ?? incident.firstAt) >= REMINDER_INTERVAL);
 }

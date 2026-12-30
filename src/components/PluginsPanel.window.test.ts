@@ -61,16 +61,17 @@ const catalog = (count: number) => Array.from({ length: count }, (_, index) => (
 // happy-dom lays nothing out: the pop-up's scroller gets a fixed view, each tile a fixed height, the list starts at the
 // top of the scrolled content, and in two-column mode the grid resolves its columns and row gap as the browser would.
 const layout = vi.hoisted(() => ({ columns: 1 }));
+const scrollArea = "[data-apps-scroll].overflow-y-auto";
 Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
   configurable: true,
   get(this: HTMLElement) {
-    if (this.classList.contains("overflow-y-auto")) return VIEW;
+    if (this.matches(scrollArea)) return VIEW;
     return this.hasAttribute("data-app-tile") ? TILE : 0;
   },
 });
 const realRect = Element.prototype.getBoundingClientRect;
 Element.prototype.getBoundingClientRect = function (this: Element) {
-  const view = this.closest<HTMLElement>(".overflow-y-auto");
+  const view = this.closest<HTMLElement>(scrollArea);
   return view && view !== this ? DOMRect.fromRect({ x: 0, y: -view.scrollTop, width: 0, height: 0 }) : realRect.call(this);
 };
 const realStyle = window.getComputedStyle.bind(window);
@@ -98,7 +99,7 @@ const open = async () => {
   root = createRoot(host);
   await draw();
 };
-const scroller = () => host.querySelector<HTMLElement>(".overflow-y-auto")!;
+const scroller = () => host.querySelector<HTMLElement>(scrollArea)!;
 const list = () => host.querySelector<HTMLElement>('[data-apps-section="apps-grid-title"] .grid')!;
 const listed = () => Array.from(list().querySelectorAll<HTMLElement>("[data-app-tile]")).map((tile) => tile.dataset.appTile!).filter((slug) => slug !== "x");
 const mounted = () => host.querySelectorAll("[data-app-tile]").length;

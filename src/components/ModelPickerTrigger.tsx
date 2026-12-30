@@ -16,13 +16,14 @@ import { InstanceProviderMark } from "./ProviderIcons";
  * In the chat header, `folded` (a side panel narrows the chat) leaves only the mark, in a round button the size of the
  * header's others; `summary` then names the model for screen readers. styles.css (`[data-model-pill]`) glides the
  * width and eases the words out and back in; the fold is off with reduced motion. */
-export function SimpleModelTrigger({ active, selection, attention, contained, size, folded = false, summary, badge, className, ...button }: ComponentProps<"button"> & {
+export function SimpleModelTrigger({ active, selection, attention, contained, size, folded = false, modelOnly = false, summary, badge, className, ...button }: ComponentProps<"button"> & {
   active: InstanceInfo | undefined;
   selection: ModelSelection;
   attention: string | undefined;
   contained: boolean;
   size: "sm" | "md";
   folded?: boolean;
+  modelOnly?: boolean;
   summary: string;
   /** A small mark after the model's name: the place a bot opened in place runs on. */
   badge?: ReactNode;
@@ -33,7 +34,8 @@ export function SimpleModelTrigger({ active, selection, attention, contained, si
       {...button}
       data-model-pill={header ? "" : undefined}
       data-folded={header && folded ? "" : undefined}
-      aria-label={header && folded ? summary : undefined}
+      data-chat-model={modelOnly || undefined}
+      aria-label={modelOnly || (header && folded) ? summary : undefined}
       className={cn(
         "group flex items-center rounded-full text-[13px] leading-[18px] text-ink-secondary disabled:cursor-not-allowed disabled:text-ink-tertiary",
         contained
@@ -52,10 +54,10 @@ export function SimpleModelTrigger({ active, selection, attention, contained, si
       {/* The fold's track: a grid column going from 1fr to 0fr shrinks the pill to its mark without measuring it. */}
       <span data-model-pill-rest={header ? "" : undefined} className={cn("min-w-0", header ? "grid" : "contents")}>
         <span className={header ? "flex min-w-0 items-center overflow-hidden whitespace-nowrap" : "contents"}>
-          <span data-model-pill-words={header ? "" : undefined} className={cn("min-w-0 truncate", !contained && "max-w-[160px]")}>{modelName(active, selection.model)}</span>
-          {selection.variant !== undefined && <span data-model-pill-words={header ? "" : undefined} className="shrink-0 whitespace-pre">{variantSuffix(active, selection.model, selection.variant)}</span>}
+          <span data-model-pill-words={header ? "" : undefined} className={cn("min-w-0 truncate", !contained && "max-w-[160px]")}>{modelOnly ? <bdi>{modelName(active, selection.model)}</bdi> : modelName(active, selection.model)}</span>
+          {!modelOnly && selection.variant !== undefined && <span data-model-pill-words={header ? "" : undefined} className="shrink-0 whitespace-pre">{variantSuffix(active, selection.model, selection.variant)}</span>}
           <span data-model-pill-tail={header ? "" : undefined} className={header ? "flex shrink-0 items-center" : "contents"}>
-            {import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && header && offeredEffortLevels(active, selection.model).length > 0 && (
+            {!modelOnly && import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && header && offeredEffortLevels(active, selection.model).length > 0 && (
               <span data-model-effort className="ms-1 max-w-24 truncate text-ink-secondary">
                 · {selection.effort ? effortLabel(selection.effort) : t("model.simple.auto")}
               </span>

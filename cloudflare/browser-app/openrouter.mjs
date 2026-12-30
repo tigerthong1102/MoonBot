@@ -15,7 +15,7 @@ export async function connectProvider(vault, sid, data) {
   if (!pending || pending.sid !== sid || data.provider !== "openrouter" || data.key !== undefined)
     return {error:403};
   const key = await exchangeOpenRouter(pending, data.oauth.state, data.oauth.code);
-  return key ? checkConnection({provider:"openrouter", key, autoModel:data.autoModel}) : {error:422};
+  return key ? checkConnection({provider:"openrouter", key, model:data.model, autoModel:data.autoModel}) : {error:422};
 }
 
 // The popup never sees the verifier, API key, account cookie contents or draft.

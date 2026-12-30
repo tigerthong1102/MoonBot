@@ -20,6 +20,29 @@ class ModelRulesTest {
     private val saved = ModelSelection("codex", "gpt-5", effort = "medium")
 
     @Test
+    fun `per-model support wins and a fresh model defaults to Medium only when supported`() {
+        val both = codex.models.options.mapIndexed { index, option -> option.copy(effortLevels =
+            if (index == 0) emptyList() else listOf("low","medium","high")) }
+        val target = codex.copy(models=codex.models.copy(options=both))
+        assertEquals(emptyList(), ModelRules.effortLevels(target, both.first().id))
+        assertEquals("medium", ModelRules.levelAfterPick(target, both.last().id, saved.copy(effort=null)))
+        assertNull(ModelRules.levelAfterPick(target,both.first().id,saved.copy(effort=null)))
+        assertEquals("high", ModelRules.levelAfterPick(target,both.last().id,saved.copy(effort="high")))
+        val blocked=target.copy(models=target.models.copy(options=listOf(both.first().copy(orgBlocked=true))))
+        assertFalse(ModelRules.canApply(true,false,blocked,saved.copy(effort="high"),saved))
+    }
+
+    @Test
+    fun `variant-only routes encode variant not effort`() {
+        val m=codex.models.options[0].copy(variants=listOf(com.openmausbot.companion.core.ModelVariant("medium","Medium")))
+        val scoped=codex.copy(capabilities=codex.capabilities?.copy(modelVariants=true),models=codex.models.copy(options=listOf(m)))
+        assertEquals(listOf("medium"),ModelRules.effortLevels(scoped,m.id))
+        val picked=ModelRules.selection(scoped,scoped.id,m.id,"medium")
+        assertEquals("medium",picked.variant)
+        assertNull(picked.effort)
+    }
+
+    @Test
     fun `changing provider requires a real chat selection when the default is blank`() {
         for (blank in listOf("", "  ")) {
             val provider = instance("other", default = blank, options = listOf("chat" to "Chat"))
@@ -114,6 +137,26 @@ class ModelRulesTest {
         assertEquals("gemini (Unavailable)", ModelRules.instanceLabel(gone.copy(displayName = "  ")))
         assertEquals("X-High", ModelRules.effortLabel("xhigh"))
         assertEquals("Medium", ModelRules.effortLabel("medium"))
+    }
+
+
+    @Test
+    fun `unverified unavailable account or policy cannot offer or save a default not on the list`() {
+        val changed = saved.copy(effort = "high")
+        val blocked=listOf(codex.copy(snapshot=codex.snapshot.copy(unverified=true)),
+            codex.copy(snapshot=codex.snapshot.copy(authenticated=false)),
+            codex.copy(modelsUnconfirmed=true),
+            codex.copy(policy=kotlinx.serialization.json.JsonPrimitive(true)),
+            codex.copy(models=codex.models.copy(defaultModel=saved.model,options=emptyList())))
+        for (engine in blocked) {
+            assertTrue(ModelRules.offeredModels(engine).isEmpty())
+            assertFalse(ModelRules.canApply(true,false,engine,changed,saved))
+        }
+        val different=claude.copy(models=claude.models.copy(defaultModel="not-listed"))
+        assertFalse("not-listed" in ModelRules.offeredModels(different))
+        assertEquals("",ModelRules.defaultsFor(different,saved).model)
+        assertFalse(ModelRules.canApply(true,false,different,ModelSelection(different.instanceId,"not-listed"),saved))
+        assertFalse(ModelRules.canApply(true,false,codex,changed.copy(instanceId="another"),saved))
     }
 
     private fun instance(

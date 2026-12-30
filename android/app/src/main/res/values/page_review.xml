@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="page_review_request">Request a Mac review</string>
+    <string name="page_review_note">Check this page version and audience. Sharing is a separate action on your Mac.</string>
+    <string name="page_review_owner">Only me</string>
+    <string name="page_review_public">Public link</string>
+    <string name="page_review_version">Version %1$d</string>
+    <string name="page_review_check">Check status</string>
+    <string name="page_review_pending">Sent for review. Nothing was published.</string>
+    <string name="page_review_reviewed">Reviewed on Mac. Nothing was published.</string>
+    <string name="page_review_closed">Review closed. Nothing was published.</string>
+    <string name="page_review_unavailable">Unavailable. Check your Mac connection and permissions.</string>
+    <string name="private_publish_request">Request private publication</string>
+    <string name="private_publish_published">Published privately on Mac.</string>
+    <string name="private_publish_uncertain">Publication result uncertain. Check the Mac before trying again.</string>
+    <string name="private_publish_check">Check private publication</string>
+    <string name="private_publish_pending">Waiting for Mac confirmation or result.</string>
+    <string name="private_publish_closed">Private publication request closed. Check the Mac.</string>
+    <string name="private_publish_note">Only this version can be published privately after Mac confirmation.</string>
+</resources>

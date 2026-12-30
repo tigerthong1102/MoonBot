@@ -70,6 +70,13 @@ final class ChannelTaskUpdatesTests: XCTestCase {
         XCTAssertEqual(state.updates.map { $0.chat.threadId }, ["first", "second"])
         XCTAssertEqual(state.updates.map(\.line), ["reply-first", "reply-second"])
         XCTAssertTrue(state.updates.allSatisfy { $0.kind == .toReview && $0.chat.unread })
+        for kind in ["app", "text"] {
+            let secret = try JSONDecoder().decode(Message.self, from: Data("""
+            {"id":"message-first","role":"bot","kind":"\(kind)","at":1,"text":"/api/published-pages/private/?omb_page_code=fake","publishedPage":{"state":"live","title":"Tin mới","visibility":"owner"}}
+            """.utf8))
+            state.apply(.messagePatch(threadId: "first", message: secret))
+            XCTAssertEqual(state.updates.first { $0.chat.threadId == "first" }?.line, "Tin mới")
+        }
         var room = try XCTUnwrap(fleet.groups.first)
         room.tasks?[1].unread = false
         state.hydrate(Fleet(bots: [], groups: [room]))

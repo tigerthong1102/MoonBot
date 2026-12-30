@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="apps_dashboard_title">Aplikacje i witryny</string>
+    <string name="apps_dashboard_saved">Zapisane aplikacje</string>
+    <string name="apps_dashboard_published">Opublikowane</string>
+    <string name="apps_dashboard_empty_local">Brak zapisanych aplikacji</string>
+    <string name="apps_dashboard_empty_sites">Jeszcze nic nie opublikowano</string>
+    <string name="apps_dashboard_error">Nie udało się wczytać aplikacji</string>
+    <string name="apps_dashboard_use_on_computer">Używaj zapisanych aplikacji na swoim komputerze</string>
+    <string name="apps_dashboard_open_website">Otwórz witrynę</string>
+    <string name="apps_dashboard_open_on_computer">Otwórz na swoim komputerze</string>
+    <string name="apps_dashboard_taken_down">Wycofano z publikacji</string>
+    <string name="apps_dashboard_not_live">Jeszcze nie jest online</string>
+    <string name="apps_dashboard_refresh">Odśwież</string>
+    <string name="apps_dashboard_saved_item">Zapisana aplikacja</string>
+    <string name="apps_dashboard_published_item">Opublikowana witryna</string>
+</resources>

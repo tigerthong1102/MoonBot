@@ -2,6 +2,9 @@
 package com.openmausbot.companion.core
 
 sealed class Chat {
+    val shopReadOnly: Boolean
+        get() = this is BotChat && bot.tasks?.any { it.threadId == threadId && it.shopReadOnly == true } == true
+
     abstract val id: String
     abstract val threadId: String
     abstract val name: String

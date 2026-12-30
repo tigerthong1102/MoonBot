@@ -55,6 +55,7 @@ export async function personalText({ledger,profile,session,scope,body,send,http,
       admit() {
         eligible();
         db.prepare("INSERT OR IGNORE INTO mobile_byok_threads(owner,thread,keyHash,provider) VALUES (?,?,?,?)").run(owner,thread,current.keyHash,provider);
+        native.preserveFirstTurnName(owner,thread,prompt);
         db.prepare("INSERT INTO mobile_turns(owner,thread,id,prompt,state,created) VALUES (?,?,?,?,'running',?)").run(owner,thread,id,prompt,Date.now());
         db.prepare("INSERT INTO mobile_native_turn_instances VALUES (?,?,?)").run(owner,id,instance);
         db.prepare("UPDATE mobile_threads SET updated=? WHERE owner=? AND id=?").run(Date.now(),owner,thread);

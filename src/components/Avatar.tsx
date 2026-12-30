@@ -1,4 +1,5 @@
 // Modified for StartupBot.
+import { accountChief, useAccountIcons } from "@/lib/account-icons";
 import {
   forwardRef,
   memo,
@@ -230,6 +231,10 @@ export const MausAvatar = memo(forwardRef(MausAvatarComponent));
 export type BotAvatarProps = Omit<MausAvatarProps, "color" | "gradient"> & {
   readable?: boolean;
   bot: {
+    chiefOfStaff?: boolean;
+    section?: string;
+    title?: string;
+    hidden?: boolean;
     name?: string;
     color: MausColor;
     avatarUrl?: string | null;
@@ -261,6 +266,9 @@ export function resolveBotAvatarOutcome(params: {
 }
 
 export function BotAvatar({ bot, size = 44, label, readable = false, ...mascotProps }: BotAvatarProps) {
+  const icons = useAccountIcons()?.icons;
+  const synced = icons?.mascot || (icons?.mascotRevision ? "animal-cat" : undefined);
+  const mascot = accountChief(bot) && isAnimalBody(synced) ? synced : undefined;
   const profile = botAvatarProfile(bot);
   // The standalone web workspace stores a bounded, canvas-encoded JPEG.
   // Keep the shared desktop attachment policy unchanged.
@@ -275,7 +283,7 @@ export function BotAvatar({ bot, size = 44, label, readable = false, ...mascotPr
   useEffect(() => setImageFailed(false), [profile.avatarUrl]);
 
   const outcome = resolveBotAvatarOutcome({
-    avatarCrop: profile.avatarCrop,
+    avatarCrop: mascot ? "mascot" : profile.avatarCrop,
     hasUrl: Boolean(profile.avatarUrl),
     imageFailed,
   });
@@ -283,7 +291,7 @@ export function BotAvatar({ bot, size = 44, label, readable = false, ...mascotPr
   if (outcome !== "flatImage") {
     return (
       <MausAvatar
-        bodyId={wornBody(bot.mascotBody, bot.color, festival) ?? "cursor"}
+        bodyId={mascot ?? wornBody(bot.mascotBody, bot.color, festival) ?? "cursor"}
         {...mascotProps}
         color={bot.color}
         faceColor={bot.mascotFaceColor}

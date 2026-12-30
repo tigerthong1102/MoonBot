@@ -3,6 +3,7 @@ import SwiftUI
 
 struct ShareRootView: View {
     @ObservedObject var model: ShareViewModel
+    @State private var allowShare = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -15,6 +16,9 @@ struct ShareRootView: View {
                     if !model.destinations.isEmpty { destinationPicker }
                     if model.phase == .ready || model.phase == .sending {
                         instructionField
+                        Toggle(isOn: $allowShare) {
+                            Text("shareOnce", tableName: "ProductPrivacy").font(.footnote)
+                        }.disabled(!model.canEdit)
                     }
                     if let error = model.errorMessage { errorCard(error) }
                     if let warning = model.imageCompatibilityMessage,
@@ -32,6 +36,8 @@ struct ShareRootView: View {
             footer
         }
         .background(Color(uiColor: .systemGroupedBackground))
+        .onChange(of: model.selectedComputerID) { _, _ in allowShare = false }
+        .onChange(of: model.selectedDestinationID) { _, _ in allowShare = false }
         .task { await model.start() }
     }
 
@@ -278,6 +284,7 @@ struct ShareRootView: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Button {
+                guard !model.retrySendsPreparedMessage || allowShare else { return }
                 model.retry()
             } label: {
                 Text(model.retrySendsPreparedMessage ? "Try sending again" : "Try again")
@@ -310,6 +317,7 @@ struct ShareRootView: View {
 
     private var footer: some View {
         Button {
+            guard allowShare else { return }
             model.send()
         } label: {
             HStack(spacing: 8) {
@@ -323,7 +331,7 @@ struct ShareRootView: View {
         }
         .buttonStyle(.borderedProminent)
         .buttonBorderShape(.roundedRectangle(radius: 14))
-        .disabled(!model.canSend)
+        .disabled(!model.canSend || !allowShare)
         .padding(16)
         .background(Color(uiColor: .secondarySystemGroupedBackground))
     }

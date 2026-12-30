@@ -1,3 +1,4 @@
+import { BrowserBusinessReports } from "./automations/BrowserBusinessReports";
 import { Select } from "./Select";
 import { DesktopInstallers } from "./BrowserDownloads";
 import { useEffect, useRef, useState } from "react";
@@ -126,10 +127,11 @@ export function BrowserDesktopTool({automation,onBack}:{automation?:boolean;onBa
     <ToolPageHeader backLabel={t("automations.back")} onBack={onBack} backRef={back}>
       <h1 className={TOOL_PAGE_TITLE}>{title}</h1>
     </ToolPageHeader>
-    <div className="mx-auto w-full max-w-lg overflow-y-auto px-6 py-12">
+    <div className="mx-auto w-full max-w-2xl overflow-y-auto px-4 py-8 sm:px-6">
+      {automation && <BrowserBusinessReports />}
       <p className="mb-4 text-sm leading-6">{automation ? (vi()
-        ? "Hãy tạo và chạy lịch tự động trong ứng dụng máy tính. Phiên web không chạy công việc nền."
-        : "Create and run schedules in the desktop app. This browser workspace does not run background jobs.") : desktopNote()}</p>
+        ? "Bạn có thể lưu lịch báo cáo ở trạng thái tạm dừng trên web. Công việc nền cần ứng dụng máy tính."
+        : "You can save paused reports here. Background jobs require the desktop app.") : desktopNote()}</p>
       <DesktopInstallers/>
     </div>
   </ToolPage>;

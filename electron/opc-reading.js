@@ -1,3 +1,5 @@
+import { figureRuns } from "../shared/ken-figures.mjs";
+
 export function reading(node, source) {
   const text = node("pre");
   text.dataset.kenText = "";
@@ -5,6 +7,29 @@ export function reading(node, source) {
     const hidden = node("i", value);
     hidden.hidden = true;
     return hidden;
+  }
+  function prose(line, value) {
+    for (const run of figureRuns(value)) {
+      if (typeof run === "string") {
+        line.append(document.createTextNode(run));
+        continue;
+      }
+      const isolate = node("bdi");
+      isolate.setAttribute("dir", "ltr");
+      const formula = node("bdo");
+      formula.setAttribute("dir", "ltr");
+      run.forEach((part, i) => {
+        if (i) formula.append(node("wbr"));
+        formula.append(document.createTextNode(part));
+      });
+      isolate.append(formula);
+      line.append(isolate);
+    }
+  }
+  function bold(value) {
+    const heading = node("b");
+    prose(heading, value);
+    return heading;
   }
   function paragraph(value) {
     if (!value) return;
@@ -18,12 +43,13 @@ export function reading(node, source) {
     const emphasis = content.match(/^(?:([#]{1,4} )(.+)|(\*\*)([^*]+)\*\*)/u);
     const title = content.match(/^[^:\n：]{1,44}(?:[:：](?!\/)| — )/u)?.[0];
     if (emphasis) {
-      line.append(marker(emphasis[1] || "**"),node("b",emphasis[2] || emphasis[4]));
+      line.append(marker(emphasis[1] || "**"),bold(emphasis[2] || emphasis[4]));
       if (emphasis[3]) line.append(marker("**"));
-      line.append(document.createTextNode(content.slice(emphasis[0].length)));
+      prose(line, content.slice(emphasis[0].length));
     } else if (title && /\p{L}/u.test(title)) {
-      line.append(node("b",title),document.createTextNode(content.slice(title.length)));
-    } else line.append(document.createTextNode(content));
+      line.append(bold(title));
+      prose(line, content.slice(title.length));
+    } else prose(line, content);
     text.append(line);
   }
   const lines = String(source).split("\n");

@@ -43,7 +43,15 @@ export function connectMobileVoice(receive, available) {
   const platform = new URLSearchParams(location.search).get("mobile");
   function bind(send) {
     return {
-      requestMicrophone: () => navigator.userActivation.isActive,
+      requestMicrophone: () => navigator.userActivation?.isActive === true,
+      requestHeldMicrophone: event => {
+        // A touch can still be down before the WebView reports click activation.
+        const mic = document.getElementById("dictate-voice");
+        if (!(event instanceof PointerEvent) || !event.isTrusted || !event.isPrimary ||
+          event.type !== "pointerdown" || event.button !== 0 || !mic?.contains(event.target) ||
+          !mic.hasPointerCapture?.(event.pointerId) || mic.disabled || mic.hidden || document.hidden) return false;
+        return event.pointerType === "touch" || navigator.userActivation?.isActive === true;
+      },
       async dictate(action, id) {
         if (action === "start" && !navigator.userActivation.isActive) return false;
         send({ action, id });

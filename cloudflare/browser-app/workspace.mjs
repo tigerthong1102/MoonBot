@@ -1,12 +1,17 @@
+import {reportStore} from "./business-reports.mjs";
+import {splitBrowserDocuments} from "../../shared/browser-documents.ts";
 import {roomThreadSummaries} from "./room-feed.mjs";
 import {nextReaction,normalizeReaction} from "../../shared/reactions.ts";
 import {replyTargetIn,promptWithReply} from "../../server/replies.ts";
 import {newLook} from "./ken.mjs";
+import {browserTranscript} from "./account-transcript.mjs";
 import {clearPictures,pictureUsage,reservePictures,pagePictures,photoSelection,pictureResponse,pictureSchema,savePictures,unlinkPictures} from "./pictures.mjs";
 import {configureRoom,planRoom,answerRoom} from "./room-turns.mjs";
 import { normalizeConnectorScopes } from "../../shared/connector-scopes.ts";
+import {allowedMemory,withMemory} from "../../shared/account-memory.ts";
 import {webTwin} from "./twin.mjs";
 import {webIntent} from "./web-search.mjs";
+import {webToday} from "./today.mjs";
 import { catalogEfforts,efforts,imageInput } from "./routes.mjs";
 import { lastExchange, cleanSuggestion, SUGGESTION_MAX_WORDS } from "../../shared/suggested-reply.ts";
 import {updateWebPreferences, dataSummary, importTranscript} from "./preferences.mjs";
@@ -55,10 +60,10 @@ function applyAppearance(a,data){
     a.mascotBodyColor=value?.toLowerCase() ?? null;
   }
 }
-function bot(name,existing,language) {
+function bot(name,existing,language,reserved) {
   const main = task("Main");
   return { id:uuid(), threadId:main.threadId, mainThreadId:main.threadId, name, title:"", description:"",
-    soul:"", soulHash:emptySoul, createdAt:main.createdAt, notifications:true, ...newLook(existing,language), mascotMaterial:"matte",
+    soul:"", soulHash:emptySoul, createdAt:main.createdAt, notifications:true, ...newLook(existing,language,reserved), mascotMaterial:"matte",
     avatarUrl:null, approvalMode:"ask", autoApprove:false, unread:false,
     modelSelection:defaultModel, waitingForTeammates:false, tasks:[main] };
 }
@@ -66,6 +71,8 @@ const schema = [
   ...pictureSchema,
   "CREATE TABLE IF NOT EXISTS meta (id INTEGER PRIMARY KEY, revision INTEGER NOT NULL, owner TEXT NOT NULL, prefs TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS agents (id TEXT PRIMARY KEY, data TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS web_twin_usage (at INTEGER NOT NULL, provider TEXT NOT NULL, model TEXT NOT NULL, input INTEGER, output INTEGER, nanos INTEGER)",
+  "CREATE INDEX IF NOT EXISTS web_twin_usage_time ON web_twin_usage(at)",
   "CREATE TABLE IF NOT EXISTS messages (seq INTEGER PRIMARY KEY, thread TEXT NOT NULL, data TEXT NOT NULL, send TEXT UNIQUE)",
   "CREATE INDEX IF NOT EXISTS messages_thread ON messages(thread,seq)",
   "CREATE INDEX IF NOT EXISTS messages_children ON messages(thread,json_extract(data,'$.parentId'),seq)",
@@ -104,7 +111,12 @@ export function restore(sql, transaction, snapshot, owner) {
 }
 const decoded = row => row ? JSON.parse(row.data) : null;
 const clean = (s,n) => typeof s === "string" && s.trim().length <= n ? s.trim() : "";
-export function store(sql, transaction, owner, notify, selection=defaultModel, allowed=[selection.model], catalog={skills:[],files:[]}, temporary=false, runningTurns=new Map(), newBotEfforts=null, language=undefined) {
+export function store(sql, transaction, owner, notify, selection=defaultModel, allowed=[selection.model], catalog={skills:[],files:[]}, temporary=false, runningTurns=new Map(), newBotEfforts=null, language=undefined, vision=[]) {
+  // This capability hint is server-authenticated and is only consumed once, when the workspace is created.
+  // Do not change an existing Ken, including one whose owner deliberately retained the provider default.
+  const firstUse=selection.firstUseEffort==="medium";
+  if ("firstUseEffort" in selection) { selection={...selection}; delete selection.firstUseEffort; }
+  const canSee=(id,model)=>vision.find(([service,name])=>id===service && name===model)?.[2] ?? imageInput(id,model);
   setup(sql);
   const first = (...args) => sql(...args)[0];
   const save = a => sql("INSERT INTO agents(id,data) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data",a.id,JSON.stringify(a));
@@ -129,7 +141,8 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
   const agents = () => sql("SELECT data FROM agents ORDER BY rowid").map(decodeAgent);
   if (!first("SELECT owner FROM meta WHERE id=1")) transaction(()=>{
     sql("INSERT INTO meta VALUES(1,0,?,?)",owner,"{}");
-    save({...bot(DEFAULT_BOT_NAME,[],language),title:CEO_TITLE,color:DEFAULT_BOT_COLOR,chiefOfStaff:true,defaultBot:{}});
+    save({...bot(DEFAULT_BOT_NAME,[],language),title:CEO_TITLE,color:DEFAULT_BOT_COLOR,chiefOfStaff:true,defaultBot:{},
+      ...(firstUse && {webPicks:{[selection.instanceId]:{...selection,effort:"medium"}}})});
   });
   if (first("SELECT owner FROM meta WHERE id=1").owner !== owner) throw new Error("Invalid workspace");
   const cursor = () => "web:"+first("SELECT revision FROM meta").revision;
@@ -232,7 +245,7 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
       if(pick===undefined) continue;
       if(pick===null) {a[key]=null;continue;}
       if(!routeAllowed(pick) || pick.effort!==undefined) return fail(422,"Select a connected model");
-      if(key==="imageModelSelection" && !imageInput(pick.instanceId,pick.model))
+      if(key==="imageModelSelection" && !canSee(pick.instanceId,pick.model))
         return fail(422,"Choose a model with image input");
       if(key==="webBackupModel" && (pick.instanceId!==active(a).instanceId || pick.model===active(a).model))
         return fail(422,"Choose another model at the same provider");
@@ -287,7 +300,7 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
         src.length>1450000 || src.length<60 || !src.startsWith("data:image/jpeg;base64,/9j/") ||
         /[^a-zA-Z0-9+/=]/.test(src.slice(23))) || pictures.reduce((n,src)=>n+src.length,0)>8500000)
         return fail(422,"Use up to 10 JPEG pictures");
-      if (!["openai","anthropic","gemini","grok","openrouter","mistral","qwen","glm","groq","kimi"].includes(selected.instanceId))
+      if (!canSee(selected.instanceId,selected.model))
         return fail(422,"Choose a model with image input");
     }
     const photos=!temporary && data.webImage ? photoSelection(data) : [];
@@ -349,7 +362,8 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
     const marker=prior.findLast(m=>m.kind==="compaction");
     const note=marker?.compaction?.summary ? {webSummaryId:marker.id} : {};
     const stored=large ? text.slice(0,text.indexOf("<pasted-text "))+"[📎 · "+Math.ceil(new TextEncoder().encode(text).length/1024)+" KB]" : text;
-    const userMessage = { ...note, ...(quote && {replyToId:quote.id}), ...(data.webImage && {webPhoto:true}), id:uuid(), role:"user", text:stored, kind:"text", at:Date.now(), parentId, sendId };
+    const documents = !large && splitBrowserDocuments(stored,data.webDocuments) ? {webDocuments:data.webDocuments} : {};
+    const userMessage = { ...note, ...documents, ...(quote && {replyToId:quote.id}), ...(data.webImage && {webPhoto:true}), id:uuid(), role:"user", text:stored, kind:"text", at:Date.now(), parentId, sendId };
     const reservedBytes=reservePictures(sql,photos,runningTurns);
     if (reservedBytes===null) return fail(413,"Attachment storage is full. Clear old attachments in Settings → Data.");
     sql("INSERT INTO requests VALUES(?,?,?,?)",sendId,thread,Date.now(),"running");
@@ -373,8 +387,12 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
     const payload=intent==="command"?{...input,text:text.slice(7).trim()}:data.webImage?{...input,webImage:data.webImage}:input;
     // The reference is part of the transcript. Only expand it for ordinary
     // chat, never silently add its contents to search or connected apps.
-    const turn=quote && !search && !apps.length && prefs().webSettings?.includeHistory!==false
+    const originalTurn=quote && !search && !apps.length && prefs().webSettings?.includeHistory!==false
       ? {...payload,text:promptWithReply(payload.text,quote)} : payload;
+    const privacy=prefs().webSettings;
+    const excerpts=!room && !apps.length && !search && !intent && !data.webImage && a.memoryEnabled!==false && privacy?.includeProfile!==false && privacy?.includeNotes!==false
+      ? allowedMemory(data.localMemory,isDefaultCeo(a)?"ken":"personal") : [];
+    const turn=excerpts.length ? {...originalTurn,text:withMemory(originalTurn.text,excerpts)} : originalTurn;
     // Only a definite 429, only direct text, and only a different model
     // on the same credential. Never replay an ambiguous billable request.
     const backup=a.webBackupModel, beforeRequest=cursor();
@@ -465,7 +483,7 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
     } else if (method==="POST") room.threadId=id;
     else if (clean(data.title,180)) t.title=clean(data.title,180);
   }
-  async function handle(url,method,data,generate) {
+  async function handle(url,method,data,generate,knowledgeSession) {
     const path = url.pathname, read = method === "GET", post = method === "POST", patch = method === "PATCH";
     if (path==="/api/attachment-storage" && !temporary) {
       if (read) return json(pictureUsage(sql));
@@ -478,7 +496,11 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
       turn.controller.abort();
       return json({stopped:true});
     }
-    if (path==="/api/web/twin") return webTwin({sql,transaction,selection,temporary},method,data,generate);
+    if (read && path==="/api/web/twin" && url.searchParams.get("references")==="1") {
+      const privacy = prefs().webSettings;
+      return json({allowReferences:privacy?.includeNotes!==false && privacy?.includeProfile!==false});
+    }
+    if (path==="/api/web/twin") return webTwin({sql,transaction,selection,temporary,privacy:prefs().webSettings,statusOnly:read && url.searchParams.get("status")==="1"},method,data,generate);
     if (post && path==="/api/suggested-reply") {
       const {threadId,botId,after,webSelection}=data;
       const empty=()=>json({text:null});
@@ -522,6 +544,17 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
           AND json_extract(data,'$.at')>=? AND json_extract(data,'$.at')<?
           AND (? IS NULL OR thread IN (SELECT json_extract(value,'$.threadId') FROM agents, json_each(agents.data,'$.tasks') WHERE agents.id=?))
         GROUP BY 1,2 ORDER BY messages DESC`,start,end,botId,botId);
+      if(botId===null){
+        for(const preview of sql(`SELECT provider,model,COUNT(*) AS messages,COUNT(input) AS measured,
+          COALESCE(SUM(input),0) AS input,COALESCE(SUM(output),0) AS output,
+          COUNT(nanos) AS priced,COALESCE(SUM(nanos),0) AS nanos
+          FROM web_twin_usage WHERE at>=? AND at<? GROUP BY provider,model`,start,end)){
+          const row=rows.find(item=>item.provider===preview.provider && item.model===preview.model);
+          if(row)for(const key of ["messages","measured","input","output","priced","nanos"])row[key]+=preview[key];
+          else rows.push(preview);
+        }
+        rows.sort((a,b)=>b.messages-a.messages);
+      }
       for(const row of rows)if(!row.priced){delete row.priced;delete row.nanos;}
       return json({rows});
     }
@@ -538,23 +571,26 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
     }
     if (read && path==="/api/team-computers") return json({computers:[]});
     if (path.startsWith("/api/sidebar-sections")) return departments({url,method,data,agents,view,save,sql,commit,skills,groups,saveGroup});
+    if (path === "/api/today" && read) return webToday(url,sql);
     if (path === "/api/bots" && read) return json(snapshot());
     if (path === "/api/bots" && post) {
       const importing=data.webImportProfile===true;
       if (importing && (!clean(data.name,100) || Object.keys(data).length!==5 ||
           ["name","title","description","soul"].some(k=>typeof data[k]!=="string" ||
             data[k].length>(k==="name"?100:k==="soul"?24000:500)))) return fail(422,"Invalid profile");
-      const a = bot(clean(data.name,100) || "Nova",agents(),language);
       if (typeof data.soul==="string" && new TextEncoder().encode(data.soul).length>24000) return fail(422,"Instructions too long");
-      for (const k of ["title","description","soul","color","mascotBody"]) if (data[k]) a[k]=clean(data[k], k==="soul"?24000:500);
+      const soul = (data.soul ? clean(data.soul,24000) : "") || (!importing && prefs().webSettings?.newInstructions) || "";
+      const soulHash = soul ? await digest(soul) : emptySoul;
+      const a = bot(clean(data.name,100) || "Nova",agents(),language,data.reservedMascot);
+      a.soul = soul;
+      a.soulHash = soulHash;
+      for (const k of ["title","description","color","mascotBody"]) if (data[k]) a[k]=clean(data[k],500);
       const invalidAppearance=applyAppearance(a,data);
       if (invalidAppearance) return invalidAppearance;
-      if(!importing && !a.soul && prefs().webSettings?.newInstructions) a.soul=prefs().webSettings.newInstructions;
-      if(a.soul) a.soulHash=await digest(a.soul);
       if (prefs().sections?.includes(data.section)) a.section=data.section;
       const invalid=choose(a,null,data) || saveRoutes(a,data);
       if (invalid) return invalid;
-      const choice=active(a), level=prefs().newBotEffort;
+      const choice=active(a), options=prefs(), level=Object.hasOwn(options,"newBotEffort") ? options.newBotEffort : newBotEfforts?.includes("medium") ? "medium" : undefined;
       if (!choice.effort && level && (newBotEfforts ?? catalogEfforts(choice.instanceId,choice.model)).includes(level)) {
         (a.webPicks??={})[selection.instanceId]={instanceId:choice.instanceId,model:choice.model,effort:level};
       }
@@ -563,7 +599,15 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
       commit(()=>save(a));
       return json({bot:view(a)});
     }
+    if (method==="DELETE" && /^\/api\/routines\/[a-f0-9-]{36}$/.test(path)) {
+      const id=path.split("/").pop();
+      const draft=decoded(first("SELECT data FROM routines WHERE id=?",id));
+      if (!draft?.businessReport || draft.enabled!==false || !get(draft.botId)) return fail(404,"Unknown report");
+      commit(()=>sql("DELETE FROM routines WHERE id=?",id));
+      return json({deleted:true});
+    }
     if (read && path === "/api/routines") return json({routines:sql("SELECT data FROM routines").map(decoded),runs:[],runLimits:{runMinutes:180,goalMinutes:720}});
+    if (post && path === "/api/routines" && ["businessOfferKey","fromBusinessOffer","businessReport"].some(k=>k in data)) return fail(400,"Check the report source");
     if (post && path === "/api/routines" && data.enabled === false && get(data.botId)) {
       const routine = {id:uuid(),name:clean(data.name,150),botId:data.botId,prompt:clean(data.prompt,20000),schedule:data.schedule,enabled:false,createdAt:Date.now()};
       commit(()=>sql("INSERT INTO routines VALUES(?,?)",routine.id,JSON.stringify(routine)));
@@ -581,7 +625,7 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
       }
       if (data.newBots!==undefined) {
         const level=data.newBots?.effort;
-        if (level===null) delete prefs.newBotEffort;
+        if (level===null) prefs.newBotEffort=null;
         else if (["none","low","medium","high","xhigh","max"].includes(level)) prefs.newBotEffort=level;
         else return fail(422,"Choose a supported effort");
       }
@@ -614,6 +658,12 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
       // approve a tool call or silently start a paid generation.
       pagePictures(sql,id,{messages:[message]});
       return json({message,delivery:"none"});
+    }
+    if (read && /^\/api\/threads\/[\w-]+\/knowledge-access$/.test(path)) {
+      if (temporary || !knowledgeSession) return fail(403,"Sign in with your account");
+      const available=agents().some(bot=>!bot.hidden && bot.archivedAt==null && bot.tasks.some(task=>
+        task.threadId===id && task.archivedAt==null && !task.closedBy && task.closedAt==null && !task.routineRunId));
+      return available ? json({owner:knowledgeSession}) : json({code:"knowledge_thread_unavailable"},404);
     }
     if (kind === "threads" && action === "messages" && read) {
       const before = url.searchParams.get("before");
@@ -680,7 +730,7 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
       if (read && action==="workflow-approvals") return json({approvals:[]});
       if (read && !action) return json({group:groupView(g)});
       if (post && action==="messages" && !sub) {
-        const plan=planRoom(g,data,get,a=>(data.webImage && a.imageModelSelection)||active(a),same);
+        const plan=planRoom(g,data,get,a=>(data.webImage && a.imageModelSelection)||active(a),same,canSee);
         if (plan.error) return fail(plan.status??422,plan.error);
         return send(plan.first,data,generate,g,undefined,plan);
       }
@@ -932,5 +982,5 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
     }
     return fail(422,"This action needs the desktop app");
   }
-  return {cursor,handle,prefs:()=>JSON.parse(first("SELECT prefs FROM meta").prefs)};
+  return {cursor,reports:reportStore({owner,get,sql,commit}),readTranscript:query=>browserTranscript(sql,query,ancestors),handle,prefs:()=>JSON.parse(first("SELECT prefs FROM meta").prefs)};
 }

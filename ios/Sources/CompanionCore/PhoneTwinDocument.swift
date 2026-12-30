@@ -6,7 +6,7 @@ public enum PhoneTwinDocument {
     private static let maxText = 65536
     enum Failure: Error { case unsupported }
 
-    public static func read(_ bytes: Data, extension ext: String) throws -> String {
+    public static func read(_ bytes: Data, extension ext: String, forMemory: Bool = false) throws -> String {
         guard bytes.count <= maxFile else { throw Failure.unsupported }
         let text: String
         switch ext {
@@ -16,7 +16,7 @@ public enum PhoneTwinDocument {
         case "docx": text = try wordText(bytes)
         default: throw Failure.unsupported
         }
-        guard text.utf8.count <= maxText, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        guard text.utf8.count <= (forMemory ? PhoneTwinChat.maxSource : maxText), !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw Failure.unsupported
         }
         return text
@@ -66,7 +66,7 @@ public enum PhoneTwinDocument {
             parser.shouldProcessNamespaces = true
             parser.shouldResolveExternalEntities = false
             parser.externalEntityResolvingPolicy = .never
-            guard parser.parse(), !rejected, depth == 0, text.utf8.count <= maxText else { throw Failure.unsupported }
+            guard parser.parse(), !rejected, depth == 0, text.utf8.count <= PhoneTwinChat.maxSource else { throw Failure.unsupported }
             return text.trimmingCharacters(in: .whitespacesAndNewlines)
         }
 

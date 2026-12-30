@@ -19,7 +19,7 @@ function snapshot(g) {
   return JSON.stringify([g.memberIds,g.defaultResponder,roomTurnsPerMember(g)]);
 }
 
-export function planRoom(room,data,get,model,same) {
+export function planRoom(room,data,get,model,same,canSee=imageInput) {
   const picked=parseMentionPicks(data.mentions);
   const peers=room.memberIds.map(get).filter(a=>a && !a.hidden);
   if (!peers.length || picked===null || picked?.some(id=>!peers.some(a=>a.id===id)))
@@ -39,7 +39,7 @@ export function planRoom(room,data,get,model,same) {
   for (const {bot,selection} of responders) {
     if ((multiple || data.webMembers) && !same(data.webMembers?.[bot.id],selection))
       return {error:"A group model changed. Check your selection before sending.",status:409};
-    if (data.webImage && !imageInput(selection.instanceId,selection.model))
+    if (data.webImage && !canSee(selection.instanceId,selection.model))
       return {error:"Choose models that accept pictures for all responders"};
   }
   return {first:bots[0]??peers[0],responders,turns,unchanged(current) {

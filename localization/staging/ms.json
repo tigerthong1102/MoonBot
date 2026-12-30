@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "594cc499c5184d7af452c46df6e36dca73b3f4f5e53f1d5271cebdaeb8e9a9e4",
   "desktop": {
     "brand.slogan": "Bina pasukan AI anda",
     "native.accountChat.deviceLogin": "Daftar atau log masuk",
@@ -229,6 +229,33 @@
     "ios_trusted_computer": "Anda memilih komputer yang anda percayai untuk menyambungkan peranti ini.",
     "ios_account_intro": "Log masuk dengan e-mel anda untuk berbual di sini. Anda boleh menyambung ke komputer kemudian.",
     "ios_account_other": "Log masuk ke akaun lain",
-    "ios_account_sign_in": "Log masuk ke akaun anda"
+    "ios_account_sign_in": "Log masuk ke akaun anda",
+    "mobile_connect_title": "Sambungkan aplikasi atau pemalam",
+    "mobile_connect_app_id": "ID aplikasi",
+    "mobile_connect_company_code": "Kod syarikat",
+    "mobile_connect_access_code": "Kod sambungan",
+    "mobile_connect_test": "Uji sambungan",
+    "mobile_connect_disclosure": "Kod ini akan dihantar kepada MISA sekali sahaja untuk mengesahkan akses. Tiada kod atau token akan disimpan.",
+    "mobile_connect_verified": "Akses disahkan. Tiada apa-apa yang disimpan.",
+    "mobile_connect_failed": "Akses tidak dapat disahkan. Semak kod dan cuba lagi.",
+    "mobile_connect_productivity": "Produktiviti",
+    "mobile_connect_developer_tools": "Alat pembangun",
+    "mobile_connect_communication": "Komunikasi",
+    "mobile_connect_files": "Fail",
+    "mobile_connect_sales_and_crm": "Jualan dan CRM",
+    "mobile_connect_design": "Reka bentuk",
+    "mobile_connect_social": "Media sosial",
+    "mobile_connect_marketing": "Pemasaran",
+    "mobile_connect_analytics": "Analitik",
+    "mobile_connect_automation": "Automasi",
+    "mobile_connect_other_apps": "Aplikasi lain",
+    "mobile_connect_finance": "Kewangan",
+    "mobile_connect_computer_only": "Komputer sahaja",
+    "mobile_connect_needs_pairing": "Perlu digandingkan",
+    "mobile_connect_not_connected": "Tidak disambungkan",
+    "mobile_connect_connect_to_your_computer": "Sambung ke komputer anda",
+    "mobile_connect_paste_hint": "Tampal ketiga-tiga kod serentak mengikut urutan yang ditunjukkan, satu kod pada setiap baris.",
+    "mobile_connect_paste_error": "Pastikan anda telah menyalin ketiga-tiga kod, satu kod pada setiap baris.",
+    "mobile_connect_help": "Di manakah saya boleh mendapatkan kod ini?"
   }
 }

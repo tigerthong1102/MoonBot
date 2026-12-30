@@ -51,6 +51,7 @@ Use only mapped, tested commands:
 - [Work summaries and engine hooks](digests.md)
 - [OpenAI-compatible structured tools](openai-tools.md)
 - [Per-bot tool selection and local-model checks](tool-selection.md)
+- [Model picker guidance and token price verification](model-picker-guidance.md)
 - [OpenCode model variants through ACP](opencode-variants.md)
 - [Bot setup, model scope, and file continuity](bot-continuity.md)
 - [Reviewed Chief team setup and scoped deletion](team-setup.md)
@@ -76,12 +77,19 @@ Use only mapped, tested commands:
 - [Chat widgets](widgets.md)
 - [Pages and apps in a room](room-pages.md)
 - [Published apps](published-apps.md)
+- [Paired-phone published-page receipts and safe links](mobile-published-page-receipts.md)
+- [Request a page review on the paired Mac](paired-page-review.md)
+- [Create a private page after owner confirmation](paired-private-page-publication.md)
 - [Included app hosting](included-hosting.md)
 - [The Inbox on every plan](inbox.md)
 - [Reactions](reactions.md)
 - [Chat widgets: prompts to try with a real bot](widget-prompts.md)
 - [Phone web app installation and safe areas](phone-web-app.md)
 - [Phone pairing, permissions and workspace sync](phone-workspace.md)
+- [Read-only native Apps and sites dashboard](native-apps-dashboard.md)
+- [Read-only native Workspace files inventory](native-workspace-inventory.md)
+- [Preview read-only Data tables on a paired phone](native-data-tables.md)
+- [List companies on standalone Android](android-company-index.md)
 - [Standalone account chat and first send](standalone-account-continuity.md)
 - [Welcome flow and guided tour](onboarding.md)
 - [Channels](channels.md)
@@ -91,6 +99,7 @@ Use only mapped, tested commands:
 - [One local-model reply to an owner-bound Zalo Bot chat](zalo-owner-local-reply.md)
 - [Owner-only Zalo Bot QR session pilot](zalo-owner-qr.md)
 - [Supervised Zalo owner discovery and pairing foundation](zalo-owner-discovery.md)
+- [Try the Zalo order desk with synthetic customers and review shop records](zalo-work-trial.md)
 - [Forget personal Second Brain pages](brain-page-erasure.md)
 - [Private Zalo source bookmarks in Second Brain](zalo-private-knowledge.md)
 - [Operator-driven Zalo Official round-trip qualification](zalo-official-roundtrip.md)
@@ -135,6 +144,7 @@ Use only mapped, tested commands:
 - [Usage ledger](usage-ledger.md)
 - [Bounded built-in tool results](tool-results.md)
 - [Memory: recall, upkeep and the tidy-up](memory-layer.md)
+- [Read-only native per-bot Memory usage](native-bot-memory-usage.md)
 - [Spend cap and sell prices](spend-cap.md)
 - [Enterprise layer loading and license expiry](enterprise-license.md)
 
@@ -341,6 +351,9 @@ using the real renderer and an isolated fake-engine server.
 
 The [interval restrictions recipe](interval-restrictions.md) checks weekday and
 time-window limits on scheduled routines in that same disposable fixture.
+
+The [business reports and Hermes recipe](business-offers.md) covers paused
+templates, local review recovery, model selection and personal chat setup.
 
 The [automation reports recipe](automation-reports.md) checks that every run
 reports into the bot's chat as one captioned bot message, that quiet runs write

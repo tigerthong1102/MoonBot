@@ -114,6 +114,7 @@ test("failed, malformed, or missing Python output cannot leak secrets or fall ba
 // Keep the Python credential-boundary suite reachable from the normal Node CI runner.
 test("Python service-account boundary validates credentials, scope, transport and errors", () => {
   const { cmd, args } = pythonInvocation([
+    "-B",
     fileURLToPath(new URL("./gemini-auth_test.py", import.meta.url)),
   ]);
   const result = spawnSync(cmd, args, { encoding: "utf8", timeout: 30_000 });

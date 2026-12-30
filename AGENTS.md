@@ -33,3 +33,16 @@ name, a type, an extracted function, one shared helper. A rule ("never X",
 rule that guards correctness; fix the code.
 
 More specific `AGENTS.md` files override this note within their directories.
+
+## StartupBot version PRs
+
+Use one PR per routine product version. Follow [the release procedure](compliance/README.md#routine-version-pr)
+and run the version planner on a clean branch from current main. Keep the manifest pins, dependencies,
+data format, CI and release approvals unchanged. Require full CI and independent review. Build final
+artifacts from the merged commit. Signing, store and public distribution gates still apply.
+
+## MoonBot macOS runners for pull requests
+
+Use standard GitHub-hosted Apple Silicon runners (`macos-26`, `arm64`) for macOS jobs on pull requests, merge groups and their reruns. Keep the architecture and Xcode checks, the full simulator plan, macOS smokes, Linux ARM64 tests and both release architectures. Do not register a personal Mac as a GitHub runner.
+
+Start native QA early on the owner's Apple Silicon MacBook in an isolated checkout with locked dependencies, synthetic data and analytics disabled. Record the exact head and base, toolchain, runtime, results and any differences. For an individually authorized merge, only the owner's existing hosted iOS exception may use complete matching MacBook iOS and macOS results. Investigate failures and require all other checks, reviews and queue approvals.

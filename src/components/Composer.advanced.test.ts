@@ -1,7 +1,4 @@
 // @vitest-environment happy-dom
-// Advanced mode's composer on a wider screen: the field on its own line, then one quiet footer row with a + that holds
-// every tool, the model, chips only for what this conversation changes, and on the right Context, the mic and one round
-// button that calls, or sends while there is something to send.
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
@@ -89,6 +86,7 @@ function openPlus() {
 }
 
 beforeEach(() => {
+  vi.stubGlobal("fetch", async () => Response.json({}));
   fixture.agentsMcp = true;
   fixture.config = undefined;
   fixture.instances = null;
@@ -127,10 +125,10 @@ describe("the Advanced composer in a bot chat", () => {
     expect(classes(".mention-editor")).toContain("basis-full");
   });
 
-  it("keeps the footer calm: a quiet +, the model, Context, and one call button with no chevron of its own", () => {
+  it("keeps the footer calm: a quiet paperclip, Context, and one call button with no chevron of its own", () => {
     render({ bot });
     const tools = container.querySelector("[data-composer-tools]")!;
-    expect(tools.querySelector("[data-composer-plus]")).not.toBeNull();
+    expect(tools.querySelector("[data-composer-plus] .lucide-paperclip")).not.toBeNull();
     expect(plus()?.getAttribute("aria-label")).toBe("Add");
     expect(classes("[data-composer-plus]")).toEqual(expect.arrayContaining(["size-8", "text-ink-secondary"]));
     for (const gone of ["Attach a file", "Teach a task", "Work until done"]) expect(container.querySelector(`button[aria-label="${gone}"]`)).toBeNull();
@@ -138,19 +136,28 @@ describe("the Advanced composer in a bot chat", () => {
     expect(container.querySelector('[data-testid="place-chip"]')).toBeNull();
     expect(container.querySelector("[data-goal-chip]")).toBeNull();
     expect(container.querySelector("[data-approval-chip]")).toBeNull();
-    expect(tools.querySelector("[data-test-model]")).not.toBeNull();
-    expect(fixture.model).toMatchObject({ bot: { id: "atlas" }, threadId: "atlas-thread", quiet: true });
+    expect(tools.querySelector("[data-test-model]")).toBeNull();
+    expect(fixture.model).toBeNull();
     expect(container.querySelector("[data-composer-context]")).not.toBeNull();
     expect(fixture.call).toMatchObject({ bot: { id: "atlas" }, placement: "composer", modeMenu: false });
     expect(fixture.call?.fill).toBeUndefined();
   });
 
-  it("holds attach, Work until done, Teach a task, where it works, the approval level and the call mode in the +", () => {
+  it("holds attach, Work until done, Teach a task, where it works, the approval level and the call mode in the tools menu", () => {
     render({ bot });
     openPlus();
     expect(keys()).toEqual(["attach", "goal", "teach", "place", "approval", "call:turns", "call:live"]);
     expect(item("approval")!.textContent).toContain("Before Atlas acts");
     expect(item("place")!.textContent).toContain("Works on");
+  });
+
+  it("opens Apps from the desktop footer", () => {
+    vi.stubGlobal("ogb", { remoteClient: { active: false } });
+    render({ bot });
+    openPlus();
+    expect(keys()).toEqual(["attach", "apps", "goal", "teach", "place", "approval", "call:turns", "call:live"]);
+    click(item("apps"));
+    expect(fixture.dispatch).toHaveBeenCalledWith({ type: "togglePlugins", open: true, surface: "apps" });
   });
 
   it("attaches through the file picker", () => {
@@ -203,7 +210,7 @@ describe("the Advanced composer in a bot chat", () => {
     expect(container.querySelector("[data-goal-chip]")).toBeNull();
   });
 
-  it("changes the conversation's approval level from the +, then shows it as a chip while it differs from the bot's", () => {
+  it("changes the conversation's approval level from the tools menu, then shows it as a chip while it differs from the bot's", () => {
     render({ bot });
     openPlus();
     click(item("approval"));
@@ -283,15 +290,15 @@ describe("the Advanced composer in a bot chat", () => {
     }));
   });
 
-  it("keeps the model in the footer while the conversation loads, with the tools put away", () => {
+  it("does not duplicate the model in the footer while the conversation loads", () => {
     render({ bot: { ...bot, awaitingThreadSnapshot: true } });
     expect(plus()).toBeNull();
-    expect(container.querySelector("[data-test-model]")).not.toBeNull();
+    expect(container.querySelector("[data-test-model]")).toBeNull();
   });
 });
 
 describe("the Advanced composer in a room", () => {
-  it("offers Finish together in the +, shows no model, and keeps the room's accent Send", () => {
+  it("offers Finish together in the tools menu, shows no model, and keeps the room's accent Send", () => {
     render({ group: room, members: [bot, peer] });
     expect(container.querySelector("[data-test-model]")).toBeNull();
     expect(fixture.groupCall).toBeNull();

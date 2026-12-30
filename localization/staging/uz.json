@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "594cc499c5184d7af452c46df6e36dca73b3f4f5e53f1d5271cebdaeb8e9a9e4",
   "desktop": {
     "brand.slogan": "Oʻz AI jamoangizni tuzing",
     "native.accountChat.deviceLogin": "Roʻyxatdan oʻtish yoki kirish",
@@ -229,6 +229,33 @@
     "ios_trusted_computer": "Bu qurilmani qaysi ishonchli kompyuterga ulashni oʻzingiz tanlaysiz.",
     "ios_account_intro": "Bu yerda suhbatlashish uchun elektron pochtangiz orqali kiring. Keyinroq kompyuterga ulanishingiz mumkin.",
     "ios_account_other": "Boshqa akkauntga kirish",
-    "ios_account_sign_in": "Akkauntingizga kirish"
+    "ios_account_sign_in": "Akkauntingizga kirish",
+    "mobile_connect_title": "Ilova yoki plaginni ulash",
+    "mobile_connect_app_id": "Ilova IDsi",
+    "mobile_connect_company_code": "Kompaniya kodi",
+    "mobile_connect_access_code": "Ulanish kodi",
+    "mobile_connect_test": "Ulanishni tekshirish",
+    "mobile_connect_disclosure": "Bu kodlar MISA tizimiga faqat kirish huquqini tekshirish uchun bir marta yuboriladi. Hech qanday kod yoki token saqlanmaydi.",
+    "mobile_connect_verified": "Kirish huquqi tasdiqlandi. Hech narsa saqlanmadi.",
+    "mobile_connect_failed": "Kirish huquqini tasdiqlab boʻlmadi. Kodlarni tekshirib, qayta urinib koʻring.",
+    "mobile_connect_productivity": "Ish unumdorligi",
+    "mobile_connect_developer_tools": "Dasturchilar uchun vositalar",
+    "mobile_connect_communication": "Muloqot",
+    "mobile_connect_files": "Fayllar",
+    "mobile_connect_sales_and_crm": "Savdo va CRM",
+    "mobile_connect_design": "Dizayn",
+    "mobile_connect_social": "Ijtimoiy tarmoqlar",
+    "mobile_connect_marketing": "Marketing",
+    "mobile_connect_analytics": "Maʼlumotlar tahlili",
+    "mobile_connect_automation": "Avtomatlashtirish",
+    "mobile_connect_other_apps": "Boshqa ilovalar",
+    "mobile_connect_finance": "Moliya",
+    "mobile_connect_computer_only": "Faqat kompyuterda",
+    "mobile_connect_needs_pairing": "Juftlash kerak",
+    "mobile_connect_not_connected": "Ulanmagan",
+    "mobile_connect_connect_to_your_computer": "Kompyuteringizga ulanish",
+    "mobile_connect_paste_hint": "Uchala kodni ham koʻrsatilgan tartibda, har birini alohida qatorga bir yoʻla joylashtiring.",
+    "mobile_connect_paste_error": "Uchala kodni ham nusxalaganingizni va har bir kod alohida qatorda ekanini tekshiring.",
+    "mobile_connect_help": "Kodlarni qayerdan topsam boʻladi?"
   }
 }

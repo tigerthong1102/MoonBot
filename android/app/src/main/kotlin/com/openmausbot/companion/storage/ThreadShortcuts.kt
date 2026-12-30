@@ -1,6 +1,7 @@
 package com.openmausbot.companion.storage
 
 import android.content.SharedPreferences
+import com.openmausbot.companion.core.Bot
 import com.openmausbot.companion.core.BotTask
 import com.openmausbot.companion.core.Chat
 import com.openmausbot.companion.core.ChatTarget
@@ -10,6 +11,10 @@ import com.openmausbot.companion.core.isClosed
 import com.openmausbot.companion.core.isSnoozed
 import java.security.MessageDigest
 import java.util.Base64
+
+internal fun Bot.hasLegacyChiefTitle(task: BotTask?): Boolean =
+    chiefOfStaff == true && name == "Ken" && title == "CEO" && task != null &&
+        id == task.threadId && task.title == "StartupBot" && task.titleMode != "manual"
 
 internal class ThreadShortcuts(private val prefs: SharedPreferences, connection: Connection) {
     private val includeRooms = !connection.isMobileAccount
@@ -67,7 +72,8 @@ internal class ThreadShortcuts(private val prefs: SharedPreferences, connection:
 
     fun entries(state: CompanionState, now: Long = System.currentTimeMillis()): List<Entry> {
         val result = mutableListOf<Entry>()
-        fun add(parent: String, room: Boolean, name: String, current: String, created: Double, tasks: List<BotTask>?) {
+        fun add(parent: String, room: Boolean, name: String, current: String, created: Double, tasks: List<BotTask>?,
+                mobileBot: Bot? = null) {
             fun append(thread: String, title: String, stamp: Double) {
                 if (thread.isEmpty()) return
                 val target = if (room) ChatTarget.Room(parent, thread) else ChatTarget.Bot(parent, thread)
@@ -77,11 +83,13 @@ internal class ThreadShortcuts(private val prefs: SharedPreferences, connection:
             else for (task in tasks) {
                 if (task.routineRunId != null || task.archivedAt != null) continue
                 if (task.pinned != true && (task.isClosed || task.isSnoozed(now))) continue
-                append(task.threadId, task.title, task.createdAt)
+                val label = if (mobileBot?.hasLegacyChiefTitle(task) == true) name else task.title
+                append(task.threadId, label, task.createdAt)
             }
         }
         for (bot in state.bots) if (bot.hidden != true) {
-            add(bot.id, false, bot.name, bot.threadId, bot.createdAt, bot.tasks)
+            add(bot.id, false, bot.name, bot.threadId, bot.createdAt, bot.tasks,
+                mobileBot = bot.takeUnless { includeRooms })
         }
         if (includeRooms) for (room in state.rooms) {
             add(room.id, true, room.name, room.threadId, room.createdAt, room.tasks.takeUnless { room.dm == true })

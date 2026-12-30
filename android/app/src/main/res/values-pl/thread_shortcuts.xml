@@ -8,4 +8,6 @@
     <string name="switch_empty">Brak rozmów</string>
     <string name="switch_no_match">Brak wyników</string>
     <string name="switch_more">Inne rozmowy</string>
+    <string name="switch_web_chats">Czaty w przeglądarce</string>
+    <string name="home_recent_chats">Ostatnie czaty</string>
 </resources>

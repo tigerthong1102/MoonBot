@@ -3,7 +3,7 @@
 import { useEffect, type RefObject } from "react";
 import { api, MESSAGE_PAGE_SIZE, type Action, type AppState, type Message } from "@/state/store";
 import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
-import type { SearchHit } from "@/lib/search-hit";
+import { searchMatchText, type SearchHit } from "@/lib/search-hit";
 import { t } from "@/lib/i18n";
 import { scrollToCenter } from "@/lib/scroll-within";
 
@@ -43,13 +43,14 @@ export async function landOnSearchHit(
   state: Pick<AppState, "bots" | "groups" | "transcriptGeneration" | "clearRevisions"> & Partial<Pick<AppState, "config">>,
   dispatch: React.Dispatch<Action>,
   threadsShown: boolean,
+  query?: string,
 ): Promise<void> {
   const ownerId = hit.botId ?? hit.groupId;
   const bot = hit.botId ? state.bots.find((candidate) => candidate.id === hit.botId) : undefined;
   const group = hit.groupId ? state.groups.find((candidate) => candidate.id === hit.groupId) : undefined;
   if (!ownerId || (!bot && !group)) throw new Error(t("chat.conversationGone"));
 
-  const matchText = hit.snippet.slice(hit.matchStart, hit.matchStart + hit.matchLength);
+  const matchText = searchMatchText(hit, query);
   if (group && state.config) {
     const { roomFeedShows, openFeedThread } = await import("./room-feed");
     if (roomFeedShows(state.config, group)) {

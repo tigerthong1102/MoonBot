@@ -7,11 +7,13 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.LocaleList
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -23,6 +25,7 @@ import com.openmausbot.companion.ui.PersonalInboxScreen
 import com.openmausbot.companion.ui.personalInboxOrigin
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import com.openmausbot.companion.dictation.SpeechDictation
 import com.openmausbot.companion.lifecycle.AlwaysOnConnectionService
 import com.openmausbot.companion.notifications.notificationTarget
@@ -35,7 +38,10 @@ import com.openmausbot.companion.ui.ChatDraftHolder
 import com.openmausbot.companion.ui.CompanionEnvironment
 import com.openmausbot.companion.ui.CompanionRoot
 import com.openmausbot.companion.ui.ResumeInboxTransfers
-import com.openmausbot.companion.ui.ReadingProvider
+import com.openmausbot.companion.ui.AccountReadingProvider
+import com.openmausbot.companion.ui.AppearanceProvider
+import com.openmausbot.companion.ui.CompanionTheme
+import com.openmausbot.companion.ui.appearanceDarkTheme
 import com.openmausbot.companion.ui.LocalCompanion
 import com.openmausbot.companion.ui.MicPermissionController
 import com.openmausbot.companion.ui.NotificationAccess
@@ -155,6 +161,7 @@ class MainActivity : ComponentActivity() {
             hasRecordAudio = { app.permissions.recordAudioGranted() },
             requestRecordAudio = { onResult -> mic.ensure(onResult) },
             preferredLanguages = ::preferredLanguageTags,
+            currentLocale = { resources.configuration.locales[0] },
         )
         chatDrafts = ChatDraftHolder()
 
@@ -188,22 +195,41 @@ class MainActivity : ComponentActivity() {
         handleIntent(intent)
 
         setContent {
-            ResumeInboxTransfers()
-            val pendingTarget by notificationNavigation.pending.collectAsState()
-            CompositionLocalProvider(LocalCompanion provides environment) {
-                ReadingProvider {
-                    inboxDestination.value?.let { origin ->
-                        key(origin) {
-                            val close = { inboxDestination.value = null }
-                            Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                                PersonalInboxScreen(origin = origin, onBack = close)
-                            }
+            AppearanceProvider {
+                val dark = appearanceDarkTheme()
+                CompanionTheme {
+                    val surface = MaterialTheme.colorScheme.surface.toArgb()
+                    SideEffect {
+                        WindowCompat.getInsetsController(window, window.decorView).apply {
+                            isAppearanceLightStatusBars = !dark
+                            isAppearanceLightNavigationBars = !dark
+                        }
+                        // Android 15+ enforces edge-to-edge; older windows need the matching bar surface.
+                        if (Build.VERSION.SDK_INT < 35) {
+                            @Suppress("DEPRECATION")
+                            window.statusBarColor = surface
+                            @Suppress("DEPRECATION")
+                            window.navigationBarColor = surface
                         }
                     }
-                    CompanionRoot(
-                        pendingNotification = pendingTarget,
-                        onPendingTargetConsumed = notificationNavigation::consume,
-                    )
+                    ResumeInboxTransfers()
+                    val pendingTarget by notificationNavigation.pending.collectAsState()
+                    CompositionLocalProvider(LocalCompanion provides environment) {
+                        AccountReadingProvider {
+                            inboxDestination.value?.let { origin ->
+                                key(origin) {
+                                    val close = { inboxDestination.value = null }
+                                    Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                                        PersonalInboxScreen(origin = origin, onBack = close)
+                                    }
+                                }
+                            }
+                            CompanionRoot(
+                                pendingNotification = pendingTarget,
+                                onPendingTargetConsumed = notificationNavigation::consume,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -299,12 +325,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun preferredLanguageTags(): List<String> {
-        val list = LocaleList.getDefault()
-        return buildList(list.size()) {
-            for (i in 0 until list.size()) {
-                add(list[i].toLanguageTag())
-            }
-        }
+        val system = if (Build.VERSION.SDK_INT >= 33) {
+            getSystemService(android.app.LocaleManager::class.java)?.systemLocales
+        } else null
+        val phone = system ?: android.content.res.Resources.getSystem().configuration.locales
+        return com.openmausbot.companion.core.Dictation.phoneLanguageTags(
+            List(phone.size()) { phone[it].toLanguageTag() }, resources.configuration.locales[0].toLanguageTag(),
+        )
     }
 
     private companion object {

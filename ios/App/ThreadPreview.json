@@ -2,6 +2,7 @@
   "bots": [
     {
       "id": "preview-pepper",
+      "chiefOfStaff": false,
       "threadId": "preview-gmail",
       "name": "Pepper",
       "title": "Personal assistant",

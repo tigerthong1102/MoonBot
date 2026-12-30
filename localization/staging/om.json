@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "594cc499c5184d7af452c46df6e36dca73b3f4f5e53f1d5271cebdaeb8e9a9e4",
   "desktop": {
     "brand.slogan": "Garee AI keessan ijaaraa",
     "native.accountChat.deviceLogin": "Galmaaʼaa ykn herrega keessan seenaa",
@@ -229,6 +229,33 @@
     "ios_trusted_computer": "Meeshaa kana walqunnamsiisuuf kompiitara itti amantan ofuma keessanii filattu.",
     "ios_account_intro": "Asitti haasaʼuuf imeelii keessaniin herrega keessan seenaa. Booda kompiitara waliin walqunnamuu dandeessu.",
     "ios_account_other": "Herrega biraa seenaa",
-    "ios_account_sign_in": "Herrega keessan seenaa"
+    "ios_account_sign_in": "Herrega keessan seenaa",
+    "mobile_connect_title": "Appii ykn dabalata walqabsiisaa",
+    "mobile_connect_app_id": "ID appii",
+    "mobile_connect_company_code": "Koodii dhaabbataa",
+    "mobile_connect_access_code": "Koodii walqunnamtii",
+    "mobile_connect_test": "Walqunnamtii yaalaa",
+    "mobile_connect_disclosure": "Hayyama seensaa mirkaneessuuf qofa koodiiwwan kana al tokko gara MISA ergaa. Koodiin yookaan tookaniin kamiyyuu hin kuufamu.",
+    "mobile_connect_verified": "Hayyamni seensaa mirkanaaʼeera. Wanti tokkollee hin kuufamne.",
+    "mobile_connect_failed": "Hayyama seensaa mirkaneessuun hin dandaʼamne. Koodiiwwan sakattaʼaa, achiis irra deebiʼaa yaalaa.",
+    "mobile_connect_productivity": "Oomishtummaa",
+    "mobile_connect_developer_tools": "Meeshaalee misoomsitoota sooftiweerii",
+    "mobile_connect_communication": "Qunnamtii",
+    "mobile_connect_files": "Faayiloota",
+    "mobile_connect_sales_and_crm": "Gurgurtaa fi CRM",
+    "mobile_connect_design": "Dizaayinii",
+    "mobile_connect_social": "Miidiyaa hawaasaa",
+    "mobile_connect_marketing": "Beeksisa gabaa",
+    "mobile_connect_analytics": "Xiinxala deetaa",
+    "mobile_connect_automation": "Hojii ofumaan raawwachuu",
+    "mobile_connect_other_apps": "Appiiwwan biroo",
+    "mobile_connect_finance": "Faayinaansii",
+    "mobile_connect_computer_only": "Kompiitara irratti qofa",
+    "mobile_connect_needs_pairing": "Walitti cimdeessuun barbaachisa",
+    "mobile_connect_not_connected": "Hin walqunnamne",
+    "mobile_connect_connect_to_your_computer": "Kompiitara keessan waliin walqunnamaa",
+    "mobile_connect_paste_hint": "Koodiiwwan sadan hunda tartiiba agarsiifameen, sarara tokko irratti koodii tokko akka taʼutti yeroo tokkotti maxxansaa.",
+    "mobile_connect_paste_error": "Koodiiwwan sadan hunda, sarara tokko irratti koodii tokko akka taʼutti garagalchuu keessan mirkaneessaa.",
+    "mobile_connect_help": "Koodiiwwan eessaa argadha?"
   }
 }

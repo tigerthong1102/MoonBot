@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estimatePriceFor, ledgerCost, listPriceFor, listPrices } from "./model-prices.ts";
+import { estimatePriceFor, ledgerCost, measuredSpend, listPriceFor, listPrices } from "./model-prices.ts";
 import type { PriceList } from "./prices.ts";
 
 const OFFICIAL = [
@@ -150,4 +150,13 @@ describe("what the ledger books for a settled turn", () => {
     expect(ledgerCost({ driverKind: "kimiAgent", model: "fake-model", input: 5000, output: 100, costUsd: null }, null)).toEqual({ costUsd: null });
     expect(ledgerCost({ driverKind: "codex", model: "gpt-5.3-codex-spark", input: 5000, output: 100, costUsd: undefined }, { "claude-sonnet-5": { inputPerMillion: 1, outputPerMillion: 1 } })).toEqual({ costUsd: null });
   });
+});
+
+it("applies the same per-receipt cache deduction to run limits and usage counters", () => {
+  for (const [cachedInput, tokens] of [[990, 20], [1100, 10], [0, 1010], [-1, 1010]] as const) {
+    expect(measuredSpend("fixture", "openai-compat", { input: 1000, output: 10, cachedInput, costUsd: 0.1 }, null))
+      .toEqual({ tokens, usd: 0.1 });
+  }
+  expect(measuredSpend("fixture", "openai-compat", { cachedInput: 1000, costUsd: 0.1 }, null))
+    .toEqual({ tokens: null, usd: 0.1 });
 });

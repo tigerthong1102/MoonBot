@@ -3,6 +3,7 @@ import { lstatSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, sep } from "node:path";
 
 import type { CommandAllowlistCandidate, CommandAllowlistRule } from "../shared/command-allowlist.ts";
+import { sameCommandScope } from "../shared/command-scope.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import { redactSecretsInText } from "./redact.ts";
 
@@ -56,10 +57,6 @@ function validateBotId(botId: string): void {
   if (typeof botId !== "string" || !BOT_ID.test(botId)) throw invalid("A valid bot id is required.");
 }
 
-function sameScope(left: CommandAllowlistCandidate, right: CommandAllowlistCandidate): boolean {
-  return left.command === right.command && left.cwd === right.cwd && left.providerInstanceId === right.providerInstanceId;
-}
-
 /** Installation-local grants, apart from bot profiles and templates; callers must also keep this file out of workspace backups. */
 export class CommandAllowlistStore {
   private rules: StoredRule[] = [];
@@ -107,7 +104,7 @@ export class CommandAllowlistStore {
     validateBotId(botId);
     const candidate = validateCommandAllowlistCandidate(value);
     const existing = this.list(botId);
-    const duplicate = existing.find((rule) => sameScope(rule, candidate));
+    const duplicate = existing.find((rule) => sameCommandScope(rule, candidate));
     if (duplicate) return duplicate;
     if (existing.length >= MAX_RULES_PER_BOT) throw invalid("A bot may save at most 200 commands.");
     const rule = { ...candidate, id: randomUUID() };
@@ -134,7 +131,7 @@ export class CommandAllowlistStore {
   matches(botId: string, value: CommandAllowlistCandidate): boolean {
     if (this.unreadable || typeof botId !== "string" || !BOT_ID.test(botId)) return false;
     const candidate = commandAllowlistCandidate(value);
-    return candidate !== null && this.rules.some((rule) => rule.botId === botId && sameScope(rule, candidate));
+    return candidate !== null && this.rules.some((rule) => rule.botId === botId && sameCommandScope(rule, candidate));
   }
 
   private assertWritable(): void {

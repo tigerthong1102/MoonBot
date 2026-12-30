@@ -1,7 +1,7 @@
 // A bot's question to the person, whatever asked it: a pick from its choices, its own words, or both. The same card
 // answers in the chat, in the inbox's copy of it and in the inbox panel.
 import { useStoreDispatch } from "@/state/store-select";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Check } from "lucide-react";
 import { type Message } from "@/state/store";
 import { cn } from "@/lib/cn";
@@ -84,24 +84,59 @@ export function settledQuestionLine(
   };
 }
 
-export function QuestionCard({
-  threadId,
-  asker,
-  message,
-  typedPast = false,
-}: {
+type QuestionProps = {
   threadId: string;
   asker?: Asker;
   message: Message;
   /** The person has written in the chat since: the choices recede, and still answer. */
   typedPast?: boolean;
-}) {
+};
+
+type Progress = { revision: string; picks: number[][] };
+const progress = new WeakMap<ReturnType<typeof useStoreDispatch>, Map<string, Progress>>();
+
+function resumeChoices(questions: AskQuestion[], saved: Progress | undefined, revision: string) {
+  const values: Record<number, Draft> = {};
+  if (saved?.revision !== revision) return values;
+  saved.picks.forEach((indexes, index) => {
+    const labels = indexes.map(i => questions[index]?.options[i]?.label).filter(label => label !== undefined);
+    if (labels.length) values[index] = { picked: labels, custom: "" };
+  });
+  return values;
+}
+
+export function QuestionCard(props: QuestionProps) {
+  const { message, threadId } = props;
+  const card = message.card;
+  const identity = JSON.stringify([threadId, message.id, message.at]);
+  const revision = JSON.stringify([card?.requestId, card?.questionRequest,
+    Boolean(card && (decidedByBot(card) || card.answered || card.expired || card.stopped))]);
+  return <QuestionForm key={identity + revision} {...props} identity={identity} revision={revision} />;
+}
+
+function QuestionForm({ threadId, asker, message, typedPast = false, identity, revision }: QuestionProps & { identity: string; revision: string }) {
   const dispatch = useStoreDispatch();
   const origin = useInboxOrigin(message);
   const card = message.card;
   const questions = useMemo(() => (card ? cardQuestions(card) : []), [card]);
-  const [drafts, setDrafts] = useState<Record<number, Draft>>({});
-  const [active, setActive] = useState(0);
+  const [drafts, setLocal] = useState(() => resumeChoices(questions, progress.get(dispatch)?.get(identity), revision));
+  const [active, setActive] = useState(() => Math.max(0, questions.findIndex((_, index) => !drafts[index]?.picked.length)));
+  const settled = !!card && (decidedByBot(card) || card.answered || card.expired || card.stopped);
+  useEffect(() => {
+    const store = progress.get(dispatch);
+    if (settled || store?.get(identity)?.revision !== revision) store?.delete(identity);
+  }, [dispatch, identity, revision, settled]);
+  function setDrafts(next: Record<number, Draft>) {
+    setLocal(next);
+    if (!card?.requestId || !card.questionRequest || questions.length < 2 || settled) return;
+    const picks = questions.map((q, index) => (next[index]?.picked ?? []).map(label => q.options.findIndex(o => o.label === label)));
+    const store = progress.get(dispatch) ?? new Map<string, Progress>();
+    store.delete(identity);
+    if (!picks.some(row => row.length)) return;
+    if (store.size >= 32) store.delete(store.keys().next().value!);
+    store.set(identity, { revision, picks });
+    progress.set(dispatch, store);
+  }
   const [sent, setSent] = useState<{ answer: string; label?: string } | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -124,7 +159,7 @@ export function QuestionCard({
   // An MCP form card names the server that asks and why; a native question already says that in its question.
   const subtitle = card.tool?.startsWith("mcp") === true && card.subtitle && card.subtitle !== questions[0]!.question && card.subtitle !== title ? card.subtitle : undefined;
   const update = (index: number, next: Partial<Draft>) =>
-    setDrafts((previous) => ({ ...previous, [index]: { ...(previous[index] ?? EMPTY), ...next } }));
+    setDrafts({ ...drafts, [index]: { ...(drafts[index] ?? EMPTY), ...next } });
 
   function send(final: Record<number, Draft>, label?: string) {
     if (sending || !card?.requestId) return;
@@ -132,6 +167,7 @@ export function QuestionCard({
     if (questions.some((question, index) => !question.optional && !answers[index]!.length)) return;
     const message = card.questionRequest ? formatQuestionAnswers(questions, answers) : cardAnswerFor(card, answers[0]![0]!);
     if (!message) return;
+    progress.get(dispatch)?.delete(identity);
     setFailed(false);
     setSent({ answer: message, ...(label ? { label } : {}) });
     returnFocusToComposer();
@@ -157,7 +193,9 @@ export function QuestionCard({
   const typed = (text: string) => {
     const next = { ...drafts, [currentIndex]: { picked: multi ? draft.picked : [], custom: text } };
     setDrafts(next);
-    if (questions.every((question, index) => question.optional || answersOf(next[index] ?? EMPTY).length > 0)) send(next);
+    const pending = questions.findIndex((question, index) => !question.optional && !answersOf(next[index] ?? EMPTY).length);
+    if (pending < 0) send(next);
+    else if (text.trim()) setActive(pending);
   };
 
   const header = asker

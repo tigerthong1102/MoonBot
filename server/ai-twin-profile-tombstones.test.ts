@@ -239,6 +239,33 @@ it("recovers an initial Twin from the durable reservation after an interrupted c
   ledgerDb.close(); memoryDb.close();
 });
 
+it.each(["forget", "edit"])("replays a reserved %s against original v1 Arabic keys before any read", operation => {
+  const ledgerDb = new DatabaseSync(":memory:"), db = new DatabaseSync(":memory:");
+  try {
+    const ledger = createTwinProfileTombstones(ledgerDb, { expectedStoreId: randomUUID(), initialize: true, current: () => true });
+    const guard = bindTwinProfileGuard(ledger, "fixture");
+    const twin = { id: randomUUID(), revision: 1, name: "Twin", style: "", paused: false, creationId: randomUUID(), createdAt: 1, updatedAt: 1 };
+    const lesson = { id: randomUUID(), question: "ما السعر؟", answer: "19 USD", source: "owner" as const, origin: "manual" as const, updatedAt: 1 };
+    createTwinSqliteMemory(db, guard).initialize("fixture", twin.id, 1, { schemaVersion: 3, owner: "desktop-owner", workspace: "fixture", creationEpoch: "initial", twin }, [lesson]);
+    db.exec("PRAGMA user_version=1");
+    db.prepare("UPDATE twin_memory_keys SET key=? WHERE lesson_id=?").run(lesson.question, lesson.id);
+    const interrupted = createTwinSqliteMemory(db, { ...guard, reserveGeneration: (...args) => {
+      guard.reserveGeneration(...args);
+      throw new Error("simulated interruption");
+    } });
+    expect(() => operation === "forget" ? interrupted.forget("fixture", twin.id, 1, lesson.id)
+      : interrupted.save("fixture", twin.id, 1, { ...lesson, answer: "29 USD" })).toThrow("simulated interruption");
+    expect(db.prepare("SELECT key FROM twin_memory_keys").get()?.key).toBe(lesson.question);
+    const restored = createTwinSqliteMemory(db, guard);
+    expect(restored.recover("fixture", () => true)).toBe(true);
+    expect(restored.recover("fixture", () => true)).toBe(false);
+    for (const query of [lesson.question, "ما السعر"]) {
+      expect(restored.exact("fixture", twin.id, query)?.answer).toBe(operation === "forget" ? undefined : "29 USD");
+    }
+    expect(db.prepare("PRAGMA user_version").get()?.user_version).toBe(1);
+  } finally { db.close(); ledgerDb.close(); }
+});
+
 it("finishes a reserved deletion after an older database snapshot is restored", () => {
   const dir = mkdtempSync(join(tmpdir(), "twin-reserved-delete-"));
   const path = join(dir, "memory.db"), snapshot = join(dir, "old.db"), ledgerDb = new DatabaseSync(join(dir, "ledger.db"));

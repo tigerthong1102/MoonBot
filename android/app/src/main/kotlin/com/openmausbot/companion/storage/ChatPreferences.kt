@@ -25,6 +25,21 @@ class ChatPreferences(
     )
     val activityDetail: StateFlow<ActivityDetail> = _activityDetail.asStateFlow()
 
+    private val _messageDot = MutableStateFlow(prefs.getBoolean(MESSAGE_DOT, true))
+    val messageDot = _messageDot.asStateFlow()
+    private val _messageSound = MutableStateFlow(prefs.getBoolean(MESSAGE_SOUND, false))
+    val messageSound = _messageSound.asStateFlow()
+
+    fun setMessageDot(enabled: Boolean) {
+        prefs.edit().putBoolean(MESSAGE_DOT, enabled).apply()
+        _messageDot.value = enabled
+    }
+
+    fun setMessageSound(enabled: Boolean) {
+        prefs.edit().putBoolean(MESSAGE_SOUND, enabled).apply()
+        _messageSound.value = enabled
+    }
+
     private val _quickReplies = MutableStateFlow(QuickReply.decode(prefs.getString(QUICK_REPLIES, "").orEmpty()))
     val quickReplies: StateFlow<List<QuickReply>> = _quickReplies.asStateFlow()
 
@@ -73,6 +88,11 @@ class ChatPreferences(
         const val FILE = "$NAME.xml"
         private const val ACTIVITY_DETAIL = "companion.prefs.activityDetail"
         private const val QUICK_REPLIES = "companion.prefs.quickReplies"
+        private const val MESSAGE_DOT = "companion.prefs.messageDot"
+        private const val MESSAGE_SOUND = "companion.prefs.messageSound"
+
+        fun messageSoundEnabled(context: Context) =
+            context.applicationContext.getSharedPreferences(NAME, Context.MODE_PRIVATE).getBoolean(MESSAGE_SOUND, false)
 
         private fun threadKey(connectionId: String, botId: String): String =
             "thread.last-opened.${connectionId.length}:$connectionId$botId"

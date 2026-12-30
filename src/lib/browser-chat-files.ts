@@ -33,6 +33,13 @@ async function extract(file: File, report:ReadProgress, signal:AbortSignal, atta
   return new TextDecoder(encoding,{fatal:true}).decode(bytes);
 }
 
+export async function readMemoryText(file:File) {
+  if (file.size>FILE_MAX_BYTES) throw Error("size");
+  const content=await extract(file,()=>{},new AbortController().signal);
+  if (size(content)>WEB_TEXT_BYTES) throw Error("length");
+  return content;
+}
+
 export async function readChatFiles(files: File[], used: number, report:ReadProgress=()=>{},signal=new AbortController().signal, scanFor?:(index:number)=>ScanPage) {
   const result: string[] = [];
   for (const file of files) {

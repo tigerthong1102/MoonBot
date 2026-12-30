@@ -1,0 +1,18 @@
+/* Shared by the Apps entry and local setup, including nested consent and trial panels. */
+:is([data-native-card="zalo"], [aria-labelledby="zalo-connect-title"]) {
+  --zalo-text: max(16px, 1rem);
+  font-size: var(--zalo-text);
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+:is([data-native-card="zalo"], [aria-labelledby="zalo-connect-title"])
+  :is(.ui-modal, section, div, p, label, summary, details, span, small, button, a, input, select, textarea, h3, h4) {
+  font-size: var(--zalo-text);
+  line-height: 1.5;
+}
+#zalo-connect-title {
+  font-size: max(18px, 1.125rem);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}

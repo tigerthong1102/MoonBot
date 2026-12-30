@@ -1,6 +1,10 @@
 // Modified for StartupBot; original copyright and license retained.
 package com.openmausbot.companion.ui
 
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.ConfigFlag
 import com.openmausbot.companion.core.ConfigStatus
@@ -15,6 +19,28 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class CallRulesTest {
+    @Test
+    fun stoppedCallCannotRestartListeningFromDelayedPlaybackOrDictation() {
+        val owner = object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry.createUnsafe(this)
+        }
+        var stops = 0
+        var dismissals = 0
+        val call = CallLifetime(owner.lifecycle, { dismissals++ }) { stops++ }
+        owner.lifecycle.addObserver(call)
+        assertFalse(call.active)
+        owner.lifecycle.currentState = Lifecycle.State.RESUMED
+        assertTrue(call.active)
+        owner.lifecycle.currentState = Lifecycle.State.CREATED
+        assertFalse(call.active)
+        owner.lifecycle.currentState = Lifecycle.State.RESUMED
+        assertFalse(call.active)
+        call.finish()
+        owner.lifecycle.removeObserver(call)
+        assertEquals(1, stops)
+        assertEquals(1, dismissals)
+    }
+
     @Test
     fun `structured questions are announced as questions even when they name a tool`() {
         val question = card("question", "request", "AskUserQuestion")

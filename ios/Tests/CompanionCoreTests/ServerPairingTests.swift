@@ -120,6 +120,19 @@ final class ServerPairingTests: XCTestCase {
         XCTAssertEqual(updated.draftPrompts, false)
     }
 
+    func testDeviceStartNeverBlamesACodeThatWasNotIssued() async throws {
+        let client = CompanionClient(connection: try XCTUnwrap(Connection.parse("https://mobile.example.invalid")), token: nil, session: session)
+        for status in [401, 403, 404, 429, 503] {
+            ServerRequestStub.reset { _ in (status, Data("{}".utf8)) }
+            do {
+                _ = try await client.startMobileDevice(email: "user@example.invalid")
+                XCTFail("Expected device start to fail")
+            } catch let error as MobileAuthError {
+                XCTAssertEqual(error.reason, status == 429 ? .rateLimited : .unavailable)
+            }
+        }
+    }
+
     func testDeviceLoginUsesOnlyThePublicCodeInTheBrowser() async throws {
         let client = CompanionClient(connection: try XCTUnwrap(Connection.parse("https://mobile.example.invalid")), token: nil, session: session)
         let email = "user@example.invalid"

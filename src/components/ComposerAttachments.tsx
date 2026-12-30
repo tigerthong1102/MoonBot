@@ -1,6 +1,5 @@
 // Modified for StartupBot.
-import { createPortal } from "react-dom";
-import { useModalDialog } from "@/hooks/use-modal-dialog";
+import { DocumentCard, DocumentPreview } from "./BrowserDocumentCards";
 import { SourceLineChip } from "./ComposerSourceLines";
 import { useEffect, useRef, useState } from "react";
 import { ClipboardPaste, File as FileIcon, Image as ImageIcon, LoaderCircle, MessageSquareText, X } from "lucide-react";
@@ -14,6 +13,7 @@ import {
   type PasteAttachment,
 } from "@/lib/composer-attachments";
 import { LazyAttachmentPreviewDialog, previewImage, type PreviewImage } from "./AttachmentPreview";
+import { BrowserPictureTray, type BrowserPhotos } from "./BrowserPictureTray";
 import { FileTypeIcon } from "./FileTypeIcon";
 import { CitationBadge } from "./CitationUI";
 import type { CitationAttachment } from "@/lib/citations";
@@ -61,7 +61,7 @@ export function localPathForFile(file: File): string {
 }
 
 export function ComposerAttachments({
-  threadId, items, onBrowserDrop,
+  threadId, items, onBrowserDrop, browserPhotos,
   onAdd,
   onRemove,
   onChangeCitation,
@@ -75,6 +75,7 @@ export function ComposerAttachments({
 }: {
   threadId?: string;
   items: Attachment[];
+  browserPhotos?: BrowserPhotos;
   onBrowserDrop?: (files: File[]) => void;
   onAdd: (attachments: Attachment[]) => void;
   onRemove: (id: string) => void;
@@ -195,11 +196,14 @@ export function ComposerAttachments({
         </div>
       )}
 
-      {documentPreview && <DocumentPreview file={documentPreview} onClose={() => showDocument(undefined)} />}
-      {onBrowserDrop && items.some(a=>a.kind==="paste" && a.webFileName) &&
-        <div className="px-2 text-xs text-ink-secondary">{t("chat.file.preview")}</div>}
-      {items.length > 0 && (
-        <div className={cn("mb-2 flex flex-wrap gap-2", onBrowserDrop && "max-h-[26dvh] overflow-y-auto p-2")}>
+      {documentPreview && <DocumentPreview name={documentPreview.webFileName!} text={documentPreview.text}
+        scans={browserPhotos?.photos.filter((_, i) => browserPhotos.owners?.[i] === documentPreview.id)}
+        onClose={() => showDocument(undefined)} />}
+      {(browserPhotos || items.length > 0) && (
+        <div className={onBrowserDrop
+          ? "flex min-w-0 max-w-full items-start gap-2 overflow-x-auto overscroll-x-contain px-1 pt-1 pb-2"
+          : "mb-2 flex flex-wrap gap-2"}>
+          {browserPhotos && <BrowserPictureTray {...browserPhotos} />}
           {items.map((a) =>
             a.kind === "citation" ? (
               <CitationBadge
@@ -214,14 +218,7 @@ export function ComposerAttachments({
                 <SourceLineChip source={a.resource} threadId={threadId ?? ""} />
               </Chip>
             ) : a.kind === "paste" && a.webFileName ? (
-              <div key={a.id} className="flex min-w-0 max-w-full items-center gap-2 rounded-xl bg-raised ps-3 ring-1 ring-ink/10">
-                <FileIcon size={16} className="shrink-0" />
-                <button type="button" className="min-h-10 min-w-0 truncate text-sm hover:underline" title={t("markdown.preview",{name:a.webFileName})}
-                  onClick={()=>showDocument(a.id)}><bdi>{a.webFileName}</bdi></button>
-                <span className="shrink-0 text-xs text-ink-secondary">{sizeText(a.size)}</span>
-                <button type="button" className="grid size-10 shrink-0 place-items-center rounded-full hover:bg-ink/10"
-                  aria-label={t("common.delete")+" "+a.webFileName} onClick={()=>onRemove(a.id)}><X size={15}/></button>
-              </div>
+              <DocumentCard key={a.id} name={a.webFileName} preview={() => showDocument(a.id)} remove={() => onRemove(a.id)} />
             ) : a.kind === "paste" ? (
               <Chip
                 key={a.id}
@@ -339,25 +336,5 @@ function Chip({
         <X size={11} />
       </button>
     </div>
-  );
-}
-
-function DocumentPreview({ file, onClose }: { file: PasteAttachment; onClose: () => void }) {
-  const dialog = useRef<HTMLDivElement>(null);
-  useModalDialog(dialog, onClose);
-  return createPortal(
-    <div className="ui-scrim fixed inset-0 z-50 flex items-center justify-center p-4"
-      onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
-      <div ref={dialog} role="dialog" aria-modal="true" aria-label={file.webFileName} tabIndex={-1}
-        className="ui-modal flex max-h-[80dvh] w-full max-w-2xl flex-col p-4 text-ink outline-none">
-        <div className="flex shrink-0 items-center gap-3">
-          <h2 className="min-w-0 flex-1 truncate text-xl font-semibold tracking-[-0.01em]">{file.webFileName}</h2>
-          <button type="button" className="grid size-11 place-items-center rounded-lg hover:bg-ink/10"
-            aria-label={t("common.close")} onClick={onClose}><X size={18} /></button>
-        </div>
-        <pre dir="auto" tabIndex={0} className="min-h-0 overflow-auto whitespace-pre-wrap break-words text-sm">{file.text}</pre>
-      </div>
-    </div>,
-    document.body,
   );
 }

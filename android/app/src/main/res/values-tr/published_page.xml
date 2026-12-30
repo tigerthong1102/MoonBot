@@ -1,0 +1,12 @@
+<resources>
+    <string name="published_page_title">Yayımlanan sayfa</string>
+    <string name="published_page_private">Yalnızca siz</string>
+    <string name="published_page_public">Bağlantıya sahip herkes</string>
+    <string name="published_page_pending">Yayın doğrulanmadı</string>
+    <string name="published_page_removed">Artık yayında değil</string>
+    <string name="published_page_limit">Sayfa sınırına ulaşıldı</string>
+    <string name="published_page_unavailable">Bağlantı kullanılamıyor</string>
+    <string name="published_page_copy">Bağlantıyı kopyala</string>
+    <string name="published_page_open">Aç</string>
+    <string name="published_page_copied">Kopyalandı</string>
+</resources>

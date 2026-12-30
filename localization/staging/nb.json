@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "594cc499c5184d7af452c46df6e36dca73b3f4f5e53f1d5271cebdaeb8e9a9e4",
   "desktop": {
     "brand.slogan": "Sett sammen ditt eget KI-team",
     "native.accountChat.deviceLogin": "Opprett konto eller logg inn",
@@ -229,6 +229,33 @@
     "ios_trusted_computer": "Du velger selv hvilken datamaskin du stoler på og vil koble denne enheten til.",
     "ios_account_intro": "Logg inn med e-postadressen din for å chatte her. Du kan koble til en datamaskin senere.",
     "ios_account_other": "Logg inn på en annen konto",
-    "ios_account_sign_in": "Logg inn på kontoen din"
+    "ios_account_sign_in": "Logg inn på kontoen din",
+    "mobile_connect_title": "Koble til en app eller et programtillegg",
+    "mobile_connect_app_id": "App-ID",
+    "mobile_connect_company_code": "Firmakode",
+    "mobile_connect_access_code": "Tilkoblingskode",
+    "mobile_connect_test": "Test tilkoblingen",
+    "mobile_connect_disclosure": "Kodene sendes til MISA én gang for å bekrefte tilgangen. Ingen koder eller tilgangstokener lagres.",
+    "mobile_connect_verified": "Tilgangen er bekreftet. Ingenting ble lagret.",
+    "mobile_connect_failed": "Kunne ikke bekrefte tilgangen. Sjekk kodene og prøv på nytt.",
+    "mobile_connect_productivity": "Produktivitet",
+    "mobile_connect_developer_tools": "Utviklerverktøy",
+    "mobile_connect_communication": "Kommunikasjon",
+    "mobile_connect_files": "Filer",
+    "mobile_connect_sales_and_crm": "Salg og CRM",
+    "mobile_connect_design": "Design",
+    "mobile_connect_social": "Sosiale medier",
+    "mobile_connect_marketing": "Markedsføring",
+    "mobile_connect_analytics": "Analyse",
+    "mobile_connect_automation": "Automatisering",
+    "mobile_connect_other_apps": "Andre apper",
+    "mobile_connect_finance": "Økonomi",
+    "mobile_connect_computer_only": "Kun på datamaskin",
+    "mobile_connect_needs_pairing": "Må pares",
+    "mobile_connect_not_connected": "Ikke tilkoblet",
+    "mobile_connect_connect_to_your_computer": "Koble til datamaskinen din",
+    "mobile_connect_paste_hint": "Lim inn alle tre kodene på én gang i den viste rekkefølgen, én per linje.",
+    "mobile_connect_paste_error": "Sjekk at du har kopiert alle tre kodene, én per linje.",
+    "mobile_connect_help": "Hvor finner jeg kodene?"
   }
 }

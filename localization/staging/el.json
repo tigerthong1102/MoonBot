@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "594cc499c5184d7af452c46df6e36dca73b3f4f5e53f1d5271cebdaeb8e9a9e4",
   "desktop": {
     "brand.slogan": "Δημιουργήστε τη δική σας ομάδα AI",
     "native.accountChat.deviceLogin": "Εγγραφή ή σύνδεση",
@@ -229,6 +229,33 @@
     "ios_trusted_computer": "Εσείς επιλέγετε σε ποιον αξιόπιστο υπολογιστή θα συνδεθεί αυτή η συσκευή.",
     "ios_account_intro": "Συνδεθείτε με το email σας για να συνομιλήσετε εδώ. Μπορείτε να συνδέσετε έναν υπολογιστή αργότερα.",
     "ios_account_other": "Σύνδεση σε άλλον λογαριασμό",
-    "ios_account_sign_in": "Σύνδεση στον λογαριασμό σας"
+    "ios_account_sign_in": "Σύνδεση στον λογαριασμό σας",
+    "mobile_connect_title": "Σύνδεση εφαρμογής ή πρόσθετου",
+    "mobile_connect_app_id": "Αναγνωριστικό εφαρμογής",
+    "mobile_connect_company_code": "Κωδικός εταιρείας",
+    "mobile_connect_access_code": "Κωδικός σύνδεσης",
+    "mobile_connect_test": "Δοκιμή σύνδεσης",
+    "mobile_connect_disclosure": "Οι κωδικοί αυτοί θα σταλούν στη MISA μία μόνο φορά, αποκλειστικά για την επαλήθευση της πρόσβασης. Δεν αποθηκεύονται κωδικοί ή διακριτικά πρόσβασης.",
+    "mobile_connect_verified": "Η πρόσβαση επαληθεύτηκε. Δεν αποθηκεύτηκε τίποτα.",
+    "mobile_connect_failed": "Δεν ήταν δυνατή η επαλήθευση της πρόσβασης. Ελέγξτε τους κωδικούς και δοκιμάστε ξανά.",
+    "mobile_connect_productivity": "Παραγωγικότητα",
+    "mobile_connect_developer_tools": "Εργαλεία προγραμματισμού",
+    "mobile_connect_communication": "Επικοινωνία",
+    "mobile_connect_files": "Αρχεία",
+    "mobile_connect_sales_and_crm": "Πωλήσεις και CRM",
+    "mobile_connect_design": "Σχεδιασμός",
+    "mobile_connect_social": "Κοινωνικά δίκτυα",
+    "mobile_connect_marketing": "Μάρκετινγκ",
+    "mobile_connect_analytics": "Ανάλυση δεδομένων",
+    "mobile_connect_automation": "Αυτοματισμός",
+    "mobile_connect_other_apps": "Άλλες εφαρμογές",
+    "mobile_connect_finance": "Οικονομικά",
+    "mobile_connect_computer_only": "Μόνο σε υπολογιστή",
+    "mobile_connect_needs_pairing": "Απαιτείται ζεύξη",
+    "mobile_connect_not_connected": "Χωρίς σύνδεση",
+    "mobile_connect_connect_to_your_computer": "Σύνδεση με τον υπολογιστή σας",
+    "mobile_connect_paste_hint": "Επικολλήστε και τους τρεις κωδικούς μαζί, με τη σειρά που εμφανίζονται, έναν ανά γραμμή.",
+    "mobile_connect_paste_error": "Βεβαιωθείτε ότι αντιγράψατε και τους τρεις κωδικούς, έναν ανά γραμμή.",
+    "mobile_connect_help": "Πού θα βρω τους κωδικούς;"
   }
 }

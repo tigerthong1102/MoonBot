@@ -112,7 +112,30 @@
   #room #room-options[open] { padding:12px; max-height:74%; }
   #room #room-options button { min-height:44px; }
 }
-#rooms .has-new-message .room-line::after { content:""; border-radius:50%; width:9px; height:9px; flex:none; background:var(--color-accent-text); }
+:root:not([data-inbox-mobile]) #rooms .has-new-message .room-line::after { content:""; border-radius:50%; width:9px; height:9px; flex:none; background:var(--color-accent-text); }
+:root[data-inbox-mobile] #rooms .has-new-message .room-name {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  column-gap:8px;
+}
+:root[data-inbox-mobile] #rooms .has-new-message .room-line { grid-column:1 / -1; }
+:root[data-inbox-mobile] #rooms button[data-room] .room-name small {
+  display:-webkit-box;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:2;
+  overflow:hidden;
+  overflow-wrap:anywhere;
+  white-space:normal;
+}
+:root[data-inbox-mobile] #rooms button[data-room] :is(.room-line strong, .room-name small):not(.error-text) {
+  font-weight:400;
+  color:var(--color-ink-secondary);
+}
+:root[data-inbox-mobile] #rooms button[data-room].has-new-message :is(.room-line strong, .room-name small):not(.error-text) {
+  font-weight:700;
+  color:var(--color-ink);
+}
+#rooms .room-unread { align-self:center; color:var(--color-ink); font-weight:700; font-variant-numeric:tabular-nums; }
 
 .room-profile { display:grid; justify-items:center; gap:4px; margin:4px 0 12px; }
 .room-profile .avatar { width:64px; height:64px; font-size:1.4rem; }

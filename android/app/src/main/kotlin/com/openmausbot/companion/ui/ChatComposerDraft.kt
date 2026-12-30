@@ -5,6 +5,7 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import com.openmausbot.companion.core.Dictation
 import com.openmausbot.companion.core.DraftProvenance
 import com.openmausbot.companion.core.RoomCouncilMode
@@ -15,6 +16,9 @@ class ChatComposerDraft(
     initialSaveable: String,
 ) {
     var council by mutableStateOf(RoomCouncilMode.OFF)
+
+    var editRevision by mutableLongStateOf(0L)
+        private set
 
     var text: String by mutableStateOf("")
         private set
@@ -40,6 +44,7 @@ class ChatComposerDraft(
     }
 
     fun publish(next: String, nextProvenance: DraftProvenance) {
+        editRevision++
         text = next
         saveableValue = nextProvenance.typedSnapshot
         contaminated = nextProvenance.contaminated
@@ -59,8 +64,9 @@ class ChatComposerDraft(
         publish(merged, Dictation.afterDictation(current))
     }
 
-    fun onSendResult(acknowledged: Boolean, capturedText: String): Boolean {
-        if (!acknowledged || text != capturedText) return false
+    fun onSendResult(acknowledged: Boolean, capturedText: String, expectedRevision: Long? = null): Boolean {
+        if (!acknowledged || text != capturedText ||
+            (expectedRevision != null && expectedRevision != editRevision)) return false
         onSend()
         return true
     }

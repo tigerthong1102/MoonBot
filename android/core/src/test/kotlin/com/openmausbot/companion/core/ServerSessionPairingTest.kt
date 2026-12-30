@@ -168,6 +168,55 @@ class ServerSessionPairingTest {
     }
 
     @Test
+    fun changedActiveConsentDuringIdentityCheckStopsTheShareEvenIfEnabledAgain() = runBlocking<Unit> {
+        val active = assertNotNull(Connection.parse("https://mini.example")).copy(serverEnvironmentId = "env-fixture")
+        lateinit var changeConsent: () -> Unit
+        Fixture(saved = active) { request ->
+            if (request.url.encodedPath == "/.well-known/openmausbot/environment") changeConsent()
+            null
+        }.use { f ->
+            f.session.awaitRestored()
+            val sharing = f.session.mobileSharing
+            assertTrue(sharing.set(assertNotNull(sharing.choice.value), true))
+            changeConsent = {
+                sharing.set(requireNotNull(sharing.choice.value), false)
+                sharing.set(requireNotNull(sharing.choice.value), true)
+            }
+            assertFailsWith<IllegalStateException> {
+                f.session.withGuardedShareClient(active.id) { client, confirm ->
+                    confirm()
+                    client.send("caption", MessageDestination.Bot("bot", "thread"), "share_1234567890123456",
+                        beforeDispatch = confirm)
+                }
+            }
+            assertTrue(assertNotNull(sharing.choice.value).allowed)
+            assertEquals(listOf("/.well-known/openmausbot/environment"), f.requests.map { it.url.encodedPath })
+        }
+    }
+
+    @Test
+    fun rotatedSavedPairingDuringIdentityCheckStopsTheFileUpload() = runBlocking<Unit> {
+        val active = Connection(name = "desktop", host = "192.168.1.20", port = 8810)
+        val saved = assertNotNull(Connection.parse("https://mini.example")).copy(serverEnvironmentId = "env-fixture")
+        lateinit var rotate: () -> Unit
+        Fixture(saved = active, extraSaved = saved) { request ->
+            if (request.url.encodedPath == "/.well-known/openmausbot/environment") rotate()
+            null
+        }.use { f ->
+            f.session.awaitRestored()
+            rotate = { f.tokens.values[saved.id] = "new-pairing" }
+            assertFailsWith<IllegalStateException> {
+                f.session.withGuardedShareClient(saved.id) { client, confirm ->
+                    confirm()
+                    client.uploadFile(byteArrayOf(1), "invoice.pdf", "application/pdf", beforeDispatch = confirm)
+                }
+            }
+            assertEquals(active.id, f.session.connection.value?.id)
+            assertEquals(listOf("/.well-known/openmausbot/environment"), f.requests.map { it.url.encodedPath })
+        }
+    }
+
+    @Test
     fun matchingServerReceivesBearerOnlyAfterAPublicIdentityCheck() = runBlocking<Unit> {
         val saved = assertNotNull(Connection.parse("https://mini.example")).copy(serverEnvironmentId = "env-fixture")
         Fixture { request -> if (request.url.encodedPath == "/api/bots") 200 to "{\"bots\":[],\"groups\":[]}" else null }.use { f ->
@@ -223,6 +272,7 @@ class ServerSessionPairingTest {
         val invite = assertNotNull(PairingInvite.parse("https://mini.example/pair#code=ABCD-EFGH-JKLM"))
         val session = Session(
             scope, store, tokens, InMemoryOnboardingStore(), { "Pixel" }, httpClient = http,
+            mobileSharing = extraSaved?.let { approvedPairedSharing(it, "omb_sess_fixture") } ?: MobileChatSharing(),
             eventsFn = { _, _, _ -> flow { streamStarts++; awaitCancellation() } },
         )
         override fun close() { session.disconnect(); scope.cancel() }

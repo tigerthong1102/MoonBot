@@ -24,3 +24,22 @@ it("lists selected Claude fields and forks only the active account's primary ses
     expect(()=>claudeFork(outside,home)).toThrow(/primary session/);
   } finally { rmSync(home,{recursive:true,force:true}); }
 });
+
+it("ignores corrupted headers even when the broken field is outside the selected metadata", () => {
+  const home = mkdtempSync(join(tmpdir(), "startupbot-headers-"));
+  const id = "b2345678-1234-1234-1234-123456789abc";
+  const file = join(home, id + ".jsonl");
+  const cwd = process.cwd();
+  const header = JSON.stringify({ sessionId: id, cwd, gitBranch: "broken" }).slice(0, -1);
+  try {
+    for (const value of ['[1,]', '{"a" 1}', '"bad\\q"', '["\\u000x"]', '[01]', '{"a":false,}', '[true false]']) {
+      const broken = header + ',"message":' + value + '}';
+      writeFileSync(file, broken);
+      expect(readClaudeHeader(file), value).toBeNull();
+      writeFileSync(file, broken + "\r\n" + JSON.stringify({ sessionId: id, cwd, gitBranch: "valid" }));
+      expect(readClaudeHeader(file)).toEqual({ id, cwd, branch: "valid", file });
+    }
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});

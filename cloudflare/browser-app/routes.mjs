@@ -9,6 +9,9 @@ export function efforts(id,model) {
   if (typeof model!=="string") return [];
   if (id==="openrouter") return API_EFFORTS;
   if (id==="gemini" && /^gemini-(?:2\.5-(?:pro|flash-lite)|3-flash|3\.1-flash-lite)(?:-preview(?:-\d{2}-\d{2})?)?$/.test(model)) return API_EFFORTS;
+  if (id==="gemini" && ["gemini-4-neon","gemini-4-carbon","gemini-4-hydrogen","gemini-helium"].includes(model)) return API_EFFORTS;
+  if (id==="grok" && ["grok-4.7","grok-4.6","grok-4.5"].includes(model)) return [...API_EFFORTS,...(model==="grok-4.7"?["xhigh"]:[])];
+  if (id==="grok" && model==="grok-4.3") return ["none","low","medium"];
   if (id==="groq" && /^openai\/gpt-oss-(?:20|120)b$/.test(model)) return API_EFFORTS;
   if (id==="deepseek" && ["deepseek-flash","deepseek-v4-pro"].includes(model)) return ["low","high","max"];
   if (id==="anthropic") {
@@ -29,14 +32,18 @@ export function efforts(id,model) {
 // credential entitlements can still vary, so do not retry a rejected image.
 export function imageInput(id,model) {
   switch(id) {
-    case "openai":return /^gpt-(4o|4\.1|[56])([.-]|$)/.test(model);
+    case "openai":return /^(?:gpt-(?:4o|4\.1|[5-9])|o3|o4-mini)(?:[.-]|$)/.test(model) && !model.startsWith("o3-mini");
     case "anthropic":return model?.startsWith("claude-") ?? false;
     case "gemini":return model?.startsWith("gemini-") ?? false;
-    case "grok":return model?.startsWith("grok-4") ?? false;
-    case "mistral":return /^(mistral-(small|medium|large)|ministral-)/.test(model);
+    case "grok":return /^grok-(?:[4-9]|.*vision)/.test(model);
+    case "mistral":return /^(mistral-(small|medium|large)|ministral-|pixtral-)/.test(model);
     case "glm":return /\d[vV]/.test(model);
-    case "kimi":return /^kimi-k2\.[5-9]/.test(model);
-    case "qwen": case "groq": case "openrouter":return /vl|vision|gpt-(4o|4\.1|5|6)|claude-|gemini-|qwen3\.5|llama-4/i.test(model);
+    case "kimi":return /^kimi-k(?:2\.[5-9]|[3-9])/.test(model);
+    case "deepseek":return model==="deepseek-flash";
+    case "minimax":return /^minimax-m(?:3(?:\.1)?|4)(?:-(?:highspeed|flash|lightning))?$/i.test(model);
+    case "qwen":return /^qwen(?:[\d.]*-vl-|(?:3\.[5-8]|4)-(?:plus|flash|max|[\d.]+b))/i.test(model);
+    case "groq":return /llama-4-(?:scout|maverick)/i.test(model);
+    case "openrouter":return /-vl-|vision|gpt-(4o|4\.1|5|6)|claude-|gemini-|qwen3\.[56]-(?!coder)|llama-4-|grok-4|glm-[\d.]+v|kimi-k(?:2\.[5-9]|3)/i.test(model);
     default:return false;
   }
 }

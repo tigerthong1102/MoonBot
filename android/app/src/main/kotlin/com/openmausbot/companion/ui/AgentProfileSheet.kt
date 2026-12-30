@@ -47,6 +47,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -117,16 +118,16 @@ internal fun AgentProfileSheet(bot: Bot, modelOnly: Boolean = false, onDismiss: 
     var savedModel by remember { mutableStateOf(opened.modelSelection) }
     var selectedInstanceId by rememberSaveable { mutableStateOf(opened.modelSelection.instanceId) }
     var selectedModelId by rememberSaveable { mutableStateOf(opened.modelSelection.model) }
-    var selectedEffort by rememberSaveable { mutableStateOf(opened.modelSelection.effort.orEmpty()) }
+    var selectedEffort by rememberSaveable { mutableStateOf((opened.modelSelection.variant ?: opened.modelSelection.effort).orEmpty()) }
     val selectedInstance = instances.firstOrNull { it.instanceId == selectedInstanceId }
-    val modelDraft = ModelSelection(selectedInstanceId, selectedModelId, selectedEffort.ifEmpty { null })
+    val modelDraft = ModelRules.selection(selectedInstance, selectedInstanceId, selectedModelId, selectedEffort.ifEmpty { null })
 
     fun liveBot(): Bot = session.state.value.bot(opened.id) ?: opened
 
     fun showModel(selection: ModelSelection) {
         selectedInstanceId = selection.instanceId
         selectedModelId = selection.model
-        selectedEffort = selection.effort.orEmpty()
+        selectedEffort = (selection.variant ?: selection.effort).orEmpty()
     }
 
     LaunchedEffect(modelOnly) {
@@ -186,8 +187,14 @@ internal fun AgentProfileSheet(bot: Bot, modelOnly: Boolean = false, onDismiss: 
         }
     }
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    val owner = if (modelOnly) phoneBotLookOwner(current) else null
+    var savingPortrait by remember(owner) { mutableStateOf(false) }
+    val blockClose by androidx.compose.runtime.rememberUpdatedState(savingPortrait)
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { !blockClose || it != androidx.compose.material3.SheetValue.Hidden },
+    )
+    ModalBottomSheet(onDismissRequest = { if (!savingPortrait) onDismiss() }, sheetState = sheetState) {
         Box {
             Column(
                 modifier = Modifier
@@ -198,12 +205,13 @@ internal fun AgentProfileSheet(bot: Bot, modelOnly: Boolean = false, onDismiss: 
                 Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
                     TextButton(
                         onClick = onDismiss,
+                        enabled = !savingPortrait,
                         modifier = Modifier.align(Alignment.CenterStart),
                     ) {
                         Text(stringResource(R.string.ui_done))
                     }
                     Text(
-                        text = stringResource(if (modelOnly) R.string.ui_model else R.string.ui_bot_settings),
+                        text = stringResource(if (modelOnly && owner == null) R.string.ui_model else R.string.ui_bot_settings),
                         fontSize = CompanionType.title,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.align(Alignment.Center),
@@ -248,7 +256,7 @@ internal fun AgentProfileSheet(bot: Bot, modelOnly: Boolean = false, onDismiss: 
                                         id = it.instanceId,
                                         label = ModelRules.instanceLabel(it),
                                         detail = null,
-                                        enabled = it.snapshot.isAvailable,
+                                        enabled = ModelRules.providerSelectable(it),
                                     ),
                                 )
                             }
@@ -262,39 +270,31 @@ internal fun AgentProfileSheet(bot: Bot, modelOnly: Boolean = false, onDismiss: 
                                 if (instance != null) showModel(ModelRules.defaultsFor(instance, savedModel))
                             },
                         )
-                        val offered = selectedInstance?.models?.options.orEmpty().map { it.id }.toSet()
                         val modelChoices = ModelRules.modelChoices(selectedInstance, selectedModelId)
-                        val modelEnabled = selectedInstance?.snapshot?.isAvailable == true
-                        val defaultId = if (modelOnly) null else selectedInstance?.models?.defaultModel
-                        val available = (if (defaultId.isNullOrEmpty()) offered else offered + defaultId) -
-                            selectedInstance?.models?.otherModels.orEmpty().map { it.id }.toSet()
-                        if (modelChoices.size > 12) {
-                            SearchableModelPicker(
-                                choices = modelChoices,
-                                available = available,
-                                selected = selectedModelId,
-                                enabled = modelEnabled,
-                                onSelect = { selectedModelId = it },
-                            )
-                        } else {
-                            ChoicePicker(
-                                label = stringResource(R.string.ui_model),
-                                choices = modelChoices.map { option ->
-                                    VoiceChoice(id = option.id, label = option.label, detail = null, enabled = option.id in available)
-                                },
-                                selected = selectedModelId,
-                                enabled = modelEnabled,
-                                onSelect = { selectedModelId = it },
-                            )
-                        }
-                        val effortLevels = ModelRules.effortLevels(selectedInstance)
+                        val modelEnabled = ModelRules.providerSelectable(selectedInstance)
+                        val available = ModelRules.offeredModels(selectedInstance)
+                        val guide = rememberModelGuidance(selectedInstance)
+                        SearchableModelPicker(
+                            choices = modelChoices, available = available, selected = selectedModelId, enabled = modelEnabled,
+                            details = { id -> guide.detail(selectedInstance, id) },
+                            onSelect = { id ->
+                                selectedEffort = ModelRules.levelAfterPick(selectedInstance, id, modelDraft).orEmpty()
+                                selectedModelId = id
+                            },
+                        )
+                        val effortLevels = ModelRules.effortLevels(selectedInstance, selectedModelId)
                         if (effortLevels.isNotEmpty()) {
                             ChoicePicker(
                                 label = stringResource(R.string.ui_reasoning_effort),
                                 choices = buildList {
                                     add(VoiceChoice(id = "", label = ModelRules.DEFAULT_EFFORT_LABEL, detail = null, enabled = true))
                                     effortLevels.forEach {
-                                        add(VoiceChoice(id = it, label = ModelRules.effortLabel(it), detail = null, enabled = true))
+                                        add(VoiceChoice(id = it, label = when (it) {
+                                            "low" -> stringResource(R.string.guide_effort_low)
+                                            "medium" -> stringResource(R.string.guide_effort_medium)
+                                            "high" -> stringResource(R.string.guide_effort_high)
+                                            else -> ModelRules.effortLabel(it)
+                                        }, detail = null, enabled = true))
                                     }
                                 },
                                 selected = selectedEffort,
@@ -333,7 +333,10 @@ internal fun AgentProfileSheet(bot: Bot, modelOnly: Boolean = false, onDismiss: 
                     }
                 }
 
-                if (modelOnly) return@Column
+                if (modelOnly) {
+                    if (owner != null) key(owner) { PhoneBotLookEditor(current, owner, savingPortrait) { savingPortrait = it } }
+                    return@Column
+                }
 
                 FormSection(header = stringResource(R.string.ui_avatar), footer = ProfileRules.AVATAR_FOOTER) {
                     Box(

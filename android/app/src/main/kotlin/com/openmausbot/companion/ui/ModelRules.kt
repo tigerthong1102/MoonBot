@@ -19,10 +19,19 @@ object ModelRules {
     private const val BUSY_NOTE: String = "Stop this bot before changing its model."
     private const val UNAVAILABLE_NOTE: String = "Choose an available provider to change this bot's model."
 
+    fun providerSelectable(instance: Instance?): Boolean =
+        instance != null && instance.snapshot.isAvailable && instance.snapshot.authenticated != false &&
+            !instance.snapshot.unverified && !instance.modelsUnconfirmed && instance.policy == null
+
+    fun offeredModels(instance: Instance?): Set<String> =
+        if (!providerSelectable(instance) || instance == null) emptySet()
+        else instance.models.options.filter { it.canChat && it.id.isNotBlank() }.map { it.id }.toSet() -
+            instance.models.otherModels.map { it.id }.toSet()
+
     fun instanceChoices(instances: List<Instance>, saved: ModelSelection): List<Instance> {
-        val available = instances.filter { it.snapshot.isAvailable }
+        val available = instances.filter { providerSelectable(it) }
         val current = instances.firstOrNull { it.instanceId == saved.instanceId }
-        return if (current != null && !current.snapshot.isAvailable) listOf(current) + available else available
+        return if (current != null && !providerSelectable(current)) listOf(current) + available else available
     }
 
     fun providerMissing(instances: List<Instance>, selectedInstanceId: String): Boolean =
@@ -55,8 +64,23 @@ object ModelRules {
         }
     }
 
-    fun effortLevels(instance: Instance?): List<String> =
-        (instance?.capabilities?.effortLevels ?: emptyList()).filter { it.isNotEmpty() }.distinct()
+    fun effortLevels(instance: Instance?, model: String? = null): List<String> {
+        val option = instance?.models?.options?.firstOrNull { it.id == model }
+        if (model != null && model !in offeredModels(instance)) return emptyList()
+        val levels = if (instance?.capabilities?.modelVariants == true)
+            option?.variants?.map { it.id }.orEmpty() else option?.effortLevels ?: instance?.capabilities?.effortLevels.orEmpty()
+        return levels.filter { it.isNotBlank() }.distinct()
+    }
+
+    fun selection(instance: Instance?, instanceId: String, id: String, level: String?): ModelSelection =
+        if (instance?.capabilities?.modelVariants == true) ModelSelection(instanceId, id, variant = level)
+        else ModelSelection(instanceId, id, effort = level)
+
+    fun levelAfterPick(instance: Instance?, model: String, old: ModelSelection): String? {
+        if (old.instanceId == instance?.instanceId && old.model == model) return old.variant ?: old.effort
+        val offered = effortLevels(instance, model)
+        return (old.variant ?: old.effort)?.takeIf { old.instanceId == instance?.instanceId && it in offered } ?: "medium".takeIf { it in offered }
+    }
 
     fun canApply(
         loaded: Boolean,
@@ -65,34 +89,32 @@ object ModelRules {
         draft: ModelSelection,
         saved: ModelSelection,
     ): Boolean {
-        if (!loaded || botBusy == true || instance == null || !instance.snapshot.isAvailable) return false
-        if (draft.model.isBlank() || instance.models.otherModels.any { it.id == draft.model }) return false
-        val modelOffered = draft.model == instance.models.defaultModel ||
-            instance.models.options.any { it.id == draft.model }
-        val effortOffered = draft.effort?.let { it in effortLevels(instance) } ?: true
-        return modelOffered && effortOffered && draft != saved
+        if (!loaded || botBusy == true || instance == null || draft.instanceId != instance.instanceId) return false
+        val modelOffered = draft.model in offeredModels(instance)
+        val offered = effortLevels(instance, draft.model)
+        val usesVariants = instance.capabilities?.modelVariants == true
+        return modelOffered && (draft.effort == null || (!usesVariants && draft.effort in offered)) &&
+            (draft.variant == null || (usesVariants && draft.variant in offered)) && draft != saved
     }
 
     fun defaultsFor(instance: Instance, saved: ModelSelection): ModelSelection =
         if (instance.instanceId == saved.instanceId) {
-            ModelSelection(
-                instanceId = instance.instanceId,
-                model = saved.model,
-                effort = saved.effort?.takeIf { it in (instance.capabilities?.effortLevels ?: emptyList()) },
-            )
+            selection(instance, instance.instanceId, saved.model, (saved.variant ?: saved.effort)?.takeIf { it in effortLevels(instance, saved.model) })
         } else {
-            ModelSelection(instanceId = instance.instanceId, model = instance.models.defaultModel, effort = null)
+            val offered = offeredModels(instance)
+            val model = instance.models.defaultModel.takeIf { it in offered }.orEmpty()
+            selection(instance, instance.instanceId, model, "medium".takeIf { it in effortLevels(instance, model) })
         }
 
     fun note(botBusy: Boolean?, instance: Instance?): String? = when {
         botBusy == true -> BUSY_NOTE
-        instance?.snapshot?.isAvailable != true -> UNAVAILABLE_NOTE
+        !providerSelectable(instance) -> UNAVAILABLE_NOTE
         else -> null
     }
 
     fun instanceLabel(instance: Instance): String {
         val name = instance.displayName?.trim()?.takeIf { it.isNotEmpty() } ?: instance.instanceId
-        return if (instance.snapshot.isAvailable) name else "$name (Unavailable)"
+        return if (providerSelectable(instance)) name else "$name (Unavailable)"
     }
 
     fun effortLabel(effort: String): String = when (effort.lowercase()) {

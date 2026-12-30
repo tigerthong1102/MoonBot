@@ -134,7 +134,9 @@ export function keepKeysOffPage(layer: HTMLElement | null): () => void {
   };
 }
 
-export function AnnotateLayer({ frame, viewport, ask, page, onPick, onClose }: {
+export function AnnotateLayer({ frame, viewport, ask, page, onPick, onClose, initialTool, onAnnotate }: {
+  onAnnotate?: () => void;
+  initialTool?: "element" | "pen";
   /** The stream's canvas once it shows a page; null on a remote desktop or native pane, which have no frame to mark. */
   frame: () => HTMLCanvasElement | null;
   /** The page's size in CSS px, which the frame shows. */
@@ -149,7 +151,7 @@ export function AnnotateLayer({ frame, viewport, ask, page, onPick, onClose }: {
 }) {
   const layer = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
-  const [mode, setMode] = useState<AnnotateTool>(ask ? "element" : "area");
+  const [mode, setMode] = useState<AnnotateTool>(initialTool === "pen" ? "pen" : ask ? "element" : "area");
   const [marks, setMarks] = useState<AnnotationMark[]>([]);
   const [drawing, setDrawing] = useState<AnnotationMark | null>(null);
   const [hover, setHover] = useState<Hover | null>(null);
@@ -360,7 +362,18 @@ export function AnnotateLayer({ frame, viewport, ask, page, onPick, onClose }: {
   );
   const strokeWidth = shown ? Math.max(2, WIDTH * Math.max(shown.width, shown.height)) : 2;
   return (
-    <div ref={root} tabIndex={-1} className="absolute inset-0 z-30 outline-none" data-browser-annotate>
+    <div ref={root} tabIndex={-1} className="absolute inset-0 z-30 outline-none" data-browser-annotate
+      onKeyDown={event => {
+        if (event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing ||
+            attaching || press.current || drawing || note || (event.target as HTMLElement).closest("textarea,input,select,[contenteditable]")) return;
+        const key = event.key.toLowerCase();
+        if (key === "g" && ask) changeMode("element");
+        else if (key === "d") changeMode("pen");
+        else if (key === "a" && onAnnotate && !marks.length) onAnnotate();
+        else return;
+        event.preventDefault();
+        event.stopPropagation();
+      }}>
       <div ref={layer} className="absolute inset-0 cursor-crosshair touch-none" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={(event) => { if (!ownsGesture(event)) return; press.current = null; setDrawing(null); }}
         onLostPointerCapture={(event) => { if (!ownsGesture(event)) return; press.current = null; setDrawing(null); }}
         onPointerLeave={() => { if (mode !== "element") return; hovering.current.next = null; hovering.current.left += 1; setHover(null); }}>

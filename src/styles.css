@@ -1,3 +1,4 @@
+/* Modified for StartupBot. */
 @import "tailwindcss" source("../src");
 @source "../index.html";
 @source "../rail.html";
@@ -319,8 +320,8 @@
   --tracking-ui: 0.012em;
   /* ink carried by a filled accent / danger surface (see the rule at the
      bottom of this file, which is what makes them take effect) */
-  --color-accent-ink: #ffffff;
-  --color-danger-ink: #ffffff;
+  --color-accent-ink: #111111;
+  --color-danger-ink: #111111;
   /* ink carried by the user's own bubble. A hex rather than the ink token so
      the contrast check can measure it; every dark skin repeats its ink here. */
   --color-bubble-user-ink: #f5f5f5;
@@ -343,11 +344,6 @@
    The upstream palette, pixel-sampled from the real Grok app. Repeated here
    (rather than relying on the `@theme` defaults) so that a `[data-skin]`
    subtree can switch *back* to it — the picker needs that.
-
-   Two upstream contrast gaps are preserved deliberately, because this skin's
-   job is to be the original: white on the accent fill measures 3.65:1 and
-   white on the danger fill 3.32:1, both short of AA for the 13–15px labels
-   they carry. Atelier and Foundry fix this via --color-accent-ink.
    ───────────────────────────────────────────────────────────────────────── */
 [data-skin="midnight"] {
   --code-color-scheme: dark;
@@ -374,12 +370,12 @@
   --color-accent: #1084fe;
   --color-accent-border: #459ffe;
   --color-accent-text: #7fc0ff;
-  --color-accent-ink: #ffffff;
+  --color-accent-ink: #111111;
   --color-bubble-user: #5a5a5a;
   --color-bubble-user-ink: #f5f5f5;   /* = ink: unchanged */
   --color-success: #38d591;
   --color-danger: #ff5667;
-  --color-danger-ink: #ffffff;
+  --color-danger-ink: #111111;
   --color-success-ink: #072114;
   --color-warning: #ff9800;
   --color-scrollbar: #3d3d3d;
@@ -1871,6 +1867,28 @@ body {
   transition-timing-function: ease-out, ease-out, cubic-bezier(0.22, 1, 0.36, 1);
 }
 [data-model-pill][data-folded] { padding-inline: 0; }
+@container chathead (width < 56rem) {
+  [data-chat-activity].ui-pill { width: 2.25rem; height: 2.25rem; padding-inline: 0; justify-content: center; }
+  [data-chat-activity].ui-pill svg { width: 1rem; height: 1rem; }
+  [data-chathead-row].grid { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: .5rem; }
+  [data-chathead-row] .chat-run-log-actions {
+    position: absolute;
+    inset-inline-start: .75rem;
+    inset-block-start: 100%;
+    z-index: 30;
+    max-width: calc(100% - 1.5rem);
+    padding: .5rem;
+    border-radius: 1rem;
+    background: var(--color-card);
+    box-shadow: var(--shadow-lg);
+  }
+  [data-chat-model] { max-width: 11rem; }
+}
+@container chathead (max-width: 35rem) {
+  [data-chat-model] { width: 2.25rem; padding-inline: 0; justify-content: center; }
+  [data-chat-model] [data-model-pill-mark] { margin-inline-end: 0; }
+  [data-chat-model] [data-model-pill-rest], [data-chat-model]:disabled > .truncate { display: none; }
+}
 [data-model-pill] [data-model-pill-mark] { transition: margin 240ms cubic-bezier(0.22, 1, 0.36, 1); }
 [data-model-pill][data-folded] [data-model-pill-mark] { margin-inline-end: 0; }
 [data-model-pill] [data-model-pill-rest] {
@@ -2169,6 +2187,7 @@ body {
     overflow-wrap: anywhere;
   }
 }
+form:is([data-place-add="connect-server"], [data-place-add="own-server"]):lang(ko),
 [data-cloud-add-dialog]:lang(ko), [data-cloud-cancel-sheet]:lang(ko), [data-settings-dialog]:lang(ko),
 :is([data-cloud-intent], [data-cloud-setup], [data-cloud-welcome], [data-cloud-sign-in], [data-cloud-usage], [data-cloud-usage-card], [role="alertdialog"]):lang(ko) {
   word-break: keep-all;
@@ -4478,7 +4497,8 @@ button:disabled.bg-danger {
   white-space: normal;
   overflow-wrap: anywhere;
 }
-[data-account-entry] form :is(label, input, button[data-primary]) {
+[data-account-entry] form :is(label, input),
+[data-account-entry] form button[data-primary] {
   font-size: var(--sb-content);
   line-height: 1.375rem;
 }
@@ -4583,6 +4603,9 @@ button:disabled.bg-danger {
   .web-account-dialog [data-provider-grid] .ui-button-pill,
   .web-account-dialog .ui-button-sm {
     min-height: 40px;
+  }
+  .web-account-dialog [data-connector-setup] button:not([hidden]) {
+    min-height: 44px;
   }
 }
 @media (max-height: 500px) {

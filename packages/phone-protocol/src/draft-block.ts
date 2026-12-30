@@ -6,11 +6,18 @@ export interface DraftBlockCardData {
   botId: string;
   title?: string;
   text: string;
-  /** Set when the person saved their own version. */
+  /** Set when the person saved their own version. Send If-Match: "draft-<editedAt>" (0 for the
+   * original) on Save. A 412 keeps the local edit for manual reconciliation. Older hosts ignore the header. */
   editedAt?: number;
 }
 
 export interface DraftBlockField {
+  draftBlock?: DraftBlockCardData;
+}
+
+/** Save returns the redacted persisted block; older hosts return only ok. */
+export interface DraftBlockSaveReceipt {
+  ok: true;
   draftBlock?: DraftBlockCardData;
 }
 

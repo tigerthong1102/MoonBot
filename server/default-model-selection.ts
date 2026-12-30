@@ -55,7 +55,7 @@ export function readyToRun(instance: SelectableInstance, context: DefaultSelecti
 
 const defaultModel = (instance: SelectableInstance) => instance.models.default.trim()
   ? instance.models.default
-  : instance.models.options.find((model) => model.id.trim())?.id ?? "";
+  : instance.models.defaultIsAuthoritative ? "" : instance.models.options.find((model) => model.id.trim())?.id ?? "";
 
 /** A saved choice is intentional: an unavailable provider sends new bots to setup, never silently to another provider. On
  * an enrolled desktop a working personal engine beats a Company one, so billing stays the person's choice. */

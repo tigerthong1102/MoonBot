@@ -8,6 +8,7 @@ import {
   ImageOff,
   LoaderCircle,
   RotateCcw,
+  ScanText,
   X,
 } from "lucide-react";
 
@@ -26,11 +27,13 @@ export function AttachmentPreviewDialog({
   image,
   images,
   initialIndex = 0,
+  onExtractText,
   onClose,
 }: {
   image: PreviewImage;
   images?: PreviewImage[];
   initialIndex?: number;
+  onExtractText?: () => void;
   onClose: () => void;
 }) {
   const items = images?.length ? images : [image];
@@ -130,6 +133,12 @@ export function AttachmentPreviewDialog({
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1">
+            {onExtractText && (
+              <button type="button" data-chat-ocr="" onClick={onExtractText} aria-label={t("chat.file.ocr")} title={t("chat.file.ocr")}
+                className="grid size-9 place-items-center rounded-lg text-white/80 hover:bg-white/10 hover:text-white">
+                <ScanText size={18} aria-hidden="true" />
+              </button>
+            )}
             <CopyImageButton key={current.src} src={current.src} name={current.name} />
             {current.downloadUrl && (
               <a

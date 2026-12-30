@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guide_fast">तेज़ · कम खर्च</string>
+    <string name="guide_analysis">रोज़मर्रा का विश्लेषण</string>
+    <string name="guide_games">कोडिंग · वेब गेम</string>
+    <string name="guide_debug">जटिल डीबगिंग</string>
+    <string name="guide_fix">कोड सुधार</string>
+    <string name="guide_classify">बैच वर्गीकरण</string>
+    <string name="guide_docs">दस्तावेज़ विश्लेषण</string>
+    <string name="guide_code">कोडिंग</string>
+    <string name="guide_steps">कई चरणों वाले काम</string>
+    <string name="guide_economy">कम खर्च में टेक्स्ट</string>
+    <string name="guide_effort_low">Low</string>
+    <string name="guide_effort_medium">Medium</string>
+    <string name="guide_effort_high">High</string>
+    <string name="guide_rate_input">इनपुट</string>
+    <string name="guide_rate_output">आउटपुट</string>
+    <string name="guide_rate_unknown">कीमत उपलब्ध नहीं</string>
+    <string name="guide_rate_non_api">API दर लागू नहीं</string>
+</resources>

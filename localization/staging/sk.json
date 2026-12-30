@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "594cc499c5184d7af452c46df6e36dca73b3f4f5e53f1d5271cebdaeb8e9a9e4",
   "desktop": {
     "brand.slogan": "Zostavte si vlastný tím AI agentov",
     "native.accountChat.deviceLogin": "Vytvoriť konto alebo sa prihlásiť",
@@ -229,6 +229,33 @@
     "ios_trusted_computer": "Vy rozhodujete, ku ktorému dôveryhodnému počítaču pripojíte toto zariadenie.",
     "ios_account_intro": "Ak chcete četovať tu, prihláste sa e-mailovou adresou. K počítaču sa môžete pripojiť neskôr.",
     "ios_account_other": "Prihlásiť sa do iného konta",
-    "ios_account_sign_in": "Prihlásiť sa do svojho konta"
+    "ios_account_sign_in": "Prihlásiť sa do svojho konta",
+    "mobile_connect_title": "Pripojiť aplikáciu alebo doplnok",
+    "mobile_connect_app_id": "ID aplikácie",
+    "mobile_connect_company_code": "Kód spoločnosti",
+    "mobile_connect_access_code": "Kód na pripojenie",
+    "mobile_connect_test": "Otestovať pripojenie",
+    "mobile_connect_disclosure": "Tieto kódy odošleme do systému MISA iba raz a výlučne na overenie prístupu. Kódy ani tokeny neukladáme.",
+    "mobile_connect_verified": "Prístup bol overený. Nič sa neuložilo.",
+    "mobile_connect_failed": "Prístup sa nepodarilo overiť. Skontrolujte kódy a skúste to znova.",
+    "mobile_connect_productivity": "Produktivita",
+    "mobile_connect_developer_tools": "Nástroje pre vývojárov",
+    "mobile_connect_communication": "Komunikácia",
+    "mobile_connect_files": "Súbory",
+    "mobile_connect_sales_and_crm": "Predaj a CRM",
+    "mobile_connect_design": "Dizajn",
+    "mobile_connect_social": "Sociálne siete",
+    "mobile_connect_marketing": "Marketing",
+    "mobile_connect_analytics": "Analytika",
+    "mobile_connect_automation": "Automatizácia",
+    "mobile_connect_other_apps": "Ďalšie aplikácie",
+    "mobile_connect_finance": "Financie",
+    "mobile_connect_computer_only": "Iba na počítači",
+    "mobile_connect_needs_pairing": "Vyžaduje sa spárovanie",
+    "mobile_connect_not_connected": "Nepripojené",
+    "mobile_connect_connect_to_your_computer": "Pripojiť sa k vášmu počítaču",
+    "mobile_connect_paste_hint": "Vložte všetky tri kódy naraz v uvedenom poradí, každý na samostatný riadok.",
+    "mobile_connect_paste_error": "Skontrolujte, či ste skopírovali všetky tri kódy, každý v samostatnom riadku.",
+    "mobile_connect_help": "Kde nájdem kódy?"
   }
 }

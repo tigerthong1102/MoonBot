@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "594cc499c5184d7af452c46df6e36dca73b3f4f5e53f1d5271cebdaeb8e9a9e4",
   "desktop": {
     "brand.slogan": "Öz AI komandanızı yaradın",
     "native.accountChat.deviceLogin": "Qeydiyyatdan keç və ya daxil ol",
@@ -229,6 +229,33 @@
     "ios_trusted_computer": "Bu cihazı qoşmaq üçün etibar etdiyiniz kompüteri özünüz seçirsiniz.",
     "ios_account_intro": "Burada söhbət etmək üçün e-poçt ünvanınızla daxil olun. Daha sonra kompüterə qoşula bilərsiniz.",
     "ios_account_other": "Başqa hesaba daxil ol",
-    "ios_account_sign_in": "Hesabına daxil ol"
+    "ios_account_sign_in": "Hesabına daxil ol",
+    "mobile_connect_title": "Tətbiq və ya plagin qoş",
+    "mobile_connect_app_id": "Tətbiq ID-si",
+    "mobile_connect_company_code": "Şirkət kodu",
+    "mobile_connect_access_code": "Bağlantı kodu",
+    "mobile_connect_test": "Bağlantını yoxla",
+    "mobile_connect_disclosure": "Bu kodlar yalnız giriş icazənizi yoxlamaq üçün MISA-ya bir dəfə göndərilir. Heç bir kod və ya token saxlanmır.",
+    "mobile_connect_verified": "Giriş icazəniz təsdiqləndi. Heç nə saxlanmadı.",
+    "mobile_connect_failed": "Giriş icazənizi təsdiqləmək mümkün olmadı. Kodları yoxlayın və yenidən cəhd edin.",
+    "mobile_connect_productivity": "Məhsuldarlıq",
+    "mobile_connect_developer_tools": "Tərtibatçı alətləri",
+    "mobile_connect_communication": "Ünsiyyət",
+    "mobile_connect_files": "Fayllar",
+    "mobile_connect_sales_and_crm": "Satış və CRM",
+    "mobile_connect_design": "Dizayn",
+    "mobile_connect_social": "Sosial şəbəkələr",
+    "mobile_connect_marketing": "Marketinq",
+    "mobile_connect_analytics": "Analitika",
+    "mobile_connect_automation": "Avtomatlaşdırma",
+    "mobile_connect_other_apps": "Digər tətbiqlər",
+    "mobile_connect_finance": "Maliyyə",
+    "mobile_connect_computer_only": "Yalnız kompüterdə",
+    "mobile_connect_needs_pairing": "Cütləşdirmə tələb olunur",
+    "mobile_connect_not_connected": "Qoşulmayıb",
+    "mobile_connect_connect_to_your_computer": "Kompüterinizə qoşulun",
+    "mobile_connect_paste_hint": "Hər üç kodu göstərilən ardıcıllıqla, hər sətirdə bir kod olmaqla bir dəfəyə yapışdırın.",
+    "mobile_connect_paste_error": "Hər üç kodu ayrı-ayrı sətirlərdə kopyaladığınızı yoxlayın.",
+    "mobile_connect_help": "Kodları haradan tapa bilərəm?"
   }
 }

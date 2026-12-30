@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -107,6 +106,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.AttachmentPolicy
 import com.openmausbot.companion.core.Chat
@@ -118,16 +118,24 @@ import com.openmausbot.companion.core.DisplayedMessageAttachment
 import com.openmausbot.companion.core.DownloadedFile
 import com.openmausbot.companion.core.LocalMessageLink
 import com.openmausbot.companion.core.Message
+import com.openmausbot.companion.core.MobileChatSharing
+import com.openmausbot.companion.core.NativeFileReviewTarget
+import com.openmausbot.companion.core.NativeFileReviewScope
 import com.openmausbot.companion.core.PendingMessageAttachment
 import com.openmausbot.companion.core.QueuedSend
 import com.openmausbot.companion.core.Session
+import com.openmausbot.companion.core.AgentBatchCommand
 import com.openmausbot.companion.core.ThreadRef
 import com.openmausbot.companion.core.TranscriptRow
+import com.openmausbot.companion.core.chat
 import com.openmausbot.companion.core.target
 import com.openmausbot.companion.core.transcriptRows
+import com.openmausbot.companion.core.unreadElsewhere
+import com.openmausbot.companion.storage.hasLegacyChiefTitle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -180,7 +188,7 @@ private fun OpeningThread(onBack: () -> Unit) {
 }
 
 @Composable
-private fun LoadedChat(
+internal fun LoadedChat(
     chat: Chat,
     state: CompanionState,
     onBack: () -> Unit,
@@ -189,6 +197,7 @@ private fun LoadedChat(
     retainsDraft: (chatId: String) -> Boolean,
     onSelectTask: (ChatTarget) -> Unit,
     onOpenChat: (Chat) -> Unit,
+    home: HomeComposer? = null,
 ) {
     val threadId = chat.threadId
     val chatId = chat.id
@@ -196,7 +205,7 @@ private fun LoadedChat(
     val environment = LocalCompanion.current
     val session = environment.session
     val dictation = environment.dictation
-    val chatDrafts = environment.chatDrafts
+    val chatDrafts = home?.drafts ?: environment.chatDrafts
     val haptics = rememberHaptics()
     val scope = rememberCoroutineScope()
     var threadOpenJob by remember { mutableStateOf<Job?>(null) }
@@ -211,28 +220,30 @@ private fun LoadedChat(
         ?.let { it in steeringInstanceIds }
         ?: false
     var steering by remember(threadId) { mutableStateOf(false) }
-    LaunchedEffect(queuedSends.size, chat.busy) {
-        if (queuedSends.isEmpty() || !chat.busy) steering = false
-    }
-    LaunchedEffect(steering) {
-        if (steering) {
-            delay(20_000)
-            steering = false
-        }
-    }
-    val steerNow: (() -> Unit)? = steerTarget?.let { target ->
-        {
-            haptics.play(HapticCue.SELECT)
-            dictation.stop()
-            steering = true
-            scope.launch { session.interrupt(target) }
+    val steerEpoch = session.clientEpoch.collectAsState().value
+    val queuedNotice = stringResource(R.string.ui_steer) + " · " + stringResource(R.string.ui_attention_queued)
+    val steerNow: ((String) -> Unit)? = steerTarget?.takeIf { engineCanSteer && chat.busy }?.let { target ->
+        { queueId ->
+            if (!steering) {
+                haptics.play(HapticCue.SELECT)
+                dictation.stop()
+                steering = true
+                scope.launch {
+                    try { session.steerQueued(queueId, target, steerEpoch, queuedNotice) }
+                    finally { steering = false }
+                }
+            }
         }
     }
     var showingTasks by remember { mutableStateOf(false) }
     var creatingThread by remember(chatId) { mutableStateOf(false) }
     var showingProfile by rememberSaveable { mutableStateOf(false) }
     var showingPlus by remember(threadId) { mutableStateOf(false) }
-    var showingCall by remember { mutableStateOf(false) }
+    val connection by session.connection.collectAsState()
+    var callRequest by remember(session, chatId, threadId, connection?.id, steerEpoch) {
+        mutableStateOf<MobileChatSharing.Choice?>(null)
+    }
+    val showingCall = callRequest != null
     val focusManager = LocalFocusManager.current
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
@@ -249,6 +260,8 @@ private fun LoadedChat(
     var openingFileName by remember(threadId) { mutableStateOf<String?>(null) }
     var fileOpenError by remember(threadId) { mutableStateOf<String?>(null) }
     var filePreview by remember(threadId) { mutableStateOf<FilePreviewItem?>(null) }
+    var fileReviewScope by remember(threadId) { mutableStateOf<NativeFileReviewScope?>(null) }
+    var reviewingFile by remember(threadId) { mutableStateOf(false) }
     var fileDownloadJob by remember(threadId) { mutableStateOf<Job?>(null) }
     val filePreviews = remember(context) { FilePreviews(context) }
     DisposableEffect(filePreviews) {
@@ -319,9 +332,13 @@ private fun LoadedChat(
         prepared: DownloadedFile? = null,
         preferredName: String? = null,
         cacheResult: Boolean = false,
+        reviewLinkedFile: Boolean = false,
     ) {
         val requestGeneration = filePreviews.beginRequest()
         val requestedThreadId = threadId
+        val review = if (reviewLinkedFile && chat is Chat.BotChat)
+            NativeFileReviewTarget.create(chat.bot.id, requestedThreadId, message.id, path)?.let(session::nativeFileReviewScope)
+        else null
         fileDownloadJob?.cancel()
         fileOpenError = null
         openingFileName = preferredName ?: prepared?.filename ?: FilePreviewRules.nameForOpening(path)
@@ -349,6 +366,8 @@ private fun LoadedChat(
                 return@launch
             } ?: return@launch
             if (!filePreviews.isCurrent(requestGeneration)) return@launch
+            fileReviewScope = review?.takeIf(session::nativeFileReviewIsCurrent)
+            reviewingFile = false
             filePreview = item
         }
     }
@@ -357,7 +376,7 @@ private fun LoadedChat(
         when (val target = LocalMessageLink.resolve(url)) {
             is LocalMessageLink.Web -> runCatching { uriHandler.openUri(target.url) }
                 .onFailure { fileOpenError = context.getString(R.string.ui_open_link_failure) }
-            is LocalMessageLink.DesktopFile -> openFile(target.path, message)
+            is LocalMessageLink.DesktopFile -> openFile(target.path, message, reviewLinkedFile = true)
             null -> fileOpenError = context.getString(R.string.ui_unsafe_link)
         }
     }
@@ -391,8 +410,10 @@ private fun LoadedChat(
     val rawTranscript = remember(state, threadId) { state.visibleTranscript(threadId) }
     val activityDetail by environment.chatPreferences.activityDetail.collectAsState()
     val quickReplies by environment.chatPreferences.quickReplies.collectAsState()
-    val transcript = remember(rawTranscript, activityDetail) {
-        transcriptRows(rawTranscript, activityDetail)
+    var revealedActivity by remember(connection?.id, threadId, activityDetail) { mutableStateOf<String?>(null) }
+    val revealing = focusedMessageId ?: revealedActivity
+    val transcript = remember(rawTranscript, activityDetail, revealing) {
+        transcriptRows(rawTranscript, activityDetail, revealing)
     }
     var expandedTurns by remember(threadId) { mutableStateOf(emptySet<String>()) }
     var revealedTurnMessageId by remember(threadId) { mutableStateOf<String?>(null) }
@@ -413,7 +434,10 @@ private fun LoadedChat(
     val composerSaver = remember(draftKey, chatDrafts) {
         ChatComposerDraft.saver(draftKey, chatDrafts)
     }
-    val composer = rememberSaveable(draftKey, chatDrafts, saver = composerSaver) {
+    // A Home draft belongs to one live owner. Never restore it into a different session.
+    val composer = if (home != null) remember(draftKey, chatDrafts) {
+        chatDrafts.composer(draftKey)
+    } else rememberSaveable(draftKey, chatDrafts, saver = composerSaver) {
         chatDrafts.composer(
             draftKey,
             initialSaveable = heldOnEntry?.typedSnapshot.orEmpty(),
@@ -422,7 +446,14 @@ private fun LoadedChat(
     val draft = composer.text
     val supportsCouncil = (chat as? Chat.RoomChat)?.room?.let { it.councilAvailable && it.dm != true } == true
     val supportsBoard = supportsCouncil && (chat as? Chat.RoomChat)?.room?.kenBoardAvailable == true
-    val connection by session.connection.collectAsState()
+    val editorGeneration by session.draftBlockEditorGeneration.collectAsState()
+    val draftEditors = rememberDraftBlockEditors(
+        com.openmausbot.companion.core.DraftBlockEditorIdentity(connection?.id, editorGeneration),
+        threadId,
+        state.clearRevisions[threadId],
+    )
+    val loadedMessages = state.messages[threadId].orEmpty()
+    LaunchedEffect(draftEditors, loadedMessages) { draftEditors.retain(loadedMessages) }
     val desktopControls = connection?.serverEnvironmentId?.startsWith("startupbot-mobile:") != true
     val canAddAttachment = desktopControls &&
         AttachmentImportRules.canAdd(attachments.size, preparingAttachments, sendingMessage) &&
@@ -518,17 +549,14 @@ private fun LoadedChat(
         }
     }
 
-    LaunchedEffect(threadId, dictation, textImport) {
-        var first = true
-        dictation.transcript.collect { next ->
-            if (first) {
-                first = false
-                return@collect
+    if (!showingCall) {
+        LaunchedEffect(composer, dictation, textImport) {
+            dictation.transcript.drop(1).collect { next ->
+                if (callRequest != null || textImport.pending != null) return@collect
+                val merged = Dictation.draft(base = dictation.base, transcript = next)
+                composer.onDictation(merged)
+                publishFrom(composer)
             }
-            if (textImport.pending != null) return@collect
-            val merged = Dictation.draft(base = dictation.base, transcript = next)
-            composer.onDictation(merged)
-            publishFrom(composer)
         }
     }
     LaunchedEffect(dictationListening) {
@@ -537,57 +565,71 @@ private fun LoadedChat(
     LaunchedEffect(showingPlus) { if (showingPlus) dictation.stop() }
     LaunchedEffect(showingTasks) { if (showingTasks) dictation.stop() }
     LaunchedEffect(showingProfile) { if (showingProfile) dictation.stop() }
-    LaunchedEffect(showingCall) { if (showingCall) dictation.stop() }
 
-    LaunchedEffect(chatId, threadId, connection?.id) {
-        connection?.let { environment.chatPreferences.shortcuts(it).visited(chat) }
-        environment.chatPreferences.rememberThread(chat, connection?.id)
-    }
-
-    LaunchedEffect(threadId, chat.unread) {
-        if (chat.unread) session.markRead(chat)
-    }
-    LaunchedEffect(threadId, state.hasLoadedPage(threadId)) {
-        session.loadThreadIfNeeded(threadId)
-    }
-
-    val headerCount = if (hasMore) 1 else 0
     val liveCount = if (tail == TranscriptTail.NONE) 0 else 1
-    val itemCount = headerCount + transcript.size + liveCount
-
-    var settled by remember(threadId) { mutableStateOf(false) }
-    LaunchedEffect(threadId, itemCount) {
-        if (settled || itemCount == 0) return@LaunchedEffect
-        listState.scrollToItem(itemCount - 1)
-        settled = true
-    }
-    LaunchedEffect(threadId, transcript.lastOrNull()?.id) {
-        if (!settled || itemCount == 0) return@LaunchedEffect
-        listState.animateScrollToItem(itemCount - 1)
-    }
-    LaunchedEffect(threadId, tail, liveText?.length ?: 0) {
-        if (liveCount == 0 || itemCount == 0) return@LaunchedEffect
-        listState.scrollToItem(itemCount - 1)
-    }
-    LaunchedEffect(focusedMessageId, transcript.size) {
-        val target = focusedMessageId ?: return@LaunchedEffect
-        val index = transcript.indexOfFirst { row ->
-            row.id == target || row.containsMessage(target)
+    if (home == null) {
+        LaunchedEffect(chatId, threadId, connection?.id) {
+            connection?.let { environment.chatPreferences.shortcuts(it).visited(chat) }
+            environment.chatPreferences.rememberThread(chat, connection?.id)
         }
-        if (index < 0) return@LaunchedEffect
-        val turn = transcript[index] as? TranscriptRow.AssistantTurn
-        if (turn != null) expandedTurns = expandedTurns + turn.turnId
-        listState.scrollToItem(headerCount + index)
-        if (turn != null) {
-            revealedTurnMessageId = target
-        } else {
-            session.consumeFocus(target)
-        }
-        settled = true
-    }
 
+        val positioningSearch = focusedMessageId?.let { target ->
+            transcript.any { it.id == target || it.containsMessage(target) }
+        } == true
+        if (chat.unread) {
+            val pendingShare by environment.shareInbox.pending.collectAsState()
+            val actionError by session.actionErrorFlow.collectAsState()
+            ChatReadReceipt(chat, state, listState, steerEpoch, desktopControls,
+                roomTail = rawTranscript.lastOrNull()?.id,
+                roomRowKey = transcript.lastOrNull()?.id,
+                covered = positioningSearch || showingPlus || showingTasks || showingProfile || showingCall ||
+                    reviewingFile || filePreview != null || pendingShare != null || actionError != null)
+        }
+        LaunchedEffect(threadId, state.hasLoadedPage(threadId)) {
+            session.loadThreadIfNeeded(threadId)
+        }
+
+        val headerCount = if (hasMore) 1 else 0
+        val itemCount = headerCount + transcript.size + liveCount
+
+        var settled by remember(threadId) { mutableStateOf(false) }
+        LaunchedEffect(threadId, itemCount) {
+            if (settled || itemCount == 0 || positioningSearch) return@LaunchedEffect
+            listState.scrollToItem(itemCount - 1)
+            settled = true
+        }
+        LaunchedEffect(threadId, transcript.lastOrNull()?.id) {
+            if (!settled || itemCount == 0 || positioningSearch) return@LaunchedEffect
+            listState.animateScrollToItem(itemCount - 1)
+        }
+        LaunchedEffect(threadId, tail, liveText?.length ?: 0) {
+            if (liveCount == 0 || itemCount == 0) return@LaunchedEffect
+            listState.scrollToItem(itemCount - 1)
+        }
+        LaunchedEffect(focusedMessageId, transcript.size) {
+            val target = focusedMessageId ?: return@LaunchedEffect
+            val index = transcript.indexOfFirst { row ->
+                row.id == target || row.containsMessage(target)
+            }
+            if (index < 0) return@LaunchedEffect
+            val turn = transcript[index] as? TranscriptRow.AssistantTurn
+            revealedActivity = target.takeIf { transcript[index].kind == Message.Kind.ACTIVITY }
+            if (turn != null) expandedTurns = expandedTurns + turn.turnId
+            listState.scrollToItem(headerCount + index)
+            settled = true
+            if (turn != null) {
+                revealedTurnMessageId = target
+            } else {
+                session.consumeFocus(target)
+            }
+            settled = true
+        }
+    }
     val bot = (chat as? Chat.BotChat)?.bot
-    val commands = if (desktopControls) SlashCommands.forChat(chat) else {
+    val canUsePrompt = attachments.isEmpty() && (draft.isEmpty() || SlashCommands.opensOnDraft(draft))
+    val commands = if (desktopControls) {
+        SlashCommands.forChat(chat).filterNot { it.effect is SlashEffect.Send && !canUsePrompt }
+    } else {
         SlashCommands.IN_ROOM.filter { it.effect == SlashEffect.OpenTasks && chat.supportsTasks }
     }
     val pickPdf = if (!desktopControls && connection != null) {
@@ -604,19 +646,26 @@ private fun LoadedChat(
     } else null
     val onAction: (ChatActionId) -> Unit = { action ->
         when (action) {
+            ChatActionId.DICTATE -> if (home?.current?.invoke() == true && !preparingAttachments && !sendingMessage && !dictationLocked) {
+                focusManager.clearFocus()
+                dictation.toggle(capturing = composer.text)
+            }
+            ChatActionId.CONNECT_APPS -> if (home?.current?.invoke() == true) {
+                dictation.stop()
+                focusManager.clearFocus()
+                home.openApps()
+            }
             ChatActionId.PDF -> if (canImportText) pickPdf?.invoke() else Unit
-            ChatActionId.PHOTOS -> {
+            ChatActionId.PHOTOS -> if (canAddAttachment) {
                 pickerDraft = attachmentDraft
                 pickPhotos.launch(
                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
                 )
             }
             ChatActionId.FILES -> {
-                if (desktopControls) {
+                if (canAddAttachment) {
                     pickerDraft = attachmentDraft
-                    pickFiles.launch(
-                        (AttachmentPolicy.IMAGE_MIME_TYPES + AttachmentPolicy.DOCUMENT_MIME_TYPES).toTypedArray(),
-                    )
+                    pickFiles.launch(AttachmentPolicy.PICKER_MIME_TYPES.toTypedArray())
                 } else if (canImportText) {
                     requestedTextImport = textImportDestination?.saveRequest()
                     try {
@@ -653,20 +702,59 @@ private fun LoadedChat(
             ChatActionId.SETTINGS -> if (bot != null) showingProfile = true
             ChatActionId.SHARE_MARKDOWN -> share(scope, environment, threadId, ShareFormat.MARKDOWN)
             ChatActionId.SHARE_JSON -> share(scope, environment, threadId, ShareFormat.JSON)
-            ChatActionId.INTERRUPT -> if (bot != null) scope.launch { session.interrupt(bot) }
+            ChatActionId.INTERRUPT -> if (bot != null) scope.launch { session.interrupt(bot, state.liveTurns[threadId]) }
         }
         Unit
     }
 
-    fun clearDraft() {
-        composer.onTypedChange("")
-        publishFrom(composer)
+    val sharing = session.mobileSharing.choice.collectAsState().value
+    val liveEpoch = session.workspaceLiveEpoch.collectAsState().value
+    val ownerId = connection?.id
+    val cleared = state.clearRevisions[threadId]
+    val revision = composer.editRevision
+    val selectedModel = chat.consentModel()
+    val recipients by session.providerRecipients.collectAsState()
+    fun currentRecipient(labels: Map<Pair<String, String>, String>) =
+        if (desktopControls) selectedModel?.let { labels[it.instanceId to it.model] }
+        else confirmedRecipient(selectedModel)
+    val recipient = currentRecipient(recipients)
+    val batchDraft = remember(desktopControls, bot?.chiefOfStaff, draft) {
+        !desktopControls && bot?.chiefOfStaff == true && AgentBatchCommand.attempted(draft)
+    }
+    val needsSharing = !batchDraft && ownerId != null && (sharing?.connectionId != ownerId || !sharing.allowed)
+    val attachmentIds = attachments.map { it.id }
+    val hasContent = draft.isNotBlank() || (desktopControls && attachmentIds.isNotEmpty())
+    var sharingDeferred by remember(composer, chatId, threadId, sharing, hasContent) {
+        mutableStateOf(false)
+    }
+    val presentation = remember(composer, chatId, threadId, ownerId, cleared, selectedModel, recipient, attachmentIds) { Any() }
+    val currentPresentation by rememberUpdatedState(presentation)
+    fun currentComposer(): Boolean =
+        scope.isActive && callRequest == null && currentPresentation === presentation &&
+            lifecycleOwner.lifecycle.currentState == Lifecycle.State.RESUMED &&
+            session.connection.value?.id == ownerId && session.clientEpoch.value == steerEpoch &&
+            session.workspaceLiveEpoch.value == liveEpoch && session.status.value == Session.Status.Live &&
+            session.state.value.clearRevisions[threadId] == cleared &&
+            currentRecipient(session.providerRecipients.value) == recipient &&
+            session.state.value.chat(chat.target)?.let { (desktopControls || !it.busy) && it.consentModel() == selectedModel } == true &&
+            composer.text == draft && composer.editRevision == revision && attachments.map { it.id } == attachmentIds
+
+    fun consentCurrent() = hasContent && currentComposer()
+
+    var showingBatch by remember(presentation, revision, liveEpoch) { mutableStateOf(false) }
+    if (showingBatch && batchDraft && bot != null) {
+        AgentBatchDialog(draft, bot.id,
+            presented = { showingBatch && currentComposer() && (home == null || home.current()) },
+            onCreated = { if (composer.onSendResult(true, draft, revision)) publishFrom(composer) },
+            onDismiss = { showingBatch = false },
+        )
     }
 
-    val sharing by session.mobileSharing.choice.collectAsState()
-    var showPrivacy by remember(chat.threadId, connection?.id, draft, attachments.toList()) { mutableStateOf(false) }
-    val needsSharing = !desktopControls && (sharing?.connectionId != connection?.id || sharing?.allowed != true)
     fun submit(explicitText: String? = null, allowAndSend: Boolean = false) {
+        if (chat.shopReadOnly) return
+        if (home != null && (!home.current() || session.workspaceLiveEpoch.value != liveEpoch)) return
+        if (allowAndSend && (!needsSharing || sharingDeferred || !consentCurrent() ||
+            explicitText != null || (!desktopControls && attachments.isNotEmpty()) || dictationLocked)) return
         // Cancels an in-flight permission prompt before it can open the
         // microphone after the message has already been sent.
         dictation.stop()
@@ -678,21 +766,40 @@ private fun LoadedChat(
         if (council != RoomCouncilMode.OFF && attachments.isNotEmpty()) return
         if (text.isEmpty() && (council != RoomCouncilMode.OFF || attachments.isEmpty())) return
         if (preparingAttachments || sendingMessage || (!desktopControls && chat.busy)) return
-        if (!desktopControls) {
+        if (batchDraft && explicitText == null) {
+            if (!allowAndSend && attachments.isEmpty() && !dictationLocked && currentComposer()) {
+                focusManager.clearFocus()
+                attachmentError = null
+                showingPlus = false
+                showingBatch = true
+            }
+            return
+        }
+        if (ownerId != null) {
             val choice = session.mobileSharing.choice.value ?: return
-            if (choice.connectionId != connection?.id || choice !== sharing) return
+            if (choice.connectionId != ownerId || choice !== sharing) return
             if (!choice.allowed) {
                 if (!allowAndSend) {
                     if (explicitText == null) {
                         focusManager.clearFocus()
-                        showPrivacy = true
+                        sharingDeferred = false
                     }
                     return
                 }
                 if (!session.mobileSharing.set(choice, true)) return
             }
         }
+        val approval = session.mobileSharing.choice.value?.takeIf { it.connectionId == ownerId && it.allowed } ?: return
+        val guard = if (home == null && !allowAndSend) null else {
+            session.captureHomeDispatch {
+                (home == null || home.current()) && (!allowAndSend || consentCurrent())
+            } ?: run {
+                attachmentError = context.getString(R.string.ui_send_failure)
+                return
+            }
+        }
         val outgoing = attachments.toList()
+        val revisionAtSend = if (home == null && !allowAndSend) null else composer.editRevision
         val draftAtSend = draft
         val originConnectionId = connection?.id
         sendingMessage = true
@@ -700,50 +807,60 @@ private fun LoadedChat(
         showingPlus = false
         scope.launch {
             val sent = try {
-                session.send(council.message(text), outgoing, chat, originConnectionId)
+                if (home?.current?.invoke() == false) return@launch
+                session.send(council.message(text), outgoing, chat, originConnectionId, guard, approval)
             } finally {
                 sendingMessage = false
             }
             if (sent) ProductAnalytics.log(ProductAnalytics.Event.Message)
-            if (composer.onSendResult(sent, draftAtSend)) publishFrom(composer)
+            val settled = composer.onSendResult(sent, draftAtSend, revisionAtSend)
+            if (settled) publishFrom(composer)
             if (!sent) {
-                attachmentError = session.actionError ?: context.getString(R.string.ui_send_failure)
+                attachmentError = when (val failure = session.actionError) {
+                    Session.UNCONFIRMED_SEND_LIMIT -> context.getString(R.string.ui_send_unconfirmed_limit)
+                    Session.MOBILE_MESSAGE_TOO_LONG -> context.getString(R.string.share_too_much_text)
+                    Session.UNCONFIRMED_SEND_MODEL_CHANGED -> context.getString(R.string.ui_retry_original_model)
+                    null -> context.getString(R.string.ui_send_failure)
+                    else -> failure
+                }
                 session.actionError = null
                 return@launch
             }
             if (attachments.map { it.id } == outgoing.map { it.id }) attachments.clear()
             haptics.play(HapticCue.SEND)
+            if (home != null && settled && home.current()) onOpenChat(chat)
         }
     }
 
-    if (showPrivacy && !desktopControls) {
-        PrivacyDialog(
-            fromComposer = true,
-            allowAndSend = if (needsSharing && !chat.busy) ({
-                if (showPrivacy) {
-                    showPrivacy = false
-                    submit(allowAndSend = true)
-                }
-            }) else null,
-        ) { showPrivacy = false }
-    }
-
     fun selectCommand(command: SlashCommand) {
+        if (!hudOpen || command !in commands || composer.editRevision != revision || composer.text != draft) return
         CompanionHaptics.forCommand(command.effect)?.let { haptics.play(it) }
         when (val effect = command.effect) {
             SlashEffect.OpenComputer -> {
                 dictation.stop()
-                clearDraft()
+                if (SlashCommands.opensOnDraft(draft)) composer.onTypedChange("")
                 if (bot != null) onOpenComputer(bot.id)
             }
 
             SlashEffect.OpenTasks -> {
                 dictation.stop()
-                clearDraft()
+                if (SlashCommands.opensOnDraft(draft)) composer.onTypedChange("")
                 showingTasks = true
             }
 
-            is SlashEffect.Send -> submit(context.getString(effect.prompt))
+            is SlashEffect.Send -> {
+                if (attachments.isNotEmpty() || chat.shopReadOnly || sendingMessage || preparingAttachments || !currentComposer()) return
+                val prompt = context.getString(effect.prompt)
+                if (needsSharing || session.mobileSharing.choice.value !== sharing) {
+                    dictation.stop()
+                    focusManager.clearFocus()
+                    composer.council = RoomCouncilMode.OFF
+                    composer.onTypedChange(prompt)
+                    sharingDeferred = false
+                } else {
+                    submit(prompt)
+                }
+            }
         }
         hudOpen = false
     }
@@ -766,7 +883,7 @@ private fun LoadedChat(
 
     BackHandler(enabled = showingPlus) { showingPlus = false }
     BackHandler(enabled = !showingPlus && hudOpen) { closeHud() }
-    BackHandler(enabled = !showingPlus && !hudOpen) { leaveToRoster() }
+    BackHandler(enabled = home == null && !showingPlus && !hudOpen) { leaveToRoster() }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -778,152 +895,183 @@ private fun LoadedChat(
                         detectTapGestures { focusManager.clearFocus() }
                     },
             ) {
-                val reading = LocalReading.current
-                ReadingPaper(0.26f)
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .widthIn(max = LocalReading.current?.maximum ?: CHAT_CONTENT_MAX_WIDTH)
-                        .fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        start = reading?.inset ?: 16.dp,
-                        end = reading?.inset ?: 16.dp,
-                        top = HEADER_CLEARANCE,
-                        bottom = 12.dp,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    if (hasMore) {
-                        item(key = LOAD_EARLIER_KEY) {
-                            TextButton(
-                                onClick = {
-                                    val anchor = transcript.firstOrNull()?.id
-                                    scope.launch {
-                                        session.loadOlder(threadId)
-                                        if (anchor == null) return@launch
-                                        val fresh = session.state.value
-                                        val freshRows = transcriptRows(
-                                            fresh.visibleTranscript(threadId),
-                                            activityDetail,
-                                        )
-                                        val index = freshRows.indexOfFirst { row ->
-                                            row.id == anchor || row.containsMessage(anchor)
+                if (home != null) {
+                    home.welcome {
+                        scope.isActive && composer.editRevision == revision && composer.text.isEmpty() &&
+                            attachments.isEmpty() && !preparingAttachments && !sendingMessage && !showingPlus &&
+                            !showingTasks && !showingProfile && !showingCall && !reviewingFile && filePreview == null &&
+                            !dictation.isListening.value && !dictation.isStarting.value && requestedTextImport == null &&
+                            textImport.pending == null && environment.shareInbox.pending.value == null &&
+                            session.actionErrorFlow.value == null && !session.pairingRequested.value
+                    }
+                } else {
+                    val reading = LocalReading.current
+                    ReadingPaper(0.26f)
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .widthIn(max = LocalReading.current?.maximum ?: CHAT_CONTENT_MAX_WIDTH)
+                            .fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            start = reading?.inset ?: 16.dp,
+                            end = reading?.inset ?: 16.dp,
+                            top = HEADER_CLEARANCE,
+                            bottom = 12.dp,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        if (hasMore) {
+                            item(key = LOAD_EARLIER_KEY) {
+                                TextButton(
+                                    onClick = {
+                                        val anchor = transcript.firstOrNull()?.id
+                                        scope.launch {
+                                            session.loadOlder(threadId)
+                                            if (anchor == null) return@launch
+                                            val fresh = session.state.value
+                                            val freshRows = transcriptRows(
+                                                fresh.visibleTranscript(threadId),
+                                                activityDetail,
+                                                revealing,
+                                            )
+                                            val index = freshRows.indexOfFirst { row ->
+                                                row.id == anchor || row.containsMessage(anchor)
+                                            }
+                                            if (index < 0) return@launch
+                                            val offset = if (fresh.hasMore[threadId] == true) 1 else 0
+                                            listState.scrollToItem(index + offset)
                                         }
-                                        if (index < 0) return@launch
-                                        val offset = if (fresh.hasMore[threadId] == true) 1 else 0
-                                        listState.scrollToItem(index + offset)
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(stringResource(R.string.ui_load_earlier_messages), fontSize = CompanionType.detail)
-                            }
-                        }
-                    }
-
-                    itemsIndexedKeyed(transcript) { index, message ->
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            if (TranscriptLayout.startsNewRowStretch(transcript, index)) {
-                                Text(
-                                    text = RelativeStamp.separator(
-                                        message.at,
-                                        System.currentTimeMillis(),
-                                        locale = LocalConfiguration.current.locales[0],
-                                    ),
-                                    fontSize = CompanionType.detail,
-                                    color = secondaryTint,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = 6.dp),
-                                    textAlign = TextAlign.Center,
-                                )
-                            }
-                            when (message) {
-                                is TranscriptRow.Single -> MessageRow(
-                                    chat = chat,
-                                    message = message.message,
-                                    endsRun = TranscriptLayout.endsRowRun(transcript, index),
-                                    openLink = ::openLink,
-                                    openAttachment = ::openAttachment,
-                                    openThread = ::openThread,
-                                )
-                                is TranscriptRow.ActivityRun -> ActivityRunChip(message.items, ::openThread)
-                                is TranscriptRow.AssistantTurn -> AssistantTurnChip(
-                                    turn = message,
-                                    chat = chat,
-                                    expanded = message.turnId in expandedTurns,
-                                    revealMessageId = revealedTurnMessageId,
-                                    onRevealed = { target ->
-                                        session.consumeFocus(target)
-                                        if (revealedTurnMessageId == target) revealedTurnMessageId = null
                                     },
-                                    onToggle = {
-                                        expandedTurns = if (message.turnId in expandedTurns) expandedTurns - message.turnId
-                                            else expandedTurns + message.turnId
-                                    },
-                                    openLink = ::openLink,
-                                    openAttachment = ::openAttachment,
-                                    openThread = ::openThread,
-                                )
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text(stringResource(R.string.ui_load_earlier_messages), fontSize = CompanionType.detail)
+                                }
+                            }
+                        }
+
+                        itemsIndexedKeyed(transcript, draftEditors) { index, message ->
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (TranscriptLayout.startsNewRowStretch(transcript, index)) {
+                                    Text(
+                                        text = RelativeStamp.separator(
+                                            message.at,
+                                            System.currentTimeMillis(),
+                                            locale = LocalConfiguration.current.locales[0],
+                                        ),
+                                        fontSize = CompanionType.detail,
+                                        color = secondaryTint,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 6.dp),
+                                        textAlign = TextAlign.Center,
+                                    )
+                                }
+                                when (message) {
+                                    is TranscriptRow.Single -> MessageRow(
+                                        chat = chat,
+                                        message = message.message,
+                                        endsRun = TranscriptLayout.endsRowRun(transcript, index),
+                                        openLink = ::openLink,
+                                        openAttachment = ::openAttachment,
+                                        openThread = ::openThread,
+                                        useDraftText = if (dictationLocked) null else { text ->
+                                            val prior = composer.text
+                                            composer.onTypedChange(if (prior.isEmpty()) text else prior + "\n\n" + text)
+                                            publishFrom(composer)
+                                        },
+                                    )
+                                    is TranscriptRow.ActivityRun -> ActivityRunChip(message.items, ::openThread)
+                                    is TranscriptRow.AssistantTurn -> AssistantTurnChip(
+                                        turn = message,
+                                        chat = chat,
+                                        expanded = message.turnId in expandedTurns,
+                                        revealMessageId = revealedTurnMessageId,
+                                        onRevealed = { target ->
+                                            session.consumeFocus(target)
+                                            if (revealedTurnMessageId == target) revealedTurnMessageId = null
+                                        },
+                                        onToggle = {
+                                            expandedTurns = if (message.turnId in expandedTurns) expandedTurns - message.turnId
+                                                else expandedTurns + message.turnId
+                                        },
+                                        openLink = ::openLink,
+                                        openAttachment = ::openAttachment,
+                                        openThread = ::openThread,
+                                        useDraftText = if (dictationLocked) null else { text ->
+                                            val prior = composer.text
+                                            composer.onTypedChange(if (prior.isEmpty()) text else prior + "\n\n" + text)
+                                            publishFrom(composer)
+                                        },
+                                    )
+                                }
+                            }
+                        }
+
+                        if (liveCount == 1) {
+                            item(key = LIVE_BUBBLE_KEY) {
+                                if (tail == TranscriptTail.WORKING) {
+                                    WorkingBubble(name = chat.name, color = chat.color)
+                                } else {
+                                    StreamingBubble(text = liveText, reasoning = liveReasoning)
+                                }
                             }
                         }
                     }
 
-                    if (liveCount == 1) {
-                        item(key = LIVE_BUBBLE_KEY) {
-                            if (tail == TranscriptTail.WORKING) {
-                                WorkingBubble(name = chat.name, color = chat.color)
-                            } else {
-                                StreamingBubble(text = liveText, reasoning = liveReasoning)
-                            }
-                        }
-                    }
-                }
-
-                ChatHeader(
-                    chat = chat,
-                    desktopControls = desktopControls,
-                    face = remember(chat, rawTranscript) {
-                        MausState.forChat(chat, rawTranscript.lastOrNull())
-                    },
-                    unreadElsewhere = remember(state, chat) {
-                        (state.unreadCount - if (chat.unread) 1 else 0).coerceAtLeast(0)
-                    },
-                    onBack = { leaveToRoster() },
-                    onOpenThreads = {
-                        dictation.stop()
-                        focusManager.clearFocus()
-                        showingTasks = true
-                    },
-                    onWatchComputer = {
-                        dictation.stop()
-                        if (bot != null) onOpenComputer(bot.id)
-                    },
-                    onCall = {
-                        focusManager.clearFocus()
-                        showingCall = true
-                    },
-                    onOpenProfile = {
-                        if (bot != null) {
-                            showingProfile = true
-                        } else {
+                    ChatHeader(
+                        chat = chat,
+                        desktopControls = desktopControls,
+                        face = remember(chat, rawTranscript) {
+                            MausState.forChat(chat, rawTranscript.lastOrNull())
+                        },
+                        unreadElsewhere = remember(state.bots, state.rooms, state.messages,
+                            state.activeLeafIds, state.pendingEdits, chat.threadId) {
+                            state.unreadElsewhere(chat.threadId)
+                        },
+                        onBack = { leaveToRoster() },
+                        onOpenThreads = {
                             dictation.stop()
                             focusManager.clearFocus()
-                            showingPlus = true
-                        }
-                    },
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .widthIn(max = LocalReading.current?.maximum ?: CHAT_CONTENT_MAX_WIDTH),
-                )
+                            showingTasks = true
+                        },
+                        onWatchComputer = {
+                            dictation.stop()
+                            if (bot != null) onOpenComputer(bot.id)
+                        },
+                        onCall = {
+                            val choice = session.mobileSharing.choice.value ?: return@ChatHeader
+                            if (chat.shopReadOnly || choice.connectionId != ownerId || !currentComposer()) return@ChatHeader
+                            if (choice.allowed && choice !== sharing) return@ChatHeader
+                            dictation.stop()
+                            focusManager.clearFocus()
+                            callRequest = choice
+                        },
+                        onOpenProfile = {
+                            if (bot != null) {
+                                showingProfile = true
+                            } else {
+                                dictation.stop()
+                                focusManager.clearFocus()
+                                showingPlus = true
+                            }
+                        },
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .widthIn(max = LocalReading.current?.maximum ?: CHAT_CONTENT_MAX_WIDTH),
+                    )
+                }
             }
 
-            Composer(
+            if (chat.shopReadOnly) {
+                Text(stringResource(R.string.company_index_review_only), modifier = Modifier.padding(16.dp))
+            } else Composer(
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
                     .widthIn(max = LocalReading.current?.maximum ?: CHAT_CONTENT_MAX_WIDTH),
                 name = chat.name,
+                homePrompt = home != null && chat.name == "Ken",
+                homeTools = home != null,
                 draft = draft,
                 council = composer.council.takeIf { supportsCouncil },
                 councilRoom = (chat as? Chat.RoomChat)?.room,
@@ -957,7 +1105,7 @@ private fun LoadedChat(
                 onEditQueued = { queued ->
                     val target = composer
                     scope.launch {
-                        if (session.cancelQueued(queued, chat)) {
+                        if (queued.text.isNotBlank() && session.cancelQueued(queued, chat)) {
                             target.onTypedChange(queued.editDraft(keeping = target.text))
                             publishFrom(target)
                         }
@@ -991,6 +1139,23 @@ private fun LoadedChat(
                     dictation.toggle(capturing = draft)
                 },
                 needsSharing = needsSharing,
+                sharingNotice = {
+                    if (needsSharing && !showingCall && !sharingDeferred && hasContent) {
+                        key(presentation, sharing, revision, liveEpoch) {
+                            val notice = rememberCoroutineScope()
+                            val status by session.status.collectAsState()
+                            ChatSharingNotice(
+                                recipient = recipient,
+                                paired = desktopControls,
+                                enabled = status == Session.Status.Live && sharing != null && sharing.connectionId == ownerId &&
+                                    (desktopControls || !chat.busy) && !dictationLocked && !sendingMessage && !preparingAttachments &&
+                                    (desktopControls || attachments.isEmpty()),
+                                onNotNow = { if (notice.isActive) sharingDeferred = true },
+                                onAllow = { if (notice.isActive) submit(allowAndSend = true) },
+                            )
+                        }
+                    }
+                },
                 onSend = { submit() },
                 onToggleHud = {
                     dictation.stop()
@@ -1006,10 +1171,15 @@ private fun LoadedChat(
             )
         }
 
+        val canInterrupt = queuedSends.isEmpty() || state.liveTurns[threadId] != null ||
+            steerTarget?.tasks?.firstOrNull { it.threadId == threadId }?.mobileTurnId != null
         PlusSheet(
             open = showingPlus,
-            actions = remember(chat, pendingApproval, canAddAttachment, desktopControls, canImportText) {
-                ChatActions.sheet(chat, pendingApproval, canAddAttachment, desktopControls, canImportText)
+            actions = if (home != null) {
+                ChatActions.homeTools(desktopControls, canAddAttachment, canImportText,
+                    !preparingAttachments && !sendingMessage && !dictationLocked)
+            } else remember(chat, pendingApproval, canAddAttachment, desktopControls, canImportText, canInterrupt) {
+                ChatActions.sheet(chat, pendingApproval, canAddAttachment, desktopControls, canImportText, canInterrupt)
             },
             onDismiss = { showingPlus = false },
             onAction = {
@@ -1035,20 +1205,44 @@ private fun LoadedChat(
         )
     }
 
+    val reviewStreamLive by session.pairedReadStreamLive.collectAsState()
+    val reviewStreamEpoch by session.pairedReadStreamEpoch.collectAsState()
+    val reviewClientEpoch by session.clientEpoch.collectAsState()
     filePreview?.let { item ->
         FilePreviewSheet(
             item = item,
             onDismiss = {
                 filePreview = null
+                fileReviewScope = null
+                reviewingFile = false
                 scope.launch(Dispatchers.IO) { filePreviews.dismiss(item) }
             },
             onShare = { filePreviews.share(item) },
             onOpen = { filePreviews.openWithSystem(item) },
+            onReview = fileReviewScope?.takeIf {
+                reviewStreamLive && it.streamEpoch == reviewStreamEpoch && it.clientEpoch == reviewClientEpoch && session.nativeFileReviewIsCurrent(it)
+            }?.let { { reviewingFile = true } },
         )
     }
+    if (reviewingFile) fileReviewScope?.let { review ->
+        NativeFileReviewSheet(session = session, scope = review, onDismiss = { reviewingFile = false })
+    }
 
-    if (showingCall && bot != null) {
-        CallScreen(bot = bot, onDismiss = { showingCall = false })
+    if (bot != null) callRequest?.let { choice ->
+        if (!choice.allowed) {
+            PrivacyDialog(
+                fromComposer = true,
+                canChangeSharing = {
+                    scope.isActive && callRequest === choice && session.clientEpoch.value == steerEpoch &&
+                        session.connection.value?.id == choice.connectionId &&
+                        session.mobileSharing.choice.value?.connectionId == choice.connectionId
+                },
+                directDisclosure = recipient,
+                close = { callRequest = null },
+            )
+        } else {
+            CallScreen(bot, choice, steerEpoch, onDismiss = { callRequest = null })
+        }
     }
 }
 
@@ -1071,12 +1265,17 @@ private val CHAT_CONTENT_MAX_WIDTH = 840.dp
 
 private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedKeyed(
     messages: List<TranscriptRow>,
+    draftEditors: DraftBlockEditors,
     content: @Composable (Int, TranscriptRow) -> Unit,
 ) {
     items(
         count = messages.size,
         key = { messages[it].id },
-        itemContent = { index -> content(index, messages[index]) },
+        itemContent = { index ->
+            androidx.compose.runtime.CompositionLocalProvider(LocalDraftBlockEditors provides draftEditors) {
+                content(index, messages[index])
+            }
+        },
     )
 }
 
@@ -1089,7 +1288,7 @@ private fun ChatHeader(
     chat: Chat,
     desktopControls: Boolean,
     face: MausState,
-    unreadElsewhere: Int,
+    unreadElsewhere: Int?,
     onBack: () -> Unit,
     onWatchComputer: () -> Unit,
     onCall: () -> Unit,
@@ -1153,7 +1352,7 @@ private fun ChatHeader(
                 chat = chat,
                 size = 60.dp,
                 state = face,
-                modifier = if (chat is Chat.BotChat && desktopControls) {
+                modifier = if (chat is Chat.BotChat && (desktopControls || phoneBotLookOwner(chat.bot) != null)) {
                     Modifier
                         .clickable(role = Role.Button, onClick = onOpenProfile)
                         .semantics { contentDescription = settingsLabel }
@@ -1161,22 +1360,23 @@ private fun ChatHeader(
                     Modifier
                 },
             )
-            NamePill(chat = chat, onOpen = if (chat.supportsTasks) onOpenThreads else onOpenProfile)
+            NamePill(chat, mobile = !desktopControls, onOpen = if (chat.supportsTasks) onOpenThreads else onOpenProfile)
         }
     }
 }
 
 @Composable
-private fun BackPill(unreadElsewhere: Int, onBack: () -> Unit) {
+private fun BackPill(unreadElsewhere: Int?, onBack: () -> Unit) {
     Row(
         modifier = Modifier
             .chromeCapsule()
             .clip(CircleShape)
             .heightIn(min = MIN_TOUCH_TARGET)
             .clickable(role = Role.Button, onClick = onBack)
+            .unreadState(unreadElsewhere != 0)
             .padding(
                 start = 14.dp,
-                end = if (unreadElsewhere > 0) 10.dp else 14.dp,
+                end = if (unreadElsewhere != null && unreadElsewhere > 0) 10.dp else 14.dp,
             ),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1186,24 +1386,19 @@ private fun BackPill(unreadElsewhere: Int, onBack: () -> Unit) {
             contentDescription = stringResource(R.string.ui_back),
             modifier = Modifier.size(20.dp),
         )
-        if (unreadElsewhere > 0) {
-            Text(
-                text = "$unreadElsewhere",
-                fontSize = CompanionType.detail,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier = Modifier
-                    .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape)
-                    .defaultMinSize(minWidth = 22.dp, minHeight = 22.dp)
-                    .padding(horizontal = 7.dp, vertical = 2.dp),
-                textAlign = TextAlign.Center,
-            )
-        }
+        UnreadCount(unreadElsewhere)
     }
 }
 
+internal fun Chat.namePillSubtitle(title: String, mobile: Boolean): String {
+    if (!mobile || this !is Chat.BotChat || bot.chiefOfStaff != true || id != threadId) return title
+    val task = bot.tasks?.firstOrNull { it.threadId == threadId } ?: return title
+    if (task.titleMode == "manual") return title
+    return if (title == name || bot.hasLegacyChiefTitle(task)) "" else title
+}
+
 @Composable
-private fun NamePill(chat: Chat, onOpen: () -> Unit) {
+private fun NamePill(chat: Chat, mobile: Boolean, onOpen: () -> Unit) {
     val hasThreads = chat.supportsTasks
     Row(
         modifier = Modifier
@@ -1231,7 +1426,7 @@ private fun NamePill(chat: Chat, onOpen: () -> Unit) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
         )
-        val subtitle = if (hasThreads) chat.localizedThreadTitle() else chat.subtitle
+        val subtitle = chat.namePillSubtitle(if (hasThreads) chat.localizedThreadTitle() else chat.subtitle, mobile)
         if (subtitle.isNotEmpty()) {
             Text(
                 text = subtitle,
@@ -1333,7 +1528,11 @@ private fun BoxScope.PlusSheet(
                             color = tint.copy(alpha = alpha),
                         )
                         Text(
-                            text = action.subject?.let { stringResource(action.subtitle, it) } ?: stringResource(action.subtitle),
+                            text = when {
+                                action.title == R.string.chat_choose_file -> stringResource(action.subtitle) + " · MP3 · M4A · WAV"
+                                action.subject != null -> stringResource(action.subtitle, action.subject)
+                                else -> stringResource(action.subtitle)
+                            },
                             fontSize = CompanionType.detail,
                             color = secondaryTint.copy(alpha = alpha),
                         )
@@ -1368,6 +1567,10 @@ private fun ComposerStatusLine(text: String) {
 private fun ChatActionIcon(id: ChatActionId, tint: Color) {
     val modifier = Modifier.size(22.dp)
     when (id) {
+        ChatActionId.DICTATE ->
+            Icon(painterResource(R.drawable.ic_mic), null, tint = tint, modifier = modifier)
+        ChatActionId.CONNECT_APPS ->
+            ConnectMark()
         ChatActionId.PHOTOS ->
             Icon(painterResource(R.drawable.ic_photo), null, tint = tint, modifier = modifier)
         ChatActionId.FILES, ChatActionId.PDF ->
@@ -1388,9 +1591,34 @@ private fun ChatActionIcon(id: ChatActionId, tint: Color) {
 }
 
 @Composable
+private fun ChatSharingNotice(recipient: String?, paired: Boolean, enabled: Boolean, onNotNow: () -> Unit, onAllow: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().heightIn(max = 188.dp).verticalScroll(rememberScrollState())
+            .padding(horizontal = 6.dp),
+    ) {
+        Text(when {
+            paired && recipient != null -> recipient + "\n" + stringResource(R.string.startupbot_paired_disclosure)
+            paired -> stringResource(R.string.startupbot_paired_examples)
+            recipient == null -> stringResource(R.string.startupbot_chat_disclosure)
+            else -> stringResource(R.string.startupbot_chat_recipient, recipient)
+        }, style = MaterialTheme.typography.bodySmall)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = onNotNow, modifier = Modifier.weight(1f, fill = false)) {
+                Text(stringResource(R.string.ui_not_now))
+            }
+            TextButton(onClick = onAllow, enabled = enabled, modifier = Modifier.weight(2f, fill = false)) {
+                Text(stringResource(R.string.startupbot_allow_and_send))
+            }
+        }
+    }
+}
+
+@Composable
 private fun Composer(
     modifier: Modifier = Modifier,
     name: String,
+    homePrompt: Boolean,
+    homeTools: Boolean,
     draft: String,
     council: RoomCouncilMode?,
     councilRoom: com.openmausbot.companion.core.Room?,
@@ -1405,6 +1633,7 @@ private fun Composer(
     onDraftChange: (String) -> Unit,
     onToggleDictation: () -> Unit,
     needsSharing: Boolean,
+    sharingNotice: @Composable () -> Unit,
     onSend: () -> Unit,
     onToggleHud: () -> Unit,
     onCloseHud: () -> Unit,
@@ -1419,7 +1648,7 @@ private fun Composer(
     engineCanSteer: Boolean,
     queuedSends: List<QueuedSend>,
     steering: Boolean,
-    onSteer: (() -> Unit)?,
+    onSteer: ((String) -> Unit)?,
     onCancelQueued: (QueuedSend) -> Unit,
     onEditQueued: (QueuedSend) -> Unit,
     openingFileName: String?,
@@ -1427,7 +1656,8 @@ private fun Composer(
     onRemoveAttachment: (PendingMessageAttachment) -> Unit,
     onDismissError: () -> Unit,
 ) {
-    val canSend = !mobileBusy && AttachmentImportRules.canSend(draft, attachments.size, preparing, sending) &&
+    val pendingCommand = accessory == ComposerAccessory.HUD && draft == "/"
+    val canSend = !pendingCommand && !mobileBusy && AttachmentImportRules.canSend(draft, attachments.size, preparing, sending) &&
         (council == null || council == RoomCouncilMode.OFF || (draft.isNotBlank() && attachments.isEmpty()))
     val inFlight = preparing || sending
     val turn = animateFloatAsState(
@@ -1446,9 +1676,9 @@ private fun Composer(
         }
         if (dictationError != null) {
             Text(
-                text = dictationError,
+                text = dictationErrorText(dictationError),
                 fontSize = CompanionType.detail,
-                color = Color(0xFFFF9800),
+                color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(horizontal = 4.dp),
             )
         }
@@ -1487,10 +1717,11 @@ private fun Composer(
                 )
             }
         }
-        queuedSends.forEach { queued ->
+        queuedSends.forEachIndexed { index, queued ->
             QueuedSendRow(
                 send = queued,
-                onSteer = onSteer,
+                queueSize = queuedSends.size,
+                onSteer = if (index == 0 && onSteer != null) ({ onSteer(queued.queueId) }) else null,
                 steering = steering,
                 onEdit = { onEditQueued(queued) },
                 onCancel = { onCancelQueued(queued) },
@@ -1527,6 +1758,7 @@ private fun Composer(
 
             ComposerAccessory.NONE -> Unit
         }
+        if (!pendingCommand) sharingNotice()
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1549,7 +1781,12 @@ private fun Composer(
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
+                    if (homeTools && !plusOpen) Icon(
+                        painter = painterResource(R.drawable.ic_attach_file),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(22.dp),
+                    ) else Icon(
                         imageVector = Icons.Filled.Add,
                         contentDescription = null,
                         tint = if (plusOpen) {
@@ -1600,7 +1837,8 @@ private fun Composer(
                 ) {
                     if (draft.isEmpty()) {
                         Text(
-                            text = ComposerPromise.placeholder(
+                            text = if (homePrompt && !busy && !mobileBusy && !sending && !dictationListening)
+                                stringResource(R.string.hub_home_ask) else ComposerPromise.placeholder(
                                 name = name,
                                 busy = busy,
                                 mobileBusy = mobileBusy,

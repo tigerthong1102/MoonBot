@@ -1,7 +1,6 @@
 // Modified for StartupBot; original copyright and license retained.
 package com.openmausbot.companion.ui
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -13,18 +12,18 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextDirection
 
-private val Green = Color(MausPalette.argb("green"))
-
 private val LightColors = lightColorScheme(
-    primary = Green,
+    primary = Color(0xFF007A45),
     onPrimary = Color.White,
-    secondary = Green,
+    secondary = Color(0xFF007A45),
+    onSecondary = Color.White,
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Green,
-    onPrimary = Color.White,
-    secondary = Green,
+    primary = Color(0xFF80DEA8),
+    onPrimary = Color.Black,
+    secondary = Color(0xFF80DEA8),
+    onSecondary = Color.Black,
 )
 
 private fun TextStyle.readingFromContent(): TextStyle =
@@ -52,7 +51,7 @@ private val ContentDirectedTypography: Typography = Typography().run {
 
 @Composable
 fun CompanionTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = appearanceDarkTheme(),
     content: @Composable () -> Unit,
 ) {
     MaterialTheme(

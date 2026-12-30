@@ -13,6 +13,7 @@ import { InertRow, useSwitchToComputer } from "../inert";
 import { PlaceBadge, YouAvatar } from "../SettingsNav";
 import { SignOutConfirm } from "../SignOutConfirm";
 import { CloudAccountSettings } from "../../CloudAccountSettings";
+import { AccountAppearance } from "../../AccountAppearance";
 import { BrowserTwin } from "../../BrowserTwin";
 import { AiTwinSettings } from "../../AiTwinSettings";
 import { useCloudUsageSettings } from "../../CloudUsageMeter";
@@ -87,7 +88,9 @@ export function AccountPage() {
         <a className="ui-button" href="http://127.0.0.1:8537/" target="_blank" rel="noreferrer">{t("pilot.open")}</a>
       </SettingRow></SettingsRows></SettingsGroup>
     )}
-    {import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1" ? <BrowserTwin/> : aiTwinAvailable(config, session) && <SettingsGroup block="ai-twin"><AiTwinSettings /></SettingsGroup>}
+    {import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1" ? <BrowserTwin/> : aiTwinAvailable(config, session) && <SettingsGroup block="ai-twin"><AiTwinSettings localWorkspace={!config?.cloudHome} /></SettingsGroup>}
+    {((personal?.browser && summary.email) || (import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" &&
+      session?.kind === "session" && session.email)) && <AccountAppearance />}
     {personal && <SettingsGroup label={t("settings.account.mausbot", { app: productName() })} block="mausbot-account">
       <SettingsRows><SettingRow title={summary.username ?? summary.email ?? t("cloudBuy.signIn.email")}
         subtitle={summary.username ? summary.email : undefined} leading={<YouAvatar size={32} />}>

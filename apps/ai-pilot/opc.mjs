@@ -98,12 +98,39 @@ function prepare(state,kind,now,origin="manual") {
 
 export const managedPlan=Symbol("approved Ken plan");
 
+const indexPageBytes = 16_384;
+const companyKey = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+
+function indexPage(rows, version) {
+  const companies = [];
+  // Reserve the continuation and the gateway's optional read-only flag in every page.
+  let bytes = Buffer.byteLength(JSON.stringify({version,companies,nextAfter:"0".repeat(36),reviewOnly:true}));
+  for (const row of rows) {
+    bytes += Buffer.byteLength(JSON.stringify(row)) + (companies.length ? 1 : 0);
+    if (bytes > indexPageBytes) {
+      if (!companies.length) invalid();
+      return {version,companies,nextAfter:companies.at(-1).id};
+    }
+    companies.push(row);
+  }
+  return {version,companies};
+}
+
 export function companyStore(db, {localOnly = false} = {}) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS opc_companies(
       owner TEXT NOT NULL, id TEXT NOT NULL, revision INTEGER NOT NULL, state TEXT NOT NULL,
       PRIMARY KEY(owner,id));
     CREATE TABLE IF NOT EXISTS opc_versions(owner TEXT PRIMARY KEY, version INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS opc_index_edits(owner TEXT PRIMARY KEY, edits INTEGER NOT NULL);
+    CREATE TRIGGER IF NOT EXISTS opc_index_edited AFTER UPDATE OF revision,state ON opc_companies
+    WHEN OLD.revision IS NOT NEW.revision OR json_extract(OLD.state,'$.profile.name') IS NOT json_extract(NEW.state,'$.profile.name')
+    BEGIN
+      INSERT INTO opc_index_edits VALUES(NEW.owner,1) ON CONFLICT(owner) DO UPDATE SET edits=edits+1;
+    END;
+    CREATE TRIGGER IF NOT EXISTS opc_index_retired AFTER DELETE ON opc_versions BEGIN
+      DELETE FROM opc_index_edits WHERE owner=OLD.owner;
+    END;
   `);
   if (!localOnly) db.exec(`
     CREATE TRIGGER IF NOT EXISTS opc_retire AFTER INSERT ON account_deletions BEGIN
@@ -112,9 +139,11 @@ export function companyStore(db, {localOnly = false} = {}) {
     END;
   `);
   const history = outcomeHistory(db);
-  const list = db.prepare("SELECT id,revision,json_extract(state,'$.profile.name') AS name FROM opc_companies WHERE owner=? ORDER BY id");
+  const list = db.prepare("SELECT id,revision,json_extract(state,'$.profile.name') AS name FROM opc_companies WHERE owner=? AND id>? ORDER BY id");
+  const hasKey = db.prepare("SELECT 1 FROM opc_companies WHERE owner=? AND id=?");
   const read = db.prepare("SELECT revision,state FROM opc_companies WHERE owner=? AND id=?");
   const version = db.prepare("SELECT version FROM opc_versions WHERE owner=?");
+  const edits = db.prepare("SELECT edits FROM opc_index_edits WHERE owner=?");
   const bump = db.prepare("INSERT INTO opc_versions VALUES(?,1) ON CONFLICT(owner) DO UPDATE SET version=version+1");
   return function company(owner, body, {freshDraft=false,hosted=false,occurrence,generated,objective,location,skills}={}) {
     if (generated && (!localOnly || body.action!=="draft")) invalid();
@@ -122,14 +151,22 @@ export function companyStore(db, {localOnly = false} = {}) {
     if (!db.isTransaction) throw new Error("Company operation requires a transaction");
     const {action,id,revision} = body;
     const now = Date.now();
+    const currentVersion = () => version.get(owner)?.version ?? 0;
     function index() {
-      return {version:version.get(owner)?.version ?? 0, companies:list.all(owner)};
+      return {version:currentVersion(), companies:list.all(owner,"")};
+    }
+    if (action === "list" && body.paged !== undefined) {
+      if (body.paged !== true) invalid();
+      const version = currentVersion() + (edits.get(owner)?.edits ?? 0);
+      if (body.after !== undefined) {
+        if (typeof body.after !== "string" || !companyKey.test(body.after) || !Number.isSafeInteger(body.version)) invalid();
+        if (body.version !== version || !hasKey.get(owner,body.after)) throw new Fault(409,"opc_changed");
+      } else if (body.version !== undefined) invalid();
+      return indexPage(list.iterate(owner,body.after ?? ""),version);
     }
     if (action === "list") return index();
     if (action === "create") {
-      const current = index();
-      if (body.version !== current.version) throw new Fault(409,"opc_changed");
-      if (current.companies.length >= 8) throw new Fault(409,"opc_limit");
+      if (body.version !== currentVersion()) throw new Fault(409,"opc_changed");
       const key = randomUUID();
       const state = {profile:approved(body.profile,now),paused:false,history:[],tasks:[]};
       db.prepare("INSERT INTO opc_companies VALUES(?,?,1,?)").run(owner,key,JSON.stringify(state));

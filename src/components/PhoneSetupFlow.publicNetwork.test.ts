@@ -91,7 +91,7 @@ describe("the pairing code", () => {
       const html = render(over);
       expect(qrCodes(html)).toBe(1);
       expect(html).toContain("Install StartupBot on your phone from the App Store or Google Play, then scan this code in the app.");
-      expect(html).toContain("Scan it from inside the StartupBot app, not the camera.");
+      expect(html).toContain("Scan the code in StartupBot, not in the Camera app.");
     }
   });
 

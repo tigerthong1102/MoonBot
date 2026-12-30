@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_data_title">データテーブル</string>
+    <string name="native_data_scope">このコンピューターに保存されたテーブルの読み取り専用プレビューです。</string>
+    <string name="native_data_changed">接続が変更されました。データテーブルを開き直してください。</string>
+    <string name="native_data_unavailable">データテーブルを利用できません。コンピューター側のデータ処理が待機状態になってから更新してください。</string>
+    <string name="native_data_refresh">更新</string>
+    <string name="native_data_back">テーブル一覧に戻る</string>
+    <string name="native_data_partial">一部の列またはテーブルは表示されません。</string>
+    <string name="native_data_no_rows">プレビュー行がありません。</string>
+    <string name="native_data_omitted">非表示</string>
+    <string name="native_data_null">空の値</string>
+    <string name="native_data_more_rows">このプレビューには残りの行は表示されません。</string>
+    <string name="native_data_empty">保存済みのテーブルがありません。</string>
+    <string name="native_data_type_text">テキスト</string>
+    <string name="native_data_type_integer">整数</string>
+    <string name="native_data_type_decimal">小数</string>
+    <string name="native_data_type_number">数値</string>
+    <string name="native_data_type_boolean">論理値</string>
+    <string name="native_data_type_date">日付</string>
+    <string name="native_data_type_datetime">日時</string>
+</resources>

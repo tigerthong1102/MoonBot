@@ -6,7 +6,12 @@
     <string name="startupbot_account_terms">Продолжая, вы принимаете условия StartupBot.</string>
     <string name="startupbot_sign_in_with_ai">Разрешить ИИ и войти</string>
     <string name="startupbot_sign_in_without_ai">Войти без ИИ</string>
-    <string name="startupbot_chat_disclosure">Для ответа StartupBot отправляет ваши сообщения и недавнюю историю чата сторонним поставщикам ИИ. Работа ИИ может расходовать кредиты. Изменить выбор можно в настройках конфиденциальности.</string>
+    <string name="startupbot_chat_disclosure">Ваш ИИ (например, ChatGPT, Claude или Grok) получает сообщения и иногда сохранённый контекст. StartupBot сохраняет чаты для синхронизации. Могут списываться кредиты. Разрешение действует до выхода из аккаунта или отмены в разделе «Конфиденциальность».</string>
     <string name="startupbot_sharing">Разрешить передачу данных поставщикам ИИ и инструментам</string>
     <string name="startupbot_allow_and_send">Разрешить и отправить</string>
+    <string name="startupbot_chat_recipient">%1$s получает сообщения и иногда сохранённый контекст. StartupBot сохраняет чаты для синхронизации. Могут списываться кредиты. Разрешение действует до выхода из аккаунта или отмены в разделе «Конфиденциальность».</string>
+    <string name="startupbot_message_dot">Точка у непрочитанных сообщений</string>
+    <string name="startupbot_message_sound">Звук новых сообщений</string>
+    <string name="startupbot_paired_disclosure">Передавать сообщения, файлы и контекст вашим поставщикам ИИ и инструментам в рамках этого подключения?</string>
+    <string name="startupbot_paired_examples">Передавать сообщения, файлы и контекст вашим поставщикам ИИ и инструментам в рамках этого подключения? (например, ChatGPT, Claude или Grok)</string>
 </resources>

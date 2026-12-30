@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "594cc499c5184d7af452c46df6e36dca73b3f4f5e53f1d5271cebdaeb8e9a9e4",
   "desktop": {
     "brand.slogan": "Създайте свой екип от ИИ агенти",
     "native.accountChat.deviceLogin": "Регистрация или вход",
@@ -229,6 +229,33 @@
     "ios_trusted_computer": "Вие избирате доверен компютър, с който да свържете това устройство.",
     "ios_account_intro": "Влезте с имейл адреса си, за да разговаряте тук. По-късно можете да се свържете с компютър.",
     "ios_account_other": "Вход в друг профил",
-    "ios_account_sign_in": "Вход в профила ви"
+    "ios_account_sign_in": "Вход в профила ви",
+    "mobile_connect_title": "Свързване на приложение или приставка",
+    "mobile_connect_app_id": "Идентификатор на приложението",
+    "mobile_connect_company_code": "Код на фирмата",
+    "mobile_connect_access_code": "Код за свързване",
+    "mobile_connect_test": "Тест на връзката",
+    "mobile_connect_disclosure": "Ще изпратим тези кодове на MISA еднократно и само за проверка на достъпа. Не запазваме кодове или токени.",
+    "mobile_connect_verified": "Достъпът е потвърден. Нищо не е запазено.",
+    "mobile_connect_failed": "Не успяхме да потвърдим достъпа. Проверете кодовете и опитайте отново.",
+    "mobile_connect_productivity": "Продуктивност",
+    "mobile_connect_developer_tools": "Инструменти за разработчици",
+    "mobile_connect_communication": "Комуникация",
+    "mobile_connect_files": "Файлове",
+    "mobile_connect_sales_and_crm": "Продажби и CRM",
+    "mobile_connect_design": "Дизайн",
+    "mobile_connect_social": "Социални мрежи",
+    "mobile_connect_marketing": "Маркетинг",
+    "mobile_connect_analytics": "Анализи",
+    "mobile_connect_automation": "Автоматизация",
+    "mobile_connect_other_apps": "Други приложения",
+    "mobile_connect_finance": "Финанси",
+    "mobile_connect_computer_only": "Само на компютър",
+    "mobile_connect_needs_pairing": "Необходимо е сдвояване",
+    "mobile_connect_not_connected": "Няма връзка",
+    "mobile_connect_connect_to_your_computer": "Свързване с вашия компютър",
+    "mobile_connect_paste_hint": "Поставете и трите кода наведнъж в показания ред, по един на ред.",
+    "mobile_connect_paste_error": "Проверете дали сте копирали и трите кода, по един на ред.",
+    "mobile_connect_help": "Къде да намеря кодовете?"
   }
 }

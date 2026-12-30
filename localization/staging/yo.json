@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "594cc499c5184d7af452c46df6e36dca73b3f4f5e53f1d5271cebdaeb8e9a9e4",
   "desktop": {
     "brand.slogan": "Ẹ dá ẹgbẹ́ AI yín sílẹ̀",
     "native.accountChat.deviceLogin": "Ṣí àkọọ́lẹ̀ tàbí wọlé",
@@ -229,6 +229,33 @@
     "ios_trusted_computer": "Ẹ̀yin ni ẹ máa yan kọ̀ǹpútà tí ẹ fọkàn tán láti so ẹ̀rọ yìí mọ́.",
     "ios_account_intro": "Ẹ fi ímeèlì yín wọlé láti ṣe ìjíròrò níbí. Ẹ lè so ẹ̀rọ yìí mọ́ kọ̀ǹpútà nígbà tó bá yá.",
     "ios_account_other": "Wọlé sí àkọọ́lẹ̀ mìíràn",
-    "ios_account_sign_in": "Wọlé sí àkọọ́lẹ̀ yín"
+    "ios_account_sign_in": "Wọlé sí àkọọ́lẹ̀ yín",
+    "mobile_connect_title": "So ohun èlò tàbí àfikún pọ̀",
+    "mobile_connect_app_id": "ID ohun èlò",
+    "mobile_connect_company_code": "Kóòdù ilé iṣẹ́",
+    "mobile_connect_access_code": "Kóòdù ìsopọ̀",
+    "mobile_connect_test": "Dán ìsopọ̀ wò",
+    "mobile_connect_disclosure": "A ó fi àwọn kóòdù wọ̀nyí ránṣẹ́ sí MISA lẹ́ẹ̀kan ṣoṣo láti ṣàyẹ̀wò bóyá ẹ ní àṣẹ láti wọlé. A kò ní fi kóòdù tàbí tóókìnì kankan pamọ́.",
+    "mobile_connect_verified": "A ti fìdí rẹ̀ múlẹ̀ pé ẹ ní àṣẹ láti wọlé. A kò fi ohunkóhun pamọ́.",
+    "mobile_connect_failed": "A kò lè fìdí àṣẹ yín láti wọlé múlẹ̀. Ẹ ṣàyẹ̀wò àwọn kóòdù náà kí ẹ sì gbìyànjú lẹ́ẹ̀kan sí i.",
+    "mobile_connect_productivity": "Ṣíṣe iṣẹ́ lọ́nà tó gbéṣẹ́",
+    "mobile_connect_developer_tools": "Àwọn irinṣẹ́ fún àwọn olùkọ ètò kọ̀ǹpútà",
+    "mobile_connect_communication": "Ìbánisọ̀rọ̀",
+    "mobile_connect_files": "Àwọn fáìlì",
+    "mobile_connect_sales_and_crm": "Títà ọjà àti CRM",
+    "mobile_connect_design": "Ìṣàpẹẹrẹ",
+    "mobile_connect_social": "Àwọn ìkànnì àjọlò",
+    "mobile_connect_marketing": "Ìpolówó ọjà",
+    "mobile_connect_analytics": "Ìtúpalẹ̀ dátà",
+    "mobile_connect_automation": "Àwọn iṣẹ́ aládàáṣiṣẹ́",
+    "mobile_connect_other_apps": "Àwọn ohun èlò mìíràn",
+    "mobile_connect_finance": "Ìṣúná",
+    "mobile_connect_computer_only": "Lórí kọ̀ǹpútà nìkan",
+    "mobile_connect_needs_pairing": "Ẹ ní láti so àwọn ẹ̀rọ náà pọ̀",
+    "mobile_connect_not_connected": "Kò sopọ̀",
+    "mobile_connect_connect_to_your_computer": "Sopọ̀ mọ́ kọ̀ǹpútà yín",
+    "mobile_connect_paste_hint": "Ẹ lẹ kóòdù mẹ́tẹ̀ẹ̀ta náà mọ́ lẹ́ẹ̀kan ṣoṣo ní ìtòlẹ́sẹẹsẹ tí a fi hàn, ọ̀kọ̀ọ̀kan sí ìlà tirẹ̀.",
+    "mobile_connect_paste_error": "Ẹ rí i dájú pé ẹ ṣe àdàkọ gbogbo kóòdù mẹ́tẹ̀ẹ̀ta, ọ̀kọ̀ọ̀kan sí ìlà tirẹ̀.",
+    "mobile_connect_help": "Níbo ni mo ti lè rí àwọn kóòdù náà?"
   }
 }

@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { api, type ConfigStatus } from "@/state/store";
 import { t } from "@/lib/i18n";
+import { engineDisplayName } from "@/lib/engine-name";
 import { LearnMore, SettingRow, SettingsRows, Switch } from "./SettingsPrimitives";
 import { Select } from "./Select";
 import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
@@ -77,7 +78,7 @@ export function AutomaticRecoverySettings() {
           <option value="">{t("settings.recovery.chooseEngine")}</option>
           {value.backup && !engine && <option value={value.backup.instanceId} disabled>{t("settings.recovery.unavailable", { name: value.backup.instanceId })}</option>}
           {engines.map((instance) => <option key={instance.instanceId} value={instance.instanceId}
-            disabled={!instance.models.options.some((model) => instance.snapshot.authenticated !== false || model.custom)}>{instance.displayName}</option>)}
+            disabled={!instance.models.options.some((model) => instance.snapshot.authenticated !== false || model.custom)}>{engineDisplayName(instance)}</option>)}
         </Select>
       </SettingRow>}
       {value.enabled && <SettingRow title={t("settings.recovery.model")} message={status}>

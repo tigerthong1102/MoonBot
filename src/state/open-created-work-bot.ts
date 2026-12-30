@@ -1,28 +1,69 @@
 import { t } from "@/lib/i18n";
+import { keepLive, noteChosen, openPlacedBotThere, placeBot, renewPlaceSession } from "@/lib/place-chat";
+import { ownId, placeKeyOf } from "../../shared/place-ids";
 import { api } from "./api";
 import { readOneBot } from "./bot-read";
+import { boundedWorkDecision } from "./work-decisions";
 import { MESSAGE_PAGE_SIZE } from "./message-history";
 import type { Action, AppState, BotAnnouncement } from "./store";
 
-export async function openCreatedWorkBot(id: string, navigationAtDecision: number, deps: {
-  revision(): number;
+export function isRecoveredPlaceBot(threadId: string, id: string): boolean {
+  const place = placeKeyOf(threadId);
+  return !!place && placeKeyOf(id) === place && /^[\w-]+$/.test(ownId(id));
+}
+
+export async function openCreatedWorkBot(id: string, deps: {
+  sourceThreadId: string;
+  targetThreadId?: string;
+  isCurrent(): boolean;
   state(): AppState;
   current(): AppState;
   dispatch(action: Action): void;
   withTaskWrites(bot: BotAnnouncement): BotAnnouncement;
+  signal?: AbortSignal;
 }): Promise<void> {
-  if (deps.revision() !== navigationAtDecision) return;
+  const cancelled = () => deps.signal?.aborted || !deps.isCurrent();
+  if (cancelled()) return;
   const state = deps.state();
   const since = state.transcriptGeneration;
   const olderSince = state.olderPageRevision;
   const deletionRevision = state.botDeletionRevision[id] ?? 0;
   const heldAtStart = state.bots.find(item => item.id === id)?.messages ?? [];
-  const bot = await readOneBot(id, MESSAGE_PAGE_SIZE);
-  if (!bot || bot.hidden || !Array.isArray(bot.messages)) throw new Error(t("serverError.owner.unavailable"));
-  if (deps.revision() !== navigationAtDecision) return;
-  deps.dispatch({ type: "createdBotSnapshot", bot: deps.withTaskWrites(bot), since, olderSince, deletionRevision, heldAtStart });
+  const place = placeKeyOf(id);
+  const bot = await boundedWorkDecision(async signal => {
+    try {
+      return await readOneBot(id, MESSAGE_PAGE_SIZE, signal);
+    } catch (error) {
+      if (!place || signal.aborted || cancelled()) throw error;
+      const panel = state.forkPanel;
+      const source = panel?.kind === "bot" && panel.threadId === deps.sourceThreadId
+        ? panel.ownerId : state.bots.find(row => row.threadId === deps.sourceThreadId)?.id;
+      const listed = source && placeKeyOf(source) === place && isRecoveredPlaceBot(deps.sourceThreadId, source);
+      if (!await renewPlaceSession(listed ? source : id, error)) throw error;
+      if (signal.aborted || cancelled()) return null;
+      return readOneBot(id, MESSAGE_PAGE_SIZE, signal);
+    }
+  }).catch(error => {
+    if (!cancelled()) throw error;
+    return null;
+  });
+  if (cancelled()) return;
+  if (!bot || bot.id !== id || bot.hidden || !Array.isArray(bot.messages) || placeKeyOf(bot.threadId) !== place ||
+      (deps.targetThreadId && bot.threadId !== deps.targetThreadId)) {
+    throw new Error(t("serverError.owner.unavailable"));
+  }
+  const snapshot = place ? placeBot({ ...bot, messages: bot.messages }) : bot;
+  deps.dispatch({ type: "createdBotSnapshot", bot: deps.withTaskWrites(snapshot), since, olderSince, deletionRevision, heldAtStart });
   const opened = deps.current();
   if (opened.selectedId === bot.id && opened.activeView === "chat" && opened.bots.some(item => item.id === bot.id && item.threadId === bot.threadId && !item.hidden)) {
-    void api(`/api/bots/${bot.id}/read`, { method: "POST", body: JSON.stringify({ threadId: bot.threadId }) }).catch(() => {});
+    if (place) {
+      noteChosen(id);
+      keepLive(id, () => {
+        if (deps.targetThreadId) return false;
+        const current = deps.current();
+        return current.selectedId === id && current.activeView === "chat" && openPlacedBotThere(id);
+      });
+    }
+    void api(`/api/bots/${encodeURIComponent(id)}/read`, { method: "POST", body: JSON.stringify({ threadId: bot.threadId }) }).catch(() => {});
   }
 }

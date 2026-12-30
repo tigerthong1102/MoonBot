@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "594cc499c5184d7af452c46df6e36dca73b3f4f5e53f1d5271cebdaeb8e9a9e4",
   "desktop": {
     "brand.slogan": "បង្កើតក្រុម AI របស់អ្នក",
     "native.accountChat.deviceLogin": "បង្កើតគណនី ឬចូលគណនី",
@@ -229,6 +229,33 @@
     "ios_trusted_computer": "អ្នកជាអ្នកជ្រើសរើសកុំព្យូទ័រដែលអ្នកទុកចិត្ត ដើម្បីភ្ជាប់ឧបករណ៍នេះ។",
     "ios_account_intro": "សូមចូលគណនីដោយប្រើអ៊ីមែលរបស់អ្នក ដើម្បីជជែកនៅទីនេះ។ អ្នកអាចភ្ជាប់ទៅកុំព្យូទ័រនៅពេលក្រោយ។",
     "ios_account_other": "ចូលគណនីផ្សេង",
-    "ios_account_sign_in": "ចូលគណនីរបស់អ្នក"
+    "ios_account_sign_in": "ចូលគណនីរបស់អ្នក",
+    "mobile_connect_title": "ភ្ជាប់កម្មវិធី ឬកម្មវិធីជំនួយ",
+    "mobile_connect_app_id": "លេខសម្គាល់កម្មវិធី",
+    "mobile_connect_company_code": "លេខកូដក្រុមហ៊ុន",
+    "mobile_connect_access_code": "លេខកូដភ្ជាប់",
+    "mobile_connect_test": "សាកល្បងការភ្ជាប់",
+    "mobile_connect_disclosure": "លេខកូដទាំងនេះនឹងត្រូវផ្ញើទៅ MISA តែមួយដងគត់ ដើម្បីផ្ទៀងផ្ទាត់សិទ្ធិចូលប្រើប៉ុណ្ណោះ។ គ្មានលេខកូដ ឬថូខិនណាមួយត្រូវបានរក្សាទុកទេ។",
+    "mobile_connect_verified": "បានផ្ទៀងផ្ទាត់សិទ្ធិចូលប្រើហើយ។ គ្មានអ្វីត្រូវបានរក្សាទុកទេ។",
+    "mobile_connect_failed": "មិនអាចផ្ទៀងផ្ទាត់សិទ្ធិចូលប្រើបានទេ។ សូមពិនិត្យលេខកូដ រួចសាកល្បងម្ដងទៀត។",
+    "mobile_connect_productivity": "ផលិតភាពការងារ",
+    "mobile_connect_developer_tools": "ឧបករណ៍សម្រាប់អ្នកអភិវឌ្ឍន៍",
+    "mobile_connect_communication": "ទំនាក់ទំនង",
+    "mobile_connect_files": "ឯកសារ",
+    "mobile_connect_sales_and_crm": "ការលក់ និង CRM",
+    "mobile_connect_design": "ការរចនា",
+    "mobile_connect_social": "បណ្ដាញសង្គម",
+    "mobile_connect_marketing": "ទីផ្សារ",
+    "mobile_connect_analytics": "ការវិភាគទិន្នន័យ",
+    "mobile_connect_automation": "ស្វ័យប្រវត្តិកម្ម",
+    "mobile_connect_other_apps": "កម្មវិធីផ្សេងទៀត",
+    "mobile_connect_finance": "ហិរញ្ញវត្ថុ",
+    "mobile_connect_computer_only": "សម្រាប់តែកុំព្យូទ័រ",
+    "mobile_connect_needs_pairing": "ត្រូវផ្គូផ្គងឧបករណ៍",
+    "mobile_connect_not_connected": "មិនទាន់បានភ្ជាប់",
+    "mobile_connect_connect_to_your_computer": "ភ្ជាប់ទៅកុំព្យូទ័ររបស់អ្នក",
+    "mobile_connect_paste_hint": "សូមបិទភ្ជាប់លេខកូដទាំងបីក្នុងពេលតែមួយ តាមលំដាប់ដែលបានបង្ហាញ ដោយដាក់លេខកូដមួយក្នុងមួយជួរ។",
+    "mobile_connect_paste_error": "សូមពិនិត្យថាអ្នកបានចម្លងលេខកូដទាំងបី ដោយមានលេខកូដមួយក្នុងមួយជួរ។",
+    "mobile_connect_help": "តើខ្ញុំអាចរកលេខកូដបាននៅឯណា?"
   }
 }

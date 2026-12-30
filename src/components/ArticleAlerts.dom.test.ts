@@ -6,8 +6,9 @@ import prompts from "../../shared/discovery/prompts.json";
 import { questionGuidance, twinHint } from "./TwinSuggestions";
 import { serverPrivacyArrived } from "@/lib/usage-data";
 import { ArticleAlerts } from "./ArticleAlerts";
+import { UpdatePrivacy } from "./UpdatePrivacy";
 import { UpdateChoices } from "./UpdateChoices";
-import { loadLocale, setLocale } from "@/lib/i18n";
+import { loadLocale, setLocale, t } from "@/lib/i18n";
 import type { Profile } from "@/lib/discovery";
 
 const story = { title: "New release", href: "https://news.startupbot.ai/en/news/new-release/" };
@@ -62,6 +63,67 @@ function choices(p = profile) {
 function click(selector: string) {
   act(() => host.querySelector<HTMLElement>(selector)!.click());
 }
+it.each([false, true])("keeps late privacy confirmations separate from a new draft (edited: %s)", async edited => {
+  const pending = Promise.withResolvers<{ ok: true }>();
+  const before = { ...profile, revision: "1", settings: { ...profile.settings, enabled: true, learn: true, measure: true } };
+  const after: Profile = { ...profile, revision: "2", settings: { ...profile.settings, enabled: true, follow: ["coding"] } };
+  const boxes = () => Array.from(host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')).slice(-2);
+  const writes: unknown[] = [];
+  let current: Profile = before;
+  discovery.mockImplementation(async body => {
+    if (body.action === "profile") return current;
+    writes.push(body);
+    return writes.length === 1 ? pending.promise : { ok: true };
+  });
+  await act(async () => root.render(createElement(UpdatePrivacy)));
+  click("button[aria-expanded]");
+  click('[aria-label="Follow · Coding"]');
+  act(() => boxes().forEach(box => box.click()));
+  click(".ui-button-primary");
+  await act(async () => { await vi.advanceTimersByTimeAsync(15_001); });
+  const refresh = () => Array.from(host.querySelectorAll("button")).find(item => item.textContent === t("personalUpdates.refreshPreferences"));
+  expect(refresh()).toBeTruthy();
+  const robotics = () => host.querySelector<HTMLButtonElement>('[aria-label="Follow · Robotics"]')!;
+  robotics().focus();
+  if (edited) click('[aria-label="Follow · Robotics"]');
+  current = after;
+  await act(async () => pending.resolve({ ok: true }));
+  if (edited) {
+    expect(host.querySelector('[aria-label="Follow · Robotics"]')?.getAttribute("aria-pressed")).toBe("true");
+  } else {
+    expect(boxes().map(box => box.checked)).toEqual([false, false]);
+    expect(host.querySelector('[aria-label="Follow · Coding"]')?.getAttribute("aria-pressed")).toBe("true");
+    expect(document.activeElement).toBe(robotics());
+    click('[aria-label="Follow · Robotics"]');
+  }
+  await act(async () => host.querySelector<HTMLButtonElement>(".ui-button-primary")!.click());
+  expect(writes[0]).toMatchObject({ revision: "1", preferences: { learn: false, measure: false, follow: ["coding"] } });
+  if (edited) {
+    expect(writes).toHaveLength(1);
+    await act(async () => refresh()!.click());
+    expect(boxes().map(box => box.checked)).toEqual([false, false]);
+    expect(host.querySelector('[aria-label="Follow · Coding"]')?.getAttribute("aria-pressed")).toBe("true");
+  } else expect(writes[1]).toMatchObject({ revision: "2", preferences: { learn: false, measure: false, follow: ["coding", "robotics"] } });
+});
+
+it("ignores a previous account's late acknowledgement in privacy settings", async () => {
+  let active = profile;
+  const pending = Promise.withResolvers<{ ok: true }>();
+  discovery.mockImplementation(body => body.action === "profile" ? active : pending.promise);
+  await act(async () => root.render(createElement(UpdatePrivacy)));
+  click("button[aria-expanded]");
+  click(".ui-button-primary");
+  await act(async () => { await vi.advanceTimersByTimeAsync(15_001); });
+  active = { ...profile, owner: "second" };
+  await act(async () => change());
+  click("button[aria-expanded]");
+  click('[aria-label="Follow · Robotics"]');
+  const calls = discovery.mock.calls.length;
+  await act(async () => pending.resolve({ ok: true }));
+  expect(discovery).toHaveBeenCalledTimes(calls);
+  expect(host.querySelector('[aria-label="Follow · Robotics"]')?.getAttribute("aria-pressed")).toBe("true");
+});
+
 it("only the explicit save requests OS permission, independent of activity consent", () => {
   const save = choices();
   click('[aria-label="Follow · Coding"]');
@@ -293,4 +355,25 @@ it("uses the relay client for an anonymous browser edition only after a signed-o
     credentials: "omit",
     redirect: "error",
   });
+});
+
+it("rechecks the account and bypasses the guest cache when the reader requests fresh headlines", async () => {
+  vi.stubEnv("VITE_STARTUPBOT_BROWSER_APP", "1");
+  const client = await import("@/lib/relay-server");
+  const make = (day: number) => Response.json({ stories: Array.from({ length: 5 }, (_, i) => ({
+    title: `News ${day} item ${i}`, href: `https://news.startupbot.ai/en/news/day-${day}-item-${i}/`,
+  })) });
+  const signedOut = () => new Response(null, { status: 428 });
+  const request = vi.spyOn(client, "serverFetch")
+    .mockResolvedValueOnce(signedOut()).mockResolvedValueOnce(make(1))
+    .mockResolvedValueOnce(signedOut())
+    .mockResolvedValueOnce(signedOut()).mockResolvedValueOnce(make(2))
+    .mockResolvedValueOnce(signedOut());
+  const { getBulletin } = await import("@/lib/browser-whats-new");
+  const read = async (refresh = false) => (await getBulletin("en", "US", new AbortController().signal, refresh)).stories[0].title;
+  expect(await read()).toBe("News 1 item 0");
+  expect(await read()).toBe("News 1 item 0");
+  expect(await read(true)).toBe("News 2 item 0");
+  expect(await read()).toBe("News 2 item 0");
+  expect(request).toHaveBeenCalledTimes(6);
 });

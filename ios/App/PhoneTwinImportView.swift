@@ -5,6 +5,7 @@ import CompanionCore
 struct PhoneTwinImportView: View {
     let store: PhoneTwinChat
     var paused = false
+    let canAccess: () -> Bool
     let changed: () -> Void
     @State private var expanded = false
     @State private var picking = false
@@ -29,6 +30,7 @@ struct PhoneTwinImportView: View {
             Text("Paste text or choose TXT, MD or DOCX body text (up to 4 MiB). DOCX files with external links are unsupported. For PDFs, paste text you have permission to copy. Scans need separate transcription. Limit 64 KiB and 256 lines of extracted text. Select question and answer lines up to 2,000 characters. Your private draft stays on this device until you approve or discard it. Only approved excerpts become lessons. To update a source, withdraw it and import again.", tableName: "PhoneTwin")
             Button { picking = true } label: { Text("Choose a document", tableName: "PhoneTwin") }
                 .fileImporter(isPresented: $picking, allowedContentTypes: [.plainText, UTType(filenameExtension: "md") ?? .text, UTType(filenameExtension: "docx") ?? .data]) { result in
+                    guard canAccess() else { return }
                     switch result {
                     case .success(let url): document = url
                     case .failure: failed = true
@@ -50,19 +52,23 @@ struct PhoneTwinImportView: View {
             if !transcript.isEmpty { Button(role: .destructive) { replace("", name: "") } label: { Text("Discard import draft", tableName: "PhoneTwin") } }
             ForEach(selected.indices, id: \.self) { index in Text(verbatim: selected[index].0 + "\n" + selected[index].1) }
             if !selected.isEmpty {
-                Button { do {
+                Button {
+                    guard canAccess() else { return }
+                    do {
                     try store.importLessons(name: filename.isEmpty ? AppLanguage.message(LocalizedStringResource("Pasted transcript", table: "PhoneTwin")) : filename, pairs: selected)
                     replace("", name: ""); reload(); changed()
                 } catch PhoneTwinContentError.sensitive { blocked = true } catch { failed = true } } label: { Text("Approve selected excerpts", tableName: "PhoneTwin") }.disabled(paused)
             }
             ForEach(sources, id: \.id) { source in
                 Button {
+                    guard canAccess() else { return }
                     if inspected == source.id { inspected = nil; excerpts = [] }
                     else { do { excerpts = try store.importedExcerpts(source.id); inspected = source.id } catch { failed = true } }
                 } label: { Label { Text(verbatim: source.name) } icon: { Image(systemName: "doc.text.magnifyingglass") } }
                 if inspected == source.id {
                     ForEach(excerpts.indices, id: \.self) { index in Text(verbatim: excerpts[index].0 + "\n" + excerpts[index].1) }
                     Button(role: .destructive) {
+                        guard canAccess() else { return }
                         do { try store.withdrawImport(source.id); inspected = nil; excerpts = []; reload(); changed() } catch { failed = true }
                     } label: { Text("Withdraw imported source", tableName: "PhoneTwin") }
                 }
@@ -72,13 +78,13 @@ struct PhoneTwinImportView: View {
         } label: { Text("Import excerpts", tableName: "PhoneTwin") }
         .disabled(document != nil)
         .task(id: document) {
-            guard let url = document else { return }
+            guard canAccess(), let url = document else { return }
             do {
                 let text = try await Task.detached(priority: .userInitiated) { try Self.read(url) }.value
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, canAccess() else { return }
                 replace(text, name: String(url.lastPathComponent.prefix(100)))
             } catch {
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, canAccess() else { return }
                 failed = true
             }
             document = nil
@@ -111,6 +117,7 @@ struct PhoneTwinImportView: View {
     }
 
     private func replace(_ value: String, name: String) {
+        guard canAccess() else { return }
         guard value.utf8.count <= 65536 else { failed = true; return }
         if PhoneTwinSensitive.blocks(name) || PhoneTwinSensitive.blocks(value) {
             blocked = true
@@ -128,6 +135,7 @@ struct PhoneTwinImportView: View {
     }
 
     private func persist() {
+        guard canAccess() else { return }
         var state = PhoneTwinImportDraft()
         state.transcript = transcript
         state.name = filename
@@ -138,6 +146,7 @@ struct PhoneTwinImportView: View {
     }
 
     private func restore() {
+        guard canAccess() else { return }
         do {
             let state = try store.importDraft()
             transcript = state.transcript
@@ -150,6 +159,7 @@ struct PhoneTwinImportView: View {
     }
 
     private func reload() {
+        guard canAccess() else { return }
         do { sources = try store.importedSources() } catch { failed = true }
     }
 }

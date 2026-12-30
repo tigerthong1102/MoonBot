@@ -1,4 +1,5 @@
 import {voiceOptions} from "@/lib/browser-voice";
+import { notifyReferencePermissionChange } from "@/lib/browser-reference-permission";
 import type { CLOUD_SWATCH_LABEL } from "@/lib/cloud-extra";
 import { SwatchRadios } from "./SwatchRadios";
 import { useEffect, useRef, useState } from "react";
@@ -27,6 +28,7 @@ function usePreferences(){
     try {
       const config=await api<ConfigStatus>("/api/config",{method:"PATCH",body:JSON.stringify({webSettings,everyBotRules})});
       dispatch({type:"configStatus",config});
+      if ("includeNotes" in webSettings || "includeProfile" in webSettings) notifyReferencePermissionChange();
       change("saved");return true;
     }catch{change("failed");return false;}
   }

@@ -35,8 +35,49 @@ extension BotTask {
     }
 }
 
+public struct ThreadFolderMoveScope: Equatable, Sendable {
+    public let connectionId: String?
+    public let revision: UUID
+    public let streamEpoch: UInt64
+
+    public init(connectionId: String?, revision: UUID, streamEpoch: UInt64) {
+        self.connectionId = connectionId
+        self.revision = revision
+        self.streamEpoch = streamEpoch
+    }
+
+    public func authorizes(_ current: Self) -> Bool {
+        connectionId != nil && self == current
+    }
+}
+
+public enum ThreadFolderMovePolicy {
+    public static func confirms(bot: Bot, threadId: String, projectId: String?) -> Bool {
+        let matches = (bot.tasks ?? []).filter { $0.threadId == threadId }
+        guard matches.count == 1, let task = matches.first,
+              bot.mainThreadId?.isEmpty == false, threadId != bot.mainThreadId, task.routineRunId == nil,
+              task.projectId == projectId else { return false }
+        return projectId == nil || bot.projects?.contains { $0.id == projectId } == true
+    }
+
+    public static func canOffer(bot: Bot, task: BotTask) -> Bool {
+        bot.mainThreadId?.isEmpty == false &&
+        task.threadId != bot.mainThreadId &&
+        task.routineRunId == nil &&
+        bot.projects?.isEmpty == false &&
+        bot.visibleTasks.contains(where: { $0.threadId == task.threadId && $0.projectId == task.projectId })
+    }
+
+    public static func accepts(bot: Bot, task: BotTask, projectId: String?) -> Bool {
+        canOffer(bot: bot, task: task) &&
+        projectId != task.projectId &&
+        (projectId == nil || bot.projects?.contains(where: { $0.id == projectId }) == true)
+    }
+}
+
 extension Bot {
-    public func threadGroups(matching query: String = "", untitled: String = "Untitled thread") -> [BotThreadGroup] {
+    public func threadGroups(matching query: String = "", untitled: String = "Untitled thread",
+                             titleForSearch: ((BotTask) -> String)? = nil) -> [BotThreadGroup] {
         let threads: [BotTask]
         if tasks == nil {
             threads = [BotTask(
@@ -65,7 +106,9 @@ extension Bot {
         guard !search.isEmpty else { return groups }
         return groups.compactMap { group in
             if group.project?.name.localizedStandardContains(search) == true { return group }
-            let matches = group.tasks.filter { $0.displayTitle(untitled: untitled).localizedStandardContains(search) }
+            let matches = group.tasks.filter {
+                (titleForSearch?($0) ?? $0.displayTitle(untitled: untitled)).localizedStandardContains(search)
+            }
             return matches.isEmpty ? nil : BotThreadGroup(project: group.project, tasks: matches)
         }
     }

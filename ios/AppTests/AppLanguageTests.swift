@@ -4,6 +4,22 @@ import XCTest
 @testable import StartupBot
 
 final class AppLanguageTests: XCTestCase {
+    func testReportLanguageAndBundledResources() throws {
+        let cases = [
+            "zh-Hans-HK": "zh", "zh-Hant-CN": "zh-tw", "zh-MO": "zh-tw", "zh": "zh",
+            "pt-BR": "pt-br", "in-ID": "id", "iw-IL": "he", "tl-PH": "fil", "no-NO": "nb",
+            "vi-VN": "vi", "yo-NG": "yo",
+        ]
+        let english = try XCTUnwrap(ReportText.load(Locale(identifier: "en")))
+        for (tag, expected) in cases {
+            let locale = Locale(identifier: tag)
+            XCTAssertEqual(ReportText.catalogCode(locale), expected, tag)
+            let labels = try XCTUnwrap(ReportText.load(locale))
+            XCTAssertEqual(Set(labels.desktop.keys), Set(english.desktop.keys), tag)
+            XCTAssertNotEqual(labels.desktop, english.desktop, tag)
+        }
+    }
+
     func testLocalizedWeekdaysKeepScheduleIndices() {
         let us = RoutineDayPicker.days(Locale(identifier: "en_US"))
         let germany = RoutineDayPicker.days(Locale(identifier: "de_DE"))
@@ -45,6 +61,21 @@ final class AppLanguageTests: XCTestCase {
                             ("pt_BR", "pt-br"), ("vi_VN", "vi"), ("ja-JP", "ja"), ("xx", "en")] {
             XCTAssertEqual(AppLanguage.companyDefault(for: Locale(identifier: tag)).companyCode, code)
         }
+    }
+
+    func testRegionChoosesAvailablePackAndReevaluatesAfterUpgrade() {
+        let expected = ["US":"en", "VN":"vi", "JP":"ja", "KR":"ko", "TW":"zh-Hant", "HK":"zh-Hant",
+                        "CN":"zh-Hans", "ID":"id", "TH":"th", "IN":"hi", "DE":"de", "FR":"fr", "ES":"es",
+                        "BR":"pt-BR", "PT":"pt-BR", "IT":"it", "PL":"pl", "RU":"ru", "TR":"tr", "UA":"uk",
+                        "IR":"fa", "MX":"es", "NL":"en"]
+        for (region, tag) in expected {
+            XCTAssertEqual(AppLanguage.system.displayLocale(region: region).identifier, tag, region)
+        }
+        XCTAssertEqual(AppLanguage.english.displayLocale(region: "VN").identifier, "en")
+        XCTAssertEqual(AppLanguage.vietnamese.displayLocale(region: "JP").identifier, "vi")
+        XCTAssertEqual(AppLanguage.system.displayLocale(region: nil).identifier, "en")
+        XCTAssertEqual(AppLanguage.automaticTag(region: "NL", supported: ["en", "nl"]), "nl")
+        XCTAssertEqual(AppLanguage.automaticTag(region: "PT", supported: ["pt-BR", "pt-PT"]), "pt-PT")
     }
 
     func testLanguageOverrideCanChangeWritingDirection() {

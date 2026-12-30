@@ -83,6 +83,13 @@ public enum AttachmentPolicy {
         "application/vnd.oasis.opendocument.presentation",
     ]
 
+    private static let audioExtensions = [
+        "audio/mp4": "m4a", "audio/x-m4a": "m4a", "audio/mpeg": "mp3",
+        "audio/aac": "aac", "audio/ogg": "ogg", "audio/opus": "opus",
+        "audio/wav": "wav", "audio/x-wav": "wav", "audio/wave": "wav",
+        "audio/flac": "flac", "audio/x-flac": "flac", "audio/webm": "webm",
+    ]
+
     public static func normalizedMIME(_ value: String) -> String {
         value.split(separator: ";", maxSplits: 1, omittingEmptySubsequences: true)
             .first.map(String.init)?
@@ -90,10 +97,19 @@ public enum AttachmentPolicy {
             .lowercased() ?? ""
     }
 
+    public static func importMIME(_ value: String, filename: String) -> String {
+        let mime = normalizedMIME(value)
+        switch (mime, (filename as NSString).pathExtension.lowercased()) {
+        case ("audio/vnd.wave", "wav"): return "audio/wav"
+        case ("audio/ogg", "opus"): return "audio/opus"
+        default: return mime
+        }
+    }
+
     public static func kind(forMIME value: String) -> PendingMessageAttachment.Kind? {
         let mime = normalizedMIME(value)
         if imageMIMETypes.contains(mime) { return .image }
-        if documentMIMETypes.contains(mime) { return .file }
+        if documentMIMETypes.contains(mime) || audioExtensions[mime] != nil { return .file }
         return nil
     }
 
@@ -116,7 +132,13 @@ public enum AttachmentPolicy {
                     throw AttachmentPolicyError.itemTooLarge(name: name, limitMB: 10)
                 }
             case .file:
-                guard documentMIMETypes.contains(mime) else {
+                let suffix = (name as NSString).pathExtension.lowercased()
+                if let ext = audioExtensions[mime] {
+                    guard !attachment.data.isEmpty, name.count > suffix.count + 1,
+                          suffix == ext || (suffix == "weba" && mime == "audio/webm") else {
+                        throw AttachmentPolicyError.unsupportedType(name)
+                    }
+                } else if !documentMIMETypes.contains(mime) || suffix == "weba" || audioExtensions.values.contains(suffix) {
                     throw AttachmentPolicyError.unsupportedType(name)
                 }
                 guard attachment.data.count <= maximumFileBytes else {

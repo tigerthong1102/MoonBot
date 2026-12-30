@@ -1,0 +1,12 @@
+<resources>
+    <string name="published_page_title">已發布的頁面</string>
+    <string name="published_page_private">僅自己可見</string>
+    <string name="published_page_public">任何擁有連結的人</string>
+    <string name="published_page_pending">尚未確認發布狀態</string>
+    <string name="published_page_removed">已取消發布</string>
+    <string name="published_page_limit">已達頁面數量上限</string>
+    <string name="published_page_unavailable">無法使用連結</string>
+    <string name="published_page_copy">複製連結</string>
+    <string name="published_page_open">開啟</string>
+    <string name="published_page_copied">已複製</string>
+</resources>

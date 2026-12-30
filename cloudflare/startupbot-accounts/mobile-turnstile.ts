@@ -2,7 +2,7 @@ import { HTTPError } from "../control-plane/src/http";
 
 type Config = { TURNSTILE_SITE_KEY?: string; TURNSTILE_SECRET?: string };
 
-// Only native sign-in uses this challenge. Missing or partial bindings must fail closed.
+// All delegated clients require this proof. Missing or partial bindings must fail closed.
 export function widgetKey(env: Env & Config) {
   const key = env.TURNSTILE_SITE_KEY;
   if (!key || !/^[\w-]{1,100}$/.test(key) || !env.TURNSTILE_SECRET)

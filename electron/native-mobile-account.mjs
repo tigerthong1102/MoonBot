@@ -4,6 +4,8 @@ import { accountTask, accountPlanner } from "./account-actions.mjs";
 import { validDeviceGrant } from "./control-plane-client.mjs";
 import { randomUUID } from "node:crypto";
 
+const { zaloOrdersCommand, zaloSetupCommand, zaloReportCommand, zaloFinanceCommand, zaloExportTarget } = await import(import.meta.url.includes("/app.asar/")
+  ? "../../ui/zalo/zalo-command.mjs" : "../shared/zalo-command.mjs");
 export const MAX_MESSAGE_BYTES = 8192;
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 const invalid = () => {
@@ -177,12 +179,17 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
   }
   async function snapshot(threadId, before) {
     if (before && (!view || view.threadId !== threadId || !view.binding.cursors.has(before))) invalid();
+    const roster = before ? view : await request("/api/bots?messages=1");
+    const ids=Array.isArray(roster.zaloThreads)?roster.zaloThreads.filter(id=>uuid.test(id)):[];
+    const shop = roster.zaloShop===true ? {zaloShop:true,zaloThreads:ids,...(ids.length?{zaloThread:ids[0]}:{})} : ids.length ? {zaloThreads:ids} : {};
     const threads = before
       ? view.threads
-      : (await request("/api/bots?messages=1")).bots.flatMap((bot) =>
+      : roster.bots.flatMap((bot) =>
           bot.tasks.map((t) => ({
             id: t.threadId,
             bot: bot.id,
+            botName: bot.name,
+            chief: bot.chiefOfStaff === true,
             selected: t.threadId === bot.threadId,
             personal: t.provider === "openai-direct" && t.payer === "personal" && t.modelSelection?.instanceId === "openai-personal",
             phoneOnly: t.provider === "openai-direct" && (t.modelSelection?.instanceId !== "openai-personal" || t.payer !== "personal"),
@@ -200,7 +207,9 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
       drafts.clear();
       return {empty:true};
     }
-    const current = threadId ? threads.find((t) => t.id === threadId) : threads.find((t) => t.selected);
+    const current = threadId ? threads.find(t => t.id === threadId)
+      : threads.find(t => t.id === view?.threadId && t.selected)
+        ?? threads.find(t => t.selected && t.chief) ?? threads.find(t => t.selected);
     if (!current || !uuid.test(current.bot) || !uuid.test(current.id)) {
       view = undefined;
       throw Error("removed");
@@ -239,8 +248,9 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
     if (cursor) binding.cursors.add(cursor);
     failures = 0;
     const stop = current.busy && uuid.test(current.turnId) ? {id:current.turnId,handle:randomUUID()} : undefined;
-    view = { key, scope, threadId: current.id, bot: current.bot, binding, threads, phoneOnly: current.phoneOnly, stop };
+    view = { ...shop,key, scope, threadId: current.id, bot: current.bot, binding, threads, phoneOnly: current.phoneOnly, stop };
     return {
+      ...shop,
       id: current.id,
       delivered,
       phoneOnly: current.phoneOnly,
@@ -248,7 +258,10 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
       viewId: binding.id,
       validViews: Array.from(drafts.values(), saved => saved.id),
       before: cursor,
-      messages: messages.map((m) => ({ id: m.id, role: m.role, text: m.kind === "text" ? m.text : null })),
+      messages: messages.map(m => ({
+        id: m.id, role: m.role, text: m.kind === "text" ? m.text : null,
+        ...(m.role === "bot" && {name: m.from?.name || (current.chief ? current.botName : undefined)}),
+      })),
     };
   }
   async function run(op, args = {}) {
@@ -262,7 +275,7 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
         return { available: !["code", "removed"].includes(error.message) };
       }
     }
-    const independent = op === "planner" || (op === "task" && args?.action === "models") ||
+    const independent = op === "transcript" || op === "planner" || (op === "task" && args?.action === "models") ||
       (sending !== undefined && (op === "progress" || interrupt));
     if (busy && !independent) return { error: "busy" };
     if (!independent) busy = true;
@@ -331,7 +344,25 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
         email = device = undefined;
         void listen();
       } else if (!token) invalid();
-      else if (op === "progress") {
+      else if (op === "zaloShop") {
+        if (!view?.zaloShop || args.viewId!==view.binding.id || args.threadId!==view.threadId) invalid();
+        await openBrowser(origin+"/mobile#zalo");
+        return {ok:true};
+      } else if (op === "resumeTranscript") {
+        if (typeof args.thread !== "string" || !uuid.test(args.thread)) invalid();
+        await openBrowser("https://app.startupbot.ai/#conversation=" + args.thread.toLowerCase());
+        return {ok:true};
+      } else if (op === "transcript") {
+        const url = new URL("/api/account-history", origin);
+        for (const [key,value] of Object.entries(args)) {
+          if (typeof value!=="string" || value.length>64) invalid();
+          if (key==="thread" ? !uuid.test(value) :
+              key==="before" ? !args.thread || !uuid.test(value.replace(/-answer$/, "")) :
+              key==="photo" ? Object.keys(args).length!==1 || !value.endsWith(".jpg") || !uuid.test(value.slice(0,-4)) : true) invalid();
+          url.searchParams.set(key,value);
+        }
+        return await request(url.pathname+url.search);
+      } else if (op === "progress") {
         const turn = sending;
         if (!turn || args.viewId !== view.binding.id || args.threadId !== view.threadId) invalid();
         const {bots} = await request("/api/bots?messages=1",undefined,5000);
@@ -416,6 +447,17 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
         if (args.model !== undefined && args.model !== thread?.model) invalid();
         if (binding.pending && binding.pending.model !== args.model) throw Error("uncertain");
         if (binding.pending && binding.pending.text !== args.text) throw Error("uncertain");
+        const finance=view.zaloShop && !binding.pending && zaloFinanceCommand(args.text);
+        if (finance) {
+          await openBrowser(origin+"/mobile#zalo-books-"+finance.period+(finance.format?"-export-"+zaloExportTarget(args.text,finance.format):""));
+          return {ok:true};
+        }
+        const report=view.zaloShop && !binding.pending && zaloReportCommand(args.text);
+        if (view.zaloShop && !binding.pending && (report || zaloSetupCommand(args.text) || zaloOrdersCommand(args.text))) {
+          await openBrowser(origin+"/mobile#zalo"+(report?"-export-"+zaloExportTarget(args.text,report):""));
+          return {ok:true};
+        }
+        if (view.zaloThreads?.includes(view.threadId)) throw Error("conflict");
         const reconciling = binding.pending?.dispatched === true;
         binding.pending ??= { sendId: randomUUID(), text: args.text, ...(args.model ? {model:args.model} : {}) };
         sending = {id:binding.pending.sendId,handle:randomUUID()};
@@ -488,9 +530,9 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
         "invalid",
         "removed",
       ];
-      return {
-        error: lifetime.signal.aborted ? "expired" : safe.includes(err.message) ? err.message : "unavailable",
-      };
+      const error = lifetime.signal.aborted ? "expired" : safe.includes(err.message) ? err.message : "unavailable";
+      if (op === "login" && direct && device?.poll && error === "unavailable") return {step:"pending"};
+      return { error };
     } finally {
       if (!independent) busy = false;
     }

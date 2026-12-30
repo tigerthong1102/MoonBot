@@ -1,12 +1,13 @@
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { expect, it, vi } from "vitest";
-import { json, readBody } from "../harness/http.ts";
+import { json, parsedBodyOf, readBody } from "../harness/http.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import type { createZaloOaRuntimeHost } from "../zalo-oa-runtime-host.ts";
 import { createZaloOaRuntimeRoutes } from "./zalo-oa-runtime.ts";
 
 it("requires the desktop owner and explicit consent before OA receiver activation", async () => {
+  const observed: unknown[] = [];
   let starts = 0, replies = 0, cursor: unknown; const stopAccount = vi.fn();
   const runtime = { activate: async () => { starts++; return { url: "https://example.test/hooks/zalo-oa/fixture" }; },
     status: () => undefined, stopAccount,
@@ -18,6 +19,7 @@ it("requires the desktop owner and explicit consent before OA receiver activatio
   const server = createServer(async (req, res) => {
     const url = new URL(req.url!, "http://localhost");
     await route({ req, res, url, path: url.pathname, method: req.method!, auth, readBody, json });
+    observed.push(parsedBodyOf(req));
   });
   server.listen(0, "127.0.0.1"); await once(server, "listening");
   const address = server.address(); if (!address || typeof address === "string") throw Error();
@@ -42,6 +44,7 @@ it("requires the desktop owner and explicit consent before OA receiver activatio
     expect(replies).toBe(0);
     expect((await call(send)).status).toBe(200);
     expect(replies).toBe(1);
+    expect(JSON.stringify(observed)).not.toContain(send.text);
     expect(await (await call({ action: "stop", appId: "1", accountId: "2" })).json()).toEqual({ state: "stopped" });
     expect(stopAccount).toHaveBeenCalledWith("1", "2");
   } finally { await new Promise<void>(resolve => server.close(() => resolve())); }

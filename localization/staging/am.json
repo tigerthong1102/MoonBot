@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "594cc499c5184d7af452c46df6e36dca73b3f4f5e53f1d5271cebdaeb8e9a9e4",
   "desktop": {
     "brand.slogan": "የራስዎን የAI ቡድን ይገንቡ",
     "native.accountChat.deviceLogin": "ይመዝገቡ ወይም ይግቡ",
@@ -229,6 +229,33 @@
     "ios_trusted_computer": "ይህን መሣሪያ ለማገናኘት የሚያምኑትን ኮምፒውተር ራስዎ ይመርጣሉ።",
     "ios_account_intro": "እዚህ ለመወያየት በኢሜይል አድራሻዎ ይግቡ። በኋላ ከኮምፒውተር ጋር መገናኘት ይችላሉ።",
     "ios_account_other": "ወደ ሌላ መለያ ይግቡ",
-    "ios_account_sign_in": "ወደ መለያዎ ይግቡ"
+    "ios_account_sign_in": "ወደ መለያዎ ይግቡ",
+    "mobile_connect_title": "መተግበሪያ ወይም ተሰኪ ያገናኙ",
+    "mobile_connect_app_id": "የመተግበሪያ መለያ (ID)",
+    "mobile_connect_company_code": "የድርጅት ኮድ",
+    "mobile_connect_access_code": "የግንኙነት ኮድ",
+    "mobile_connect_test": "ግንኙነቱን ይፈትሹ",
+    "mobile_connect_disclosure": "እነዚህ ኮዶች የመዳረሻ ፈቃድዎን ለማረጋገጥ ብቻ አንድ ጊዜ ወደ MISA ይላካሉ። ምንም ኮድ ወይም ቶከን አይቀመጥም።",
+    "mobile_connect_verified": "የመዳረሻ ፈቃድዎ ተረጋግጧል። ምንም አልተቀመጠም።",
+    "mobile_connect_failed": "የመዳረሻ ፈቃድዎን ማረጋገጥ አልተቻለም። ኮዶቹን ያረጋግጡና እንደገና ይሞክሩ።",
+    "mobile_connect_productivity": "ምርታማነት",
+    "mobile_connect_developer_tools": "የገንቢዎች መሣሪያዎች",
+    "mobile_connect_communication": "ተግባቦት",
+    "mobile_connect_files": "ፋይሎች",
+    "mobile_connect_sales_and_crm": "ሽያጭ እና CRM",
+    "mobile_connect_design": "ንድፍ",
+    "mobile_connect_social": "ማኅበራዊ ሚዲያ",
+    "mobile_connect_marketing": "ግብይት",
+    "mobile_connect_analytics": "የውሂብ ትንተና",
+    "mobile_connect_automation": "አውቶሜሽን",
+    "mobile_connect_other_apps": "ሌሎች መተግበሪያዎች",
+    "mobile_connect_finance": "ፋይናንስ",
+    "mobile_connect_computer_only": "በኮምፒውተር ብቻ",
+    "mobile_connect_needs_pairing": "ማጣመር ያስፈልጋል",
+    "mobile_connect_not_connected": "አልተገናኘም",
+    "mobile_connect_connect_to_your_computer": "ከኮምፒውተርዎ ጋር ይገናኙ",
+    "mobile_connect_paste_hint": "ሦስቱንም ኮዶች በሚታየው ቅደም ተከተል በእያንዳንዱ መስመር አንድ ኮድ እንዲኖር አድርገው በአንድ ጊዜ ይለጥፉ።",
+    "mobile_connect_paste_error": "ሦስቱንም ኮዶች በእያንዳንዱ መስመር አንድ ኮድ እንዲኖር አድርገው መቅዳትዎን ያረጋግጡ።",
+    "mobile_connect_help": "ኮዶቹን የት አገኛለሁ?"
   }
 }

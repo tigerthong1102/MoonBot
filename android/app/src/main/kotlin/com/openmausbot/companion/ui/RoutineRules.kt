@@ -97,6 +97,8 @@ object RoutineRules {
     fun pausedBadge(routine: Routine, atMillis: Double): PausedBadge? = when {
         routine.enabled -> null
         routine.canToggle(atMillis) -> PausedBadge.PAUSED
+        routine.schedule.type == RoutineSchedule.Kind.UNKNOWN && !routine.schedule.expression.isNullOrBlank() ->
+            PausedBadge.PAUSED
         else -> PausedBadge.COMPLETED
     }
 

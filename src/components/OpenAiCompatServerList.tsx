@@ -9,6 +9,7 @@ import { cn } from "@/lib/cn";
 import { useAdvancedMode } from "@/lib/interface-mode";
 import { KEY_FIELD } from "./keys/KeyRow";
 import { OpenAiCompatCustomHeaders } from "./OpenAiCompatCustomHeaders";
+import directModels from "../../shared/direct-models.json";
 import { Select } from "./Select";
 import { useAddServer } from "./GlmServer";
 
@@ -23,6 +24,45 @@ const EDIT_LABEL = "flex flex-col gap-1 text-[12px] leading-4 text-ink-secondary
 const ICON_BUTTON = "ui-icon-button shrink-0 hover:text-ink";
 /** Google's Gemini API speaks the OpenAI protocol here; the key comes from Google AI Studio. */
 export const GEMINI_PRESET = { name: "Google Gemini", url: "https://generativelanguage.googleapis.com/v1beta/openai" } as const;
+const presets = new Map<string, string[]>([
+  [GEMINI_PRESET.url, directModels.gemini],
+  ["https://api.openai.com/v1", directModels.openai],
+  ["https://api.deepseek.com", directModels.deepseek],
+  ["https://api.deepseek.com/v1", directModels.deepseek],
+  ["https://openrouter.ai/api/v1", directModels.openrouter],
+  ["https://dashscope-intl.aliyuncs.com/compatible-mode/v1", directModels.qwen],
+  ["https://api.grok.com/v1", directModels.grok],
+  ["https://api.x.ai/v1", directModels.grok],
+  ["https://api.mistral.ai/v1", directModels.mistral],
+  ["https://api.moonshot.ai/v1", directModels.kimi],
+  ["https://api.minimax.io/v1", directModels.minimax],
+  ["https://api.z.ai/api/paas/v4", directModels.glm],
+  ["https://api.groq.com/openai/v1", directModels.groq],
+]);
+
+export function compatibleChoices(url: string, server?: InstanceInfo): string[] {
+  const base = url.trim().replace(/\/+$/, "");
+  if (server?.url && base === server.url.replace(/\/+$/, "")) {
+    if (server.modelsUnconfirmed || server.snapshot?.unverified || !server.models?.options?.length) return [];
+    const eligible = server.models.options.filter(item => !item.orgBlocked && !item.unavailableInChat && !item.needsCliUpdate);
+    return [...new Set(eligible.map(item => item.id))];
+  }
+  return presets.get(base) ?? [];
+}
+
+function AddModel({ url, server, value, onChange, disabled }: {
+  url: string; server?: InstanceInfo; value: string; onChange(value: string): void; disabled: boolean;
+}) {
+  const selected = new Set(modelIds(value));
+  const options = compatibleChoices(url, server).filter(id => !selected.has(id));
+  if (!options.length) return null;
+  return <Select size="sm" value="" aria-label={t("model.simple.model")} disabled={disabled} className="min-w-0" dir="ltr"
+    onChange={event => onChange([...selected, event.target.value].join(", "))}>
+    <option value="" disabled>{t("model.simple.model")}</option>
+    {options.map(id => <option key={id} value={id}>{id}</option>)}
+  </Select>;
+}
+
 const GEMINI_KEY_URL = "https://aistudio.google.com/api-keys";
 
 /** The server accepts at most this many model IDs per server, each up to this many characters. */
@@ -214,6 +254,7 @@ function AddedServers({ servers }: { servers: ReturnType<typeof addedServers> })
                   aria-label={t("apiInstances.keyFor", { name: server.displayName })} autoComplete="off" disabled={busy !== null} className={INPUT} />
               </label>
               {needsKey && <p className="text-[12px] leading-4 text-ink-secondary">{t("apiInstances.newHostKey")}</p>}
+              <AddModel url={editUrl} server={server} value={editText} onChange={setEditText} disabled={busy !== null} />
               <input value={editText} onChange={(e) => setEditText(e.target.value)} placeholder={t("apiInstances.models")}
                 aria-label={t("apiInstances.modelsFor", { name: server.displayName })} spellCheck={false} disabled={busy !== null} className={INPUT} />
               <p className="text-[12px] leading-4 text-ink-secondary">{t("apiInstances.editModelsHint")}</p>
@@ -271,6 +312,7 @@ function AddedServers({ servers }: { servers: ReturnType<typeof addedServers> })
           spellCheck={false} disabled={busy !== null} className={INPUT} />
         <input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder={t("apiInstances.key")} aria-label={t("apiInstances.key")}
           autoComplete="off" disabled={busy !== null} className={INPUT} />
+        <AddModel url={url} value={models} onChange={setModels} disabled={busy !== null} />
         <input value={models} onChange={(e) => setModels(e.target.value)} placeholder={t("apiInstances.models")} aria-label={t("apiInstances.models")}
           spellCheck={false} disabled={busy !== null} className={INPUT} />
         <p className="text-[12px] leading-4 text-ink-secondary">{t("apiInstances.modelsHint")}</p>

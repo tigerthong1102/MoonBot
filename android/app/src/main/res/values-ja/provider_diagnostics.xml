@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="provider_diagnostics_title">プロバイダー診断</string>
+    <string name="provider_diagnostics_explanation">キャッシュ済みの記録のみです。プロバイダーの確認、課金、リセットは実行しません。</string>
+    <string name="provider_diagnostics_read">キャッシュデータを読み込む</string>
+    <string name="provider_diagnostics_failed">キャッシュ済みの診断を読み込めませんでした。更新済みのホストに管理者として接続してください。</string>
+    <string name="provider_diagnostics_snapshot">スナップショットの読み込み日時</string>
+    <string name="provider_diagnostics_empty">プロバイダーのキャッシュデータがありません</string>
+    <string name="provider_diagnostics_truncated">一部のプロバイダーは表示されていません。</string>
+    <string name="provider_diagnostics_available">状態：利用可能</string>
+    <string name="provider_diagnostics_unavailable">状態：利用不可</string>
+    <string name="provider_diagnostics_health_stale">状態の記録が古くなっています</string>
+    <string name="provider_diagnostics_health_unknown">状態は報告されていません</string>
+    <string name="provider_diagnostics_usage_stale">使用量の記録が古くなっています</string>
+    <string name="provider_diagnostics_five_hour">5時間枠</string>
+    <string name="provider_diagnostics_weekly">週間枠</string>
+    <string name="provider_diagnostics_other_window">その他の枠</string>
+    <string name="provider_diagnostics_used">使用済み</string>
+    <string name="provider_diagnostics_reset">報告されたリセット日時</string>
+    <string name="provider_diagnostics_reset_unknown">リセット日時は報告されていません</string>
+    <string name="provider_diagnostics_usage_unknown">使用量は報告されていません</string>
+    <string name="provider_diagnostics_recorded">記録日時</string>
+    <string name="provider_diagnostics_other_provider">その他のプロバイダー</string>
+</resources>

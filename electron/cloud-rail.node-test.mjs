@@ -1,3 +1,5 @@
+// Modified for StartupBot.
+import { createServerConnect } from "./server-probe.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -369,7 +371,7 @@ function preload(origin, { activation = false } = {}) {
 
 test("a Cloud's page gets the rail and the add sheet's narrow bridges; a circle, ＋ and checkout open only from the person's click", async () => {
   const page = preload(HOME);
-  assert.deepEqual(Object.keys(page.bridge.workspaces), ["state", "menu", "line", "places", "open", "add", "probe", "tailscalePeers", "thisComputer", "look", "color", "recolor", "remove", "rename", "makeHome", "homeOffers", "settingsPlaces", "settingsMenu", "together", "onChanged", "local", "onNewLocal"]);
+  assert.deepEqual(Object.keys(page.bridge.workspaces), ["state", "menu", "line", "places", "open", "add", "cancelAdd", "probe", "tailscalePeers", "thisComputer", "look", "color", "recolor", "remove", "rename", "makeHome", "homeOffers", "settingsPlaces", "settingsMenu", "together", "onChanged", "local", "onNewLocal"]);
   assert.deepEqual(Object.keys(page.bridge.cloudAdd), ["state", "start", "reopen", "copyLink", "open", "interest", "sheet", "organization"]);
   await page.bridge.workspaces.places();
   await page.bridge.cloudAdd.state();
@@ -594,4 +596,52 @@ test("a server saved by hand says why it can't be used, as a code, once this com
   assert.equal(removed.reach, "access-removed");
   assert.equal(removed.offline, undefined, "it answers; only its sign-in ended");
   assert.equal(railPlaces({ saved: saved(), home: HOME, mine: HOME, state: session() }).find(place => place.id === "vps").reach, undefined, "nothing checked yet, nothing said");
+});
+
+test("a dismissed Connect cannot open after its probe, and its cancellation never affects a newer form", async () => {
+  const opened = [], probes = [];
+  const connector = createServerConnect({
+    fetch: async () => {
+      const result = Promise.withResolvers();
+      probes.push(() => result.resolve(new Response(JSON.stringify({ environmentId: "remote", label: "Studio" }))));
+      return result.promise;
+    },
+    ownEnvironmentId: async () => null, open: (found) => { opened.push(found.origin); return true; },
+  });
+  const r = rail({ add: { choices: () => ({ link: true }), run: (choice, ...args) => { assert.equal(choice, "link"); return connector.connect(...args); } } });
+  const frame = {}, sender = { mainFrame: frame, isDestroyed: () => false }, event = { sender, senderFrame: frame };
+  const a = "11111111-1111-4111-8111-111111111111", b = "22222222-2222-4222-8222-222222222222";
+  const add = r.handlers.get("workspaces:add"), cancel = r.handlers.get("workspaces:cancel-add");
+  const first = add(event, "link", "https://a.example.invalid", "", a);
+  cancel(event, a);
+  probes.shift()();
+  assert.equal(await first, false);
+  assert.deepEqual(opened, []);
+  const pending = add(event, "link", "https://a.example.invalid", "", a);
+  const newer = add(event, "link", "https://b.example.invalid", "", b);
+  cancel(event, a);
+  cancel({ ...event, senderFrame: {} }, b);
+  cancel({ ...event, sender: { ...sender } }, b);
+  probes.shift()();
+  assert.equal(await pending, false);
+  probes.shift()();
+  assert.equal((await newer).outcome, "connected");
+  assert.deepEqual(opened, ["https://b.example.invalid"]);
+  const replaced = add(event, "link", "https://a.example.invalid", "", a);
+  sender.mainFrame = {};
+  probes.shift()();
+  assert.equal(await replaced, false);
+  assert.deepEqual(opened, ["https://b.example.invalid"]);
+  r.w.trusted = false;
+  assert.throws(() => cancel(event, a), /only available/);
+});
+
+test("the Connect preload forwards the attempt id and keeps the activation gate", async () => {
+  const id = "11111111-1111-4111-8111-111111111111";
+  const local = preload(LOCAL);
+  await local.bridge.workspaces.add("link", VPS, "", id);
+  await local.bridge.workspaces.cancelAdd(id);
+  assert.deepEqual(local.invoked.slice(-2), [["workspaces:add", "link", VPS, "", id], ["workspaces:cancel-add", id]]);
+  const hosted = preload(HOME);
+  await assert.rejects(hosted.bridge.workspaces.add("link", VPS, "", id), /Choose what to add/);
 });

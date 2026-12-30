@@ -3,6 +3,7 @@ import { inMentionSections, type MentionChoice } from "@/components/MentionMenu"
 import { appMentionChoices, appsField, taggedApps } from "./app-mentions";
 import { mentionChoicesForQuery, mentionRanges, mentionRowDescription } from "./mentions";
 import { parseAppMentions } from "../../shared/app-mentions";
+import featured from "../../cloudflare/browser-app/featured-apps.json";
 
 const card = (label: string) => ({ logo: null, domain: null, label });
 const app = (slug: string, label: string, scope: "read" | "write" | null = "write") => ({ slug, label, scope, card: card(label) });
@@ -10,6 +11,11 @@ const reach = { composioMcp: true, emailMcp: true };
 const connected = [app("gmail", "Gmail"), app("googlecalendar", "Google Calendar"), app("slack", "Slack", null), app("email", "邮件")];
 
 describe("connected apps in the @ list", () => {
+  it("routes the mobile chat draft to the selected app for the entire web catalog", () => {
+    const choices = appMentionChoices(featured.map(({slug,label})=>app(slug,label)), {composioMcp:true}, []);
+    for(const {slug,label} of featured)expect(appsField("@"+label+" List my items", choices)).toEqual({apps:[slug]});
+  });
+
   it("offers the apps this bot may use, and none it may not", () => {
     expect(appMentionChoices(connected, reach, [])).toEqual([
       { id: "app:gmail", name: "Gmail", app: { slug: "gmail", card: { ...card("Gmail"), slug: "gmail" } } },

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routine_receipt_cancel">Annulla esecuzione</string>
+    <string name="routine_receipt_seen">Segna come visto</string>
+    <string name="routine_receipt_cancel_title">Annullare questa esecuzione?</string>
+    <string name="routine_receipt_cancel_message">Richiede l’annullamento della sola esecuzione selezionata. Le esecuzioni future pianificate rimangono invariate; il lavoro già svolto non viene annullato.</string>
+    <string name="routine_receipt_uncertain">Impossibile confermare l’operazione. Aggiorna i dati e verifica la fonte prima di riprovare.</string>
+</resources>

@@ -82,8 +82,14 @@ it("keeps a person's background fork unread after they read the room's main conv
   });
   reads.read("room", "ada", "main-reply", "main");
   expect(rooms.groupForPerson(group, "ada")).toMatchObject({ unread: true, tasks: [
-    { threadId: "main", unread: false }, { threadId: "fork", unread: true },
+    { threadId: "main", unread: false, lastReadMessageId: "main-reply" }, { threadId: "fork", unread: true },
   ] });
+  const shared: WireGroup = { ...group, tasks: group.tasks?.map(task => ({ ...task, lastReadMessageId: "another-reader" })) };
+  expect(rooms.groupForPerson(shared, "ben").tasks?.map(task => task.lastReadMessageId)).toEqual([undefined, undefined]);
+  expect(rooms.groupForPerson(shared, null)).toBe(shared);
+  reads.read("room", "ben", "fork-user", "fork");
+  expect(rooms.groupForPerson(shared, "ben").tasks?.map(task => task.lastReadMessageId)).toEqual([undefined, "fork-user"]);
+  expect(rooms.groupForPerson(shared, "ada").tasks?.map(task => task.lastReadMessageId)).toEqual(["main-reply", undefined]);
   reads.read("room", "ada", "fork-reply", "fork");
   expect(rooms.groupForPerson(group, "ada").unread).toBe(false);
   expect(rooms.groupForPerson(group, "ben").unread).toBe(true);

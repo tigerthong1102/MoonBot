@@ -31,6 +31,8 @@ export interface HelperIntroField extends HelperFollowupField {
   /** MausBot's introduction. Clients that know it say it in the viewer's language with example asks; `text` is the
    * English fallback the model and older clients read. */
   helperIntro?: true;
+  /** A new StartupBot CEO introduction. Its optional website copy is display-only. */
+  kenWelcome?: true;
 }
 
 export const defaultBotPerson = (bot: DefaultBotFields): string => bot.defaultBot?.person?.trim().toLowerCase() ?? "";

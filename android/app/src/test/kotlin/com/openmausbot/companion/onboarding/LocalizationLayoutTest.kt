@@ -13,6 +13,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import com.openmausbot.companion.ui.renderFixture
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertHasClickAction
@@ -23,10 +24,17 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performSemanticsAction
@@ -37,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.Connection
 import com.openmausbot.companion.ui.MobileChatEntry
+import com.openmausbot.companion.ui.ProviderConfirmationDetails
 import com.openmausbot.companion.ui.SignInSecretField
 import com.openmausbot.companion.ui.CameraAccess
 import com.openmausbot.companion.ui.ScannerLayout
@@ -44,6 +53,9 @@ import com.openmausbot.companion.ui.BotPickerHeader
 import com.openmausbot.companion.ui.LocalCompanion
 import com.openmausbot.companion.ui.MobileFormDialog
 import com.openmausbot.companion.ui.ShareAction
+import com.openmausbot.companion.ui.ShareConsentPrompt
+import com.openmausbot.companion.ui.RosterBar
+import com.openmausbot.companion.ui.RosterBottomBar
 import com.openmausbot.companion.ui.ShareText
 import com.openmausbot.companion.ui.WelcomeScreen
 import com.openmausbot.companion.ui.discoveryPermissionHint
@@ -64,6 +76,25 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [34], qualifiers = "w320dp-h540dp")
 class LocalizationLayoutTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test
+    fun providerConfirmationCanScrollPastTheCostToTheHistorySizeAtLargeType() {
+        val details = "OpenRouter · example/long-model-name\n" +
+            "Die Nachricht wird an den ausgewählten Anbieter weitergeleitet. Es können Kosten anfallen. ".repeat(3) +
+            "\nNachrichten · 12 · 32 100 B\nNeuer Chat · 1 · 250 B"
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.8f)) {
+                Box(Modifier.size(264.dp, 144.dp)) { ProviderConfirmationDetails(details) }
+            }
+        }
+        val body = compose.onNode(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+        val range = body.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+        assertTrue(range.maxValue() > 0f)
+        body.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, range.maxValue()) }
+        compose.waitForIdle()
+        assertEquals(range.maxValue(), range.value())
+        checkText("de", details, scroll = false)
+    }
 
     private fun checkText(language: String, text: String, scroll: Boolean = true) {
         val node = compose.onNodeWithText(text, useUnmergedTree = true)
@@ -200,6 +231,54 @@ class LocalizationLayoutTest {
         compose.waitForIdle()
         assertEquals("123456", value.value)
         assertEquals(before, button.getUnclippedBoundsInRoot())
+    }
+
+    @Test fun germanRosterSearchStaysNamedAndCancellableAtLargeType() {
+        val context = compose.activity.createConfigurationContext(
+            android.content.res.Configuration(compose.activity.resources.configuration).apply {
+                setLocale(java.util.Locale.GERMAN)
+            },
+        )
+        val bar = mutableStateOf(RosterBar(searchOpen = true))
+        val hint = context.getString(R.string.ui_search_hint)
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalDensity provides Density(LocalDensity.current.density, 1.8f),
+                androidx.compose.ui.platform.LocalContext provides context,
+                androidx.compose.ui.platform.LocalConfiguration provides context.resources.configuration,
+            ) {
+                RosterBottomBar(emptyList(), bar.value, { bar.value = it }, {}, Modifier.width(320.dp))
+            }
+        }
+        val field = compose.onNode(hasSetTextAction() and hasContentDescription(hint))
+        field.assertIsDisplayed().performTextInput("Beispiel")
+        field.assertIsDisplayed()
+        val cancel = compose.onNodeWithContentDescription(context.getString(R.string.ui_cancel))
+        val bounds = cancel.assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue(bounds.right - bounds.left >= 48.dp && bounds.bottom - bounds.top >= 48.dp && bounds.right <= 320.dp)
+        cancel.performClick()
+        compose.runOnIdle { assertEquals(RosterBar(), bar.value) }
+    }
+
+    @Test fun shareConsentOffersAChoiceBeforeSelectingADestination() {
+        val mobile = mutableStateOf(false)
+        val actions = mutableListOf<String>()
+        compose.setContent {
+            Column {
+                ShareConsentPrompt(mobile.value, onCancel = { actions.add("cancel") }) { actions.add("allow") }
+            }
+        }
+        fun text(id: Int) = compose.onNodeWithText(compose.activity.getString(id))
+        text(R.string.startupbot_paired_examples).assertIsDisplayed()
+        text(R.string.ui_send).assertDoesNotExist()
+        text(R.string.ui_not_now).performClick()
+        compose.runOnIdle {
+            assertEquals(listOf("cancel"), actions)
+            mobile.value = true
+        }
+        text(R.string.startupbot_chat_disclosure).assertIsDisplayed()
+        text(R.string.startupbot_sharing).performClick()
+        compose.runOnIdle { assertEquals(listOf("cancel", "allow"), actions) }
     }
 
     @Test fun shareActionsAndFileLimitsRespectEachLocaleAtLargeType() {
@@ -390,7 +469,7 @@ class LocalizationLayoutTest {
                             requestDevice = { error("This fixture only requests a local email code") },
                         )
                     } else {
-                        WelcomeScreen({}, {})
+                        com.openmausbot.companion.ui.CompanionTheme(darkTheme = false) { WelcomeScreen({}, {}) }
                     }
                 }
             }
@@ -408,11 +487,21 @@ class LocalizationLayoutTest {
         val mobile = localized.getString(R.string.startupbot_mobile_origin).isNotEmpty()
         if (mobile) {
             listOf(R.string.ui_language, R.string.ui_onboardingcopy_welcome_subtitle, R.string.ui_login_signup_email,
-                R.string.ui_login_your_email, R.string.mobile_device_login, R.string.ui_login_connect_with,
-                R.string.ui_login_see_more, R.string.ui_onboardingcopy_unpaired_home_connect).forEach(::assertCompleteText)
-            val tiles = listOf("ChatGPT", "Claude", "Gemini", "OpenRouter", "Grok", "DeepSeek").map { name ->
+                R.string.ui_login_your_email, R.string.mobile_device_login,
+                R.string.ui_login_see_more, R.string.provider_subscription_hint,
+                R.string.ui_onboardingcopy_unpaired_home_connect).forEach(::assertCompleteText)
+            checkText(tag, "API")
+            listOf("ChatGPT", "SuperGrok").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
+            val tiles = listOf("OpenAI", "Claude", "Gemini", "OpenRouter", "Grok", "DeepSeek").map { name ->
                 val button = compose.onNodeWithText(name)
                 button.assertHasClickAction()
+                val icon = compose.onNode(hasTestTag("provider-vector-$name"), useUnmergedTree = true)
+                    .assertIsDisplayed().getUnclippedBoundsInRoot()
+                assertEquals(14f, (icon.right - icon.left).value, 1f, "$tag $name")
+                assertEquals(14f, (icon.bottom - icon.top).value, 1f, "$tag $name")
+                val label = compose.onNodeWithText(name, useUnmergedTree = true).getUnclippedBoundsInRoot()
+                assertTrue(icon.bottom > label.top && icon.top < label.bottom &&
+                    (icon.right <= label.left || label.right <= icon.left), "$tag $name $icon $label")
                 val lines = mutableListOf<TextLayoutResult>()
                 compose.onNodeWithText(name, useUnmergedTree = true)
                     .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(lines) }
@@ -428,10 +517,11 @@ class LocalizationLayoutTest {
                 }
             }
             val rows = tiles.groupBy { it.top }.values
-            assertTrue(rows.size in 2..3 && rows.map { it.size }.distinct().size == 1, "$tag unbalanced provider rows $rows")
+            assertTrue(rows.size in setOf(2, 3, 6) && rows.map { it.size }.distinct().size == 1, "$tag unbalanced provider rows $rows")
             for (row in rows) {
                 assertTrue(row.sortedBy { it.left }.zipWithNext().all { (a, b) -> a.right <= b.left }, "$tag $row")
             }
+            if (tag == "vi") compose.runOnIdle { compose.activity.renderFixture("welcome-vi-narrow-large") }
             for (id in listOf(R.string.mobile_device_login, R.string.ui_onboardingcopy_unpaired_home_connect)) {
                 val button = compose.onNodeWithText(localized.getString(id))
                 button.performScrollTo().assertIsDisplayed()
@@ -439,10 +529,21 @@ class LocalizationLayoutTest {
                 val bounds = button.getUnclippedBoundsInRoot()
                 assertEquals(29f, bounds.left.value, 1f, tag)
                 assertEquals(291f, bounds.right.value, 1f, tag)
-                assertTrue(bounds.bottom - bounds.top >= 48.dp, "$tag touch target $bounds")
+                val minimum = if (id == R.string.mobile_device_login) 55.dp else 56.dp
+                assertTrue(bounds.bottom - bounds.top >= minimum, "$tag touch target $bounds")
+                val labels = mutableListOf<TextLayoutResult>()
+                compose.onNodeWithText(localized.getString(id), useUnmergedTree = true)
+                    .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(labels) }
+                val style = labels.single().layoutInput.style
+                assertEquals(androidx.compose.ui.text.font.FontWeight.Bold, style.fontWeight)
+                assertEquals(com.openmausbot.companion.ui.CompanionType.title, style.fontSize)
             }
+            if (tag == "vi") compose.runOnIdle { compose.activity.renderFixture("welcome-vi-narrow-large-actions") }
             compose.onNodeWithText(localized.getString(R.string.ui_login_see_more)).performScrollTo().performClick()
-            compose.onNodeWithText("MiniMax").performScrollTo().assertIsDisplayed()
+            for ((tag, name) in listOf("api-openai" to "OpenAI", "api-minimax" to "MiniMax")) {
+                compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag(tag))
+                compose.onNode(hasTestTag(tag) and hasText(name)).performScrollTo().assertIsDisplayed().assertHasClickAction()
+            }
         } else {
             if (personalInboxOrigin(localized.getString(R.string.startupbot_inbox_origin)) != null) {
                 actions += R.string.ui_messages

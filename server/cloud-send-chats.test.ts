@@ -134,9 +134,17 @@ describe("a conversation sent in pages", () => {
   it("into an empty conversation, three pages and more come out as one conversation My Cloud shows whole, and its bot reads whole", () => {
     const here = fresh();
     const ava = here.createBot({ name: "Ava" }, { seedMessages: false });
-    for (let i = 0; i < 2 * CHAT_ROWS_PAGE + 5; i++) (i % 2 ? answer : say)(here, ava.threadId, `line ${i}`, 10 + i);
+    function seedPages(threadId: string, prefix: string, extra: number) {
+      const rows: Message[] = Array.from({ length: 2 * CHAT_ROWS_PAGE }, (_, i) => ({
+        id: `${prefix}-${i}`, parentId: i ? `${prefix}-${i - 1}` : null,
+        role: i % 2 ? "bot" : "user", kind: "text", text: `${prefix} ${i}`, at: 10 + i,
+      }));
+      here.importTranscript(threadId, rows, rows.at(-1)!.id);
+      for (let i = rows.length; i < rows.length + extra; i++) (i % 2 ? answer : say)(here, threadId, `${prefix} ${i}`, 10 + i);
+    }
+    seedPages(ava.threadId, "line", 5);
     const task = here.createTask(ava.id, "Plans", false)!;
-    for (let i = 0; i < 2 * CHAT_ROWS_PAGE + 1; i++) (i % 2 ? answer : say)(here, task.threadId, `plan ${i}`, 10 + i);
+    seedPages(task.threadId, "plan", 1);
     const main = pagesOf(here, ava.threadId), plans = pagesOf(here, task.threadId);
     expect([main.pages.length, plans.pages.length]).toEqual([3, 3]);
     const want = { main: shown(here, ava.threadId), plans: shown(here, task.threadId) };
@@ -146,6 +154,7 @@ describe("a conversation sent in pages", () => {
     expect(shown(cloud, ava.threadId)).toEqual(want.main);
     expect(shown(cloud, task.threadId)).toEqual(want.plans);
     expect(want.main.path).toHaveLength(2 * CHAT_ROWS_PAGE + 5);
+    expect(want.plans.path).toHaveLength(2 * CHAT_ROWS_PAGE + 1);
     expect(cloud.bot(ava.id)!.tasks!.map((entry) => entry.threadId)).toEqual([task.threadId]);
   });
 

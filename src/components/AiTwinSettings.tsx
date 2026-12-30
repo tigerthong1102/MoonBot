@@ -1,3 +1,5 @@
+import { LocalMemory, type MemoryNote } from "./LocalMemory";
+import { deleteWithTwinSources, MemoryUnavailable } from "@/lib/local-memory";
 import { track } from "@/lib/analytics";
 import { AiTwinRoutineAssignments } from "./AiTwinRoutineAssignments";
 import { AiTwinPairing, updateTwinPairingPanel, type TwinPairingPanelState } from "./AiTwinPairing";
@@ -10,8 +12,8 @@ import { api, ApiError } from "@/state/api";
 import { TWIN_REVIEW_TIMEOUT_MS } from "@/lib/ai-twin-deadlines";
 import { TwinSuggestions } from "./TwinSuggestions";
 import { AiTwinControls } from "./AiTwinControls";
-import { AiTwinLessons } from "./AiTwinLessons";
-import { AiTwinPreview } from "./AiTwinPreview";
+import { AiTwinLessons, type ManualLessonDraft } from "./AiTwinLessons";
+import { AiTwinPreview, type PreviewInput } from "./AiTwinPreview";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Card, SETTINGS_INPUT, SettingsField } from "./SettingsPrimitives";
 
@@ -25,11 +27,24 @@ function applyProfile(previous: ProfileState, read: ProfileRead): ProfileState {
   return { view: read.view, lessonKey: onlyAdded ? previous.lessonKey : [...ids].join(",") };
 }
 
-export function AiTwinSettings() {
+export function AiTwinSettings({ localWorkspace }: { localWorkspace: boolean }) {
   useEffect(() => { track("ai_twin_opened"); }, []);
   const [{ view, lessonKey: visibleLessons }, dispatchView] = useReducer(applyProfile, { view: null, lessonKey: "" });
   const setView = (next: AiTwinView | null) => dispatchView({ view: next });
   const lastView = useRef(view);
+  const pickingFile = useRef(false);
+  const localOwner = useRef<string|undefined>(undefined);
+  const note = useRef<MemoryNote | undefined>(undefined);
+  const manualDraft = useRef<ManualLessonDraft | undefined>(undefined);
+  const previewInput = useRef<PreviewInput | undefined>(undefined);
+  const [accountGeneration, switchAccount] = useState(0);
+  const writingSource = useRef(false);
+  const [sourceEditing,setSourceEditing] = useState(false);
+  const [cleanupRevision,recheckCleanup] = useState(0);
+  function onPickerChange(open:boolean) {
+    if (open) pickingFile.current=true;
+    else window.setTimeout(()=>{pickingFile.current=false;},250);
+  }
   lastView.current = view;
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [learningRefresh, setLearningRefresh] = useState(0);
@@ -46,7 +61,7 @@ export function AiTwinSettings() {
   const [pairing, setPairing] = useState<{ version: string; panel: TwinPairingPanelState }>();
   const [deleteVersion, setDeleteVersion] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<"load" | "save" | "conflict" | "migration" | "sensitive" | "review" | null>(null);
+  const [error, setError] = useState<"load" | "save" | "conflict" | "migration" | "sensitive" | "review" | "storage" | null>(null);
   const requestKey = useRef<string | null>(null);
   const createButton = useRef<HTMLButtonElement>(null);
   const nameInput = useRef<HTMLInputElement>(null);
@@ -65,8 +80,10 @@ export function AiTwinSettings() {
     } else setView(next);
   };
   const twin = view?.twin;
+  const [memoryRevision,refreshPreview] = useState(0);
   const version = view && (twin ? `profile:${twin.id}:${twin.revision}` : `creation:${view.creationEpoch}`);
   const pairingVersion = twin && !twin.paused ? version : null;
+  const noteOwner = twin ? "profile:"+twin.id : version;
   const draftVersion = draft?.version;
   const activeDraft = draftVersion === version ? draft : null;
   const confirming = deleteVersion !== null && deleteVersion === version;
@@ -93,12 +110,28 @@ export function AiTwinSettings() {
       setLoadAttempt(attempt => attempt + 1);
     };
     function onFocus() {
-      if (!window.ogb?.isReturningFromTwinReview?.() || !lastView.current || document.visibilityState === "hidden") return refreshAuthority();
+      // A native file dialog can return focus before the input receives its change event.
+      if ((!pickingFile.current && !writingSource.current && !window.ogb?.isReturningFromTwinReview?.()) || !lastView.current || document.visibilityState === "hidden") return refreshAuthority();
       const before = lastView.current;
       void api<AiTwinView>(AI_TWIN_PATH, { signal: abort.signal, timeoutMs: TWIN_REVIEW_TIMEOUT_MS, background: true }).then(fresh => {
         if (!abort.signal.aborted && lastView.current === before && JSON.stringify(before) !== JSON.stringify(fresh)) refreshAuthority();
       }, () => { if (!abort.signal.aborted) refreshAuthority(); });
     }
+    const offAccount = window.ogb?.personalAccount?.onChange?.(() => {
+      // The workspace may have the same profile revision under the next account.
+      note.current = undefined;
+      manualDraft.current = undefined;
+      previewInput.current = undefined;
+      localOwner.current = undefined;
+      requestKey.current = null;
+      reviewSerial.current++;
+      setDraft(null);
+      setDeleteVersion(null);
+      setPairing(undefined);
+      setError(null);
+      switchAccount(n=>n+1);
+      refreshAuthority();
+    });
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", refreshAuthority);
     async function loadProfile() {
@@ -121,6 +154,7 @@ export function AiTwinSettings() {
     void loadProfile();
     return () => {
       alive.current = false;
+      offAccount?.();
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", refreshAuthority);
       abort.abort();
@@ -196,7 +230,16 @@ export function AiTwinSettings() {
     if (!current() || pending || profileWrite.current) return;
     setPending(true);
     setError(null);
-    const request = api<AiTwinView>(AI_TWIN_PATH, { method, body: JSON.stringify(body), timeoutMs: method === "POST" || (method === "PATCH" && "name" in body) ? TWIN_REVIEW_TIMEOUT_MS : 8_000 })
+    const send = () => {
+      if (!current()) throw Error("changed");
+      return api<AiTwinView>(AI_TWIN_PATH, { method, body: JSON.stringify(body), timeoutMs: method === "POST" || (method === "PATCH" && "name" in body) ? TWIN_REVIEW_TIMEOUT_MS : 8_000 });
+    };
+    const request = (method==="DELETE" ? deleteWithTwinSources(localOwner.current,send,async () => {
+      const latest = await api<AiTwinView>(AI_TWIN_PATH, { cache: "no-store", timeoutMs: TWIN_REVIEW_TIMEOUT_MS });
+      if (!current() || !twin || latest.twin?.id !== twin.id || latest.twin.revision !== twin.revision) {
+        throw new ApiError("twin_changed",409,{error:"twin_changed"});
+      }
+    }) : send())
       .finally(() => { profileWrite.current = null; });
     profileWrite.current = request;
     try {
@@ -208,6 +251,7 @@ export function AiTwinSettings() {
       setDeleteVersion(null);
     } catch (reason) {
       if (!current()) return;
+      if (method==="DELETE") recheckCleanup(n=>n+1);
       if (reason instanceof ApiError && reason.body?.error === "twin_changed") {
         setError("conflict");
         const fresh = await api<AiTwinView>(AI_TWIN_PATH, { timeoutMs: TWIN_REVIEW_TIMEOUT_MS }).catch(() => null);
@@ -222,6 +266,8 @@ export function AiTwinSettings() {
         setError("migration");
       } else if (reason instanceof ApiError && reason.body?.error === "twin_lesson_sensitive") {
         setError("sensitive");
+      } else if (reason instanceof MemoryUnavailable) {
+        setError("storage");
       } else {
         setError("save");
       }
@@ -232,7 +278,7 @@ export function AiTwinSettings() {
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!current() || !view || !activeDraft?.name.trim() || pending) return;
+    if (!current() || !view || !activeDraft?.name.trim() || sourceEditing || pending) return;
     const { name, style } = activeDraft;
     if (twin) {
       void write("PATCH", { id: twin.id, revision: twin.revision, name, style, paused: twin.paused });
@@ -244,9 +290,11 @@ export function AiTwinSettings() {
 
   if (!view && error !== "load") return null;
   const writeError = error === "review" ? t("settings.aiTwin.reviewDeclined") : error === "sensitive" ? t("settings.aiTwin.lessonSensitive") : error === "conflict" ? t("settings.aiTwin.conflict") :
-    error === "save" ? t("settings.aiTwin.saveError") : error === "migration" ? t("settings.aiTwin.migrationRequired") : null;
+    error === "save" ? t("settings.aiTwin.saveError") : error === "storage" ? t("localMemory.unavailable") :
+    error === "migration" ? t("settings.aiTwin.migrationRequired") : null;
   return (
     <Card title={t("settings.aiTwin.title")} subtitle={t("settings.aiTwin.subtitle")}>
+      {localWorkspace && <p className="text-sm text-ink-secondary">{t("localMemory.workspace")}</p>}
       {activeDraft ? (
         <form onSubmit={save} className="flex flex-col gap-3">
           <SettingsField label={t("settings.aiTwin.name")}>
@@ -261,28 +309,29 @@ export function AiTwinSettings() {
           )}
           {twin && <TwinSuggestions key={version} value={activeDraft.style} limit={AI_TWIN_STYLE_MAX} disabled={pending}
             onChange={style => setDraft({ ...activeDraft, style })} />}
-          <div className="flex flex-wrap gap-2">
+          {!sourceEditing && <div className="flex flex-wrap gap-2">
             <button type="submit" className="ui-button ui-button-primary" disabled={!activeDraft.name.trim() || pending}>
               {t(twin ? "common.save" : "settings.aiTwin.create")}
             </button>
-            <button type="button" className="ui-button" disabled={pending} onClick={() => { closeDraft(); setError(null); }}>
+            <button type="button" className="ui-button" disabled={pending || sourceEditing} onClick={() => { closeDraft(); setError(null); }}>
               {t("common.cancel")}
             </button>
-          </div>
+          </div>}
+          <LocalMemory expanded note={note} profile={noteOwner} ownerRef={localOwner} editingRef={writingSource} onEditingChange={setSourceEditing} onPickerChange={onPickerChange} paused={twin?.paused}/>
         </form>
       ) : twin ? (
         <>
           <div className="min-w-0 text-[13px] text-ink" dir="auto">
             <span className="break-words font-medium">{twin.name}</span>
-            <span className="ms-2 text-ink-secondary">{t(twin.paused ? "settings.aiTwin.paused" : "settings.aiTwin.private")}</span>
+            {twin.paused && <span className="ms-2 text-ink-secondary">{t("settings.aiTwin.paused")}</span>}
           </div>
           {twin.style && <p dir="auto" className="whitespace-pre-wrap break-words text-[13px] text-ink-secondary">{twin.style}</p>}
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="ui-button" disabled={pending || lessonPending} onClick={begin}>{t("settings.aiTwin.edit")}</button>
-            <button type="button" className="ui-button" disabled={pending || lessonPending} onClick={() => void write("PATCH", {
+            <button type="button" className="ui-button" disabled={pending || lessonPending || sourceEditing} onClick={begin}>{t("settings.aiTwin.edit")}</button>
+            <button type="button" className="ui-button" disabled={pending || lessonPending || (sourceEditing && !twin.paused)} onClick={() => void write("PATCH", {
               id: twin.id, revision: twin.revision, ...(twin.paused && { name: twin.name, style: twin.style }), paused: !twin.paused,
             })}>{t(twin.paused ? "settings.aiTwin.resume" : "settings.aiTwin.pause")}</button>
-            <button type="button" className="ui-button" disabled={pending || lessonPending} onClick={() => { setError(null); setDeleteVersion(version); }}>
+            <button type="button" className="ui-button" disabled={pending || lessonPending || sourceEditing} onClick={() => { setError(null); setDeleteVersion(version); }}>
               {t("settings.aiTwin.delete")}
             </button>
           </div>
@@ -308,17 +357,17 @@ export function AiTwinSettings() {
               disabled={pending || lessonPending || editing || confirming}
               onClick={() => { setProfileScanPaused(false); setProfileRetry(value => value + 1); }}>{t("settings.aiTwin.continueScanning")}</button>}
           </div>}
-          <AiTwinLessons key={"lessons:" + twin.id + ":" + visibleLessons} twin={twin} lessons={view?.lessons ?? []} unavailable={view?.unavailableLessonIds} allowedSources={automaticLearning ? undefined : view?.controls?.sourceIds} onSourceUnavailable={() => { if (current() && reviewSerial.current === reviewGeneration) setSourceUnavailable(twin.id); }} onPendingChange={value => { if (current()) setLessonPending(value); }}
+          <AiTwinLessons manualDraft={manualDraft} key={"lessons:" + accountGeneration + ":" + twin.id + ":" + visibleLessons} twin={twin} lessons={view?.lessons ?? []} unavailable={view?.unavailableLessonIds} allowedSources={automaticLearning ? undefined : view?.controls?.sourceIds} onSourceUnavailable={() => { if (current() && reviewSerial.current === reviewGeneration) setSourceUnavailable(twin.id); }} onPendingChange={value => { if (current()) setLessonPending(value); }}
             changed={accept} refresh={() => { if (!current()) return; if (reviewSerial.current === reviewGeneration) { reviewSerial.current++; setExample(null); } setLearningRefresh(value => value + 1); void reload(); }}
             refreshLearning={() => { if (!current()) return; if (reviewSerial.current === reviewGeneration) { reviewSerial.current++; setExample(null); } setLearningRefresh(value => value + 1); }} example={reviewableExample} />
           {view && <AiTwinControls key={"controls:" + twin.id + ":" + visibleLessons} view={view} reviewDisabled={lessonPending} changed={next => { if (current()) { setSourceUnavailable(null); accept(next); } }}
             refresh={() => void reload()} learningRefresh={learningRefresh} reviewExample={(entry) => { setSourceUnavailable(null); reviewSerial.current++; setExample({ ...entry }); }} />}
           {view?.canEnablePhone && <AiTwinRoutineAssignments key={"routines:"+twin.id+":"+twin.revision} twin={twin} />}
           {view?.canReviewOwnerStyle && <AiTwinZaloOwnerStyle twin={twin} refresh={() => void reload()} />}
-          {!twin.paused && <AiTwinPreview key={"preview:" + twin.id + ":" + twin.revision + ":" + (view?.preview?.key ?? "") + ":" + visibleLessons}
+          {!twin.paused && <AiTwinPreview editingSource={sourceEditing} userInput={previewInput} key={"preview:" + accountGeneration + ":" + memoryRevision + ":" + twin.id + ":" + twin.revision + ":" + (view?.preview?.key ?? "") + ":" + visibleLessons}
             twin={twin} localReferences={view?.desktopForwardOnly && view.canReviewOwnerStyle} provider={view?.preview} allowSemantic={view?.lessons?.some((lesson) => lesson.allowProvider) === true} refresh={() => void reload()} />}
           <ConfirmDialog open={confirming} title={t("settings.aiTwin.delete")} body={<>
-            {t("settings.aiTwin.deleteBody")}
+            {t("settings.aiTwin.deleteBody")} {t("localMemory.delete")}
             {writeError && <span role="alert" className="mt-2 block text-danger">{writeError}</span>}
           </>}
             confirmLabel={t("settings.aiTwin.delete")} pending={pending} returnFocusRef={createButton}
@@ -326,10 +375,11 @@ export function AiTwinSettings() {
             onConfirm={() => { if (confirming) void write("DELETE", { id: twin.id, revision: twin.revision }); }} />
         </>
       ) : view ? (
-        <div><button ref={createButton} type="button" className="ui-button ui-button-primary" onClick={begin}>
+        <div><button ref={createButton} disabled={sourceEditing} type="button" className="ui-button ui-button-primary" onClick={begin}>
           {t("settings.aiTwin.create")}
         </button></div>
       ) : null}
+      {view && !activeDraft && <LocalMemory key={(twin?.id??"")+":"+cleanupRevision} note={note} profile={noteOwner} ownerRef={localOwner} editingRef={writingSource} onEditingChange={setSourceEditing} onPickerChange={onPickerChange} paused={twin?.paused} onChange={()=>refreshPreview(n=>n+1)}/>}
       {pending && <p role="status" className="text-[12px] text-ink-secondary">{t("settings.aiTwin.saving")}</p>}
       {error === "load" && (
         <div aria-busy={retrying} className="flex flex-col items-start gap-2">

@@ -22,6 +22,27 @@
         "zh-Hans": {"stringUnit": {"state": "translated", "value": "首页"}},
         "zh-Hant": {"stringUnit": {"state": "translated", "value": "首頁"}}
     }},
+    "Web chats": {"extractionState": "manual", "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Web chats"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Trò chuyện trên web"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Web-Chats"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Chats en la web"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "گفتگوهای وب"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Discussions sur le Web"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "वेब पर चैट"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Obrolan web"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Chat sul web"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "ウェブ版のチャット"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "웹 채팅"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Czaty w przeglądarce"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Conversas na Web"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Чаты в веб-версии"}},
+        "th": {"stringUnit": {"state": "translated", "value": "แชทบนเว็บ"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Web sohbetleri"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Чати у вебверсії"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "网页版对话"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "網頁版對話"}}
+    }},
     "Recent chats": {"extractionState": "manual", "localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Recent chats"}},
         "vi": {"stringUnit": {"state": "translated", "value": "Trò chuyện gần đây"}},

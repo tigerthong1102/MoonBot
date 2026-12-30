@@ -152,14 +152,17 @@ async function connect(url: string) {
         await request("Input.dispatchMouseEvent", { type: "mouseReleased", ...point, button: "left", clickCount: 1 });
       }
     };
-    const tap = async (index: number, kind: "copy" | "menu", touch = true) => {
+    const locate = async (index: number, kind: "copy" | "menu") => {
       const selector = kind === "copy" ? COPY : MENU;
       let position: { x: number; y: number; hit: boolean };
       await expect.poll(async () => {
         position = await evaluate(`(async () => { const card=${blocks}[${index}]; const button=card.querySelector(${JSON.stringify(selector)}); if(!button) throw new Error('Missing ${kind} control'); button.scrollIntoView({behavior:'instant',block:'center',inline:'nearest'}); await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))); const before=button.getBoundingClientRect(); await new Promise(requestAnimationFrame); const r=button.getBoundingClientRect(); const x=r.left+r.width/2,y=r.top+r.height/2; const stable=Math.abs(before.x-r.x)<0.25&&Math.abs(before.y-r.y)<0.25; return {x,y,hit:stable&&button.contains(document.elementFromPoint(x,y))}; })()`);
         return position.hit;
       }, { timeout: 10_000 }).toBe(true);
-      await tapAt({ x: position!.x, y: position!.y }, touch);
+      return { x: position!.x, y: position!.y };
+    };
+    const tap = async (index: number, kind: "copy" | "menu", touch = true) => {
+      await tapAt(await locate(index, kind), touch);
     };
     // Wrap lines lives in the block's menu, a sheet over the page.
     const toggleWrap = async (index: number) => {
@@ -235,25 +238,33 @@ async function connect(url: string) {
     const feedbackLayout = `(() => { const card=${blocks}[0]; const button=card.querySelector(${JSON.stringify(MENU)}); const c=card.getBoundingClientRect(), b=button.getBoundingClientRect(); return {height:c.height,buttonWidth:b.width,buttonHeight:b.height,left:b.left-c.left,top:b.top-c.top}; })()`;
     const beforeFeedback = await evaluate(feedbackLayout);
     const checkFeedback = async (expected: string) => {
+      await expect.poll(() => evaluate(`${blocks}[0].querySelector('[role="status"]') === null`), { timeout: 5_000 }).toBe(true);
+      const point = await locate(0, "copy");
       await evaluate(`(() => {
-        const card = ${blocks}[0];
-        const copy = card.querySelector(${JSON.stringify(COPY)});
         window.fixtureFeedback = null;
-        copy.addEventListener('click', () => {
+        window.fixtureCopyClicked = false;
+        document.addEventListener('click', event => {
+          const card = ${blocks}[0];
+          const copy = card?.querySelector(${JSON.stringify(COPY)});
+          if (!copy?.contains(event.target)) return;
+          window.fixtureCopyClicked = true;
           const observer = new MutationObserver(() => {
-            const status = card.querySelector('[role="status"]');
+            const current = ${blocks}[0];
+            const status = current?.querySelector('[role="status"]');
             if (!status) return;
             window.fixtureFeedback = {
-              text: status.textContent, label: copy.getAttribute('aria-label'), layout: ${feedbackLayout}
+              text: status.textContent,
+              label: current.querySelector(${JSON.stringify(COPY)})?.getAttribute('aria-label'),
+              layout: ${feedbackLayout}
             };
             observer.disconnect();
           });
-          observer.observe(card, { childList: true, characterData: true, subtree: true });
+          observer.observe(document.body, { childList: true, characterData: true, subtree: true });
         }, { capture: true, once: true });
       })()`);
-      await tap(0, "copy");
-      await expect.poll(() => evaluate("window.fixtureFeedback"), { timeout: 5_000 })
-        .toEqual({ text: expected, label: expected, layout: beforeFeedback });
+      await tapAt(point, true);
+      await expect.poll(() => evaluate("({ clicked: window.fixtureCopyClicked, feedback: window.fixtureFeedback })"), { timeout: 5_000 })
+        .toEqual({ clicked: true, feedback: { text: expected, label: expected, layout: beforeFeedback } });
     };
     // Both ways to copy refuse: the clipboard API, and the legacy execCommand a phone on plain http falls back to.
     await evaluate(`Object.defineProperty(navigator.clipboard, 'writeText', { configurable:true,value:async()=>{throw new Error('fixture denial');} }); Object.defineProperty(document, 'execCommand', { configurable:true,value:()=>false }); true`);

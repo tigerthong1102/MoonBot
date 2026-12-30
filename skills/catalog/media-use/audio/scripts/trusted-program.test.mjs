@@ -59,7 +59,7 @@ try:
     print(find_program("ffmpeg"))
 except FileNotFoundError as error:
     print("missing:", error)`;
-  const result = spawnSync(python, ["-c", code], {
+  const result = spawnSync(python, ["-B", "-c", code], {
     cwd,
     encoding: "utf8",
     env: { ...process.env, PATH: path },
@@ -96,7 +96,7 @@ test(
     const { project, plantedRan, projectOnly } = fixture(t);
     const result = spawnSync(
       python,
-      [join(scripts, "extract-audio-data.py"), "in.mp3", "-o", "out.json"],
+      ["-B", join(scripts, "extract-audio-data.py"), "in.mp3", "-o", "out.json"],
       { cwd: project, encoding: "utf8", env: { ...process.env, PATH: projectOnly } },
     );
     assert.notEqual(result.status, 0);

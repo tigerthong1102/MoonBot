@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="draft_block_title">草稿</string>
+    <string name="draft_block_edited">已編輯</string>
+    <string name="draft_block_use">用在訊息中</string>
+    <string name="draft_block_save_failed">無法儲存草稿。</string>
+</resources>

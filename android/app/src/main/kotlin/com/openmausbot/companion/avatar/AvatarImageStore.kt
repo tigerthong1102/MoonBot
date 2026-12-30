@@ -26,6 +26,7 @@ class AvatarImageStore(
     maxBytes: Int = DEFAULT_MAX_BYTES,
     maxBitmapEntries: Int = DEFAULT_MAX_BITMAP_ENTRIES,
     maxBitmapBytes: Int = DEFAULT_MAX_BITMAP_BYTES,
+    private val cacheKey: (Bot) -> String? = { it.avatarUrl },
 ) {
     private val cache = BoundedCostCache<ByteArray>(
         maxEntries = maxEntries,
@@ -44,7 +45,11 @@ class AvatarImageStore(
     private var generation = 0
 
     suspend fun bytesFor(bot: Bot): ByteArray? {
-        val path = bot.avatarUrl ?: return null
+        val path = cacheKey(bot) ?: return null
+        return scopedBytes(bot, path)?.takeIf { cacheKey(bot) == path }
+    }
+
+    private suspend fun scopedBytes(bot: Bot, path: String): ByteArray? {
         cache.get(path)?.let { return it }
 
         val gen = generation
@@ -68,7 +73,7 @@ class AvatarImageStore(
             }
             is Claim.Lead -> {
                 val data = try {
-                    fetch(bot)
+                    if (cacheKey(bot) == path) fetch(bot)?.takeIf { cacheKey(bot) == path } else null
                 } catch (error: Throwable) {
                     finish(path, claim.request, result = null, gen = gen)
                     if (error is kotlinx.coroutines.CancellationException) throw error
@@ -82,10 +87,15 @@ class AvatarImageStore(
     }
 
     suspend fun bitmapFor(bot: Bot): Bitmap? {
-        val path = bot.avatarUrl ?: return null
+        val path = cacheKey(bot) ?: return null
+        return scopedBitmap(bot, path)?.takeIf { cacheKey(bot) == path }
+    }
+
+    private suspend fun scopedBitmap(bot: Bot, path: String): Bitmap? {
         bitmaps.get(path)?.let { return it.asBitmap() }
-        val data = bytesFor(bot) ?: return null
         val gen = generation
+        val data = scopedBytes(bot, path) ?: return null
+        if (gen != generation || cacheKey(bot) != path) return null
 
         val claim = mutex.withLock {
             bitmaps.get(path)?.let { return@withLock DecodeClaim.Hit(it) }
@@ -130,7 +140,7 @@ class AvatarImageStore(
                         completeDecode(
                             path = path,
                             deferred = claim.deferred,
-                            decoded = decoded,
+                            decoded = decoded?.takeIf { cacheKey(bot) == path },
                             gen = gen,
                         )
                         coroutineContext.ensureActive()

@@ -65,6 +65,7 @@ async function loopbackModel() {
   let answer: (request: ModelRequest) => ModelAnswer = () => ({ say: "OK" });
   let callSerial = 0;
   const model = createServer(async (req, res) => {
+    res.setHeader("connection", "close");
     if (req.url?.endsWith("/models")) { res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ data: [{ id: "loop-model" }] })); return; }
     let body = "";
     // Only a turn's POST carries a body; the Ollama probe GETs /api/version first (ollama-context.ts).

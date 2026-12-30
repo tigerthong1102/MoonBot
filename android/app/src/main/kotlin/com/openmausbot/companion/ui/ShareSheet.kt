@@ -26,7 +26,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +40,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openmausbot.companion.R
+import com.openmausbot.companion.core.CompanionClient
+import com.openmausbot.companion.core.MobileChatSharing
 import com.openmausbot.companion.core.SharedAttachmentKind
 import com.openmausbot.companion.core.SharedAttachmentReference
 import com.openmausbot.companion.core.SharedMessageComposer
@@ -77,10 +78,11 @@ private fun ShareSheetContent(
 ) {
     val environment = LocalCompanion.current
     val session = environment.session
-    val connections by session.connections.collectAsState()
-    val active by session.connection.collectAsState()
     val scope = rememberCoroutineScope()
     val sheet = remember(pending.generation) { environment.shareInbox.sessionFor(pending.generation) }
+    val originalPreview = remember(pending.generation) {
+        (pending.payload as? SharePayload.Ready)?.items?.let(ShareItemLoader::preview) ?: SharePolicy.SharePreview()
+    }
 
     var phase by remember { mutableStateOf(sheet.phase) }
     var computers by remember { mutableStateOf(sheet.computers) }
@@ -93,6 +95,7 @@ private fun ShareSheetContent(
     var preview by remember { mutableStateOf(sheet.preview) }
     var items by remember { mutableStateOf(sheet.items) }
     var pendingDelivery by remember { mutableStateOf(sheet.pendingDelivery) }
+    var consent by remember { mutableStateOf(sheet.consent) }
     var sendJob by remember { mutableStateOf<Job?>(null) }
     var choosingComputer by remember { mutableStateOf(false) }
     var choosingDestination by remember { mutableStateOf(false) }
@@ -109,34 +112,45 @@ private fun ShareSheetContent(
         sheet.preview = preview
         sheet.items = items
         sheet.pendingDelivery = pendingDelivery
+        sheet.consent = consent
     }
 
     val selectedComputer = computers.firstOrNull { it.id == selectedComputerId }
     val selectedDestination = destinations.firstOrNull { it.id == selectedDestinationId }
-    val ready = phase == ShareSheetPhase.READY
-    val canEdit = ready && pendingDelivery == null
-    val canSend = SharePolicy.canSend(ready, preview, selectedDestination, instruction)
+    fun canChooseComputer() = items != null && pendingDelivery == null && sendJob == null &&
+        (phase == ShareSheetPhase.READY || phase == ShareSheetPhase.FAILED)
+    fun canEdit() = canChooseComputer() && selectedComputer != null && phase == ShareSheetPhase.READY && consent == null
+    val canSend = SharePolicy.canSend(canEdit(), preview, selectedDestination, instruction)
     val canCancel = phase != ShareSheetPhase.SENT
     val imageWarning = SharePolicy.imageCompatibilityMessage(preview, selectedDestination)
     val instructionWarning = SharePolicy.instructionValidationMessage(instruction)
 
     fun fail(error: Throwable, preservePrepared: Boolean) {
+        consent = null
         if (!preservePrepared) pendingDelivery = null
         errorMessage = SharePolicy.friendlyMessage(error, selectedComputer?.name, pendingDelivery != null)
         phase = ShareSheetPhase.FAILED
     }
 
-    suspend fun connect(connectionId: String) {
-        val connection = connections.firstOrNull { it.id == connectionId }
-            ?: session.connection.value
+    suspend fun connect(connectionId: String, approval: MobileChatSharing.ShareConsent? = null) {
+        val connection = session.connection.value?.takeIf { it.id == connectionId }
+            ?: session.connections.value.firstOrNull { it.id == connectionId }
             ?: throw ShareLoadException(SharePolicy.notPaired())
-        computers = SharePolicy.computers(
-            connections.ifEmpty { listOf(connection) },
-            connection,
-        )
-        selectedComputerId = connection.id
+        computers = SharePolicy.computers(session.connections.value.ifEmpty { listOf(connection) }, connection, originalPreview)
         destinations = emptyList()
         selectedDestinationId = null
+        if (!SharePolicy.acceptsShare(connection, originalPreview)) {
+            selectedComputerId = null
+            consent = null
+            if (computers.isEmpty()) errorMessage = ShareText(R.string.ui_pair_with_a_computer)
+            return
+        }
+        selectedComputerId = connection.id
+        if (approval != null && approval === consent && approval.connection == connection) {
+            session.mobileSharing.approveShare(approval)
+        }
+        consent = session.mobileSharing.consentForShare(connection)
+        if (consent != null) return
         val fleet = session.withPairedShareClient(connection.id) { client -> client.fleet(1) }
         val imageIds = if (preview.imageCount > 0) {
             try {
@@ -157,8 +171,9 @@ private fun ShareSheetContent(
         rememberedDestinationId = remembered
         selectedDestinationId = SharePolicy.rememberedSelection(next, remembered)
         computers = SharePolicy.computers(
-            connections.ifEmpty { listOf(connection) },
+            session.connections.value.ifEmpty { listOf(connection) },
             session.connection.value?.takeIf { it.id == connection.id } ?: connection,
+            originalPreview,
         )
     }
 
@@ -175,8 +190,9 @@ private fun ShareSheetContent(
             is SharePayload.Failed -> throw ShareLoadException(payload.message)
             is SharePayload.Ready -> {
                 items = payload.items
-                preview = ShareItemLoader.preview(payload.items)
-                val selected = active ?: throw ShareLoadException(SharePolicy.notPaired())
+                preview = originalPreview
+                session.awaitRestored()
+                val selected = session.connection.value ?: throw ShareLoadException(SharePolicy.notPaired())
                 connect(selected.id)
             }
         }
@@ -184,7 +200,7 @@ private fun ShareSheetContent(
     }
 
     LaunchedEffect(pending.generation) {
-        if (sheet.bootstrapped) {
+        if (sheet.bootstrapped && phase != ShareSheetPhase.LOADING) {
             if (phase == ShareSheetPhase.SENDING) {
                 phase = ShareSheetPhase.FAILED
                 if (errorMessage == null) {
@@ -194,7 +210,11 @@ private fun ShareSheetContent(
             return@LaunchedEffect
         }
         try {
-            load()
+            val restoring = selectedComputerId
+            if (restoring != null && items != null) {
+                connect(restoring)
+                phase = ShareSheetPhase.READY
+            } else load()
             sheet.bootstrapped = true
         } catch (error: CancellationException) {
             throw error
@@ -215,9 +235,30 @@ private fun ShareSheetContent(
         onDismiss()
     }
 
+    suspend fun <T> withShareTarget(
+        computerId: String,
+        transfer: suspend (CompanionClient, suspend () -> Unit) -> T,
+    ): T = session.withGuardedShareClient(computerId) { client, checkSession ->
+        val confirm: suspend () -> Unit = {
+            checkSession()
+            if (selectedComputerId != computerId || client.connection.id != computerId ||
+                !SharePolicy.acceptsShare(client.connection, originalPreview)) {
+                throw ShareLoadException(SharePolicy.notPaired())
+            }
+        }
+        confirm()
+        transfer(client, confirm)
+    }
+
+    suspend fun deliver(computerId: String, delivery: SharePreparedDelivery) {
+        withShareTarget(computerId) { client, confirm ->
+            client.send(delivery.text, delivery.destination.destination, delivery.sendId, beforeDispatch = confirm)
+        }
+    }
+
     fun send() {
-        if (sendJob != null || !canSend) return
-        val ownedItems = items
+        if (!canEdit() || !canSend) return
+        val ownedItems = items ?: return
         sendJob = scope.launch {
             val destination = selectedDestination ?: return@launch
             val computerId = selectedComputerId ?: return@launch
@@ -236,49 +277,46 @@ private fun ShareSheetContent(
             try {
                 withTimeout(90_000) {
                     val uploaded = mutableListOf<SharedAttachmentReference>()
-                    if (ownedItems != null) {
-                        for (attachment in ownedItems.attachments) {
-                            val data = withContext(Dispatchers.IO) { attachment.file.readBytes() }
-                            when (attachment.kind) {
-                                LocalShareAttachment.Kind.IMAGE -> {
-                                    val path = session.withPairedShareClient(computerId) { client ->
-                                        client.uploadImage(data, attachment.mime, attachment.id)
-                                    }
-                                    uploaded += SharedAttachmentReference(
-                                        path,
-                                        SharedAttachmentKind.IMAGE,
-                                        attachment.name,
-                                    )
+                    for (attachment in ownedItems.attachments) {
+                        when (attachment.kind) {
+                            LocalShareAttachment.Kind.IMAGE -> {
+                                val path = withShareTarget(computerId) { client, confirm ->
+                                    val data = withContext(Dispatchers.IO) { attachment.file.readBytes() }
+                                    client.uploadImage(data, attachment.mime, attachment.id, beforeDispatch = confirm)
                                 }
-                                LocalShareAttachment.Kind.FILE -> {
-                                    val uploadedFile = session.withPairedShareClient(computerId) { client ->
-                                        client.uploadFile(data, attachment.name, attachment.mime, attachment.id)
-                                    }
-                                    uploaded += SharedAttachmentReference(
-                                        uploadedFile.path,
-                                        SharedAttachmentKind.FILE,
-                                        uploadedFile.name,
-                                    )
+                                uploaded += SharedAttachmentReference(
+                                    path,
+                                    SharedAttachmentKind.IMAGE,
+                                    attachment.name,
+                                )
+                            }
+                            LocalShareAttachment.Kind.FILE -> {
+                                val uploadedFile = withShareTarget(computerId) { client, confirm ->
+                                    val data = withContext(Dispatchers.IO) { attachment.file.readBytes() }
+                                    client.uploadFile(data, attachment.name, attachment.mime, attachment.id, beforeDispatch = confirm)
                                 }
+                                uploaded += SharedAttachmentReference(
+                                    uploadedFile.path,
+                                    SharedAttachmentKind.FILE,
+                                    uploadedFile.name,
+                                )
                             }
                         }
                     }
                     val message = SharedMessageComposer.compose(
                         instruction = instruction,
-                        text = ownedItems?.text.orEmpty(),
-                        urls = ownedItems?.urls.orEmpty(),
+                        text = ownedItems.text,
+                        urls = ownedItems.urls,
                         attachments = uploaded,
                     )
                     if (message.isEmpty()) throw ShareLoadException(SharePolicy.nothingSupported())
                     val delivery = SharePreparedDelivery(
                         text = message,
                         destination = destination,
-                        sendId = pendingDelivery?.sendId ?: UUID.randomUUID().toString(),
+                        sendId = UUID.randomUUID().toString(),
                     )
                     pendingDelivery = delivery
-                    session.withPairedShareClient(computerId) { client ->
-                        client.send(delivery.text, delivery.destination.destination, delivery.sendId)
-                    }
+                    deliver(computerId, delivery)
                 }
                 selectedComputerId?.let { id ->
                     selectedDestinationId?.let { environment.chatPreferences.setLastShareDestination(id, it) }
@@ -291,19 +329,11 @@ private fun ShareSheetContent(
                 onDismiss()
             } catch (error: TimeoutCancellationException) {
                 val preserve = pendingDelivery != null
-                if (preserve) {
-                    ShareItemLoader.cleanUp(ownedItems)
-                    if (items === ownedItems) items = null
-                }
                 fail(ShareLoadException(SharePolicy.sendTimedOut(preserve)), preservePrepared = preserve)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {
                 val preserve = pendingDelivery != null && SharePolicy.shouldPreservePreparedDelivery(error)
-                if (preserve) {
-                    ShareItemLoader.cleanUp(ownedItems)
-                    if (items === ownedItems) items = null
-                }
                 fail(error, preservePrepared = preserve)
             } finally {
                 sendJob = null
@@ -311,28 +341,31 @@ private fun ShareSheetContent(
         }
     }
 
-    fun retry() {
+    fun retry(approval: MobileChatSharing.ShareConsent? = null) {
         if (sendJob != null) return
+        if (approval != null && (approval !== consent || approval.connection.id != selectedComputerId ||
+                phase != ShareSheetPhase.READY || pendingDelivery != null)) return
         sendJob = scope.launch {
             errorMessage = null
             val delivery = pendingDelivery
             val computerId = selectedComputerId
             try {
-                if (delivery != null && computerId != null) {
+                if (delivery != null) {
+                    if (computerId == null) throw ShareLoadException(SharePolicy.notPaired())
                     phase = ShareSheetPhase.SENDING
-                    session.withPairedShareClient(computerId) { client ->
-                        client.send(delivery.text, delivery.destination.destination, delivery.sendId)
-                    }
+                    deliver(computerId, delivery)
                     computerId.let { id ->
                         selectedDestinationId?.let { environment.chatPreferences.setLastShareDestination(id, it) }
                     }
+                    ShareItemLoader.cleanUp(items)
+                    items = null
                     pendingDelivery = null
                     phase = ShareSheetPhase.SENT
                     delay(450)
                     onDismiss()
                 } else if (items != null && computerId != null) {
                     phase = ShareSheetPhase.LOADING
-                    connect(computerId)
+                    connect(computerId, approval)
                     phase = ShareSheetPhase.READY
                 } else {
                     load()
@@ -340,7 +373,7 @@ private fun ShareSheetContent(
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {
-                fail(error, preservePrepared = pendingDelivery != null && SharePolicy.shouldPreservePreparedDelivery(error))
+                fail(error, preservePrepared = delivery != null && SharePolicy.shouldPreservePreparedDelivery(error, alreadyUnconfirmed = true))
             } finally {
                 sendJob = null
             }
@@ -403,7 +436,7 @@ private fun ShareSheetContent(
                     Text(stringResource(R.string.ui_computer_heading), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = secondaryTint)
                     TextButton(
                         onClick = { choosingComputer = true },
-                        enabled = (phase == ShareSheetPhase.READY || phase == ShareSheetPhase.FAILED) && computers.size > 1,
+                        enabled = canChooseComputer() && (selectedComputer == null || computers.size > 1),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
@@ -417,7 +450,7 @@ private fun ShareSheetContent(
                     Text(stringResource(R.string.ui_send_to), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = secondaryTint)
                     TextButton(
                         onClick = { choosingDestination = true },
-                        enabled = canEdit,
+                        enabled = canEdit(),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
@@ -437,16 +470,20 @@ private fun ShareSheetContent(
                     }
                 }
 
-                if (phase == ShareSheetPhase.READY || phase == ShareSheetPhase.SENDING) {
+                consent?.let { request ->
+                    if (phase == ShareSheetPhase.READY) {
+                        ShareConsentPrompt(request.connection.isMobileAccount, onCancel = ::cancel) { retry(request) }
+                    }
+                }
+                if ((phase == ShareSheetPhase.READY && consent == null) || phase == ShareSheetPhase.SENDING) {
                     OutlinedTextField(
                         value = instruction,
                         onValueChange = {
-                            instruction = it
-                            pendingDelivery = null
+                            if (canEdit()) instruction = it
                         },
                         label = { Text(stringResource(R.string.ui_instruction_optional)) },
                         placeholder = { Text(stringResource(R.string.ui_for_example_summarize_this_and_list_the_next_steps)) },
-                        enabled = canEdit,
+                        enabled = canEdit(),
                         minLines = 2,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -468,30 +505,29 @@ private fun ShareSheetContent(
                 }
             }
             HorizontalDivider()
-            ShareAction(
+            if (consent == null) ShareAction(
                 failed = phase == ShareSheetPhase.FAILED,
                 retryDelivery = pendingDelivery != null,
                 canSend = canSend,
-                onRetry = ::retry,
+                onRetry = { retry() },
                 onSend = ::send,
             )
         }
     }
 
-    if (choosingComputer) {
+    if (choosingComputer && canChooseComputer()) {
         AlertDialog(
             onDismissRequest = { choosingComputer = false },
             title = { Text(stringResource(R.string.ui_computer)) },
             text = {
-                Column {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     computers.forEach { computer ->
                         TextButton(
                             onClick = {
                                 choosingComputer = false
-                                if (computer.id == selectedComputerId) return@TextButton
+                                if (!canChooseComputer() || computer.id == selectedComputerId) return@TextButton
+                                phase = ShareSheetPhase.LOADING
                                 scope.launch {
-                                    phase = ShareSheetPhase.LOADING
-                                    pendingDelivery = null
                                     try {
                                         connect(computer.id)
                                         phase = ShareSheetPhase.READY
@@ -517,17 +553,17 @@ private fun ShareSheetContent(
         )
     }
 
-    if (choosingDestination) {
+    if (choosingDestination && canEdit()) {
         AlertDialog(
             onDismissRequest = { choosingDestination = false },
             title = { Text(stringResource(R.string.ui_send_to_38)) },
             text = {
-                Column {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     destinations.forEach { destination ->
                         TextButton(
                             onClick = {
+                                if (!canEdit()) return@TextButton
                                 selectedDestinationId = destination.id
-                                pendingDelivery = null
                                 choosingDestination = false
                             },
                             modifier = Modifier.fillMaxWidth(),
@@ -552,6 +588,17 @@ private fun headerSubtitle(phase: ShareSheetPhase): Int = when (phase) {
     ShareSheetPhase.SENDING -> R.string.ui_share_sending
     ShareSheetPhase.SENT -> R.string.ui_share_sent
     ShareSheetPhase.FAILED -> R.string.ui_share_failed
+}
+
+@Composable
+internal fun ShareConsentPrompt(mobileAccount: Boolean, onCancel: () -> Unit, onAllow: () -> Unit) {
+    Text(stringResource(if (mobileAccount) R.string.startupbot_chat_disclosure else R.string.startupbot_paired_examples))
+    Button(onClick = onAllow, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        Text(stringResource(R.string.startupbot_sharing), textAlign = TextAlign.Center)
+    }
+    TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.ui_not_now))
+    }
 }
 
 @Composable

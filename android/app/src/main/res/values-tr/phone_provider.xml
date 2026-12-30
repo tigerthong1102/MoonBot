@@ -1,0 +1,26 @@
+<resources>
+    <string name="phone_provider_incomplete">Yanıt eksik</string>
+    <string name="phone_provider_too_long">Mesaj çok uzun. Mesajı kısaltın veya sohbeti temizleyin.</string>
+    <string name="phone_provider_key">API anahtarı</string>
+    <string name="phone_provider_cost">Sağlayıcınız bu konuşmayı alır ve sizden ücret alabilir. StartupBot kredileri kullanılmaz.</string>
+    <string name="phone_provider_routing">OpenRouter bu konuşmayı model sağlayıcısına da iletir.</string>
+    <string name="phone_provider_failed">Yanıt alınamadı. Tekrar denemeden önce bağlantınızı ve sağlayıcıdaki hesabınızı kontrol edin.</string>
+    <string name="phone_provider_confirm">Bu konuşma gönderilsin mi?</string>
+    <string name="phone_provider_clear">Sohbeti temizle</string>
+    <string name="phone_provider_change">Anahtarı veya modeli değiştirmek konuşmayı siler.</string>
+    <string name="phone_provider_delete">Bu anahtar cihazdan silinsin mi?</string>
+    <string name="phone_provider_replace">Anahtarı değiştir</string>
+    <string name="phone_provider_invalid">API anahtarınızı ve model kimliğini kontrol edin.</string>
+    <string name="phone_provider_manual">Model kimliği</string>
+    <string name="phone_provider_you">Siz</string>
+    <string name="phone_provider_exit">Kapatırsanız bu sohbet ve kaydedilmemiş değişiklikler silinir.</string>
+    <string name="phone_provider_not_listed">Bu model artık listede yok. Başka bir model seçin.</string>
+    <string name="ui_discard_changes">Kaydedilmemiş değişiklikler silinsin mi?</string>
+    <string name="ui_discard_edits">Değişiklikleri sil</string>
+    <string name="phone_connect_ai">Yapay zekâyı bağla</string>
+    <string name="phone_subscriptions">Abonelikler</string>
+    <string name="phone_home_hint">Başlamak için bir yapay zekâ bağlayın</string>
+    <string name="provider_subscription_hint">Aboneliğiniz mi var? Önce bilgisayarda bağlayın, sonra telefonunuzu eşleyin.</string>
+    <string name="updates_empty_title">Sizi bekleyen bir işlem yok</string>
+    <string name="updates_empty_description">Yanıtınızı bekleyen, bir görev üzerinde çalışan veya işini tamamlayan botlar burada görünür.</string>
+</resources>

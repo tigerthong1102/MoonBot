@@ -70,8 +70,9 @@ const first = await evaluate("fetch('/api/bots').then(r => r.json()).then(data =
 assert.ok(first?.name, "the Chief");
 const composer = `Message ${first.name}`;
 await textVisible(composer);
-await textVisible(`Hey! I'm ${first.name}. I'm new here.`);
-await textVisible("I looked around");
+await textVisible(`Hi, I’m ${first.name}, your AI CEO at StartupBot.`);
+await textVisible("What’s your top priority today?");
+assert.equal(await evaluate("document.querySelectorAll('[data-helper-line]').length"), 2);
 await screenshot("chat");
 const snap = await snapshot();
 for (const gone of ["Meet OpenMausBot", "Introducing your Chief of Staff", "Create Chief of Staff"]) assert.equal(snap.includes(gone), false, gone);
@@ -79,7 +80,7 @@ assert.equal(await evaluate("document.querySelectorAll('[data-welcome]').length"
 const met = await evaluate("fetch('/api/bots').then(r => r.json()).then(data => data.bots.find(bot => bot.defaultBot && !bot.hidden))");
 assert.equal(met?.welcomed, true, "MausBot is introduced, so its old first-launch card never comes");
 const followups = await evaluate(`fetch('/api/threads/${first.threadId}/messages?limit=20').then(r => r.json()).then(data => data.messages.filter(message => message.helperFollowup).length)`);
-assert.equal(followups, 1, "its follow-up is written once, as a message the model reads");
+assert.equal(followups, 0, "the CEO introduction has no automated report in the transcript");
 assert.equal((await config()).profile.email, "", "the welcome saves no email");
 await poll(async () => Boolean((await config()).onboarding.completedAt), true, "welcome completion saved");
 const hints: string[] = (await config()).onboarding.hintsSeen;

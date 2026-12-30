@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guide_fast">Швидко · Недорого</string>
+    <string name="guide_analysis">Повсякденний аналіз</string>
+    <string name="guide_games">Код · Вебігри</string>
+    <string name="guide_debug">Складне налагодження</string>
+    <string name="guide_fix">Виправлення коду</string>
+    <string name="guide_classify">Пакетна класифікація</string>
+    <string name="guide_docs">Аналіз документів</string>
+    <string name="guide_code">Програмування</string>
+    <string name="guide_steps">Багатоетапні завдання</string>
+    <string name="guide_economy">Недорога обробка тексту</string>
+    <string name="guide_effort_low">Low</string>
+    <string name="guide_effort_medium">Medium</string>
+    <string name="guide_effort_high">High</string>
+    <string name="guide_rate_input">Вхід</string>
+    <string name="guide_rate_output">Вихід</string>
+    <string name="guide_rate_unknown">Ціна недоступна</string>
+    <string name="guide_rate_non_api">Не тарифікується як API</string>
+</resources>

@@ -1,7 +1,7 @@
 /* Modified for StartupBot. */ import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -131,7 +131,11 @@ async function fixture(test: (f: any) => Promise<void>, options: { env?: NodeJS.
     const ops = await bot("Ops", "Engineering");
     await api(`/api/bots/${chief.id}`, { chiefOfStaff: true, managedSections: ["Engineering"], acknowledgePeerScope: true }, "PATCH");
     const plan: Record<string, any> = {};
-    const save = () => writeFileSync(planPath, JSON.stringify(plan));
+    const save = () => {
+      const next = `${planPath}.next`;
+      writeFileSync(next, JSON.stringify(plan));
+      renameSync(next, planPath);
+    };
     save();
     const thread = chief.activeTaskId;
     const send = async (text: string, threadId = thread) => { save(); return api(`/api/bots/${chief.id}/messages`, { text, threadId }); };
@@ -978,12 +982,13 @@ it("replays again when a replacement session fails before the provider acts on i
 
 it("gives an engine switched in while a teammate works the full assignment when the result returns", () => fixture(async (f) => {
   await warmUp(f);
-  f.plan[f.lead.id] = { reply: "SWITCH_RESULT", gateFile: f.gate("lead") };
+  f.plan[f.lead.id] = { reply: "SWITCH_RESULT", readyFile: f.gate("lead-ready"), gateFile: f.gate("lead") };
   f.plan[f.chief.id] = { turns: [{}, f.delegate("build", [f.lead], `ASSIGNMENT_START ${"a".repeat(400)} MUST_KEEP_CONSTRAINT`), { reply: "On Codex now" }, { reply: "Reviewed on Codex" }] };
   await f.send("Please have Engineering build the export.");
   await leadRunning(f);
   await expect.poll(async () => (await f.messages()).some((m: any) => m.role === "bot" && m.text === "Assigned"), { timeout: 15_000 }).toBe(true);
   await sourceWaiting(f);
+  await expect.poll(() => existsSync(f.gate("lead-ready")), { timeout: 15_000 }).toBe(true);
   const model = (await f.cli("models")).instances.find((item: any) => item.instanceId === "codex").models.options[0].id;
   await f.api(`/api/bots/${f.chief.id}/tasks/${f.thread}`, { modelSelection: { instanceId: "codex", model }, requireAvailableModel: true }, "PATCH");
   await f.send("Switching engines while Engineering works.");

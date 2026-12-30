@@ -2,6 +2,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { welcomeLines } from "../shared/ken-welcome.ts";
 import { personalLook } from "./bot-look.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import { DEFAULT_BOT_COLOR, DEFAULT_BOT_NAME, MEMBER_BOT_NAME, defaultBotPerson, isDefaultCeo } from "../shared/default-bot.ts";
@@ -40,11 +41,14 @@ export function ownsDefaultBot(bot: BotRecord | null | undefined, email: string 
 /** The English intro: who MausBot is, what it does here, and that it is looking around (its follow-up comes after, from
  * helper-followup.ts). Clients that know `helperIntro` say it in the viewer's own language. */
 export function helperIntroMessage(bot: Pick<BotRecord, "name" | "chiefOfStaff" | "defaultBot" | "section" | "title">, team?: string | null): Omit<Message, "id" | "at"> {
+  if (isDefaultCeo(bot)) {
+    const [title, subtitle] = welcomeLines(bot.name.trim() || DEFAULT_BOT_NAME, "en");
+    return { role: "bot", kind: "options", text: `${title} ${subtitle}`, helperIntro: true, kenWelcome: true,
+      card: { title, subtitle, options: [...HELPER_ASKS], fixedOptions: true } };
+  }
   const title = bot.chiefOfStaff ? `Hey! I'm ${bot.name}. I'm new here.` : `Hi! I'm ${bot.name}, your helper for everything here.`;
   const subtitle = [
-    isDefaultCeo(bot)
-      ? "I'm your AI CEO. Tell me what you need and I'll coordinate the right bots for the job."
-      : bot.chiefOfStaff
+    bot.chiefOfStaff
       ? "I'm here to be your Chief of Staff. I can manage your other bots. Task me with anything. I'll make sure it gets to the right bot."
       : team
         ? "Ask me how to do anything here. I can set up bots, apps and routines with you."

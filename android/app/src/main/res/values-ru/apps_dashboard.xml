@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="apps_dashboard_title">Приложения и сайты</string>
+    <string name="apps_dashboard_saved">Сохранённые приложения</string>
+    <string name="apps_dashboard_published">Опубликовано</string>
+    <string name="apps_dashboard_empty_local">Пока нет сохранённых приложений</string>
+    <string name="apps_dashboard_empty_sites">Пока ничего не опубликовано</string>
+    <string name="apps_dashboard_error">Не удалось загрузить приложения</string>
+    <string name="apps_dashboard_use_on_computer">Используйте сохранённые приложения на своём компьютере</string>
+    <string name="apps_dashboard_open_website">Открыть сайт</string>
+    <string name="apps_dashboard_open_on_computer">Открыть на своём компьютере</string>
+    <string name="apps_dashboard_taken_down">Снято с публикации</string>
+    <string name="apps_dashboard_not_live">Ещё не в сети</string>
+    <string name="apps_dashboard_refresh">Обновить</string>
+    <string name="apps_dashboard_saved_item">Сохранённое приложение</string>
+    <string name="apps_dashboard_published_item">Опубликованный сайт</string>
+</resources>

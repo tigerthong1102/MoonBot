@@ -4,10 +4,32 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import formats from "ajv-formats";
 import { describe, expect, it } from "vitest";
 
-import { announcementProblems, lf, MAX_DAYS_AHEAD, MAX_FILE_BYTES, MAX_IMAGE_BYTES, promptsProblems, schemaText } from "./check-announcements.mjs";
+import { announcementProblems, welcomeProblems, lf, MAX_DAYS_AHEAD, MAX_FILE_BYTES, MAX_IMAGE_BYTES, promptsProblems, schemaText } from "./check-announcements.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const committed = read("announcements/announcements.json");
+
+it("checks the bundled Ken welcome for all shipping languages, template fields and revision order", () => {
+  const raw = read("announcements/ken-welcome.json");
+  const feed = JSON.parse(raw);
+  const now = Date.parse(feed.updatedAt);
+  expect(welcomeProblems(raw, { now, previous: raw })).toEqual([]);
+  for (const lang of ["en", "vi"]) {
+    const value = structuredClone(feed);
+    delete value.languages[lang];
+    expect(welcomeProblems(JSON.stringify(value), { now })).not.toEqual([]);
+  }
+  const changed = structuredClone(feed);
+  changed.languages.en.question = "Shall we begin?";
+  expect(welcomeProblems(JSON.stringify(changed), { now, previous: raw })).not.toEqual([]);
+  changed.updatedAt = new Date(now + 1).toISOString();
+  expect(welcomeProblems(JSON.stringify(changed), { now, previous: raw })).toEqual([]);
+  changed.languages.en.greeting = "Hello";
+  expect(welcomeProblems(JSON.stringify(changed), { now })).not.toEqual([]);
+  expect(welcomeProblems("{", { now })).not.toEqual([]);
+  expect(welcomeProblems(raw, { now: now - 600_000 })).not.toEqual([]);
+  expect(welcomeProblems(raw + " ".repeat(65_536), { now })).not.toEqual([]);
+});
 const example = JSON.parse(read("scripts/testing/fixtures/announcements.example.json"));
 const NOW = Date.parse("2026-12-01T10:00:00Z");
 const DAY = 24 * 60 * 60 * 1000;

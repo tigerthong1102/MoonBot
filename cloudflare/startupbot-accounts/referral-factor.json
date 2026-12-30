@@ -1,0 +1,692 @@
+{
+  "en": [
+    "Request an email code, then enter both codes within 2 minutes.",
+    "Verify",
+    "Enter a new code and try again.",
+    "Too many attempts. Try again later.",
+    "Email code",
+    "Authenticator code",
+    "Your StartupBot sign-in code",
+    "This code expires in 2 minutes. Never share it with anyone."
+  ],
+  "de": [
+    "Fordern Sie einen Code per E-Mail an und geben Sie dann beide Codes innerhalb von 2 Minuten ein.",
+    "Überprüfen",
+    "Geben Sie einen neuen Code ein und versuchen Sie es erneut.",
+    "Zu viele Versuche. Versuchen Sie es später erneut.",
+    "E-Mail-Code",
+    "Code aus der Authentifizierungs-App",
+    "Ihr Anmeldecode für StartupBot",
+    "Dieser Code läuft in 2 Minuten ab. Geben Sie ihn niemals an andere weiter."
+  ],
+  "es": [
+    "Solicita un código por correo electrónico y luego introduce ambos códigos en un plazo de 2 minutos.",
+    "Verificar",
+    "Introduce un código nuevo y vuelve a intentarlo.",
+    "Demasiados intentos. Vuelve a intentarlo más tarde.",
+    "Código recibido por correo",
+    "Código de la aplicación de autenticación",
+    "Tu código de acceso a StartupBot",
+    "Este código caduca en 2 minutos. No lo compartas nunca con nadie."
+  ],
+  "fr": [
+    "Demandez un code par e-mail, puis saisissez les deux codes dans les 2 minutes qui suivent.",
+    "Vérifier",
+    "Saisissez un nouveau code et réessayez.",
+    "Trop de tentatives. Réessayez plus tard.",
+    "Code reçu par e-mail",
+    "Code de l’application d’authentification",
+    "Votre code de connexion à StartupBot",
+    "Ce code expire dans 2 minutes. Ne le communiquez jamais à qui que ce soit."
+  ],
+  "hi": [
+    "ईमेल पर कोड मँगाएँ, फिर 2 मिनट के अंदर दोनों कोड दर्ज करें।",
+    "सत्यापित करें",
+    "नया कोड दर्ज करके फिर से प्रयास करें।",
+    "बहुत अधिक प्रयास हो चुके हैं। बाद में फिर से प्रयास करें।",
+    "ईमेल से मिला कोड",
+    "ऑथेंटिकेटर ऐप का कोड",
+    "आपका StartupBot साइन-इन कोड",
+    "यह कोड 2 मिनट में समाप्त हो जाएगा। इसे कभी किसी के साथ साझा न करें।"
+  ],
+  "ja": [
+    "メールでのコード送信をリクエストし、2分以内に両方のコードを入力してください。",
+    "確認",
+    "新しいコードを入力して、もう一度お試しください。",
+    "試行回数の上限に達しました。しばらくしてからもう一度お試しください。",
+    "メールで届いたコード",
+    "認証アプリのコード",
+    "StartupBotのログインコード",
+    "このコードは2分後に無効になります。絶対に他の人に教えないでください。"
+  ],
+  "pt-br": [
+    "Solicite um código por e-mail e depois digite os dois códigos em até 2 minutos.",
+    "Verificar",
+    "Digite um novo código e tente novamente.",
+    "Muitas tentativas. Tente novamente mais tarde.",
+    "Código do e-mail",
+    "Código do aplicativo de autenticação",
+    "Seu código de acesso ao StartupBot",
+    "Este código expira em 2 minutos. Nunca o compartilhe com ninguém."
+  ],
+  "zh": [
+    "请先申请邮箱验证码，然后在 2 分钟内输入两个验证码。",
+    "验证",
+    "请输入新的验证码，然后重试。",
+    "尝试次数过多，请稍后再试。",
+    "邮箱验证码",
+    "身份验证器应用中的验证码",
+    "您的 StartupBot 登录验证码",
+    "此验证码将在 2 分钟后失效。切勿将验证码告知任何人。"
+  ],
+  "zh-tw": [
+    "請先索取電子郵件驗證碼，然後在 2 分鐘內輸入兩組驗證碼。",
+    "驗證",
+    "請輸入新的驗證碼後再試一次。",
+    "嘗試次數過多，請稍後再試。",
+    "電子郵件驗證碼",
+    "驗證器應用程式中的驗證碼",
+    "您的 StartupBot 登入驗證碼",
+    "此驗證碼將於 2 分鐘後失效。請勿將驗證碼透露給任何人。"
+  ],
+  "uk": [
+    "Запросіть код на свою електронну пошту, а потім введіть обидва коди протягом 2 хвилин.",
+    "Перевірити",
+    "Введіть новий код і спробуйте ще раз.",
+    "Забагато спроб. Спробуйте пізніше.",
+    "Код із листа",
+    "Код із застосунку для автентифікації",
+    "Ваш код для входу в StartupBot",
+    "Термін дії коду спливає через 2 хвилини. Ніколи й нікому не повідомляйте його."
+  ],
+  "vi": [
+    "Yêu cầu nhận mã qua email, sau đó nhập cả hai mã trong vòng 2 phút.",
+    "Xác minh",
+    "Nhập mã mới rồi thử lại.",
+    "Bạn đã thử quá nhiều lần. Vui lòng thử lại sau.",
+    "Mã gửi qua email",
+    "Mã từ ứng dụng xác thực",
+    "Mã đăng nhập StartupBot của bạn",
+    "Mã này sẽ hết hạn sau 2 phút. Tuyệt đối không chia sẻ mã với bất kỳ ai."
+  ],
+  "tr": [
+    "E-posta adresinize bir kod gönderilmesini isteyin, ardından her iki kodu da 2 dakika içinde girin.",
+    "Doğrula",
+    "Yeni bir kod girip tekrar deneyin.",
+    "Çok fazla deneme yapıldı. Daha sonra tekrar deneyin.",
+    "E-posta kodu",
+    "Kimlik doğrulama uygulaması kodu",
+    "StartupBot oturum açma kodunuz",
+    "Bu kodun geçerliliği 2 dakika sonra sona erer. Kodu asla kimseyle paylaşmayın."
+  ],
+  "pl": [
+    "Poproś o kod na swój adres e-mail, a następnie wpisz oba kody w ciągu 2 minut.",
+    "Zweryfikuj",
+    "Wpisz nowy kod i spróbuj ponownie.",
+    "Zbyt wiele prób. Spróbuj ponownie później.",
+    "Kod z e-maila",
+    "Kod z aplikacji uwierzytelniającej",
+    "Twój kod logowania do StartupBot",
+    "Ten kod wygaśnie za 2 minuty. Nigdy nikomu go nie udostępniaj."
+  ],
+  "ru": [
+    "Запросите код на свою электронную почту, затем введите оба кода в течение 2 минут.",
+    "Проверить",
+    "Введите новый код и повторите попытку.",
+    "Слишком много попыток. Повторите попытку позже.",
+    "Код из письма",
+    "Код из приложения для аутентификации",
+    "Ваш код для входа в StartupBot",
+    "Срок действия кода истечёт через 2 минуты. Никогда и никому не сообщайте этот код."
+  ],
+  "it": [
+    "Richiedi un codice via email, poi inserisci entrambi i codici entro 2 minuti.",
+    "Verifica",
+    "Inserisci un nuovo codice e riprova.",
+    "Troppi tentativi. Riprova più tardi.",
+    "Codice ricevuto via email",
+    "Codice dell’app di autenticazione",
+    "Il tuo codice di accesso a StartupBot",
+    "Questo codice scade tra 2 minuti. Non condividerlo mai con nessuno."
+  ],
+  "ko": [
+    "이메일로 인증 코드를 요청한 후 2분 이내에 두 코드를 모두 입력하세요.",
+    "확인",
+    "새 코드를 입력하고 다시 시도하세요.",
+    "시도 횟수 제한을 초과했습니다. 나중에 다시 시도하세요.",
+    "이메일 인증 코드",
+    "인증 앱 코드",
+    "StartupBot 로그인 코드",
+    "이 코드는 2분 후에 만료됩니다. 절대로 다른 사람에게 알려 주지 마세요."
+  ],
+  "id": [
+    "Minta kode dikirim ke email Anda, lalu masukkan kedua kode dalam waktu 2 menit.",
+    "Verifikasi",
+    "Masukkan kode baru dan coba lagi.",
+    "Terlalu banyak percobaan. Coba lagi nanti.",
+    "Kode dari email",
+    "Kode dari aplikasi autentikator",
+    "Kode masuk StartupBot Anda",
+    "Kode ini kedaluwarsa dalam 2 menit. Jangan pernah membagikannya kepada siapa pun."
+  ],
+  "th": [
+    "ขอรับรหัสทางอีเมล แล้วกรอกรหัสทั้งสองภายใน 2 นาที",
+    "ยืนยัน",
+    "กรอกรหัสใหม่แล้วลองอีกครั้ง",
+    "คุณลองหลายครั้งเกินไป โปรดลองอีกครั้งในภายหลัง",
+    "รหัสจากอีเมล",
+    "รหัสจากแอปยืนยันตัวตน",
+    "รหัสเข้าสู่ระบบ StartupBot ของคุณ",
+    "รหัสนี้จะหมดอายุใน 2 นาที ห้ามบอกรหัสนี้แก่ผู้อื่นโดยเด็ดขาด"
+  ],
+  "fa": [
+    "درخواست کنید کدی به ایمیلتان ارسال شود، سپس هر دو کد را ظرف 2 دقیقه وارد کنید.",
+    "تأیید",
+    "کد جدیدی وارد کنید و دوباره تلاش کنید.",
+    "تعداد تلاش‌ها از حد مجاز گذشته است. بعداً دوباره تلاش کنید.",
+    "کد دریافتی از ایمیل",
+    "کد برنامهٔ احراز هویت",
+    "کد ورود شما به StartupBot",
+    "این کد تا 2 دقیقه دیگر منقضی می‌شود. هرگز آن را در اختیار کسی قرار ندهید."
+  ],
+  "ar": [
+    "اطلب إرسال رمز إلى بريدك الإلكتروني، ثم أدخل كلا الرمزين خلال دقيقتين.",
+    "تحقّق",
+    "أدخل رمزًا جديدًا وحاول مرة أخرى.",
+    "تجاوزت عدد المحاولات المسموح به. حاول مرة أخرى لاحقًا.",
+    "رمز البريد الإلكتروني",
+    "رمز تطبيق المصادقة",
+    "رمز تسجيل دخولك إلى StartupBot",
+    "تنتهي صلاحية هذا الرمز بعد دقيقتين. لا تشاركه مع أي شخص مطلقًا."
+  ],
+  "ms": [
+    "Minta kod dihantar ke e-mel anda, kemudian masukkan kedua-dua kod dalam masa 2 minit.",
+    "Sahkan",
+    "Masukkan kod baharu dan cuba lagi.",
+    "Terlalu banyak percubaan. Cuba lagi kemudian.",
+    "Kod e-mel",
+    "Kod aplikasi pengesah",
+    "Kod log masuk StartupBot anda",
+    "Kod ini akan luput dalam masa 2 minit. Jangan sekali-kali berkongsi kod ini dengan sesiapa pun."
+  ],
+  "fil": [
+    "Humiling ng code na ipapadala sa iyong email, saka ilagay ang dalawang code sa loob ng 2 minuto.",
+    "I-verify",
+    "Maglagay ng bagong code at subukang muli.",
+    "Masyado nang maraming pagtatangka. Subukang muli mamaya.",
+    "Code mula sa email",
+    "Code mula sa authenticator app",
+    "Ang iyong code sa pag-sign in sa StartupBot",
+    "Mag-e-expire ang code na ito pagkalipas ng 2 minuto. Huwag itong ibahagi kahit kanino."
+  ],
+  "bn": [
+    "আপনার ইমেলে কোড পাঠানোর অনুরোধ করুন, তারপর ২ মিনিটের মধ্যে দুটো কোডই লিখুন।",
+    "যাচাই করুন",
+    "নতুন কোড লিখে আবার চেষ্টা করুন।",
+    "অনুমোদিত সংখ্যার চেয়ে বেশিবার চেষ্টা করা হয়েছে। পরে আবার চেষ্টা করুন।",
+    "ইমেলে পাওয়া কোড",
+    "অথেনটিকেটর অ্যাপের কোড",
+    "আপনার StartupBot সাইন-ইন কোড",
+    "এই কোডের মেয়াদ ২ মিনিট পর শেষ হবে। এটি কখনো কাউকে জানাবেন না।"
+  ],
+  "ur": [
+    "اپنے ای میل پتے پر کوڈ منگوائیں، پھر 2 منٹ کے اندر دونوں کوڈ درج کریں۔",
+    "تصدیق کریں",
+    "نیا کوڈ درج کر کے دوبارہ کوشش کریں۔",
+    "بہت زیادہ کوششیں ہو چکی ہیں۔ بعد میں دوبارہ کوشش کریں۔",
+    "ای میل سے موصولہ کوڈ",
+    "تصدیقی ایپ کا کوڈ",
+    "آپ کا StartupBot سائن اِن کوڈ",
+    "اس کوڈ کی میعاد 2 منٹ میں ختم ہو جائے گی۔ یہ کوڈ کبھی کسی کو نہ بتائیں۔"
+  ],
+  "nl": [
+    "Vraag een code per e-mail aan en voer daarna beide codes binnen 2 minuten in.",
+    "Verifiëren",
+    "Voer een nieuwe code in en probeer het opnieuw.",
+    "Te veel pogingen. Probeer het later opnieuw.",
+    "Code uit de e-mail",
+    "Code uit de authenticatie-app",
+    "Je aanmeldcode voor StartupBot",
+    "Deze code verloopt over 2 minuten. Deel de code nooit met iemand."
+  ],
+  "he": [
+    "יש לבקש קוד בדוא״ל ואז להזין את שני הקודים תוך 2 דקות.",
+    "אימות",
+    "יש להזין קוד חדש ולנסות שוב.",
+    "בוצעו יותר מדי ניסיונות. יש לנסות שוב מאוחר יותר.",
+    "קוד מהדוא״ל",
+    "קוד מאפליקציית האימות",
+    "קוד הכניסה שלך ל־StartupBot",
+    "תוקף הקוד יפוג בעוד 2 דקות. אין לשתף אותו עם איש בשום מקרה."
+  ],
+  "ro": [
+    "Solicită un cod prin e-mail, apoi introdu ambele coduri în cel mult 2 minute.",
+    "Verifică",
+    "Introdu un cod nou și încearcă din nou.",
+    "Prea multe încercări. Încearcă din nou mai târziu.",
+    "Codul din e-mail",
+    "Codul din aplicația de autentificare",
+    "Codul tău de conectare la StartupBot",
+    "Acest cod expiră în 2 minute. Nu îl comunica niciodată nimănui."
+  ],
+  "cs": [
+    "Vyžádejte si kód e-mailem a poté do 2 minut zadejte oba kódy.",
+    "Ověřit",
+    "Zadejte nový kód a zkuste to znovu.",
+    "Příliš mnoho pokusů. Zkuste to znovu později.",
+    "Kód z e-mailu",
+    "Kód z ověřovací aplikace",
+    "Váš kód pro přihlášení ke službě StartupBot",
+    "Platnost tohoto kódu vyprší za 2 minuty. Nikdy ho nikomu nesdělujte."
+  ],
+  "sv": [
+    "Begär en kod via e-post och ange sedan båda koderna inom 2 minuter.",
+    "Verifiera",
+    "Ange en ny kod och försök igen.",
+    "För många försök. Försök igen senare.",
+    "Kod från e-postmeddelandet",
+    "Kod från autentiseringsappen",
+    "Din inloggningskod för StartupBot",
+    "Koden upphör att gälla om 2 minuter. Lämna aldrig ut den till någon."
+  ],
+  "km": [
+    "សូមស្នើសុំលេខកូដតាមអ៊ីមែល រួចបញ្ចូលលេខកូដទាំងពីរក្នុងរយៈពេល ២ នាទី។",
+    "ផ្ទៀងផ្ទាត់",
+    "សូមបញ្ចូលលេខកូដថ្មី រួចព្យាយាមម្ដងទៀត។",
+    "អ្នកបានព្យាយាមច្រើនដងពេក។ សូមព្យាយាមម្ដងទៀតនៅពេលក្រោយ។",
+    "លេខកូដពីអ៊ីមែល",
+    "លេខកូដពីកម្មវិធីផ្ទៀងផ្ទាត់អត្តសញ្ញាណ",
+    "លេខកូដចូលគណនី StartupBot របស់អ្នក",
+    "លេខកូដនេះនឹងផុតកំណត់ក្នុងរយៈពេល ២ នាទី។ ដាច់ខាតកុំប្រាប់លេខកូដនេះដល់អ្នកណាម្នាក់។"
+  ],
+  "lo": [
+    "ກະລຸນາຂໍຮັບລະຫັດທາງອີເມວ ແລ້ວປ້ອນລະຫັດທັງສອງພາຍໃນ 2 ນາທີ.",
+    "ຢືນຢັນ",
+    "ກະລຸນາປ້ອນລະຫັດໃໝ່ ແລ້ວລອງອີກຄັ້ງ.",
+    "ທ່ານໄດ້ລອງຫຼາຍຄັ້ງເກີນໄປ. ກະລຸນາລອງໃໝ່ພາຍຫຼັງ.",
+    "ລະຫັດຈາກອີເມວ",
+    "ລະຫັດຈາກແອັບຢືນຢັນຕົວຕົນ",
+    "ລະຫັດເຂົ້າລະບົບ StartupBot ຂອງທ່ານ",
+    "ລະຫັດນີ້ຈະໝົດອາຍຸໃນ 2 ນາທີ. ຫ້າມບອກລະຫັດນີ້ໃຫ້ຜູ້ອື່ນເດັດຂາດ."
+  ],
+  "my": [
+    "သင့်အီးမေးလ်သို့ ကုဒ်ပို့ပေးရန် တောင်းဆိုပြီး ၂ မိနစ်အတွင်း ကုဒ်နှစ်ခုလုံးကို ထည့်ပါ။",
+    "အတည်ပြုရန်",
+    "ကုဒ်အသစ် ထည့်ပြီး ထပ်စမ်းကြည့်ပါ။",
+    "ကြိုးစားမှု အကြိမ်ရေ များလွန်းနေပါသည်။ နောက်မှ ထပ်စမ်းကြည့်ပါ။",
+    "အီးမေးလ်မှ ကုဒ်",
+    "အထောက်အထားစိစစ်ရေးအက်ပ်မှ ကုဒ်",
+    "သင့် StartupBot အကောင့်ဝင်ရန် ကုဒ်",
+    "ဤကုဒ်သည် ၂ မိနစ်အကြာတွင် သက်တမ်းကုန်ပါမည်။ မည်သူ့ကိုမျှ လုံးဝမပေးပါနှင့်။"
+  ],
+  "ta": [
+    "மின்னஞ்சல் மூலம் குறியீட்டைக் கோரவும். பிறகு 2 நிமிடங்களுக்குள் இரு குறியீடுகளையும் உள்ளிடவும்.",
+    "சரிபார்க்கவும்",
+    "புதிய குறியீட்டை உள்ளிட்டு மீண்டும் முயலவும்.",
+    "அதிக முறை முயன்றுவிட்டீர்கள். பிறகு மீண்டும் முயலவும்.",
+    "மின்னஞ்சல் குறியீடு",
+    "அங்கீகாரச் செயலியின் குறியீடு",
+    "உங்கள் StartupBot உள்நுழைவுக் குறியீடு",
+    "இந்தக் குறியீடு 2 நிமிடங்களில் காலாவதியாகும். இதை யாருடனும் ஒருபோதும் பகிர வேண்டாம்."
+  ],
+  "te": [
+    "మీ ఇమెయిల్‌కు కోడ్ పంపమని కోరండి. తర్వాత 2 నిమిషాల్లో రెండు కోడ్‌లనూ నమోదు చేయండి.",
+    "ధృవీకరించండి",
+    "కొత్త కోడ్‌ను నమోదు చేసి మళ్లీ ప్రయత్నించండి.",
+    "చాలా సార్లు ప్రయత్నించారు. తర్వాత మళ్లీ ప్రయత్నించండి.",
+    "ఇమెయిల్‌లోని కోడ్",
+    "ప్రామాణీకరణ యాప్‌లోని కోడ్",
+    "మీ StartupBot సైన్-ఇన్ కోడ్",
+    "ఈ కోడ్ గడువు 2 నిమిషాల్లో ముగుస్తుంది. దీన్ని ఎవరితోనూ ఎప్పుడూ పంచుకోవద్దు."
+  ],
+  "mr": [
+    "ईमेलवर कोड मागवा, त्यानंतर 2 मिनिटांच्या आत दोन्ही कोड प्रविष्ट करा.",
+    "पडताळा",
+    "नवीन कोड प्रविष्ट करून पुन्हा प्रयत्न करा.",
+    "खूप वेळा प्रयत्न झाले आहेत. नंतर पुन्हा प्रयत्न करा.",
+    "ईमेलवरील कोड",
+    "प्रमाणीकरण अ‍ॅपमधील कोड",
+    "तुमचा StartupBot साइन-इन कोड",
+    "या कोडची मुदत 2 मिनिटांत संपेल. हा कोड कधीही कोणालाही सांगू नका."
+  ],
+  "gu": [
+    "તમારા ઇમેઇલ પર કોડ મંગાવો, પછી 2 મિનિટની અંદર બંને કોડ દાખલ કરો.",
+    "ચકાસો",
+    "નવો કોડ દાખલ કરીને ફરી પ્રયત્ન કરો.",
+    "ઘણા બધા પ્રયત્નો થઈ ગયા છે. પછી ફરી પ્રયત્ન કરો.",
+    "ઇમેઇલમાં મળેલો કોડ",
+    "પ્રમાણક ઍપનો કોડ",
+    "તમારો StartupBot સાઇન-ઇન કોડ",
+    "આ કોડની સમયમર્યાદા 2 મિનિટમાં પૂરી થશે. આ કોડ ક્યારેય કોઈને જણાવશો નહીં."
+  ],
+  "pa": [
+    "ਆਪਣੀ ਈਮੇਲ ’ਤੇ ਕੋਡ ਮੰਗਵਾਓ, ਫਿਰ 2 ਮਿੰਟਾਂ ਦੇ ਅੰਦਰ ਦੋਵੇਂ ਕੋਡ ਦਰਜ ਕਰੋ।",
+    "ਤਸਦੀਕ ਕਰੋ",
+    "ਨਵਾਂ ਕੋਡ ਦਰਜ ਕਰਕੇ ਮੁੜ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
+    "ਬਹੁਤ ਵਾਰ ਕੋਸ਼ਿਸ਼ ਕੀਤੀ ਗਈ ਹੈ। ਬਾਅਦ ਵਿੱਚ ਮੁੜ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
+    "ਈਮੇਲ ਰਾਹੀਂ ਮਿਲਿਆ ਕੋਡ",
+    "ਪ੍ਰਮਾਣੀਕਰਨ ਐਪ ਦਾ ਕੋਡ",
+    "ਤੁਹਾਡਾ StartupBot ਸਾਈਨ-ਇਨ ਕੋਡ",
+    "ਇਸ ਕੋਡ ਦੀ ਮਿਆਦ 2 ਮਿੰਟਾਂ ਵਿੱਚ ਖ਼ਤਮ ਹੋ ਜਾਵੇਗੀ। ਇਹ ਕੋਡ ਕਦੇ ਵੀ ਕਿਸੇ ਨੂੰ ਨਾ ਦੱਸੋ।"
+  ],
+  "ne": [
+    "आफ्नो इमेलमा कोड मगाउनुहोस्, त्यसपछि २ मिनेटभित्र दुवै कोड हाल्नुहोस्।",
+    "प्रमाणित गर्नुहोस्",
+    "नयाँ कोड हालेर फेरि प्रयास गर्नुहोस्।",
+    "धेरै पटक प्रयास भइसकेको छ। पछि फेरि प्रयास गर्नुहोस्।",
+    "इमेलबाट आएको कोड",
+    "प्रमाणीकरण एपको कोड",
+    "तपाईंको StartupBot साइन इन कोड",
+    "यो कोडको म्याद २ मिनेटमा सकिन्छ। यो कोड कहिल्यै कसैलाई नदिनुहोस्।"
+  ],
+  "si": [
+    "ඔබේ ඊමේල් ලිපිනයට කේතයක් එවන්නැයි ඉල්ලන්න. ඉන්පසු මිනිත්තු 2ක් ඇතුළත කේත දෙකම ඇතුළත් කරන්න.",
+    "සත්‍යාපනය කරන්න",
+    "නව කේතයක් ඇතුළත් කර නැවත උත්සාහ කරන්න.",
+    "උත්සාහ වාර ගණන ඉක්මවා ඇත. පසුව නැවත උත්සාහ කරන්න.",
+    "ඊමේල් මඟින් ලැබුණු කේතය",
+    "සත්‍යාපන යෙදුමේ කේතය",
+    "ඔබේ StartupBot පිවිසුම් කේතය",
+    "මෙම කේතය මිනිත්තු 2කින් කල් ඉකුත් වේ. එය කිසි විටෙකත් කිසිවෙකුට නොදෙන්න."
+  ],
+  "da": [
+    "Anmod om en kode via e-mail, og indtast derefter begge koder inden for 2 minutter.",
+    "Bekræft",
+    "Indtast en ny kode, og prøv igen.",
+    "For mange forsøg. Prøv igen senere.",
+    "Kode fra e-mail",
+    "Kode fra godkendelsesappen",
+    "Din loginkode til StartupBot",
+    "Koden udløber om 2 minutter. Del den aldrig med nogen."
+  ],
+  "nb": [
+    "Be om en kode på e-post, og skriv deretter inn begge kodene innen 2 minutter.",
+    "Bekreft",
+    "Skriv inn en ny kode og prøv igjen.",
+    "For mange forsøk. Prøv igjen senere.",
+    "Kode fra e-post",
+    "Kode fra autentiseringsappen",
+    "Påloggingskoden din for StartupBot",
+    "Koden utløper om 2 minutter. Del den aldri med noen."
+  ],
+  "fi": [
+    "Pyydä koodi sähköpostiisi ja anna sitten molemmat koodit 2 minuutin kuluessa.",
+    "Vahvista",
+    "Anna uusi koodi ja yritä uudelleen.",
+    "Liian monta yritystä. Yritä myöhemmin uudelleen.",
+    "Sähköpostikoodi",
+    "Todennussovelluksen koodi",
+    "Kirjautumiskoodisi StartupBot-palveluun",
+    "Koodi vanhenee 2 minuutin kuluttua. Älä koskaan kerro sitä kenellekään."
+  ],
+  "el": [
+    "Ζητήστε να λάβετε κωδικό μέσω email και έπειτα εισαγάγετε και τους δύο κωδικούς εντός 2 λεπτών.",
+    "Επαλήθευση",
+    "Εισαγάγετε νέο κωδικό και δοκιμάστε ξανά.",
+    "Πάρα πολλές προσπάθειες. Δοκιμάστε ξανά αργότερα.",
+    "Κωδικός από το email",
+    "Κωδικός εφαρμογής ελέγχου ταυτότητας",
+    "Ο κωδικός σύνδεσής σας στο StartupBot",
+    "Ο κωδικός λήγει σε 2 λεπτά. Μην τον κοινοποιήσετε ποτέ σε κανέναν."
+  ],
+  "hu": [
+    "Kérj kódot e-mailben, majd 2 percen belül add meg mindkét kódot.",
+    "Ellenőrzés",
+    "Adj meg egy új kódot, és próbáld újra.",
+    "Túl sok próbálkozás. Próbáld újra később.",
+    "E-mailben kapott kód",
+    "A hitelesítő alkalmazás kódja",
+    "A bejelentkezési kódod a StartupBot használatához",
+    "A kód 2 perc múlva lejár. Soha ne oszd meg senkivel."
+  ],
+  "bg": [
+    "Заявете код по имейл и след това въведете двата кода в рамките на 2 минути.",
+    "Потвърждаване",
+    "Въведете нов код и опитайте отново.",
+    "Твърде много опити. Опитайте отново по-късно.",
+    "Код от имейла",
+    "Код от приложението за удостоверяване",
+    "Вашият код за вход в StartupBot",
+    "Валидността на този код изтича след 2 минути. Никога не го споделяйте с никого."
+  ],
+  "hr": [
+    "Zatražite kod e-poštom, a zatim unesite oba koda u roku od 2 minute.",
+    "Potvrdi",
+    "Unesite novi kod i pokušajte ponovno.",
+    "Previše pokušaja. Pokušajte ponovno kasnije.",
+    "Kod iz e-poruke",
+    "Kod iz aplikacije za autentifikaciju",
+    "Vaš kod za prijavu na StartupBot",
+    "Ovaj kod istječe za 2 minute. Nikada ga ni s kim ne dijelite."
+  ],
+  "sr": [
+    "Затражите код имејлом, а затим унесите оба кода у року од 2 минута.",
+    "Потврди",
+    "Унесите нови код и покушајте поново.",
+    "Превише покушаја. Покушајте поново касније.",
+    "Код из имејла",
+    "Код из апликације за потврду идентитета",
+    "Ваш код за пријаву на StartupBot",
+    "Овај код истиче за 2 минута. Никада га ни са ким не делите."
+  ],
+  "sk": [
+    "Vyžiadajte si kód e-mailom a potom do 2 minút zadajte oba kódy.",
+    "Overiť",
+    "Zadajte nový kód a skúste to znova.",
+    "Príliš veľa pokusov. Skúste to znova neskôr.",
+    "Kód z e-mailu",
+    "Kód z overovacej aplikácie",
+    "Váš kód na prihlásenie do služby StartupBot",
+    "Platnosť tohto kódu vyprší o 2 minúty. Nikdy ho nikomu neprezrádzajte."
+  ],
+  "sl": [
+    "Zahtevajte kodo po e-pošti, nato v 2 minutah vnesite obe kodi.",
+    "Preveri",
+    "Vnesite novo kodo in poskusite znova.",
+    "Preveč poskusov. Poskusite znova pozneje.",
+    "Koda iz e-pošte",
+    "Koda iz aplikacije za preverjanje pristnosti",
+    "Vaša koda za prijavo v StartupBot",
+    "Koda poteče čez 2 minuti. Nikoli je ne razkrijte nikomur."
+  ],
+  "sw": [
+    "Omba kutumiwa msimbo kwa barua pepe, kisha uweke misimbo yote miwili ndani ya dakika 2.",
+    "Thibitisha",
+    "Weka msimbo mpya, kisha ujaribu tena.",
+    "Umejaribu mara nyingi sana. Jaribu tena baadaye.",
+    "Msimbo wa barua pepe",
+    "Msimbo wa programu ya kuthibitisha utambulisho",
+    "Msimbo wako wa kuingia kwenye StartupBot",
+    "Muda wa kutumia msimbo huu utaisha baada ya dakika 2. Kamwe usimpe mtu yeyote msimbo huu."
+  ],
+  "ha": [
+    "Nemi a aiko maka da lamba ta imel, sannan ka shigar da lambobin biyu cikin minti 2.",
+    "Tabbatar",
+    "Shigar da sabuwar lamba sannan ka sake gwadawa.",
+    "Ka yi ƙoƙari sau da yawa fiye da kima. Sake gwadawa daga baya.",
+    "Lambar da aka aiko ta imel",
+    "Lambar manhajar tabbatar da shaidar mai amfani",
+    "Lambar shiga StartupBot ɗinka",
+    "Wa’adin wannan lamba zai ƙare bayan minti 2. Kada ka taɓa ba kowa wannan lamba."
+  ],
+  "yo": [
+    "Béèrè pé kí a fi kóòdù ránṣẹ́ sí ọ ní ímeèlì, lẹ́yìn náà tẹ kóòdù méjèèjì láàárín ìṣẹ́jú 2.",
+    "Ṣe ìmúdájú",
+    "Tẹ kóòdù tuntun kí o sì tún gbìyànjú.",
+    "O ti gbìyànjú lọ́pọ̀ ìgbà jù. Tún gbìyànjú nígbà míì.",
+    "Kóòdù láti inú ímeèlì",
+    "Kóòdù ohun èlò ìmúdájú ìdánimọ̀",
+    "Kóòdù rẹ láti wọlé sí StartupBot",
+    "Àkókò lílo kóòdù yìí yóò parí lẹ́yìn ìṣẹ́jú 2. Má ṣe fún ẹnikẹ́ni ní kóòdù yìí láé."
+  ],
+  "ig": [
+    "Rịọ ka e zitere gị koodu n’ozi ịntanetị, tinyezie koodu abụọ ahụ n’ime nkeji 2.",
+    "Kwenye",
+    "Tinye koodu ọhụrụ ma nwaa ọzọ.",
+    "Ị nwaala ọtụtụ ugboro karịa ka e kwere. Nwaa ọzọ ma emechaa.",
+    "Koodu ozi ịntanetị",
+    "Koodu ngwa nkwenye njirimara",
+    "Koodu gị iji banye na StartupBot",
+    "Koodu a ga-agwụ n’ime nkeji 2. Enyekwala onye ọ bụla koodu a ma ọlị."
+  ],
+  "am": [
+    "ኮድ በኢሜይል እንዲላክልዎ ይጠይቁ፣ ከዚያም ሁለቱንም ኮዶች በ2 ደቂቃ ውስጥ ያስገቡ።",
+    "ያረጋግጡ",
+    "አዲስ ኮድ አስገብተው እንደገና ይሞክሩ።",
+    "በጣም ብዙ ጊዜ ሞክረዋል። ቆይተው እንደገና ይሞክሩ።",
+    "የኢሜይል ኮድ",
+    "የማንነት ማረጋገጫ መተግበሪያ ኮድ",
+    "የStartupBot መግቢያ ኮድዎ",
+    "የዚህ ኮድ የአገልግሎት ጊዜ በ2 ደቂቃ ውስጥ ያበቃል። ኮዱን ለማንም በፍጹም አያጋሩ።"
+  ],
+  "zu": [
+    "Cela ukuthi uthunyelwe ikhodi nge-imeyili, bese ufaka womabili amakhodi kungakapheli imizuzu emi-2.",
+    "Qinisekisa",
+    "Faka ikhodi entsha bese uzama futhi.",
+    "Usuzame izikhathi eziningi kakhulu. Zama futhi kamuva.",
+    "Ikhodi ye-imeyili",
+    "Ikhodi yohlelo lokuqinisekisa ubuwena",
+    "Ikhodi yakho yokungena ku-StartupBot",
+    "Le khodi izophelelwa yisikhathi ngemva kwemizuzu emi-2. Ungalokothi uyinike omunye umuntu."
+  ],
+  "af": [
+    "Versoek ’n kode per e-pos en voer dan albei kodes binne 2 minute in.",
+    "Verifieer",
+    "Voer ’n nuwe kode in en probeer weer.",
+    "Te veel pogings. Probeer later weer.",
+    "E-poskode",
+    "Kode uit die stawingsprogram",
+    "Jou aanmeldkode vir StartupBot",
+    "Hierdie kode verval oor 2 minute. Moet dit nooit met enigiemand deel nie."
+  ],
+  "so": [
+    "Codso in koodh laguugu soo diro iimayl, ka dibna geli labada koodh 2 daqiiqo gudahood.",
+    "Xaqiiji",
+    "Geli koodh cusub oo mar kale isku day.",
+    "Waxaad isku dayday marar aad u badan. Mar kale isku day goor dambe.",
+    "Koodhka iimaylka",
+    "Koodhka abka xaqiijinta aqoonsiga",
+    "Koodhkaaga gelitaanka StartupBot",
+    "Koodhkani wuxuu dhacayaa 2 daqiiqo ka dib. Weligaa cidna ha la wadaagin."
+  ],
+  "rw": [
+    "Saba kohererezwa kode kuri imeyili yawe, hanyuma wandike kode zombi mu minota 2.",
+    "Emeza",
+    "Andika kode nshya maze wongere ugerageze.",
+    "Wagerageje inshuro nyinshi cyane. Ongera ugerageze nyuma.",
+    "Kode yo kuri imeyili",
+    "Kode ya porogaramu igenzura umwirondoro",
+    "Kode yawe yo kwinjira kuri StartupBot",
+    "Iyi kode irarangira nyuma y’iminota 2. Ntuzigere uyiha undi muntu."
+  ],
+  "om": [
+    "Koodiin imeeliidhaan akka siif ergamu gaafadhu, achiis daqiiqaa 2 keessatti koodii lamaan galchi.",
+    "Mirkaneessi",
+    "Koodii haaraa galchii irra deebi'ii yaali.",
+    "Daangaa yaalii darbiteetta. Booda irra deebi'ii yaali.",
+    "Koodii imeelii",
+    "Koodii appii eenyummaa mirkaneessu",
+    "Koodii kee ittiin StartupBot seentu",
+    "Yeroon koodiin kun tajaajilu daqiiqaa 2 booda dhuma. Gonkumaa nama kamiifuu hin kennin."
+  ],
+  "kk": [
+    "Электрондық поштаңызға код жіберуді сұраңыз, содан кейін екі кодты да 2 минут ішінде енгізіңіз.",
+    "Растау",
+    "Жаңа кодты енгізіп, әрекетті қайталаңыз.",
+    "Әрекеттер саны шектен асты. Кейінірек қайталап көріңіз.",
+    "Электрондық поштадағы код",
+    "Жеке басты растау қолданбасындағы код",
+    "StartupBot қызметіне кіру кодыңыз",
+    "Бұл кодтың жарамдылық мерзімі 2 минуттан кейін аяқталады. Оны ешқашан ешкімге айтпаңыз."
+  ],
+  "uz": [
+    "Elektron pochtangizga kod yuborilishini soʻrang, soʻng 2 daqiqa ichida ikkala kodni ham kiriting.",
+    "Tasdiqlash",
+    "Yangi kodni kiriting va qayta urinib koʻring.",
+    "Urinishlar soni chegaradan oshdi. Keyinroq qayta urinib koʻring.",
+    "Elektron pochtadagi kod",
+    "Shaxsni tasdiqlash ilovasidagi kod",
+    "StartupBot xizmatiga kirish kodingiz",
+    "Bu kodning amal qilish muddati 2 daqiqadan soʻng tugaydi. Uni hech qachon hech kimga bermang."
+  ],
+  "az": [
+    "E-poçtunuza kod göndərilməsini istəyin, sonra hər iki kodu 2 dəqiqə ərzində daxil edin.",
+    "Təsdiqlə",
+    "Yeni kodu daxil edib yenidən cəhd edin.",
+    "Cəhdlərin sayı həddi keçib. Daha sonra yenidən cəhd edin.",
+    "E-poçtdakı kod",
+    "Kimlik doğrulama tətbiqindəki kod",
+    "StartupBot hesabınıza giriş kodunuz",
+    "Bu kodun etibarlılıq müddəti 2 dəqiqədən sonra bitir. Onu heç vaxt heç kimlə paylaşmayın."
+  ],
+  "ka": [
+    "მოითხოვეთ კოდი ელფოსტაზე, შემდეგ კი 2 წუთის განმავლობაში შეიყვანეთ ორივე კოდი.",
+    "დადასტურება",
+    "შეიყვანეთ ახალი კოდი და კვლავ სცადეთ.",
+    "მცდელობების რაოდენობამ ზღვარს გადააჭარბა. მოგვიანებით სცადეთ.",
+    "ელფოსტით მიღებული კოდი",
+    "ავთენტიფიკაციის აპის კოდი",
+    "თქვენი კოდი StartupBot-ში შესასვლელად",
+    "კოდს ვადა 2 წუთში გაუვა. არასოდეს გაუზიაროთ ის სხვას."
+  ],
+  "hy": [
+    "Խնդրեք, որ կոդն ուղարկվի ձեր էլփոստին, ապա 2 րոպեի ընթացքում մուտքագրեք երկու կոդերն էլ։",
+    "Հաստատել",
+    "Մուտքագրեք նոր կոդ և կրկին փորձեք։",
+    "Փորձերի քանակը գերազանցել է թույլատրելի սահմանը։ Ավելի ուշ կրկին փորձեք։",
+    "Էլփոստով ստացված կոդ",
+    "Ինքնությունը հաստատող հավելվածի կոդ",
+    "StartupBot մուտք գործելու ձեր կոդը",
+    "Այս կոդի վավերականության ժամկետը կլրանա 2 րոպեից։ Երբեք այն ոչ ոքի մի հայտնեք։"
+  ],
+  "mn": [
+    "Имэйлээр код авах хүсэлт гаргаад, 2 минутын дотор хоёр кодыг хоёуланг нь оруулна уу.",
+    "Баталгаажуулах",
+    "Шинэ код оруулаад дахин оролдоно уу.",
+    "Хэт олон удаа оролдлоо. Дараа дахин оролдоно уу.",
+    "Имэйлээр ирсэн код",
+    "Баталгаажуулагч аппын код",
+    "Таны StartupBot-д нэвтрэх код",
+    "Энэ кодын хүчинтэй хугацаа 2 минутын дараа дуусна. Кодоо хэнд ч бүү хэлээрэй."
+  ],
+  "kn": [
+    "ನಿಮ್ಮ ಇಮೇಲ್‌ಗೆ ಕೋಡ್ ಕಳುಹಿಸಲು ವಿನಂತಿಸಿ, ನಂತರ 2 ನಿಮಿಷಗಳೊಳಗೆ ಎರಡೂ ಕೋಡ್‌ಗಳನ್ನು ನಮೂದಿಸಿ.",
+    "ಪರಿಶೀಲಿಸಿ",
+    "ಹೊಸ ಕೋಡ್ ನಮೂದಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+    "ತುಂಬಾ ಬಾರಿ ಪ್ರಯತ್ನಿಸಿದ್ದೀರಿ. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+    "ಇಮೇಲ್‌ನಲ್ಲಿ ಬಂದ ಕೋಡ್",
+    "ದೃಢೀಕರಣ ಆ್ಯಪ್‌ನ ಕೋಡ್",
+    "ನಿಮ್ಮ StartupBot ಸೈನ್-ಇನ್ ಕೋಡ್",
+    "ಈ ಕೋಡ್‌ನ ಅವಧಿ 2 ನಿಮಿಷಗಳಲ್ಲಿ ಮುಗಿಯುತ್ತದೆ. ಇದನ್ನು ಎಂದಿಗೂ ಯಾರೊಂದಿಗೂ ಹಂಚಿಕೊಳ್ಳಬೇಡಿ."
+  ],
+  "ml": [
+    "ഇമെയിലിൽ കോഡ് ലഭിക്കാൻ അഭ്യർഥിക്കുക. തുടർന്ന് 2 മിനിറ്റിനുള്ളിൽ രണ്ട് കോഡുകളും നൽകുക.",
+    "പരിശോധിക്കുക",
+    "പുതിയ കോഡ് നൽകി വീണ്ടും ശ്രമിക്കുക.",
+    "വളരെയധികം തവണ ശ്രമിച്ചു. പിന്നീട് വീണ്ടും ശ്രമിക്കുക.",
+    "ഇമെയിലിൽ ലഭിച്ച കോഡ്",
+    "ഓതന്റിക്കേറ്റർ ആപ്പിലെ കോഡ്",
+    "നിങ്ങളുടെ StartupBot സൈൻ ഇൻ കോഡ്",
+    "ഈ കോഡിന്റെ കാലാവധി 2 മിനിറ്റിനുള്ളിൽ അവസാനിക്കും. ഇത് ഒരിക്കലും ആരുമായും പങ്കിടരുത്."
+  ],
+  "ca": [
+    "Sol·licita un codi per correu electrònic i després introdueix tots dos codis en un termini de 2 minuts.",
+    "Verifica",
+    "Introdueix un codi nou i torna-ho a provar.",
+    "Massa intents. Torna-ho a provar més tard.",
+    "Codi del correu electrònic",
+    "Codi de l’aplicació d’autenticació",
+    "El teu codi d’accés a StartupBot",
+    "Aquest codi caduca d’aquí a 2 minuts. No el comparteixis mai amb ningú."
+  ],
+  "ps": [
+    "خپل برېښنالیک ته کوډ وغواړئ، بیا د ۲ دقیقو په دننه کې دواړه کوډونه ولیکئ.",
+    "تصدیق کړئ",
+    "نوی کوډ ولیکئ او بیا هڅه وکړئ.",
+    "ډېرې هڅې مو کړې دي. وروسته بیا هڅه وکړئ.",
+    "د برېښنالیک کوډ",
+    "د هویت تاییدولو د اپلېکېشن کوډ",
+    "StartupBot ته د ننوتلو لپاره ستاسو کوډ",
+    "د دې کوډ موده ۲ دقیقې وروسته پای ته رسېږي. دا کوډ هېڅکله له چا سره مه شریکوئ."
+  ]
+}

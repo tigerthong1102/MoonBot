@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { AiTwinProfile } from "../../../shared/ai-twin";
+import { TwinMemoryMatches } from "../TwinMemoryMatches";
 import { t } from "@/lib/i18n";
 import type { VerifiedPage } from "./brain";
 import { watchBrainPages } from "./brain-erasure";
@@ -86,6 +87,7 @@ export function TwinReferenceAnswer({ twin, question, disabled, lookupLesson }: 
     </div>
     {next && <button className="ui-button" type="button" disabled={disabled} onClick={() => void run(false, undefined, next)}>{t("twinRef.next")}</button>}
     {state === "missing" && <p role="status">{t("settings.aiTwin.lessonMissing")}</p>}
+    {state === "missing" && !disabled && lookupLesson && <TwinMemoryMatches question={question}/>}
     {state === "failed" && <p role="alert">{t("twinRef.failed")}</p>}
     {state === "forgot" && <p role="status">{t("twinRef.forgot")}</p>}
     {answer === null && <p role="status">{t("twinRef.empty")}</p>}

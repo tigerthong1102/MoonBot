@@ -227,12 +227,13 @@ describe("release files", () => {
   });
 });
 
-describe("adding from the shelf past five bots", () => {
-  it("adds a team to a Cloud that has five already, and refuses one past the workspace's ceiling as no broken package", async () => {
+describe("adding from the shelf", () => {
+  it("adds a team once to a Cloud with more than 100 bots", async () => {
     const app = await installation();
-    for (let i = 0; i < 5; i++) app.store.createBot({ name: `Bot ${i}` });
-    let maxBots = 7;
-    const deps = () => ({ ...app.importDeps, maxBots });
+    const { batchSaves } = await import("./save-batch.ts");
+    batchSaves(() => {
+      for (let i = 0; i < 101; i++) app.store.createBot({ name: `Bot ${i}` }, { seedMessages: false });
+    });
     const library = app.open();
     const team = release("full-team.v2.json");
     app.writeBlob(team.bytes);
@@ -241,16 +242,12 @@ describe("adding from the shelf past five bots", () => {
     const before = app.store.bots.length;
     app.posted.length = 0;
 
-    expect(library.add(TEAM_ID, deps())).toMatchObject({ ok: false, status: 409, code: "too_many_bots" });
+    expect(library.add(TEAM_ID, app.importDeps)).toMatchObject({ ok: true, status: 201 });
+    expect(library.add(TEAM_ID, app.importDeps)).toMatchObject({ ok: true, status: 200, value: { alreadyAdded: true } });
     await library.settled();
-    expect(app.store.bots).toHaveLength(before);
+    expect(app.store.bots).toHaveLength(before + 3);
     expect(app.posted.flatMap((report: { packages: Array<{ state: string }> }) => report.packages).filter((row) => row.state === "failed")).toEqual([]);
     expect(app.readState().adding ?? {}).toEqual({});
-
-    maxBots = 100;
-    const added = library.add(TEAM_ID, deps());
-    expect(added).toMatchObject({ ok: true, status: 201 });
-    expect(app.store.bots.length).toBe(before + 3);
   });
 });
 

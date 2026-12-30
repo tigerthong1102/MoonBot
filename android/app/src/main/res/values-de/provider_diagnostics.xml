@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="provider_diagnostics_title">Anbieterdiagnose</string>
+    <string name="provider_diagnostics_explanation">Nur zwischengespeicherte Werte. Keine Anbieterprüfung, Abbuchung oder Zurücksetzung wird ausgelöst.</string>
+    <string name="provider_diagnostics_read">Zwischengespeicherte Daten lesen</string>
+    <string name="provider_diagnostics_failed">Diagnose konnte nicht gelesen werden. Verbinden Sie sich als Administrator mit einem aktualisierten Host.</string>
+    <string name="provider_diagnostics_snapshot">Abgerufen am</string>
+    <string name="provider_diagnostics_empty">Keine zwischengespeicherten Anbieterdaten</string>
+    <string name="provider_diagnostics_truncated">Einige Anbieter werden nicht angezeigt.</string>
+    <string name="provider_diagnostics_available">Status: verfügbar</string>
+    <string name="provider_diagnostics_unavailable">Status: nicht verfügbar</string>
+    <string name="provider_diagnostics_health_stale">Statuswert ist veraltet</string>
+    <string name="provider_diagnostics_health_unknown">Status nicht gemeldet</string>
+    <string name="provider_diagnostics_usage_stale">Nutzungswert ist veraltet</string>
+    <string name="provider_diagnostics_five_hour">5-Stunden-Zeitraum</string>
+    <string name="provider_diagnostics_weekly">Wochenzeitraum</string>
+    <string name="provider_diagnostics_other_window">Anderer Zeitraum</string>
+    <string name="provider_diagnostics_used">Verbraucht</string>
+    <string name="provider_diagnostics_reset">Gemeldete Zurücksetzung</string>
+    <string name="provider_diagnostics_reset_unknown">Zeitpunkt der Zurücksetzung nicht gemeldet</string>
+    <string name="provider_diagnostics_usage_unknown">Nutzung nicht gemeldet</string>
+    <string name="provider_diagnostics_recorded">Erfasst am</string>
+    <string name="provider_diagnostics_other_provider">Anderer Anbieter</string>
+</resources>

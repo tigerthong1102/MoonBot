@@ -1,6 +1,15 @@
 package com.openmausbot.companion.ui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Icon
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -11,7 +20,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +38,7 @@ internal fun SearchableModelPicker(
     available: Set<String>,
     selected: String,
     enabled: Boolean,
+    details: (String) -> ModelDisplayGuide? = { null },
     onSelect: (String) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
@@ -42,7 +51,7 @@ internal fun SearchableModelPicker(
     val matches = ModelRules.filterModels(choices, query)
     AlertDialog(
         onDismissRequest = { open = false },
-        title = { Text(label) },
+        title = { DismissibleSheetTitle(label, { open = false }) },
         text = {
             Column {
                 OutlinedTextField(
@@ -59,9 +68,23 @@ internal fun SearchableModelPicker(
                         DropdownMenuItem(
                             modifier = Modifier.semantics { this.selected = current },
                             text = {
-                                Column {
-                                    Text(choice.label, color = if (current) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Unspecified)
-                                    if (choice.label != choice.id) Text(choice.id, style = MaterialTheme.typography.bodySmall)
+                                val guide=if(choice.id in available) details(choice.id) else null
+                                Row(verticalAlignment=Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(choice.label)
+                                        guide?.strength?.let { Text(it,style=MaterialTheme.typography.bodySmall) }
+                                        if(choice.label!=choice.id) Text(choice.id,style=MaterialTheme.typography.bodySmall)
+                                    }
+                                    if(guide!=null) {
+                                        Spacer(Modifier.width(8.dp))
+                                        Column(Modifier.weight(0.85f),horizontalAlignment=Alignment.End) {
+                                            for(line in guide.rates) Text(line,textAlign=TextAlign.End,
+                                                style=MaterialTheme.typography.bodySmall.copy(fontFeatureSettings="tnum"))
+                                        }
+                                    }
+                                    Box(Modifier.width(24.dp),contentAlignment=Alignment.CenterEnd) {
+                                        if(current) Icon(Icons.Filled.Check,contentDescription=null,tint=MaterialTheme.colorScheme.primary)
+                                    }
                                 }
                             },
                             enabled = choice.id in available,
@@ -71,8 +94,6 @@ internal fun SearchableModelPicker(
                 }
             }
         },
-        confirmButton = {
-            TextButton(onClick = { open = false }) { Text(stringResource(R.string.ui_close)) }
-        },
+        confirmButton = {},
     )
 }

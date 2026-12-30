@@ -80,6 +80,15 @@ const alwaysAllow = (onError?: (message: string) => void) => flushSync(() => dis
   alwaysAllow: { botId: "bot", key: allowKey }, onError,
 }));
 
+it("releases a pending decision when the server reports an unavailable request over HTTP 200", async () => {
+  decision = () => json({ ok: true, outcome: "unavailable" });
+  const onError = vi.fn();
+  flushSync(() => dispatch({ type: "decideRequest", threadId: "thread", requestId: "gone", behavior: "deny", onError }));
+  await settle();
+  expect(onError).toHaveBeenCalledOnce();
+  expect(writes).toEqual(["/api/threads/thread/respond"]);
+});
+
 describe("Always allow on an approval card", () => {
   it("saves the grant and then approves the request", async () => {
     let finishSave!: (response: Response) => void;
@@ -109,26 +118,50 @@ describe("opening a newly created work bot", () => {
   it("opens the new bot when the transferred work is held for review", async () => {
     decision = () => json({ routingState: "held_for_review", result: { state: "applied", bots: [{ id: "new-bot", action: "created" }] } });
     botRead = () => json({ bot: { ...bot, id: "new-bot", threadId: "new-thread", tasks: [{ threadId: "new-thread", title: "Thread", createdAt: 1 }], messages: [] } });
-    flushSync(() => dispatch({ type: "decideRequest", threadId: "thread", requestId: "work-request", behavior: "allow", openCreatedBot: true }));
+    flushSync(() => dispatch({ type: "decideRequest", threadId: "thread", requestId: "held-review", behavior: "allow", openCreatedBot: true }));
     await settle();
     expect(seen.selectedId).toBe("new-bot");
   });
+  it("keeps the receipt without opening a late transcript after the timeout", async () => {
+    const delayed = Promise.withResolvers<Response>();
+    const result = { state: "applied", bots: [{ id: "new-bot", action: "created" }] };
+    decision = () => json({ routingState: "dispatched", result });
+    botRead = () => delayed.promise;
+    vi.useFakeTimers();
+    try {
+      flushSync(() => dispatch({ type: "select", id: "bot" }));
+      flushSync(() => dispatch({ type: "decideRequest", threadId: "thread", requestId: "late", behavior: "allow", openCreatedBot: true }));
+      await vi.advanceTimersByTimeAsync(31_000);
+      expect(seen.workDecisions?.get(JSON.stringify(["thread", "late"]))).toMatchObject({
+        phase: "applied", result, navigationError: expect.any(String),
+      });
+      delayed.resolve(await json({ bot: { ...bot, id: "new-bot", threadId: "new-thread", messages: [] } }));
+      await vi.advanceTimersByTimeAsync(10);
+      expect(seen.selectedId).toBe("bot");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("does not open a bot when its transcript snapshot is missing", async () => {
     decision = () => json({ routingState: "dispatched", result: { state: "applied", bots: [{ id: "new-bot", action: "created" }] } });
     botRead = () => json({ bot: { ...bot, id: "new-bot", threadId: "new-thread", messages: undefined } });
     const onError = vi.fn();
     flushSync(() => dispatch({ type: "select", id: "bot" }));
-    flushSync(() => dispatch({ type: "decideRequest", threadId: "thread", requestId: "work-request", behavior: "allow", openCreatedBot: true, onError }));
+    flushSync(() => dispatch({ type: "decideRequest", threadId: "thread", requestId: "missing-transcript", behavior: "allow", openCreatedBot: true, onError }));
     await settle();
     expect(seen.selectedId).toBe("bot");
     expect(onError).toHaveBeenCalledOnce();
+    expect(seen.workDecisions?.get(JSON.stringify(["thread", "missing-transcript"]))).toMatchObject({
+      phase: "applied", navigationError: onError.mock.calls[0][0],
+    });
   });
 
   it("does not change conversations after the user navigates while the bot loads", async () => {
     let release!: (response: Response) => void;
     decision = () => json({ routingState: "dispatched", result: { state: "applied", bots: [{ id: "new-bot", action: "created" }] } });
     botRead = () => new Promise(resolve => { release = resolve; });
-    flushSync(() => dispatch({ type: "decideRequest", threadId: "thread", requestId: "work-request", behavior: "allow", openCreatedBot: true }));
+    flushSync(() => dispatch({ type: "decideRequest", threadId: "thread", requestId: "navigated", behavior: "allow", openCreatedBot: true }));
     await settle();
     flushSync(() => dispatch({ type: "select", id: "bot" }));
     const created = { ...bot, id: "new-bot", threadId: "new-thread", tasks: [{ threadId: "new-thread", title: "Thread", createdAt: 1 }], messages: [] };
@@ -141,7 +174,7 @@ describe("opening a newly created work bot", () => {
     let release!: (response: Response) => void;
     decision = () => json({ routingState: "dispatched", result: { state: "applied", bots: [{ id: "new-bot", action: "created" }] } });
     botRead = () => new Promise(resolve => { release = resolve; });
-    flushSync(() => dispatch({ type: "decideRequest", threadId: "thread", requestId: "work-request", behavior: "allow", openCreatedBot: true }));
+    flushSync(() => dispatch({ type: "decideRequest", threadId: "thread", requestId: "available", behavior: "allow", openCreatedBot: true }));
     await settle();
     expect(seen.selectedId).not.toBe("new-bot");
     const created = { ...bot, id: "new-bot", threadId: "new-thread", tasks: [{ threadId: "new-thread", title: "Thread", createdAt: 1 }], messages: [] };
@@ -150,4 +183,63 @@ describe("opening a newly created work bot", () => {
     expect(seen.selectedId).toBe("new-bot");
     expect(seen.bots.some(candidate => candidate.id === "new-bot")).toBe(true);
   });
+});
+
+it("posts a handoff decision only once across two cards, then accepts a retry after refusal", async () => {
+  let release!: (response: Response) => void;
+  decision = () => new Promise(resolve => { release = resolve; });
+  const onError = vi.fn();
+  const send = () => dispatch({ type: "decideRequest", threadId: "thread", requestId: "handoff", behavior: "allow", openCreatedBot: true, onError });
+  flushSync(() => { send(); send(); });
+  await settle();
+  expect(writes.filter(path => path.endsWith("/respond"))).toHaveLength(1);
+  const key = JSON.stringify(["thread", "handoff"]);
+  expect(seen.workDecisions?.get(key)?.phase).toBe("pending");
+  flushSync(() => dispatch({ type: "select", id: "bot" }));
+  release(await json({ error: "Transfer unavailable" }, 409));
+  await settle();
+  expect(onError).toHaveBeenCalledOnce();
+  expect(seen.error).toBeNull();
+  expect(seen.workDecisions?.get(key)).toEqual({ phase: "failed", error: onError.mock.calls[0][0] });
+  const result = { state: "applied", bots: [], newTeams: [] };
+  decision = () => json({ ok: true, result });
+  flushSync(send);
+  await settle();
+  expect(writes.filter(path => path.endsWith("/respond"))).toHaveLength(2);
+  expect(seen.workDecisions?.get(key)).toEqual({ phase: "applied", result });
+});
+
+it.each([
+  ["not-settled", { settlementPending: true, message: "Still processing" }],
+  ["interrupted", { routingState: "interrupted" }],
+] as const)("scopes a %s routing warning to the original offer after navigation", async (requestId, response) => {
+  let release!: (response: Response) => void;
+  decision = () => new Promise(resolve => { release = resolve; });
+  const send = () => dispatch({ type: "decideRequest", threadId: "thread", requestId, behavior: "allow", openCreatedBot: true });
+  flushSync(send);
+  await settle();
+  flushSync(() => dispatch({ type: "select", id: "bot" }));
+  release(await json(response));
+  await settle();
+  expect(seen.workDecisions?.get(JSON.stringify(["thread", requestId]))).toEqual({ phase: "applied", error: expect.any(String) });
+  expect(seen.error).toBeNull();
+  flushSync(send);
+  await settle();
+  expect(writes.filter(path => path.endsWith("/respond"))).toHaveLength(1);
+});
+
+it.each(["allow", "deny"] as const)("keeps the %s response until the live card catches up", async behavior => {
+  const requestId = "before-stream-" + behavior;
+  const result = { state: behavior === "allow" ? "applied" : "denied", bots: [], newTeams: [] };
+  decision = () => json({ ok: true, result });
+  const send = () => dispatch({ type: "decideRequest", threadId: "thread", requestId, behavior, openCreatedBot: behavior === "allow" });
+  flushSync(send);
+  await settle();
+  flushSync(send);
+  await settle();
+  expect(writes.filter(path => path.endsWith("/respond"))).toHaveLength(1);
+  const key = JSON.stringify(["thread", requestId]);
+  expect(seen.workDecisions?.get(key)).toEqual({ phase: "applied", result });
+  flushSync(() => dispatch({ type: "workDecision", key }));
+  expect(seen.workDecisions?.has(key)).toBe(false);
 });

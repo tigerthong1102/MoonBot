@@ -77,11 +77,27 @@ export function logSubject(topic: Subject, kind: Signal = "use") {
   sent.add(key);
   queue({ action: "signal", topic, kind });
 }
-export async function updateChoices(profile: Profile, action: Action, preferences?: Choices) {
+export async function updateChoices(profile: Profile, action: Action, preferences?: Choices, onLateSave?: () => void) {
   forgetUpdates();
-  const result = await discoveryRequest({ owner: profile.owner, revision: profile.revision, action, preferences });
-  if (!result || !(result as { ok?: boolean }).ok) throw Error("Refresh updates");
-  window.dispatchEvent(new Event("startupbot:updates-changed"));
+  const controller = new AbortController();
+  let timer: number | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = window.setTimeout(() => {
+      controller.abort();
+      reject(Error("Refresh updates"));
+    }, 15_000);
+  });
+  try {
+    const body = { owner: profile.owner, revision: profile.revision, action, preferences };
+    const confirmed = discoveryRequest(body, controller.signal).then(result => {
+      if (!result || !(result as { ok?: boolean }).ok) throw Error("Refresh updates");
+      window.dispatchEvent(new Event("startupbot:updates-changed"));
+      if (controller.signal.aborted) onLateSave?.();
+    });
+    await Promise.race([confirmed, deadline]);
+  } finally {
+    window.clearTimeout(timer);
+  }
 }
 
 let chain = Promise.resolve();

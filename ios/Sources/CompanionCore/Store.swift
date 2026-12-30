@@ -24,6 +24,8 @@ public struct QueuedSend: Decodable, Identifiable, Hashable, Sendable {
 
 public struct CompanionState: Sendable {
     public var bots: [Bot] = []
+    private var sectionOrder: [String] = []
+    public private(set) var planOnly = false
     public var rooms: [Room] = []
     public var messages: [String: [Message]] = [:]
     public var hasMore: [String: Bool] = [:]
@@ -31,6 +33,7 @@ public struct CompanionState: Sendable {
     public var activeLeafIds: [String: String] = [:]
     public var cursor: String?
     public var notifications: [NotificationFrame] = []
+    public private(set) var liveTurns: [String: String] = [:]
     public var streaming: [String: String] = [:]
     public var reasoning: [String: String] = [:]
     public var screens: [String: ScreenFrame] = [:]
@@ -78,28 +81,40 @@ public struct CompanionState: Sendable {
         rooms.lazy.compactMap { $0.projected(forThread: threadId) }.first
     }
 
+    public func hasSameSectionOrder(as fleet: Fleet) -> Bool {
+        sectionOrder == fleet.sections
+    }
+
     public var sidebarSections: [SidebarSection] {
-        let visibleBots = bots.filter { $0.hidden != true }
-        let visibleChannels = rooms.filter { $0.dm != true }
-        let sectionChiefs = visibleBots.filter {
-            $0.chiefOfStaff == true && Self.sectionName($0.section) != nil
-        }
-        let sectionBots = visibleBots.filter {
-            $0.chiefOfStaff != true && !Self.isSidebarPinned($0) && Self.sectionName($0.section) != nil
-        }
         var names: [String] = []
-        for raw in sectionBots.map(\.section) + sectionChiefs.map(\.section) + visibleChannels.map(\.section) {
-            guard let name = Self.sectionName(raw), !names.contains(name) else { continue }
-            names.append(name)
+        var groups: [String: SidebarSection] = [:]
+        func include(_ raw: String?) -> String? {
+            guard let name = Self.sectionName(raw) else { return nil }
+            if groups[name] == nil {
+                names.append(name)
+                groups[name] = SidebarSection(name: name, chiefs: [], bots: [], channels: [])
+            }
+            return name
         }
-        return names.map { name in
-            SidebarSection(
-                name: name,
-                chiefs: sectionChiefs.filter { Self.sectionName($0.section) == name },
-                bots: sectionBots.filter { Self.sectionName($0.section) == name },
-                channels: visibleChannels.filter { Self.sectionName($0.section) == name }
-            )
+        for bot in bots where bot.hidden != true && bot.chiefOfStaff != true && !Self.isSidebarPinned(bot) {
+            if let name = include(bot.section) { groups[name]?.bots.append(bot) }
         }
+        for chief in bots where chief.hidden != true && chief.chiefOfStaff == true {
+            if let name = include(chief.section) { groups[name]?.chiefs.append(chief) }
+        }
+        for channel in rooms where channel.dm != true {
+            if let name = include(channel.section) { groups[name]?.channels.append(channel) }
+        }
+        if !sectionOrder.isEmpty {
+            var rank: [String: Int] = [:]
+            for (index, raw) in sectionOrder.enumerated() {
+                if let name = Self.sectionName(raw) { rank[name] = index }
+            }
+            let slots = names.indices.filter { rank[names[$0]] != nil }
+            let ordered = slots.map { names[$0] }.sorted { rank[$0, default: 0] < rank[$1, default: 0] }
+            for (index, name) in zip(slots, ordered) { names[index] = name }
+        }
+        return names.compactMap { groups[$0] }
     }
 
     public var unsectionedChief: Bot? {
@@ -108,6 +123,15 @@ public struct CompanionState: Sendable {
                 && $0.chiefOfStaff == true
                 && Self.sectionName($0.section) == nil
         }
+    }
+
+    public var homeChatChief: Bot? {
+        let candidates = bots.filter {
+            $0.hidden != true && $0.chiefOfStaff == true && Self.sectionName($0.section) == nil
+        }
+        guard candidates.count == 1,
+              let chief = candidates.first, !chief.id.isEmpty, !chief.threadId.isEmpty else { return nil }
+        return chief
     }
 
     public var unsectionedBots: [Bot] {
@@ -170,13 +194,35 @@ public struct CompanionState: Sendable {
         _ fleet: Fleet,
         waitingThreads: [String: ThreadPage] = [:],
         ifCursorMatches expectedCursor: String?,
-        retainingAccountHistory: Bool = false
+        retainingAccountHistory: Bool = false,
+        preservingLiveDraftEdits: Bool = false
     ) -> Bool {
         guard cursor == expectedCursor else { return false }
-        let previous = retainingAccountHistory ? self : nil
+        let previous = retainingAccountHistory || preservingLiveDraftEdits ? self : nil
         hydrate(fleet, waitingThreads: waitingThreads)
-        if let previous { retainAccountPages(from: previous) }
+        if retainingAccountHistory, let previous { retainAccountPages(from: previous) }
+        if preservingLiveDraftEdits, !retainingAccountHistory, let previous {
+            retainNewerDrafts(from: previous)
+        }
         return true
+    }
+
+    private mutating func retainNewerDrafts(from previous: Self) {
+        for (thread, fresh) in messages where fresh.contains(where: { $0.draftBlock != nil }) {
+            guard let owner = bot(forThread: thread), owner.hidden != true,
+                  previous.bot(forThread: thread)?.id == owner.id,
+                  room(forThread: thread) == nil, previous.room(forThread: thread) == nil,
+                  let cached = previous.messages[thread] else { continue }
+            let previousRows = cached.reduce(into: [String: Message]()) { rows, row in
+                if row.draftBlock?.botId == owner.id { rows[row.id] = row }
+            }
+            guard !previousRows.isEmpty else { continue }
+            messages[thread] = fresh.map { Self.updatedRow($0, over: previousRows[$0.id]) }
+            if let index = bots.firstIndex(where: { $0.id == owner.id && $0.threadId == thread }),
+               let snapshot = bots[index].messages {
+                bots[index].messages = snapshot.map { Self.updatedRow($0, over: previousRows[$0.id]) }
+            }
+        }
     }
 
     private mutating func retainAccountPages(from previous: Self) {
@@ -185,16 +231,27 @@ public struct CompanionState: Sendable {
                   let owner = bot(forThread: thread), previous.bot(forThread: thread)?.id == owner.id else { continue }
             guard more || cached.first?.parentId == nil,
                   zip(cached, cached.dropFirst()).allSatisfy({ $0.id == $1.parentId }) else { continue }
-            if let fresh = messages[thread] {
-                guard hasMore[thread] == true, let first = fresh.first,
+            if hasLoadedPage(forThread: thread) {
+                guard hasMore[thread] == true, let first = messages[thread]?.first,
                       let overlap = cached.firstIndex(where: { $0.id == first.id }), overlap > 0,
                       cached[overlap - 1].id == first.parentId else { continue }
                 let prefix = cached.prefix(overlap)
                 guard prefix.allSatisfy({ $0.kind == .text }) else { continue }
                 prepend(ThreadPage(messages: Array(prefix), hasMore: more), toThread: thread)
-            } else if let task = owner.tasks?.first(where: { $0.threadId == thread }),
-                      task == previous.bot(forThread: thread)?.tasks?.first(where: { $0.threadId == thread }),
+            } else if !planOnly, owner.hidden != true, room(forThread: thread) == nil,
+                      owner.threadId != thread || (owner.activeLeafId == nil && owner.hasMore == nil),
+                      let task = owner.visibleTasks.first(where: { $0.threadId == thread }),
+                      var prior = previous.bot(forThread: thread)?.tasks?.first(where: { $0.threadId == thread }),
                       cached.allSatisfy({ $0.kind == .text }) {
+                if let reply = task.unreadThroughId, reply != prior.unreadThroughId,
+                   !cached.contains(where: { $0.id == reply }) { continue }
+                prior.unread = task.unread
+                prior.lastReadMessageId = task.lastReadMessageId
+                prior.heldUnread = task.heldUnread
+                prior.unreadCount = task.unreadCount
+                prior.unreadThroughId = task.unreadThroughId
+                prior.unreadThroughAt = task.unreadThroughAt
+                guard task == prior else { continue }
                 messages[thread] = cached
                 hasMore[thread] = more
                 activeLeafIds[thread] = previous.activeLeafIds[thread]
@@ -203,6 +260,8 @@ public struct CompanionState: Sendable {
     }
 
     public mutating func hydrate(_ fleet: Fleet, waitingThreads: [String: ThreadPage] = [:]) {
+        planOnly = fleet.planOnly
+        sectionOrder = fleet.sections
         bots = fleet.bots
         rooms = fleet.groups
         messages.removeAll()
@@ -256,16 +315,36 @@ public struct CompanionState: Sendable {
         hasMore[threadId] = page.hasMore ?? false
     }
 
+    private func roomTail(_ initial: String, in thread: String, excluding incoming: Set<String> = []) -> String {
+        let rows = messages[thread] ?? []
+        guard rows.contains(where: { $0.parentId == initial && !incoming.contains($0.id) }) else { return initial }
+        let children = Dictionary(grouping: rows.filter { !incoming.contains($0.id) }, by: \.parentId)
+        var visited = Set<String>()
+        var leaf = initial
+        while visited.insert(leaf).inserted {
+            guard let next = children[leaf], next.count == 1 else { return leaf }
+            leaf = next[0].id
+        }
+        return initial
+    }
+
     public mutating func merge(_ page: ThreadPage, intoThread threadId: String) {
         var byId = Dictionary(
             uniqueKeysWithValues: (messages[threadId] ?? []).map { ($0.id, $0) }
         )
-        for message in page.messages { byId[message.id] = message }
+        for message in page.messages {
+            byId[message.id] = Self.updatedRow(message, over: byId[message.id])
+        }
         messages[threadId] = byId.values.sorted {
             $0.at == $1.at ? $0.id < $1.id : $0.at < $1.at
         }
         hasMore[threadId] = page.hasMore ?? hasMore[threadId] ?? false
-        if let leaf = page.activeLeafId { activeLeafIds[threadId] = leaf }
+        if var leaf = page.activeLeafId {
+            if room(forThread: threadId) != nil {
+                leaf = roomTail(leaf, in: threadId, excluding: Set(page.messages.map(\.id)))
+            }
+            activeLeafIds[threadId] = leaf
+        }
         reconcileQueued(inThread: threadId)
     }
 
@@ -277,6 +356,31 @@ public struct CompanionState: Sendable {
     }
 
 
+    private static func updatedRow(_ incoming: Message, over previous: Message?) -> Message {
+        guard let previous, incoming.id == previous.id,
+              incoming.role == .bot, previous.role == .bot,
+              incoming.kind == .text, previous.kind == .text,
+              let newer = previous.draftBlock, let older = incoming.draftBlock,
+              newer.botId == older.botId, let revision = newer.editedAt,
+              revision > (older.editedAt ?? 0) else { return incoming }
+        var merged = incoming
+        merged.draftBlock = newer
+        merged.text = previous.text
+        return merged
+    }
+
+    public mutating func acceptDraftReceipt(_ receipt: DraftBlockSaveReceipt, threadId: String, messageId: String) {
+        guard let block = receipt.draftBlock, var rows = messages[threadId],
+              let index = rows.firstIndex(where: { $0.id == messageId }),
+              rows.lastIndex(where: { $0.id == messageId }) == index,
+              rows[index].role == .bot, rows[index].kind == .text,
+              let previous = rows[index].draftBlock,
+              receipt.matches(botID: previous.botId, after: previous.editedAt) else { return }
+        rows[index].draftBlock = block
+        rows[index].text = block.title.flatMap { $0.isEmpty ? nil : $0 + "\n\n" }.map { $0 + block.text } ?? block.text
+        messages[threadId] = rows
+    }
+
     public mutating func apply(_ streamFrame: StreamFrame) {
         apply(streamFrame.frame)
     }
@@ -286,6 +390,9 @@ public struct CompanionState: Sendable {
         case .hello:
             break
 
+        case let .sections(names):
+            sectionOrder = names
+
         case let .message(threadId, message):
             append(message, to: threadId)
             if let bot = bot(forThread: threadId), message.parentId == bot.activeLeafId {
@@ -293,6 +400,9 @@ public struct CompanionState: Sendable {
                 if let index = bots.firstIndex(where: { $0.threadId == threadId }) {
                     bots[index].activeLeafId = message.id
                 }
+            } else if room(forThread: threadId) != nil,
+                      let leaf = activeLeafIds[threadId], message.parentId == leaf {
+                activeLeafIds[threadId] = roomTail(message.id, in: threadId)
             }
             if message.role == .bot, message.kind == .text {
                 clearStream(threadId)
@@ -301,7 +411,7 @@ public struct CompanionState: Sendable {
         case let .messagePatch(threadId, message):
             var thread = messages[threadId] ?? []
             if let index = thread.firstIndex(where: { $0.id == message.id }) {
-                thread[index] = message
+                thread[index] = Self.updatedRow(message, over: thread[index])
                 messages[threadId] = thread
             } else {
                 append(message, to: threadId)
@@ -331,7 +441,11 @@ public struct CompanionState: Sendable {
             if let leaf = bot.activeLeafId { activeLeafIds[bot.threadId] = leaf }
             if let index = bots.firstIndex(where: { $0.id == bot.id }) {
                 var merged = bot
-                if let replacement = bot.messages {
+                if let snapshot = bot.messages {
+                    let existing = (messages[bot.threadId] ?? []).reduce(into: [String: Message]()) { rows, item in
+                        if item.draftBlock?.botId == bot.id { rows[item.id] = item }
+                    }
+                    let replacement = existing.isEmpty ? snapshot : snapshot.map { Self.updatedRow($0, over: existing[$0.id]) }
                     messages[bot.threadId] = replacement
                     hasMore[bot.threadId] = bot.hasMore ?? false
                     merged.messages = replacement
@@ -393,11 +507,16 @@ public struct CompanionState: Sendable {
 
         case let .roomDeleted(groupId):
             if let index = rooms.firstIndex(where: { $0.id == groupId }) {
-                let threadId = rooms[index].threadId
-                messages.removeValue(forKey: threadId)
-                hasMore.removeValue(forKey: threadId)
-                clearStream(threadId)
-                rooms.remove(at: index)
+                let room = rooms.remove(at: index)
+                let removed = Set([room.threadId] + (room.tasks ?? []).map(\.threadId))
+                for threadId in removed {
+                    messages.removeValue(forKey: threadId)
+                    hasMore.removeValue(forKey: threadId)
+                    activeLeafIds.removeValue(forKey: threadId)
+                    clearRevisions.removeValue(forKey: threadId)
+                    pendingQueued.removeValue(forKey: threadId)
+                    clearStream(threadId)
+                }
             }
 
         case let .notify(notification):
@@ -421,7 +540,13 @@ public struct CompanionState: Sendable {
         if let turn = event.mobileTurnId,
            bot(forThread: event.threadId)?.tasks?.first(where: { $0.threadId == event.threadId })?.mobileTurnId != turn { return }
         switch event.type {
+        case "turn.started":
+            if let previous = liveTurns[event.threadId], let next = event.turnId, previous != next {
+                clearStream(event.threadId)
+            }
+            liveTurns[event.threadId] = event.turnId
         case "content.delta":
+            if let current = liveTurns[event.threadId], let turn = event.turnId, current != turn { return }
             guard let delta = event.delta, !delta.isEmpty else { return }
             switch event.streamKind {
             case "assistant_text":
@@ -432,6 +557,8 @@ public struct CompanionState: Sendable {
                 break
             }
         case "turn.completed", "turn.failed", "turn.aborted":
+            if let current = liveTurns[event.threadId], let turn = event.turnId, current != turn { return }
+            liveTurns.removeValue(forKey: event.threadId)
             clearStream(event.threadId)
         default:
             break
@@ -450,7 +577,7 @@ public struct CompanionState: Sendable {
     private mutating func append(_ message: Message, to threadId: String) {
         var thread = messages[threadId] ?? []
         if let index = thread.firstIndex(where: { $0.id == message.id }) {
-            thread[index] = message
+            thread[index] = Self.updatedRow(message, over: thread[index])
         } else {
             thread.append(message)
         }
@@ -516,6 +643,7 @@ public struct CompanionState: Sendable {
 extension CompanionState {
     public mutating func resetCursor(_ cursor: String, replayMobileText: Bool = false) {
         self.cursor = cursor
+        liveTurns.removeAll()
         if replayMobileText { streaming.removeAll() }
     }
 

@@ -1,6 +1,7 @@
 import { api, ApiError } from "./api";
 import type { BotAnnouncement } from "./store";
 import { NO_SUCH_BOT } from "../../shared/bot-read";
+import { isPlaceId } from "../../shared/place-ids";
 
 type Read = <T>(path: string, init?: { signal?: AbortSignal }) => Promise<T>;
 
@@ -12,6 +13,7 @@ export async function readOneBot(botId: string, messages: number, signal?: Abort
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 404) throw error;
     if (error.body?.error === NO_SUCH_BOT) return null;
+    if (isPlaceId(botId)) throw error;
   }
   const { bots } = await read<{ bots: BotAnnouncement[] }>(`/api/bots?messages=${messages}`, { signal });
   return bots.find((candidate) => candidate.id === botId) ?? null;

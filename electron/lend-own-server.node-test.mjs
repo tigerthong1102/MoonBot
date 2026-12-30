@@ -1,3 +1,6 @@
+// Modified for StartupBot.
+import { installCloudRail } from "./cloud-rail.mjs";
+import { createServerConnect } from "./server-probe.mjs";
 // A server of the person's own (this desktop paired there as its admin) gets this computer once the person allows it, with
 // no maintainer flag: the popup after pairing and Settings' switch (server-lending.mjs), what is lent, Not now, Stop,
 // Pause, a new pairing, and the pairings that never count as their own.
@@ -263,7 +266,7 @@ function mainLending({ response = 1, own = true, flag = false, offer, refusal = 
     state: id => records[id] ?? { enabled: false, folders: [], terminal: false, computer: false },
     ownServer: async () => (own ? info : null),
     ownRefusal: async () => (own ? null : refusal),
-    ownOffer: async () => (offer !== undefined ? offer : own ? info : false),
+    ownOffer: async () => (typeof offer === "function" ? offer() : offer !== undefined ? offer : own ? info : false),
     lendOwn: async (env, grant) => { calls.lent.push([env.id, grant]); records[env.id] = { enabled: true, own: true, ...grant }; return records[env.id]; },
     declineOwn: (env, seen) => { calls.declined.push([env.id, seen]); },
     revoke: env => { calls.revoked.push(env.id); records[env.id] = { ...records[env.id], enabled: false }; return records[env.id]; },
@@ -301,16 +304,37 @@ test("after pairing a server of the person's own, no popup: the add form's switc
 
   let clock = 1_000;
   const stale = mainLending({ now: () => clock });
-  await stale.handlers.get("lend:wish")({}, "192.168.1.20", true);
+  assert.equal(await stale.handlers.get("lend:wish")({}, GARAGE, true), true);
   clock += 11 * 60_000;
   await stale.lending.offer(stale.win);
   assert.deepEqual(stale.calls.lent, [], "an old wish lends nothing");
 
   const typed = mainLending();
-  await typed.handlers.get("lend:wish")({}, "192.168.1.20", true);
+  assert.equal(await typed.handlers.get("lend:wish")({}, GARAGE, true), true);
   await typed.handlers.get("lend:wish")({}, "192.168.1.2", true);
   await typed.lending.offer(typed.win);
   assert.deepEqual(typed.calls.lent, [], "only the address as last typed is wished for");
+
+  for (const origin of ["http://192.168.1.20:8800", "https://192.168.1.20:8799"]) {
+    const other = mainLending();
+    assert.equal(await other.handlers.get("lend:wish")({}, origin, true), true);
+    await other.lending.offer(other.win);
+    assert.deepEqual(other.calls.lent, [], "another port or scheme on the same computer needs separate consent");
+  }
+
+  const other = mainLending({ offer: Promise.resolve({}) });
+  await other.handlers.get("lend:wish")({}, GARAGE, true);
+  const checking = other.lending.offer(other.win);
+  await other.handlers.get("lend:wish")({}, GARAGE, false);
+  await checking;
+  assert.deepEqual(other.calls.lent, [], "a late ownership check cannot revive a revoked wish");
+
+  const newer = mainLending();
+  await newer.handlers.get("lend:wish")({}, GARAGE, true, "new");
+  await newer.handlers.get("lend:wish")({}, GARAGE, false, "old");
+  await newer.handlers.get("lend:wish")({}, "https://other.example", false);
+  await newer.lending.offer(newer.win);
+  assert.equal(newer.calls.lent.length, 1, "unrelated cleanup cannot revoke a newer submission");
 
   const elsewhere = mainLending();
   await elsewhere.handlers.get("lend:wish")({}, "other.example", true);
@@ -319,7 +343,7 @@ test("after pairing a server of the person's own, no popup: the add form's switc
   await assert.rejects(elsewhere.handlers.get("lend:wish")({ page: garage }, "192.168.1.20", true), /main desktop window/, "a server's page can't wish itself lent");
 
   const answered = mainLending({ response: 0, offer: null });
-  await answered.handlers.get("lend:wish")({}, "192.168.1.20", true);
+  assert.equal(await answered.handlers.get("lend:wish")({}, GARAGE, true), true);
   await answered.lending.offer(answered.win);
   assert.deepEqual(answered.calls.lent, [], "a pairing already answered keeps its answer");
 
@@ -454,4 +478,116 @@ test("main wires the switch's senders as tested here: this app's own page, or th
   assert.equal(page({ sender: contents, senderFrame: { url: `${GARAGE}/frame` } }), null, "a frame inside the page");
   assert.equal(page({ sender: contents, senderFrame: Object.assign(mainFrame, { url: "https://evil.example/" }) }), null, "another origin");
   assert.equal(page({ sender: {}, senderFrame: mainFrame }), null, "another window");
+});
+
+test("overlapping page loads recheck a newer opt-in for that server only once", async () => {
+  for (const revoke of [false, true]) {
+    const gate = Promise.withResolvers();
+    let checks = 0;
+    const { handlers, calls, lending, win } = mainLending({ offer: () => ++checks === 1 ? gate.promise : {} });
+    const wish = handlers.get("lend:wish");
+    await wish({}, GARAGE, true, "first");
+    const original = lending.offer(win);
+    await wish({}, GARAGE, true, "next");
+    await lending.offer(win);
+    await lending.offer(win);
+    if (revoke) await wish({}, GARAGE, false, "next");
+    assert.equal(checks, 1);
+    assert.deepEqual(calls.lent, []);
+    gate.resolve({});
+    await original;
+    assert.equal(checks, revoke ? 1 : 2);
+    assert.equal(calls.lent.length, revoke ? 0 : 1);
+    await lending.offer(win);
+    assert.equal(calls.lent.length, revoke ? 0 : 1);
+  }
+});
+
+test("only the committed native open may publish a staged wish, even when the same saved server loads meanwhile", async () => {
+  const { lending, calls, handlers, win } = mainLending();
+  const frame = {}, sender = { mainFrame: frame, isDestroyed: () => false }, event = { sender, senderFrame: frame };
+  const probes = [], opened = [];
+  const connect = createServerConnect({ ownEnvironmentId: async () => null, open: found => { opened.push(found.origin); return true; },
+    fetch: () => new Promise(resolve => probes.push(() => resolve(new Response(JSON.stringify({ environmentId: "garage", label: "Garage" }))))) });
+  installCloudRail({
+    ipcMain: { handle: (channel, handler) => handlers.set(channel, handler) }, guard: handler => handler,
+    trusted: e => e.sender === sender, add: { choices: () => ({ link: true }), prepareLink: lending.prepareLink,
+      run: (choice, ...args) => { assert.equal(choice, "link"); return connect.connect(...args); } },
+  });
+  const begin = id => handlers.get("workspaces:add")(event, "link", GARAGE, "", id);
+  const cancel = id => handlers.get("workspaces:cancel-add")(event, id);
+  const wish = id => handlers.get("lend:wish")(event, GARAGE, true, id, true);
+  const first = randomUUID(), second = randomUUID();
+  assert.equal(await wish(first), true);
+  const firstResult = begin(first);
+  await lending.offer(win);
+  assert.deepEqual(calls.lent, [], "a separate visit before confirmation cannot consume the grant");
+  cancel(first);
+  await lending.offer(win);
+  assert.deepEqual(calls.lent, [], "a canceled wish is inert even before the probe finishes");
+  assert.equal(await wish(second), true);
+  const secondResult = begin(second);
+  cancel(first);
+  probes.shift()();
+  assert.equal(await firstResult, false);
+  await lending.offer(win);
+  assert.deepEqual(calls.lent, []);
+  probes.shift()();
+  assert.equal((await secondResult).outcome, "connected");
+  cancel(second);
+  await lending.offer(win);
+  await lending.offer(win);
+  assert.deepEqual(opened, [GARAGE]);
+  assert.deepEqual(calls.lent, [["garage", { folders: [], terminal: false, computer: true }]]);
+});
+
+test("a different frame, request or resolved origin cannot activate a staged consent", async () => {
+  const { lending, calls, handlers, win } = mainLending();
+  const frame = {}, event = { sender: { mainFrame: frame }, senderFrame: frame }, id = randomUUID();
+  await handlers.get("lend:wish")(event, GARAGE, true, id, true);
+  assert.equal(lending.prepareLink({ ...event, senderFrame: {} }, id), undefined);
+  assert.equal(lending.prepareLink(event, randomUUID()), undefined);
+  const finish = lending.prepareLink(event, id);
+  finish("https://other.example.invalid");
+  finish(GARAGE);
+  await lending.offer(win);
+  assert.deepEqual(calls.lent, []);
+});
+
+test("a staged grant requires the matching main-window load to finish successfully", async () => {
+  const main = await readFile(new URL("./main.mjs", import.meta.url), "utf8");
+  assert.match(main, /return navigateMainWindow\(pairingPageUrl\(found\.origin,/);
+  for (const mode of ["failed", "withdrawn", "superseded", "redirected", "success"]) {
+    const { lending, calls, handlers, win } = mainLending();
+    const frame = {}, sender = { mainFrame: frame, isDestroyed: () => false }, event = { sender, senderFrame: frame };
+    const started = Promise.withResolvers(), loaded = Promise.withResolvers();
+    const connect = createServerConnect({
+      fetch: async () => new Response(JSON.stringify({ environmentId: "garage", label: "Garage" })),
+      ownEnvironmentId: async () => null,
+      open: () => { started.resolve(); return loaded.promise; },
+    });
+    installCloudRail({
+      ipcMain: { handle: (channel, handler) => handlers.set(channel, handler) }, guard: handler => handler,
+      trusted: e => e.sender === sender, add: { choices: () => ({ link: true }), prepareLink: lending.prepareLink,
+        run: (_choice, ...args) => connect.connect(...args) },
+    });
+    const id = randomUUID();
+    await handlers.get("lend:wish")(event, GARAGE, true, id, true);
+    const result = handlers.get("workspaces:add")(event, "link", GARAGE, "", id);
+    await started.promise;
+    await lending.offer(win);
+    assert.deepEqual(calls.lent, [], mode);
+    if (mode === "withdrawn") handlers.get("workspaces:cancel-add")(event, id);
+    if (mode === "superseded") await connect.connect("");
+    if (mode === "redirected") win.webContents.getURL = () => "https://elsewhere.example.invalid/";
+    sender.mainFrame = {};
+    loaded.resolve(mode !== "failed");
+    const outcome = await result;
+    if (mode === "success") assert.equal(outcome.outcome, "connected");
+    else assert.equal(outcome, false, mode);
+    assert.equal(calls.lent.length, mode === "success" ? 1 : 0, mode);
+    win.webContents.getURL = () => GARAGE;
+    await lending.offer(win);
+    assert.equal(calls.lent.length, mode === "success" ? 1 : 0, mode);
+  }
 });

@@ -63,6 +63,7 @@ class SpeechDictation internal constructor(
     private var generation: Int = 0
     private var attempt: Int = 0
     private var stopping: Boolean = false
+    private var finishing = false
 
     private var turnGapMillis: Long? = null
     private var onTurnEnded: ((String) -> Unit)? = null
@@ -71,6 +72,7 @@ class SpeechDictation internal constructor(
     private val _isListening = MutableStateFlow(false)
     private val _isStarting = MutableStateFlow(false)
     private val _transcript = MutableStateFlow("")
+    private var activeTranscript = _transcript
     private val _error = MutableStateFlow<String?>(null)
 
     @Volatile
@@ -96,6 +98,48 @@ class SpeechDictation internal constructor(
 
     fun stop() {
         synchronized(lock) { stopLocked() }
+    }
+
+    internal fun startIsolated(output: MutableStateFlow<String>): Boolean = synchronized(lock) {
+        if (locksComposer()) return@synchronized false
+        turnGapMillis = null
+        onTurnEnded = null
+        startLocked("", output)
+        true
+    }
+
+    internal fun ownsCapture(output: MutableStateFlow<String>): Boolean = synchronized(lock) {
+        activeTranscript === output && locksComposer()
+    }
+
+    internal fun cancelIsolated(output: MutableStateFlow<String>) {
+        synchronized(lock) {
+            if (activeTranscript === output) stopLocked()
+        }
+    }
+
+    internal fun finishIsolated(output: MutableStateFlow<String>) {
+        synchronized(lock) {
+            if (activeTranscript !== output || finishing) return
+            val current = engine
+            if (!_isListening.value || current == null) {
+                stopLocked()
+                return
+            }
+            finishing = true
+            val gen = generation
+            try {
+                current.finish()
+            } catch (_: Exception) {
+                if (gen == generation) stopLocked()
+                return
+            }
+            postDelayed(FINAL_RESULT_TIMEOUT_MILLIS) {
+                synchronized(lock) {
+                    if (generation == gen && finishing && activeTranscript === output) stopLocked()
+                }
+            }
+        }
     }
 
     fun listenForTurn(endpointGapMillis: Long, onTurn: (String) -> Unit) {
@@ -169,11 +213,12 @@ class SpeechDictation internal constructor(
         }
     }
 
-    private fun startLocked(capturing: String) {
+    private fun startLocked(capturing: String, output: MutableStateFlow<String> = _transcript) {
         if (_isListening.value || _isStarting.value) return
         _error.value = null
-        base = capturing.trim()
-        _transcript.value = ""
+        activeTranscript = output
+        if (output === _transcript) base = capturing.trim()
+        output.value = ""
         lastTranscriptChange = clock()
         _isStarting.value = true
         stopping = false
@@ -287,6 +332,8 @@ class SpeechDictation internal constructor(
 
     private fun stopLocked() {
         generation += 1
+        finishing = false
+        activeTranscript = _transcript
         turnGapMillis = null
         onTurnEnded = null
         attempt += 1
@@ -332,9 +379,9 @@ class SpeechDictation internal constructor(
         override fun onPartial(text: String) {
             synchronized(lock) {
                 if (!live() || !_isListening.value) return
-                val updated = Dictation.updateTranscript(_transcript.value, text)
-                if (updated != _transcript.value) {
-                    _transcript.value = updated
+                val updated = Dictation.updateTranscript(activeTranscript.value, text)
+                if (updated != activeTranscript.value) {
+                    activeTranscript.value = updated
                     lastTranscriptChange = clock()
                 }
             }
@@ -343,7 +390,7 @@ class SpeechDictation internal constructor(
         override fun onFinal(text: String) {
             synchronized(lock) {
                 if (!live() || !_isListening.value) return
-                if (text.isNotEmpty()) _transcript.value = Dictation.updateTranscript(_transcript.value, text)
+                if (text.isNotEmpty()) activeTranscript.value = Dictation.updateTranscript(activeTranscript.value, text)
                 if (onTurnEnded != null) endTurnLocked() else stopLocked()
             }
         }
@@ -351,6 +398,11 @@ class SpeechDictation internal constructor(
         override fun onError(kind: SpeechEngine.ErrorKind) {
             synchronized(lock) {
                 if (!live()) return
+                if (finishing) {
+                    if (kind == SpeechEngine.ErrorKind.PERMISSION) _error.value = MIC_DENIED_MESSAGE
+                    stopLocked()
+                    return
+                }
                 when (kind) {
                     SpeechEngine.ErrorKind.CANCELLED -> stopLocked()
                     SpeechEngine.ErrorKind.PERMISSION -> {
@@ -395,6 +447,7 @@ class SpeechDictation internal constructor(
         const val START_FAILED_MESSAGE: String = "Couldn't start the microphone."
         const val TRANSCRIBE_FAILED_MESSAGE: String = "Couldn't transcribe that."
         private const val ENDPOINT_POLL_MILLIS: Long = 100L
+        private const val FINAL_RESULT_TIMEOUT_MILLIS: Long = 2_000L
     }
 }
 
@@ -415,6 +468,7 @@ fun interface SpeechEngineFactory {
 interface SpeechEngine {
     val isOnDevice: Boolean
     fun start(request: RecognitionRequest, listener: Listener)
+    fun finish()
     fun cancel()
     fun destroy()
 
@@ -469,6 +523,8 @@ internal class PlatformSpeechEngine(
         recognizer.setRecognitionListener(PlatformListener())
         recognizer.startListening(buildIntent(request))
     }
+
+    override fun finish() = recognizer.stopListening()
 
     override fun cancel() {
         try {

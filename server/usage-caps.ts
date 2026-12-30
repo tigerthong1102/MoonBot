@@ -1,6 +1,8 @@
 // Modified for StartupBot.
 import { closeSync, openSync, readFileSync, readSync, statSync } from "node:fs";
 
+import { capTokens, positive } from "./cap-tokens.ts";
+export { capTokens } from "./cap-tokens.ts";
 import { directTurnKind } from "./agents-turn.ts";
 import { isUsageRow, usageFileFor, usageRowKey, type UsageRow } from "./usage-ledger.ts";
 import type { CapLimits, UsageCapsConfig } from "./usage-caps-config.ts";
@@ -40,13 +42,6 @@ type Read = {
 };
 const cache = new Map<string, Read>();
 const unwritten = new Map<string, Map<string, Entry>>();
-
-const positive = (value: unknown): number => (typeof value === "number" && Number.isFinite(value) && value > 0 ? value : 0);
-
-export function capTokens(row: Pick<UsageRow, "input" | "output" | "cachedInput">): number {
-  const input = positive(row.input);
-  return Math.max(0, input - Math.min(positive(row.cachedInput), input)) + positive(row.output);
-}
 
 const entryOf = (row: Pick<UsageRow, "at" | "botId" | "costUsd" | "input" | "output" | "cachedInput">): Entry =>
   ({ at: row.at, botId: row.botId, usd: positive(row.costUsd), tokens: capTokens(row) });

@@ -6,6 +6,8 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 
 import type { ModelCatalog, ProviderInstance } from "../contracts.ts";
+import { INJECT_SEP, LOCAL_INJECT_MODEL_ID as MODEL_ID, parseLocalInjectId } from "../../shared/local-inject-id.ts";
+export { INJECT_SEP } from "../../shared/local-inject-id.ts";
 import { isContextName, pickedName, servedModel, serveWithWindow } from "./ollama-context.ts";
 
 export interface LocalHost {
@@ -27,10 +29,7 @@ export const LOCAL_HOSTS: LocalHost[] = [
   { id: "rapid_mlx", label: "Rapid-MLX", baseUrl: "http://127.0.0.1:8000/v1", apiKey: "rapid-mlx", apiKeyEnv: "RAPID_MLX_API_KEY" },
 ];
 
-export const INJECT_SEP = "::";
-
 const HOST_BY_ID = new Map(LOCAL_HOSTS.map((host) => [host.id, host]));
-const MODEL_ID = /^[\w][\w./:+@-]*$/;
 
 export interface InjectedModel {
   id: string;
@@ -71,13 +70,11 @@ const isOllamaHost = (host: string) => host === "ollama" || host === "local_olla
 const hostOrigin = (host: LocalHost) => host.baseUrl.replace(/\/v1\/?$/, "");
 
 export function decodeInjectId(id: string | null | undefined): { host: string; model: string } | null {
-  if (!id) return null;
-  const sep = id.indexOf(INJECT_SEP);
-  if (sep <= 0) return null;
-  const host = id.slice(0, sep);
-  const model = id.slice(sep + INJECT_SEP.length);
+  const parsed = parseLocalInjectId(id);
+  if (!parsed) return null;
+  const { host, model } = parsed;
   const known = HOST_BY_ID.get(host);
-  if (!known || !MODEL_ID.test(model)) return null;
+  if (!known) return null;
   // Every engine reads the model it sends from here, so all of them use the name that carries the window.
   return { host, model: (isOllamaHost(host) ? servedModel(hostOrigin(known), model)?.model : undefined) ?? model };
 }

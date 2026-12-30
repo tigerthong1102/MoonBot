@@ -316,18 +316,23 @@ describe("a team bot is its maker's until they share it", () => {
   }, hostTimeout(120_000));
 });
 
-describe("the team's bot limit", () => {
-  it("counts a User's bots with everyone's: at the limit theirs is refused in the same words as an admin's", async () => {
+describe("a large team's bot access", () => {
+  it("lets admins and Users create past 100 while keeping the new bots private", async () => {
     for (let count = (await bots("olive")).length; count < 100; count++) {
-      const filler = await as("ada", "POST", "/api/bots", { name: `Filler ${count}`, useDefaults: false });
-      if (filler.status !== 201) break;
+      await made("ada", { name: `Filler ${count}`, useDefaults: false });
     }
     const all = (await bots("olive")).length;
-    const adminToo = await as("ada", "POST", "/api/bots", { name: "One more", useDefaults: false });
-    expect(adminToo.status, `${all} bots: ${JSON.stringify(adminToo.body)}`).toBe(409);
-    const refused = await as("rui", "POST", "/api/bots", { name: "One more" });
-    expect([refused.status, refused.body.error]).toEqual([409, adminToo.body.error]);
-    expect(refused.body.error).toMatch(/already has 100 bots.*delete a bot you no longer need/);
+    expect(all).toBeGreaterThanOrEqual(100);
+    const adminBot = await made("ada", { name: "One more", useDefaults: false });
+    const userBot = await made("rui", { name: "One more" });
+    expect((await bots("olive")).length).toBe(all + 2);
+    expect(userBot.id).not.toBe(adminBot.id);
+    expect(userBot.createdBy).toBe(RUI.email);
+    expect(userBot.access).toEqual(PRIVATE);
+    expect(adminBot.access).toEqual(PRIVATE);
+    expect((await botOf("rui", userBot.id))?.yourAccess).toBe("edit");
+    expect(await botOf("rui", adminBot.id)).toBeUndefined();
+    expect(await botOf("marta", userBot.id)).toBeUndefined();
   }, hostTimeout(240_000));
 });
 

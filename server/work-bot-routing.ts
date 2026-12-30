@@ -1,3 +1,4 @@
+import { dispatchWithReferences, retainLocalReferences } from "./host/local-memory.ts";
 import type { Message } from "./store.ts";
 
 type Routing = NonNullable<Message["workBotRouting"]>;
@@ -7,6 +8,7 @@ type Offer = { requestId: string } | { interrupted: true };
 export type WorkBotChoiceResult = "accepted" | "interrupted" | "not_claimed";
 
 export interface WorkBotRoutingDependencies {
+  choiceKey?(threadId: string, messageId: string): object | undefined;
   message(threadId: string, messageId: string): Message | undefined;
   patch(threadId: string, messageId: string, expected: RoutingState, routing: Routing): boolean;
   offer(threadId: string, messageId: string, signal: AbortSignal): Promise<Offer | null>;
@@ -41,7 +43,8 @@ export class WorkBotRouter {
   async classify(threadId: string, messageId: string): Promise<void> {
     const key = this.key(threadId, messageId);
     if (this.inFlight.has(key)) return;
-    const route = this.deps.message(threadId, messageId)?.workBotRouting;
+    const source = this.deps.message(threadId, messageId);
+    const route = source?.workBotRouting;
     if (route?.state !== "classifying") return;
     const controller = new AbortController();
     this.inFlight.set(key, controller);
@@ -62,7 +65,9 @@ export class WorkBotRouter {
         return;
       }
       if (offer && !controller.signal.aborted) {
-        if (this.deps.patch(threadId, messageId, "classifying", { ...route, state: "waiting_choice", requestId: offer.requestId })) {
+        const waiting: Routing = { ...route, state: "waiting_choice", requestId: offer.requestId };
+        if (this.deps.patch(threadId, messageId, "classifying", waiting)) {
+          retainLocalReferences(this.deps.choiceKey?.(threadId, messageId) ?? waiting, threadId, source?.sendId);
           await this.reconcileChoice(threadId, messageId);
         }
         return;
@@ -82,7 +87,9 @@ export class WorkBotRouter {
   async choose(threadId: string, messageId: string, requestId: string, target: Target): Promise<WorkBotChoiceResult> {
     const route = this.deps.message(threadId, messageId)?.workBotRouting;
     if (route?.state !== "waiting_choice" || route.requestId !== requestId) return "not_claimed";
-    return this.dispatch(threadId, messageId, "waiting_choice", target);
+    const original = target.botId === route.sourceBotId && target.threadId === threadId;
+    const key = this.deps.choiceKey?.(threadId, messageId) ?? route;
+    return dispatchWithReferences(original ? key : undefined, () => this.dispatch(threadId, messageId, "waiting_choice", target));
   }
 
   cancel(threadId: string, messageId: string): boolean {

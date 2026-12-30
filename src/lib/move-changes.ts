@@ -1,7 +1,7 @@
 // The move step's lines in words (shared/move-changes.ts decides which apply).
 import type { MoveChangeLine, MoveFacts } from "../../shared/move-changes.ts";
 import { listOf } from "@/lib/cloud-send";
-import { t } from "@/lib/i18n";
+import { isolateLtr, t } from "@/lib/i18n";
 
 /** At most this many names in one line; the rest are counted. */
 const NAMES_SHOWN = 3;
@@ -21,7 +21,7 @@ export function moveChangeText(line: MoveChangeLine, facts: Pick<MoveFacts, "fol
     case "folder": {
       const many = facts.folders > 1;
       // The home folder itself, as a person calls it.
-      const folder = line.folder === "~" && !many ? t("cloudSend.changes.homeFolder") : line.folder;
+      const folder = line.folder === "~" && !many ? t("cloudSend.changes.homeFolder") : isolateLtr(line.folder);
       const params: Record<string, string | number> = many ? { folder, count: facts.folders } : { folder };
       if (line.reach === "paused") return t(many ? "cloudSend.changes.foldersPaused" : "cloudSend.changes.folderPaused", params);
       if (line.reach === "lent") return t(many ? "cloudSend.changes.foldersLent" : "cloudSend.changes.folderLent", params);
@@ -32,7 +32,7 @@ export function moveChangeText(line: MoveChangeLine, facts: Pick<MoveFacts, "fol
     case "commands":
       return line.tools.length ? t("cloudSend.changes.commandsTools", { tools: namedList(line.tools) }) : t("cloudSend.changes.commands");
     case "skills":
-      return t(line.skills.length === 1 ? "cloudSend.changes.skillsOne" : "cloudSend.changes.skills", { skills: namedList(line.skills), folders: namedList(line.hidden) });
+      return t(line.skills.length === 1 ? "cloudSend.changes.skillsOne" : "cloudSend.changes.skills", { skills: namedList(line.skills), folders: namedList(line.hidden.map(isolateLtr)) });
   }
 }
 

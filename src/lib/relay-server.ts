@@ -56,7 +56,9 @@ let guest = false;
 export function enterGuestMode() { guest = true; }
 let browserSession: string | undefined;
 let readingBrowserSession: Promise<Response> | undefined;
-export function bindBrowserSession(id: string) { browserSession = id; }
+let storageOwner: string | undefined;
+export function browserStorageOwner() { return storageOwner; }
+export function bindBrowserSession(id: string, owner?: string) { browserSession = id; storageOwner = owner; }
 
 /** `fetch` for a path on this page's own server. Over the relay, `keepalive` does not apply: the link lives in this page
  * and ends with it. */
@@ -72,6 +74,13 @@ export function fetchApprovedBrowserSession(): Promise<Response> {
 
 async function routeRequest(input: string | Request | URL, init: RequestInit | undefined, approved: boolean): Promise<Response> {
   const current = link;
+  if (current || browserSession || guest) {
+    const path = ownApiPath(typeof Request !== "undefined" && input instanceof Request ? input.url : String(input));
+    // Desktop credentials and send consent must never travel over a relay or a browser session.
+    if (path && /^\/api\/zalo-(?:official|personal|oa)\//.test(new URL(path, "http://relay.invalid").pathname)) {
+      throw new Error("This Zalo action requires the local desktop.");
+    }
+  }
   // Public preview uses no account cookies or session header, even on /connect.
   if (!current && input === "/api/web/featured-model" && init?.credentials === "omit" && (init.method ?? "GET") === "GET") {
     return fetch(input, init);
@@ -82,8 +91,19 @@ async function routeRequest(input: string | Request | URL, init: RequestInit | u
     if (url.origin === location.origin && url.pathname === "/api/auth/session" && !browserSession && !approved) {
       return Response.json({ error: "Signed out" }, { status: 401 });
     }
-    if (url.origin === location.origin && url.pathname.startsWith("/api/") &&
-        !["/api/web/whats-new", "/api/web/openrouter/start", "/api/web/temporary", "/api/web/start", "/api/web/poll", "/api/web/provider", "/api/auth/session", "/api/auth/logout", "/api/brand"].includes(url.pathname)) {
+    const invitation = browserSession && url.pathname === "/api/web/friend-invites" &&
+      ["GET", "POST"].includes(init?.method ?? (input instanceof Request ? input.method : "GET"));
+    // A signed-in /connect page has an account before it has an AI provider.
+    // Permit only its appearance operations, not general discovery in guest mode.
+    let appearance = false;
+    if (browserSession && input === "/api/web/discovery" && init?.method === "POST" && typeof init.body === "string") {
+      try {
+        const action = JSON.parse(init.body)?.action;
+        appearance = action === "appearance.read" || action === "appearance.save";
+      } catch { /* malformed requests stay blocked */ }
+    }
+    if (url.origin === location.origin && url.pathname.startsWith("/api/") && !invitation && !appearance &&
+        !["/api/web/whats-new", "/api/web/openrouter/start", "/api/web/temporary", "/api/web/start", "/api/web/poll", "/api/web/approve", "/api/web/provider", "/api/auth/session", "/api/auth/logout", "/api/brand"].includes(url.pathname)) {
       return Response.json({ error: "Sign in to continue" }, { status: 428 });
     }
   }
@@ -105,8 +125,6 @@ async function routeRequest(input: string | Request | URL, init: RequestInit | u
   const own = current ? ownApiPath(original?.url ?? String(input)) : null;
   // Called as the caller called it: with no options when it gave none.
   if (!current || own === null) return init ? fetch(input, init) : fetch(input);
-  // The desktop pilot accepts local owner actions only, including credentials and send consent.
-  if (/^\/api\/zalo-(?:personal|oa)\//.test(own)) throw new Error("This Zalo action requires the local desktop.");
   // A Request turns any body fetch takes (FormData, Blob, URLSearchParams…) into bytes and gives it its content type.
   const request = new Request(original ?? new URL(own, "http://relay.invalid"), { ...init, signal: undefined });
   const body = request.method === "GET" || request.method === "HEAD" ? null : new Uint8Array(await request.arrayBuffer());

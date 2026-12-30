@@ -1,0 +1,416 @@
+{
+  "en": [
+    "Sign in or create a StartupBot account",
+    "Sign in",
+    "My referrals",
+    "The app is signed in to a different account. Sign in with the same account and try again."
+  ],
+  "de": [
+    "Anmelden oder StartupBot-Konto erstellen",
+    "Anmelden",
+    "Meine Empfehlungen",
+    "In der App bist du mit einem anderen Konto angemeldet. Melde dich mit demselben Konto an und versuche es erneut."
+  ],
+  "es": [
+    "Inicia sesión o crea una cuenta de StartupBot",
+    "Iniciar sesión",
+    "Mis referidos",
+    "En la aplicación has iniciado sesión con otra cuenta. Inicia sesión con la misma cuenta y vuelve a intentarlo."
+  ],
+  "fr": [
+    "Connectez-vous ou créez un compte StartupBot",
+    "Se connecter",
+    "Mes filleuls",
+    "Vous utilisez un autre compte dans l’application. Connectez-vous avec le même compte et réessayez."
+  ],
+  "hi": [
+    "StartupBot में साइन इन करें या खाता बनाएँ",
+    "साइन इन करें",
+    "मेरे रेफ़रल",
+    "ऐप में दूसरे खाते से साइन इन किया गया है। दोनों जगह एक ही खाते से साइन इन करें और फिर से कोशिश करें।"
+  ],
+  "ja": [
+    "サインインまたは StartupBot アカウントを作成",
+    "サインイン",
+    "紹介した友達",
+    "アプリでは別のアカウントでサインインしています。同じアカウントでサインインして、もう一度お試しください。"
+  ],
+  "pt-br": [
+    "Faça login ou crie uma conta do StartupBot",
+    "Entrar",
+    "Minhas indicações",
+    "Você está usando outra conta no app. Faça login com a mesma conta e tente novamente."
+  ],
+  "zh": [
+    "登录或创建 StartupBot 账号",
+    "登录",
+    "我邀请的好友",
+    "应用中登录的是另一个账号。请使用同一账号登录后重试。"
+  ],
+  "zh-tw": [
+    "登入或建立 StartupBot 帳號",
+    "登入",
+    "我邀請的好友",
+    "應用程式目前登入的是其他帳號。請使用同一個帳號登入後再試一次。"
+  ],
+  "uk": [
+    "Увійти або створити обліковий запис StartupBot",
+    "Увійти",
+    "Мої запрошення",
+    "У застосунку ви використовуєте інший обліковий запис. Увійдіть під тим самим обліковим записом і повторіть спробу."
+  ],
+  "vi": [
+    "Đăng nhập hoặc tạo tài khoản StartupBot",
+    "Đăng nhập",
+    "Bạn bè tôi đã giới thiệu",
+    "Ứng dụng đang dùng tài khoản khác. Hãy đăng nhập cùng một tài khoản rồi thử lại."
+  ],
+  "tr": [
+    "Giriş yapın veya StartupBot hesabı oluşturun",
+    "Giriş yap",
+    "Davetlerim",
+    "Uygulamada farklı bir hesapla giriş yaptınız. Aynı hesapla giriş yapıp tekrar deneyin."
+  ],
+  "pl": [
+    "Zaloguj się lub utwórz konto StartupBot",
+    "Zaloguj się",
+    "Moje polecenia",
+    "W aplikacji używasz innego konta. Zaloguj się na to samo konto i spróbuj ponownie."
+  ],
+  "ru": [
+    "Войдите или создайте аккаунт StartupBot",
+    "Войти",
+    "Мои приглашения",
+    "В приложении вы вошли в другой аккаунт. Войдите в один и тот же аккаунт в обоих местах и повторите попытку."
+  ],
+  "it": [
+    "Accedi o crea un account StartupBot",
+    "Accedi",
+    "I miei inviti",
+    "Nell’app hai effettuato l’accesso con un altro account. Accedi con lo stesso account e riprova."
+  ],
+  "ko": [
+    "로그인하거나 StartupBot 계정을 생성하세요",
+    "로그인",
+    "내가 초대한 친구",
+    "앱에 다른 계정으로 로그인되어 있습니다. 같은 계정으로 로그인한 후 다시 시도하세요."
+  ],
+  "id": [
+    "Masuk atau buat akun StartupBot",
+    "Masuk",
+    "Teman yang saya undang",
+    "Anda masuk dengan akun lain di aplikasi. Masuk dengan akun yang sama lalu coba lagi."
+  ],
+  "th": [
+    "เข้าสู่ระบบหรือสร้างบัญชี StartupBot",
+    "เข้าสู่ระบบ",
+    "เพื่อนที่ฉันแนะนำ",
+    "แอปใช้บัญชีอื่นอยู่ โปรดเข้าสู่ระบบด้วยบัญชีเดียวกันแล้วลองอีกครั้ง"
+  ],
+  "fa": [
+    "ورود یا ساخت حساب StartupBot",
+    "ورود",
+    "دعوت‌های من",
+    "در برنامه با حساب دیگری وارد شده‌اید. در هر دو جا با یک حساب وارد شوید و دوباره تلاش کنید."
+  ],
+  "ar": [
+    "تسجيل الدخول أو إنشاء حساب StartupBot",
+    "تسجيل الدخول",
+    "إحالاتي",
+    "تستخدم حسابًا آخر في التطبيق. سجّل الدخول بالحساب نفسه ثم حاول مرة أخرى."
+  ],
+  "ms": [
+    "Log masuk atau cipta akaun StartupBot",
+    "Log masuk",
+    "Rujukan saya",
+    "Anda telah log masuk ke aplikasi dengan akaun lain. Log masuk dengan akaun yang sama dan cuba lagi."
+  ],
+  "fil": [
+    "Mag-sign in o gumawa ng StartupBot account",
+    "Mag-sign in",
+    "Mga referral ko",
+    "Ibang account ang gamit mo sa app. Mag-sign in gamit ang iisang account at subukan ulit."
+  ],
+  "bn": [
+    "সাইন ইন করুন বা StartupBot অ্যাকাউন্ট তৈরি করুন",
+    "সাইন ইন করুন",
+    "আমার রেফারেল",
+    "অ্যাপে অন্য অ্যাকাউন্ট দিয়ে সাইন ইন করা আছে। একই অ্যাকাউন্ট দিয়ে সাইন ইন করে আবার চেষ্টা করুন।"
+  ],
+  "ur": [
+    "سائن ان کریں یا StartupBot اکاؤنٹ بنائیں",
+    "سائن ان کریں",
+    "میری دعوت پر شامل ہونے والے",
+    "ایپ میں کسی اور اکاؤنٹ سے سائن ان کیا گیا ہے۔ ایک ہی اکاؤنٹ سے سائن ان کریں اور دوبارہ کوشش کریں۔"
+  ],
+  "nl": [
+    "Inloggen of een StartupBot-account maken",
+    "Inloggen",
+    "Mijn doorverwijzingen",
+    "Je bent in de app met een ander account ingelogd. Log in met hetzelfde account en probeer het opnieuw."
+  ],
+  "he": [
+    "כניסה לחשבון StartupBot או יצירת חשבון",
+    "כניסה לחשבון",
+    "ההפניות שלי",
+    "באפליקציה נכנסת לחשבון אחר. יש להיכנס לאותו חשבון ולנסות שוב."
+  ],
+  "ro": [
+    "Conectează-te sau creează un cont StartupBot",
+    "Conectează-te",
+    "Recomandările mele",
+    "În aplicație folosești alt cont. Conectează-te cu același cont și încearcă din nou."
+  ],
+  "cs": [
+    "Přihlaste se nebo si vytvořte účet StartupBot",
+    "Přihlásit se",
+    "Moje doporučení",
+    "V aplikaci používáte jiný účet. Přihlaste se ke stejnému účtu a zkuste to znovu."
+  ],
+  "sv": [
+    "Logga in eller skapa ett StartupBot-konto",
+    "Logga in",
+    "Mina värvningar",
+    "Du är inloggad med ett annat konto i appen. Logga in med samma konto och försök igen."
+  ],
+  "km": [
+    "ចូលគណនី ឬបង្កើតគណនី StartupBot",
+    "ចូលគណនី",
+    "អ្នកដែលខ្ញុំបានណែនាំ",
+    "អ្នកបានចូលកម្មវិធីដោយប្រើគណនីផ្សេង។ សូមចូលដោយប្រើគណនីតែមួយ រួចព្យាយាមម្ដងទៀត។"
+  ],
+  "lo": [
+    "ເຂົ້າສູ່ລະບົບ ຫຼື ສ້າງບັນຊີ StartupBot",
+    "ເຂົ້າສູ່ລະບົບ",
+    "ຄົນທີ່ຂ້ອຍແນະນຳ",
+    "ທ່ານໃຊ້ບັນຊີອື່ນຢູ່ໃນແອັບ. ກະລຸນາເຂົ້າສູ່ລະບົບດ້ວຍບັນຊີດຽວກັນ ແລ້ວລອງໃໝ່."
+  ],
+  "my": [
+    "အကောင့်ဝင်ပါ သို့မဟုတ် StartupBot အကောင့် ဖန်တီးပါ",
+    "အကောင့်ဝင်ပါ",
+    "ကျွန်ုပ်၏ ဖိတ်ခေါ်ချက်ဖြင့် ပါဝင်လာသူများ",
+    "အက်ပ်မှာ တခြားအကောင့်နဲ့ ဝင်ထားပါတယ်။ နှစ်နေရာလုံးမှာ အကောင့်တစ်ခုတည်းနဲ့ ဝင်ပြီး ထပ်စမ်းကြည့်ပါ။"
+  ],
+  "ta": [
+    "உள்நுழையவும் அல்லது StartupBot கணக்கை உருவாக்கவும்",
+    "உள்நுழையவும்",
+    "நான் பரிந்துரைத்தவர்கள்",
+    "செயலியில் வேறொரு கணக்கில் உள்நுழைந்துள்ளீர்கள். இரு இடங்களிலும் ஒரே கணக்கில் உள்நுழைந்து மீண்டும் முயலவும்."
+  ],
+  "te": [
+    "సైన్ ఇన్ చేయండి లేదా StartupBot ఖాతా సృష్టించండి",
+    "సైన్ ఇన్ చేయండి",
+    "నా ఆహ్వానంతో చేరినవారు",
+    "యాప్‌లో వేరే ఖాతాతో సైన్ ఇన్ చేశారు. రెండు చోట్లా ఒకే ఖాతాతో సైన్ ఇన్ చేసి మళ్లీ ప్రయత్నించండి."
+  ],
+  "mr": [
+    "साइन इन करा किंवा StartupBot खाते तयार करा",
+    "साइन इन करा",
+    "माझ्या आमंत्रणावरून जोडलेले वापरकर्ते",
+    "ॲपमध्ये दुसऱ्या खात्याने साइन इन केले आहे. दोन्हीकडे एकाच खात्याने साइन इन करून पुन्हा प्रयत्न करा."
+  ],
+  "gu": [
+    "સાઇન ઇન કરો અથવા StartupBot ખાતું બનાવો",
+    "સાઇન ઇન કરો",
+    "મારા આમંત્રણથી જોડાયેલા લોકો",
+    "ઍપમાં બીજા ખાતાથી સાઇન ઇન કરેલું છે. બંને જગ્યાએ એક જ ખાતાથી સાઇન ઇન કરીને ફરી પ્રયાસ કરો."
+  ],
+  "pa": [
+    "ਸਾਈਨ ਇਨ ਕਰੋ ਜਾਂ StartupBot ਖਾਤਾ ਬਣਾਓ",
+    "ਸਾਈਨ ਇਨ ਕਰੋ",
+    "ਮੇਰੇ ਸੱਦੇ ਰਾਹੀਂ ਜੁੜੇ ਲੋਕ",
+    "ਐਪ ਵਿੱਚ ਕਿਸੇ ਹੋਰ ਖਾਤੇ ਨਾਲ ਸਾਈਨ ਇਨ ਕੀਤਾ ਹੋਇਆ ਹੈ। ਦੋਵੇਂ ਥਾਵਾਂ ’ਤੇ ਇੱਕੋ ਖਾਤੇ ਨਾਲ ਸਾਈਨ ਇਨ ਕਰਕੇ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।"
+  ],
+  "ne": [
+    "साइन इन गर्नुहोस् वा StartupBot खाता बनाउनुहोस्",
+    "साइन इन गर्नुहोस्",
+    "मेरो निमन्त्रणामा जोडिएकाहरू",
+    "एपमा अर्को खाताबाट साइन इन गरिएको छ। दुवै ठाउँमा एउटै खाताबाट साइन इन गरेर फेरि प्रयास गर्नुहोस्।"
+  ],
+  "si": [
+    "ඇතුළු වන්න හෝ StartupBot ගිණුමක් සාදන්න",
+    "ඇතුළු වන්න",
+    "මගේ ඇරයුමෙන් එක් වූ අය",
+    "යෙදුමට වෙනත් ගිණුමකින් ඇතුළු වී ඇත. දෙතැනම එකම ගිණුමෙන් ඇතුළු වී නැවත උත්සාහ කරන්න."
+  ],
+  "da": [
+    "Log ind eller opret en StartupBot-konto",
+    "Log ind",
+    "Mine henvisninger",
+    "Du er logget ind med en anden konto i appen. Log ind med samme konto, og prøv igen."
+  ],
+  "nb": [
+    "Logg inn eller opprett en StartupBot-konto",
+    "Logg inn",
+    "Mine vervinger",
+    "Du er logget inn med en annen konto i appen. Logg inn med samme konto og prøv igjen."
+  ],
+  "fi": [
+    "Kirjaudu sisään tai luo StartupBot-tili",
+    "Kirjaudu sisään",
+    "Suositteluni",
+    "Olet kirjautunut sovellukseen toisella tilillä. Kirjaudu samalla tilillä ja yritä uudelleen."
+  ],
+  "el": [
+    "Σύνδεση ή δημιουργία λογαριασμού StartupBot",
+    "Σύνδεση",
+    "Οι συστάσεις μου",
+    "Στην εφαρμογή έχετε συνδεθεί με διαφορετικό λογαριασμό. Συνδεθείτε με τον ίδιο λογαριασμό και δοκιμάστε ξανά."
+  ],
+  "hu": [
+    "Bejelentkezés vagy StartupBot-fiók létrehozása",
+    "Bejelentkezés",
+    "Meghívottjaim",
+    "Az alkalmazásba másik fiókkal jelentkeztél be. Jelentkezz be ugyanazzal a fiókkal, és próbáld újra."
+  ],
+  "bg": [
+    "Влез или създай профил в StartupBot",
+    "Влез",
+    "Моите препоръки",
+    "В приложението използваш друг профил. Влез със същия профил и опитай отново."
+  ],
+  "hr": [
+    "Prijavi se ili izradi StartupBot račun",
+    "Prijavi se",
+    "Moje preporuke",
+    "U aplikaciji koristiš drugi račun. Prijavi se istim računom i pokušaj ponovno."
+  ],
+  "sr": [
+    "Пријави се или креирај StartupBot налог",
+    "Пријави се",
+    "Моје препоруке",
+    "У апликацији користиш други налог. Пријави се истим налогом и покушај поново."
+  ],
+  "sk": [
+    "Prihláste sa alebo si vytvorte účet StartupBot",
+    "Prihlásiť sa",
+    "Moje odporúčania",
+    "V aplikácii používate iný účet. Prihláste sa do rovnakého účtu a skúste to znova."
+  ],
+  "sl": [
+    "Prijava ali ustvarjanje računa StartupBot",
+    "Prijavi se",
+    "Moja priporočila",
+    "V aplikaciji uporabljaš drug račun. Prijavi se z istim računom in poskusi znova."
+  ],
+  "sw": [
+    "Ingia au uunde akaunti ya StartupBot",
+    "Ingia",
+    "Niliowaalika",
+    "Unatumia akaunti tofauti kwenye programu. Ingia kwa akaunti ileile kisha ujaribu tena."
+  ],
+  "ha": [
+    "A shiga ko a ƙirƙiri asusun StartupBot",
+    "A shiga asusu",
+    "Waɗanda na gayyata",
+    "Kuna amfani da wani asusu a manhajar. Ku shiga da asusu ɗaya a wuraren biyu, sannan ku sake gwadawa."
+  ],
+  "yo": [
+    "Wọlé tàbí ṣẹ̀dá àkọọ́lẹ̀ StartupBot",
+    "Wọlé",
+    "Àwọn tí mo pè",
+    "Ẹ fi àkọọ́lẹ̀ mìíràn wọlé sí àpù náà. Ẹ fi àkọọ́lẹ̀ kan náà wọlé ní ibi méjèèjì, kí ẹ sì tún gbìyànjú."
+  ],
+  "ig": [
+    "Banye ma ọ bụ mepụta akaụntụ StartupBot",
+    "Banye",
+    "Ndị m kpọrọ",
+    "Ị ji akaụntụ ọzọ banye na ngwa ahụ. Jiri otu akaụntụ ahụ banye ma nwalee ọzọ."
+  ],
+  "am": [
+    "ይግቡ ወይም የStartupBot መለያ ይፍጠሩ",
+    "ይግቡ",
+    "የጋበዝኳቸው ሰዎች",
+    "በመተግበሪያው ውስጥ በሌላ መለያ ገብተዋል። በሁለቱም ቦታዎች በአንድ መለያ ይግቡና እንደገና ይሞክሩ።"
+  ],
+  "zu": [
+    "Ngena ngemvume noma udale i-akhawunti ye-StartupBot",
+    "Ngena ngemvume",
+    "Engibamemile",
+    "Ungene ngemvume kuhlelo lokusebenza nge-akhawunti ehlukile. Ngena nge-akhawunti efanayo bese uzama futhi."
+  ],
+  "af": [
+    "Meld aan of skep ’n StartupBot-rekening",
+    "Meld aan",
+    "My verwysings",
+    "Jy is met ’n ander rekening by die toepassing aangemeld. Meld met dieselfde rekening aan en probeer weer."
+  ],
+  "so": [
+    "Gal ama samayso akoon StartupBot ah",
+    "Gal akoonka",
+    "Dadka aan casuumay",
+    "Waxaad abka ku gashay akoon kale. Labada meeloodba ku gal isla akoonka oo mar kale isku day."
+  ],
+  "rw": [
+    "Injira cyangwa ufungure konti ya StartupBot",
+    "Injira muri konti",
+    "Abo natumiye",
+    "Muri porogaramu ukoresha indi konti. Injira ahombi ukoresheje konti imwe, hanyuma wongere ugerageze."
+  ],
+  "om": [
+    "Seenaa yookaan herrega StartupBot uumaa",
+    "Seenaa",
+    "Namoota ani affeere",
+    "Appii keessatti herrega biraatiin seentaniittu. Bakka lamaanittuu herrega tokkoon seenaatii irra deebiʼaa yaalaa."
+  ],
+  "kk": [
+    "StartupBot аккаунтына кіру немесе жаңа аккаунт ашу",
+    "Кіру",
+    "Мен шақырғандар",
+    "Қолданбаға басқа аккаунтпен кірдіңіз. Екі жерде де бір аккаунтпен кіріп, қайталап көріңіз."
+  ],
+  "uz": [
+    "StartupBot hisobiga kirish yoki hisob yaratish",
+    "Kirish",
+    "Men taklif qilganlar",
+    "Ilovaga boshqa hisob bilan kirgansiz. Har ikki joyda bir xil hisob bilan kiring va qayta urinib ko‘ring."
+  ],
+  "az": [
+    "Daxil olun və ya StartupBot hesabı yaradın",
+    "Daxil ol",
+    "Dəvət etdiklərim",
+    "Tətbiqə başqa hesabla daxil olmusunuz. Eyni hesabla daxil olun və yenidən cəhd edin."
+  ],
+  "ka": [
+    "შესვლა ან StartupBot-ის ანგარიშის შექმნა",
+    "შესვლა",
+    "ჩემ მიერ მოწვეული მომხმარებლები",
+    "აპში სხვა ანგარიშით ხართ შესული. შედით ერთი და იმავე ანგარიშით და ხელახლა სცადეთ."
+  ],
+  "hy": [
+    "Մուտք գործել կամ ստեղծել StartupBot-ի հաշիվ",
+    "Մուտք գործել",
+    "Իմ հրավիրած օգտատերերը",
+    "Հավելվածում մուտք եք գործել այլ հաշվով։ Մուտք գործեք նույն հաշվով և նորից փորձեք։"
+  ],
+  "mn": [
+    "Нэвтрэх эсвэл StartupBot бүртгэл үүсгэх",
+    "Нэвтрэх",
+    "Миний урьсан хүмүүс",
+    "Та аппад өөр бүртгэлээр нэвтэрсэн байна. Хоёуланд нь нэг бүртгэлээр нэвтэрч, дахин оролдоно уу."
+  ],
+  "kn": [
+    "ಸೈನ್ ಇನ್ ಮಾಡಿ ಅಥವಾ StartupBot ಖಾತೆ ರಚಿಸಿ",
+    "ಸೈನ್ ಇನ್ ಮಾಡಿ",
+    "ನಾನು ಆಹ್ವಾನಿಸಿದವರು",
+    "ಆ್ಯಪ್‌ನಲ್ಲಿ ಬೇರೆ ಖಾತೆಯಿಂದ ಸೈನ್ ಇನ್ ಮಾಡಿದ್ದೀರಿ. ಎರಡೂ ಕಡೆ ಒಂದೇ ಖಾತೆಯಿಂದ ಸೈನ್ ಇನ್ ಮಾಡಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."
+  ],
+  "ml": [
+    "സൈൻ ഇൻ ചെയ്യുക അല്ലെങ്കിൽ StartupBot അക്കൗണ്ട് സൃഷ്ടിക്കുക",
+    "സൈൻ ഇൻ ചെയ്യുക",
+    "ഞാൻ ക്ഷണിച്ചവർ",
+    "ആപ്പിൽ മറ്റൊരു അക്കൗണ്ട് ഉപയോഗിച്ചാണ് സൈൻ ഇൻ ചെയ്തിരിക്കുന്നത്. രണ്ടിടത്തും ഒരേ അക്കൗണ്ട് ഉപയോഗിച്ച് സൈൻ ഇൻ ചെയ്‌ത് വീണ്ടും ശ്രമിക്കുക."
+  ],
+  "ca": [
+    "Inicia la sessió o crea un compte de StartupBot",
+    "Inicia la sessió",
+    "Persones que he convidat",
+    "A l’aplicació has iniciat la sessió amb un altre compte. Inicia la sessió amb el mateix compte i torna-ho a provar."
+  ],
+  "ps": [
+    "حساب ته ننوځئ یا د StartupBot حساب جوړ کړئ",
+    "حساب ته ننوځئ",
+    "زما رابللي کسان",
+    "تاسو په اپ کې بل حساب ته ننوتلي یاست. په دواړو ځایونو کې هماغه یوه حساب ته ننوځئ او بیا هڅه وکړئ."
+  ]
+}

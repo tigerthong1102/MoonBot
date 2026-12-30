@@ -165,3 +165,26 @@ describe("useDesktopNotificationOpens", () => {
     expect(dispatch).not.toHaveBeenCalled();
   });
 });
+
+it("waits for the account workspace before opening the exact web thread once", () => {
+  const id = "73000b14-49b7-41d7-90d9-4104753421aa";
+  const location = {hash:"#conversation="+id,search:"?view=chat",pathname:"/"};
+  const replaceState=vi.fn(()=>{location.hash="";});
+  vi.stubEnv("VITE_STARTUPBOT_BROWSER_APP","1");
+  try {
+    vi.stubGlobal("window",{ location,history:{replaceState,state:null},addEventListener:vi.fn(),removeEventListener:vi.fn() });
+    const dispatch=vi.fn();
+    render(loading,dispatch);
+    render(loaded,dispatch);
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(replaceState).not.toHaveBeenCalled();
+    const state = {...loaded,config:{...loaded.config,profile:{email:"one@example.test"}},
+      bots:[{...scout,threadId:id,tasks:[{...scout.tasks![0]!,threadId:id}]}]} as AppState;
+    render(state,dispatch);
+    render(state,dispatch);
+    expect(replaceState).toHaveBeenCalledWith(null,"","/?view=chat");
+    expect(dispatch.mock.calls.filter(([action])=>action.type==="revealThread")).toEqual([[{type:"revealThread",threadId:id}]]);
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});

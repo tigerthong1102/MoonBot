@@ -1,11 +1,14 @@
 // @vitest-environment happy-dom
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { api } from "@/state/api";
 import { brainOwner, evidenceReader, type VerifiedPage } from "./brain";
 import { withCurrentBrainPage } from "./brain-erasure";
 import { ZaloKnowledgeDraft } from "./ZaloKnowledgeDraft";
+
+beforeEach(() => { vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); });
+afterEach(() => { vi.unstubAllGlobals(); });
 
 vi.mock("@/state/api", async load => ({ ...await load<object>(), api: vi.fn() }));
 vi.mock("./brain-erasure", () => ({ withCurrentBrainPage: vi.fn(async (_page: unknown, signal: AbortSignal, action: () => unknown) => { signal.throwIfAborted(); return action(); }) }));

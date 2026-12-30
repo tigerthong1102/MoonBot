@@ -14,12 +14,13 @@
 // moves the window to My Cloud's own page at that bot. Nothing is half-shown.
 import type { Dispatch } from "react";
 import { CLOUD_PLACE, isPlaceId, isPlaceKey, ownId, placeBotsPath, placeEventsPath, placeId, placeKeyOf, type PlaceKey } from "../../shared/place-ids";
-import type { ServerFrame } from "../../shared/wire";
+import type { EventFeedMessage, ServerFrame } from "../../shared/wire";
 import { placeFrame } from "./live-events";
 import { t } from "./i18n";
 import { openOtherPlaceBot, ownServerName } from "./places-together";
-import { api } from "@/state/api";
+import { api, ApiError } from "@/state/api";
 import type { Action, Bot } from "@/state/store";
+import { beginPlaceRead } from "@/state/place-transcript";
 
 export { isPlaceId };
 
@@ -43,25 +44,68 @@ export function placeBot(bot: Bot): Bot {
 }
 
 /** What the person last chose in this page (PlaceChatKeeper keeps it): a click that is overtaken by another choice lands nowhere. */
-let chosen: string | null = null;
+let chosen: { id: string | null; inChat: boolean; threadId?: string } = { id: null, inChat: true };
 let clicks = 0;
-let live: { key: string; stop: () => void } | null = null;
+let choosing = false;
+let live: { key: string; stop: () => void; resume: () => void; stayHere: () => void } | null = null;
 
-export function noteChosen(id: string | null): void {
-  chosen = id;
+export function noteChosen(id: string | null, inChat = true, threadId?: string): void {
+  if (chosen.id !== id || chosen.inChat !== inChat || chosen.threadId !== threadId) chosen = { id, inChat, threadId };
+  if (live?.key === id) live.resume();
 }
+
+export function beginPlaceSelection() {
+  const token = ++clicks;
+  choosing = true;
+  const current = () => token === clicks;
+  current.finish = () => {
+    if (!current()) return;
+    choosing = false;
+    live?.resume();
+  };
+  return current;
+}
+
+export async function renewPlaceSession(key: string, error: unknown): Promise<boolean> {
+  if (!(error instanceof ApiError)) return false;
+  const place = placeKeyOf(key), id = ownId(key);
+  if (!place || !/^[\w-]+$/.test(id)) return false;
+  const code = error.body?.code;
+  const fresh = (error.status === 502 && code === "place_signin") ||
+    (place !== CLOUD_PLACE && error.status === 404 && code === "place_unsupported");
+  const missing = error.status === 503 && code === "place_closed";
+  const page = bridge();
+  if ((!fresh && !missing) || !page?.openInPlace) return false;
+  const renewed = await (place === CLOUD_PLACE ? page.openInPlace(id, fresh) : page.openInPlace(id, fresh, place));
+  return renewed?.ok === true;
+}
+
+type PlaceOpenResult = "here" | "there" | "overtaken" | "failed";
 
 /** Opens the bot `id` (its id in its own place) of `place` here: My Cloud, or a server of the person's own by its key.
  * `dispatch` is this page's store. Falls back to opening that place's own page at it whenever it can't open here. */
-export async function openPlaceBot(id: string, dispatch: Dispatch<Action>, place: PlaceKey = CLOUD_PLACE): Promise<"here" | "there" | "overtaken"> {
-  const mine = ++clicks, before = chosen, key = placeId(id, place);
-  const overtaken = () => mine !== clicks || chosen !== before;
-  const there = () => { openOtherPlaceBot(id, place); return "there" as const; };
+export async function openPlaceBot(id: string, dispatch: Dispatch<Action>, place: PlaceKey = CLOUD_PLACE): Promise<PlaceOpenResult> {
+  const current = beginPlaceSelection();
+  try {
+    return await openSelectedPlaceBot(id, dispatch, place, current);
+  } finally {
+    current.finish();
+  }
+}
+
+async function openSelectedPlaceBot(id: string, dispatch: Dispatch<Action>, place: PlaceKey, current: () => boolean): Promise<PlaceOpenResult> {
+  const before = chosen, key = placeId(id, place);
+  const overtaken = () => !current() || chosen !== before;
+  const there = async (): Promise<PlaceOpenResult> => {
+    live?.stayHere();
+    const opened = await openOtherPlaceBot(id, place);
+    if (overtaken()) return "overtaken";
+    return opened ? "there" : "failed";
+  };
   const page = bridge();
   if (!page?.openInPlace) return there();
-  const ready = (fresh: boolean) => (place === CLOUD_PLACE ? (fresh ? page.openInPlace!(id, true) : page.openInPlace!(id)) : page.openInPlace!(id, fresh, place));
   let opened: { ok: boolean } | null = null;
-  try { opened = await ready(false); } catch { opened = null; }
+  try { opened = await (place === CLOUD_PLACE ? page.openInPlace(id) : page.openInPlace(id, false, place)); } catch { opened = null; }
   if (overtaken()) return "overtaken";
   if (!opened?.ok) return there();
   let bot: Bot | null = null;
@@ -71,18 +115,14 @@ export async function openPlaceBot(id: string, dispatch: Dispatch<Action>, place
     return answer.bot;
   };
   try { bot = await read(); } catch (error) {
-    // The session was signed out at My Cloud, or this computer's server restarted without it: main opens a new one, once.
-    const code = (error as { body?: { code?: unknown } }).body?.code;
-    if (!overtaken() && (code === "place_signin" || code === "place_closed")) {
-      try { if ((await ready(true))?.ok && !overtaken()) bot = await read(); } catch { bot = null; }
-    }
+    try { if (!overtaken() && await renewPlaceSession(key, error) && !overtaken()) bot = await read(); } catch { bot = null; }
   }
   if (overtaken()) return "overtaken";
   if (!bot) return there();
   dispatch({ type: "botPatched", bot: placeBot(bot) });
   dispatch({ type: "select", id: key });
-  chosen = key;
-  keepLive(key, () => there());
+  noteChosen(key, true, bot.threadId);
+  keepLive(key, () => chosen.id === key && openOtherPlaceBot(id, place));
   return "here";
 }
 
@@ -120,13 +160,34 @@ export function closePlaceBot(key: string): void {
 
 /** Reads the bot again (the stream started over, or resumed from too far back): as background work, which My Cloud
  * never counts as the person using it. */
-async function reread(key: string): Promise<void> {
-  try {
-    const { bot } = await api<{ bot: Bot }>(`/api/bots/${encodeURIComponent(key)}?messages=${OPEN_MESSAGES}`, { background: true });
-    if (bot?.id === key && live?.key === key) placeFrame({ kind: "bot", bot: placeBot(bot) } as unknown as ServerFrame);
-  } catch {
-    // The stream's own retry reads again.
-  }
+function reread(key: string, current: () => boolean, applied: () => void) {
+  const controller = new AbortController();
+  const { signal } = controller;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const pending = {
+    transcript: beginPlaceRead(key),
+    cancel() { clearTimeout(timer); pending.transcript = undefined; controller.abort(); },
+  };
+  const read = async (retry: boolean) => {
+    if (signal.aborted || !current()) return;
+    try {
+      if (!retry && pending.transcript && !pending.transcript.restart()) return;
+      const { bot } = await api<{ bot: Bot }>(`/api/bots/${encodeURIComponent(key)}?messages=${OPEN_MESSAGES}`, { background: true, cache: "no-store", signal });
+      if (signal.aborted || !current() || bot?.id !== key || !Array.isArray(bot.messages) || placeKeyOf(bot.threadId) !== placeKeyOf(key)) return;
+      const update = pending.transcript?.apply(bot);
+      if (update === undefined) return;
+      if (update) placeFrame({ kind: "bot", bot: placeBot(bot) } as unknown as ServerFrame);
+      applied();
+    } catch (error) {
+      if (!retry || signal.aborted || !current()) return;
+      if (error instanceof ApiError && (error.status < 500 || error.body?.code === "place_asleep" || error.body?.error === "asleep")) return;
+      timer = setTimeout(() => { void read(false); }, RETRY_MS[0]);
+    } finally {
+      if (!retry || timer === undefined) pending.transcript = undefined;
+    }
+  };
+  void read(true);
+  return pending;
 }
 
 interface Platform {
@@ -159,14 +220,43 @@ const AWAKE_AGAIN_MS = 20_000;
  * reads are background work, and once it has gone quiet (My Cloud agreed to sleep, the connection dropped, the window was
  * hidden) it opens again only after main says My Cloud is awake: on a retry, or on the person's next click, key or
  * return to the window. A person who leaves the bot open never keeps My Cloud awake. Their own sends wake it. */
-export function keepLive(key: string, cannot: () => void, platform: Platform = browser()): () => void {
+export function keepLive(key: string, cannot: () => boolean | Promise<boolean>, platform: Platform = browser()): () => void {
   live?.stop();
   let source: ReturnType<Platform["createEventSource"]> | null = null, since: string | null = null, tries = 0, opened = false, stopped = false;
+  let fallback: "available" | "opening" | "retry" = "available";
+  let needsSnapshot = false, recovery: ReturnType<typeof reread> | undefined;
   let timer: ReturnType<typeof setTimeout> | null = null, again: ReturnType<typeof setTimeout> | null = null, looking = false, lookedAt = -Infinity;
   const place = placeKeyOf(key) ?? CLOUD_PLACE, ownServer = place !== CLOUD_PLACE;
-  const close = () => { if (source) { source.onopen = source.onerror = source.onmessage = null; source.close(); source = null; } };
+  const close = () => {
+    recovery?.cancel();
+    recovery = undefined;
+    if (source) { source.onopen = source.onerror = source.onmessage = null; source.close(); source = null; }
+  };
+  const active = () => !stopped && live?.stop === stop && !choosing && chosen.inChat && (chosen.id === null || chosen.id === key) && platform.visible();
+  const needsFallback = () => !opened && fallback === "available" && tries >= FIRST_TRIES;
+  const paused = () => stopped || !platform.visible() || fallback === "opening" || needsFallback() || (fallback === "retry" && !active());
+  const retryLater = () => {
+    timer = setTimeout(() => { timer = null; void look(true); }, RETRY_MS[Math.min(tries - 1, RETRY_MS.length - 1)]);
+  };
+  const openElsewhere = async () => {
+    fallback = "opening";
+    let accepted = false;
+    try { accepted = await cannot(); } catch { accepted = false; }
+    if (stopped || live?.stop !== stop) return;
+    if (accepted) { stop(); return; }
+    fallback = "retry";
+    retryLater();
+  };
+  const resume = () => {
+    if (!active() || source || looking || timer !== null) return;
+    if (needsFallback()) void openElsewhere();
+    else if (fallback === "retry") void look(true);
+  };
+  const stayHere = () => {
+    if (!opened && fallback === "available") fallback = "retry";
+  };
   const connect = () => {
-    if (stopped || source || !platform.visible()) return;
+    if (paused() || source) return;
     const url = `${placeEventsPath(place)}?bot=${encodeURIComponent(key)}${since ? `&since=${encodeURIComponent(since)}` : ""}`;
     const current = platform.createEventSource(url);
     source = current;
@@ -175,29 +265,40 @@ export function keepLive(key: string, cannot: () => void, platform: Platform = b
       if (source !== current) return;
       close();
       tries += 1;
-      if (!opened && tries >= FIRST_TRIES) { stop(); cannot(); return; }
-      timer = setTimeout(() => { timer = null; void look(true); }, RETRY_MS[Math.min(tries - 1, RETRY_MS.length - 1)]);
+      if (needsFallback()) resume();
+      else retryLater();
     };
     current.onmessage = (event) => {
       if (source !== current) return;
       if (event.lastEventId) since = event.lastEventId;
-      let frame: { kind?: unknown; resumed?: unknown; state?: unknown };
+      let frame: EventFeedMessage["frame"] | { kind: "power"; state?: unknown };
       try { frame = JSON.parse(event.data); } catch { return; }
       if (frame.kind === "ping") return;
-      if (frame.kind === "hello") { if (frame.resumed !== true) void reread(key); return; }
+      if (frame.kind === "hello") {
+        if (frame.resumed !== true || (needsSnapshot && !recovery)) {
+          recovery?.cancel();
+          needsSnapshot = true;
+          recovery = reread(key, () => source === current && live?.stop === stop && !stopped, () => {
+            needsSnapshot = false;
+            recovery = undefined;
+          });
+        }
+        return;
+      }
       if (frame.kind === "power") {
         if (frame.state === "sleeping") close();
         return;
       }
-      placeFrame(frame as ServerFrame);
+      if (frame.kind === "message.patch") recovery?.transcript?.patch(frame);
+      placeFrame(frame);
     };
   };
   /** Opens the stream again once main says My Cloud is awake. `retry`: the stream's own retry, not the person. */
   const look = async (retry: boolean) => {
-    if (stopped || source || looking || !platform.visible()) return;
+    if (paused() || source || looking) return;
     // Before the stream has ever opened, main has just readied the session (My Cloud answered it, woken by the click):
     // the Admin's word may lag behind that, so the first tries go straight on, and after them My Cloud's page opens.
-    if (retry && !opened) { connect(); return; }
+    if (retry && !opened && fallback === "available") { connect(); return; }
     if (!retry && performance.now() - lookedAt < AWAKE_LOOK_MS) return;
     looking = true;
     lookedAt = performance.now();
@@ -205,7 +306,7 @@ export function keepLive(key: string, cannot: () => void, platform: Platform = b
     // A server of the person's own never sleeps: only My Cloud is asked about.
     try { awake = ownServer || await platform.awake(); } catch { awake = false; }
     looking = false;
-    if (stopped || source) return;
+    if (paused() || source) return;
     if (!awake) {
       // Asleep, as far as main knows: one look again a while after the person's input (a send of theirs wakes it), then
       // nothing until they do something here again.
@@ -213,11 +314,14 @@ export function keepLive(key: string, cannot: () => void, platform: Platform = b
       return;
     }
     // This computer's server may have restarted since, without the session: main tells it again.
-    if (opened) await (ownServer ? bridge()?.openInPlace?.(ownId(key), false, place) : bridge()?.openInPlace?.(ownId(key)))?.catch(() => {});
+    if (opened || fallback === "retry") {
+      try { await (ownServer ? bridge()?.openInPlace?.(ownId(key), false, place) : bridge()?.openInPlace?.(ownId(key))); } catch {}
+    }
     connect();
   };
   const input = () => {
     if (!platform.visible()) { close(); return; }
+    if (needsFallback()) { resume(); return; }
     if (!source && timer === null) void look(false);
   };
   const events = ["pointerdown", "keydown", "focus", "visibilitychange"] as const;
@@ -229,7 +333,7 @@ export function keepLive(key: string, cannot: () => void, platform: Platform = b
     close();
     for (const name of events) platform.target?.removeEventListener(name, input, { capture: true });
   };
-  live = { key, stop };
+  live = { key, stop, resume, stayHere };
   connect();
   return stop;
 }
@@ -238,8 +342,8 @@ export function keepLive(key: string, cannot: () => void, platform: Platform = b
 export const placeOwnId = (key: string): string => ownId(key);
 
 /** Opens the page of the place a bot open in place lives in, at that bot. */
-export function openPlacedBotThere(key: string): void {
-  openOtherPlaceBot(ownId(key), placeKeyOf(key) ?? undefined);
+export function openPlacedBotThere(key: string): Promise<boolean> {
+  return openOtherPlaceBot(ownId(key), placeKeyOf(key) ?? undefined);
 }
 
 /** What a bot open in place says about what stays on its own place's page, naming a server of the person's own by the
@@ -256,7 +360,8 @@ export function placedWords(id: string | null | undefined, what: "files" | "pane
 export function resetPlaceChatForTest(): void {
   live?.stop();
   live = null;
-  chosen = null;
+  chosen = { id: null, inChat: true };
   clicks = 0;
+  choosing = false;
   making.clear();
 }

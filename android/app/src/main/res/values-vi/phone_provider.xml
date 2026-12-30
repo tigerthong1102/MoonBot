@@ -1,0 +1,26 @@
+<resources>
+    <string name="phone_provider_incomplete">Phản hồi chưa đầy đủ</string>
+    <string name="phone_provider_too_long">Tin nhắn quá dài. Hãy rút ngắn tin nhắn hoặc xóa cuộc trò chuyện.</string>
+    <string name="phone_provider_key">Khóa API</string>
+    <string name="phone_provider_cost">Nhà cung cấp sẽ nhận nội dung cuộc trò chuyện này và có thể tính phí. Bạn không dùng số dư StartupBot.</string>
+    <string name="phone_provider_routing">OpenRouter cũng chuyển tiếp nội dung cuộc trò chuyện này đến nhà cung cấp mô hình.</string>
+    <string name="phone_provider_failed">Không nhận được phản hồi. Hãy kiểm tra kết nối và tài khoản với nhà cung cấp trước khi thử lại.</string>
+    <string name="phone_provider_confirm">Gửi nội dung cuộc trò chuyện này?</string>
+    <string name="phone_provider_clear">Xóa cuộc trò chuyện</string>
+    <string name="phone_provider_change">Việc thay khóa hoặc đổi mô hình sẽ xóa cuộc trò chuyện.</string>
+    <string name="phone_provider_delete">Xóa khóa này khỏi thiết bị?</string>
+    <string name="phone_provider_replace">Thay khóa</string>
+    <string name="phone_provider_invalid">Kiểm tra khóa API và ID mô hình.</string>
+    <string name="phone_provider_manual">ID mô hình</string>
+    <string name="phone_provider_you">Bạn</string>
+    <string name="phone_provider_exit">Khi đóng, cuộc trò chuyện này và mọi thay đổi chưa lưu sẽ bị xóa.</string>
+    <string name="phone_provider_not_listed">Model này không còn trong danh sách. Hãy chọn model khác.</string>
+    <string name="ui_discard_changes">Bỏ các thay đổi chưa lưu?</string>
+    <string name="ui_discard_edits">Bỏ thay đổi</string>
+    <string name="phone_connect_ai">Kết nối AI</string>
+    <string name="phone_subscriptions">Gói thuê bao</string>
+    <string name="phone_home_hint">Kết nối AI để bắt đầu</string>
+    <string name="provider_subscription_hint">Dùng gói thuê bao? Kết nối trên máy tính trước, rồi ghép với điện thoại.</string>
+    <string name="updates_empty_title">Không có việc nào cần bạn xử lý</string>
+    <string name="updates_empty_description">Bot sẽ xuất hiện ở đây khi đang chờ bạn trả lời, đang xử lý tác vụ hoặc vừa hoàn thành công việc.</string>
+</resources>

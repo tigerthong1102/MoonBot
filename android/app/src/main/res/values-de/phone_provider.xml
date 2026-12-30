@@ -1,0 +1,26 @@
+<resources>
+    <string name="phone_provider_incomplete">Unvollständige Antwort</string>
+    <string name="phone_provider_too_long">Die Nachricht ist zu lang. Kürze sie oder leere den Chat.</string>
+    <string name="phone_provider_key">API-Schlüssel</string>
+    <string name="phone_provider_cost">Dein Anbieter erhält den Chatverlauf und kann dafür Gebühren berechnen. Dein StartupBot-Guthaben wird nicht belastet.</string>
+    <string name="phone_provider_routing">OpenRouter leitet diesen Chatverlauf auch an den Modellanbieter weiter.</string>
+    <string name="phone_provider_failed">Es kam keine Antwort. Prüfe deine Verbindung und dein Konto beim Anbieter, bevor du es erneut versuchst.</string>
+    <string name="phone_provider_confirm">Diesen Chatverlauf senden?</string>
+    <string name="phone_provider_clear">Chat leeren</string>
+    <string name="phone_provider_change">Wenn du den Schlüssel oder das Modell änderst, wird der Chatverlauf gelöscht.</string>
+    <string name="phone_provider_delete">Diesen Schlüssel von diesem Gerät löschen?</string>
+    <string name="phone_provider_replace">Schlüssel ersetzen</string>
+    <string name="phone_provider_invalid">Überprüfe deinen API-Schlüssel und die Modell-ID.</string>
+    <string name="phone_provider_manual">Modell-ID</string>
+    <string name="phone_provider_you">Du</string>
+    <string name="phone_provider_exit">Beim Schließen werden dieser Chat und alle ungespeicherten Änderungen gelöscht.</string>
+    <string name="phone_provider_not_listed">Dieses Modell ist nicht mehr aufgeführt. Wähle ein anderes Modell.</string>
+    <string name="ui_discard_changes">Ungespeicherte Änderungen verwerfen?</string>
+    <string name="ui_discard_edits">Änderungen verwerfen</string>
+    <string name="phone_connect_ai">KI verbinden</string>
+    <string name="phone_subscriptions">Abonnements</string>
+    <string name="phone_home_hint">Zum Starten KI verbinden</string>
+    <string name="provider_subscription_hint">Du nutzt ein Abo? Verbinde es zuerst am Computer und kopple dann dein Smartphone.</string>
+    <string name="updates_empty_title">Kein Handlungsbedarf</string>
+    <string name="updates_empty_description">Hier siehst du, wenn ein Bot auf deine Antwort wartet, an einer Aufgabe arbeitet oder etwas abgeschlossen hat.</string>
+</resources>

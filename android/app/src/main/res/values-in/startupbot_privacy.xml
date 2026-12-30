@@ -6,7 +6,12 @@
     <string name="startupbot_account_terms">Dengan melanjutkan, Anda menyetujui Ketentuan StartupBot.</string>
     <string name="startupbot_sign_in_with_ai">Izinkan AI dan masuk</string>
     <string name="startupbot_sign_in_without_ai">Masuk tanpa AI</string>
-    <string name="startupbot_chat_disclosure">Untuk memberikan jawaban, StartupBot mengirim pesan dan riwayat obrolan terbaru Anda ke penyedia AI pihak ketiga. Penggunaan AI dapat menghabiskan kredit. Ubah pilihan di Privasi.</string>
+    <string name="startupbot_chat_disclosure">AI Anda (misalnya ChatGPT, Claude, atau Grok) menerima pesan Anda dan terkadang konteks tersimpan. StartupBot menyimpan obrolan untuk sinkronisasi. Kredit mungkin terpakai. Berbagi tetap aktif hingga Anda keluar atau menonaktifkannya di Privasi.</string>
     <string name="startupbot_sharing">Izinkan berbagi data dengan penyedia AI dan alat</string>
     <string name="startupbot_allow_and_send">Izinkan dan kirim</string>
+    <string name="startupbot_chat_recipient">%1$s menerima pesan Anda dan terkadang konteks tersimpan. StartupBot menyimpan obrolan untuk sinkronisasi. Kredit mungkin terpakai. Berbagi tetap aktif hingga Anda keluar atau menonaktifkannya di Privasi.</string>
+    <string name="startupbot_message_dot">Titik pesan belum dibaca</string>
+    <string name="startupbot_message_sound">Suara pesan baru</string>
+    <string name="startupbot_paired_disclosure">Bagikan pesan, file, dan konteks kepada penyedia dan alat AI Anda selama koneksi ini?</string>
+    <string name="startupbot_paired_examples">Bagikan pesan, file, dan konteks kepada penyedia dan alat AI Anda selama koneksi ini? (misalnya ChatGPT, Claude, atau Grok)</string>
 </resources>

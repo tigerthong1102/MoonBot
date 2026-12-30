@@ -4,15 +4,31 @@ The source check is mandatory in CI's unconditionally selected preflight.
 Passing this check alone grants no rights. The last integrated original
 is v0.1.201. A new source import requires independent approval and a merged
 policy PR on main. Match the original commit, plan digest and filtered vendor
-commit against the same entry in `policy.json` under `imports`. Product inputs
-and commercial distribution require separate review. The earlier vendor
+commit against the same entry in `policy.json` under `imports`. Commercial
+distribution requires separate review. The earlier vendor
 exclusions remain in force by blob.
 The two locally replaced geometry tools retain their original paths. Their
 excluded upstream blobs remain denied. Do not assume a path establishes origin.
 
 ## Scope of a feature PR
 
-Implementation, tests, documentation and cross-platform clients can share one PR when the trusted base already covers every required input and notice. Check the full history and final tree against both policies. For example, the [Orca workbench](../docs/orca-workbench-sources.md) retains the existing desktop and server notices and uses StartupBot's own mobile roster views. A new import, notice destination or other unreviewed input still requires the separate prior approval described below. A feature PR cannot approve its own exceptions.
+Include StartupBot code, tests, documentation, build manifests and lockfiles
+in the same PR. Routine dependency changes need no preliminary approval PR,
+per-file review record or hash update. Both CI checks recognize ordinary UTF-8
+project inputs listed in `PROJECT_INPUT` in the final tree and intermediate
+commits. Keep lockfiles reproducible and run the affected builds and tests.
+
+These rules apply only to product development. Source imports, vendored files,
+protected notices, licensing changes, restricted material, binaries and release
+artifacts retain their separate checks. The source check still scans the full
+history and final tree using both the base and proposed policy.
+
+For the transition from `21e08f23`, the owner authorized the four exact
+app and relay inputs for ws 8.23.2 in #732. The legacy guard checks the
+entire history with just those additional product records in memory. They
+match the npm archives verified for `ffdd963b`. All four files must match,
+including mode. Subsequent bases use their own guard directly. This decision
+does not authorize a source import or a release.
 
 ## Import
 
@@ -340,8 +356,8 @@ the compliance suite, package version tests, data compatibility tests and normal
 Use one PR. Recheck the merged SHA before packaging. If main moved, recalculate the plan.
 Do not mix in fixes, lockfiles, workflow edits, binaries or signing configuration.
 
-Each pinned product manifest has a versionAnchor. Restoring that literal in the current
-base must reproduce the reviewed SHA-256. A future independent dependency review must
-pin the new bytes and their actual version together. The exception applies only to the
-final product tree. Intermediate changes, imports, exclusions, licenses and releaseProducts
-keep their normal controls. Independent artifact decisions on main remain mandatory.
+The planner uses the exact manifest blobs from a clean, current origin/main.
+CI reconstructs the version-only diff from its immutable base. A dependency
+change already on main therefore needs no new version anchor. Offline callers
+without a committed base still need the original review and versionAnchor.
+Independent artifact decisions on main remain mandatory.

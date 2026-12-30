@@ -28,7 +28,8 @@ def prepare(version, build, published, write):
     if current['version'] == '1.0.3':
         require(ref == PUBLISHED_102 and prior_build == b'26', 'Expected the published 1.0.2 source and build')
     require(all(current[k] == prior[k] for k in ('reads', 'writes')), 'Review the data format transition separately')
-    plan = version_plan(before, version.encode(), build.encode(), prior['version'].encode(), Guard().policy)
+    plan = version_plan(before, version.encode(), build.encode(), prior['version'].encode(), Guard().policy,
+                        committed_base=(ROOT, entries))
     print('Previous release', prior['version'], ref)
     for name, data in plan.items():
         print('Write' if write else 'Would write', name)

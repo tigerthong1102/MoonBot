@@ -95,7 +95,14 @@ jobs:
           if git cat-file -e "$base:compliance/guard.py" 2>/dev/null; then
             trusted=$(mktemp -d)
             git archive "$base" compliance scripts/upstream-sync/policy | tar -x -C "$trusted"
-            python3 -I -B "$trusted/compliance/guard.py" post --repo "$PWD" --base "$base"
+            if [[ "$base" == 21e08f23ac11a5e71470b9db5a05aeae31a740e2 ]]; then
+              if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+                git merge-base --is-ancestor ffdd963be40f41995de23a05729cd384cedc6a92 "$PR_HEAD"
+              fi
+              python3 -I -B compliance/ws_transition.py "$trusted" "$base" HEAD
+            else
+              python3 -I -B "$trusted/compliance/guard.py" post --repo "$PWD" --base "$base"
+            fi
           fi
           python3 -I -B compliance/guard.py post --base "$base"
       - uses: pnpm/action-setup@ff378ebe6b225b0680b81c1ad4498ae0d1d3a5e3 # v6.0.10

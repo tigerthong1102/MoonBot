@@ -990,7 +990,7 @@ final class ThreadNavigationUITests: XCTestCase {
             XCTAssertTrue(choose.waitForExistence(timeout: 6))
             app.buttons["Done"].tap()
             XCTAssertTrue(avatar.waitForExistence(timeout: 6))
-            XCTAssertTrue(tab.isHittable)
+            XCTAssertTrue(tab.wait(for: \.isHittable, toEqual: true, timeout: 6))
         }
         select("cat")
         let catImage = tab.screenshot().pngRepresentation
@@ -1003,7 +1003,7 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertGreaterThan(different, 4, "Two chosen mascots should be visibly distinct on the actual AI Agents tab: " + String(different))
         app.terminate(); app.launch()
         XCTAssertTrue(avatar.waitForExistence(timeout: 8))
-        XCTAssertTrue(tab.waitForExistence(timeout: 5))
+        XCTAssertTrue(tab.wait(for: \.isHittable, toEqual: true, timeout: 5))
         var repeated = try tabSignature(tab)
         if iconDistance(repeated, dog) >= different * 0.5 {
             let loaded = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in

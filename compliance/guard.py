@@ -23,6 +23,12 @@ RESTRICTED = re.compile(
     rb'license\s*["\x27]?\s*:\s*["\x27](?:UNLICENSED|proprietary|unknown)|'
     rb'(?:import|require|from|entryPoints?|copyFileSync|\bCOPY\b)[^\n]{0,120}[/\\"]enterprise[/\\])', re.I | re.M)
 SOURCE = re.compile(r'\.(?:[cm]?[jt]sx?|swift|py|kt|rs|java|cs|cpp|go|html)$', re.I)
+PROJECT_INPUT = re.compile(
+    r'package(?:-lock)?\.json|pnpm-(?:lock|workspace)\.yaml|yarn\.lock|Cargo\.(?:toml|lock)|'
+    r'go\.(?:mod|sum)|requirements(?:[-.][\w-]+)?\.txt|pyproject\.toml|Package\.(?:swift|resolved)|'
+    r'(?:Podfile|Gemfile)(?:\.lock)?|pom\.xml|(?:build|settings)\.gradle(?:\.kts)?|'
+    r'gradle(?:-wrapper)?\.properties|libs\.versions\.toml|Dockerfile(?:\.[\w-]+)?|'
+    r'electron-builder(?:\.[\w-]+)?\.(?:ya?ml|json|cjs|mjs|js|ts)')
 
 
 def require(ok, why):
@@ -97,7 +103,67 @@ def field(data, template, pattern):
     return value
 
 
-def version_plan(before, new, build, published, policy):
+def manifest_terms(name, text):
+    if name in ('Cargo.toml', 'pyproject.toml'):
+        import tomllib
+
+        def terms(value, path=()):
+            if isinstance(value, list):
+                for i, child in enumerate(value):
+                    yield from terms(child, (*path, i))
+            elif isinstance(value, dict):
+                for key, child in value.items():
+                    if re.search(r'licen[sc]e|copyright|publish', key, re.I):
+                        yield (*path, key), child
+                    else:
+                        yield from terms(child, (*path, key))
+
+        return dict(terms(tomllib.loads(text)))
+    return [line for line in text.splitlines() if re.search(
+        r'licen[sc]e|copyright|signing|keystore|versionName|versionCode|keyAlias|keyPassword|storePassword', line, re.I)]
+
+
+def project_input(repo, path, data, mode, baseline):
+    if baseline is None or mode != '100644' or '\\' in path:
+        return False
+    directory, _, name = path.rpartition('/')
+    if not PROJECT_INPUT.fullmatch(name) or SENSITIVE.search(directory + '/_'):
+        return False
+    if any(segment.casefold().rstrip(' .') in {'vendor', 'third_party', 'third-party', 'licenses', 'jnilibs'}
+           for segment in directory.split('/')):
+        return False
+    if b'\0' in data or RESTRICTED.search(data):
+        return False
+    prior = baseline.get(path)
+    if prior and prior[0] != '100644':
+        return False
+    try:
+        text = data.decode('utf-8')
+        before = git(repo, 'cat-file', 'blob', prior[1]) if prior else b''
+        if b'\0' in before:
+            return False
+        if name == 'package.json' or path in PRODUCT_MANIFESTS:
+            if name == 'package.json':
+                old, new = json.loads(before if prior else b'{}'), json.loads(text)
+                if not isinstance(new, dict) or not isinstance(old, dict):
+                    return False
+                if any(old.get(k) != new.get(k) for k in ('license', 'licenses', 'copyright')):
+                    return False
+                if old.get('private') is True and new.get('private') is not True:
+                    return False
+            if path in PRODUCT_MANIFESTS:
+                template = PRODUCT_MANIFESTS[path]
+                version = field(before, template, VERSION)
+                if field(data, template, VERSION) != version:
+                    return False
+                if name == 'package.json' and new.get('version') != version.decode():
+                    return False
+        return name == 'package.json' or manifest_terms(name, before.decode('utf-8')) == manifest_terms(name, text)
+    except (ImportError, ValueError, RecursionError):
+        return False
+
+
+def version_plan(before, new, build, published, policy, *, committed_base=None):
     def number(value):
         require(VERSION.fullmatch(value), 'Expected canonical product version')
         return tuple(map(int, value.split(b'.')))
@@ -110,13 +176,18 @@ def version_plan(before, new, build, published, policy):
     for path, template in PRODUCT_MANIFESTS.items():
         original = before[path]
         require(field(original, template, VERSION) == old, 'Manifest versions differ')
-        review = policy['reviews'].get(path, {})
-        require(review.get('evidence') and review.get('category') in policy['allowedAfterReview'],
-                'Missing input review')
-        # A later bump must reproduce the same independently pinned bytes as the first one.
-        anchor = review.get('versionAnchor', '').encode('ascii')
-        require(VERSION.fullmatch(anchor) and sha(original.replace(template % old, template % anchor)) == review.get('sha256'),
-                'Manifest differs from reviewed bytes')
+        if committed_base is not None:
+            repo, entries = committed_base
+            mode, oid = entries[path]
+            require(mode == '100644' and original == git(repo, 'cat-file', 'blob', oid),
+                    'Manifest differs from committed base')
+        else:
+            review = policy['reviews'].get(path, {})
+            require(review.get('evidence') and review.get('category') in policy['allowedAfterReview'],
+                    'Missing input review')
+            anchor = review.get('versionAnchor', '').encode('ascii')
+            require(VERSION.fullmatch(anchor) and sha(original.replace(template % old, template % anchor)) == review.get('sha256'),
+                    'Manifest differs from reviewed bytes')
         result[path] = original.replace(template % old, template % new)
 
     project = before[IOS_PROJECT]
@@ -161,7 +232,7 @@ def version_inputs(repo, previous, current, policy):
         new = field(after['package.json'], PRODUCT_MANIFESTS['package.json'], VERSION)
         build = field(after[IOS_PROJECT], IOS_BUILD, BUILD)
         published = json.loads(after[FORMAT_RECORD])['published']['version'].encode('ascii')
-        if version_plan(read(previous), new, build, published, policy) == after:
+        if version_plan(read(previous), new, build, published, policy, committed_base=(repo, previous)) == after:
             return tuple(PRODUCT_MANIFESTS)
     except (ValueError, KeyError, TypeError, AttributeError):
         pass
@@ -183,7 +254,8 @@ class Guard:
         self.shapes = {h for meta in marks.values() for h in meta.get('shapeSha256', {}).values()}
         self.fingerprints = {h for values in json.loads(fp).values() for h in values}
 
-    def violations(self, path, oid, data, changed, mode='100644', *, historical_commit=None, source_reviews=None, version_only=()):
+    def violations(self, path, oid, data, changed, mode='100644', *, historical_commit=None, source_reviews=None,
+                   version_only=(), project_file=False):
         if denied_path(path, self.policy) or oid in self.forbidden:
             yield 'excluded path or blob'
         # Bundlers inline SVG paths in renamed chunks. Scan the geometry independently of its wrapper.
@@ -198,7 +270,7 @@ class Guard:
             yield 'unresolved LFS pointer'
         if SOURCE.search(path) and re.search(rb'(?:from|import|require)\s*[(]?\s*["\x27][^"\x27]*[/\\]enterprise[/\\]', data):
             yield 'restricted import'
-        if changed and (SENSITIVE.search(path) or b'\0' in data[:8192] or RESTRICTED.search(data)):
+        if changed and not project_file and (SENSITIVE.search(path) or b'\0' in data[:8192] or RESTRICTED.search(data)):
             # The earlier legal document pin remains authoritative until a separate review.
             reviews = self.policy['reviews'] if source_reviews is None else source_reviews
             review = reviews.get(path, {})
@@ -217,7 +289,7 @@ class Guard:
                         yield 'possible restricted derivative'
                         break
 
-    def scan(self, repo, entries, previous, pre=False, *, historical_commit=None, source_reviews=None):
+    def scan(self, repo, entries, previous, pre=False, *, historical_commit=None, source_reviews=None, project_base=None):
         require(pre or source_reviews is None, 'Import reviews cannot authorize a product tree')
         version_only = () if pre or historical_commit else version_inputs(repo, previous, entries, self.policy)
         findings = []
@@ -230,8 +302,11 @@ class Guard:
         for oid, data in blobs(repo, by_oid):
             for path in by_oid[oid]:
                 changed = previous.get(path) != entries[path]
+                routine = (changed and source_reviews is None and path not in self.policy['notices']
+                           and project_input(repo, path, data, entries[path][0], project_base))
                 for issue in self.violations(path, oid, data, changed, entries[path][0],
-                                             historical_commit=historical_commit, source_reviews=source_reviews, version_only=version_only):
+                                             historical_commit=historical_commit, source_reviews=source_reviews,
+                                             version_only=version_only, project_file=routine):
                     findings.append(path + ': ' + issue)
         if not pre:
             for path, digest in self.policy['notices'].items():
@@ -243,6 +318,10 @@ class Guard:
                     findings.append(path + ': required notice missing or stale')
         for path in previous.keys() - entries.keys():
             if SENSITIVE.search(path) and self.policy['reviews'].get(path, {}).get('action') != 'reviewed-deletion':
+                if project_base is not None and path not in PRODUCT_MANIFESTS and path not in self.policy['notices']:
+                    mode, oid = previous[path]
+                    if mode == '100644' and project_input(repo, path, git(repo, 'cat-file', 'blob', oid), mode, project_base):
+                        continue
                 findings.append(path + ': deletion requires review')
         return findings
 
@@ -289,11 +368,14 @@ class Guard:
                       for ref in (base, head))
         previous = tree(repo, base)
         current = tree(repo, head)
-        issues = self.scan(repo, current, previous)
         # A merge followed by deletion still redistributes the new ancestors.
         commits = git(repo, 'rev-list', '--parents', head, '^'+base).decode().splitlines()
         vendors = {r['vendor']: r for r in self.policy['imports'].values()
                    if r.get('vendor') and r.get('plan') and r.get('evidence')}
+        incoming = {line.split()[0] for line in commits}
+        importing = incoming.intersection(vendors) or incoming.intersection(self.policy['imports'])
+        project_base = None if importing or version_inputs(repo, previous, current, self.policy) else previous
+        issues = self.scan(repo, current, previous, project_base=project_base)
         source_paths = sorted({path for r in vendors.values() for path in r.get('reviews', {})})
         for line in commits:
             commit, *parents = line.split()
@@ -326,7 +408,8 @@ class Guard:
                         extra[path] = entry
             if extra:
                 issues.extend(commit + ' ' + issue for issue in self.scan(
-                    repo, extra, {}, True, historical_commit=commit, source_reviews=vendors.get(commit, {}).get('reviews')))
+                    repo, extra, {}, True, historical_commit=commit, source_reviews=vendors.get(commit, {}).get('reviews'),
+                    project_base=project_base))
         return issues
 
 

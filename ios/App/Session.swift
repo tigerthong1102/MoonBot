@@ -1061,7 +1061,20 @@ final class Session: ObservableObject {
         persistRegistry()
     }
 
+#if DEBUG && MOBILE_CHAT_FIXTURE
+    private var suspendedCompanyPreview: AccountWorkspaceIdentity?
+#endif
+
     func connectOnActivation() {
+#if DEBUG && MOBILE_CHAT_FIXTURE
+        let preview = suspendedCompanyPreview
+        suspendedCompanyPreview = nil
+        if let preview, case .offline = status, accountWorkspaceIdentity == preview {
+            status = .live
+            workspaceAccessSuspended = false
+            return
+        }
+#endif
         guard status != .unauthorized else { return }
         connect()
     }
@@ -1294,6 +1307,13 @@ final class Session: ObservableObject {
     private var lingerSleep: Task<Void, Never>?
 
     func linger() {
+#if DEBUG && MOBILE_CHAT_FIXTURE
+        if connection?.id == "preview-current", connection?.host == "mobile.example.invalid",
+           ProcessInfo.processInfo.arguments.contains("-store-preview"),
+           ProcessInfo.processInfo.arguments.contains("-company-preview") {
+            suspendedCompanyPreview = accountWorkspaceScope?.identity
+        }
+#endif
         guard streamTask != nil, lingerTask == .invalid else { disconnect(); return }
         lingerSleep?.cancel()
         lingerSleep = nil

@@ -1,7 +1,7 @@
 // Modified for StartupBot.
 import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { searchForWorkspaceRoot, type Connect, type Plugin } from "vite";
+import { normalizePath, searchForWorkspaceRoot, type Connect, type Plugin } from "vite";
 import { configDefaults, defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -36,7 +36,7 @@ function hostedTabTitle(): Plugin {
       });
     },
     transformIndexHtml(html, { filename }) {
-      if (hosted && filename === page("./index.html")) {
+      if (hosted && normalizePath(filename) === normalizePath(page("./index.html"))) {
         return html.replace("<title>StartupBot</title>", '<title>Build Your AI Team</title><script defer src="/startupbot-entry.js"></script>')
           .replace('<div id="root"></div>', `<div id="root">
             <div id="web-opening" style="display:grid;place-content:center;justify-items:center;gap:12px;min-height:100dvh;font:15px system-ui;text-align:center;padding-inline:20px">

@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { normalizePath } from "vite";
 import { expect, it } from "vitest";
 import createViteConfig from "../../vite.config.ts";
 
@@ -14,7 +15,7 @@ function render(hosted) {
   function html(file) {
     const filename = fileURLToPath(new URL(file, root));
     const source = readFileSync(filename, "utf8");
-    return plugin.transformIndexHtml(source, { filename }) ?? source;
+    return plugin.transformIndexHtml(source, { filename: normalizePath(filename) }) ?? source;
   }
   return { assets, index: html("index.html"), rail: html("rail.html") };
 }

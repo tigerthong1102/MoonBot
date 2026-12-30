@@ -1,7 +1,16 @@
 (() => {
   const entry = document.querySelector('script[type="module"][src^="/assets/index-"]');
   const opening = document.getElementById("web-opening");
-  if (!entry || !opening) return;
+  if (!opening) return;
+
+  opening.querySelector("a")?.addEventListener("click", event => {
+    if (!opening.isConnected || event.defaultPrevented || event.button !== 0 ||
+        event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    // Keep the current fragment in the browser without exposing it in the link.
+    event.preventDefault();
+    location.reload();
+  });
+  if (!entry) return;
 
   entry.addEventListener("error", async () => {
     // A deployment can temporarily return different releases for HTML and assets.

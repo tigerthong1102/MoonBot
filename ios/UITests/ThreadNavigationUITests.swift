@@ -633,7 +633,8 @@ final class ThreadNavigationUITests: XCTestCase {
         recordScreenshot("Optional computer choices", in: app)
         copy.tap()
         XCTAssertEqual(copy.label, "Copied")
-        let input = app.descendants(matching: .any)["message-input"]
+        XCTAssertTrue(copy.wait(for: \.label, toEqual: "Copy link", timeout: 5))
+        let input = app.textFields.matching(identifier: "message-input").firstMatch
         enterDraft("Explain the formula instead", into: input, in: app)
         try await waitForDraft("Explain the formula instead", in: input)
         app.terminate()
@@ -1290,7 +1291,10 @@ final class ThreadNavigationUITests: XCTestCase {
         let bots = app.primaryTab("AI Agents")
         XCTAssertTrue(bots.waitForExistence(timeout: 10))
         if !home {
+            XCTAssertTrue(app.primaryTab("Home").wait(for: \.isSelected, toEqual: true, timeout: 5))
+            XCTAssertTrue(bots.wait(for: \.isHittable, toEqual: true, timeout: 5))
             bots.tap()
+            XCTAssertTrue(bots.wait(for: \.isSelected, toEqual: true, timeout: 5))
             XCTAssertTrue(app.buttons["threads-toggle.preview-pepper"].waitForExistence(timeout: 5))
         }
         return app

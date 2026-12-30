@@ -5,8 +5,21 @@ import {runInNewContext} from "node:vm";
 
 const source=readFileSync(new URL("./entry-recovery.js",import.meta.url),"utf8");
 function fixture({blocked=false,offline=false,mount=false}={}) {
-  let onError;
-  const opening={isConnected:true};
+  let onError, onClick;
+  const help={hidden:false};
+  const link={
+    hidden:true,
+    set href(value){assert.fail("Reload must not write the URL into the link");},
+    addEventListener(type,handler){
+      assert.equal(type,"click");
+      assert.equal(link.hidden,true);
+      onClick=handler;
+    },
+  };
+  const opening={isConnected:true,querySelector(selector){
+    if(selector==="[data-reload-help]")return help;
+    assert.equal(selector,"a");return link;
+  }};
   const seen=new Map();
   const state={requests:0,reloads:0};
   const entry={src:"https://example.invalid/assets/index-123.js",addEventListener(type,handler){
@@ -18,7 +31,7 @@ function fixture({blocked=false,offline=false,mount=false}={}) {
       if (blocked) throw Error("Storage blocked");
       seen.set(key,value);
     }},
-    location:{reload(){state.reloads++;}},
+    location:{hash:"#continue=fixture",reload(){state.reloads++;}},
     navigator:{onLine:!offline},
     setTimeout:fn=>fn(),
     fetch:async(url,init)=>{
@@ -31,7 +44,7 @@ function fixture({blocked=false,offline=false,mount=false}={}) {
       return new Response(null,{status:state.requests===1?404:200,headers:{"content-type":"text/javascript"}});
     }
   });
-  return {state,onError};
+  return {state,onError,onClick,opening,link,help};
 }
 test("an entry error probes the asset and retries once per tab during rollout",async()=>{
   const {state,onError}=fixture();
@@ -46,4 +59,21 @@ test("entry recovery never disrupts a mounted app or loops without storage or ne
     await onError();
     assert.deepEqual(state,{requests,reloads:0});
   }
+});
+test("manual recovery reloads the current URL without copying its fragment into the link",()=>{
+  const {state,onClick,opening,link,help}=fixture({blocked:true});
+  assert.equal(link.hidden,false);
+  assert.equal(help.hidden,true);
+  let prevented=0;
+  const click={button:0,preventDefault(){prevented++;}};
+  for (const extra of [{button:1},{ctrlKey:true},{metaKey:true},{shiftKey:true},{altKey:true},{defaultPrevented:true}]) {
+    onClick({...click,...extra});
+  }
+  assert.equal(prevented,0);
+  assert.equal(state.reloads,0);
+  onClick(click);
+  opening.isConnected=false;
+  onClick(click);
+  assert.equal(prevented,1);
+  assert.deepEqual(state,{requests:0,reloads:1});
 });

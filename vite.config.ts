@@ -1,7 +1,7 @@
 // Modified for StartupBot.
 import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { searchForWorkspaceRoot, type Connect, type Plugin } from "vite";
+import { normalizePath, searchForWorkspaceRoot, type Connect, type Plugin } from "vite";
 import { configDefaults, defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -28,21 +28,24 @@ function hostedTabTitle(): Plugin {
     name: "startupbot-hosted-tab-title",
     configResolved({ env }) { hosted = env.VITE_STARTUPBOT_BROWSER_APP === "1"; },
     generateBundle() {
-      if (hosted) this.emitFile({
+      if (!hosted) return;
+      const indexNowPublicKey = "0f48bb483dcd46219cbea3164515e233";
+      this.emitFile({ type: "asset", fileName: `${indexNowPublicKey}.txt`, source: indexNowPublicKey });
+      this.emitFile({
         type: "asset", fileName: "startupbot-entry.js",
         source: readFileSync(page("./cloudflare/browser-app/entry-recovery.js"), "utf8"),
       });
     },
     transformIndexHtml(html, { filename }) {
-      if (hosted && filename === page("./index.html")) {
+      if (hosted && normalizePath(filename) === normalizePath(page("./index.html"))) {
         return html.replace("<title>StartupBot</title>", '<title>Build Your AI Team</title><script defer src="/startupbot-entry.js"></script>')
           .replace('<div id="root"></div>', `<div id="root">
             <div id="web-opening" style="display:grid;place-content:center;justify-items:center;gap:12px;min-height:100dvh;font:15px system-ui;text-align:center;padding-inline:20px">
-              <img src="/startupbot-icon-192.png" width="56" height="56" alt="" />
-              <strong style="font-size:20px">StartupBot</strong>
-              <span role="status">…</span>
-              <progress style="width:140px;height:5px"></progress>
-              <a href="/" style="color:inherit;display:grid;place-items:center;min-height:44px">↻ Reload</a>
+              <h1 style="font-size:20px;font-weight:600;margin:0;padding-top:68px;background:url('/startupbot-icon-192.png') center top/56px 56px no-repeat">StartupBot</h1>
+              <span id="web-opening-status" role="status">Opening the app</span>
+              <progress aria-labelledby="web-opening-status" style="width:140px;height:5px"></progress>
+              <span data-reload-help>Use your browser’s reload button to try again.</span>
+              <a hidden href="" style="color:inherit;line-height:44px">↻ Reload</a>
             </div>
           </div>`);
       }

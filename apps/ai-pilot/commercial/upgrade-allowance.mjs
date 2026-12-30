@@ -35,11 +35,12 @@ export function applyPaidUpgrade(s, adjustment) {
 
   const now = Date.now();
   check(start <= now && now < end);
-  const previous = s.get("SELECT owner FROM grants WHERE id=?", grantId);
+  const previous = s.get("SELECT owner,payment FROM grants WHERE id=?", grantId);
   const g = previous && s.current(previous.owner, start);
   check(g?.id === grantId && g.start < start && g.state === "active" && !g.pending);
   if (g.frozen) {
-    check(s.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='hosted_upgrades'") &&
+    check(s.get("SELECT 1 FROM ai_adjustment_holds WHERE payment=?", previous.payment) &&
+      s.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='hosted_upgrades'") &&
       s.get(`SELECT 1 FROM hosted_upgrades WHERE state='paid' AND payment=? AND orderId=?
         AND grantId=? AND plan=? AND amount=? AND tax=? AND spent=?`,
         payment, g.orderId, grantId, plan, amount, tax, g.spent));

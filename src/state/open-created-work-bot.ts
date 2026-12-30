@@ -14,6 +14,7 @@ export function isRecoveredPlaceBot(threadId: string, id: string): boolean {
 
 export async function openCreatedWorkBot(id: string, deps: {
   sourceThreadId: string;
+  targetThreadId?: string;
   isCurrent(): boolean;
   state(): AppState;
   current(): AppState;
@@ -47,7 +48,8 @@ export async function openCreatedWorkBot(id: string, deps: {
     return null;
   });
   if (cancelled()) return;
-  if (!bot || bot.id !== id || bot.hidden || !Array.isArray(bot.messages) || placeKeyOf(bot.threadId) !== place) {
+  if (!bot || bot.id !== id || bot.hidden || !Array.isArray(bot.messages) || placeKeyOf(bot.threadId) !== place ||
+      (deps.targetThreadId && bot.threadId !== deps.targetThreadId)) {
     throw new Error(t("serverError.owner.unavailable"));
   }
   const snapshot = place ? placeBot({ ...bot, messages: bot.messages }) : bot;
@@ -58,7 +60,7 @@ export async function openCreatedWorkBot(id: string, deps: {
       noteChosen(id);
       keepLive(id, () => {
         const current = deps.current();
-        if (current.selectedId === id && current.activeView === "chat") openPlacedBotThere(id);
+        return current.selectedId === id && current.activeView === "chat" && openPlacedBotThere(id);
       });
     }
     void api(`/api/bots/${encodeURIComponent(id)}/read`, { method: "POST", body: JSON.stringify({ threadId: bot.threadId }) }).catch(() => {});

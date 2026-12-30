@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { api } from "./api";
-import type { AppState, OptionCardData } from "./store";
-import { liveWorkOutcome, workSourceSnapshot, refreshWorkDecision, submitDecision, updateWorkDecision, workDecisionKey, type WorkDecisionUpdate } from "./work-decisions";
+import type { AppState, Message, OptionCardData } from "./store";
+import { acknowledgedRouting, liveWorkOutcome, workSourceSnapshot, refreshWorkDecision, submitDecision, updateWorkDecision, workDecisionKey, type WorkDecisionUpdate } from "./work-decisions";
 
 vi.mock("./api", () => ({ api: vi.fn(), ApiError: class extends Error {} }));
 vi.mock("@/lib/i18n", () => ({ t: (key: string) => key }));
@@ -314,18 +314,41 @@ it.each(["thread", "owner", "model"])("keeps verified dispatch identity when a l
   expect(liveWorkOutcome("origin", offer, result, { source: partial }, true, route)).toMatchObject({ routing: route });
 });
 
-it.each(["owner", ""])("pins the first loaded route and its owner %j across a partial read and an unloaded source", async ownerKey => {
+it.each(["", "cloud:", "s0123abcd:"])("acknowledges only the creation thread in a %s direct submission", async prefix => {
+  const { deps } = setup();
+  const threadId = prefix + "origin";
+  const workOffer = { ...offer, teamSetupRequest: { ...offer.teamSetupRequest!, operations: [
+    { action: "create" as const, botId: "new", threadId: "planned", fields: {} },
+  ] } };
+  const result = { state: "applied", bots: [{ action: "created", id: "new", name: "Mango" }], newTeams: [] };
+  vi.mocked(api).mockResolvedValueOnce({ result, routingState: "dispatched" });
+  await submitDecision({ ...action, threadId, workOffer }, deps);
+  expect(deps.openCreated).toHaveBeenCalledExactlyOnceWith(prefix + "new", prefix + "planned");
+  expect(JSON.parse(vi.mocked(api).mock.calls[0][1]!.body as string)).not.toHaveProperty("workOffer");
+  const decision = deps.current().workDecisions?.get(workDecisionKey(threadId, "request"));
+  const status = (targetThreadId: string) => acknowledgedRouting(threadId, prefix + "host", {
+    id: "source", workBotRouting: { requestId: "request", targetBotId: "new", targetThreadId, state: "dispatching" },
+  } as Message, decision);
+  expect(status("other")).toBeUndefined();
+  expect(status(prefix + "planned")).toBe("dispatched");
+});
+
+it.each([["owner", "before"], ["", "before"], ["owner", "during"], ["", "during"]])("pins the loaded route and owner %j arriving %s a partial read", async (ownerKey, timing) => {
   const { deps, send, read, refresh } = setup();
   const result = { state: "applied", bots: [{ id: "created", action: "created", name: "Jade" }] };
   const progress = { requestId: "request", targetBotId: "created", state: "dispatching" };
   const route = { ...progress, targetThreadId: "first", ownerKey, modelSelection: { instanceId: "local", model: "initial" } };
   const page = (workBotRouting: object) => ({ messages: [{ id: "source", workBotRouting }] });
+  const loadSource = () => Object.assign(deps.current(), { bots: [{ id: "host", threadId: "origin", ...page(route) }] });
   vi.mocked(api).mockResolvedValueOnce({ result, routingState: "dispatching" })
-    .mockResolvedValueOnce(page(progress))
+    .mockImplementationOnce(async () => {
+      if (timing === "during") loadSource();
+      return page(progress);
+    })
     .mockResolvedValueOnce(page({ ...route, ownerKey: "other", state: "dispatched" }))
     .mockResolvedValueOnce(page({ ...route, modelSelection: { instanceId: "local", model: "other" }, state: "dispatched" }));
   await send();
-  Object.assign(deps.current(), { bots: [{ id: "host", threadId: "origin", ...page(route) }] });
+  if (timing === "before") loadSource();
   await refreshWorkDecision("origin", "item", offer, read(), deps.dispatch, workSourceSnapshot(deps.current(), offer));
   expect(read()).toMatchObject({ verification: "dispatching", routing: route });
   Object.assign(deps.current(), { bots: [] });

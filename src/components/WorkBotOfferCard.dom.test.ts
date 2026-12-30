@@ -11,7 +11,7 @@ const dispatched = vi.hoisted(() => vi.fn());
 const access = vi.hoisted(() => ({ ownerOrAdmin: true as boolean | null, guest: false }));
 const workDecisions = vi.hoisted(() => new Map<string, { phase: string; error?: string; navigationError?: string; result?: object; receipt?: object; routing?: object; routingState?: string; verification?: string; checking?: boolean; legacyDecline?: true }>());
 const panel = vi.hoisted(() => ({ forkPanel: undefined as object | undefined }));
-const bots = vi.hoisted(() => [] as { id: string; hidden?: boolean; threadId?: string; messages?: object[] }[]);
+const bots = vi.hoisted(() => [] as { id: string; hidden?: boolean; threadId?: string; messages?: object[]; tasks?: { threadId: string }[] }[]);
 beforeEach(() => { panel.forkPanel = undefined; access.ownerOrAdmin = true; access.guest = false; bots.length = 0; dispatched.mockClear(); workDecisions.clear(); });
 vi.mock("@/state/store", () => ({ useStore: () => ({ state: { bots, workDecisions, ...panel }, dispatch: dispatched }) }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => access.ownerOrAdmin }));
@@ -88,6 +88,10 @@ it.each(["cloud", "s01efab23"])("opens a recovered %s agent from its card only o
   const root = createRoot(container);
   const threadId = `${place}:alpha`;
   const card: OptionCardData = { title: "Create", subtitle: "Details", options: ["Create", "Cancel"], requestId: "first" };
+  card.teamSetupRequest = {
+    version: 1, requestId: "first", botId: "host", threadId: "alpha", reason: "Work", createdAt: 1,
+    requesterRevision: "r1", operations: [{ action: "create", botId: "new", threadId: "plan", fields: {} }], newTeams: [],
+  };
   const render = async (id: string, verification?: string) => {
     const result = { state: "applied", bots: [{ id, action: "created", name: "Mango" }], newTeams: [] };
     workDecisions.set(JSON.stringify([threadId, "first"]), { phase: "applied", result, verification });
@@ -116,7 +120,7 @@ it.each(["cloud", "s01efab23"])("opens a recovered %s agent from its card only o
       await act(async () => { button.click(); button.click(); });
       expect(button.getAttribute("aria-busy")).toBe("true");
       expect(dispatched).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-        type: "openCreatedWorkBot", threadId, id: `${place}:new`, onSettled: expect.any(Function),
+        type: "openCreatedWorkBot", threadId, id: `${place}:new`, targetThreadId: `${place}:plan`, onSettled: expect.any(Function),
       }));
       await act(async () => dispatched.mock.calls[0]![0].onSettled(false, "overtaken"));
       expect(container.querySelector('[role="alert"]')).toBeNull();
@@ -138,7 +142,13 @@ it.each(["cloud", "s01efab23"])("opens a recovered %s agent from its card only o
       access.guest = false;
       dispatched.mockClear();
     }
-    expect(dispatched).not.toHaveBeenCalled();
+    const id = `${place}:new`;
+    bots.push({ id, threadId: `${place}:other` });
+    expect(await render(id)).toBeNull();
+    bots[0].tasks = [{ threadId: `${place}:plan` }];
+    const planned = await render(id) as HTMLButtonElement;
+    await act(async () => planned.click());
+    expect(dispatched).toHaveBeenCalledExactlyOnceWith({ type: "switchTask", botId: id, threadId: `${place}:plan` });
   } finally { await act(async () => root.unmount()); vi.unstubAllGlobals(); }
 });
 
@@ -362,6 +372,15 @@ it.each(["denied", "applied"])("honors the POST receipt before a live %s routing
     expect(rootElement.textContent).toBe(continued ? "" : t("workBotRouting.held_for_review"));
     await renderSource("alpha", "first", "another");
     expect(rootElement.querySelector("button")).not.toBeNull();
+    for (const terminal of ["cancelled", "interrupted", "recoveryBlocked"] as const) {
+      workDecisions.set(key, { phase: "applied", result, receipt: card, routing: {
+        requestId: "first", sourceBotId: "host", targetBotId: continued ? "host" : "new",
+        state: terminal === "recoveryBlocked" ? "dispatching" : terminal, recoveryBlocked: terminal === "recoveryBlocked",
+      } });
+      await renderSource("alpha", "first");
+      expect(rootElement.textContent).toBe(t(terminal === "recoveryBlocked" ? "server.workBot.restartToRecover" : `workBotRouting.${terminal}`));
+      expect(rootElement.querySelector("button")).toBeNull();
+    }
   } finally {
     await act(async () => root.unmount());
     vi.unstubAllGlobals();

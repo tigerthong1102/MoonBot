@@ -169,10 +169,59 @@ it.each([true, false])("keeps a later recovered click when the earlier sidebar b
   expect(placed()?.url).toContain("bot=cloud%3Ascout");
 });
 
+it.each(["pending", "switched"])("does not override the same bot's newer conversation while a sidebar lookup is %s", async state => {
+  await act(async () => store.dispatch({ type: "select", id: ledger.id }));
+  const original = fetch, task = Promise.withResolvers<Response>(), lookup = Promise.withResolvers<Response>();
+  const second = { ...ledger, threadId: "l2", tasks: [...ledger.tasks, { threadId: "l2", title: "Delivery", createdAt: 2 }] };
+  vi.stubGlobal("fetch", (path: string, init?: RequestInit) => {
+    if (path.startsWith("/api/bots/ledger/tasks/l2")) return task.promise;
+    if (path.startsWith("/api/bots/cloud%3Ascout?")) return lookup.promise;
+    return original(path, init);
+  });
+  let selected!: Promise<string>;
+  await act(async () => { selected = openPlaceBot("scout", store.dispatch); });
+  await act(async () => store.dispatch({ type: "switchTask", botId: ledger.id, threadId: second.threadId }));
+  if (state === "switched") await act(async () => task.resolve(Response.json({ bot: second })));
+  const current = store.state.bots.find(bot => bot.id === ledger.id)!;
+  expect(current.switchingTo ?? current.threadId).toBe(second.threadId);
+  await act(async () => { lookup.resolve(Response.json({ bot: scout })); await selected; });
+  if (state === "pending") await act(async () => task.resolve(Response.json({ bot: second })));
+  expect(await selected).toBe("overtaken");
+  expect(store.state.selectedId).toBe(ledger.id);
+  expect(store.state.bots.find(bot => bot.id === ledger.id)?.threadId).toBe(second.threadId);
+  expect(placed()).toBeUndefined();
+  expect(window.ogb!.placesTogether!.open).not.toHaveBeenCalled();
+});
+
+it("replaces a rejected own-server session after the proxy has already discarded it", async () => {
+  const original = fetch, onSettled = vi.fn();
+  let session: "missing" | "rejected" | "new" = "missing";
+  const openInPlace = vi.fn(async (id: string, fresh: boolean, place: string) => {
+    if (id !== "scout" || place !== SERVER) return { ok: false };
+    session = fresh ? "new" : "rejected";
+    return { ok: true };
+  });
+  window.ogb = { placesTogether: { openInPlace, open: vi.fn() } } as never;
+  const lookup = vi.fn(async () => {
+    if (session === "missing") return Response.json({ code: "place_unsupported" }, { status: 404 });
+    if (session === "rejected") return Response.json({ code: "place_signin" }, { status: 502 });
+    return Response.json({ bot: onServer });
+  });
+  vi.stubGlobal("fetch", (path: string, init?: RequestInit) =>
+    path.startsWith(`/api/bots/${SERVER}%3Ascout?`) ? lookup() : original(path, init));
+  await act(async () => store.dispatch({ type: "openCreatedWorkBot", threadId: `${SERVER}:origin`, id: onServer.id,
+    signal: new AbortController().signal, onSettled }));
+  await settle();
+  expect(onSettled).toHaveBeenCalledExactlyOnceWith(true);
+  expect(openInPlace).toHaveBeenCalledExactlyOnceWith("scout", true, SERVER);
+  expect(lookup).toHaveBeenCalledTimes(2);
+  expect(store.state.selectedId).toBe(onServer.id);
+});
+
 it.each([
   ["cloud", 502, "place_signin", true], [SERVER, 502, "place_signin", true],
   ["cloud", 503, "place_closed", false], [SERVER, 503, "place_closed", false],
-  [SERVER, 404, "place_unsupported", false],
+  [SERVER, 404, "place_unsupported", true],
 ] as const)("renews the exact %s session once for %i %s with fresh=%s", async (place, status, code, fresh) => {
   const id = `${place}:scout`;
   const original = fetch;
@@ -273,7 +322,7 @@ it.each([
     signal: new AbortController().signal, onSettled }));
   await settle();
   expect(lookup).toHaveBeenCalledTimes(1 + retries);
-  expect(openInPlace.mock.calls).toEqual(retries ? [["scout", false, SERVER]] : []);
+  expect(openInPlace.mock.calls).toEqual(retries ? [["scout", true, SERVER]] : []);
   expect(asked.slice(start).some(path => path.startsWith("/api/bots?"))).toBe(false);
   expect(onSettled).toHaveBeenCalledExactlyOnceWith(false);
   expect(open).not.toHaveBeenCalled();
@@ -325,7 +374,7 @@ it.each(["wrong-place", "hidden", "wrong-thread", "unreadable", "cancelled", "ov
   },
 );
 
-async function exhaustInitialStream() {
+async function exhaustInitialStream(waitAfter = 0) {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   try {
     await act(async () => {
@@ -336,11 +385,50 @@ async function exhaustInitialStream() {
         expect(placed()).not.toBe(failed);
       }
       placed().onerror?.();
+      if (waitAfter) await vi.advanceTimersByTimeAsync(waitAfter);
     });
   } finally {
     vi.useRealTimers();
   }
 }
+
+it.each(["refused", "rejected", "threw"])("keeps an unlisted work bot live when its native fallback is %s", async outcome => {
+  const open = vi.fn(() => {
+    if (outcome === "threw") throw new Error("no bridge");
+    if (outcome === "rejected") return Promise.reject(new Error("not listed"));
+    return Promise.resolve(false);
+  });
+  const openInPlace = vi.fn(async () => ({ ok: false }));
+  window.ogb = { placesTogether: { openInPlace, open } } as never;
+  await act(async () => store.dispatch({ type: "openCreatedWorkBot", threadId: "cloud:origin", id: scout.id,
+    signal: new AbortController().signal, onSettled: vi.fn() }));
+  await settle();
+  await exhaustInitialStream(5_000);
+  expect(open).toHaveBeenCalledExactlyOnceWith("scout");
+  expect(placed().closed).toBe(false);
+  expect(placed().url).toContain("cloud%3Ascout");
+  await act(async () => {
+    placed().onopen?.();
+    placed().say({ kind: "message", threadId: scout.threadId, message: { id: "m2", role: "bot", kind: "text", text: "Ready.", at: 2 } });
+  });
+  expect(store.state.bots.find(bot => bot.id === scout.id)?.messages.at(-1)?.id).toBe("m2");
+});
+
+it("restores the current stream without a second window when a newer sidebar fallback fails", async () => {
+  await act(async () => { await openPlaceBot("scout", store.dispatch); });
+  const ready = Promise.withResolvers<{ ok: boolean }>();
+  const open = vi.fn(async () => false);
+  window.ogb = { placesTogether: { openInPlace: () => ready.promise, open } } as never;
+  let selected!: Promise<string>;
+  await act(async () => { selected = openPlaceBot("scout", store.dispatch, SERVER); });
+  await exhaustInitialStream();
+  expect(open).not.toHaveBeenCalled();
+  await act(async () => { ready.resolve({ ok: false }); expect(await selected).toBe("failed"); });
+  await settle();
+  expect(open).toHaveBeenCalledExactlyOnceWith("scout", SERVER);
+  expect(store.state.selectedId).toBe(scout.id);
+  expect(placed().closed).toBe(false);
+});
 
 it("defers a failed stream while Files is open and recovers only when returning to the chat", async () => {
   await act(async () => { await openPlaceBot("scout", store.dispatch); });
@@ -481,4 +569,17 @@ it("what stays on its own page names the server by the person's name for it, and
   expect(placedWords("sdeadbeef:scout", "openThere")).toBe("Open on My Cloud's page");
   await act(async () => host.unmount());
   resetPlacesTogetherForTest();
+});
+
+it.each(["cloud", SERVER])("does not mark a different %s conversation read during handoff recovery", async place => {
+  const onSettled = vi.fn();
+  const id = `${place}:scout`;
+  await act(async () => store.dispatch({ type: "openCreatedWorkBot", threadId: `${place}:origin`, id,
+    targetThreadId: `${place}:planned`, signal: new AbortController().signal, onSettled }));
+  await settle();
+  expect(onSettled).toHaveBeenCalledExactlyOnceWith(false);
+  expect(store.state.selectedId).not.toBe(id);
+  expect(asked.some(path => path.startsWith(`/api/bots/${encodeURIComponent(id)}?`))).toBe(true);
+  expect(asked).not.toContain(`/api/bots/${encodeURIComponent(id)}/read`);
+  expect(bots()).not.toContain(id);
 });

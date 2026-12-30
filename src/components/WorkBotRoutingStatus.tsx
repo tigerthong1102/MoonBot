@@ -29,8 +29,11 @@ export function WorkBotRoutingStatus({ message, botId, threadId, dispatch }: { m
   const held = (message.workBotReviewHold && !message.workBotCopy) || route?.state === "held_for_review";
   if (held || (acknowledged === "held_for_review" && !message.workBotExecutionUncertain && !route?.recoveryBlocked)) return <div role="status" className="mt-1 text-[11px] font-medium text-danger">{t("workBotRouting.held_for_review")}</div>;
   if (message.workBotExecutionUncertain) return <div role="status" className="mt-1 text-[11px] text-ink-tertiary">{t("workBotRouting.interrupted")}</div>;
-  if (route?.recoveryBlocked) return <div role="status" className="mt-1 text-[11px] text-ink-tertiary">{t("server.workBot.restartToRecover")}</div>;
+  if (route?.recoveryBlocked || acknowledged === "recoveryBlocked") return <div role="status" className="mt-1 text-[11px] text-ink-tertiary">{t("server.workBot.restartToRecover")}</div>;
   if (!route || route.state === "dispatched" || acknowledged === "dispatched") return null;
+  if (acknowledged === "cancelled" || acknowledged === "interrupted") {
+    return <div role="status" className="mt-1 text-[11px] text-ink-tertiary">{t(`workBotRouting.${acknowledged}`)}</div>;
+  }
   return <div role="status" className="mt-1 text-[11px] text-ink-tertiary">
     {t(`workBotRouting.${route.state}`)}
     {(route.state === "classifying" || route.state === "waiting_choice" || route.state === "dispatching") && <button type="button" className="ml-2 underline" onClick={() => dispatch({ type: "interrupt", botId, threadId })}>{t("chat.stop")}</button>}

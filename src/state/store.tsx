@@ -39,6 +39,7 @@ import { roomAdvisorText } from "@/lib/room-advisors";
 import { leafAfterOptimisticRollback, optimisticMessageId, optimisticUserMessage, sendArrived, sendReconciled } from "./optimistic-send";
 import { patchedGroups, roomAnswers, snapshotPatch } from "./room-frames";
 import { createdBotSnapshot } from "./created-bot-snapshot";
+import { attachPlaceTranscripts, type PlaceTranscript } from "./place-transcript";
 import { submitDecision, updateWorkDecision, type WorkDecision, type WorkDecisionUpdate } from "./work-decisions";
 import { isRecoveredPlaceBot, openCreatedWorkBot } from "./open-created-work-bot";
 import { savedStateAction, type SavedOwner, type SavedSnapshot } from "./saved-state";
@@ -652,8 +653,9 @@ export type Action =
       rememberCommand?: boolean;
       onError?: (message: string) => void;
       openCreatedBot?: boolean;
+      workOffer?: OptionCardData;
     } & SkillDecisions)
-  | { type: "openCreatedWorkBot"; threadId: string; id: string; signal: AbortSignal; onSettled: (opened: boolean, reason?: "overtaken") => void }
+  | { type: "openCreatedWorkBot"; threadId: string; id: string; targetThreadId?: string; signal: AbortSignal; onSettled: (opened: boolean, reason?: "overtaken") => void }
   | { type: "newTask"; botId: string; projectId?: string; cwd?: string; onCreated?: () => void; onError?: (message: string) => void; blankChat?: number }
   | { type: "switchTask"; botId: string; threadId: string; whole?: true; auto?: true; focusWait?: true }
   | { type: "switchTaskFailed"; botId: string; threadId: string }
@@ -676,6 +678,7 @@ export type Action =
   | { type: "duplicateBot"; botId: string }
   | { type: "markUnread"; botId: string }
   | { type: "botPatched"; bot: BotAnnouncement; tasksPartial?: true }
+  | PlaceTranscript
   | { type: "createdBotSnapshot"; bot: BotAnnouncement; since: AppState["transcriptGeneration"]; olderSince: AppState["olderPageRevision"]; deletionRevision: number; heldAtStart: readonly Message[] }
   | { type: "messageAdded"; threadId: string; message: Message }
   | { type: "messagePatched"; threadId: string; message: Message }
@@ -1075,6 +1078,7 @@ function reduceApp(state: AppState, action: Action): AppState {
     case "markUnread":
       return updateBot(withMascotMotion(state, action.botId, "surprise"), action.botId, (b) => ({ ...b, unread: true }));
     case "createdBotSnapshot": return createdBotSnapshot(state, action, reducer, updateBot);
+    case "placeTranscript": return updateBot(state, action.id, bot => bot.threadId === action.threadId ? { ...bot, ...action.transcript } : bot);
     case "botPatched": {
       const before = state.bots.find((b) => b.id === action.bot.id);
       if (action.tasksPartial) return before ? reducer(state, { type: "botPatched", bot: wholeBotFrame(before, action.bot) }) : state;
@@ -2368,14 +2372,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const navigationAtDecision = selectionRevision.current;
           let placeCurrent = action.type === "openCreatedWorkBot" ? beginPlaceSelection() : undefined;
           const isCurrent = () => selectionRevision.current === navigationAtDecision && (!placeCurrent || placeCurrent());
-          const openCreated = (id: string, signal?: AbortSignal) => openCreatedWorkBot(id, {
-            sourceThreadId: action.threadId, isCurrent, state: () => stateRef.current, current: store.getState,
+          const openCreated = (id: string, targetThreadId?: string, signal?: AbortSignal) => openCreatedWorkBot(id, {
+            sourceThreadId: action.threadId, targetThreadId, isCurrent, state: () => stateRef.current, current: store.getState,
             dispatch: rawDispatch, withTaskWrites, signal,
           });
           if (action.type === "openCreatedWorkBot") {
             const settle = (opened: boolean) => isCurrent() ? action.onSettled(opened) : action.onSettled(false, "overtaken");
-            void openCreated(action.id, action.signal).then(
-              () => settle(!action.signal.aborted && store.getState().selectedId === action.id),
+            void openCreated(action.id, action.targetThreadId, action.signal).then(
+              () => settle(!action.signal.aborted && store.getState().selectedId === action.id &&
+                (!action.targetThreadId || store.getState().bots.some(bot => bot.id === action.id && bot.threadId === action.targetThreadId))),
               () => settle(false),
             ).finally(() => placeCurrent?.finish());
             break;
@@ -2990,6 +2995,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       });
     };
     const stopFrames = store.handleFrames((frame) => { handleFrame(frame); stateRef.current = store.getState(); });
+    const stopPlaceTranscripts = attachPlaceTranscripts(store);
     handleFrame = (frame) => {
       if (frame.kind === "config") {
         refreshState("config").version++;
@@ -3162,7 +3168,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (refresh.timer) clearTimeout(refresh.timer);
         refresh.updates = null;
       }
-      stopLive(); stopFrames();
+      stopLive(); stopFrames(); stopPlaceTranscripts();
     };
   }, []);
 

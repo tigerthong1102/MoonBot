@@ -95,13 +95,17 @@ export function PlacedBotMenuHost() {
 export function PlaceChatKeeper() {
   const chosen = useStoreSelector((state) => state.selectedId);
   const inChat = useStoreSelector((state) => state.activeView === "chat");
+  const threadId = useStoreSelector(state => {
+    const bot = state.bots.find(item => item.id === state.selectedId);
+    return bot?.switchingTo ?? bot?.threadId ?? state.groups.find(group => group.id === state.selectedId)?.threadId;
+  });
   const held = useRef<string | null>(null);
+  useLayoutEffect(() => noteChosen(chosen, inChat, threadId), [chosen, inChat, threadId]);
   useEffect(() => {
-    noteChosen(chosen, inChat);
     const was = held.current;
     held.current = isPlaceId(chosen) ? chosen : null;
     if (was && was !== chosen) closePlaceBot(was);
-  }, [chosen, inChat]);
+  }, [chosen]);
   return null;
 }
 

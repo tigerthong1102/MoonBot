@@ -1,6 +1,6 @@
 // Modified for StartupBot.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { hasRoutingConflict, liveWorkOutcome, refreshWorkDecision, workDecisionKey, workIdInThread, workSourceSnapshot } from "@/state/work-decisions";
+import { createdWorkThread, hasRoutingConflict, liveWorkOutcome, refreshWorkDecision, workDecisionKey, workIdInThread, workSourceSnapshot } from "@/state/work-decisions";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { useCloudGuest } from "@/lib/cloud-guest";
 import { isRecoveredPlaceBot } from "@/state/open-created-work-bot";
@@ -10,7 +10,7 @@ import { type OptionCardData } from "@/state/store";
 import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { ASK_SECONDARY_BUTTON, askPrimary } from "./AskCard";
 
-function OpenRecoveredBot({ id, threadId, name }: { id: string; threadId: string; name: string }) {
+function OpenRecoveredBot({ id, threadId, targetThreadId, name }: { id: string; threadId: string; targetThreadId?: string; name: string }) {
   const dispatch = useStoreDispatch();
   const pending = useRef<AbortController | null>(null);
   const [status, setStatus] = useState<"opening" | "failed">();
@@ -20,7 +20,7 @@ function OpenRecoveredBot({ id, threadId, name }: { id: string; threadId: string
     const controller = new AbortController();
     pending.current = controller;
     setStatus("opening");
-    dispatch({ type: "openCreatedWorkBot", id, threadId, signal: controller.signal, onSettled: (opened, reason) => {
+    dispatch({ type: "openCreatedWorkBot", id, threadId, targetThreadId, signal: controller.signal, onSettled: (opened, reason) => {
       if (controller.signal.aborted) return;
       pending.current = null;
       setStatus(opened || reason === "overtaken" ? undefined : "failed");
@@ -48,7 +48,9 @@ export function WorkBotOfferCard({ card: live, threadId, messageId }: { card: Op
   const created = result?.bots.find(bot => bot.action === "created");
   const createdId = workIdInThread(threadId, created?.id);
   const destination = createdId ? bots.find(bot => bot.id === createdId) : undefined;
-  const available = destination && !destination.hidden;
+  const planned = threadId && createdId ? createdWorkThread(threadId, card, createdId) : undefined;
+  const available = destination && !destination.hidden && planned !== null &&
+    (!planned || destination.threadId === planned || destination.tasks?.some(task => task.threadId === planned));
   const possibleContinuation = result?.state === "denied" && !!card.teamSetupRequest?.workBotOffer?.sourceMessageId;
   const source = useStoreSelector<ReturnType<typeof workSourceSnapshot>>(state =>
     possibleContinuation || createdId || decision?.phase === "applied" || decision?.phase === "uncertain"
@@ -64,7 +66,7 @@ export function WorkBotOfferCard({ card: live, threadId, messageId }: { card: Op
   const liveRoute = liveWorkOutcome(threadId, card, result, source, true, applied?.routing);
   const outcome = liveRoute?.verification ? undefined : liveRoute;
   const recovery = outcome || legacyDecline ? undefined : unresolved;
-  const remote = createdId && threadId && canAnswer && !destination && !recovery && result?.state === "applied" &&
+  const remote = createdId && planned !== null && threadId && canAnswer && !destination && !recovery && result?.state === "applied" &&
     isRecoveredPlaceBot(threadId, createdId);
   const section = useRef<HTMLElement>(null);
   const focused = useRef<string | null>(null);
@@ -103,7 +105,8 @@ export function WorkBotOfferCard({ card: live, threadId, messageId }: { card: Op
   const error = pending && (uncertain || decision?.phase === "failed") ? decision.error : appliedError;
   const decide = (behavior: "allow" | "deny") => {
     if (!threadId || !card.requestId || !pending || busy || uncertain || decision?.phase === "applied") return;
-    dispatch({ type: "decideRequest", threadId, requestId: card.requestId, behavior, openCreatedBot: behavior === "allow" });
+    dispatch({ type: "decideRequest", threadId, requestId: card.requestId, behavior, openCreatedBot: behavior === "allow",
+      ...(card.teamSetupRequest?.workBotOffer?.sourceMessageId ? { workOffer: card } : {}) });
   };
 
   return <section ref={section} tabIndex={-1} data-work-bot-offer className="w-full max-w-[640px] rounded-2xl border border-hairline bg-card p-4">
@@ -136,9 +139,11 @@ export function WorkBotOfferCard({ card: live, threadId, messageId }: { card: Op
     {pending && (guest || ownerOrAdmin === false) && <p className="mt-2 text-sm">{t("chat.cloudGuest.ownerApproves")}</p>}
     {!pending && !continuedHere && <div role="status" className="mt-2 text-sm text-ink-secondary">
       {created ? createdId && available
-        ? <button type="button" className={ASK_SECONDARY_BUTTON} onClick={() => dispatch({ type: "select", id: createdId })}>{t("canvas.openBotChat", { name: created.name })}</button>
-        : remote && threadId && createdId
-        ? <OpenRecoveredBot key={JSON.stringify([key, createdId])} threadId={threadId} id={createdId} name={created.name} />
+        ? <button type="button" className={ASK_SECONDARY_BUTTON} onClick={() => dispatch(planned && destination.threadId !== planned
+          ? { type: "switchTask", botId: createdId, threadId: planned }
+          : { type: "select", id: createdId })}>{t("canvas.openBotChat", { name: created.name })}</button>
+        : remote && threadId && createdId && planned !== null
+        ? <OpenRecoveredBot key={JSON.stringify([key, createdId, planned])} threadId={threadId} targetThreadId={planned} id={createdId} name={created.name} />
         : null
         : card.held ?? result?.error ?? t(card.expired ? "approval.status.expired" : "approval.status.cancelled")}
     </div>}

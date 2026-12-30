@@ -21,7 +21,8 @@ export function updateWorkDecision(state: AppState, { key, decision, expected, s
   if (snapshot?.threadId && decision?.phase === "applied" && decision.receipt) {
     const live = workSourceSnapshot(state, decision.receipt, snapshot.threadId);
     const previous = expected?.phase === "applied" ? expected.routing : undefined;
-    const pinned = liveWorkOutcome(snapshot.threadId, decision.receipt, decision.result, snapshot, true, previous)?.routing ?? previous;
+    const prior = liveWorkOutcome(snapshot.threadId, decision.receipt, decision.result, snapshot, true, previous)?.routing ?? previous;
+    const pinned = liveWorkOutcome(snapshot.threadId, decision.receipt, decision.result, live, true, prior)?.routing ?? prior;
     const checked = checkLiveRouting(snapshot.threadId, decision, live, pinned);
     if (checked === decision && decision.routing) state = reconcileSource(state, key, snapshot, decision.receipt, decision.routing);
     decision = retainRoutingIdentity(checked, pinned);
@@ -91,14 +92,19 @@ export function hasRoutingConflict(threadId: string | undefined, pinned: Route, 
     route && route.requestId === pinned.requestId && conflictingRoute(threadId, pinned, route));
 }
 
+export function createdWorkThread(threadId: string, card: OptionCardData | undefined, target: string) {
+  const planned = card?.teamSetupRequest?.operations?.find(operation =>
+    operation.action === "create" && workIdInThread(threadId, operation.botId) === target)?.threadId;
+  return planned ? workIdInThread(threadId, planned) ?? null : undefined;
+}
+
 function matchesDestination(threadId: string, route: NonNullable<Route>, card: OptionCardData | undefined,
   result: TeamSetupResult | undefined, target: string) {
   if (route.targetBotId && workIdInThread(threadId, route.targetBotId) !== target) return false;
   if (!route.targetThreadId) return true;
   const destination = workIdInThread(threadId, route.targetThreadId);
-  const plannedThread = result?.state === "denied" ? threadId : card?.teamSetupRequest?.operations?.find(operation =>
-    operation.action === "create" && workIdInThread(threadId, operation.botId) === target)?.threadId;
-  return !!destination && (!plannedThread || destination === workIdInThread(threadId, plannedThread));
+  const plannedThread = result?.state === "denied" ? threadId : createdWorkThread(threadId, card, target);
+  return !!destination && (plannedThread === undefined || destination === plannedThread);
 }
 
 export function acknowledgedRouting(threadId: string, botId: string, message: Message, decision?: WorkDecision) {
@@ -113,7 +119,7 @@ export function acknowledgedRouting(threadId: string, botId: string, message: Me
       (setup.workBotOffer?.sourceMessageId && setup.workBotOffer.sourceMessageId !== message.id))) return;
   const target = result?.state === "denied" ? botId : workIdInThread(threadId, result?.bots.find(bot => bot.action === "created")?.id);
   if (!target || !matchesDestination(threadId, route, receipt, result, target)) return;
-  return routing?.state ?? decision.routingState;
+  return routing?.recoveryBlocked ? "recoveryBlocked" as const : routing?.state ?? decision.routingState;
 }
 
 function retainRoutingIdentity(outcome: AppliedDecision, pinned?: Route): AppliedDecision {
@@ -272,7 +278,7 @@ export async function submitDecision(action: Extract<Action, { type: "decideRequ
   current(): AppState;
   dispatch(update: WorkDecisionUpdate): void;
   prepare(): Promise<void>;
-  openCreated(id: string): Promise<void>;
+  openCreated(id: string, targetThreadId?: string): Promise<void>;
   showError(error: unknown): void;
 }) {
   const { threadId, requestId, openCreatedBot } = action;
@@ -316,6 +322,12 @@ export async function submitDecision(action: Extract<Action, { type: "decideRequ
       result = response.result;
       decision = { phase: "applied", result };
       if (result?.state === "applied" || result?.state === "denied") {
+        const card = action.workOffer;
+        const setup = card?.teamSetupRequest;
+        if (card?.requestId === requestId && setup?.requestId === requestId && setup.workBotOffer?.sourceMessageId &&
+            workIdInThread(threadId, setup.threadId) === threadId) {
+          decision.receipt = { ...card, teamSetupRequest: { ...setup, result } };
+        }
         const routingState = response.routingState;
         if (routingState === "dispatching") decision.verification = "dispatching";
         if (routingState === "dispatched" || routingState === "held_for_review") decision.routingState = routingState;
@@ -334,7 +346,10 @@ export async function submitDecision(action: Extract<Action, { type: "decideRequ
       const createdId = workIdInThread(threadId, created?.id);
       if (createdId) {
         try {
-          await deps.openCreated(createdId);
+          const target = createdWorkThread(threadId, action.workOffer, createdId);
+          if (target === null) throw new Error(t("serverError.owner.unavailable"));
+          if (target) await deps.openCreated(createdId, target);
+          else await deps.openCreated(createdId);
         } catch (error) {
           const navigationError = error instanceof Error ? error.message : String(error);
           decision = decision?.phase === "applied" ? { ...decision, navigationError } : { phase: "applied", result, navigationError };

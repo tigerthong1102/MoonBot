@@ -1459,12 +1459,12 @@ final class ThreadNavigationUITests: XCTestCase {
         company.tap()
         let memory = app.buttons["company-memory"]
         XCTAssertTrue(memory.wait(for: \.isHittable, toEqual: true, timeout: 5))
-        func reveal(_ element: XCUIElement) {
+        func reveal(_ element: XCUIElement) -> Bool {
             for _ in 0..<6 where !element.isHittable { app.swipeUp(velocity: .slow) }
-            XCTAssertTrue(element.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            return element.wait(for: \.isHittable, toEqual: true, timeout: 5)
         }
         let question = app.descendants(matching: .any).matching(identifier: "ken-question").firstMatch
-        reveal(question)
+        guard reveal(question) else { return XCTFail("Question field is not reachable") }
         enterDraft("What next?", into: question, in: app)
         try await waitForDraft("What next?", in: question)
         for _ in 0..<4 where !memory.isHittable { app.swipeDown(velocity: .slow) }
@@ -1474,7 +1474,7 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertTrue(note.wait(for: \.isHittable, toEqual: true, timeout: 5))
         note.tap()
         let share = app.switches["memory-approve"].firstMatch
-        reveal(share)
+        guard reveal(share) else { return XCTFail("Company note sharing switch is not reachable") }
         let edge = share.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
         edge.withOffset(CGVector(dx: -min(share.frame.width / 2, 32), dy: 0)).tap()
         let save = app.buttons["memory-save"]
@@ -1483,22 +1483,29 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertTrue(note.wait(for: \.isHittable, toEqual: true, timeout: 5))
         app.buttons["memory-done"].tap()
         XCTAssertTrue(memory.wait(for: \.isHittable, toEqual: true, timeout: 5))
-        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
-        reveal(question)
+        guard app.keyboards.firstMatch.waitForNonExistence(timeout: 5) else {
+            return XCTFail("The keyboard reopened after closing company memory")
+        }
+        guard reveal(question) else { return XCTFail("Question field is not reachable") }
         try await waitForDraft("What next?", in: question)
         let ask = app.buttons["ken-plan"]
-        reveal(ask)
-        XCTAssertTrue(ask.isEnabled)
+        guard reveal(ask), ask.isEnabled else { return XCTFail("Ask Ken is not available") }
         ask.tap()
         let planDialog = app.alerts.firstMatch
-        let consent = planDialog.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@",
-                                                           "approved company notes and location", "What next?")).firstMatch
-        XCTAssertTrue(consent.waitForExistence(timeout: 5))
+        let consent = planDialog.staticTexts.matching(NSPredicate(
+            format: "label CONTAINS %@ AND label CONTAINS %@",
+            "approved company notes and location", "What next?"
+        )).firstMatch
+        guard consent.waitForExistence(timeout: 5) else {
+            return XCTFail("Missing company memory disclosure or question in the approval dialog")
+        }
         let approval = planDialog.buttons["Approve one call"]
-        XCTAssertTrue(approval.isHittable)
+        guard approval.isHittable, approval.isEnabled else { return XCTFail("Approval is not available") }
         approval.tap()
         let alert = app.alerts.firstMatch
-        XCTAssertTrue(alert.staticTexts["Shorten your text or include fewer details."].waitForExistence(timeout: 5))
+        guard alert.staticTexts["Shorten your text or include fewer details."].waitForExistence(timeout: 5) else {
+            return XCTFail("Missing notice for an oversized request")
+        }
         alert.buttons["OK"].tap()
         for _ in 0..<4 where !question.isHittable { app.swipeDown(velocity: .slow) }
         XCTAssertTrue(question.wait(for: \.isHittable, toEqual: true, timeout: 5))

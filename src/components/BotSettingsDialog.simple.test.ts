@@ -1509,7 +1509,20 @@ describe("the drill-in pages", () => {
     expect(patch).toHaveBeenLastCalledWith({ connectorScopes: { apps: { gmail: "write" } }, composio: true });
     patch.mockReset();
     click(find(body("apps", makeBot({ composio: false, connectorScopes: { apps: { slack: "write" } } })), "aria-label", "Scout can use Gmail"));
-    expect(patch).toHaveBeenLastCalledWith({ connectorScopes: { apps: { slack: "write", gmail: "write" } }, composio: true });
+    expect(patch).toHaveBeenCalledExactlyOnceWith({ connectorScopes: { apps: { gmail: "write" } }, composio: true });
+  });
+
+  it("restores only the selected app and its prior read and account limits", () => {
+    fixture.derived.connectedAppsEnabled = false;
+    fixture.apps = { phase: "ready", connectedSlugs: ["gmail", "slack"], apps: [app("gmail", null), app("slack", null)] };
+    const bot = makeBot({
+      composio: false,
+      connectorScopes: { apps: { slack: "write", gmail: "read" }, accounts: { gmail: ["work"], slack: ["team"] } },
+    });
+    click(find(body("apps", bot), "aria-label", "Scout can use Gmail"));
+    expect(patch).toHaveBeenCalledExactlyOnceWith({
+      composio: true, connectorScopes: { apps: { gmail: "read" }, accounts: { gmail: ["work"] } },
+    });
   });
 
   it("says what it knows about the apps: checking, unreadable, empty or unusable, and leads to the catalog", () => {

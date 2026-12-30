@@ -489,7 +489,7 @@ const Bubble = memo(function Bubble({
                 </div>
               )}
               {message.quickModel && <QuickModelNote model={message.quickModel} />}
-              <UserLineNote message={message} />
+              {Boolean(message.bugReport || message.pointed?.length || message.fromApp?.title || message.via) && <UserLineNote message={message} />}
               {(message.workBotRouting || message.workBotExecutionUncertain || message.workBotReviewHold) && <WorkBotRoutingStatus message={message} botId={botId} threadId={threadId} dispatch={dispatch} />}
               {collapsible && (
                 <button onClick={() => setExpanded(true)} className="mt-1 text-[13px] text-ink-secondary hover:text-ink">

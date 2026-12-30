@@ -5,22 +5,25 @@ import { installCompany } from "../../apps/ai-pilot/opc-ui.js";
 
 afterEach(()=>vi.unstubAllGlobals());
 
-async function editor() {
+async function editor(prior) {
   const window=new Window();
   vi.stubGlobal("document",window.document);
   document.body.innerHTML='<details open><details id="opc"><summary id="opcTitle"></summary><div id="opcStatus"></div><div id="opcContent"></div></details></details>';
   const el=id=>document.getElementById(id);
   const id="studio",companies=[{id,name:"Studio",work:[]}],t=companyText("en"),panel=el("opc");
-  const saves=[];
+  const saves=[],parts=[];
   const api=async (_,body)=>{
     if (body.action==="list") return Response.json({companies});
     if (body.action==="read") return Response.json({id,revision:1,profile:{name:"Studio",goal:"Test",source:"File"},
       history:[],tasks:[],registrationAvailable:true});
-    if (body.action==="memoryList") return Response.json({id,companies,items:[]});
-    if (body.action==="memoryPart") return Response.json(body);
+    if (body.action==="memoryList") return Response.json({id,companies,items:prior ? [prior] : []});
+    if (body.action==="memoryPart") {
+      parts.push(body);
+      return Response.json(body);
+    }
     if (body.action==="memorySave") {
       saves.push(body);
-      return Response.json({key:"added",revision:1});
+      return Response.json({key:body.item.key || "added",revision:body.item.revision+1});
     }
     throw Error(body.action);
   };
@@ -28,9 +31,11 @@ async function editor() {
   setup("profiles");
   panel.open=true;
   panel.ontoggle();
-  for (const label of ["Studio",t("memoryLibrary"),t("memoryAdd")]) {
+  for (const label of ["Studio",t("memoryLibrary"),t(prior ? "edit" : "memoryAdd")]) {
     const find=()=>Array.from(panel.querySelectorAll("button")).find(b=>b.textContent===label);
     await vi.waitFor(()=>expect(find()).toBeTruthy());
+    const row=find().closest("[data-memory-library] details");
+    if (row) row.open=true;
     find().click();
   }
   const form=panel.querySelector("[data-memory-editor]");
@@ -44,8 +49,9 @@ async function editor() {
     const control=field(name);
     control.value=value;
     control.dispatchEvent(new window.Event("input",{bubbles:true}));
+    control.dispatchEvent(new window.Event("change",{bubbles:true}));
   };
-  return {form,field,choose,write,saves};
+  return {form,field,choose,write,saves,parts};
 }
 
 it("replaces the generated title and text together with the file, and requires fresh approval",async()=>{
@@ -78,4 +84,51 @@ it("keeps manually edited fields and drops a generated excerpt for a non-text re
   await choose("C.txt","third");
   expect(field("title").value).toBe("Manual name");
   expect(field("noteText").value).toBe("Manual excerpt");
+});
+
+it("replaces a saved image with a document and restores the image kind when the choice is cleared",async()=>{
+  const prior={key:"logo",revision:3,title:"Brand",note:"Owner review",approved:true,kind:"image",
+    location:"",companyIds:["studio"],workIds:[],file:{name:"logo.png",type:"image/png",size:90}};
+  const {form,field,choose,saves}=await editor(prior);
+  expect(field("approved").checked).toBe(true);
+  await choose("brand.md","Updated brand");
+  expect(field("kind").value).toBe("file");
+  expect(field("approved").checked).toBe(false);
+  await choose("");
+  expect(field("kind").value).toBe("image");
+  await choose("brand.md","Updated brand");
+  form.requestSubmit();
+  await vi.waitFor(()=>expect(saves).toHaveLength(1));
+  expect(saves[0]).toMatchObject({item:{key:"logo",revision:3,kind:"file",title:"Brand",
+    note:"Owner review",approved:false},file:{name:"brand.md",type:"text/markdown"}});
+});
+
+it("rejects a mismatched manual image kind before upload and accepts a corrected document kind",async()=>{
+  const {form,field,choose,write,saves,parts}=await editor();
+  await choose("terms.txt","Terms");
+  write("kind","image");
+  form.requestSubmit();
+  await vi.waitFor(()=>expect(form.closest("[inert]")).toBeNull());
+  expect(form.querySelector('p[role="status"]').textContent).toContain(companyText("en")("memory_image"));
+  expect(parts).toHaveLength(0);
+  expect(saves).toHaveLength(0);
+  write("kind","license");
+  form.requestSubmit();
+  await vi.waitFor(()=>expect(saves).toHaveLength(1));
+  expect(saves[0]).toMatchObject({item:{kind:"license",note:"Terms"},file:{name:"terms.txt"}});
+});
+
+it("keeps a document draft editable until a required file is present",async()=>{
+  const {form,field,choose,write,saves}=await editor();
+  write("title","Terms");
+  write("noteText","Review");
+  write("kind","file");
+  form.requestSubmit();
+  expect(form.querySelector('p[role="status"]').textContent).toBe(companyText("en")("memoryUpload"));
+  expect(saves).toHaveLength(0);
+  await choose("terms.txt","Full text");
+  expect(field("noteText").value).toBe("Review");
+  form.requestSubmit();
+  await vi.waitFor(()=>expect(saves).toHaveLength(1));
+  expect(saves[0]).toMatchObject({item:{title:"Terms",kind:"file",note:"Review"},file:{name:"terms.txt"}});
 });

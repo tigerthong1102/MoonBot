@@ -3,6 +3,7 @@ import {companySuffixes} from "./opc-copy.js";
 const chunk=12288;
 const mime={pdf:"application/pdf",jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp",
   txt:"text/plain",md:"text/markdown",markdown:"text/markdown"};
+const fileType=file=>mime[file.name.split(".").at(-1).toLowerCase()];
 const kinds=["note","skill","license","image","file"];
 
 function check(ok) {
@@ -36,7 +37,7 @@ export async function memoryPages(send,id,action="memoryList") {
 
 const batch=7;
 async function attach(send,id,file,upload) {
-  const type=mime[file.name.split(".").at(-1).toLowerCase()];
+  const type=fileType(file);
   check(typeof type==="string" && file.name.length<=160 && file.size>0 && file.size<=4194304);
   for (let start=0;start<file.size;start+=chunk*batch) {
     const part=start/chunk;
@@ -257,7 +258,7 @@ export function memoryLibrary({id,content,node,t,button,request,guardEditor,pick
       const saveLocked=()=>form.hasAttribute("data-committed") || form.hasAttribute("data-save-uncertain");
       save.type="submit";
       form.append(message,button("cancel",()=>leave(open)),save);
-      let generatedTitle,generatedNote,generatedKind;
+      let generatedTitle,generatedNote,kindBeforeFile;
       function setKind(value) {
         if (kind.update) kind.update(kindOptions,value);
         else kind.value=value;
@@ -270,7 +271,7 @@ export function memoryLibrary({id,content,node,t,button,request,guardEditor,pick
       };
       form.onchange=event=>{
         dirty=true;
-        if (kind.contains(event.target)) generatedKind=undefined;
+        if (kind.contains(event.target)) kindBeforeFile=undefined;
       };
       file.onchange=async()=>{
         if (extracting) return;
@@ -279,11 +280,11 @@ export function memoryLibrary({id,content,node,t,button,request,guardEditor,pick
         dirty=true;
         if (title.value===generatedTitle) title.value="";
         if (note.value===generatedNote) note.value="";
-        if (kind.value===generatedKind) setKind("note");
-        generatedTitle=generatedNote=generatedKind=undefined;
+        if (kindBeforeFile!==undefined) setKind(kindBeforeFile);
+        generatedTitle=generatedNote=kindBeforeFile=undefined;
         message.textContent="";
         if (!source) return;
-        const type=mime[source.name.split(".").at(-1).toLowerCase()];
+        const type=fileType(source);
         if (typeof type!=="string" || !source.size || source.size>4194304) {
           file.value="";
           message.textContent=t("memoryUpload");
@@ -293,9 +294,10 @@ export function memoryLibrary({id,content,node,t,button,request,guardEditor,pick
           title.value=source.name.slice(0,120).replace(/[\ud800-\udbff]$/,"");
           generatedTitle=title.value;
         }
-        if (kind.value==="note") {
-          generatedKind=type.startsWith("image/")?"image":"file";
-          setKind(generatedKind);
+        const image=type.startsWith("image/");
+        if (kind.value==="note" || (kind.value==="image" && !image)) {
+          kindBeforeFile=kind.value;
+          setKind(image?"image":"file");
         }
         if (note.value || (!type.startsWith("text/") && !(pdfText && type==="application/pdf"))) return;
         extracting=true;
@@ -338,6 +340,15 @@ export function memoryLibrary({id,content,node,t,button,request,guardEditor,pick
           companies.some(c=>picked.has(c.id) && !c.work.some(w=>selected.has(w.id))))) {
           validation.hidden=false;
           validation.textContent=t("memoryWorkHelp");
+          return;
+        }
+        const type=source ? fileType(source) : prior?.file?.type;
+        if (item.kind==="image" && !type?.startsWith("image/")) {
+          message.textContent=t("memory_image")+" · JPEG, PNG, WebP";
+          return;
+        }
+        if (item.kind==="file" && !type) {
+          message.textContent=t("memoryUpload");
           return;
         }
         if ((!item.note && !item.location && (item.approved || !(source || prior?.file))) || !item.title) {

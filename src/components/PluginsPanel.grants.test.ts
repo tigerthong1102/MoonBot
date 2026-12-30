@@ -381,6 +381,28 @@ describe("after connecting an app", () => {
     expect(toast()?.textContent).toContain("Your bots can now use Apollo.");
   });
 
+  it.each([false, true])("does not reactivate other apps after bot sign-in (resume=%s)", async resume => {
+    fixture.state.bots = [bot("ada", {
+      composio: false,
+      connectorScopes: { apps: { slack: "write", gmail: "read" }, accounts: { slack: ["work"] } },
+    })];
+    connectAppFromBot(fixture.dispatch, "ada");
+    fixture.dispatch.mockClear();
+    await open();
+    await connectApp("apollo", resume);
+    expect(writes()).toEqual([{ type: "updateBot", botId: "ada", patch: { composio: true, connectorScopes: { apps: { apollo: "write" } } } }]);
+  });
+
+  it("keeps Slack restricted to its approved account when connecting Apollo", async () => {
+    const accounts = { slack: ["work"] };
+    fixture.state.bots = [bot("ada", { composio: true, connectorScopes: { apps: { slack: "read" }, accounts } })];
+    await open();
+    await connectApollo();
+    expect(writes()).toEqual([{ type: "updateBot", botId: "ada", patch: {
+      connectorScopes: { apps: { slack: "read", apollo: "write" }, accounts },
+    } }]);
+  });
+
   it("takes the bot it was started from while the Apps pop-up is already open, and only for that one connection", async () => {
     fixture.state.bots = [bot("scout", { composio: false }), bot("ada", { composio: false })];
     await open();

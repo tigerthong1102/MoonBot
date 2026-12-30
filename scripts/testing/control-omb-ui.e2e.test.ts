@@ -296,7 +296,7 @@ describe("control-omb ui drives the real renderer", () => {
     let triggerLabel = "";
     await expect.poll(async () => {
       triggerLabel = (await ui("eval", info.ui, "--js", headerModel + "?.getAttribute('aria-label')")).result;
-      return triggerLabel;
+      return triggerLabel === originalModel ? null : triggerLabel;
     }, { timeout: 10_000 }).toBeTypeOf("string");
     expect(triggerLabel.split(" · ")[1]).toBe(originalLabel);
     expect(await ui("eval", info.ui, "--js", headerModel + "?.innerText.trim()")).toMatchObject({ result: originalLabel });

@@ -27,6 +27,7 @@ import androidx.compose.ui.test.performTextReplacement
 import com.openmausbot.companion.core.*
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.assertEquals
@@ -41,6 +42,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
+import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
@@ -102,7 +104,13 @@ class ZaloDashboardTest {
         val connection = requireNotNull(Connection.parse(origin)).copy(
             id = "mobile-" + "a".repeat(64), serverEnvironmentId = "startupbot-mobile:$origin",
         )
-        val http = OkHttpClient.Builder().addInterceptor { chain ->
+        val background = Dispatcher().executorService
+        val inlineInitialLoad = object : ExecutorService by background {
+            override fun execute(command: Runnable) {
+                if (requests.isEmpty()) command.run() else background.execute(command)
+            }
+        }
+        val http = OkHttpClient.Builder().dispatcher(Dispatcher(inlineInitialLoad)).addInterceptor { chain ->
             val request = chain.request()
             val text = when (request.url.encodedPath) {
                 "/.well-known/openmausbot/environment" ->

@@ -94,13 +94,14 @@ export function PlacedBotMenuHost() {
 /** Keeps the store to what the person has open: a My Cloud bot opened in place goes once they choose anything else. */
 export function PlaceChatKeeper() {
   const chosen = useStoreSelector((state) => state.selectedId);
+  const inChat = useStoreSelector((state) => state.activeView === "chat");
   const held = useRef<string | null>(null);
   useEffect(() => {
-    noteChosen(chosen);
+    noteChosen(chosen, inChat);
     const was = held.current;
     held.current = isPlaceId(chosen) ? chosen : null;
     if (was && was !== chosen) closePlaceBot(was);
-  }, [chosen]);
+  }, [chosen, inChat]);
   return null;
 }
 

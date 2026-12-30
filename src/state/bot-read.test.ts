@@ -19,6 +19,19 @@ describe("reading one bot to reconcile it", () => {
     expect(read).toHaveBeenCalledTimes(1);
   });
 
+  it.each(["cloud:scout", "s0123abcd:scout"])("keeps a 404 for %s out of the local fleet", async id => {
+    const missingSession = new ApiError("unsupported", 404, { code: "place_unsupported" });
+    const read = vi.fn(async () => { throw missingSession; });
+    await expect(readOneBot(id, 80, undefined, read)).rejects.toBe(missingSession);
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it("distinguishes a missing placed bot from a missing Place session", async () => {
+    const read = vi.fn(async () => { throw new ApiError(NO_SUCH_BOT, 404, { error: NO_SUCH_BOT }); });
+    expect(await readOneBot("s0123abcd:gone", 80, undefined, read)).toBeNull();
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
   it("reads the list from a server without the one-bot read", async () => {
     const read = vi.fn(async (path: string) => {
       if (path.startsWith("/api/bots/")) throw new ApiError("not found", 404, { error: "not found" });

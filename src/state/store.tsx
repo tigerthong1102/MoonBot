@@ -2369,14 +2369,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           let placeCurrent = action.type === "openCreatedWorkBot" ? beginPlaceSelection() : undefined;
           const isCurrent = () => selectionRevision.current === navigationAtDecision && (!placeCurrent || placeCurrent());
           const openCreated = (id: string, signal?: AbortSignal) => openCreatedWorkBot(id, {
-            isCurrent, state: () => stateRef.current, current: store.getState, dispatch: rawDispatch, withTaskWrites, signal,
+            sourceThreadId: action.threadId, isCurrent, state: () => stateRef.current, current: store.getState,
+            dispatch: rawDispatch, withTaskWrites, signal,
           });
           if (action.type === "openCreatedWorkBot") {
             const settle = (opened: boolean) => isCurrent() ? action.onSettled(opened) : action.onSettled(false, "overtaken");
             void openCreated(action.id, action.signal).then(
               () => settle(!action.signal.aborted && store.getState().selectedId === action.id),
               () => settle(false),
-            );
+            ).finally(() => placeCurrent?.finish());
             break;
           }
           void submitDecision(action, {
@@ -2395,7 +2396,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
                 });
               }
             },
-          });
+          }).finally(() => placeCurrent?.finish());
           break;
         }
         case "answerCard": {

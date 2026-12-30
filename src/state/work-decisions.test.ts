@@ -314,6 +314,27 @@ it.each(["thread", "owner", "model"])("keeps verified dispatch identity when a l
   expect(liveWorkOutcome("origin", offer, result, { source: partial }, true, route)).toMatchObject({ routing: route });
 });
 
+it.each(["owner", ""])("pins the first loaded route and its owner %j across a partial read and an unloaded source", async ownerKey => {
+  const { deps, send, read, refresh } = setup();
+  const result = { state: "applied", bots: [{ id: "created", action: "created", name: "Jade" }] };
+  const progress = { requestId: "request", targetBotId: "created", state: "dispatching" };
+  const route = { ...progress, targetThreadId: "first", ownerKey, modelSelection: { instanceId: "local", model: "initial" } };
+  const page = (workBotRouting: object) => ({ messages: [{ id: "source", workBotRouting }] });
+  vi.mocked(api).mockResolvedValueOnce({ result, routingState: "dispatching" })
+    .mockResolvedValueOnce(page(progress))
+    .mockResolvedValueOnce(page({ ...route, ownerKey: "other", state: "dispatched" }))
+    .mockResolvedValueOnce(page({ ...route, modelSelection: { instanceId: "local", model: "other" }, state: "dispatched" }));
+  await send();
+  Object.assign(deps.current(), { bots: [{ id: "host", threadId: "origin", ...page(route) }] });
+  await refreshWorkDecision("origin", "item", offer, read(), deps.dispatch, workSourceSnapshot(deps.current(), offer));
+  expect(read()).toMatchObject({ verification: "dispatching", routing: route });
+  Object.assign(deps.current(), { bots: [] });
+  await refresh();
+  expect(read()).toMatchObject({ verification: "dispatching", routing: route });
+  await refresh();
+  expect(read()).toMatchObject({ verification: "dispatching", routing: route });
+});
+
 it("retains a verified destination when a subsequent progress frame omits routing details", async () => {
   const { send, read, refresh } = setup();
   const result = { state: "applied", bots: [{ id: "created", action: "created", name: "Jade" }] };

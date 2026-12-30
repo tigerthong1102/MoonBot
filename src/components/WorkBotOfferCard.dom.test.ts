@@ -5,14 +5,15 @@ import { beforeEach, expect, it, vi } from "vitest";
 import type { Message, OptionCardData } from "@/state/store";
 import { WorkBotOfferCard } from "./WorkBotOfferCard";
 import { WorkBotRoutingStatus } from "./WorkBotRoutingStatus";
-import { setLocale } from "@/lib/i18n";
+import { setLocale, t } from "@/lib/i18n";
 
 const dispatched = vi.hoisted(() => vi.fn());
 const access = vi.hoisted(() => ({ ownerOrAdmin: true as boolean | null, guest: false }));
 const workDecisions = vi.hoisted(() => new Map<string, { phase: string; error?: string; navigationError?: string; result?: object; receipt?: object; routing?: object; routingState?: string; verification?: string; checking?: boolean; legacyDecline?: true }>());
+const panel = vi.hoisted(() => ({ forkPanel: undefined as object | undefined }));
 const bots = vi.hoisted(() => [] as { id: string; hidden?: boolean; threadId?: string; messages?: object[] }[]);
-beforeEach(() => { access.ownerOrAdmin = true; access.guest = false; bots.length = 0; dispatched.mockClear(); workDecisions.clear(); });
-vi.mock("@/state/store", () => ({ useStore: () => ({ state: { bots, workDecisions }, dispatch: dispatched }) }));
+beforeEach(() => { panel.forkPanel = undefined; access.ownerOrAdmin = true; access.guest = false; bots.length = 0; dispatched.mockClear(); workDecisions.clear(); });
+vi.mock("@/state/store", () => ({ useStore: () => ({ state: { bots, workDecisions, ...panel }, dispatch: dispatched }) }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => access.ownerOrAdmin }));
 vi.mock("@/lib/cloud-guest", () => ({ useCloudGuest: () => access.guest }));
 
@@ -331,9 +332,11 @@ it.each(["denied", "applied"])("honors the POST receipt before a live %s routing
   };
   const source = (requestId: string) => ({ id: "source", role: "user", kind: "text", text: "Request",
     workBotRouting: { requestId, sourceBotId: "host", state: "waiting_choice" } }) as Message;
-  const renderSource = async (threadId: string, requestId: string) => {
+  const renderSource = async (threadId: string, requestId: string, targetThreadId?: string) => {
+    const message = source(requestId);
+    if (targetThreadId) message.workBotRouting!.targetThreadId = targetThreadId;
     await act(async () => root.render(createElement(WorkBotRoutingStatus, {
-      message: source(requestId), botId: "host", threadId, dispatch: dispatched,
+      message, botId: "host", threadId, dispatch: dispatched,
     })));
   };
   try {
@@ -344,9 +347,20 @@ it.each(["denied", "applied"])("honors the POST receipt before a live %s routing
     expect(dispatched).not.toHaveBeenCalled();
     await renderSource("alpha", "first");
     expect(rootElement.querySelector("button")).toBeNull();
+    await renderSource("alpha", "first", "cloud:other");
+    expect(rootElement.querySelector("button")).not.toBeNull();
     await renderSource("beta", "first");
     expect(rootElement.querySelector("button")).not.toBeNull();
     await renderSource("alpha", "second");
+    expect(rootElement.querySelector("button")).not.toBeNull();
+    workDecisions.set(key, { phase: "applied", result, receipt: card, routing: {
+      requestId: "first", sourceBotId: "host", state: continued ? "dispatched" : "held_for_review",
+      targetBotId: continued ? "host" : "new", targetThreadId: continued ? "alpha" : "other",
+    } });
+    await renderSource("alpha", "first");
+    expect(rootElement.querySelector("button")).toBeNull();
+    expect(rootElement.textContent).toBe(continued ? "" : t("workBotRouting.held_for_review"));
+    await renderSource("alpha", "first", "another");
     expect(rootElement.querySelector("button")).not.toBeNull();
   } finally {
     await act(async () => root.unmount());
@@ -391,6 +405,14 @@ it.each(["denied", "applied"])("settles %s from the correct live source before o
     await render({ state: "interrupted" });
     expect(container.querySelector("[role=alert]")?.textContent).toMatch(/interrupted/);
     expect(dispatched).not.toHaveBeenCalled();
+    const copy = { id: "source", workBotRouting: { ...route, ownerKey: "" } };
+    panel.forkPanel = { kind: "bot", ownerId: "host", threadId: "alpha", messages: [copy] };
+    bots[0] = { id: "host", threadId: "alpha", messages: [{ id: "source", workBotRouting: { ...route, state: "cancelled", ownerKey: "other" } }] };
+    workDecisions.set(key, { phase: "applied", receipt, result, routing: { ...copy.workBotRouting, state: "dispatching" }, verification: "dispatching" });
+    await act(async () => root.render(createElement(WorkBotOfferCard, { card: receipt as OptionCardData, threadId: "alpha", messageId: "item" })));
+    expect(container.textContent).toMatch(original ? /Continue here/ : /waiting for review/i);
+    expect(dispatched).not.toHaveBeenCalled();
+    panel.forkPanel = undefined;
     workDecisions.clear();
     bots[0] = { id: "host", threadId: "alpha", messages: [{ id: "source", workBotRouting: route }] };
     await act(async () => root.render(createElement(WorkBotOfferCard, { card: receipt as OptionCardData, threadId: "alpha", messageId: "item" })));

@@ -1,6 +1,6 @@
 // Modified for StartupBot.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { liveWorkOutcome, refreshWorkDecision, workDecisionKey, workIdInThread, workSourceSnapshot } from "@/state/work-decisions";
+import { hasRoutingConflict, liveWorkOutcome, refreshWorkDecision, workDecisionKey, workIdInThread, workSourceSnapshot } from "@/state/work-decisions";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { useCloudGuest } from "@/lib/cloud-guest";
 import { isRecoveredPlaceBot } from "@/state/open-created-work-bot";
@@ -85,7 +85,8 @@ export function WorkBotOfferCard({ card: live, threadId, messageId }: { card: Op
     : undefined);
   const routingState = outcome?.routing?.state ?? applied?.routing?.state ?? applied?.routingState;
   const continued = continuedHere && !recovery && !appliedError && routingState === "dispatched";
-  const keepReceipt = !!(applied?.routing || applied?.routingState || (legacyDecline && applied?.legacyDecline)) && !outcome;
+  const keepReceipt = !!(applied?.routing || applied?.routingState || (legacyDecline && applied?.legacyDecline)) &&
+    (!outcome || hasRoutingConflict(threadId, applied?.routing, source));
   useEffect(() => {
     if (!key || decision?.phase === "pending" || appliedError || recovery || keepReceipt) return;
     if (continuedHere && !outcome && canAnswer && messageId && card.teamSetupRequest && result) {

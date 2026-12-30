@@ -170,8 +170,10 @@ it.each([true, false])("keeps a later recovered click when the earlier sidebar b
 });
 
 it.each([
-  ["cloud", 502, "place_signin"], [SERVER, 503, "place_closed"],
-] as const)("renews the exact %s session once before reopening a recovered conversation", async (place, status, code) => {
+  ["cloud", 502, "place_signin", true], [SERVER, 502, "place_signin", true],
+  ["cloud", 503, "place_closed", false], [SERVER, 503, "place_closed", false],
+  [SERVER, 404, "place_unsupported", false],
+] as const)("renews the exact %s session once for %i %s with fresh=%s", async (place, status, code, fresh) => {
   const id = `${place}:scout`;
   const original = fetch;
   const openInPlace = vi.fn(async () => ({ ok: true })), open = vi.fn(), onSettled = vi.fn();
@@ -183,11 +185,32 @@ it.each([
   await act(async () => store.dispatch({ type: "openCreatedWorkBot", threadId: `${place}:origin`, id,
     signal: new AbortController().signal, onSettled }));
   await settle();
-  expect(openInPlace.mock.calls).toEqual([place === "cloud" ? ["scout", true] : ["scout", true, place]]);
+  expect(openInPlace.mock.calls).toEqual([place === "cloud" ? ["scout", fresh] : ["scout", fresh, place]]);
   expect(lookup).toHaveBeenCalledTimes(2);
   expect(onSettled).toHaveBeenCalledExactlyOnceWith(true);
   expect(store.state.selectedId).toBe(id);
   expect(open).not.toHaveBeenCalled();
+});
+
+it("renews through the listed source when the work bot is newer than the Place roster", async () => {
+  await act(async () => { await openPlaceBot("scout", store.dispatch); });
+  await settle();
+  const original = fetch;
+  const openInPlace = vi.fn(async (botId: string) => ({ ok: botId === "scout" }));
+  const onSettled = vi.fn();
+  window.ogb = { placesTogether: { openInPlace } } as never;
+  const target = { ...scout, id: "cloud:atlas", threadId: "cloud:next", tasks: [], messages: [] };
+  const lookup = vi.fn().mockResolvedValueOnce(Response.json({ code: "place_signin" }, { status: 502 }))
+    .mockResolvedValueOnce(Response.json({ bot: target }));
+  vi.stubGlobal("fetch", (path: string, init?: RequestInit) =>
+    path.startsWith("/api/bots/cloud%3Aatlas?") ? lookup() : original(path, init));
+  await act(async () => store.dispatch({ type: "openCreatedWorkBot", threadId: scout.threadId, id: target.id,
+    signal: new AbortController().signal, onSettled }));
+  await settle();
+  expect(openInPlace).toHaveBeenCalledExactlyOnceWith("scout", true);
+  expect(lookup).toHaveBeenCalledTimes(2);
+  expect(onSettled).toHaveBeenCalledExactlyOnceWith(true);
+  expect(store.state.selectedId).toBe(target.id);
 });
 
 it.each(["cancelled", "overtaken", "refused"])("stops after a %s session renewal without a second read or native fallback", async cause => {
@@ -202,7 +225,7 @@ it.each(["cancelled", "overtaken", "refused"])("stops after a %s session renewal
   await act(async () => store.dispatch({ type: "openCreatedWorkBot", threadId: "cloud:origin", id: scout.id,
     signal: controller.signal, onSettled }));
   await settle();
-  expect(openInPlace).toHaveBeenCalledExactlyOnceWith("scout", true);
+  expect(openInPlace).toHaveBeenCalledExactlyOnceWith("scout", false);
   await act(async () => {
     if (cause === "cancelled") controller.abort();
     if (cause === "overtaken") store.dispatch({ type: "select", id: "git" });
@@ -218,6 +241,7 @@ it.each(["cancelled", "overtaken", "refused"])("stops after a %s session renewal
 
 it.each([
   [403, "place_signin", 0], [409, "place_closed", 0], [502, "unknown", 0], [503, "place_signin", 0], [502, "place_signin", 1],
+  [404, "place_unsupported", 0], [404, "unknown", 0], [503, "place_closed", 1],
 ] as const)("limits recovery for %i %s to %i session renewals", async (status, code, renewals) => {
   const original = fetch;
   const openInPlace = vi.fn(async () => ({ ok: true })), open = vi.fn(), onSettled = vi.fn();
@@ -233,6 +257,26 @@ it.each([
   expect(lookup).toHaveBeenCalledTimes(1 + renewals);
   expect(open).not.toHaveBeenCalled();
   expect(placed()).toBeUndefined();
+});
+
+it.each([
+  [{ code: "place_unsupported" }, 1], [{ error: "no such bot" }, 0], [{ code: "unknown" }, 0],
+] as const)("limits retries when a server answers 404 %j", async (body, retries) => {
+  const original = fetch, onSettled = vi.fn(), open = vi.fn();
+  const openInPlace = vi.fn(async () => ({ ok: true }));
+  window.ogb = { placesTogether: { openInPlace, open } } as never;
+  const lookup = vi.fn(async () => Response.json(body, { status: 404 }));
+  vi.stubGlobal("fetch", (path: string, init?: RequestInit) =>
+    path.startsWith(`/api/bots/${SERVER}%3Ascout?`) ? lookup() : original(path, init));
+  const start = asked.length;
+  await act(async () => store.dispatch({ type: "openCreatedWorkBot", threadId: `${SERVER}:origin`, id: onServer.id,
+    signal: new AbortController().signal, onSettled }));
+  await settle();
+  expect(lookup).toHaveBeenCalledTimes(1 + retries);
+  expect(openInPlace.mock.calls).toEqual(retries ? [["scout", false, SERVER]] : []);
+  expect(asked.slice(start).some(path => path.startsWith("/api/bots?"))).toBe(false);
+  expect(onSettled).toHaveBeenCalledExactlyOnceWith(false);
+  expect(open).not.toHaveBeenCalled();
 });
 
 it.each(["cloud", SERVER])("opens a recovered %s bot with its validated snapshot before the sidebar lists it", async (place) => {
@@ -280,6 +324,79 @@ it.each(["wrong-place", "hidden", "wrong-thread", "unreadable", "cancelled", "ov
     if (cause === "overtaken") expect(store.state.selectedId).toBe("git");
   },
 );
+
+async function exhaustInitialStream() {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    await act(async () => {
+      for (const delay of [1_000, 2_000]) {
+        const failed = placed();
+        failed.onerror?.();
+        await vi.advanceTimersByTimeAsync(delay);
+        expect(placed()).not.toBe(failed);
+      }
+      placed().onerror?.();
+    });
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
+it("defers a failed stream while Files is open and recovers only when returning to the chat", async () => {
+  await act(async () => { await openPlaceBot("scout", store.dispatch); });
+  await act(async () => store.dispatch({ type: "showFiles" }));
+  await exhaustInitialStream();
+  expect(store.state.activeView).toBe("files");
+  expect(store.state.selectedId).toBe(scout.id);
+  expect(window.ogb!.placesTogether!.open).not.toHaveBeenCalled();
+  await act(async () => store.dispatch({ type: "showChat" }));
+  expect(window.ogb!.placesTogether!.open).toHaveBeenCalledExactlyOnceWith("scout");
+});
+
+it("does not navigate away from Files when an earlier sidebar bridge fails", async () => {
+  const { sidebar, ready, open } = pendingPlaceChoices();
+  let picked!: Promise<string>;
+  await act(async () => { picked = sidebar(); store.dispatch({ type: "showFiles" }); });
+  await act(async () => { ready.resolve({ ok: false }); expect(await picked).toBe("overtaken"); });
+  expect(store.state.activeView).toBe("files");
+  expect(open).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["sidebar", "failed"], ["recovered", "failed"], ["sidebar", "pending"], ["recovered", "pending"],
+  ["sidebar", "opened"], ["recovered", "opened"], ["sidebar", "left"],
+] as const)("only recovers the visible %s stream after a second lookup (%s)", async (first, next) => {
+  await act(async () => {
+    if (first === "sidebar") await openPlaceBot("scout", store.dispatch);
+    else store.dispatch({ type: "openCreatedWorkBot", threadId: "cloud:origin", id: scout.id,
+      signal: new AbortController().signal, onSettled: vi.fn() });
+  });
+  await settle();
+  expect(store.state.selectedId).toBe(scout.id);
+  const original = fetch, open = window.ogb!.placesTogether!.open, onSettled = vi.fn();
+  const lookup = Promise.withResolvers<Response>();
+  vi.stubGlobal("fetch", (path: string, init?: RequestInit) =>
+    path.startsWith(`/api/bots/${SERVER}%3Ascout?`) ? lookup.promise : original(path, init));
+  await act(async () => store.dispatch({ type: "openCreatedWorkBot", threadId: `${SERVER}:origin`, id: onServer.id,
+    signal: new AbortController().signal, onSettled }));
+  if (next !== "failed") {
+    await exhaustInitialStream();
+    expect(open).not.toHaveBeenCalled();
+  }
+  if (next === "left") await act(async () => store.dispatch({ type: "select", id: "ledger" }));
+  await act(async () => lookup.resolve(next === "opened"
+    ? Response.json({ bot: onServer }) : Response.json({ error: "no such bot" }, { status: 404 })));
+  await settle();
+  if (next === "failed") await exhaustInitialStream();
+  if (next === "opened" || next === "left") {
+    expect(store.state.selectedId).toBe(next === "opened" ? onServer.id : "ledger");
+    expect(open).not.toHaveBeenCalled();
+  } else {
+    expect(onSettled).toHaveBeenCalledExactlyOnceWith(false);
+    expect(store.state.selectedId).toBe(scout.id);
+    expect(open).toHaveBeenCalledExactlyOnceWith("scout");
+  }
+});
 
 it("streams the new remote bot's reply after its first work snapshot", async () => {
   const original = fetch;

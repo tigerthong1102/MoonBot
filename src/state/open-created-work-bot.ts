@@ -13,6 +13,7 @@ export function isRecoveredPlaceBot(threadId: string, id: string): boolean {
 }
 
 export async function openCreatedWorkBot(id: string, deps: {
+  sourceThreadId: string;
   isCurrent(): boolean;
   state(): AppState;
   current(): AppState;
@@ -32,7 +33,12 @@ export async function openCreatedWorkBot(id: string, deps: {
     try {
       return await readOneBot(id, MESSAGE_PAGE_SIZE, signal);
     } catch (error) {
-      if (!place || signal.aborted || cancelled() || !await renewPlaceSession(id, error)) throw error;
+      if (!place || signal.aborted || cancelled()) throw error;
+      const panel = state.forkPanel;
+      const source = panel?.kind === "bot" && panel.threadId === deps.sourceThreadId
+        ? panel.ownerId : state.bots.find(row => row.threadId === deps.sourceThreadId)?.id;
+      const listed = source && placeKeyOf(source) === place && isRecoveredPlaceBot(deps.sourceThreadId, source);
+      if (!await renewPlaceSession(listed ? source : id, error)) throw error;
       if (signal.aborted || cancelled()) return null;
       return readOneBot(id, MESSAGE_PAGE_SIZE, signal);
     }
@@ -50,7 +56,10 @@ export async function openCreatedWorkBot(id: string, deps: {
   if (opened.selectedId === bot.id && opened.activeView === "chat" && opened.bots.some(item => item.id === bot.id && item.threadId === bot.threadId && !item.hidden)) {
     if (place) {
       noteChosen(id);
-      keepLive(id, () => { if (deps.isCurrent()) openPlacedBotThere(id); });
+      keepLive(id, () => {
+        const current = deps.current();
+        if (current.selectedId === id && current.activeView === "chat") openPlacedBotThere(id);
+      });
     }
     void api(`/api/bots/${encodeURIComponent(id)}/read`, { method: "POST", body: JSON.stringify({ threadId: bot.threadId }) }).catch(() => {});
   }

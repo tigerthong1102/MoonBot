@@ -44,34 +44,69 @@ export function placeBot(bot: Bot): Bot {
 
 /** What the person last chose in this page (PlaceChatKeeper keeps it): a click that is overtaken by another choice lands nowhere. */
 let chosen: string | null = null;
+let inChat = true;
 let clicks = 0;
-let live: { key: string; stop: () => void } | null = null;
+let choosing = false;
+let live: { key: string; stop: () => void; failed: boolean; cannot: (() => void) | null } | null = null;
 
-export function noteChosen(id: string | null): void {
+function recoverVisibleStream(): void {
+  if (choosing || !inChat || !live?.failed || !live.cannot) return;
+  const recover = live.cannot;
+  live.cannot = null;
+  recover();
+}
+
+export function noteChosen(id: string | null, chatVisible = true): void {
   chosen = id;
+  inChat = chatVisible;
+  if (live?.key === id) recoverVisibleStream();
 }
 
 export function beginPlaceSelection() {
   const token = ++clicks;
-  return () => token === clicks;
+  choosing = true;
+  const current = () => token === clicks;
+  current.finish = () => {
+    if (!current()) return;
+    choosing = false;
+    recoverVisibleStream();
+  };
+  return current;
 }
 
 export async function renewPlaceSession(key: string, error: unknown): Promise<boolean> {
-  if (!(error instanceof ApiError) ||
-      !(error.status === 502 && error.body?.code === "place_signin" || error.status === 503 && error.body?.code === "place_closed")) return false;
-  const place = placeKeyOf(key), page = bridge();
-  if (!place || !page?.openInPlace) return false;
-  const id = ownId(key);
-  const renewed = await (place === CLOUD_PLACE ? page.openInPlace(id, true) : page.openInPlace(id, true, place));
+  if (!(error instanceof ApiError)) return false;
+  const place = placeKeyOf(key), id = ownId(key);
+  if (!place || !/^[\w-]+$/.test(id)) return false;
+  const code = error.body?.code;
+  const fresh = error.status === 502 && code === "place_signin";
+  const missing = (error.status === 503 && code === "place_closed") ||
+    (place !== CLOUD_PLACE && error.status === 404 && code === "place_unsupported");
+  const page = bridge();
+  if ((!fresh && !missing) || !page?.openInPlace) return false;
+  const renewed = await (place === CLOUD_PLACE ? page.openInPlace(id, fresh) : page.openInPlace(id, fresh, place));
   return renewed?.ok === true;
 }
 
 /** Opens the bot `id` (its id in its own place) of `place` here: My Cloud, or a server of the person's own by its key.
  * `dispatch` is this page's store. Falls back to opening that place's own page at it whenever it can't open here. */
 export async function openPlaceBot(id: string, dispatch: Dispatch<Action>, place: PlaceKey = CLOUD_PLACE): Promise<"here" | "there" | "overtaken"> {
-  const current = beginPlaceSelection(), before = chosen, key = placeId(id, place);
-  const overtaken = () => !current() || chosen !== before;
-  const there = () => { openOtherPlaceBot(id, place); return "there" as const; };
+  const current = beginPlaceSelection();
+  try {
+    return await openSelectedPlaceBot(id, dispatch, place, current);
+  } finally {
+    current.finish();
+  }
+}
+
+async function openSelectedPlaceBot(id: string, dispatch: Dispatch<Action>, place: PlaceKey, current: () => boolean): Promise<"here" | "there" | "overtaken"> {
+  const before = chosen, wasInChat = inChat, key = placeId(id, place);
+  const overtaken = () => !current() || chosen !== before || inChat !== wasInChat;
+  const there = () => {
+    if (live) live.cannot = null;
+    openOtherPlaceBot(id, place);
+    return "there" as const;
+  };
   const page = bridge();
   if (!page?.openInPlace) return there();
   let opened: { ok: boolean } | null = null;
@@ -85,7 +120,6 @@ export async function openPlaceBot(id: string, dispatch: Dispatch<Action>, place
     return answer.bot;
   };
   try { bot = await read(); } catch (error) {
-    // The session was signed out at My Cloud, or this computer's server restarted without it: main opens a new one, once.
     try { if (!overtaken() && await renewPlaceSession(key, error) && !overtaken()) bot = await read(); } catch { bot = null; }
   }
   if (overtaken()) return "overtaken";
@@ -93,7 +127,7 @@ export async function openPlaceBot(id: string, dispatch: Dispatch<Action>, place
   dispatch({ type: "botPatched", bot: placeBot(bot) });
   dispatch({ type: "select", id: key });
   chosen = key;
-  keepLive(key, () => { if (current() && chosen === key) there(); });
+  keepLive(key, () => { if (chosen === key) there(); });
   return "here";
 }
 
@@ -186,7 +220,14 @@ export function keepLive(key: string, cannot: () => void, platform: Platform = b
       if (source !== current) return;
       close();
       tries += 1;
-      if (!opened && tries >= FIRST_TRIES) { stop(); cannot(); return; }
+      if (!opened && tries >= FIRST_TRIES) {
+        stop();
+        if (live?.stop === stop) {
+          live.failed = true;
+          recoverVisibleStream();
+        }
+        return;
+      }
       timer = setTimeout(() => { timer = null; void look(true); }, RETRY_MS[Math.min(tries - 1, RETRY_MS.length - 1)]);
     };
     current.onmessage = (event) => {
@@ -240,7 +281,7 @@ export function keepLive(key: string, cannot: () => void, platform: Platform = b
     close();
     for (const name of events) platform.target?.removeEventListener(name, input, { capture: true });
   };
-  live = { key, stop };
+  live = { key, stop, failed: false, cannot };
   connect();
   return stop;
 }
@@ -268,6 +309,8 @@ export function resetPlaceChatForTest(): void {
   live?.stop();
   live = null;
   chosen = null;
+  inChat = true;
   clicks = 0;
+  choosing = false;
   making.clear();
 }

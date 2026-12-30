@@ -1,5 +1,8 @@
 import CompanionCore
 import SwiftUI
+#if DEBUG && MOBILE_CHAT_FIXTURE
+import notify
+#endif
 
 struct MobileChatButton: View {
     @EnvironmentObject private var session: Session
@@ -514,8 +517,21 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
         #if DEBUG && MOBILE_CHAT_FIXTURE
         if ProcessInfo.processInfo.arguments.contains("--startupbot-test-email-progress") {
             guard MobileChatButton.origin?.host == "mobile.example.invalid",
-                  address == "layout@example.invalid", choosing, !verifying else { return }
+                  address == "layout@example.invalid", choosing, !verifying,
+                  let id = ProcessInfo.processInfo.environment["STARTUPBOT_EMAIL_FIXTURE_ID"],
+                  UUID(uuidString: id) != nil else { return }
+            let (delivery, signal) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
+            var token: Int32 = 0
+            guard notify_register_dispatch("ai.startupbot.test.delivery.\(id)", &token, .main, { _ in
+                signal.yield(())
+            }) == UInt32(NOTIFY_STATUS_OK) else { return }
+            defer {
+                notify_cancel(token)
+                signal.finish()
+            }
             do { try await Task.sleep(for: .seconds(15)) } catch { return }
+            var events = delivery.makeAsyncIterator()
+            guard await events.next() != nil, !Task.isCancelled else { return }
             form.receivedCodeResponse(desktopHandoff: false)
             return
         }

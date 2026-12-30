@@ -1,5 +1,8 @@
 // Modified for StartupBot; original copyright and license retained.
 import XCTest
+#if DEBUG && MOBILE_CHAT_FIXTURE
+import notify
+#endif
 
 #if MOBILE_CHAT_FIXTURE
 final class LocalizationLayoutTests: XCTestCase {
@@ -313,6 +316,8 @@ final class LocalizationLayoutTests: XCTestCase {
     func testEmailCodeProgressKeepsFormStable() async throws {
         continueAfterFailure = false
         let app = XCUIApplication()
+        let deliveryID = UUID().uuidString
+        app.launchEnvironment["STARTUPBOT_EMAIL_FIXTURE_ID"] = deliveryID
         app.launchArguments = [
             "-startupbot.ga4.optIn", "NO", "-AppleLanguages", "(vi)", "-companion.prefs.language", "vi",
             "--startupbot-test-fresh-welcome", "--startupbot-test-email-progress"
@@ -350,6 +355,7 @@ final class LocalizationLayoutTests: XCTestCase {
         XCTAssertFalse(action.isEnabled)
         let before = [field, action, terms].map { $0.frame }
         snapshot(app, "Email code entered during delivery")
+        XCTAssertEqual(notify_post("ai.startupbot.test.delivery.\(deliveryID)"), UInt32(NOTIFY_STATUS_OK))
         XCTAssertTrue(action.wait(for: \.isEnabled, toEqual: true, timeout: 25))
         for (control, frame) in zip([field, action, terms], before) {
             XCTAssertTrue(control.exists)

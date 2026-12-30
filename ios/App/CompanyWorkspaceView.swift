@@ -1023,7 +1023,7 @@ private struct KenPlanSection: View {
             }
             .accessibilityIdentifier("ken-plan")
             .disabled(!ready || selected.isEmpty || ceiling <= 0 || offer.available < ceiling)
-            .confirmationDialog("Use plan allowance?", isPresented: $confirming, titleVisibility: .visible) {
+            .alert("Use plan allowance?", isPresented: $confirming) {
                 Button("Approve one call") {
                     if ready && confirmedMemoryRevision == offer.memoryRevision &&
                         confirmedQuestion == request && confirmedContext == contextFrom && confirmedModel == selected &&
@@ -1031,7 +1031,7 @@ private struct KenPlanSection: View {
                         approve(confirmedModel, confirmedQuestion, confirmedContext, confirmedOutcome != nil, confirmedBusiness != nil)
                     }
                 }
-                Button("Cancel", role: .cancel) {}
+                Button("Cancel", role: .cancel) { invalidateConfirmation() }
             } message: {
                 Text(verbatim: confirmationText)
             }

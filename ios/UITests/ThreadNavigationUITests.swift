@@ -1566,8 +1566,12 @@ final class ThreadNavigationUITests: XCTestCase {
         let consent = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@",
                                                            "ghi chú và địa điểm công ty", "Sample")).firstMatch
         XCTAssertTrue(consent.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Hủy"].wait(for: \.isHittable, toEqual: true, timeout: 5))
-        app.buttons["Hủy"].tap()
+        let planDialog = app.alerts.firstMatch
+        XCTAssertTrue(planDialog.buttons["Duyệt một lượt gọi"].isHittable)
+        let cancelPlan = planDialog.buttons["Hủy"]
+        XCTAssertTrue(cancelPlan.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        cancelPlan.tap()
+        XCTAssertTrue(planDialog.waitForNonExistence(timeout: 5))
         app.navigationBars["Hồ sơ kinh doanh"].buttons["Quay lại"].tap()
         open("River Studio")
         item.tap()

@@ -1483,15 +1483,20 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertTrue(note.wait(for: \.isHittable, toEqual: true, timeout: 5))
         app.buttons["memory-done"].tap()
         XCTAssertTrue(memory.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
         reveal(question)
         try await waitForDraft("What next?", in: question)
         let ask = app.buttons["ken-plan"]
         reveal(ask)
+        XCTAssertTrue(ask.isEnabled)
         ask.tap()
-        let consent = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@",
+        let planDialog = app.alerts.firstMatch
+        let consent = planDialog.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@",
                                                            "approved company notes and location", "What next?")).firstMatch
         XCTAssertTrue(consent.waitForExistence(timeout: 5))
-        app.buttons["Approve one call"].tap()
+        let approval = planDialog.buttons["Approve one call"]
+        XCTAssertTrue(approval.isHittable)
+        approval.tap()
         let alert = app.alerts.firstMatch
         XCTAssertTrue(alert.staticTexts["Shorten your text or include fewer details."].waitForExistence(timeout: 5))
         alert.buttons["OK"].tap()

@@ -153,6 +153,7 @@ private struct LiveCompanyWorkspace: View {
     @State private var record: CompanyRecord?
     @State private var registrationCompany: CompanyRecord?
     @State private var memoryCompany: CompanyRecord?
+    @FocusState private var editingKenQuestion: Bool
     @State private var refreshAfterEditor = false
     @Binding var draft: CompanyCreationDraft
     @Binding var registrations: [String: CompanyRegistrationDraft]
@@ -424,6 +425,7 @@ private struct LiveCompanyWorkspace: View {
             if canManageProfiles && !value.revoked && value.registrationAvailable == true {
                 Button {
                     guard current, !busy, phase == .active, value.id == record?.id else { return }
+                    editingKenQuestion = false
                     registrationCompany = value
                 } label: {
                     Label("Registration and license", systemImage: registrations[value.id] == nil ? "doc.text" : "doc.text.fill")
@@ -431,6 +433,7 @@ private struct LiveCompanyWorkspace: View {
                 .accessibilityIdentifier("company-registration")
                 Button {
                     guard current, !busy, phase == .active, value.id == record?.id else { return }
+                    editingKenQuestion = false
                     memoryCompany = value
                 } label: {
                     Label("Company memory", systemImage: memories[value.id]?.dirty == true ? "books.vertical.fill" : "books.vertical")
@@ -480,7 +483,8 @@ private struct LiveCompanyWorkspace: View {
             CompanyCompetitors(company: value, readOnly: value.paused || reviewOnly) { run($0) }
                 .id(value.id)
             if canDraft, let offer = value.ken, !value.tasks.contains(where: { $0.ken == true }) {
-                KenPlanSection(offer: offer, revision: value.revision, goal: value.goal, company: value) { model, question, contextFrom, includeOutcome, sendType in
+                KenPlanSection(offer: offer, revision: value.revision, goal: value.goal, company: value,
+                               editingQuestion: $editingKenQuestion) { model, question, contextFrom, includeOutcome, sendType in
                     run(.kenPlan(value, model: model, question: question, contextFrom: contextFrom, includeOutcome: includeOutcome, includeBusinessType: sendType))
                 }
                     .id(value.id)
@@ -543,7 +547,8 @@ private struct LiveCompanyWorkspace: View {
                     else if let label = title(draft.kind) { Text(label) }
                 }
                 if canDraft, draft.ken == true, let offer = value.kenNext, offer.after == draft.id {
-                    KenPlanSection(offer: offer, revision: value.revision, goal: value.goal, company: value, previous: draft) { model, question, contextFrom, includeOutcome, sendType in
+                    KenPlanSection(offer: offer, revision: value.revision, goal: value.goal, company: value,
+                                   editingQuestion: $editingKenQuestion, previous: draft) { model, question, contextFrom, includeOutcome, sendType in
                         run(.kenPlan(value, model: model, question: question, contextFrom: contextFrom, includeOutcome: includeOutcome, includeBusinessType: sendType))
                     }
                     .id([value.id, draft.id])
@@ -764,6 +769,7 @@ private struct KenPlanSection: View {
     let revision: Int
     let goal: String?
     let company: CompanyRecord
+    @FocusState.Binding var editingQuestion: Bool
     var previous: CompanyRecord.Draft? = nil
     let approve: (String, String?, String?, Bool, Bool) -> Void
     @State private var includeBusiness = false
@@ -798,7 +804,6 @@ private struct KenPlanSection: View {
         }
         return lines.joined(separator: "\n\n")
     }
-    @FocusState private var editingQuestion: Bool
     @State private var question = ""
     @State private var confirmedQuestion: String?
     @State private var confirmedMemoryRevision: String?

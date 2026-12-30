@@ -10,7 +10,7 @@ export type WorkDecision =
   | { phase: "pending" }
   | { phase: "failed"; error: string }
   | { phase: "uncertain"; error: string; checking?: boolean }
-  | { phase: "applied"; receipt?: OptionCardData; routing?: Route; routingState?: "dispatched" | "held_for_review"; checking?: boolean;
+  | { phase: "applied"; receipt?: OptionCardData; routing?: Route; routingState?: "dispatched" | "held_for_review" | "interrupted" | "recoveryBlocked" | "cancelled"; checking?: boolean;
       verification?: "unknown" | "dispatching"; legacyDecline?: true; error?: string; navigationError?: string; result?: TeamSetupResult };
 type AppliedDecision = Extract<WorkDecision, { phase: "applied" }>;
 export type WorkDecisionUpdate = { type: "workDecision"; key: string; snapshot?: WorkSourceSnapshot; reconcile?: boolean; expected?: WorkDecision; decision?: WorkDecision };
@@ -294,7 +294,8 @@ export async function submitDecision(action: Extract<Action, { type: "decideRequ
   let decision: WorkDecision | undefined;
   const report = (error: unknown, expired = false) => {
     const text = error instanceof Error ? error.message : String(error);
-    if (key) decision = applied ? { phase: "applied", error: text, result } : { phase: "failed", error: text };
+    if (key && applied) decision = { ...(decision?.phase === "applied" && decision), phase: "applied", result, error: text };
+    else if (key) decision = { phase: "failed", error: text };
     else if (!expired) deps.showError(error);
     action.onError?.(text);
   };
@@ -330,7 +331,8 @@ export async function submitDecision(action: Extract<Action, { type: "decideRequ
         }
         const routingState = response.routingState;
         if (routingState === "dispatching") decision.verification = "dispatching";
-        if (routingState === "dispatched" || routingState === "held_for_review") decision.routingState = routingState;
+        if (routingState === "interrupted") decision.routingState = response.settlementPending ? "recoveryBlocked" : "interrupted";
+        if (routingState === "dispatched" || routingState === "held_for_review" || routingState === "cancelled") decision.routingState = routingState;
       }
     }
     if (response?.settlementPending && typeof response.message === "string") {

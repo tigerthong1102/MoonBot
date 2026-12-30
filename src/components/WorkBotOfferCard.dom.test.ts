@@ -11,7 +11,7 @@ const dispatched = vi.hoisted(() => vi.fn());
 const access = vi.hoisted(() => ({ ownerOrAdmin: true as boolean | null, guest: false }));
 const workDecisions = vi.hoisted(() => new Map<string, { phase: string; error?: string; navigationError?: string; result?: object; receipt?: object; routing?: object; routingState?: string; verification?: string; checking?: boolean; legacyDecline?: true }>());
 const panel = vi.hoisted(() => ({ forkPanel: undefined as object | undefined }));
-const bots = vi.hoisted(() => [] as { id: string; hidden?: boolean; threadId?: string; messages?: object[]; tasks?: { threadId: string }[] }[]);
+const bots = vi.hoisted(() => [] as { id: string; hidden?: boolean; threadId?: string; switchingTo?: string; messages?: object[]; tasks?: { threadId: string }[] }[]);
 beforeEach(() => { panel.forkPanel = undefined; access.ownerOrAdmin = true; access.guest = false; bots.length = 0; dispatched.mockClear(); workDecisions.clear(); });
 vi.mock("@/state/store", () => ({ useStore: () => ({ state: { bots, workDecisions, ...panel }, dispatch: dispatched }) }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => access.ownerOrAdmin }));
@@ -149,6 +149,40 @@ it.each(["cloud", "s01efab23"])("opens a recovered %s agent from its card only o
     const planned = await render(id) as HTMLButtonElement;
     await act(async () => planned.click());
     expect(dispatched).toHaveBeenCalledExactlyOnceWith({ type: "switchTask", botId: id, threadId: `${place}:plan` });
+  } finally { await act(async () => root.unmount()); vi.unstubAllGlobals(); }
+});
+
+it.each(["", "cloud:", "s01efab23:"])("supersedes a pending switch away from the approved conversation (prefix %j)", async prefix => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const id = prefix + "new", planned = prefix + "a", other = prefix + "b";
+  const card: OptionCardData = {
+    title: "Create", subtitle: "Details", options: [], requestId: "first",
+    teamSetupRequest: {
+      version: 1, requestId: "first", botId: "host", threadId: "origin", reason: "Work", createdAt: 1,
+      requesterRevision: "r1", operations: [{ action: "create", botId: "new", threadId: "a", fields: {} }], newTeams: [],
+      result: { state: "applied", bots: [{ action: "created", id: "new", name: "Mango" }], newTeams: [] },
+    },
+  };
+  const open = async () => {
+    dispatched.mockClear();
+    await act(async () => root.render(createElement(WorkBotOfferCard, { card, threadId: prefix + "origin" })));
+    await act(async () => container.querySelector("button")!.click());
+  };
+  try {
+    bots.push({ id, threadId: planned, switchingTo: other });
+    await open();
+    expect(dispatched).toHaveBeenCalledExactlyOnceWith({ type: "switchTask", botId: id, threadId: planned });
+    bots[0].tasks = [{ threadId: planned }, { threadId: other }];
+    await open();
+    expect(dispatched).toHaveBeenCalledExactlyOnceWith({ type: "switchTask", botId: id, threadId: planned });
+    bots[0].switchingTo = planned;
+    await open();
+    expect(dispatched).toHaveBeenCalledExactlyOnceWith({ type: "select", id });
+    delete bots[0].switchingTo;
+    await open();
+    expect(dispatched).toHaveBeenCalledExactlyOnceWith({ type: "select", id });
   } finally { await act(async () => root.unmount()); vi.unstubAllGlobals(); }
 });
 

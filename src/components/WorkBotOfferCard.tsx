@@ -49,6 +49,7 @@ export function WorkBotOfferCard({ card: live, threadId, messageId }: { card: Op
   const createdId = workIdInThread(threadId, created?.id);
   const destination = createdId ? bots.find(bot => bot.id === createdId) : undefined;
   const planned = threadId && createdId ? createdWorkThread(threadId, card, createdId) : undefined;
+  const switchingAway = destination?.switchingTo && destination.switchingTo !== planned;
   const available = destination && !destination.hidden && planned !== null &&
     (!planned || destination.threadId === planned || destination.tasks?.some(task => task.threadId === planned));
   const possibleContinuation = result?.state === "denied" && !!card.teamSetupRequest?.workBotOffer?.sourceMessageId;
@@ -139,7 +140,7 @@ export function WorkBotOfferCard({ card: live, threadId, messageId }: { card: Op
     {pending && (guest || ownerOrAdmin === false) && <p className="mt-2 text-sm">{t("chat.cloudGuest.ownerApproves")}</p>}
     {!pending && !continuedHere && <div role="status" className="mt-2 text-sm text-ink-secondary">
       {created ? createdId && available
-        ? <button type="button" className={ASK_SECONDARY_BUTTON} onClick={() => dispatch(planned && destination.threadId !== planned
+        ? <button type="button" className={ASK_SECONDARY_BUTTON} onClick={() => dispatch(planned && (destination.threadId !== planned || switchingAway)
           ? { type: "switchTask", botId: createdId, threadId: planned }
           : { type: "select", id: createdId })}>{t("canvas.openBotChat", { name: created.name })}</button>
         : remote && threadId && createdId && planned !== null

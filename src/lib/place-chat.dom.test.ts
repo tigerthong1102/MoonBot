@@ -20,7 +20,7 @@ class Source {
   say(frame: unknown, id = "") { this.onmessage?.({ data: JSON.stringify(frame), lastEventId: id }); }
 }
 const local = () => Source.made.filter((source) => source.url.startsWith("/api/events")).at(-1)!;
-const placed = () => Source.made.filter((source) => source.url.startsWith("/api/places/cloud/events")).at(-1)!;
+const placed = (place = "cloud") => Source.made.filter((source) => source.url.startsWith(`/api/places/${place}/events`)).at(-1)!;
 
 const ledger = { id: "ledger", name: "Ledger", threadId: "l1", title: "", description: "", color: "orange", notifications: true, unread: false, createdAt: 1,
   modelSelection: { instanceId: "claude", model: "opus" }, tasks: [{ threadId: "l1", title: "Invoices", createdAt: 1 }], messages: [] };
@@ -374,23 +374,49 @@ it.each(["wrong-place", "hidden", "wrong-thread", "unreadable", "cancelled", "ov
   },
 );
 
-async function exhaustInitialStream(waitAfter = 0) {
+async function exhaustInitialStream(waitAfter = 0, place = "cloud") {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   try {
     await act(async () => {
       for (const delay of [1_000, 2_000]) {
-        const failed = placed();
+        const failed = placed(place);
         failed.onerror?.();
         await vi.advanceTimersByTimeAsync(delay);
-        expect(placed()).not.toBe(failed);
+        expect(placed(place)).not.toBe(failed);
       }
-      placed().onerror?.();
+      placed(place).onerror?.();
       if (waitAfter) await vi.advanceTimersByTimeAsync(waitAfter);
     });
   } finally {
     vi.useRealTimers();
   }
 }
+
+it.each(["cloud", SERVER])("keeps the approved %s thread in place when the native bot row now points elsewhere", async place => {
+  const bot = place === "cloud" ? scout : onServer;
+  const openedThreads: string[] = [];
+  let listedThread = bot.threadId;
+  const onSettled = vi.fn(), open = vi.fn(async () => { openedThreads.push(listedThread); return true; });
+  window.ogb = { placesTogether: { openInPlace: async () => ({ ok: true }), open } } as never;
+  await act(async () => store.dispatch({ type: "openCreatedWorkBot", threadId: `${place}:origin`, id: bot.id,
+    targetThreadId: bot.threadId, signal: new AbortController().signal, onSettled }));
+  await settle();
+  expect(onSettled).toHaveBeenCalledExactlyOnceWith(true);
+  listedThread = `${place}:t2`;
+  await exhaustInitialStream(5_000, place);
+  expect(open).not.toHaveBeenCalled();
+  expect(placed(place).closed).toBe(false);
+  await act(async () => {
+    placed(place).onopen?.();
+    placed(place).say({ kind: "message", threadId: bot.threadId, message: { id: "m2", role: "bot", kind: "text", text: "Ready.", at: 2 } });
+  });
+  const selected = store.state.bots.find(row => row.id === store.state.selectedId);
+  expect(selected?.threadId).toBe(bot.threadId);
+  expect(selected?.messages.at(-1)?.id).toBe("m2");
+  await openPlacedBotThere(bot.id);
+  expect(openedThreads).toEqual([listedThread]);
+  expect(open.mock.calls).toEqual([place === "cloud" ? ["scout"] : ["scout", place]]);
+});
 
 it.each(["refused", "rejected", "threw"])("keeps an unlisted work bot live when its native fallback is %s", async outcome => {
   const open = vi.fn(() => {

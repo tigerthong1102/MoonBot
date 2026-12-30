@@ -59,6 +59,7 @@ export async function openCreatedWorkBot(id: string, deps: {
     if (place) {
       noteChosen(id);
       keepLive(id, () => {
+        if (deps.targetThreadId) return false;
         const current = deps.current();
         return current.selectedId === id && current.activeView === "chat" && openPlacedBotThere(id);
       });

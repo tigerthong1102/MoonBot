@@ -314,6 +314,22 @@ it.each(["thread", "owner", "model"])("keeps verified dispatch identity when a l
   expect(liveWorkOutcome("origin", offer, result, { source: partial }, true, route)).toMatchObject({ routing: route });
 });
 
+it.each(["applied", "denied", "blocked"])("retains the %s receipt when POST reports an interruption before the source updates", async mode => {
+  const { deps, read } = setup();
+  const denied = mode === "denied";
+  const result = { state: denied ? "denied" : "applied", bots: denied ? [] : [{ action: "created", id: "new", name: "Mango" }], newTeams: [] };
+  vi.mocked(api).mockResolvedValueOnce({ result, routingState: "interrupted",
+    ...(mode === "blocked" ? { settlementPending: true, message: "Restart to recover" } : {}) });
+  await submitDecision({ ...action, workOffer: offer, behavior: denied ? "deny" : "allow", openCreatedBot: !denied }, deps);
+  expect(read()).toMatchObject({ phase: "applied", result, receipt: { requestId: "request" },
+    error: mode === "blocked" ? "Restart to recover" : "workBotRouting.interrupted" });
+  const status = (id: string) => acknowledgedRouting("origin", "host", { id,
+    workBotRouting: { requestId: "request", sourceBotId: "host", state: "waiting_choice" } } as Message, read());
+  expect(status("source")).toBe(mode === "blocked" ? "recoveryBlocked" : "interrupted");
+  expect(status("another")).toBeUndefined();
+  expect(deps.openCreated).not.toHaveBeenCalled();
+});
+
 it.each(["", "cloud:", "s0123abcd:"])("acknowledges only the creation thread in a %s direct submission", async prefix => {
   const { deps } = setup();
   const threadId = prefix + "origin";

@@ -160,17 +160,21 @@ export function closePlaceBot(key: string): void {
 
 /** Reads the bot again (the stream started over, or resumed from too far back): as background work, which My Cloud
  * never counts as the person using it. */
-function reread(key: string, current: () => boolean, applied: () => void): () => void {
-  const reconcile = beginPlaceRead(key);
+function reread(key: string, current: () => boolean, applied: () => void) {
   const controller = new AbortController();
   const { signal } = controller;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const pending = {
+    transcript: beginPlaceRead(key),
+    cancel() { clearTimeout(timer); pending.transcript = undefined; controller.abort(); },
+  };
   const read = async (retry: boolean) => {
     if (signal.aborted || !current()) return;
+    if (!retry) pending.transcript?.resetPatches();
     try {
       const { bot } = await api<{ bot: Bot }>(`/api/bots/${encodeURIComponent(key)}?messages=${OPEN_MESSAGES}`, { background: true, cache: "no-store", signal });
       if (signal.aborted || !current() || bot?.id !== key || !Array.isArray(bot.messages) || placeKeyOf(bot.threadId) !== placeKeyOf(key)) return;
-      const update = reconcile?.(bot);
+      const update = pending.transcript?.apply(bot);
       if (update === undefined) return;
       if (update) placeFrame({ kind: "bot", bot: placeBot(bot) } as unknown as ServerFrame);
       applied();
@@ -178,10 +182,12 @@ function reread(key: string, current: () => boolean, applied: () => void): () =>
       if (!retry || signal.aborted || !current()) return;
       if (error instanceof ApiError && (error.status < 500 || error.body?.code === "place_asleep" || error.body?.error === "asleep")) return;
       timer = setTimeout(() => { void read(false); }, RETRY_MS[0]);
+    } finally {
+      if (!retry || timer === undefined) pending.transcript = undefined;
     }
   };
   void read(true);
-  return () => { clearTimeout(timer); controller.abort(); };
+  return pending;
 }
 
 interface Platform {
@@ -218,12 +224,12 @@ export function keepLive(key: string, cannot: () => boolean | Promise<boolean>, 
   live?.stop();
   let source: ReturnType<Platform["createEventSource"]> | null = null, since: string | null = null, tries = 0, opened = false, stopped = false;
   let fallback: "available" | "opening" | "retry" = "available";
-  let needsSnapshot = false, cancelRead: (() => void) | undefined;
+  let needsSnapshot = false, recovery: ReturnType<typeof reread> | undefined;
   let timer: ReturnType<typeof setTimeout> | null = null, again: ReturnType<typeof setTimeout> | null = null, looking = false, lookedAt = -Infinity;
   const place = placeKeyOf(key) ?? CLOUD_PLACE, ownServer = place !== CLOUD_PLACE;
   const close = () => {
-    cancelRead?.();
-    cancelRead = undefined;
+    recovery?.cancel();
+    recovery = undefined;
     if (source) { source.onopen = source.onerror = source.onmessage = null; source.close(); source = null; }
   };
   const active = () => !stopped && live?.stop === stop && !choosing && chosen.inChat && (chosen.id === null || chosen.id === key) && platform.visible();
@@ -265,16 +271,16 @@ export function keepLive(key: string, cannot: () => boolean | Promise<boolean>, 
     current.onmessage = (event) => {
       if (source !== current) return;
       if (event.lastEventId) since = event.lastEventId;
-      let frame: { kind?: unknown; resumed?: unknown; state?: unknown };
+      let frame: ServerFrame | { kind: "power"; state?: unknown };
       try { frame = JSON.parse(event.data); } catch { return; }
       if (frame.kind === "ping") return;
       if (frame.kind === "hello") {
-        if (frame.resumed !== true || (needsSnapshot && !cancelRead)) {
-          cancelRead?.();
+        if (frame.resumed !== true || (needsSnapshot && !recovery)) {
+          recovery?.cancel();
           needsSnapshot = true;
-          cancelRead = reread(key, () => source === current && live?.stop === stop && !stopped, () => {
+          recovery = reread(key, () => source === current && live?.stop === stop && !stopped, () => {
             needsSnapshot = false;
-            cancelRead = undefined;
+            recovery = undefined;
           });
         }
         return;
@@ -283,7 +289,8 @@ export function keepLive(key: string, cannot: () => boolean | Promise<boolean>, 
         if (frame.state === "sleeping") close();
         return;
       }
-      placeFrame(frame as ServerFrame);
+      if (frame.kind === "message.patch") recovery?.transcript?.patch(frame);
+      placeFrame(frame);
     };
   };
   /** Opens the stream again once main says My Cloud is awake. `retry`: the stream's own retry, not the person. */

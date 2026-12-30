@@ -1,6 +1,8 @@
+import type { ServerFrame } from "../../shared/wire";
 import type { AppStore } from "./app-store";
+import { reconcileDrafts } from "./draft-block";
 import { foldSnapshotOntoStreamed } from "./room-frames";
-import type { Action, AppState, Bot } from "./store";
+import type { Action, AppState, Bot, Message } from "./store";
 
 type Store = Pick<AppStore<AppState, Action, unknown>, "getState" | "dispatch" | "flushFrames">;
 type Transcript = Pick<Bot, "messages" | "activeLeafId" | "hasMore">;
@@ -42,7 +44,13 @@ export function beginPlaceRead(id: string) {
   const { threadId } = before;
   const generation = start.transcriptGeneration[threadId];
   const deletion = start.botDeletionRevision[id];
-  return (snapshot: Bot) => {
+  const held = new Set(before.messages.map(row => row.id));
+  const patches = new Map<string, Message>();
+  const patch = (frame: Extract<ServerFrame, { kind: "message.patch" }>) => {
+    if (frame.threadId !== threadId || !frame.message?.id || held.has(frame.message.id)) return;
+    patches.set(frame.message.id, frame.message as Message);
+  };
+  const apply = (snapshot: Bot) => {
     if (read !== latest || store !== attached || snapshot.id !== id || snapshot.threadId !== threadId || snapshot.hidden) return;
     store.flushFrames();
     const state = store.getState();
@@ -50,7 +58,11 @@ export function beginPlaceRead(id: string) {
     if (state.selectedId !== id || !current || current.hidden || current.threadId !== threadId ||
         current.switchingTo || current.awaitingThreadSnapshot || generation !== state.transcriptGeneration[threadId] ||
         deletion !== state.botDeletionRevision[id]) return;
-    store.dispatch({ type: "placeTranscript", id, threadId, transcript: mergeTranscript(before, current, snapshot) });
+    const restored = patches.size ? {
+      ...snapshot, messages: reconcileDrafts(snapshot.messages, snapshot.messages.map(row => patches.get(row.id) ?? row)),
+    } : snapshot;
+    store.dispatch({ type: "placeTranscript", id, threadId, transcript: mergeTranscript(before, current, restored) });
     return current === before;
   };
+  return { patch, apply, resetPatches: () => patches.clear() };
 }

@@ -19,6 +19,10 @@ class Source {
 const id = "cloud:scout", threadId = "cloud:t1";
 const row = (id: string, parentId?: string) => ({ id, parentId, role: "bot", kind: "text", text: id, at: Number(id.slice(1)) });
 const first = row("m1"), missed = row("m2", first.id);
+const approval = { ...missed, kind: "options", card: {
+  title: "Continue?", subtitle: "", options: ["Allow", "Deny"], requestType: "permission", requestId: "permission-2",
+} };
+const approved = { ...approval, card: { ...approval.card, answered: "allow", answeredText: "Allow" } };
 const bot = (messages = [first], thread = threadId) => ({
   id, threadId: thread, name: "Scout", title: "", description: "", color: "blue", unread: false,
   modelSelection: { instanceId: "local", model: "fixture" }, tasks: [{ threadId: thread, title: "Test", createdAt: 1 }],
@@ -78,6 +82,46 @@ it("shows a work reply sent between the first snapshot and the non-resumed strea
   await reread();
   await answer(bot([first, missed]));
   expect(visible()).toEqual(["m1", "m2"]);
+});
+
+it("keeps the last approval patch received before its missing row is recovered", async () => {
+  await reread();
+  stream().send({ kind: "message.patch", threadId, message: approval });
+  stream().send({ kind: "message.patch", threadId, message: approved });
+  stream().send({ kind: "message.patch", threadId: "cloud:other", message: approval });
+  stream().send({ kind: "message.patch", threadId, message: row("m5") });
+  await flush();
+  expect(visible()).toEqual(["m1"]);
+  stream().send({ kind: "message", threadId, message: row("m3", approval.id) });
+  await answer(bot([first, approval]));
+  expect(visible()).toEqual(["m1", "m2", "m3"]);
+  expect(shown().messages.map(item => item.id)).toEqual(["m1", "m2", "m3"]);
+  expect(shown().messages[1]?.card).toEqual(approved.card);
+  expect(backgroundReads).toBe(1);
+});
+
+it("does not carry a patch to the same id in a new recovery", async () => {
+  await reread();
+  const stale = pending;
+  stream().send({ kind: "message.patch", threadId, message: approved });
+  pending = Promise.withResolvers<Response>();
+  await reread();
+  await answer(bot([first, approval]));
+  await act(async () => stale.resolve(Response.json({ bot: bot([first, approved]) })));
+  await flush();
+  expect(shown().messages[1]?.card).toEqual(approval.card);
+});
+
+it("uses the fresh approval state when retrying a failed read", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  await reread();
+  stream().send({ kind: "message.patch", threadId, message: approval });
+  await act(async () => pending.reject(new TypeError("offline")));
+  pending = Promise.withResolvers<Response>();
+  await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
+  await answer(bot([first, approved]));
+  expect(backgroundReads).toBe(2);
+  expect(shown().messages[1]?.card).toEqual(approved.card);
 });
 
 async function resumeStream() {
@@ -202,6 +246,7 @@ it("ignores a stale response after a later hello restores the same conversation"
 
 it("drops a read overtaken by a history clear even with frames still queued", async () => {
   await reread();
+  stream().send({ kind: "message.patch", threadId, message: approved });
   stream().send({ kind: "messages.cleared", threadId });
   stream().send({ kind: "message", threadId, message: row("m4") });
   await answer(bot([first, missed]));
@@ -211,6 +256,7 @@ it("drops a read overtaken by a history clear even with frames still queued", as
 it("ignores a late response after reopening the same Place bot", async () => {
   const previous = stream();
   await reread();
+  previous.send({ kind: "message.patch", threadId, message: approved });
   await openBot();
   expect(stream()).not.toBe(previous);
   await answer(bot([first, missed]));

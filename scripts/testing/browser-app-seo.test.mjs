@@ -34,6 +34,8 @@ it("limits the opening heading and recovery script to the hosted index", () => {
   const desktop = render(false);
   expect(web.index.match(/<h1\b/g)).toHaveLength(1);
   expect(web.index).toMatch(/<h1\b[^>]*url\(['"]?\/startupbot-icon-192\.png['"]?\)[^>]*>StartupBot<\/h1>/);
+  expect(web.index).toContain('<span id="web-opening-status" role="status">Opening the app</span>');
+  expect(web.index).toContain('<progress aria-labelledby="web-opening-status"');
   expect(web.index).toContain('src="/startupbot-entry.js"');
   expect(web.assets.get("startupbot-entry.js")).toBe(readFileSync(new URL("cloudflare/browser-app/entry-recovery.js", root), "utf8"));
   expect(web.rail).toBe(readFileSync(new URL("rail.html", root), "utf8"));

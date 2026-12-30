@@ -107,8 +107,13 @@ function matchesDestination(threadId: string, route: NonNullable<Route>, card: O
   return !!destination && (plannedThread === undefined || destination === plannedThread);
 }
 
-function closedWithoutTarget(result?: TeamSetupResult) {
-  return (result?.state === "cancelled" || result?.state === "failed") && result.bots.length === 0;
+export function closedWithoutTarget(result?: TeamSetupResult, card?: OptionCardData) {
+  if (!result) return !!(card?.dismissed || card?.expired);
+  return (result.state === "cancelled" || result.state === "failed") && result.bots.length === 0;
+}
+
+function hasDestination(route: Route) {
+  return route?.targetBotId != null || route?.targetThreadId != null;
 }
 
 export function acknowledgedRouting(threadId: string, botId: string, message: Message, decision?: WorkDecision) {
@@ -121,10 +126,11 @@ export function acknowledgedRouting(threadId: string, botId: string, message: Me
   const setup = receipt?.teamSetupRequest;
   if (setup && (workIdInThread(threadId, setup.botId) !== botId || workIdInThread(threadId, setup.threadId) !== threadId ||
       (setup.workBotOffer?.sourceMessageId && setup.workBotOffer.sourceMessageId !== message.id))) return;
-  if (closedWithoutTarget(result)) {
+  if (closedWithoutTarget(result, receipt)) {
     if (!setup?.workBotOffer?.sourceMessageId || receipt?.requestId !== route.requestId || setup.requestId !== route.requestId ||
-        routing || route.targetBotId != null || route.targetThreadId != null) return;
-    const status = decision.routingState;
+        hasDestination(route) || hasDestination(routing) ||
+        (routing?.sourceBotId && workIdInThread(threadId, routing.sourceBotId) !== botId)) return;
+    const status = routing?.recoveryBlocked ? "recoveryBlocked" : routing?.state ?? decision.routingState;
     return status === "cancelled" || status === "interrupted" || status === "recoveryBlocked" ? status : undefined;
   }
   const target = result?.state === "denied" ? botId : workIdInThread(threadId, result?.bots.find(bot => bot.action === "created")?.id);
@@ -159,7 +165,8 @@ function reconcileSource(state: AppState, key: string, snapshot: WorkSourceSnaps
     if (previous ? !sameJson(current, previous) : current.stopPending) return messages;
     if (!previous && current.state === "dispatching" && (!current.targetBotId || !route.targetBotId)) return messages;
     if (current.sourceBotId && workIdInThread(threadId, current.sourceBotId) !== botId) return messages;
-    if (conflictingRoute(threadId, current, route)) return messages;
+    if (conflictingRoute(threadId, current, route) ||
+        (closedWithoutTarget(setup?.result, card) && hasDestination(current))) return messages;
     return messages.map(row => row === source ? { ...row, workBotRouting: { ...current, ...route } } : row);
   }
   const bot = state.bots?.find(row => row.id === botId && row.threadId === threadId);
@@ -200,10 +207,12 @@ function routingOutcome(threadId: string, card: OptionCardData, routing: Route, 
   const owner = workIdInThread(threadId, card.teamSetupRequest?.botId);
   const target = original ? owner : workIdInThread(threadId, result?.bots.find(bot => bot.action === "created")?.id);
   const routedTo = workIdInThread(threadId, routing?.targetBotId);
-  if (routing && card.requestId && routing.requestId === card.requestId && owner && target &&
-      (!routing.sourceBotId || workIdInThread(threadId, routing.sourceBotId) === owner) &&
-      matchesDestination(threadId, routing, card, result, target)) {
+  if (routing && card.requestId && routing.requestId === card.requestId && owner &&
+      (!routing.sourceBotId || workIdInThread(threadId, routing.sourceBotId) === owner)) {
     const verified = { ...applied, routing };
+    if (closedWithoutTarget(result, card) && !hasDestination(routing) &&
+        (routing.state === "cancelled" || routing.state === "interrupted")) return verified;
+    if (!target || !matchesDestination(threadId, routing, card, result, target)) return { ...applied, verification: "unknown" };
     if (routing.recoveryBlocked) return { ...verified, error: t("server.workBot.restartToRecover") };
     if (routing.state === "interrupted") return { ...verified, error: t("workBotRouting.interrupted") };
     if (routing.state === "cancelled") return { ...verified, error: t("workBotRouting.cancelled") };
@@ -219,7 +228,8 @@ export function liveWorkOutcome(threadId: string | undefined, card: OptionCardDa
   snapshot: WorkSourceSnapshot, includeDispatching = false, pinned?: Route) {
   const setup = card.teamSetupRequest;
   if (!threadId || !setup?.workBotOffer?.sourceMessageId || workIdInThread(threadId, setup.threadId) !== threadId ||
-      setup.requestId !== card.requestId || (result?.state !== "applied" && result?.state !== "denied")) return;
+      setup.requestId !== card.requestId ||
+      (result?.state !== "applied" && result?.state !== "denied" && !closedWithoutTarget(result, card))) return;
   let dispatching: AppliedDecision | undefined;
   for (const route of [snapshot.source, snapshot.fork]) {
     if (!route || (pinned && conflictingRoute(threadId, pinned, route))) continue;
@@ -260,7 +270,7 @@ export async function refreshWorkDecision(threadId: string, messageId: string, o
         request.requestId !== offer.requestId || workIdInThread(threadId, request.threadId) !== threadId ||
         workIdInThread(threadId, request.botId) !== owner || request.workBotOffer.sourceMessageId !== source) return;
     if (request.result && !validResult(request.result)) return;
-    if (source && (request.result?.state === "applied" || request.result?.state === "denied")) {
+    if (source && (validResult(request.result) || closedWithoutTarget(request.result, card))) {
       const fetched = await verifyRouting(threadId, source, card);
       const previous = current.phase === "applied" ? current.routing : undefined;
       const pinned = liveWorkOutcome(threadId, card, request.result, snapshot ?? {}, true, previous)?.routing ?? previous;

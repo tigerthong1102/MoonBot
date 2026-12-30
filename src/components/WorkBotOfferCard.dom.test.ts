@@ -485,6 +485,60 @@ it.each([
   }
 });
 
+it.each([
+  ["main", "cancelled"], ["fork", "cancelled"], ["main", "interrupted"], ["fork", "interrupted"],
+] as const)("settles the stale %s copy after a remote %s choice with no destination or local POST", async (side, status) => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  setLocale("en");
+  const container = document.createElement("div"), root = createRoot(container);
+  const card: OptionCardData = {
+    title: "Create", subtitle: "Details", options: [], requestId: "first",
+    ...(status === "cancelled" ? { dismissed: true } : { expired: true, held: "Setup failed" }),
+    teamSetupRequest: {
+      version: 1, requestId: "first", botId: "host", threadId: "alpha", reason: "Work", createdAt: 1,
+      requesterRevision: "r1", operations: [{ action: "create", botId: "new", threadId: "plan", fields: {} }], newTeams: [],
+      workBotOffer: { icon: "box", topic: "Work", sourceMessageId: "source" },
+      ...(status === "interrupted" && { result: { state: "failed" as const, bots: [], newTeams: [], error: "Setup failed" } }),
+    },
+  };
+  const message = (state: "waiting_choice" | typeof status, ownerKey = "owner") => ({
+    id: "source", role: "user", kind: "text", text: "Request",
+    workBotRouting: { requestId: "first", sourceBotId: "host", ownerKey, state },
+  }) as Message;
+  const done = message(status);
+  const show = async (row: Message, peer?: Message) => {
+    const main = side === "main" ? row : peer, fork = side === "fork" ? row : peer;
+    bots[0] = { id: "host", threadId: "alpha", messages: main ? [main] : [] };
+    panel.forkPanel = fork ? { kind: "bot", ownerId: "host", threadId: "alpha", messages: [fork] } : undefined;
+    const render = () => act(async () => root.render(createElement("div", null,
+      createElement(WorkBotOfferCard, { card, threadId: "alpha", messageId: "item" }),
+      createElement("div", { id: "routing" }, createElement(WorkBotRoutingStatus, {
+        message: row, botId: "host", threadId: "alpha", dispatch: dispatched,
+      })))));
+    await render();
+    await render();
+    return container.querySelector("#routing")!.textContent;
+  };
+  dispatched.mockImplementation(action => {
+    if (action.type !== "workDecision" || action.expected !== workDecisions.get(action.key)) return;
+    if (action.decision) workDecisions.set(action.key, action.decision);
+    else workDecisions.delete(action.key);
+  });
+  try {
+    const stale = message("waiting_choice"), other = message("waiting_choice", "other");
+    expect(await show(other, done)).toContain(t("chat.stop"));
+    expect(await show(stale, done)).toBe(t(`workBotRouting.${status}`));
+    expect(await show(stale)).toBe(t(`workBotRouting.${status}`));
+    expect(await show(other, done)).toContain(t("chat.stop"));
+    expect(dispatched).not.toHaveBeenCalledWith(expect.objectContaining({ type: "decideRequest" }));
+    expect(dispatched).not.toHaveBeenCalledWith(expect.objectContaining({ type: "interrupt" }));
+  } finally {
+    dispatched.mockReset();
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
+
 it.each(["denied", "applied"])("settles %s from the correct live source before or after a delayed refresh", async state => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   setLocale("en");

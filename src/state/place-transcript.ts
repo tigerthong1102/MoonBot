@@ -15,11 +15,13 @@ export function attachPlaceTranscripts(store: Store) {
   return () => { if (attached === store) attached = undefined; };
 }
 
-function mergeTranscript(before: Bot, current: Bot, snapshot: Bot): Transcript {
+function mergeTranscript(before: Bot, current: Bot, snapshot: Bot, retryMessages: Message[]): Transcript {
   const first = snapshot.messages[0]?.id;
   const prefix = snapshot.hasMore && first ? Math.max(0, current.messages.findIndex(row => row.id === first)) : 0;
-  const messages = foldSnapshotOntoStreamed(current.messages.slice(prefix), new Set(before.messages), snapshot.messages);
   const known = new Set(snapshot.messages.map(row => row.id));
+  const held = new Set(before.messages);
+  for (const row of retryMessages) if (known.has(row.id)) held.add(row);
+  const messages = reconcileDrafts(current.messages, foldSnapshotOntoStreamed(current.messages.slice(prefix), held, snapshot.messages));
   let activeLeafId = snapshot.activeLeafId;
   if (current.activeLeafId && current.activeLeafId !== before.activeLeafId && !known.has(current.activeLeafId) &&
       messages.some(row => row.id === current.activeLeafId)) activeLeafId = current.activeLeafId;
@@ -44,25 +46,40 @@ export function beginPlaceRead(id: string) {
   const { threadId } = before;
   const generation = start.transcriptGeneration[threadId];
   const deletion = start.botDeletionRevision[id];
-  const held = new Set(before.messages.map(row => row.id));
+  let held = new Set(before.messages.map(row => row.id));
+  let retryMessages: Message[] = [];
   const patches = new Map<string, Message>();
   const patch = (frame: Extract<ServerFrame, { kind: "message.patch" }>) => {
     if (frame.threadId !== threadId || !frame.message?.id || held.has(frame.message.id)) return;
     patches.set(frame.message.id, frame.message as Message);
   };
-  const apply = (snapshot: Bot) => {
-    if (read !== latest || store !== attached || snapshot.id !== id || snapshot.threadId !== threadId || snapshot.hidden) return;
+  const currentBot = () => {
+    if (read !== latest || store !== attached) return;
     store.flushFrames();
     const state = store.getState();
     const current = state.bots.find(row => row.id === id);
     if (state.selectedId !== id || !current || current.hidden || current.threadId !== threadId ||
         current.switchingTo || current.awaitingThreadSnapshot || generation !== state.transcriptGeneration[threadId] ||
         deletion !== state.botDeletionRevision[id]) return;
+    return current;
+  };
+  const restart = () => {
+    const current = currentBot();
+    if (!current) return false;
+    retryMessages = current.messages;
+    held = new Set(retryMessages.map(row => row.id));
+    patches.clear();
+    return true;
+  };
+  const apply = (snapshot: Bot) => {
+    if (snapshot.id !== id || snapshot.threadId !== threadId || snapshot.hidden) return;
+    const current = currentBot();
+    if (!current) return;
     const restored = patches.size ? {
       ...snapshot, messages: reconcileDrafts(snapshot.messages, snapshot.messages.map(row => patches.get(row.id) ?? row)),
     } : snapshot;
-    store.dispatch({ type: "placeTranscript", id, threadId, transcript: mergeTranscript(before, current, restored) });
+    store.dispatch({ type: "placeTranscript", id, threadId, transcript: mergeTranscript(before, current, restored, retryMessages) });
     return current === before;
   };
-  return { patch, apply, resetPatches: () => patches.clear() };
+  return { patch, apply, restart };
 }

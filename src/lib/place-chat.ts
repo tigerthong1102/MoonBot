@@ -170,8 +170,8 @@ function reread(key: string, current: () => boolean, applied: () => void) {
   };
   const read = async (retry: boolean) => {
     if (signal.aborted || !current()) return;
-    if (!retry) pending.transcript?.resetPatches();
     try {
+      if (!retry && pending.transcript && !pending.transcript.restart()) return;
       const { bot } = await api<{ bot: Bot }>(`/api/bots/${encodeURIComponent(key)}?messages=${OPEN_MESSAGES}`, { background: true, cache: "no-store", signal });
       if (signal.aborted || !current() || bot?.id !== key || !Array.isArray(bot.messages) || placeKeyOf(bot.threadId) !== placeKeyOf(key)) return;
       const update = pending.transcript?.apply(bot);

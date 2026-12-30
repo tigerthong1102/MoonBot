@@ -113,16 +113,51 @@ it("does not carry a patch to the same id in a new recovery", async () => {
   expect(shown().messages[1]?.card).toEqual(approval.card);
 });
 
-it("uses the fresh approval state when retrying a failed read", async () => {
+it.each(["missing", "loaded", "arrived"])("uses the fresh approval state when retrying a failed read (%s row)", async status => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  if (status === "loaded") stream().send({ kind: "message", threadId, message: approval });
   await reread();
+  if (status === "arrived") stream().send({ kind: "message", threadId, message: approval });
   stream().send({ kind: "message.patch", threadId, message: approval });
   await act(async () => pending.reject(new TypeError("offline")));
   pending = Promise.withResolvers<Response>();
   await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
   await answer(bot([first, approved]));
   expect(backgroundReads).toBe(2);
+  expect(visible()).toEqual(["m1", "m2"]);
   expect(shown().messages[1]?.card).toEqual(approved.card);
+});
+
+it("preserves new replies and edited drafts across a retry while honoring patches after the retry starts", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const draft = (editedAt: number) => ({ ...first, text: `draft-${editedAt}`, draftBlock: { botId: id, editedAt, text: `draft-${editedAt}` } });
+  stream().send({ kind: "message", threadId, message: approval });
+  await reread();
+  stream().send({ kind: "message.patch", threadId, message: draft(3) });
+  stream().send({ kind: "message", threadId, message: row("m3", approval.id) });
+  await act(async () => pending.reject(new TypeError("offline")));
+  pending = Promise.withResolvers<Response>();
+  await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
+  stream().send({ kind: "message.patch", threadId, message: approved });
+  stream().send({ kind: "message", threadId, message: row("m4", "m3") });
+  await answer(bot([draft(2), approval]));
+  expect(visible()).toEqual(["m1", "m2", "m3", "m4"]);
+  expect(shown().messages[0]).toMatchObject({ text: "draft-3", draftBlock: draft(3).draftBlock });
+  expect(shown().messages[1]?.card).toEqual(approved.card);
+  expect(backgroundReads).toBe(2);
+});
+
+it("cannot reuse a retry to cross a clear during the backoff", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  await reread();
+  await act(async () => pending.reject(new TypeError("offline")));
+  pending = Promise.withResolvers<Response>();
+  stream().send({ kind: "messages.cleared", threadId });
+  stream().send({ kind: "message", threadId, message: row("m4") });
+  await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
+  await answer(bot([first, approval]));
+  expect(visible()).toEqual(["m4"]);
+  expect(backgroundReads).toBe(1);
 });
 
 async function resumeStream() {

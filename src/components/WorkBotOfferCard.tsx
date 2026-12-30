@@ -1,6 +1,6 @@
 // Modified for StartupBot.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { acknowledgedRouting, createdWorkThread, hasRoutingConflict, liveWorkOutcome, refreshWorkDecision, workDecisionKey, workIdInThread, workSourceSnapshot } from "@/state/work-decisions";
+import { acknowledgedRouting, closedWithoutTarget, createdWorkThread, hasRoutingConflict, liveWorkOutcome, refreshWorkDecision, workDecisionKey, workIdInThread, workSourceSnapshot } from "@/state/work-decisions";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { useCloudGuest } from "@/lib/cloud-guest";
 import { isRecoveredPlaceBot } from "@/state/open-created-work-bot";
@@ -53,8 +53,9 @@ export function WorkBotOfferCard({ card: live, threadId, messageId }: { card: Op
   const available = destination && !destination.hidden && planned !== null &&
     (!planned || destination.threadId === planned || destination.tasks?.some(task => task.threadId === planned));
   const possibleContinuation = result?.state === "denied" && !!card.teamSetupRequest?.workBotOffer?.sourceMessageId;
+  const closed = closedWithoutTarget(result, card) && !!card.teamSetupRequest?.workBotOffer?.sourceMessageId;
   const source = useStoreSelector<ReturnType<typeof workSourceSnapshot>>(state =>
-    possibleContinuation || createdId || decision?.phase === "applied" || decision?.phase === "uncertain"
+    possibleContinuation || createdId || closed || decision?.phase === "applied" || decision?.phase === "uncertain"
       ? workSourceSnapshot(state, card, threadId) : {}, sameFields);
   const applied = decision?.phase === "applied" ? decision : undefined;
   const legacyDecline = possibleContinuation && !source.source && !source.fork && !applied?.routing && !applied?.routingState &&
@@ -62,7 +63,7 @@ export function WorkBotOfferCard({ card: live, threadId, messageId }: { card: Op
   const continuedHere = possibleContinuation && !legacyDecline;
   const unresolved = decision?.phase === "applied" && decision.verification
     ? decision
-    : decision?.phase === "uncertain" && (!confirmed || continuedHere || (result?.state === "applied" && live.teamSetupRequest?.workBotOffer?.sourceMessageId))
+    : decision?.phase === "uncertain" && (!confirmed || closed || continuedHere || (result?.state === "applied" && live.teamSetupRequest?.workBotOffer?.sourceMessageId))
       ? decision : undefined;
   const liveRoute = liveWorkOutcome(threadId, card, result, source, true, applied?.routing);
   const outcome = liveRoute?.verification ? undefined : liveRoute;

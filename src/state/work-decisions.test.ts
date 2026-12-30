@@ -358,6 +358,52 @@ it.each([
   expect(deps.openCreated).not.toHaveBeenCalled();
 });
 
+it.each([
+  ["cancelled", "cancelled", ""], ["failed", "interrupted", "cloud:"], ["cancelled", "interrupted", "s0123abcd:"],
+] as const)("checks the exact source after a lost %s POST before retiring Stop (%s, %j)", async (state, status, prefix) => {
+  const { deps } = setup();
+  const threadId = prefix + "origin", botId = prefix + "host";
+  const result = { state, bots: [], newTeams: [] };
+  const card = { ...offer, teamSetupRequest: { ...offer.teamSetupRequest, result } };
+  const source = { id: "source", workBotRouting: { requestId: "request", sourceBotId: "host", state: "waiting_choice" } } as Message;
+  Object.assign(deps.current(), { bots: [{ id: botId, threadId, messages: [source] }] });
+  const read = () => deps.current().workDecisions?.get(workDecisionKey(threadId, "request"));
+  vi.mocked(api).mockRejectedValueOnce(new Error("lost response"))
+    .mockResolvedValueOnce({ messages: [{ id: "item", card }] })
+    .mockResolvedValueOnce({ messages: [{ ...source, workBotRouting: { ...source.workBotRouting, state: status } }] });
+  await submitDecision({ ...action, threadId, workOffer: offer }, deps);
+  expect(read()?.phase).toBe("uncertain");
+  await refreshWorkDecision(threadId, "item", offer, read(), deps.dispatch, workSourceSnapshot(deps.current(), offer, threadId));
+  expect(acknowledgedRouting(threadId, botId, source, read())).toBe(status);
+  expect(acknowledgedRouting(threadId, botId, { ...source, id: "other" }, read())).toBeUndefined();
+  expect(api).toHaveBeenLastCalledWith(`/api/threads/${encodeURIComponent(threadId)}/messages?limit=1&around=source`, expect.objectContaining({ method: "GET" }));
+  expect(deps.openCreated).not.toHaveBeenCalled();
+});
+
+it.each(["offline", "row", "request", "bot", "target", "thread", "pending", "dispatched"])(
+  "allows another source check after a lost failed POST and %s response", async cause => {
+    const { deps, read, refresh } = setup();
+    const result = { state: "failed", bots: [], newTeams: [] };
+    const card = { ...offer, teamSetupRequest: { ...offer.teamSetupRequest, result } };
+    const source = { id: "source", workBotRouting: { requestId: "request", sourceBotId: "host", state: "waiting_choice" } } as Message;
+    const route = { ...source.workBotRouting, state: "interrupted" };
+    const other = { ...route, ...(cause === "request" && { requestId: "other" }), ...(cause === "bot" && { sourceBotId: "other" }),
+      ...(cause === "target" && { targetBotId: "other" }), ...(cause === "thread" && { targetThreadId: "other" }),
+      ...(cause === "pending" && { state: "waiting_choice" }), ...(cause === "dispatched" && { state: "dispatched" }) };
+    vi.mocked(api).mockRejectedValueOnce(new Error("lost response"))
+      .mockResolvedValueOnce({ messages: [{ id: "item", card }] });
+    if (cause === "offline") vi.mocked(api).mockRejectedValueOnce(new Error("offline"));
+    else vi.mocked(api).mockResolvedValueOnce({ messages: [{ id: cause === "row" ? "other" : "source", workBotRouting: other }] });
+    await submitDecision({ ...action, workOffer: offer }, deps);
+    await refresh();
+    expect(acknowledgedRouting("origin", "host", source, read())).toBeUndefined();
+    vi.mocked(api).mockResolvedValueOnce({ messages: [{ id: "source", workBotRouting: route }] });
+    await refresh();
+    expect(acknowledgedRouting("origin", "host", source, read())).toBe("interrupted");
+    expect(vi.mocked(api).mock.calls.map(([, init]) => init?.method)).toEqual(["POST", "GET", "GET", "GET"]);
+    expect(deps.openCreated).not.toHaveBeenCalled();
+  });
+
 it.each(["no offer", "request", "setup request", "source", "bot", "thread", "another place", "success", "created"])(
   "leaves the source untouched for a mismatched cancelled receipt (%s)", async field => {
     const { deps, read } = setup();

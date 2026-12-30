@@ -683,12 +683,12 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
           }
           native("in", options.nativeLog.incoming(completion));
           unread = [];
-          reportedCost.record(completion.usage?.costUsd);
+          reportedCost.record(completion.usage);
           turn.requestBudget?.record(model, completion.usage);
           if (completion.usage?.input !== undefined && completion.usage.output !== undefined) {
             usage.input += completion.usage.input;
             usage.output += completion.usage.output;
-            if (completion.usage.cachedInput !== undefined) usage.cachedInput = (usage.cachedInput ?? 0) + completion.usage.cachedInput;
+            if (completion.usage.cachedInput !== undefined) usage.cachedInput = (usage.cachedInput ?? 0) + Math.min(completion.usage.input, completion.usage.cachedInput);
             hasUsage = true;
             room?.measured(messages, tools.definitions, completion.usage.input);
             // A request bigger than the refused window went through: the server was given more context since.

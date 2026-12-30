@@ -8,7 +8,7 @@ import { CAP_FIELDS, effectiveCaps } from "../usage-caps.ts";
 import type { UsageCapsConfig } from "../usage-caps-config.ts";
 import { DAY, performance, type Adviser } from "../ken-economics.ts";
 import { mandate } from "../ken-review.ts";
-import { ingest, needsRetryConsent, nextReviewAt, processDue, recordClose, records, startSchedule, type Schedule } from "../ken-schedule.ts";
+import { ingest, needsRetryConsent, nextReviewAt, processDue, recordClose, records, startSchedule, statementWindow, type Schedule } from "../ken-schedule.ts";
 import { configIdentity } from "../tested-ai.ts";
 import { kenRoomCheckpoint } from "../ken-room-status.ts";
 import { meteredCouncil, type Meter } from "../host/room-council.ts";
@@ -183,9 +183,14 @@ export function kenReviews(input: Host) {
       if (!action) {
         const c = closed ? undefined : current(groupId, threadId);
         const shared = c?.shared(s?.config.twin?.sharedId) ?? c?.shared();
+        const time = now();
+        const earliest = s && statementWindow(s, time).earliest;
         return json(res, 200, { seats: c?.seats ?? [], closed, shared: shared?.id, excerpt: shared?.text, schedule: s && {
           key: s.key, revision: s.revision, state: s.state, due: nextReviewAt(s), config: s.config, failure: s.failure,
           pending: !!s.latest, members: s.people, count: s.results.length, last: s.results.at(-1),
+          statementOpensAt: earliest !== undefined && earliest > time ? earliest : undefined,
+          pendingStatement: !closed && s.latest ? { source: s.latest.source, asOf: s.latest.asOf } : undefined,
+          invalidDecision: s.invalidDecision,
           superseded: s.reassign || undefined, retryConsent: needsRetryConsent(s) || undefined,
           ratings: s.people.filter(p => s.config.advisers.includes(p.id)).map(p => ({
             id: p.id, scores: performance(records(s), p, s.config.warning),
@@ -226,6 +231,7 @@ export function kenReviews(input: Host) {
           if (!copy.latest || (s.state !== "blocked" && s.state !== "paused")) throw new Error("Pause first");
           copy.latest = undefined;
           copy.followUp = false;
+          copy.invalidDecision = undefined;
           copy.state = "paused";
           copy.failure = undefined;
           copy.revision++;
@@ -236,6 +242,7 @@ export function kenReviews(input: Host) {
           validate(copy);
           copy.revision++;
           copy.state = "waiting";
+          copy.invalidDecision = undefined;
           copy.failure = undefined;
         }
         list[list.indexOf(s)] = copy;

@@ -92,6 +92,8 @@ function reassessPriorStudies(previous: Result | undefined, evidence: Result["ev
   return { withdrawn, omitPriorText };
 }
 
+export class UnverifiedDecision extends Error {}
+
 export async function reviewPeriod(m: Mandate, b: Books, history: Result[], dispatch: Dispatch): Promise<Result> {
   if (m.twin?.sharedId && !dispatch.shared) throw new Error("Approved lesson missing");
   const numbers = reconcile(b);
@@ -280,7 +282,7 @@ export async function reviewPeriod(m: Mandate, b: Books, history: Result[], disp
         record: p.record.filter(r => r.samples || r.abstained || r.pending || r.missed) })) },
     d => d.pick === null || d.pick < table.length && (!d.idle || d.pick === idlePlan?.pick));
   if ([decision.basis, decision.next, decision.reverse].some(invalidConclusion))
-    throw new Error("Unverified decision");
+    throw new UnverifiedDecision("Unverified decision");
   if (explicitIdle && decision.pick === idlePlan.pick && idle !== "cleared") decision.pick = null;
   const from = table[operations.pick]!, to = decision.pick === null ? null : table[decision.pick]!;
   return { ...current, assignment: team, accounts, operations, advice, decision, analysis, evidence,

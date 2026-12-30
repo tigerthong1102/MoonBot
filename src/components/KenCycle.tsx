@@ -282,6 +282,7 @@ function TaskCycle({ group, threadId, closed }: CycleProps) {
   const [error, fail] = useState(false);
   const [confirm, removing] = useState<"remove" | "discard" | "retry">();
   const confirmationId = useId();
+  const pendingId = useId();
   const actions = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<typeof confirm>(undefined);
   const cancel = () => { returnFocus.current = confirm; removing(undefined); };
@@ -335,14 +336,21 @@ function TaskCycle({ group, threadId, closed }: CycleProps) {
           {!archived && <p>{t(stateLabel[s.state])}
             {s.state === "waiting" && <> · {!s.pending && s.due <= Date.now() ? t("room.review.ledger") : t("mobileChat.aiState_planned") + " · " + new Date(s.due).toLocaleString(intlLocale())}</>}
           </p>}
-          {!archived && s.state === "blocked" && <p role="alert" className="text-sm text-warning">{blockedReason(s.failure)}</p>}
+          {!archived && s.state === "blocked" && <p role="alert" className="text-sm text-warning">
+            {s.invalidDecision ? t("kenGoal.invalidAnswer") : blockedReason(s.failure)}
+          </p>}
+          {!archived && s.pendingStatement && <p id={pendingId} className="text-sm [overflow-wrap:anywhere]">
+            {t("room.review.ledger")} · <bdi>{s.pendingStatement.source}</bdi> · <bdi>{new Date(s.pendingStatement.asOf).toLocaleString(intlLocale())}</bdi>
+          </p>}
           {s.last && (s.superseded || s.pending || s.state === "blocked" ? <details key={s.key}>
             <summary className="cursor-pointer text-sm touch:min-h-11 touch:py-2">{t("room.review.previous")} · {new Date(s.last.asOf).toLocaleDateString(intlLocale())}</summary>
             <Report data={s}/>
           </details> : <Report data={s}/>)}
+          {!archived && !s.pending && s.state !== "running" && s.statementOpensAt !== undefined &&
+            <p className="text-sm text-ink-secondary">{t("room.review.ledger")} · {t("routines.editor.starts")} <bdi>{new Date(s.statementOpensAt).toLocaleString(intlLocale())}</bdi></p>}
           {!archived && s.state !== "running" && (!s.pending || s.state !== "waiting") && (["statement", "correct", "close"] as const).map(kind =>
             (kind === "close" && (s.pending || !s.last)) || (kind === "correct" && !correct) ||
-            (kind === "statement" && correct && untilDue > 86_400_000) ? null : <label className="block w-fit max-w-full" key={kind}>
+            (kind === "statement" && s.statementOpensAt !== undefined) ? null : <label className="block w-fit max-w-full" key={kind}>
               <input className="peer sr-only" disabled={busy} type="file" accept=".json" onChange={e => {
                 const file = e.target.files?.[0]; e.target.value = "";
                 if (file && file.size <= 60000) void post(kind, file); else fail(true);
@@ -381,7 +389,8 @@ function TaskCycle({ group, threadId, closed }: CycleProps) {
           {confirm === "remove" && <p id={confirmationId} dir="auto" className="text-sm [overflow-wrap:anywhere]">{s.config.goal}</p>}
           <div className="flex flex-wrap gap-2">
             <button type="button" autoFocus className={chip} onClick={cancel}>{t("common.cancel")}</button>
-            <button type="button" className={chip} aria-describedby={confirm === "discard" ? undefined : confirmationId} onClick={event => {
+            <button type="button" className={chip} aria-describedby={confirm === "remove" ? confirmationId :
+              [confirm === "retry" && confirmationId, s.pendingStatement && pendingId].filter(Boolean).join(" ") || undefined} onClick={event => {
               if (event.detail > 1) return;
               removing(undefined);
               if (confirm === "retry") void post("resume", { retry: true });

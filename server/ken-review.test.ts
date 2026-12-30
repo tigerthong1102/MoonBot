@@ -338,7 +338,7 @@ describe("Ken operating review", () => {
     ingest(s, statement(), first);
     await processDue(s, first, { ...host, dispatch: () => ({ ...d, ask: async (who, stage, prompt) =>
       (await d.ask(who, stage, prompt)).replace("Check orders", claim) }) });
-    expect(s).toMatchObject({ state: "blocked", failure: "review", results: [] });
+    expect(s).toMatchObject({ state: "blocked", failure: "review", invalidDecision: true, results: [] });
     expect(calls.filter(c => c.stage === "decision")).toHaveLength(1);
   });
 

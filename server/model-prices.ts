@@ -5,7 +5,8 @@ import { codexTierOf } from "./drivers/codex-tier.ts";
 import { deepseekRateModel } from "./drivers/deepseek-rate-model.ts";
 import { currentPrices } from "./model-manifest/manifest.ts";
 import { capTokens } from "./cap-tokens.ts";
-import { billableAmount } from "./prices.ts";
+import { billableAmount, UsdTotal } from "./prices.ts";
+import type { RuntimeEvent } from "./contracts.ts";
 
 export interface ListPrice extends ModelPrice {
   asOf: string;
@@ -44,13 +45,22 @@ export function estimatePriceFor(turn: Pick<PricedTurn, "driverKind" | "model">,
     listPriceFor(model, at) ?? operatorPrices?.default ?? null;
 }
 
-type MeteredTurn = PricedTurn & { costUsd: number | null | undefined };
+export type TurnPricing = Pick<Extract<RuntimeEvent, { type: "turn.completed" }>, "partialCost">;
+type MeteredTurn = PricedTurn & { costUsd: number | null | undefined } & TurnPricing;
 
 function chargeFor(turn: MeteredTurn, operatorPrices: PriceList | null, at?: Date) {
   if (typeof turn.costUsd === "number" && Number.isFinite(turn.costUsd) && turn.costUsd >= 0) {
     return { amount: turn.costUsd, source: "reported" } as const;
   }
   const unit = estimatePriceFor(turn, operatorPrices, at);
+  if (turn.partialCost) {
+    const { reported, unpriced } = turn.partialCost;
+    if (!unpriced || !unit) return { amount: null, source: "estimated" } as const;
+    const estimate = billableAmount({ driverKind: turn.driverKind, model: turn.model, ...unpriced }, { [turn.model]: unit });
+    const amount = estimate === null ? null : new UsdTotal()
+      .add(UsdTotal.fromReceipt(reported.cost, reported.costUsdExact)).add(estimate);
+    return { amount, source: "estimated" } as const;
+  }
   return { amount: unit ? billableAmount(turn, { [turn.model]: unit }) : null, source: "estimated" } as const;
 }
 

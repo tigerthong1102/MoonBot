@@ -219,7 +219,7 @@ import { registerEnginesBinDir } from "./engine-install.ts"; import { keepsLoade
 import { appendUsage, flushUsageLedger, queuedTurnTrigger, usageTriggerFor, type UsageRow, type UsageTrigger } from "./usage-ledger.ts"; import { createUsageAttribution } from "./usage-attribution.ts";
 import { createTraceRecorder } from "./usage-trace/recorder.ts";
 import { GroupUsageReader } from "./group-thread-usage.ts";
-import { ledgerCost, measuredSpend } from "./model-prices.ts";
+import { ledgerCost, measuredSpend, type TurnPricing } from "./model-prices.ts";
 import { UsdTotal, type PriceList } from "./prices.ts";
 import type { RequestAuth } from "./request-auth.ts"; import { desktopParent } from "./parent-port.ts"; import { createAiUsageReporter } from "./ai-usage-metrics.ts";
 import { adminAuditPlan, type AuditPlan } from "./admin-audit-plan.ts"; import { departmentGrants, type DepartmentGrant } from "./department-grants.ts";
@@ -1501,8 +1501,8 @@ function turnRequestBudget(botId: string, threadId: string, driverKind: string, 
     meter.record(tokens ?? cfg.usageCaps?.run?.tokens ?? 0, usd ?? cfg.usageCaps?.run?.usd ?? 0);
   } };
 }
-function bookTurnUsage(row: Omit<UsageRow, "at" | "costSource">, tokensReported = true, noticeThreadId = row.threadId, trace = row.usageId ? {} : usageTrace.settle(row.threadId)): void {
-  const cost = tokensReported || row.costUsd !== null ? ledgerCost(row, operatorPrices()) : { costUsd: null };
+function bookTurnUsage({ partialCost, ...row }: Omit<UsageRow, "at" | "costSource"> & TurnPricing, tokensReported = true, noticeThreadId = row.threadId, trace = row.usageId ? {} : usageTrace.settle(row.threadId)): void {
+  const cost = tokensReported || row.costUsd !== null ? ledgerCost(partialCost ? { ...row, partialCost } : row, operatorPrices()) : { costUsd: null };
   if (!row.usageId && cfg.usageCaps?.run && !registry.get(row.instanceId)?.adapter.capabilities.requestMetering && budgetRoot(coordinator, row.botId, row.threadId)) {
     const meter = makeRequestBudget(row.botId, false, () => budgetRoot(coordinator, row.botId, row.threadId));
     meter.record(tokensReported ? capTokens(row) : cfg.usageCaps.run.tokens ?? 0, cost.costUsd === null ? cfg.usageCaps.run.usd ?? 0 : UsdTotal.fromReceipt(cost.costUsd, cost.costUsdExact ?? row.costUsdExact));
@@ -6611,7 +6611,7 @@ bus.subscribe((event: RuntimeEvent) => {
           output: tokens?.output ?? 0,
           ...(typeof tokens?.cachedInput === "number" ? { cachedInput: tokens.cachedInput } : {}),
           ...(promptBytes ? { promptBytes } : {}),
-          costUsd: event.cost ?? null, costUsdExact: event.costUsdExact,
+          costUsd: event.cost ?? null, costUsdExact: event.costUsdExact, partialCost: event.partialCost,
           trigger: routineRun
             ? { kind: "routine", routineId: routineRun.routineId, label: routineRun.routineName, runId: routineRun.id }
             : internal
@@ -6674,7 +6674,7 @@ bus.subscribe((event: RuntimeEvent) => {
           output: tokens?.output ?? 0,
           ...(typeof tokens?.cachedInput === "number" ? { cachedInput: tokens.cachedInput } : {}),
           ...(promptBytes ? { promptBytes } : {}),
-          costUsd: event.cost ?? null, costUsdExact: event.costUsdExact,
+          costUsd: event.cost ?? null, costUsdExact: event.costUsdExact, partialCost: event.partialCost,
           trigger: routineRun
             ? { kind: "routine", routineId: routineRun.routineId, label: routineRun.routineName, runId: routineRun.id }
             : turnTriggers.get(event.threadId) ?? { kind: "owner" },

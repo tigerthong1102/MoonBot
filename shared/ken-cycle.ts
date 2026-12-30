@@ -59,6 +59,9 @@ export type Snapshot = {
     key: string; revision: number; state: "waiting" | "running" | "paused" | "blocked"; due: number;
     config: Mandate; members: Adviser[]; last?: Report; count: number; pending: boolean; failure?: string;
     superseded?: boolean; retryConsent?: boolean;
+    statementOpensAt?: number;
+    invalidDecision?: boolean;
+    pendingStatement?: { source: string; asOf: number };
     ratings: { id: string; scores: { samples: number; score: number | null }[] }[];
   };
 };

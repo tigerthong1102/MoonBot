@@ -25,6 +25,13 @@ and `$0` for a model that has no price. **Tokens** always count: a token cap
 counts fresh input plus output, the same sum the Usage page's bars show. With an engine that supports
 subscription sign-in, or with unpriced models, cap tokens.
 
+For multi-round OpenAI-compatible turns, the ledger adds provider charges
+to estimates for the remaining rounds. A cache hit can offset only input
+from its own round. If a complete cost cannot be calculated, the turn
+contributes no dollars to settled daily or monthly caps, even when a
+provider reported a partial charge. Use a token limit alongside the dollar
+limit when receipts may be incomplete.
+
 Days and months are UTC, as the usage ledger's are. The reset time is shown
 in the server's own time zone.
 

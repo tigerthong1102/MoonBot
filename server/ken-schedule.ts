@@ -1,6 +1,6 @@
 import { RunBudgetReached } from "./cap-tokens.ts";
 import { books, DAY, reconcile, type Books, type Review, type Adviser } from "./ken-economics.ts";
-import { mandate, reviewPeriod, type Dispatch, type Mandate, type Result } from "./ken-review.ts";
+import { mandate, reviewPeriod, UnverifiedDecision, type Dispatch, type Mandate, type Result } from "./ken-review.ts";
 
 export type Schedule = {
   groupId: string;
@@ -12,6 +12,7 @@ export type Schedule = {
   due: number;
   state: "waiting" | "running" | "paused" | "blocked";
   failure?: string;
+  invalidDecision?: boolean;
   latest?: Books;
   followUp?: boolean;
   observations: Review[];
@@ -63,14 +64,19 @@ export function needsRetryConsent(s: Schedule) {
   return !!s.latest && (correction || s.failure === "budget" || s.failure === "interrupted" || s.failure === "review");
 }
 
+export function statementWindow(s: Schedule, now: number, correction = false) {
+  const deferred = s.results.at(-1)?.decision.pick === null;
+  const followUp = now < s.due && !s.reassign && (deferred || correction || !!(s.followUp && s.latest));
+  return { followUp, earliest: (followUp ? now : s.due) - DAY };
+}
+
 export function ingest(s: Schedule, input: unknown, now: number, correction = false) {
   if (s.state === "running") throw new Error("Review running");
   const b = books.parse(input);
   const lastPick = s.results.at(-1)?.decision.pick;
   if (correction && (s.state !== "paused" || s.reassign || lastPick == null || s.latest || now >= s.due))
     throw new Error("Pause a completed review before correcting it");
-  const followUp = now < s.due && !s.reassign && (lastPick === null || correction || (s.followUp && !!s.latest));
-  const earliest = (followUp ? now : s.due) - DAY;
+  const { followUp, earliest } = statementWindow(s, now, correction);
   const prior = records(s);
   if (b.asOf > now || b.asOf < earliest || b.asOf <= (prior.at(-1)?.asOf ?? 0) ||
       b.unit !== s.config.unit || prior.some(r => r.source === b.source)) throw new Error("Stale or duplicate statement");
@@ -98,9 +104,10 @@ export interface ScheduleHost {
 export async function processDue(s: Schedule, now: number, host: ScheduleHost) {
   if (s.state !== "waiting" || now < nextReviewAt(s) || !s.latest) return;
   const b = s.latest;
-  const block = (message: string) => {
+  const block = (message: string, invalidDecision = false) => {
     s.state = "blocked";
     s.failure = message;
+    s.invalidDecision = invalidDecision || undefined;
     s.revision++;
     host.save();
   };
@@ -135,7 +142,7 @@ export async function processDue(s: Schedule, now: number, host: ScheduleHost) {
   } catch (error) {
     const capped = error instanceof RunBudgetReached ||
       (typeof error === "object" && error !== null && "code" in error && error.code === "spend_cap");
-    if (s.state === "running" && s.revision === revision) block(capped ? "budget" : "review");
+    if (s.state === "running" && s.revision === revision) block(capped ? "budget" : "review", error instanceof UnverifiedDecision);
     else if (s.state !== "paused") throw new Error("Could not publish review");
   }
 }

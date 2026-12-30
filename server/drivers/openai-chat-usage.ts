@@ -1,16 +1,33 @@
 import type { ProviderBody } from "./openai-chat-refusals.ts";
+import type { RuntimeEvent } from "../contracts.ts";
 import { UsdTotal } from "../prices.ts";
 
 // A partially reported cost must not stand in for the entire turn.
 export function turnCharges() {
-  let total: UsdTotal | null | undefined;
+  let reported: UsdTotal | undefined;
+  let unpriced: { input: number; output: number; cachedInput: number } | null | undefined;
   return {
-    record(cost?: number) {
-      const value = reportedCount(cost);
-      if (value === undefined) total = null;
-      else if (total !== null) (total ??= new UsdTotal()).add(value);
+    record(usage: Usage | null | undefined) {
+      const cost = reportedCount(usage?.costUsd);
+      if (cost !== undefined) {
+        (reported ??= new UsdTotal()).add(cost);
+        return;
+      }
+      const input = reportedCount(usage?.input), output = reportedCount(usage?.output);
+      if (input === undefined || output === undefined || unpriced === null) {
+        unpriced = null;
+        return;
+      }
+      unpriced ??= { input: 0, output: 0, cachedInput: 0 };
+      unpriced.input += input;
+      unpriced.output += output;
+      unpriced.cachedInput += Math.min(input, reportedCount(usage?.cachedInput) ?? 0);
     },
-    receipt: () => total?.receipt() ?? { cost: null },
+    receipt(): Pick<Extract<RuntimeEvent, { type: "turn.completed" }>, "cost" | "costUsdExact" | "partialCost"> {
+      if (!reported) return { cost: null };
+      if (unpriced === undefined) return reported.receipt();
+      return { cost: null, partialCost: { reported: reported.receipt(), unpriced } };
+    },
   };
 }
 

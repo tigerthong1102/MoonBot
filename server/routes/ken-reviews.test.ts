@@ -23,7 +23,7 @@ function make(usd?: { cap: number; charge: number }) {
     unit: "CAD", warning: 5, language: "en", first, everyDays: 7 };
   const statement = { asOf: first, source: "Bank A", unit: "CAD", opening: 60, receipts: 40, payments: 20, statement: 80,
     restricted: 10, due: 30, receivables: 900, floor: 25, capacity: [1], limit: 1, offers: [], risks: [], context: "Internal" };
-  const control = { defer: false, connection: "connection1", capped: false, closed: false, archived: false, paused: false, shared: "Earlier case", cap: 1000, periodOnly: false, now: first };
+  const control = { defer: false, basis: "No offers", connection: "connection1", capped: false, closed: false, archived: false, paused: false, shared: "Earlier case", cap: 1000, periodOnly: false, now: first };
   const room = { id: "group", name: "One", get memberIds() { return people.map(a => a.id); } };
   const missing = new Set<string>();
   const history = vi.fn(() => []), pulse = vi.fn(() => undefined);
@@ -59,7 +59,7 @@ function make(usd?: { cap: number; charge: number }) {
           if (id === "ops") return JSON.stringify({ pick: 0, constraint: "Available" });
           if (id === "cfo") return JSON.stringify({ available: 40, variance: 0, warning: "Balance reconciled" });
           if (prompt.includes("As Ken delegate")) return JSON.stringify({ finance: "cfo", operations: "ops", instructions: "Review" });
-          return JSON.stringify({ pick: control.defer ? null : 0, basis: "No offers", next: "Check demand", reverse: "New offer" });
+          return JSON.stringify({ pick: control.defer ? null : 0, basis: control.basis, next: "Check demand", reverse: "New offer" });
         } };
     }) as Meter["eligible"],
   });
@@ -458,6 +458,39 @@ it("keeps earlier advice historical after changing the objective until a new rep
   expect(schedule?.superseded).toBeFalsy();
 });
 
+it("distinguishes an unsupported decision without publishing it or spending again on restart", async () => {
+  const x = make();
+  x.control.basis = "Ken has transferred the funds.";
+  await x.request(x.setup);
+  await x.submit("statement", x.statement);
+  await x.tick();
+  x.restart();
+  await x.tick();
+  const { schedule } = await x.request();
+  expect(schedule).toMatchObject({ state: "blocked", failure: "review", invalidDecision: true, count: 0, retryConsent: true });
+  expect(JSON.stringify(schedule)).not.toContain(x.control.basis);
+  expect((await x.submit("resume")).code).toBe(409);
+  expect(x.calls).toHaveLength(4);
+  x.control.basis = "No offers";
+  expect((await x.submit("resume", { retry: true })).code).toBe(200);
+  await x.tick();
+  expect((await x.request()).schedule?.invalidDecision).toBeUndefined();
+  expect((await x.request()).schedule?.count).toBe(1);
+});
+
+it("exposes the same upload window that statement validation enforces", async () => {
+  const x = make();
+  const first = x.control.now + 7 * 86_400_000;
+  expect((await x.request({ ...x.setup, data: { ...x.setup.data, first } })).code).toBe(200);
+  const opens = first - 86_400_000;
+  expect((await x.request()).schedule?.statementOpensAt).toBe(opens);
+  x.control.now = opens - 1;
+  expect((await x.submit("statement", { ...x.statement, asOf: x.control.now })).code).toBe(409);
+  x.control.now = opens;
+  expect((await x.request()).schedule?.statementOpensAt).toBeUndefined();
+  expect((await x.submit("statement", { ...x.statement, asOf: opens })).code).toBe(200);
+});
+
 it("only reconsiders an active recommendation early after pause, fresh evidence and cost consent", async () => {
   const x = make();
   await x.request(x.setup);
@@ -466,6 +499,7 @@ it("only reconsiders an active recommendation early after pause, fresh evidence 
   const { due } = (await x.request()).schedule!;
   x.control.now += 86400000;
   const update = { ...x.statement, asOf: x.control.now, source: "Revised evidence" };
+  expect((await x.request()).schedule?.statementOpensAt).toBe(due - 86_400_000);
   expect((await x.submit("correct", update)).code).toBe(409);
   await x.submit("pause");
   expect((await x.submit("correct", x.statement)).code).toBe(409);
@@ -474,7 +508,10 @@ it("only reconsiders an active recommendation early after pause, fresh evidence 
   x.restart();
   await x.tick();
   expect(x.calls).toHaveLength(4);
-  expect((await x.request()).schedule).toMatchObject({ retryConsent: true, pending: true, state: "paused" });
+  const pending = (await x.request()).schedule!;
+  expect(pending).toMatchObject({ retryConsent: true, pending: true, state: "paused" });
+  expect(pending.pendingStatement).toEqual({ source: update.source, asOf: update.asOf });
+  expect(pending.statementOpensAt).toBeUndefined();
   expect((await x.submit("resume")).code).toBe(409);
   expect((await x.submit("resume", { retry: true })).code).toBe(200);
   await Promise.all([x.tick(), x.tick()]);
@@ -517,6 +554,7 @@ it("allows fresh evidence after deferral only on explicit resume, keeping the ne
   expect((await x.request()).schedule).toMatchObject({ state: "paused", due, count: 1 });
   x.control.now += 2 * 86_400_000;
   const update = { ...x.statement, asOf: x.control.now, source: "Inspection" };
+  expect((await x.request()).schedule?.statementOpensAt).toBeUndefined();
   expect((await x.submit("statement", { ...update, asOf: x.control.now - 86_400_001 })).code).toBe(409);
   expect((await x.submit("statement", update)).code).toBe(200);
   x.restart();

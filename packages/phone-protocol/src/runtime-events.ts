@@ -76,6 +76,11 @@ export type RuntimeEvent = RuntimeEventBase &
         cost?: number | null;
         /** Decimal subtotal when numeric rounding would lose receipt precision. */
         costUsdExact?: string;
+        /** For mixed receipts, cost stays null. Only the rounds without a provider charge need pricing. */
+        partialCost?: {
+          reported: { cost: number; costUsdExact?: string };
+          unpriced: { input: number; output: number; cachedInput: number } | null;
+        };
         denials?: string[];
         /** THIS turn's token total, as the provider reports it at the end: the
          * one figure the harness accumulates. thread.token-usage.updated means

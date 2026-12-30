@@ -22,7 +22,6 @@ export function planRemaining(remaining: number, locale: string, style: "percent
   }
   const label = t("planUsage.left", {remaining: digits});
   if (!tiny) return label;
-  // Keep the complete percentage together in right-to-left text, including a leading sign.
   const amount = ["%" + digits, digits + "%", digits + "٪"].find((value) => label.includes(value)) ?? digits;
   return label.replace(amount, isolateLtr("<" + amount));
 }

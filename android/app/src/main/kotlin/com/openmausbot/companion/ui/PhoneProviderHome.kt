@@ -353,7 +353,6 @@ private fun PhoneHome(
                 entries to KeystoreTokenStore.openPrefs(context).getString(storage,null)?.let(LocalSource::decode)
             }
             if (current()) {
-                // Re-check after navigation, before binding the editor or starting its catalog task.
                 if (fallback != null && (existing?.summary(account) != fallback ||
                         session.status.value != Session.Status.Live || account == null ||
                         !session.mobileSharing.permitsStep(account, consent))) {

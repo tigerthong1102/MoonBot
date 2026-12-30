@@ -1277,7 +1277,6 @@ final class Session: ObservableObject {
                 if let roster = self.rosterGeneration, roster.client == owner.clientRevision {
                     guard roster.generation <= scope.historyGeneration else { return }
                 } else {
-                    // Track the first roster change even when erasure precedes the first roster fetch.
                     self.rosterGeneration = (owner.clientRevision, scope.historyGeneration)
                 }
                 await self.perform { active in

@@ -80,7 +80,6 @@ internal fun rememberPlusFiles(session: Session, connectionId: String): PlusFile
             try {
                 val before = draft.files
                 val updated = before + withContext(Dispatchers.IO) { read() }
-                // Keep a valid but over-budget selection editable. Sending rechecks the whole batch.
                 require(PlusAttachments.status(grant, updated) != PlusAttachments.Status.INVALID && draft.files === before)
                 draft.files = updated
                 draft.importFailed = false

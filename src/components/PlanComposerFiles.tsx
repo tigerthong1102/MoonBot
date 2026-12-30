@@ -8,7 +8,6 @@ import { t } from "@/lib/i18n";
 import { usePaidFiles } from "./paid-files";
 import type { PaidFiles } from "./paid-draft";
 
-// Reuse the desktop plan intake and the API composer's browser previews.
 // The verified owner, period and conversation own every async file read.
 export function usePlanComposerFiles({ scope, text, enabled, images, busy, checking, extract, error }: {
   scope?: string; text: string; enabled: boolean; images: boolean; busy: boolean; checking: boolean;

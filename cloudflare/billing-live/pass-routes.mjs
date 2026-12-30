@@ -397,7 +397,6 @@ export function routeInventory(router,enabled=ids=>ids){
  function authorizedAuto(){
    return enabled(reviewed.map(r=>r.id));
  }
- // Derive input capabilities from the same filtered sheet as the manual routes.
  function imageModels(models) {
    const vision=new Set(sheet?.value.data.filter(row=>row.architecture?.input_modalities?.includes("image")).map(row=>row.id));
    const autoVision=autoCandidates(models).some(id=>vision.has(id));

@@ -67,7 +67,6 @@ object PlanModels {
         val providers = matches.filterNot { it == AUTO || it in priority }.groupBy(::provider)
             .toSortedMap(compareBy<String> { it != "OpenRouter" }.thenBy { it.lowercase() }.thenBy { it })
         return buildMap {
-            // Smart Auto is a single leading row with its own icon and attribution.
             if (AUTO in matches) put("", listOf(AUTO))
             if (top.isNotEmpty()) put(TOP, top)
             putAll(providers)

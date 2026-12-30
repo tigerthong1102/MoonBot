@@ -341,8 +341,6 @@ export function StartupBotPlan({detail=false,home=false,verifyOnSignIn=false,onM
     follow.current=true;pending.current={id,controller};focusComposer();warm.current={at:0,key:""};setBusy(true);setError("");
     try{
       const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(65000)]);
-      // Preserve complete adjacent exchanges, even when switching models. Count JSON
-      // escaping and UTF-8 once per row, never split a response or resend a failed turn.
       const envelope={id,model,text:question,stream:true,chatScope:plan.chatScope};
       const history:Array<{question:string;answer:string}>=[];
       const bytes=(v:unknown)=>new TextEncoder().encode(JSON.stringify(v)).length;

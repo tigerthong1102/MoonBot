@@ -35,8 +35,6 @@ export function displayPlans(plans, compact = false) {
   return [...plans].sort((a, b) => rank(a) - rank(b));
 }
 
-// Keep DOM, keyboard and visual order together. Reordering retains the existing
-// product-bound buttons instead of rebuilding the pending checkout.
 const layouts = new WeakMap();
 function gridLayout(doc) {
   if (layouts.has(doc)) return layouts.get(doc);

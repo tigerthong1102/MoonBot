@@ -702,8 +702,6 @@ export function inference(s, config, api = openRouter()) {
         }
       }
       if (onDelta) Object.assign(body, { stream: true, stream_options: { include_usage: true } });
-      // Price the requested context before trimming to a monetary cap.
-      // Native Auto falls back to a shorter suffix only if no price can fit.
       if(media.tokens)body.provider.max_price.image=0;
       if (history.length) fitHistory(body,history,candidate,
         candidate.native && !candidate.trimForCost ? Infinity : remaining,media.tokens);
@@ -742,7 +740,6 @@ export function inference(s, config, api = openRouter()) {
       const listed=liveCatalog(rows,allowed).get(model);
       const prior=prices.get(model);
       check(listed && (!prior || listed.pin===prior.pin),"model_unavailable");
-      // Compare like-for-like endpoint ceilings across a list-price rollover.
       const manual=row=>row && chatEnabled() && s.manualCeiling ? s.manualCeiling(row) : row;
       const item=manual(listed),previous=manual(prior);
       if (previous && !scheduled)

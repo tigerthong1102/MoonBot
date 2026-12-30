@@ -62,7 +62,6 @@ function draftBody(input, verified) {
   const text = boundedText(input.text, 1000);
   if (text === null || !text.trim()) throw new Error("Enter a message up to 1,000 characters.");
   const history = historyRows(input.history);
-  // Pack complete consecutive pairs from the newest end, including JSON escapes.
   const envelope = { id: input.id, model: input.model, text, stream: true, chatScope: verified?.chatScope };
   let bytes = Buffer.byteLength(JSON.stringify({ ...envelope, history: [] }));
   let first = history.length;

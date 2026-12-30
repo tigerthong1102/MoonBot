@@ -470,7 +470,6 @@ struct MobilePlusChat: View {
                             }
                         }
                     }
-                    // New thread preserves a draft. Only suggest a switch when it can actually be made.
                     if let apiChoice, apiChoice.scope == scope, canSwitch || (!dispatched && fallback == apiChoice) {
                         if dispatched {
                             Text(verbatim: [String(localized: "New thread"), String(localized: "Settings"),

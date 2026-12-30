@@ -12,10 +12,14 @@ export function searchFile(request, path) {
   }});
 }
 
+export function isHtmlResponse(response) {
+  return response.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase() === "text/html";
+}
+
 // Check the original URL, before any alias is rewritten to the app shell.
 export function searchPolicy(request, response) {
   if (response.status === 101) return response;
-  const html = /^text\/html(?:;|$)/i.test(response.headers.get("content-type") || "");
+  const html = isHtmlResponse(response);
   const page = request.url === publicAppRoot && ["GET", "HEAD"].includes(request.method)
     && !request.headers.has("cookie") && !request.headers.has("authorization")
     && response.status === 200 && !response.headers.has("set-cookie")

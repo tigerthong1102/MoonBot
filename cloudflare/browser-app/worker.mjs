@@ -7,7 +7,7 @@ import { whatsNew } from "./whats-new.mjs";
 import {media} from "./media.mjs";
 import {callback, callbackPage} from "./openrouter.mjs";
 import languageRegistry from "../../shared/localization/registry.json" with {type:"json"};
-import { searchFile, searchPolicy } from "./search.mjs";
+import { isHtmlResponse, searchFile, searchPolicy } from "./search.mjs";
 import { DurableObject } from "cloudflare:workers";
 import { webVoice } from "./voice.mjs";
 import { authorize, fail, readBody, json } from "./auth.mjs";
@@ -262,7 +262,7 @@ async function route(request,env) {
   res.headers.set("x-content-type-options","nosniff");
   res.headers.set("x-frame-options","DENY");
   res.headers.set("referrer-policy","no-referrer");
-  if (res.headers.get("content-type")?.includes("text/html")) {
+  if (isHtmlResponse(res)) {
     res.headers.set("cache-control","private, no-store");
     res.headers.set("content-security-policy","default-src 'self'; script-src 'self'; connect-src 'self' wss://app.startupbot.ai; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; font-src 'self' data:; worker-src 'self' blob:; frame-ancestors 'none'; frame-src 'none'; base-uri 'none'; form-action 'self'; object-src 'none'");
   }

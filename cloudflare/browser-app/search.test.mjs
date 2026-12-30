@@ -23,6 +23,16 @@ test("private app states stay out of the index", () => {
     assert.equal(r.headers.get("cache-control"), "private, no-store, no-transform");
   }
 });
+test("only the HTML media type receives the public home page policy", () => {
+  for (const [type, allowed] of [
+    ["Text/HTML; charset=UTF-8", true], ["text/html ; charset=utf-8", true],
+    ["text/html-extra", false], ["text/plain; note=text/html", false],
+  ]) {
+    const response = new Response(null, { headers: { "content-type": type } });
+    const res = searchPolicy(new Request(root, { method: "HEAD" }), response);
+    assert.equal(res.headers.get("x-robots-tag"), allowed ? "index, follow" : "noindex, nofollow", type);
+  }
+});
 test("public HEAD omits validators and length for the unmodified HTML asset", () => {
   const headers = { ...html, etag: '"asset"', "last-modified": "Wed, 30 Dec 2026 01:00:00 GMT", "content-length": "1024" };
   const req = new Request(root, { method: "HEAD" });

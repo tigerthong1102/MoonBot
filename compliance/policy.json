@@ -145,9 +145,9 @@
     },
     "android/app/build.gradle.kts": {
       "category": "C",
-      "sha256": "b0c865dccf377e602c626e0df0c552eb6399975b7d4b91f9ff0d16d9f2e2e10c",
-      "versionAnchor": "1.0.1",
-      "evidence": "PR #666 merged locally with the Direct APK build from #662. Keeps both HostTestBuilder and URI imports, billing and Inbox origins, Analytics and ZXing. Adds Firebase Cloud Messaging 26.0.3. All 150 external release runtime inputs match the mobile SDK inventory. See Android notices for credits. Service terms remain separate."
+      "sha256": "4173fcadc60b49e28b0e53ac9a7cdee05773346b84becf0e1887c964a1535cdd",
+      "versionAnchor": "1.1.8",
+      "evidence": "For independent review against 7fd7d06442765d675b729c9bad3e5bd88f37d7f8. Add only ../../public/tinyasr to the main Android assets directories. No change to version, SDKs, dependencies, signing or build variants. The exact proposed manifest uses version 1.1.8. Release and distribution require separate review."
     },
     "third_party/android/zxing-NOTICE.txt": {
       "category": "A",
@@ -1084,6 +1084,21 @@
       "category": "C",
       "sha256": "18bb8fab015c26422c16991a3a6e3eda007c2d3b50a790ff770993c783d95c08",
       "evidence": "PR #717. Sapo connection icon for service identification only. Project owner reports permission to use this mark. No affiliation or independent trademark clearance is asserted. Review distribution separately."
+    },
+    "public/tinyasr/NOTICE.txt": {
+      "category": "A",
+      "sha256": "6e414b7b9aecbe6854288438a8d0e090cba11963f1715eb6260fcced28ed0f90",
+      "evidence": "Local credits for Telegram Messenger and TinyASR contributors, ESPnet YODAS v3, kotib.ai and Silero Team. See https://github.com/dkaraush/tinyasr/blob/c2e03f26442ab2e4b9e14c3919a85eede2f86d84/README.md#license and https://github.com/snakers4/silero-vad/blob/446da2ad95fc90d67a3b12e12ea3f5410b9b3ec4/LICENSE. Include Apache-2.0.txt and Silero-MIT.txt with these assets on each platform."
+    },
+    "public/tinyasr/tinyasr.wasm": {
+      "category": "A",
+      "sha256": "feaf674f85b66ff80243397f3c10f103d5eef92ffae277490601ea45af2eb0e7",
+      "evidence": "Unmodified https://github.com/dkaraush/tinyasr/blob/c2e03f26442ab2e4b9e14c3919a85eede2f86d84/web/tinyasr.wasm (Git blob 6c9551ff018670cd817e98622a7c37583d1b3834). Apache-2.0 for runtime and models per README.md at that revision. The web/wasm manifest depends only on the local tinyasr crate. No model weights in this input. Review the 30 on-demand packs separately against the pinned catalog and each packaged artifact before distribution."
+    },
+    "public/tinyasr/vad.bin": {
+      "category": "A",
+      "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13",
+      "evidence": "Unmodified gzip bytes of https://github.com/dkaraush/tinyasr/blob/c2e03f26442ab2e4b9e14c3919a85eede2f86d84/models/silero_vad.onnx.gz (Git blob a7c248644718ed29544de783889463a292995045). Inflated model matches src/silero_vad/data/silero_vad.onnx at snakers4/silero-vad 446da2ad95fc90d67a3b12e12ea3f5410b9b3ec4 (Git blob f3aa68d990e039c19832edc9c04f79e473bf71b3). MIT, Silero Team. Include the MIT text from that revision."
     }
   },
   "imports": {

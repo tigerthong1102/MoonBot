@@ -119,6 +119,51 @@ it("a click overtaken by the person choosing something else lands nowhere", asyn
   expect(bots()).toEqual(["ledger", "git"]);
 });
 
+it.each(["cloud", SERVER])("opens a recovered %s bot with its validated snapshot before the sidebar lists it", async (place) => {
+  const openInPlace = vi.fn(async () => ({ ok: false }));
+  const open = vi.fn(async () => false);
+  window.ogb = { placesTogether: { openInPlace, open } } as never;
+  const id = `${place}:scout`;
+  const onSettled = vi.fn();
+  expect(bots()).not.toContain(id);
+  await act(async () => store.dispatch({ type: "openCreatedWorkBot", threadId: `${place}:origin`, id, signal: new AbortController().signal, onSettled }));
+  await settle();
+  expect(onSettled).toHaveBeenCalledExactlyOnceWith(true);
+  expect(store.state.selectedId).toBe(id);
+  expect(store.state.bots.find(bot => bot.id === id)?.threadId).toBe(`${place}:t1`);
+  expect(Source.made.some(source => source.url === `/api/places/${place}/events?bot=${encodeURIComponent(id)}`)).toBe(true);
+  expect(asked.some(path => path.startsWith(`/api/bots/${encodeURIComponent(id)}?messages=`))).toBe(true);
+  expect(asked.some(path => path.endsWith("/respond"))).toBe(false);
+  expect(openInPlace).not.toHaveBeenCalled();
+  expect(open).not.toHaveBeenCalled();
+});
+
+it.each(["wrong-place", "hidden", "wrong-thread", "unreadable", "cancelled", "overtaken"])(
+  "rejects a %s recovered bot without changing selection or starting a stream", async cause => {
+    const controller = new AbortController();
+    const onSettled = vi.fn();
+    const original = fetch;
+    const bot = cause === "hidden" ? { ...scout, hidden: true } : cause === "wrong-thread" ? { ...scout, threadId: "t1" } : scout;
+    const lookup = vi.fn(async () => new Response(JSON.stringify({ bot }), {
+      status: cause === "unreadable" ? 403 : 200, headers: { "content-type": "application/json" },
+    }));
+    vi.stubGlobal("fetch", (path: string, init?: RequestInit) => path.startsWith("/api/bots/cloud%3Ascout?") ? lookup() : original(path, init));
+    await act(async () => {
+      store.dispatch({ type: "openCreatedWorkBot", threadId: cause === "wrong-place" ? `${SERVER}:origin` : "cloud:origin",
+        id: scout.id, signal: controller.signal, onSettled });
+      if (cause === "cancelled") controller.abort();
+      if (cause === "overtaken") store.dispatch({ type: "select", id: "git" });
+    });
+    await settle();
+    expect(onSettled).toHaveBeenCalledExactlyOnceWith(false);
+    expect(lookup).toHaveBeenCalledTimes(cause === "wrong-place" ? 0 : 1);
+    expect(bots()).not.toContain(scout.id);
+    expect(placed()).toBeUndefined();
+    expect(store.state.selectedId).not.toBe(scout.id);
+    if (cause === "overtaken") expect(store.state.selectedId).toBe("git");
+  },
+);
+
 it("streams the new remote bot's reply after its first work snapshot", async () => {
   const original = fetch;
   vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {

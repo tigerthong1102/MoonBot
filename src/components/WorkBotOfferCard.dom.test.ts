@@ -8,11 +8,9 @@ import { setLocale } from "@/lib/i18n";
 
 const dispatched = vi.hoisted(() => vi.fn());
 const access = vi.hoisted(() => ({ ownerOrAdmin: true as boolean | null, guest: false }));
-const openPlaceBot = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/place-chat", () => ({ openPlaceBot }));
-const workDecisions = vi.hoisted(() => new Map<string, { phase: string; error?: string; navigationError?: string; result?: object; receipt?: object; routing?: object; verification?: string; checking?: boolean; legacyDecline?: true }>());
+const workDecisions = vi.hoisted(() => new Map<string, { phase: string; error?: string; navigationError?: string; result?: object; receipt?: object; routing?: object; routingState?: string; verification?: string; checking?: boolean; legacyDecline?: true }>());
 const bots = vi.hoisted(() => [] as { id: string; hidden?: boolean; threadId?: string; messages?: object[] }[]);
-beforeEach(() => { access.ownerOrAdmin = true; access.guest = false; bots.length = 0; dispatched.mockClear(); openPlaceBot.mockClear(); workDecisions.clear(); });
+beforeEach(() => { access.ownerOrAdmin = true; access.guest = false; bots.length = 0; dispatched.mockClear(); workDecisions.clear(); });
 vi.mock("@/state/store", () => ({ useStore: () => ({ state: { bots, workDecisions }, dispatch: dispatched }) }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => access.ownerOrAdmin }));
 vi.mock("@/lib/cloud-guest", () => ({ useCloudGuest: () => access.guest }));
@@ -104,6 +102,7 @@ it.each(["cloud", "s01efab23"])("opens a recovered %s agent from its card only o
     expect(await render("new")).toBeNull();
     access.guest = false;
     expect(await render("sffffffff:new")).toBeNull();
+    expect(await render(`${place}:sffffffff:new`)).toBeNull();
     expect(await render("new", "unknown")).toBeNull();
     bots.push({ id: `${place}:new`, hidden: true });
     expect(await render("new")).toBeNull();
@@ -111,10 +110,25 @@ it.each(["cloud", "s01efab23"])("opens a recovered %s agent from its card only o
     for (const id of ["new", `${place}:new`]) {
       const button = await render(id) as HTMLButtonElement;
       expect(button?.textContent).toContain("Mango");
-      expect(openPlaceBot).not.toHaveBeenCalled();
+      expect(dispatched).not.toHaveBeenCalled();
+      await act(async () => { button.click(); button.click(); });
+      expect(button.getAttribute("aria-busy")).toBe("true");
+      expect(dispatched).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        type: "openCreatedWorkBot", threadId, id: `${place}:new`, onSettled: expect.any(Function),
+      }));
+      await act(async () => dispatched.mock.calls[0]![0].onSettled(false));
+      expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/unavailable/i);
+      expect(button.getAttribute("aria-disabled")).toBe("false");
       await act(async () => button.click());
-      expect(openPlaceBot).toHaveBeenCalledExactlyOnceWith("new", expect.any(Function), place);
-      openPlaceBot.mockClear();
+      expect(container.querySelector('[role="alert"]')).toBeNull();
+      expect(dispatched).toHaveBeenCalledTimes(2);
+      const retry = dispatched.mock.calls[1]![0];
+      expect(retry.type).toBe("openCreatedWorkBot");
+      access.guest = true;
+      expect(await render(id)).toBeNull();
+      expect(retry.signal.aborted).toBe(true);
+      access.guest = false;
+      dispatched.mockClear();
     }
     expect(dispatched).not.toHaveBeenCalled();
   } finally { await act(async () => root.unmount()); vi.unstubAllGlobals(); }
@@ -205,6 +219,13 @@ it("keeps a confirmed Continue here offer recoverable without showing Cancelled"
     };
     bots.push({ id: "host", threadId: "alpha", messages: [{ id: "source" }] });
     await renderDecline();
+    for (const routingState of ["dispatched", "held_for_review"]) {
+      workDecisions.set(key, { phase: "applied", result: card.teamSetupRequest!.result, routingState });
+      await act(async () => root.render(createElement(WorkBotOfferCard, { card, threadId: "alpha", messageId: "item" })));
+      expect(container.querySelector('[role="status"]')?.textContent).toContain(routingState === "dispatched" ? "Continue here" : "waiting for review");
+      expect(container.textContent).not.toMatch(/cancelled|refresh/i);
+      expect(dispatched).not.toHaveBeenCalled();
+    }
     workDecisions.set(key, { phase: "applied", receipt: card, verification: "dispatching" });
     await act(async () => root.render(createElement(WorkBotOfferCard, { card, threadId: "alpha", messageId: "item" })));
     expect(container.textContent).toContain("Refresh");
@@ -213,6 +234,20 @@ it("keeps a confirmed Continue here offer recoverable without showing Cancelled"
     bots.length = 0;
     workDecisions.set(key, { phase: "applied", receipt: card, legacyDecline: true });
     await renderDecline();
+    const routing = { requestId: "first", state: "dispatching", sourceBotId: "host", targetBotId: "host", targetThreadId: "alpha" };
+    bots.push({ id: "host", threadId: "alpha", messages: [{ id: "source", workBotRouting: routing }] });
+    await act(async () => root.render(createElement(WorkBotOfferCard, { card, threadId: "alpha", messageId: "item" })));
+    expect(dispatched).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      type: "workDecision", key, expected: workDecisions.get(key),
+      decision: expect.objectContaining({ verification: "dispatching", routing }),
+    }));
+    workDecisions.set(key, dispatched.mock.calls[0]![0].decision);
+    dispatched.mockClear();
+    await act(async () => root.render(createElement(WorkBotOfferCard, { card, threadId: "alpha", messageId: "item" })));
+    expect(container.textContent).toContain("Sending the work");
+    expect(container.querySelector("button")?.textContent).toBe("Refresh");
+    expect(container.textContent).not.toMatch(/cancelled/i);
+    bots.length = 0;
     workDecisions.set(key, { phase: "uncertain", error: "Offline" });
     await act(async () => root.render(createElement(WorkBotOfferCard, { card, threadId: "alpha", messageId: "item" })));
     expect(container.textContent).toContain("Refresh");

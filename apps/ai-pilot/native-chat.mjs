@@ -1,4 +1,4 @@
-import { MOBILE_ASSISTANT, MOBILE_TITLE, mobileBotName, mobileHistoryChief, mobilePromptTitle, mobileTaskPreferences, mobileThreadLabel, selectedMobileTask } from "./mobile-identity.mjs";
+import { MOBILE_ASSISTANT, MOBILE_TITLE, mobileBotName, mobileHistoryChief, mobilePromptTitle, mobileTaskPreferences, mobileThreadLabel, repairPromptProfiles, selectedMobileTask } from "./mobile-identity.mjs";
 import { freshLook } from "../../server/bot-look.ts";
 import { isAnimalBody } from "../../shared/bot-body.ts";
 import { randomUUID } from "node:crypto";
@@ -140,13 +140,15 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
         BEGIN ${preserveLastModelThread(filter)} END;`);
     }
     db.exec(preserveLastModelThread(""));
+    repairPromptProfiles(db);
   });
   // Only the previously running gateway owned these controllers. Its accepted stops survive restart.
   db.prepare("UPDATE mobile_turns SET state='stopped' WHERE state='stopping'").run();
   const requestStop = db.prepare(`UPDATE mobile_turns SET state='stopping' WHERE owner=? AND thread=? AND id=? AND state IN ('running','stopping')
     AND EXISTS (SELECT 1 FROM mobile_native_turn_instances i WHERE i.owner=mobile_turns.owner AND i.id=mobile_turns.id AND i.instance=?)`);
   const assign = db.prepare("INSERT INTO mobile_native_task_groups VALUES (?,?,?)");
-  const profile = (owner,id) => db.prepare("SELECT id,name,role,created,request_id FROM mobile_account_agents WHERE owner=? AND id=?").get(owner,id);
+  const readProfile = db.prepare("SELECT id,name,role,created,request_id FROM mobile_account_agents WHERE owner=? AND id=?");
+  const profile = (owner,id) => readProfile.get(owner,id);
   const chief = owner => db.prepare("SELECT id,name,role,created FROM mobile_account_agents WHERE owner=? AND role='chief'").get(owner);
   const profiles = owner => db.prepare("SELECT id,name,role,created FROM mobile_account_agents WHERE owner=? ORDER BY created,id").all(owner);
   const requestUUID = value => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
@@ -256,8 +258,9 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
     db.prepare("INSERT INTO mobile_threads VALUES (?,?,?,?)").run(owner,thread.id,thread.title,thread.updated);
     return thread;
   }
+  const readBotDefault = db.prepare("SELECT model FROM mobile_bot_models WHERE owner=? AND bot=?");
   function botDefault(owner,id,config) {
-    return db.prepare("SELECT model FROM mobile_bot_models WHERE owner=? AND bot=?").get(owner,id)?.model ?? config.model;
+    return readBotDefault.get(owner,id)?.model ?? config.model;
   }
   function addTask(owner, id, threads, title, config = models.readCatalog()) {
     const thread = transaction(() => {
@@ -276,9 +279,15 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
       .get(owner,thread,mobilePromptTitle(prompt),owner,thread);
     if (!root || !root.title.trim() || root.title==="StartupBot" || root.title===MOBILE_ASSISTANT) return;
     const preferences = mobileTaskPreferences(db,owner,thread);
-    if (preferences.legacyChiefName != null || preferences.titleMode==="manual" || profiles(owner).length) return;
-    const groups = roster(owner,true);
-    if (groups.size!==1 || !groups.get(thread)?.some(t=>t.id===thread)) return;
+    if (preferences.legacyChiefName != null || preferences.titleMode==="manual") return;
+    const saved = chief(owner);
+    if (saved) {
+      if (saved.id!==thread || saved.name!==root.title) return;
+    } else {
+      if (profiles(owner).length) return;
+      const groups = roster(owner,true);
+      if (groups.size!==1 || !groups.get(thread)?.some(t=>t.id===thread)) return;
+    }
     db.prepare("INSERT INTO mobile_native_task_preferences VALUES (?,?,?) ON CONFLICT(owner,thread) DO UPDATE SET value=excluded.value")
       .run(owner,thread,JSON.stringify({...preferences,legacyChiefName:root.title}));
   }
@@ -429,11 +438,10 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
       return {first:!!replay,threads:tasks.filter(t=>!historicalShops.has(t.id)).map(t=>t.id)};
     return {first:false,threads:[]};
   }
-  function bot(owner, id, threads, limit, session, singleGroup = false) {
+  function bot(owner, id, threads, limit, session, singleGroup = false, config = models.readCatalog()) {
     const thread = selectedMobileTask(db,owner,id,threads);
     if (!thread) throw new Fault(409,"shop_read_only");
     const root = threads.find(t => t.id === id) ?? thread;
-    const config = models.readCatalog();
     const saved = profile(owner,id);
     const authoritativeChief = isChief(owner,id,threads,singleGroup,saved);
     const notices = new Map();
@@ -457,7 +465,8 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
       ...(limit ? threadPage(owner,thread.id,session,limit) : {}) };
   }
   function fleetSnapshot(owner, groups, limit, session, fields) {
-    const bots = Array.from(groups, ([id,threads]) => bot(owner,id,threads,0,session,groups.size === 1));
+    const config = models.readCatalog();
+    const bots = Array.from(groups, ([id,threads]) => bot(owner,id,threads,0,session,groups.size === 1,config));
     const snapshot = {...fields,bots};
     let remaining = Math.min(fleetTranscriptBytes,nativeResponseBytes - Buffer.byteLength(JSON.stringify(snapshot)));
     for (const entry of bots) {

@@ -8,6 +8,10 @@ export function unlinked(row: ConnectorStatus): boolean {
     && (row.status === undefined || row.status === "not_connected");
 }
 
+function confirmsActiveAccount(row: ConnectorStatus): boolean {
+  return row.connected === true && !row.pending && !!row.accounts?.length && hasActiveConnection(row);
+}
+
 async function readLinkStatus(slugs: string[], signal?: AbortSignal): Promise<Services> {
   const result = await api("/api/connectors?services=" + slugs.map(encodeURIComponent).join(","), {
     cache: "no-store", timeoutMs: 15000, signal,
@@ -15,8 +19,8 @@ async function readLinkStatus(slugs: string[], signal?: AbortSignal): Promise<Se
   const verified: Services = {};
   if (result.configured !== true) return verified;
   for (const slug of slugs) {
-    const row = result.services?.[slug];
-    if (row && (unlinked(row) || (row.connected === true && !row.pending && hasActiveConnection(row)))) verified[slug] = row;
+    const row: ConnectorStatus | undefined = result.services?.[slug];
+    if (row && (unlinked(row) || confirmsActiveAccount(row))) verified[slug] = row;
   }
   return verified;
 }

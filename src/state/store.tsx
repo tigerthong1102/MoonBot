@@ -40,7 +40,7 @@ import { leafAfterOptimisticRollback, optimisticMessageId, optimisticUserMessage
 import { patchedGroups, roomAnswers, snapshotPatch } from "./room-frames";
 import { createdBotSnapshot } from "./created-bot-snapshot";
 import { submitDecision, updateWorkDecision, type WorkDecision, type WorkDecisionUpdate } from "./work-decisions";
-import { openCreatedWorkBot } from "./open-created-work-bot";
+import { isRecoveredPlaceBot, openCreatedWorkBot } from "./open-created-work-bot";
 import { savedStateAction, type SavedOwner, type SavedSnapshot } from "./saved-state";
 import { hydratedSelectedId, keepBotNavigation, keepGroupNavigation, navigatedSince, switchBotBranch, visibleMessages } from "./snapshot-navigation";
 export { visibleMessages } from "./snapshot-navigation";
@@ -653,6 +653,7 @@ export type Action =
       onError?: (message: string) => void;
       openCreatedBot?: boolean;
     } & SkillDecisions)
+  | { type: "openCreatedWorkBot"; threadId: string; id: string; signal: AbortSignal; onSettled: (opened: boolean) => void }
   | { type: "newTask"; botId: string; projectId?: string; cwd?: string; onCreated?: () => void; onError?: (message: string) => void; blankChat?: number }
   | { type: "switchTask"; botId: string; threadId: string; whole?: true; auto?: true; focusWait?: true }
   | { type: "switchTaskFailed"; botId: string; threadId: string }
@@ -1045,6 +1046,7 @@ function reduceApp(state: AppState, action: Action): AppState {
     case "dismissCard":
       return patchThreadCard(state, action, { dismissed: true });
     case "workDecision": return updateWorkDecision(state, action);
+    case "openCreatedWorkBot":
     case "decideRequest":
       return state;
     case "botAdded":
@@ -2354,11 +2356,29 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             body: JSON.stringify({ messageId: action.messageId, threadId: action.threadId }),
           }).catch(showError);
           break;
+        case "openCreatedWorkBot":
         case "decideRequest": {
+          if (action.type === "openCreatedWorkBot") {
+            if (!isRecoveredPlaceBot(action.threadId, action.id) || action.signal.aborted) {
+              action.onSettled(false);
+              break;
+            }
+            selectionRevision.current++;
+          }
           const navigationAtDecision = selectionRevision.current;
+          const openCreated = (id: string, signal?: AbortSignal) => openCreatedWorkBot(id, navigationAtDecision, {
+            revision: () => selectionRevision.current, state: () => stateRef.current, current: store.getState, dispatch: rawDispatch, withTaskWrites, signal,
+          });
+          if (action.type === "openCreatedWorkBot") {
+            void openCreated(action.id, action.signal).then(
+              () => action.onSettled(store.getState().selectedId === action.id),
+              () => action.onSettled(false),
+            );
+            break;
+          }
           void submitDecision(action, {
             current: store.getState, dispatch: rawDispatch, showError,
-            openCreated: id => openCreatedWorkBot(id, navigationAtDecision, { revision: () => selectionRevision.current, state: () => stateRef.current, current: store.getState, dispatch: rawDispatch, withTaskWrites }),
+            openCreated,
             prepare: async () => {
               await waitForExecutionSettings(executionBotsBeforeAction, action.threadId);
               if (action.alwaysAllow) {

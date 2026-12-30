@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { api } from "./api";
 import type { AppState, OptionCardData } from "./store";
-import { workSourceSnapshot, refreshWorkDecision, submitDecision, updateWorkDecision, workDecisionKey, type WorkDecisionUpdate } from "./work-decisions";
+import { liveWorkOutcome, workSourceSnapshot, refreshWorkDecision, submitDecision, updateWorkDecision, workDecisionKey, type WorkDecisionUpdate } from "./work-decisions";
 
 vi.mock("./api", () => ({ api: vi.fn(), ApiError: class extends Error {} }));
 vi.mock("@/lib/i18n", () => ({ t: (key: string) => key }));
@@ -22,6 +22,86 @@ function setup() {
 }
 
 afterEach(() => { vi.resetAllMocks(); vi.useRealTimers(); });
+
+it.each(["dispatched", "held_for_review"])("keeps the %s response when the loaded source has no routing yet", async routingState => {
+  const { deps, read, refresh } = setup();
+  const result = { state: "denied", bots: [] };
+  Object.assign(deps.current(), { bots: [{ id: "host", threadId: "origin", messages: [{ id: "source" }] }] });
+  vi.mocked(api).mockResolvedValueOnce({ ok: true, result, routingState });
+  await submitDecision({ ...action, behavior: "deny", openCreatedBot: false }, deps);
+  expect(read()).toEqual({ phase: "applied", result, routingState });
+  await refresh();
+  expect(api).toHaveBeenCalledTimes(1);
+  expect(deps.openCreated).not.toHaveBeenCalled();
+});
+
+it("keeps dispatch success separate from a failed navigation", async () => {
+  const { send, deps, read } = setup();
+  const result = { state: "applied", bots: [{ id: "new", action: "created", name: "Jade" }] };
+  vi.mocked(api).mockResolvedValueOnce({ ok: true, result, routingState: "dispatched" });
+  deps.openCreated.mockRejectedValueOnce(new Error("Destination offline"));
+  await send();
+  expect(read()).toMatchObject({ phase: "applied", result, routingState: "dispatched", navigationError: "Destination offline" });
+});
+
+it.each(["source", "fork", "late", "operation"])("checks the destination thread on the first refresh against the %s", async evidence => {
+  const { send, deps, read } = setup();
+  const result = { state: "applied", bots: [{ id: "new", action: "created", name: "Jade" }] };
+  const card = { ...offer, teamSetupRequest: { ...offer.teamSetupRequest!, operations: evidence === "operation"
+    ? [{ action: "create" as const, botId: "new", threadId: "target", fields: {} }] : [] } };
+  const routing = { requestId: "request", state: "dispatching", targetBotId: "new", targetThreadId: "target" };
+  const row = { id: "source", workBotRouting: routing };
+  const owner = { id: "host", threadId: "origin", messages: [row] };
+  if (evidence === "source") Object.assign(deps.current(), { bots: [owner] });
+  if (evidence === "fork") Object.assign(deps.current(), { forkPanel: { kind: "bot", ownerId: "host", threadId: "origin", messages: [row] } });
+  const page = (targetThreadId: string) => ({ messages: [{ id: "source", workBotRouting: { ...routing, state: "dispatched", targetThreadId } }] });
+  vi.mocked(api).mockResolvedValueOnce({ ok: true, result, routingState: "dispatching" })
+    .mockImplementationOnce(async () => {
+      if (evidence === "late") Object.assign(deps.current(), { bots: [owner] });
+      return page("other");
+    }).mockResolvedValueOnce(page("target"));
+  const refresh = () => refreshWorkDecision("origin", "item", card, read(), deps.dispatch, workSourceSnapshot(deps.current(), card));
+  await send();
+  await refresh();
+  expect(read()).toMatchObject({ phase: "applied", result, verification: "dispatching" });
+  expect(read()).not.toHaveProperty("routing.targetThreadId", "other");
+  await refresh();
+  expect(read()).toMatchObject({ phase: "applied", routing: { ...routing, state: "dispatched" } });
+  expect(read()).not.toHaveProperty("verification");
+});
+
+it.each(["waiting_choice", "dispatching", "late"])("rejects an unrouted legacy read when the live offer is %s", async progress => {
+  const { deps, read } = setup();
+  const result = { state: "denied", bots: [] };
+  const receipt = { ...offer, teamSetupRequest: { ...offer.teamSetupRequest, result } };
+  const route = { requestId: "request", state: progress === "late" ? "dispatching" : progress, targetBotId: "host", targetThreadId: "origin" };
+  const owner = { id: "host", threadId: "origin", messages: [{ id: "source", workBotRouting: route }] };
+  if (progress !== "late") Object.assign(deps.current(), { bots: [owner] });
+  vi.mocked(api).mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce({ messages: [{ id: "item", card: receipt }] })
+    .mockImplementationOnce(async () => {
+      if (progress === "late") Object.assign(deps.current(), { bots: [owner] });
+      return { messages: [{ id: "source" }] };
+    }).mockResolvedValueOnce({ messages: [{ id: "source", workBotRouting: { ...route, state: "dispatched" } }] });
+  const refresh = () => refreshWorkDecision("origin", "item", offer, read(), deps.dispatch, workSourceSnapshot(deps.current(), offer));
+  await submitDecision({ ...action, behavior: "deny", openCreatedBot: false }, deps);
+  await refresh();
+  expect(read()).toMatchObject({ phase: "applied", receipt, verification: progress === "waiting_choice" ? "unknown" : "dispatching" });
+  expect(read()).not.toHaveProperty("legacyDecline");
+  await refresh();
+  expect(read()).toMatchObject({ phase: "applied", routing: { ...route, state: "dispatched" } });
+  expect(read()).not.toHaveProperty("verification");
+});
+
+it("optionally returns matching live dispatch progress after checking both surfaces for terminal evidence", () => {
+  const result = { state: "denied" as const, bots: [], newTeams: [] };
+  const source = { requestId: "request", state: "dispatching" as const, targetBotId: "host", targetThreadId: "origin" };
+  expect(liveWorkOutcome("origin", offer, result, { source })).toBeUndefined();
+  expect(liveWorkOutcome("origin", offer, result, { source }, true)).toMatchObject({ verification: "dispatching", routing: source });
+  expect(liveWorkOutcome("origin", offer, result, { source: { ...source, targetThreadId: "other" } }, true)).toBeUndefined();
+  const fork = { ...source, state: "dispatched" as const };
+  expect(liveWorkOutcome("origin", offer, result, { source, fork }, true)).toMatchObject({ routing: fork });
+});
 
 it("releases a stuck settings flush without posting after it resumes", async () => {
   vi.useFakeTimers();
@@ -234,7 +314,11 @@ it.each(["waiting_choice", "dispatching", "cancelled", "other-request", "other-o
     const expected = scenario === "waiting_choice" || scenario === "dispatching" ? { ...row, workBotRouting: routing } : row;
     expect(deps.current().bots[0].messages).toEqual([expected]);
     expect(deps.current().forkPanel?.messages).toEqual([expected]);
-    expect(read()).toMatchObject({ phase: "applied", routing, result });
+    if (scenario === "other-thread") {
+      expect(read()).toMatchObject({ phase: "applied", routing: current, result, verification: "dispatching" });
+    } else {
+      expect(read()).toMatchObject({ phase: "applied", routing, result });
+    }
   },
 );
 

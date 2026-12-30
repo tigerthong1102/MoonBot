@@ -238,6 +238,29 @@ describe("first sign-in through an older broker", () => {
     expect(vi.mocked(api).mock.calls.filter(([path]) => path === "/api/connectors/apollo/authorize")).toHaveLength(1);
   });
 
+  it.each([
+    { status: "ACTIVE", reply: { connected: true } },
+    { status: "ACTIVE", reply: { connected: true, accounts: [] } },
+    { status: "INITIATED", reply: { connected: true } },
+    { status: "EXPIRED", reply: { connected: true, status: "ACTIVE", accounts: [] } },
+  ])("preserves the $status account on a service-only recheck $reply", async ({ status, reply }) => {
+    const account = { id: "ca_old", alias: "work", status };
+    fixture.services = { apollo: { connected: status === "ACTIVE", pending: status === "INITIATED", status, accounts: [account] } };
+    await open();
+    fixture.services = { apollo: reply };
+    vi.mocked(preloadConnectedApps).mockResolvedValueOnce({ services: {}, authoritative: false, verifyFirstConnection: true });
+    await act(async () => byLabel(host, "Refresh connection status")!.click());
+    expect(vi.mocked(api).mock.calls.filter(([path]) => path === "/api/connectors?services=apollo")).toHaveLength(1);
+    const disconnect = byLabel(tile(), "Disconnect work from Apollo");
+    expect(disconnect?.disabled).toBe(false);
+    expect(byLabel(tile(), "Included")).toBeUndefined();
+    expect(Boolean(tile().querySelector('[aria-label="Connected"]'))).toBe(status === "ACTIVE");
+    await act(async () => disconnect!.click());
+    expect(document.body.querySelector("[role=alertdialog]")?.textContent).toContain("“work” (ca_old)");
+    expect(deletes()).toEqual([]);
+    expect(fixture.launch).not.toHaveBeenCalled();
+  });
+
   it("rechecks a cached account omitted by the older broker before allowing another sign-in", async () => {
     await open();
     expect(tile().querySelector('[aria-label="Connected"]')).not.toBeNull();
@@ -255,10 +278,12 @@ describe("first sign-in through an older broker", () => {
     await refresh();
     expect(lookups()).toBe(2);
     expect(byLabel(tile(), "Disconnect other from Apollo")).toBeTruthy();
+    expect(byLabel(tile(), "Disconnect work from Apollo")).toBeUndefined();
     fixture.services = { apollo: { connected: false, status: "not_connected" } };
     await refresh();
     expect(lookups()).toBe(3);
     expect(tile().querySelector('[aria-label="Connected"]')).toBeNull();
+    expect(byLabel(tile(), "Disconnect other from Apollo")).toBeUndefined();
     expect(byLabel(tile(), "Connect")?.disabled).toBe(false);
     expect(fixture.launch).not.toHaveBeenCalled();
     expect(deletes()).toEqual([]);
@@ -276,6 +301,34 @@ describe("first sign-in through an older broker", () => {
     expect(byLabel(tile(), "Disconnect listed from Apollo")).toBeTruthy();
     expect(vi.mocked(api).mock.calls.some(([path]) => path === "/api/connectors?services=apollo")).toBe(false);
     expect(deletes()).toEqual([]);
+  });
+
+  it.each(["disconnect", "switch"])("ignores an older broker recheck after an account %s", async action => {
+    await open();
+    const previous = fixture.services;
+    const pending = Promise.withResolvers<{ configured: boolean; services: typeof previous }>();
+    const original = vi.mocked(api).getMockImplementation()!;
+    vi.mocked(api).mockImplementation((path, init) =>
+      path === "/api/connectors?services=apollo" && init?.signal ? pending.promise : original(path, init));
+    try {
+      vi.mocked(preloadConnectedApps).mockResolvedValueOnce({ services: {}, authoritative: false, verifyFirstConnection: true });
+      await act(async () => byLabel(host, "Refresh connection status")!.click());
+      expect(vi.mocked(api).mock.calls.filter(([path]) => path === "/api/connectors?services=apollo")).toHaveLength(1);
+      if (action === "disconnect") {
+        await act(async () => byLabel(tile(), "Disconnect work from Apollo")!.click());
+        fixture.services = { apollo: { connected: false, status: "not_connected" } };
+        await act(async () => byLabel(document.body.querySelector("[role=alertdialog]")!, "Disconnect")!.click());
+      } else {
+        fixture.services = { apollo: { connected: true, accounts: [{ id: "ca_new", alias: "other", status: "ACTIVE" }] } };
+        await act(async () => byLabel(host, "Refresh connection status")!.click());
+      }
+      await act(async () => pending.resolve({ configured: true, services: previous }));
+      expect(byLabel(tile(), "Disconnect work from Apollo")).toBeUndefined();
+      expect(byLabel(tile(), action === "disconnect" ? "Connect" : "Disconnect other from Apollo")?.disabled).toBe(false);
+      expect(deletes()).toHaveLength(action === "disconnect" ? 1 : 0);
+    } finally {
+      vi.mocked(api).mockImplementation(original);
+    }
   });
 
   it("ignores late proof of absence after a newer refresh finds the connected account", async () => {
@@ -306,6 +359,8 @@ describe("first sign-in through an older broker", () => {
     { row: { connected: false, pending: false, status: "not_connected", accounts: [] }, allowed: true },
     { row: undefined, allowed: false },
     { row: { connected: true }, allowed: false },
+    { row: { connected: true, accounts: [] }, allowed: false },
+    { row: { connected: true, pending: false, status: "ACTIVE" }, allowed: false },
     { row: { connected: false, pending: true }, allowed: false },
     { row: { connected: false, status: "INITIATED" }, allowed: false },
     { row: { connected: false, accounts: [{ id: "ca_old", status: "EXPIRED" }] }, allowed: false },
@@ -315,7 +370,8 @@ describe("first sign-in through an older broker", () => {
     await requestSignIn();
     const requests = vi.mocked(api).mock.calls.map(([url]) => url);
     expect(requests).toContain("/api/connectors?services=apollo");
-    expect(requests.includes("/api/connectors/apollo/authorize")).toBe(allowed);
+    expect(requests.filter(path => path === "/api/connectors/apollo/authorize")).toHaveLength(allowed ? 1 : 0);
+    expect(fixture.launch).toHaveBeenCalledTimes(allowed ? 1 : 0);
     expect(deletes()).toEqual([]);
   });
 });

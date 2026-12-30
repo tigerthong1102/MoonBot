@@ -1,15 +1,38 @@
 // Modified for StartupBot.
-import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { liveWorkOutcome, refreshWorkDecision, workDecisionKey, workIdInThread, workSourceSnapshot } from "@/state/work-decisions";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { useCloudGuest } from "@/lib/cloud-guest";
-import { openPlaceBot } from "@/lib/place-chat";
-import { ownId, placeKeyOf } from "../../shared/place-ids";
+import { isRecoveredPlaceBot } from "@/state/open-created-work-bot";
 import { plainErrorLine } from "@/lib/plain-error";
 import { t } from "@/lib/i18n";
 import { type OptionCardData } from "@/state/store";
 import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { ASK_SECONDARY_BUTTON, askPrimary } from "./AskCard";
+
+function OpenRecoveredBot({ id, threadId, name }: { id: string; threadId: string; name: string }) {
+  const dispatch = useStoreDispatch();
+  const pending = useRef<AbortController | null>(null);
+  const [status, setStatus] = useState<"opening" | "failed">();
+  useLayoutEffect(() => () => pending.current?.abort(), []);
+  const open = () => {
+    if (pending.current) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setStatus("opening");
+    dispatch({ type: "openCreatedWorkBot", id, threadId, signal: controller.signal, onSettled: opened => {
+      if (controller.signal.aborted) return;
+      pending.current = null;
+      setStatus(opened ? undefined : "failed");
+    } });
+  };
+  return <>
+    {status === "failed" && <p role="alert" className="mb-2 break-words text-ink">{t("serverError.owner.unavailable")}</p>}
+    <button type="button" className={ASK_SECONDARY_BUTTON} aria-disabled={status === "opening"} aria-busy={status === "opening"} onClick={open}>
+      {t("canvas.openBotChat", { name })}
+    </button>
+  </>;
+}
 
 export function WorkBotOfferCard({ card: live, threadId, messageId }: { card: OptionCardData; threadId?: string; messageId?: string }) {
   const dispatch = useStoreDispatch();
@@ -31,17 +54,18 @@ export function WorkBotOfferCard({ card: live, threadId, messageId }: { card: Op
     possibleContinuation || decision?.phase === "applied" || decision?.phase === "uncertain"
       ? workSourceSnapshot(state, card, threadId) : {}, sameFields);
   const applied = decision?.phase === "applied" ? decision : undefined;
-  const legacyDecline = possibleContinuation && !source.source && !source.fork && !applied?.routing &&
+  const legacyDecline = possibleContinuation && !source.source && !source.fork && !applied?.routing && !applied?.routingState &&
     (applied?.legacyDecline || (source.hasUnroutedSource && applied?.verification !== "dispatching"));
   const continuedHere = possibleContinuation && !legacyDecline;
   const unresolved = decision?.phase === "applied" && decision.verification
     ? decision
     : decision?.phase === "uncertain" && (!confirmed || continuedHere || (result?.state === "applied" && live.teamSetupRequest?.workBotOffer?.sourceMessageId))
       ? decision : undefined;
-  const outcome = liveWorkOutcome(threadId, card, result, source);
+  const liveRoute = liveWorkOutcome(threadId, card, result, source, true);
+  const outcome = liveRoute?.verification ? undefined : liveRoute;
   const recovery = outcome || legacyDecline ? undefined : unresolved;
-  const remote = createdId && threadId && canAnswer && !destination && !recovery && result?.state === "applied"
-    ? placeKeyOf(threadId) : null;
+  const remote = createdId && threadId && canAnswer && !destination && !recovery && result?.state === "applied" &&
+    isRecoveredPlaceBot(threadId, createdId);
   const section = useRef<HTMLElement>(null);
   const focused = useRef<string | null>(null);
   const recoveryButton = useCallback((button: HTMLButtonElement | null) => {
@@ -59,17 +83,19 @@ export function WorkBotOfferCard({ card: live, threadId, messageId }: { card: Op
   const appliedError = outcome?.error ?? (decision?.phase === "applied"
     ? (outcome && decision.routing ? undefined : decision.error) ?? (available ? undefined : decision.navigationError)
     : undefined);
-  const continued = continuedHere && !recovery && !appliedError && (outcome?.routing ?? (decision?.phase === "applied" ? decision.routing : undefined))?.state === "dispatched";
-  const keepReceipt = !!(applied?.routing || applied?.legacyDecline) && !outcome;
+  const routingState = outcome?.routing?.state ?? applied?.routing?.state ?? applied?.routingState;
+  const continued = continuedHere && !recovery && !appliedError && routingState === "dispatched";
+  const keepReceipt = !!(applied?.routing || (continuedHere && applied?.routingState) || (legacyDecline && applied?.legacyDecline)) && !outcome;
   useEffect(() => {
     if (!key || decision?.phase === "pending" || appliedError || recovery || keepReceipt) return;
     if (continuedHere && !outcome && canAnswer && messageId && card.teamSetupRequest && result) {
       const receipt = { ...card, teamSetupRequest: { ...card.teamSetupRequest, result } };
-      dispatch({ type: "workDecision", key, expected: decision, decision: { phase: "applied", result, receipt, verification: "unknown" } });
+      dispatch({ type: "workDecision", key, expected: decision,
+        decision: { phase: "applied", result, receipt, verification: liveRoute?.verification ?? "unknown", routing: liveRoute?.routing } });
     } else if (confirmed && decision) {
       dispatch({ type: "workDecision", key, expected: decision });
     }
-  }, [confirmed, decision, dispatch, key, appliedError, recovery, keepReceipt, continuedHere, outcome, canAnswer, messageId, card, result]);
+  }, [confirmed, decision, dispatch, key, appliedError, recovery, keepReceipt, continuedHere, outcome, liveRoute, canAnswer, messageId, card, result]);
   const pending = !confirmed && !result && card === live;
   const uncertain = decision?.phase === "uncertain";
   const busy = decision?.phase === "pending";
@@ -89,6 +115,7 @@ export function WorkBotOfferCard({ card: live, threadId, messageId }: { card: Op
     {pending && !card.teamSetupRequest?.workBotOffer?.contextBlock && <p className="mt-2 text-sm text-ink-secondary">{t("workBotOffer.queuedNotice")}</p>}
     {pending && card.teamSetupRequest?.workBotOffer?.contextBlock && <p role="status" className="mt-2 text-sm text-ink-secondary">{t(card.teamSetupRequest.workBotOffer.contextBlock === "data" ? "server.workBot.dataUnavailable" : "server.workBot.fileUnavailable")}</p>}
     {error && <p role="alert" className="mt-2 break-words text-sm text-ink">{plainErrorLine(error) ?? error}</p>}
+    {continuedHere && !recovery && !appliedError && routingState === "held_for_review" && <p role="status" className="mt-2 text-sm text-ink-secondary">{t("workBotRouting.heldCopy")}</p>}
     {threadId && messageId && canAnswer && recovery && (
       <div className="mt-3 flex flex-wrap items-center gap-2" aria-busy={!!recovery.checking}>
         {recovery.phase === "applied" && <span role="status" className="text-sm text-ink-secondary">
@@ -107,11 +134,10 @@ export function WorkBotOfferCard({ card: live, threadId, messageId }: { card: Op
     </div>}
     {pending && (guest || ownerOrAdmin === false) && <p className="mt-2 text-sm">{t("chat.cloudGuest.ownerApproves")}</p>}
     {!pending && !continuedHere && <div role="status" className="mt-2 text-sm text-ink-secondary">
-      {created ? createdId && (available || remote)
-        ? <button type="button" className={ASK_SECONDARY_BUTTON} onClick={() => {
-            if (remote) void openPlaceBot(ownId(createdId), dispatch, remote);
-            else dispatch({ type: "select", id: createdId });
-          }}>{t("canvas.openBotChat", { name: created.name })}</button>
+      {created ? createdId && available
+        ? <button type="button" className={ASK_SECONDARY_BUTTON} onClick={() => dispatch({ type: "select", id: createdId })}>{t("canvas.openBotChat", { name: created.name })}</button>
+        : remote && threadId && createdId
+        ? <OpenRecoveredBot key={JSON.stringify([key, createdId])} threadId={threadId} id={createdId} name={created.name} />
         : null
         : card.held ?? result?.error ?? t(card.expired ? "approval.status.expired" : "approval.status.cancelled")}
     </div>}

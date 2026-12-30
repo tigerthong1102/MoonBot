@@ -138,6 +138,7 @@ export function memoryLibrary({id,content,node,t,button,request,guardEditor,pick
             button("memoryRemove",()=>request("memoryDelete",async send=>{
               const receipt=await send({action:"memoryDelete",id,key:item.key,revision:item.revision});
               check(receipt.id===id && receipt.key===item.key && receipt.deleted===true);
+              row.remove();
               return memoryPages(send,id);
             },show)));
           remove.replaceWith(confirm);

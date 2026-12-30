@@ -98,3 +98,45 @@ it.each([false, true])("preserves native line endings on save and withdrawal, lo
     note:original,revision:2,approved:false,workIds:["retired"]
   })]);
 });
+
+it.each(["confirmed","mismatched","unavailable"])("removes only a confirmed source when the list cannot refresh, receipt=%s",async receipt=>{
+  vi.stubGlobal("document",new Window().document);
+  document.body.innerHTML='<details id="opc"><summary id="opcTitle"></summary><div id="opcStatus"></div><div id="opcContent"></div></details>';
+  const el=id=>document.getElementById(id),panel=el("opc"),t=companyText("en"),id="studio";
+  const companies=[{name:"Studio",id,work:[]}],deletes=[];
+  const items=["target","sibling"].map(key=>({key,revision:2,title:"Manual",note:key,kind:"note",
+    companyIds:[id],workIds:[],approved:true}));
+  const api=async (_,body)=>{
+    if (body.action==="list") return Response.json({companies});
+    if (body.action==="read") return Response.json({id,revision:1,profile:{name:"Studio",goal:"Test",source:"File"},
+      history:[],tasks:[],registrationAvailable:true});
+    if (body.action==="memoryList" && !deletes.length) return Response.json({id,companies,items});
+    if (body.action==="memoryDelete") {
+      deletes.push(body);
+      if (receipt!=="unavailable") return Response.json({id,key:receipt==="confirmed" ? body.key : "sibling",deleted:true});
+    }
+    throw Object.assign(Error("Unavailable"),{status:503,code:"opc_unavailable"});
+  };
+  const reset=installCompany({el,api,locale:"en",profilesOnly:true,owner:()=>"alice"});
+  const click=async (label,root=panel)=>{
+    const find=()=>Array.from(root.querySelectorAll("button")).find(b=>b.textContent===label);
+    await vi.waitFor(()=>expect(find()).toBeTruthy());
+    find().click();
+  };
+  reset("profiles");
+  panel.open=true;
+  panel.ontoggle();
+  await click("Studio");
+  await click(t("memoryLibrary"));
+  await vi.waitFor(()=>expect(panel.querySelectorAll("[data-memory-library] details")).toHaveLength(2));
+  const [target,sibling]=panel.querySelectorAll("[data-memory-library] details");
+  target.open=true;
+  await click(t("memoryRemove"),target);
+  await click(t("memoryRemove"),target);
+  await vi.waitFor(()=>expect(el("opcStatus").textContent).toContain(t("retry")));
+  expect(target.isConnected).toBe(receipt!=="confirmed");
+  expect(sibling.isConnected).toBe(true);
+  await click(t("retry"),el("opcStatus"));
+  await vi.waitFor(()=>expect(el("opcContent").querySelector("button")?.textContent).toBe("Studio"));
+  expect(deletes).toEqual([{action:"memoryDelete",id,key:"target",revision:2}]);
+});

@@ -47,9 +47,9 @@ struct CompanyMemoryView: View {
                     if let problem {
                         failure(problem)
                     } else if let index {
-                        if editing, let draft = Binding($pending) {
-                            CompanyMemoryEditor(draft: draft, index: index, readOnly: readOnly(index),
-                                                download: { run(.file(index, draft.wrappedValue.original)) },
+                        if editing, let pending {
+                            CompanyMemoryEditor(draft: pending.editorBinding(in: $pending), index: index, readOnly: readOnly(index),
+                                                download: { run(.file(index, pending.original)) },
                                                 remove: { confirmingDelete = true }, importing: $importing)
                         } else {
                             library(index)

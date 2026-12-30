@@ -1,5 +1,6 @@
 import CompanionCore
 import Foundation
+import SwiftUI
 import XCTest
 @testable import StartupBot
 
@@ -10,6 +11,30 @@ final class CompanyMemoryDraftTests: XCTestCase {
         return CompanyMemoryDraft(scope: AccountWorkspaceScope(identity: identity, liveRevision: UUID()),
                                   owner: CompanyOwner(account: "owner", historyGeneration: 1),
                                   companyID: "one", item: item)
+    }
+
+    func testDismissedEditorCannotRestoreOrOverwriteAnotherDraft() throws {
+        let initial = draft()
+        var pending: CompanyMemoryDraft? = initial
+        let editor = initial.editorBinding(in: Binding(get: { pending }, set: { pending = $0 }))
+        editor.wrappedValue.value.title = "First"
+        XCTAssertEqual(pending?.value.title, "First")
+        pending?.value.title = "Edited"
+        XCTAssertEqual(editor.wrappedValue.value.title, "Edited")
+
+        pending = nil
+        XCTAssertEqual(editor.wrappedValue.value.title, initial.value.title)
+        editor.wrappedValue.value.title = "Late"
+        XCTAssertNil(pending)
+
+        pending = CompanyMemoryDraft(
+            scope: AccountWorkspaceScope(identity: initial.identity, liveRevision: UUID()),
+            owner: initial.owner, companyID: initial.companyID
+        )
+        pending?.value.title = "Second"
+        XCTAssertNotEqual(editor.wrappedValue.value.title, "Second")
+        editor.wrappedValue.value.title = "Late"
+        XCTAssertEqual(try XCTUnwrap(pending).value.title, "Second")
     }
 
     func testReselectingTheSameScopesInAnotherOrderDoesNotCreateAnEdit() {

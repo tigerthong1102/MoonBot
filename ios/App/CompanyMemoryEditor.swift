@@ -4,6 +4,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct CompanyMemoryDraft {
+    private let editID = UUID()
     let identity: AccountWorkspaceIdentity
     let owner: CompanyOwner
     let companyID: String
@@ -36,6 +37,17 @@ struct CompanyMemoryDraft {
     }
 
     var dirty: Bool { attachment != nil || allWork != original.workIds.isEmpty || changed(value) }
+
+    @MainActor
+    func editorBinding(in storage: Binding<CompanyMemoryDraft?>) -> Binding<CompanyMemoryDraft> {
+        Binding {
+            guard let current = storage.wrappedValue, current.editID == editID else { return self }
+            return current
+        } set: { updated in
+            guard storage.wrappedValue?.editID == editID, updated.editID == editID else { return }
+            storage.wrappedValue = updated
+        }
+    }
 
     func belongs(to scope: AccountWorkspaceScope, owner: CompanyOwner, companyID: String) -> Bool {
         identity == scope.identity && self.owner == owner && self.companyID == companyID

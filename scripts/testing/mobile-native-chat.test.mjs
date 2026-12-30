@@ -728,6 +728,11 @@ it("reads one fresh model catalog for the entire roster per request", async () =
   const file = fixture.settings.catalog;
   const read = vi.fn(()=>file);
   Object.defineProperty(fixture.settings,"catalog",{get:read,configurable:true});
+  const erase = await request(token,"/api/mobile-history/erase",{
+    account:"catalog-once",historyGeneration:0,confirm:"erase-standalone-history",
+  });
+  expect(erase.status).toBe(200);
+  read.mockClear();
   for (const path of ["/api/bots","/api/account-agents"]) {
     const response = await request(token,path,undefined,accountRoster);
     expect(response.status).toBe(200);
@@ -2383,12 +2388,13 @@ it.each([false,true])("never persists an auto-generated title as Ken's name (ros
   expect((await roster()).find(b=>b.chiefOfStaff)).toMatchObject({id:thread,name:"Ken"});
 });
 
-it.each(["copied","renamed","manual","preserved","different","prior"])("upgrades a saved chief without reviving a first prompt after erase (%s)", async mode => {
+it.each(["copied","renamed","retitled","manual","preserved","different","prior"])("upgrades a saved chief without reviving a first prompt after erase (%s)", async mode => {
   const owner="old-web", token=await signIn(owner), db=fixture.ledger.db, thread=randomUUID();
   const prompt="  Prepare a confidential budget. "+"Mục tiêu dự án ".repeat(5);
   const title=prompt.trim().slice(0,80);
   const saved=mode==="different" ? "Mia" : title;
-  const expected=mode==="copied" || mode==="renamed" ? "Ken" : saved;
+  const changedTitle=mode==="renamed" || mode==="retitled";
+  const expected=mode==="copied" || changedTitle ? "Ken" : saved;
   db.prepare("INSERT INTO mobile_threads VALUES(?,?,?,?)").run(owner,thread,title,1);
   db.prepare("INSERT INTO mobile_turns(owner,thread,id,prompt,answer,state,created) VALUES (?,?,?,?,?,'complete',?)")
     .run(owner,thread,randomUUID(),prompt,"Done",1);
@@ -2400,11 +2406,15 @@ it.each(["copied","renamed","manual","preserved","different","prior"])("upgrades
   expect(db.prepare("UPDATE mobile_account_agents SET name=? WHERE owner=? AND role='chief' AND id=?")
     .run(saved,owner,thread).changes).toBe(1);
   if (mode==="renamed") db.prepare("UPDATE mobile_threads SET title='Q1' WHERE owner=? AND id=?").run(owner,thread);
+  if (mode==="retitled") {
+    const web=await fixture.login(owner);
+    expect((await fixture.call("/rename",web,{account:owner,thread,title:"Q1"})).status).toBe(200);
+  }
   if (mode==="prior") db.prepare("UPDATE mobile_account_agents SET created=0 WHERE owner=? AND id=?").run(owner,thread);
   await fixture.reopen();
   const roster=async()=> (await (await request(token,"/api/bots",undefined,accountRoster)).json()).bots;
   expect(mobileTranscript(fixture.ledger.db,owner,{thread}).messages.at(-1).name).toBe(expected);
-  expect((await roster()).find(b=>b.chiefOfStaff)).toMatchObject({id:thread,name:expected,tasks:[{title:mode==="renamed" ? "Q1" : title}]});
+  expect((await roster()).find(b=>b.chiefOfStaff)).toMatchObject({id:thread,name:expected,tasks:[{title:changedTitle ? "Q1" : title}]});
   const scope=await (await request(token,"/api/mobile-history")).json();
   expect((await request(token,"/api/mobile-history/erase",{...scope,confirm:"erase-standalone-history"})).status).toBe(200);
   await fixture.reopen();

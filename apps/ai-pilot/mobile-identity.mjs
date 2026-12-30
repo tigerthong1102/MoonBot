@@ -37,17 +37,17 @@ export function mobilePromptTitle(prompt) {
 }
 
 export function repairPromptProfiles(db) {
-  const candidates = db.prepare(`SELECT a.owner,a.id,a.name,a.created,p.value FROM mobile_account_agents a
+  const candidates = db.prepare(`SELECT a.owner,a.id,a.name,a.created,t.title,p.value FROM mobile_account_agents a
     JOIN mobile_threads t ON t.owner=a.owner AND t.id=a.id
     JOIN mobile_native_task_groups g ON g.owner=a.owner AND g.bot=a.id AND g.thread=a.id
     LEFT JOIN mobile_native_task_preferences p ON p.owner=a.owner AND p.thread=a.id
     WHERE a.role='chief' AND a.request_id IS NULL AND a.name<>?`).all(MOBILE_ASSISTANT);
   const first = db.prepare("SELECT prompt,created FROM mobile_turns WHERE owner=? AND thread=? ORDER BY created,rowid LIMIT 1");
   const repair = db.prepare("UPDATE mobile_account_agents SET name=? WHERE owner=? AND id=? AND role='chief' AND name=?");
-  for (const {owner,id,name,created,value} of candidates) {
+  for (const {owner,id,name,created,title,value} of candidates) {
     let prefs;
     try { prefs = value == null ? {} : JSON.parse(value); } catch { continue; }
-    if (!prefs || prefs.titleMode === "manual" || prefs.legacyChiefName != null) continue;
+    if (!prefs || prefs.legacyChiefName != null || (prefs.titleMode === "manual" && title === name)) continue;
     const turn = first.get(owner,id);
     if (turn && turn.created <= created && mobilePromptTitle(turn.prompt) === name) repair.run(MOBILE_ASSISTANT,owner,id,name);
   }

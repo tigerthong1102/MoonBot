@@ -3,6 +3,8 @@ import { type Dispatch, type ReactNode, useId, useMemo, useState } from "react";
 import type { TranscriptItem } from "@/lib/activity-runs";
 import { needsStamp } from "./chat-bubble";
 import type { Action, Message } from "@/state/store";
+import { useStoreSelector } from "@/state/store-select";
+import { workDecisionKey, workIdInThread } from "@/state/work-decisions";
 import { t } from "@/lib/i18n";
 import { workBotMarkers } from "../../shared/work-bot-markers";
 
@@ -21,10 +23,22 @@ export function workBotCopyText(message: Pick<Message, "workBotCopy">, text: str
 
 export function WorkBotRoutingStatus({ message, botId, threadId, dispatch }: { message: Message; botId: string; threadId: string; dispatch: Dispatch<Action> }) {
   const route = message.workBotRouting;
-  if ((message.workBotReviewHold && !message.workBotCopy) || route?.state === "held_for_review") return <div role="status" className="mt-1 text-[11px] font-medium text-danger">{t("workBotRouting.held_for_review")}</div>;
+  const acknowledged = useStoreSelector(state => {
+    if (!route?.requestId || (route.state !== "waiting_choice" && route.state !== "dispatching")) return;
+    if (route.sourceBotId && workIdInThread(threadId, route.sourceBotId) !== botId) return;
+    const decision = state.workDecisions?.get(workDecisionKey(threadId, route.requestId));
+    if (decision?.phase !== "applied" || !decision.routingState || decision.verification) return;
+    const result = decision.result;
+    const target = result?.state === "denied" ? botId : workIdInThread(threadId, result?.bots.find(bot => bot.action === "created")?.id);
+    if (!target || (route.targetBotId && workIdInThread(threadId, route.targetBotId) !== target)) return;
+    if (result?.state === "denied" && route.targetThreadId && workIdInThread(threadId, route.targetThreadId) !== threadId) return;
+    return decision.routingState;
+  });
+  const held = (message.workBotReviewHold && !message.workBotCopy) || route?.state === "held_for_review";
+  if (held || (acknowledged === "held_for_review" && !message.workBotExecutionUncertain && !route?.recoveryBlocked)) return <div role="status" className="mt-1 text-[11px] font-medium text-danger">{t("workBotRouting.held_for_review")}</div>;
   if (message.workBotExecutionUncertain) return <div role="status" className="mt-1 text-[11px] text-ink-tertiary">{t("workBotRouting.interrupted")}</div>;
   if (route?.recoveryBlocked) return <div role="status" className="mt-1 text-[11px] text-ink-tertiary">{t("server.workBot.restartToRecover")}</div>;
-  if (!route || route.state === "dispatched") return null;
+  if (!route || route.state === "dispatched" || acknowledged === "dispatched") return null;
   return <div role="status" className="mt-1 text-[11px] text-ink-tertiary">
     {t(`workBotRouting.${route.state}`)}
     {(route.state === "classifying" || route.state === "waiting_choice" || route.state === "dispatching") && <button type="button" className="ml-2 underline" onClick={() => dispatch({ type: "interrupt", botId, threadId })}>{t("chat.stop")}</button>}

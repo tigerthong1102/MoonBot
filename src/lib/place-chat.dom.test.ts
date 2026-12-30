@@ -46,6 +46,9 @@ beforeEach(async () => {
   vi.stubGlobal("fetch", async (path: unknown) => {
     const url = String(path);
     asked.push(url);
+    if (url === "/api/instances") return Response.json({ instances: [] });
+    if (url === "/api/webhooks") return Response.json({ webhooks: [] });
+    if (url.startsWith("/api/routines?")) return Response.json({ routines: [], runs: [] });
     const body = url.startsWith("/api/bots/cloud%3Ascout") ? { bot: scout } : url.startsWith(`/api/bots/${SERVER}%3Ascout`) ? { bot: onServer } : url.startsWith("/api/bots?") || url === "/api/bots" ? { bots: [ledger, { ...ledger, id: "git", name: "Git", threadId: "g1", tasks: [{ threadId: "g1", title: "Notes", createdAt: 1 }] }], groups: [], sections: [], botQueuedMessages: {}, computerControl: {} } : {};
     return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
   });
@@ -119,6 +122,119 @@ it("a click overtaken by the person choosing something else lands nowhere", asyn
   expect(bots()).toEqual(["ledger", "git"]);
 });
 
+function pendingPlaceChoices() {
+  const lookup = Promise.withResolvers<Response>();
+  const ready = Promise.withResolvers<{ ok: boolean }>();
+  const onSettled = vi.fn(), open = vi.fn(async () => true);
+  const original = fetch;
+  vi.stubGlobal("fetch", (path: string, init?: RequestInit) =>
+    path.startsWith("/api/bots/cloud%3Ascout?") ? lookup.promise : original(path, init));
+  window.ogb = { placesTogether: { openInPlace: () => ready.promise, open } } as never;
+  const recover = () => store.dispatch({ type: "openCreatedWorkBot", threadId: "cloud:origin",
+    id: scout.id, signal: new AbortController().signal, onSettled });
+  const sidebar = () => openPlaceBot("scout", store.dispatch, SERVER);
+  return { recover, sidebar, lookup, ready, onSettled, open };
+}
+
+it.each(["success", "expired", "error"])("keeps a later sidebar click while the earlier recovered lookup finishes first (%s)", async reply => {
+  const { recover, sidebar, lookup, ready, onSettled, open } = pendingPlaceChoices();
+  let picked!: Promise<string>;
+  await act(async () => { recover(); picked = sidebar(); });
+  await act(async () => {
+    if (reply === "error") lookup.reject(new Error("offline"));
+    else lookup.resolve(reply === "expired" ? Response.json({ code: "place_signin" }, { status: 502 }) : Response.json({ bot: scout }));
+  });
+  await settle();
+  expect(onSettled).toHaveBeenCalledExactlyOnceWith(false, "overtaken");
+  expect(placed()).toBeUndefined();
+  expect(bots()).not.toContain(scout.id);
+  expect(asked).not.toContain("/api/bots/cloud%3Ascout/read");
+  await act(async () => { ready.resolve({ ok: true }); expect(await picked).toBe("here"); });
+  expect(store.state.selectedId).toBe(onServer.id);
+  expect(open).not.toHaveBeenCalled();
+});
+
+it.each([true, false])("keeps a later recovered click when the earlier sidebar bridge answers first (ready=%s)", async ok => {
+  const { recover, sidebar, lookup, ready, onSettled, open } = pendingPlaceChoices();
+  let picked!: Promise<string>;
+  await act(async () => { picked = sidebar(); recover(); });
+  await act(async () => { ready.resolve({ ok }); expect(await picked).toBe("overtaken"); });
+  expect(asked.some(path => path.includes(`/api/bots/${SERVER}%3Ascout`))).toBe(false);
+  expect(open).not.toHaveBeenCalled();
+  expect(bots()).not.toContain(onServer.id);
+  await act(async () => lookup.resolve(Response.json({ bot: scout })));
+  await settle();
+  expect(onSettled).toHaveBeenCalledExactlyOnceWith(true);
+  expect(store.state.selectedId).toBe(scout.id);
+  expect(placed()?.url).toContain("bot=cloud%3Ascout");
+});
+
+it.each([
+  ["cloud", 502, "place_signin"], [SERVER, 503, "place_closed"],
+] as const)("renews the exact %s session once before reopening a recovered conversation", async (place, status, code) => {
+  const id = `${place}:scout`;
+  const original = fetch;
+  const openInPlace = vi.fn(async () => ({ ok: true })), open = vi.fn(), onSettled = vi.fn();
+  window.ogb = { placesTogether: { openInPlace, open } } as never;
+  const lookup = vi.fn().mockResolvedValueOnce(Response.json({ code }, { status }))
+    .mockResolvedValueOnce(Response.json({ bot: place === "cloud" ? scout : onServer }));
+  vi.stubGlobal("fetch", (path: string, init?: RequestInit) =>
+    path.startsWith(`/api/bots/${encodeURIComponent(id)}?`) ? lookup() : original(path, init));
+  await act(async () => store.dispatch({ type: "openCreatedWorkBot", threadId: `${place}:origin`, id,
+    signal: new AbortController().signal, onSettled }));
+  await settle();
+  expect(openInPlace.mock.calls).toEqual([place === "cloud" ? ["scout", true] : ["scout", true, place]]);
+  expect(lookup).toHaveBeenCalledTimes(2);
+  expect(onSettled).toHaveBeenCalledExactlyOnceWith(true);
+  expect(store.state.selectedId).toBe(id);
+  expect(open).not.toHaveBeenCalled();
+});
+
+it.each(["cancelled", "overtaken", "refused"])("stops after a %s session renewal without a second read or native fallback", async cause => {
+  const ready = Promise.withResolvers<{ ok: boolean }>();
+  const controller = new AbortController(), onSettled = vi.fn(), open = vi.fn();
+  const openInPlace = vi.fn(() => ready.promise);
+  window.ogb = { placesTogether: { openInPlace, open } } as never;
+  const original = fetch;
+  const lookup = vi.fn(async () => Response.json({ code: "place_closed" }, { status: 503 }));
+  vi.stubGlobal("fetch", (path: string, init?: RequestInit) =>
+    path.startsWith("/api/bots/cloud%3Ascout?") ? lookup() : original(path, init));
+  await act(async () => store.dispatch({ type: "openCreatedWorkBot", threadId: "cloud:origin", id: scout.id,
+    signal: controller.signal, onSettled }));
+  await settle();
+  expect(openInPlace).toHaveBeenCalledExactlyOnceWith("scout", true);
+  await act(async () => {
+    if (cause === "cancelled") controller.abort();
+    if (cause === "overtaken") store.dispatch({ type: "select", id: "git" });
+    ready.resolve({ ok: cause !== "refused" });
+  });
+  await settle();
+  if (cause === "overtaken") expect(onSettled).toHaveBeenCalledExactlyOnceWith(false, "overtaken");
+  else expect(onSettled).toHaveBeenCalledExactlyOnceWith(false);
+  expect(lookup).toHaveBeenCalledTimes(1);
+  expect(open).not.toHaveBeenCalled();
+  expect(placed()).toBeUndefined();
+});
+
+it.each([
+  [403, "place_signin", 0], [409, "place_closed", 0], [502, "unknown", 0], [503, "place_signin", 0], [502, "place_signin", 1],
+] as const)("limits recovery for %i %s to %i session renewals", async (status, code, renewals) => {
+  const original = fetch;
+  const openInPlace = vi.fn(async () => ({ ok: true })), open = vi.fn(), onSettled = vi.fn();
+  window.ogb = { placesTogether: { openInPlace, open } } as never;
+  const lookup = vi.fn(async () => Response.json({ code }, { status }));
+  vi.stubGlobal("fetch", (path: string, init?: RequestInit) =>
+    path.startsWith("/api/bots/cloud%3Ascout?") ? lookup() : original(path, init));
+  await act(async () => store.dispatch({ type: "openCreatedWorkBot", threadId: "cloud:origin", id: scout.id,
+    signal: new AbortController().signal, onSettled }));
+  await settle();
+  expect(onSettled).toHaveBeenCalledExactlyOnceWith(false);
+  expect(openInPlace).toHaveBeenCalledTimes(renewals);
+  expect(lookup).toHaveBeenCalledTimes(1 + renewals);
+  expect(open).not.toHaveBeenCalled();
+  expect(placed()).toBeUndefined();
+});
+
 it.each(["cloud", SERVER])("opens a recovered %s bot with its validated snapshot before the sidebar lists it", async (place) => {
   const openInPlace = vi.fn(async () => ({ ok: false }));
   const open = vi.fn(async () => false);
@@ -155,7 +271,8 @@ it.each(["wrong-place", "hidden", "wrong-thread", "unreadable", "cancelled", "ov
       if (cause === "overtaken") store.dispatch({ type: "select", id: "git" });
     });
     await settle();
-    expect(onSettled).toHaveBeenCalledExactlyOnceWith(false);
+    if (cause === "overtaken") expect(onSettled).toHaveBeenCalledExactlyOnceWith(false, "overtaken");
+    else expect(onSettled).toHaveBeenCalledExactlyOnceWith(false);
     expect(lookup).toHaveBeenCalledTimes(cause === "wrong-place" ? 0 : 1);
     expect(bots()).not.toContain(scout.id);
     expect(placed()).toBeUndefined();

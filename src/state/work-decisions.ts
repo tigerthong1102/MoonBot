@@ -20,7 +20,9 @@ export function updateWorkDecision(state: AppState, { key, decision, expected, s
   if (expected && state.workDecisions?.get(key) !== expected) return state;
   if (snapshot?.threadId && decision?.phase === "applied" && decision.receipt) {
     const live = workSourceSnapshot(state, decision.receipt, snapshot.threadId);
-    const checked = checkLiveRouting(snapshot.threadId, decision, live);
+    const pinned = (expected?.phase === "applied" ? expected.routing : undefined)
+      ?? liveWorkOutcome(snapshot.threadId, decision.receipt, decision.result, snapshot, true)?.routing;
+    const checked = checkLiveRouting(snapshot.threadId, decision, live, pinned);
     if (checked === decision && decision.routing) state = reconcileSource(state, key, snapshot, decision.receipt, decision.routing);
     decision = checked;
   }
@@ -82,6 +84,16 @@ function conflictingRoute(threadId: string | undefined, current: NonNullable<Rou
   if (current.targetThreadId && route.targetThreadId && workIdInThread(threadId, current.targetThreadId) !== workIdInThread(threadId, route.targetThreadId)) return true;
   if (current.ownerKey && route.ownerKey && current.ownerKey !== route.ownerKey) return true;
   return !!(current.modelSelection && route.modelSelection && !sameJson(current.modelSelection, route.modelSelection));
+}
+
+function retainRoutingIdentity(outcome: AppliedDecision, pinned?: Route): AppliedDecision {
+  if (!pinned || !outcome.routing) return outcome;
+  const routing = { ...outcome.routing };
+  if (pinned.targetBotId) routing.targetBotId ??= pinned.targetBotId;
+  if (pinned.targetThreadId) routing.targetThreadId ??= pinned.targetThreadId;
+  if (pinned.ownerKey) routing.ownerKey ??= pinned.ownerKey;
+  if (pinned.modelSelection) routing.modelSelection ??= pinned.modelSelection;
+  return { ...outcome, routing };
 }
 
 function reconcileSource(state: AppState, key: string, snapshot: WorkSourceSnapshot, card: OptionCardData, route: NonNullable<Route>) {
@@ -161,23 +173,24 @@ function routingOutcome(threadId: string, card: OptionCardData, routing: Route, 
   return { ...applied, verification: "unknown" };
 }
 
-export function liveWorkOutcome(threadId: string | undefined, card: OptionCardData, result: TeamSetupResult | undefined, snapshot: WorkSourceSnapshot, includeDispatching = false) {
+export function liveWorkOutcome(threadId: string | undefined, card: OptionCardData, result: TeamSetupResult | undefined,
+  snapshot: WorkSourceSnapshot, includeDispatching = false, pinned?: Route) {
   const setup = card.teamSetupRequest;
   if (!threadId || !setup?.workBotOffer?.sourceMessageId || workIdInThread(threadId, setup.threadId) !== threadId ||
       setup.requestId !== card.requestId || (result?.state !== "applied" && result?.state !== "denied")) return;
   let dispatching: AppliedDecision | undefined;
   for (const route of [snapshot.source, snapshot.fork]) {
-    if (!route) continue;
+    if (!route || (pinned && conflictingRoute(threadId, pinned, route))) continue;
     const outcome = routingOutcome(threadId, card, route, result);
-    if (!outcome.verification) return outcome;
-    if (includeDispatching && outcome.verification === "dispatching") dispatching ??= outcome;
+    if (!outcome.verification) return retainRoutingIdentity(outcome, pinned);
+    if (includeDispatching && outcome.verification === "dispatching") dispatching ??= retainRoutingIdentity(outcome, pinned);
   }
   return dispatching;
 }
 
-function checkLiveRouting(threadId: string, verified: AppliedDecision, snapshot?: WorkSourceSnapshot) {
+function checkLiveRouting(threadId: string, verified: AppliedDecision, snapshot?: WorkSourceSnapshot, pinned?: Route) {
   if (!verified.receipt || (!snapshot?.source && !snapshot?.fork)) return verified;
-  const live = liveWorkOutcome(threadId, verified.receipt, verified.result, snapshot, true);
+  const live = liveWorkOutcome(threadId, verified.receipt, verified.result, snapshot, true, pinned);
   if (live?.routing && (!verified.routing || conflictingRoute(threadId, live.routing, verified.routing) ||
       (!live.verification && verified.verification))) return live;
   if (verified.legacyDecline) return routingOutcome(threadId, verified.receipt, undefined);
@@ -207,13 +220,14 @@ export async function refreshWorkDecision(threadId: string, messageId: string, o
     if (request.result && !validResult(request.result)) return;
     if (source && (request.result?.state === "applied" || request.result?.state === "denied")) {
       const fetched = await verifyRouting(threadId, source, card);
-      const verified = checkLiveRouting(threadId, fetched, snapshot);
+      const pinned = current.phase === "applied" ? current.routing : undefined;
+      const verified = checkLiveRouting(threadId, fetched, snapshot, pinned);
       if (current.phase === "applied" && current.verification === "dispatching" &&
-          (!verified.routing || (current.routing && conflictingRoute(threadId, current.routing, verified.routing)))) {
+          (!verified.routing || (pinned && conflictingRoute(threadId, pinned, verified.routing)))) {
         decision = { ...current, receipt: card };
         return;
       }
-      decision = verified;
+      decision = retainRoutingIdentity(verified, pinned);
       if (verified === fetched) verifiedSnapshot = snapshot;
     } else if (request.result || card.answered || card.dismissed || card.expired) {
       decision = { phase: "applied", receipt: card, result: request.result };

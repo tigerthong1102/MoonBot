@@ -18,7 +18,7 @@ import type { ServerFrame } from "../../shared/wire";
 import { placeFrame } from "./live-events";
 import { t } from "./i18n";
 import { openOtherPlaceBot, ownServerName } from "./places-together";
-import { api } from "@/state/api";
+import { api, ApiError } from "@/state/api";
 import type { Action, Bot } from "@/state/store";
 
 export { isPlaceId };
@@ -51,17 +51,31 @@ export function noteChosen(id: string | null): void {
   chosen = id;
 }
 
+export function beginPlaceSelection() {
+  const token = ++clicks;
+  return () => token === clicks;
+}
+
+export async function renewPlaceSession(key: string, error: unknown): Promise<boolean> {
+  if (!(error instanceof ApiError) ||
+      !(error.status === 502 && error.body?.code === "place_signin" || error.status === 503 && error.body?.code === "place_closed")) return false;
+  const place = placeKeyOf(key), page = bridge();
+  if (!place || !page?.openInPlace) return false;
+  const id = ownId(key);
+  const renewed = await (place === CLOUD_PLACE ? page.openInPlace(id, true) : page.openInPlace(id, true, place));
+  return renewed?.ok === true;
+}
+
 /** Opens the bot `id` (its id in its own place) of `place` here: My Cloud, or a server of the person's own by its key.
  * `dispatch` is this page's store. Falls back to opening that place's own page at it whenever it can't open here. */
 export async function openPlaceBot(id: string, dispatch: Dispatch<Action>, place: PlaceKey = CLOUD_PLACE): Promise<"here" | "there" | "overtaken"> {
-  const mine = ++clicks, before = chosen, key = placeId(id, place);
-  const overtaken = () => mine !== clicks || chosen !== before;
+  const current = beginPlaceSelection(), before = chosen, key = placeId(id, place);
+  const overtaken = () => !current() || chosen !== before;
   const there = () => { openOtherPlaceBot(id, place); return "there" as const; };
   const page = bridge();
   if (!page?.openInPlace) return there();
-  const ready = (fresh: boolean) => (place === CLOUD_PLACE ? (fresh ? page.openInPlace!(id, true) : page.openInPlace!(id)) : page.openInPlace!(id, fresh, place));
   let opened: { ok: boolean } | null = null;
-  try { opened = await ready(false); } catch { opened = null; }
+  try { opened = await (place === CLOUD_PLACE ? page.openInPlace(id) : page.openInPlace(id, false, place)); } catch { opened = null; }
   if (overtaken()) return "overtaken";
   if (!opened?.ok) return there();
   let bot: Bot | null = null;
@@ -72,17 +86,14 @@ export async function openPlaceBot(id: string, dispatch: Dispatch<Action>, place
   };
   try { bot = await read(); } catch (error) {
     // The session was signed out at My Cloud, or this computer's server restarted without it: main opens a new one, once.
-    const code = (error as { body?: { code?: unknown } }).body?.code;
-    if (!overtaken() && (code === "place_signin" || code === "place_closed")) {
-      try { if ((await ready(true))?.ok && !overtaken()) bot = await read(); } catch { bot = null; }
-    }
+    try { if (!overtaken() && await renewPlaceSession(key, error) && !overtaken()) bot = await read(); } catch { bot = null; }
   }
   if (overtaken()) return "overtaken";
   if (!bot) return there();
   dispatch({ type: "botPatched", bot: placeBot(bot) });
   dispatch({ type: "select", id: key });
   chosen = key;
-  keepLive(key, () => there());
+  keepLive(key, () => { if (current() && chosen === key) there(); });
   return "here";
 }
 

@@ -4,6 +4,7 @@ import { expect, it, vi } from "vitest";
 import type { Message } from "@/state/store";
 
 vi.mock("@/lib/i18n", () => ({ t: (key: string) => key }));
+vi.mock("@/state/store", () => ({ useStore: () => ({ state: {}, dispatch: vi.fn() }) }));
 const { WorkBotRoutingStatus } = await import("./WorkBotRoutingStatus");
 
 it("tells the person to restart when cleanup could not safely finish", () => {

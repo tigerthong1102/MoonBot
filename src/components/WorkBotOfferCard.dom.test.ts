@@ -2,8 +2,9 @@
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeEach, expect, it, vi } from "vitest";
-import type { OptionCardData } from "@/state/store";
+import type { Message, OptionCardData } from "@/state/store";
 import { WorkBotOfferCard } from "./WorkBotOfferCard";
+import { WorkBotRoutingStatus } from "./WorkBotRoutingStatus";
 import { setLocale } from "@/lib/i18n";
 
 const dispatched = vi.hoisted(() => vi.fn());
@@ -116,6 +117,12 @@ it.each(["cloud", "s01efab23"])("opens a recovered %s agent from its card only o
       expect(dispatched).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
         type: "openCreatedWorkBot", threadId, id: `${place}:new`, onSettled: expect.any(Function),
       }));
+      await act(async () => dispatched.mock.calls[0]![0].onSettled(false, "overtaken"));
+      expect(container.querySelector('[role="alert"]')).toBeNull();
+      expect(button.getAttribute("aria-busy")).toBe("false");
+      expect(button.getAttribute("aria-disabled")).toBe("false");
+      dispatched.mockClear();
+      await act(async () => button.click());
       await act(async () => dispatched.mock.calls[0]![0].onSettled(false));
       expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/unavailable/i);
       expect(button.getAttribute("aria-disabled")).toBe("false");
@@ -305,6 +312,48 @@ it.each([true, false])("recovers a paginated Continue here source after a succes
   }
 });
 
+it.each(["denied", "applied"])("honors the POST receipt before a live %s routing patch", async state => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  setLocale("en");
+  const rootElement = document.createElement("div");
+  const root = createRoot(rootElement);
+  const continued = state === "denied";
+  const key = JSON.stringify(["alpha", "first"]);
+  const result = { state: continued ? "denied" as const : "applied" as const, bots: continued ? [] :
+    [{ action: "created" as const, id: "new", name: "Mango" }], newTeams: [] };
+  const card: OptionCardData = {
+    requestId: "first", title: "Offer", subtitle: "Details", options: ["Create", "Cancel"],
+    teamSetupRequest: {
+      version: 1, requestId: "first", botId: "host", threadId: "alpha", reason: "Work", createdAt: 1,
+      requesterRevision: "r1", operations: [], newTeams: [], result,
+      workBotOffer: { icon: "box", topic: "Work", sourceMessageId: "source" },
+    },
+  };
+  const source = (requestId: string) => ({ id: "source", role: "user", kind: "text", text: "Request",
+    workBotRouting: { requestId, sourceBotId: "host", state: "waiting_choice" } }) as Message;
+  const renderSource = async (threadId: string, requestId: string) => {
+    await act(async () => root.render(createElement(WorkBotRoutingStatus, {
+      message: source(requestId), botId: "host", threadId, dispatch: dispatched,
+    })));
+  };
+  try {
+    workDecisions.set(key, { phase: "applied", result, routingState: continued ? "dispatched" : "held_for_review" });
+    bots.push({ id: "host", threadId: "alpha", messages: [source("first")] });
+    await act(async () => root.render(createElement(WorkBotOfferCard, { card, threadId: "alpha", messageId: "item" })));
+    expect(rootElement.textContent).toMatch(continued ? /Continue here/ : /waiting for review/i);
+    expect(dispatched).not.toHaveBeenCalled();
+    await renderSource("alpha", "first");
+    expect(rootElement.querySelector("button")).toBeNull();
+    await renderSource("beta", "first");
+    expect(rootElement.querySelector("button")).not.toBeNull();
+    await renderSource("alpha", "second");
+    expect(rootElement.querySelector("button")).not.toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
+
 it.each(["denied", "applied"])("settles %s from the correct live source before or after a delayed refresh", async state => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   setLocale("en");
@@ -342,6 +391,10 @@ it.each(["denied", "applied"])("settles %s from the correct live source before o
     await render({ state: "interrupted" });
     expect(container.querySelector("[role=alert]")?.textContent).toMatch(/interrupted/);
     expect(dispatched).not.toHaveBeenCalled();
+    workDecisions.clear();
+    bots[0] = { id: "host", threadId: "alpha", messages: [{ id: "source", workBotRouting: route }] };
+    await act(async () => root.render(createElement(WorkBotOfferCard, { card: receipt as OptionCardData, threadId: "alpha", messageId: "item" })));
+    expect(container.textContent).toMatch(original ? /Continue here/ : /waiting for review/i);
   } finally {
     await act(async () => root.unmount());
     vi.unstubAllGlobals();

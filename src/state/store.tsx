@@ -87,7 +87,7 @@ export { formatTime } from "@/lib/clock-time";
 import { createBotPatchQueue, flushWhenLeaving, keepaliveFits, type BotUpdatePatch } from "./bot-patch-queue"; import { createNewTaskOnce } from "./new-task-once"; import { createNewChat, reduceNewChat, type NewChatAction, type NewChat } from "./new-chat";
 import { liveCallFromFrame, nextLiveCallLookup } from "./live-call";
 import { isNoAiRefusal, useChatErrorClear } from "./chat-error";
-import { openLiveEvents, placeFrames, publishLiveFrame, publishMissedFrames, withoutScreenPixels } from "@/lib/live-events"; import { keptPlaceBots } from "@/lib/place-chat";
+import { openLiveEvents, placeFrames, publishLiveFrame, publishMissedFrames, withoutScreenPixels } from "@/lib/live-events"; import { beginPlaceSelection, keptPlaceBots } from "@/lib/place-chat";
 import { unlessRefused } from "@/lib/admin-scope";
 import { olderRunsSince, ROUTINE_RUNS_WINDOW_MS, trimRoutineRuns, withOlderRoutineRuns } from "./routine-runs";
 import { reconcileSnapshotQueues, rememberConsumedQueueId, replaceBotQueues } from "./queue-receipts";
@@ -653,7 +653,7 @@ export type Action =
       onError?: (message: string) => void;
       openCreatedBot?: boolean;
     } & SkillDecisions)
-  | { type: "openCreatedWorkBot"; threadId: string; id: string; signal: AbortSignal; onSettled: (opened: boolean) => void }
+  | { type: "openCreatedWorkBot"; threadId: string; id: string; signal: AbortSignal; onSettled: (opened: boolean, reason?: "overtaken") => void }
   | { type: "newTask"; botId: string; projectId?: string; cwd?: string; onCreated?: () => void; onError?: (message: string) => void; blankChat?: number }
   | { type: "switchTask"; botId: string; threadId: string; whole?: true; auto?: true; focusWait?: true }
   | { type: "switchTaskFailed"; botId: string; threadId: string }
@@ -2366,13 +2366,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             selectionRevision.current++;
           }
           const navigationAtDecision = selectionRevision.current;
-          const openCreated = (id: string, signal?: AbortSignal) => openCreatedWorkBot(id, navigationAtDecision, {
-            revision: () => selectionRevision.current, state: () => stateRef.current, current: store.getState, dispatch: rawDispatch, withTaskWrites, signal,
+          let placeCurrent = action.type === "openCreatedWorkBot" ? beginPlaceSelection() : undefined;
+          const isCurrent = () => selectionRevision.current === navigationAtDecision && (!placeCurrent || placeCurrent());
+          const openCreated = (id: string, signal?: AbortSignal) => openCreatedWorkBot(id, {
+            isCurrent, state: () => stateRef.current, current: store.getState, dispatch: rawDispatch, withTaskWrites, signal,
           });
           if (action.type === "openCreatedWorkBot") {
+            const settle = (opened: boolean) => isCurrent() ? action.onSettled(opened) : action.onSettled(false, "overtaken");
             void openCreated(action.id, action.signal).then(
-              () => action.onSettled(store.getState().selectedId === action.id),
-              () => action.onSettled(false),
+              () => settle(!action.signal.aborted && store.getState().selectedId === action.id),
+              () => settle(false),
             );
             break;
           }
@@ -2380,6 +2383,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             current: store.getState, dispatch: rawDispatch, showError,
             openCreated,
             prepare: async () => {
+              if (action.openCreatedBot && action.behavior === "allow") placeCurrent = beginPlaceSelection();
               await waitForExecutionSettings(executionBotsBeforeAction, action.threadId);
               if (action.alwaysAllow) {
                 const bot = stateRef.current.bots.find((candidate) => candidate.id === action.alwaysAllow?.botId);

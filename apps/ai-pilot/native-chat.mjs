@@ -168,7 +168,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
     const ids = new Set([...(enabled.zaloThreads ?? []),...shopThreads(owner)]);
     return ids.size ? {...enabled,zaloThreads:[...ids]} : enabled;
   }
-  function roster(owner, preview = false) {
+  function roster(owner, preview = false, config) {
     const groups = new Map();
     const parent = new Map(db.prepare(`SELECT thread,bot FROM mobile_native_task_groups WHERE owner=? AND NOT EXISTS(
       SELECT 1 FROM mobile_account_group_threads g WHERE g.owner=mobile_native_task_groups.owner AND
@@ -209,13 +209,14 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
     for (const p of profiles(owner)) {
       if (!groups.has(p.id)) {
         const tasks = [];
-        addTask(owner,p.id,tasks,p.name);
+        config ??= models.readCatalog();
+        addTask(owner,p.id,tasks,p.name,config);
         groups.set(p.id,tasks);
       }
     }
     if (readers.length && !groups.size) {
       const tasks = [];
-      const root = addTask(owner,null,tasks);
+      const root = addTask(owner,null,tasks,undefined,config);
       groups.set(root.id,tasks);
     }
     for (const reader of readers) {
@@ -464,8 +465,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
       modelSelection:{instanceId:models.instanceId,model:botDefault(owner,id,config)},
       ...(limit ? threadPage(owner,thread.id,session,limit) : {}) };
   }
-  function fleetSnapshot(owner, groups, limit, session, fields) {
-    const config = models.readCatalog();
+  function fleetSnapshot(owner, groups, limit, session, config, fields) {
     const bots = Array.from(groups, ([id,threads]) => bot(owner,id,threads,0,session,groups.size === 1,config));
     const snapshot = {...fields,bots};
     let remaining = Math.min(fleetTranscriptBytes,nativeResponseBytes - Buffer.byteLength(JSON.stringify(snapshot)));
@@ -529,14 +529,15 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
       return;
     }
     if (path === "/api/account-agents" && (get || post)) {
-      const groups = roster(owner);
+      const config = get ? models.readCatalog() : undefined;
+      const groups = roster(owner,false,config);
       if (get) {
         if (!groups.size) {
           const tasks = [];
-          const root = addTask(owner,null,tasks);
+          const root = addTask(owner,null,tasks,undefined,config);
           groups.set(root.id,tasks);
         }
-        json(200,fleetSnapshot(owner,groups,limit,session,{contractVersion:1,historyGeneration:historyGeneration(owner),
+        json(200,fleetSnapshot(owner,groups,limit,session,config,{contractVersion:1,historyGeneration:historyGeneration(owner),
           separateAgentCreation:!!chief(owner) || (groups.size===1 && Array.from(groups).every(([id,tasks])=>tasks.some(t=>t.id===id))),
           groupConversationSupported:groupAuthority.enabled,groupResponderModes:["member"],durableGroupTurnState:groupAuthority.enabled,legacyFleetGroups:false,...groupAuthority.capability}));
         return;
@@ -650,16 +651,17 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
         runtime:"text",model:botDefault(owner,responder.id,models.readCatalog()),groupRun:run};
     }
     if (path === "/api/bots" && (post || get)) {
-      const groups = roster(owner);
+      const config = models.readCatalog();
+      const groups = roster(owner,false,config);
       if (post || !groups.size) {
         const saved = chief(owner)?.id;
         const [home,threads] = saved && groups.has(saved) ? [saved,groups.get(saved)] : groups.entries().next().value ?? [null,[]];
-        const thread = addTask(owner,home,threads);
+        const thread = addTask(owner,home,threads,undefined,config);
         const id = home ?? thread.id;
         groups.set(id,threads);
-        if (post) { changed(owner); json(201,{bot:bot(owner,id,threads,limit,session,groups.size === 1)}); return; }
+        if (post) { changed(owner); json(201,{bot:bot(owner,id,threads,limit,session,groups.size === 1,config)}); return; }
       }
-      json(200,fleetSnapshot(owner,groups,limit,session,{...shopRoster(owner,shop),groups:[]}));
+      json(200,fleetSnapshot(owner,groups,limit,session,config,{...shopRoster(owner,shop),groups:[]}));
       return;
     }
     const match = threadRoute.exec(path);

@@ -279,6 +279,55 @@ it("keeps a verified dispatch destination through a failed read and a mismatched
   expect(read()).not.toHaveProperty("verification");
 });
 
+it.each(["thread", "owner", "model"])("keeps verified dispatch identity when a late source and a later read change the %s", async field => {
+  const { deps, send, read } = setup();
+  const result = { state: "applied" as const, bots: [{ id: "created", action: "created" as const, name: "Jade" }], newTeams: [] };
+  const route = { requestId: "request", targetBotId: "created", targetThreadId: "first", ownerKey: "owner",
+    modelSelection: { instanceId: "local", model: "initial" }, state: "dispatching" as const };
+  const other = { ...route, state: "dispatched" as const };
+  if (field === "thread") other.targetThreadId = "second";
+  if (field === "owner") other.ownerKey = "someone-else";
+  if (field === "model") other.modelSelection = { ...route.modelSelection, model: "different" };
+  const settled = { ...route, state: "dispatched" as const };
+  const page = (workBotRouting: object) => ({ messages: [{ id: "source", workBotRouting }] });
+  const refresh = () => refreshWorkDecision("origin", "item", offer, read(), deps.dispatch, workSourceSnapshot(deps.current(), offer));
+  vi.mocked(api).mockResolvedValueOnce({ result, routingState: "dispatching" })
+    .mockResolvedValueOnce(page(route))
+    .mockImplementationOnce(async () => {
+      Object.assign(deps.current(), { forkPanel: { kind: "bot", ownerId: "host", threadId: "origin", ...page(other) } });
+      return page(route);
+    })
+    .mockResolvedValueOnce(page(other))
+    .mockResolvedValueOnce(page(settled));
+  await send();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await refresh();
+    expect(read()).toMatchObject({ verification: "dispatching", routing: route });
+  }
+  await refresh();
+  expect(read()).toMatchObject({ routing: settled });
+  expect(read()).not.toHaveProperty("verification");
+  expect(deps.current().forkPanel?.messages[0].workBotRouting).toEqual(other);
+  expect(liveWorkOutcome("origin", offer, result, { source: other }, true, settled)).toBeUndefined();
+  expect(liveWorkOutcome("origin", offer, result, { source: other, fork: settled }, true, route)).toMatchObject({ routing: settled });
+  const partial = { state: "dispatching" as const, requestId: "request", targetBotId: "created" };
+  expect(liveWorkOutcome("origin", offer, result, { source: partial }, true, route)).toMatchObject({ routing: route });
+});
+
+it("retains a verified destination when a subsequent progress frame omits routing details", async () => {
+  const { send, read, refresh } = setup();
+  const result = { state: "applied", bots: [{ id: "created", action: "created", name: "Jade" }] };
+  const progress = { requestId: "request", targetBotId: "created", state: "dispatching" };
+  const routing = { ...progress, targetThreadId: "first", ownerKey: "owner", modelSelection: { instanceId: "local", model: "initial" } };
+  vi.mocked(api).mockResolvedValueOnce({ result, routingState: "dispatching" })
+    .mockResolvedValueOnce({ messages: [{ id: "source", workBotRouting: routing }] })
+    .mockResolvedValueOnce({ messages: [{ id: "source", workBotRouting: progress }] });
+  await send();
+  await refresh();
+  await refresh();
+  expect(read()).toMatchObject({ verification: "dispatching", routing });
+});
+
 it.each(["waiting_choice", "dispatching", "cancelled", "other-request", "other-owner", "other-target", "other-thread", "new-model", "blocked", "stopping", "cleared", "deleted"])(
   "reconciles a source page loaded during verification only for the same unfinished handoff (%s)", async scenario => {
     const { deps, read, send } = setup();

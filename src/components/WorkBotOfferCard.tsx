@@ -20,10 +20,10 @@ function OpenRecoveredBot({ id, threadId, name }: { id: string; threadId: string
     const controller = new AbortController();
     pending.current = controller;
     setStatus("opening");
-    dispatch({ type: "openCreatedWorkBot", id, threadId, signal: controller.signal, onSettled: opened => {
+    dispatch({ type: "openCreatedWorkBot", id, threadId, signal: controller.signal, onSettled: (opened, reason) => {
       if (controller.signal.aborted) return;
       pending.current = null;
-      setStatus(opened ? undefined : "failed");
+      setStatus(opened || reason === "overtaken" ? undefined : "failed");
     } });
   };
   return <>
@@ -51,7 +51,7 @@ export function WorkBotOfferCard({ card: live, threadId, messageId }: { card: Op
   const available = destination && !destination.hidden;
   const possibleContinuation = result?.state === "denied" && !!card.teamSetupRequest?.workBotOffer?.sourceMessageId;
   const source = useStoreSelector<ReturnType<typeof workSourceSnapshot>>(state =>
-    possibleContinuation || decision?.phase === "applied" || decision?.phase === "uncertain"
+    possibleContinuation || createdId || decision?.phase === "applied" || decision?.phase === "uncertain"
       ? workSourceSnapshot(state, card, threadId) : {}, sameFields);
   const applied = decision?.phase === "applied" ? decision : undefined;
   const legacyDecline = possibleContinuation && !source.source && !source.fork && !applied?.routing && !applied?.routingState &&
@@ -61,7 +61,7 @@ export function WorkBotOfferCard({ card: live, threadId, messageId }: { card: Op
     ? decision
     : decision?.phase === "uncertain" && (!confirmed || continuedHere || (result?.state === "applied" && live.teamSetupRequest?.workBotOffer?.sourceMessageId))
       ? decision : undefined;
-  const liveRoute = liveWorkOutcome(threadId, card, result, source, true);
+  const liveRoute = liveWorkOutcome(threadId, card, result, source, true, applied?.routing);
   const outcome = liveRoute?.verification ? undefined : liveRoute;
   const recovery = outcome || legacyDecline ? undefined : unresolved;
   const remote = createdId && threadId && canAnswer && !destination && !recovery && result?.state === "applied" &&
@@ -85,7 +85,7 @@ export function WorkBotOfferCard({ card: live, threadId, messageId }: { card: Op
     : undefined);
   const routingState = outcome?.routing?.state ?? applied?.routing?.state ?? applied?.routingState;
   const continued = continuedHere && !recovery && !appliedError && routingState === "dispatched";
-  const keepReceipt = !!(applied?.routing || (continuedHere && applied?.routingState) || (legacyDecline && applied?.legacyDecline)) && !outcome;
+  const keepReceipt = !!(applied?.routing || applied?.routingState || (legacyDecline && applied?.legacyDecline)) && !outcome;
   useEffect(() => {
     if (!key || decision?.phase === "pending" || appliedError || recovery || keepReceipt) return;
     if (continuedHere && !outcome && canAnswer && messageId && card.teamSetupRequest && result) {
@@ -115,7 +115,7 @@ export function WorkBotOfferCard({ card: live, threadId, messageId }: { card: Op
     {pending && !card.teamSetupRequest?.workBotOffer?.contextBlock && <p className="mt-2 text-sm text-ink-secondary">{t("workBotOffer.queuedNotice")}</p>}
     {pending && card.teamSetupRequest?.workBotOffer?.contextBlock && <p role="status" className="mt-2 text-sm text-ink-secondary">{t(card.teamSetupRequest.workBotOffer.contextBlock === "data" ? "server.workBot.dataUnavailable" : "server.workBot.fileUnavailable")}</p>}
     {error && <p role="alert" className="mt-2 break-words text-sm text-ink">{plainErrorLine(error) ?? error}</p>}
-    {continuedHere && !recovery && !appliedError && routingState === "held_for_review" && <p role="status" className="mt-2 text-sm text-ink-secondary">{t("workBotRouting.heldCopy")}</p>}
+    {(continuedHere || created) && !recovery && !outcome?.error && routingState === "held_for_review" && <p role="status" className="mt-2 text-sm text-ink-secondary">{t("workBotRouting.heldCopy")}</p>}
     {threadId && messageId && canAnswer && recovery && (
       <div className="mt-3 flex flex-wrap items-center gap-2" aria-busy={!!recovery.checking}>
         {recovery.phase === "applied" && <span role="status" className="text-sm text-ink-secondary">

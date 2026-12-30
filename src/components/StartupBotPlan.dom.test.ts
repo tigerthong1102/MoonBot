@@ -81,6 +81,17 @@ it('uses the verified plan from the web home composer and preserves the chosen m
  await act(async()=>node.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
  expect(post).toHaveBeenCalledExactlyOnceWith({model:'qwen/qwen4-max',text:'Hi',stream:true,id:expect.any(String)});
  expect(node.textContent).toContain('Hello there');
+ const copy = node.querySelector<HTMLButtonElement>('button[aria-label="'+t("paidChat.copyAnswer")+'"]')!;
+ const desktopCopy = vi.fn().mockResolvedValue(true);
+ vi.stubGlobal("ogb", {copyText:desktopCopy});
+ const write = vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("Unavailable"));
+ try {
+   await act(async()=>copy.click());
+   expect(write).toHaveBeenCalledExactlyOnceWith("Hello there");
+   expect(desktopCopy).toHaveBeenCalledExactlyOnceWith("Hello there");
+   expect(node.textContent).toContain(t("chat.copyMessageDone"));
+ } finally { write.mockRestore(); }
+
  expect(node.querySelector('summary')?.getAttribute('aria-label')).toBe('Thời gian phản hồi');
  expect(node.querySelector('details')?.open).toBe(false);
  expect(node.querySelector('details')?.textContent).toContain('Chữ đầu tiên');

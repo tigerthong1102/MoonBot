@@ -4,6 +4,7 @@ import { BrowserPlanLinks, type BrowserPlanEntry } from "./BrowserPlanLinks";
 import { usePlanComposerFiles } from "./PlanComposerFiles";
 import { ArrowLeftRight, ArrowUp, Search, X, Plus, ChevronDown, Check, Clock3, Copy, Sparkles } from "lucide-react";
 import { createPortal } from "react-dom";
+import { useCopyFeedback } from "@/lib/copy-text";
 import { serverFetch } from "@/lib/relay-server";
 import { activeLocale, intlLocale, t } from "@/lib/i18n";
 
@@ -92,16 +93,15 @@ async function readPlanReply(res:Response,onChunk:(text:string)=>void){
 }
 
 function AnswerTools({answer,first,total}:{answer:string;first:number;total:number}){
-  const [copied,setCopied]=useState<"copied"|"error"|null>(null);
-  useEffect(()=>{if(!copied)return;const id=setTimeout(()=>setCopied(null),2000);return ()=>clearTimeout(id)},[copied]);
+  const {state,copy}=useCopyFeedback(answer);
   const label=t("paidChat.copyAnswer");
   const duration=t("paidChat.responseTime");
   return <div className="mt-1 flex items-start gap-1 text-xs text-ink-secondary">
     <button type="button" aria-label={label} title={label} className="grid size-10 place-items-center rounded-xl hover:bg-ink/5"
-      onClick={async()=>{try{await navigator.clipboard.writeText(answer);setCopied("copied")}catch{setCopied("error")}}}>
-      {copied==="copied"?<Check size={15}/>:<Copy size={15}/>}
+      onClick={copy}>
+      {state==="copied"?<Check size={15}/>:<Copy size={15}/>}
     </button>
-    {copied&&<span role="status" className="self-center">{copied==="copied"?t("chat.copyMessageDone"):t("paidChat.copyManually")}</span>}
+    {state!=="idle"&&<span role="status" className="self-center">{state==="copied"?t("chat.copyMessageDone"):t("paidChat.copyManually")}</span>}
     <details><summary className="grid size-10 cursor-pointer list-none place-items-center rounded-xl hover:bg-ink/5" title={duration} aria-label={duration}><Clock3 size={15}/></summary>
     <div className="rounded-xl bg-ink/5 px-3 py-2 tabular-nums">{t("paidChat.timing",{first,total})}</div></details>
   </div>;

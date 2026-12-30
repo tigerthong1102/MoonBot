@@ -35,23 +35,32 @@ function recentDecision(store: Source, threadId: string, after: number) {
     return { at: new Date(m.at).toISOString(), proposal: lines };
   }
 }
-export function kenRoomStatus(store: Source, groupId: string, threadId: string, before?: string) {
+export function kenRoomCheckpoint(store: Source, groupId: string, threadId: string) {
   const group = store.group(groupId);
   const task = store.groupTaskByThread(groupId, threadId);
   if (!group || group.dm || !task || task.archivedAt !== undefined) return;
   const parsed = form.safeParse(task.kenBrief);
   const note = parsed.success ? parsed.data : undefined;
   const { progress, blocker, next } = note ?? {};
-  const last = store.roomPulse(threadId, before);
-  const facts = {
+  const scope = {
     room: label(group.name, 100), scope: label(group.description, 120),
     task: task.titleMode === "manual" ? label(task.title, 80) : undefined,
     state: task.closedAt !== undefined ? "closed" : task.activity ?? "open",
-    last, priorAdvice: recentDecision(store, threadId, note?.at ?? 0),
-    progress: progress || undefined, blocker: blocker || undefined, next: next || undefined,
-    asOf: note && (progress || blocker || next) ? new Date(note.at).toISOString() : undefined,
   };
-  return { facts, revision: JSON.stringify([group.id, threadId, facts.room, facts.scope, facts.task, facts.state, note]) };
+  return {
+    state: scope.state,
+    revision: JSON.stringify([group.id, threadId, scope.room, scope.scope, scope.task, scope.state, note]),
+    facts: (before?: string) => ({
+      ...scope, last: store.roomPulse(threadId, before), priorAdvice: recentDecision(store, threadId, note?.at ?? 0),
+      progress: progress || undefined, blocker: blocker || undefined, next: next || undefined,
+      asOf: note && (progress || blocker || next) ? new Date(note.at).toISOString() : undefined,
+    }),
+  };
+}
+
+export function kenRoomStatus(store: Source, groupId: string, threadId: string, before?: string) {
+  const checkpoint = kenRoomCheckpoint(store, groupId, threadId);
+  return checkpoint && { facts: checkpoint.facts(before), revision: checkpoint.revision };
 }
 
 export function reviewTaskFigures(status?: Record<string, unknown>) {

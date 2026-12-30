@@ -1,4 +1,5 @@
 import { delegation, departmentReports, maxHandoffFocusBytes, readPlan } from "./ken-departments.mjs";
+import { invalidConclusion } from "./ken-conclusion.mjs";
 import { recheckHandoffs, tableDifferences, verifyHeadlines } from "./ken-arithmetic.mjs";
 import {marketGuidance} from "../opc-market-guidance.mjs";
 import { councilRound } from "./council-round.mjs";
@@ -213,7 +214,7 @@ export function acceptTeamTurn(state, turn, answer, complete, usedModel) {
   if (!complete || !answer.trim()) return;
   if (role === "chief") {
     const plan = readPlan(answer, turn.options, state.supportTeams);
-    if (!plan || (!plan.roles.length && recheckHandoffs([{ answer:plan.focus }]).length)) return;
+    if (!plan || (!plan.roles.length && invalidConclusion(plan.focus))) return;
     state.roles = plan.roles;
     state.focus = Buffer.byteLength(plan.focus) <= maxHandoffFocusBytes ? plan.focus : undefined;
     const reply = [plan.focus, ...plan.roles.map(({name, task, model, reason}) => name + " — " + task + (model ? "\n" + model + " · " + reason : ""))].join("\n");
@@ -221,7 +222,7 @@ export function acceptTeamTurn(state, turn, answer, complete, usedModel) {
   }
   const total = state.roles.length + 3;
   if (role === "coordinator") {
-    if (recheckHandoffs([{ answer }]).length) return;
+    if (invalidConclusion(answer)) return;
     return { reply: answer, total, done: true };
   }
   const handoff = { role, name: job?.name, task:job?.task, model: usedModel, answer };

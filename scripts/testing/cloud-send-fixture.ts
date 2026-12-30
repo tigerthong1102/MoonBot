@@ -7,6 +7,7 @@
 // and a fake 1Password SDK; no network.
 import { randomBytes } from "node:crypto";
 import { spawn, type ChildProcess } from "node:child_process";
+import { once } from "node:events";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -201,7 +202,7 @@ exports.createClient = async ({ auth }) => {
  * with an installation of its own as the desktop app registers one, My Cloud registering itself as a Cloud home does.
  * `env`: more of both servers' environment. `cloudEngine`: lines run at the start of My Cloud's synthetic Claude CLI, to
  * script its turns (fake-claude-cli.ts). */
-export async function launchCloudSendFixture({ onePasswordToken, cloudOnePasswordToken = onePasswordToken, onePasswordItems = [], bitwarden, toolCalls = 0, broker, env = {}, cloudEnv = {}, cloudExecArgv = [], cloudEngine = "", desktopEngine = "", space, cloudSignedIn = true, team }: {
+export async function launchCloudSendFixture(options: {
   onePasswordToken: string; cloudOnePasswordToken?: string; toolCalls?: number;
   /** A fake Bitwarden tool already in each server's data folder, holding this one account (no download, no network). */
   bitwarden?: FakeBwAccount;
@@ -229,12 +230,29 @@ export async function launchCloudSendFixture({ onePasswordToken, cloudOnePasswor
   cloudSignedIn?: boolean;
 }): Promise<CloudSendFixture> {
   const root = mkdtempSync(join(tmpdir(), "omb-cloud-send-"));
+  const children = new Set<ChildProcess>();
+  const cleanup = async () => {
+    await Promise.all([...children].map(child => waitForExit(child, { signal: "SIGTERM" })));
+    await removeTempDir(root);
+  };
+  try {
+    return await openCloudSendFixture(options, root, children, cleanup);
+  } catch (error) {
+    await cleanup();
+    throw error;
+  }
+}
+
+async function openCloudSendFixture(
+  options: Parameters<typeof launchCloudSendFixture>[0], root: string, children: Set<ChildProcess>, cleanup: () => Promise<void>,
+): Promise<CloudSendFixture> {
+  const { onePasswordToken, cloudOnePasswordToken = onePasswordToken, onePasswordItems = [], bitwarden, toolCalls = 0, broker,
+    env = {}, cloudEnv = {}, cloudExecArgv = [], cloudEngine = "", desktopEngine = "", space, cloudSignedIn = true, team } = options;
   const secret = randomBytes(32).toString("base64url");
   const ownerCapability = randomBytes(32).toString("base64url");
   const answers: string[] = [];
   const labels: string[] = [];
   let logs = "";
-  const children = new Set<ChildProcess>();
   const remember = async (response: Response) => { answers.push(await response.clone().text()); return response; };
 
   async function start(name: string, own: NodeJS.ProcessEnv, port: number, extra: string[] = [], ipc = false, acceptedToken = onePasswordToken, calls = 0, engine = "", signedIn = true): Promise<ChildProcess> {
@@ -266,14 +284,20 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-cl
         OMB_PORT: String(port), OMB_WEBHOOK_PORT: String(port + 1), OMB_DUCKDB_DIR: fakeOnePassword(join(home, "native"), acceptedToken, onePasswordItems), ...env, ...own },
       stdio: ["ignore", "pipe", "pipe", ...(ipc ? ["ipc" as const] : [])],
     });
-    children.add(child);
-    child.on("close", () => children.delete(child));
     child.stdout?.on("data", (chunk) => { logs += chunk; });
     child.stderr?.on("data", (chunk) => { logs += chunk; });
     const deadline = Date.now() + hostTimeout(30_000);
+    await once(child, "spawn");
+    children.add(child);
+    child.on("close", () => children.delete(child));
     for (;;) {
-      if (child.exitCode !== null) throw new Error(`${name} exited:\n${logs}`);
-      try { if ((await fetch(`http://127.0.0.1:${port}/api/health`)).ok) return child; } catch {}
+      if (child.exitCode !== null || child.signalCode !== null) throw new Error(`${name} exited:\n${logs}`);
+      try {
+        const signal = AbortSignal.timeout(Math.max(1, deadline - Date.now()));
+        const response = await fetch(`http://127.0.0.1:${port}/api/health`, { signal });
+        const health = await response.json() as { app?: string; pid?: number };
+        if (response.ok && health.app === "openmausbot" && (health.pid === undefined || health.pid === child.pid)) return child;
+      } catch {}
       if (Date.now() > deadline) throw new Error(`${name} did not start:\n${logs}`);
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
@@ -304,18 +328,25 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-cl
     OMB_CLOUD_BOOTSTRAP_SECRET: secret, OMB_PUBLIC_URL: `https://${CLOUD_HOST}`, ...(broker ? { OMB_COMPOSIO_BROKER_URL: broker.url } : {}), ...cloudEnv, ...more }, cloudPort, cloudExecArgv, false, cloudOnePasswordToken, 0, cloudEngine, cloudSignedIn);
   let cloud = await startCloud();
 
-  const mintCode = async (label: string) => {
+  const mintCode = async (label: string, signal = AbortSignal.timeout(hostTimeout(10_000))) => {
     const body = JSON.stringify({ label, ttlSeconds: 300 });
     const timestamp = String(Math.floor(Date.now() / 1000)), nonce = randomBytes(16).toString("base64url");
-    const response = await fetch(`${cloudBase}/api/cloud/pairing`, { method: "POST", headers: { ...EDGE, "content-type": "application/json",
+    const response = await fetch(`${cloudBase}/api/cloud/pairing`, { method: "POST", signal, headers: { ...EDGE, "content-type": "application/json",
       "x-omb-cloud-timestamp": timestamp, "x-omb-cloud-nonce": nonce, "x-omb-cloud-signature": `v1=${cloudPairingSignature(secret, timestamp, nonce, body)}` }, body });
     // A Cloud that turns the request away says why, instead of handing main a code that is not there.
     if (!response.ok) throw new Error(`My Cloud gave no one-time code: HTTP ${response.status} ${await response.text()}`);
-    return ((await response.json()) as { code: string }).code;
+    const { code } = await response.json() as { code?: string };
+    if (!code || typeof code !== "string") throw new Error("My Cloud gave no one-time code");
+    return code;
   };
   const pairOwner = async () => {
-    const paired = await fetch(`${cloudBase}/api/auth/pair`, { method: "POST", headers: { ...EDGE, "content-type": "application/json" }, body: JSON.stringify({ code: await mintCode("OpenMausBot app (Cloud)") }) });
-    return ((await paired.json()) as { token: string }).token;
+    const signal = AbortSignal.timeout(hostTimeout(10_000));
+    const code = await mintCode("OpenMausBot app (Cloud)", signal);
+    const paired = await fetch(`${cloudBase}/api/auth/pair`, { method: "POST", signal, headers: { ...EDGE, "content-type": "application/json" }, body: JSON.stringify({ code }) });
+    if (!paired.ok) throw new Error(`My Cloud refused owner pairing: HTTP ${paired.status}`);
+    const { token } = await paired.json() as { token?: string };
+    if (!token || typeof token !== "string") throw new Error("My Cloud returned no owner session");
+    return token;
   };
   let owner = await pairOwner();
   const signedRequest = async (base: string, method: string, path: string, body: string) => {
@@ -420,18 +451,28 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-cl
     };
   }
 
-  const local = async (method: string, path: string, body?: unknown) => {
-    const response = await remember(await fetch(`${desktopBase}${path}`, { method, headers: {
-      "x-openmausbot-desktop-owner": ownerCapability, ...(body === undefined ? {} : { "content-type": "application/json" }) },
+  const desktopRequest = (base: string, capability: string) => async (method: string, path: string, body?: unknown, signal?: AbortSignal) => {
+    const response = await remember(await fetch(`${base}${path}`, { method, signal, headers: {
+      "x-openmausbot-desktop-owner": capability, ...(body === undefined ? {} : { "content-type": "application/json" }) },
     body: body === undefined ? undefined : JSON.stringify(body) }));
     return { status: response.status, body: parse(await response.text()) };
+  };
+  const local = desktopRequest(desktopBase, ownerCapability);
+  const waitForDesktop = async (request: ReturnType<typeof desktopRequest>) => {
+    const signal = AbortSignal.timeout(hostTimeout(10_000));
+    for (let tries = 0; ; tries++) {
+      const { status } = await request("GET", "/api/bots", undefined, signal);
+      if (status === 200) return;
+      if (tries >= 50) throw new Error(`Desktop could not initialize bots: HTTP ${status}`);
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
   };
   const onCloud = async (method: string, path: string, body?: unknown) => {
     const response = await remember(await fetch(`${cloudBase}${path}`, { method, headers: { ...EDGE, authorization: `Bearer ${owner}`,
       ...(body === undefined ? {} : { "content-type": "application/json" }) }, body: body === undefined ? undefined : JSON.stringify(body) }));
     return { status: response.status, body: parse(await response.text()) };
   };
-  for (let tries = 0; (await local("GET", "/api/bots")).status !== 200 && tries < 50; tries++) await new Promise((resolve) => setTimeout(resolve, 100));
+  await waitForDesktop(local);
 
   const handlers = new Map<string, (...args: unknown[]) => unknown>();
   const port = { postMessage: (message: unknown) => { desktop.send(message as object); } };
@@ -531,13 +572,8 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-cl
       return child;
     };
     let child = await startIt();
-    const deskLocal: CloudSendDesk["local"] = async (method, path, body) => {
-      const response = await remember(await fetch(`${base}${path}`, { method, headers: { "x-openmausbot-desktop-owner": capability, ...(body === undefined ? {} : { "content-type": "application/json" }) },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }) }));
-      return { status: response.status, body: parse(await response.text()) };
-    };
-    const ready = async () => { for (let tries = 0; (await deskLocal("GET", "/api/bots")).status !== 200 && tries < 50; tries++) await new Promise((resolve) => setTimeout(resolve, 100)); };
-    await ready();
+    const deskLocal = desktopRequest(base, capability);
+    await waitForDesktop(deskLocal);
     const journalFile = join(root, `${name}-one-home.json`), keepFile = join(root, `${name}-one-home-keep.json`);
     const deskAccount: CloudSendDesk["account"] = { state: structuredClone(account.state), exportHome: async () => ({ notHeld: true }),
       pairTeam: async () => { throw Object.assign(new Error("You're no longer in this team."), { gone: true }); } };
@@ -592,7 +628,7 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-cl
         deskMain.close();
         await waitForExit(child, { signal: kill ? "SIGKILL" : "SIGTERM" });
         child = await startIt();
-        await ready();
+        await waitForDesktop(deskLocal);
         deskMain = wireIt();
         listenIt();
       },
@@ -630,7 +666,7 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-cl
         owner = await pairOwner();
       }
       desktop = await startDesktop(dataDir);
-      for (let tries = 0; (await local("GET", "/api/bots")).status !== 200 && tries < 50; tries++) await new Promise((resolve) => setTimeout(resolve, 100));
+      await waitForDesktop(local);
       main = wire();
       listen();
     },
@@ -653,10 +689,12 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-cl
     grant: async (label) => ({ origin: cloudBase, code: await mintCode(label), expiresAt: Date.now() + 300_000 }),
     addDesk,
     async close() {
-      main.close();
-      for (const desk of desks) desk.close();
-      for (const child of children) await waitForExit(child, { signal: "SIGTERM" });
-      await removeTempDir(root);
+      try {
+        main.close();
+        for (const desk of desks) desk.close();
+      } finally {
+        await cleanup();
+      }
     },
   };
 }

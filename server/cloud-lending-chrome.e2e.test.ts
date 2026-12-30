@@ -428,7 +428,8 @@ lines.on("close", () => process.exit(0));
     expect(refused.isError).toBe(true);
     expect(said(refused)).toContain(SOMEONE_ELSE);
     // Its claim on the browser dropped that connection, and nothing new reached Chrome.
-    await until(() => fake.live.size === 0, "the held connection to drop");
+    await until(() => fake.live.size === 0 && engineEvents().at(-1)?.event === "closed",
+      "both Chrome and the browser engine to observe the held connection closing");
     expect(fake.seen).toHaveLength(1);
     expect(engineEvents().at(-1)?.event).toBe("closed");
     // While that turn holds the browser, the door itself turns a connection away.

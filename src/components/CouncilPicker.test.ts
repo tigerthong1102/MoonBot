@@ -4,6 +4,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { advisoryPrefix, roomQuestion } from "@/lib/replies";
+import { intlLocale } from "@/lib/i18n";
 import { KenCycle } from "./KenCycle";
 import { CouncilPicker } from "./CouncilPicker";
 
@@ -395,13 +396,72 @@ it("counts distinct adviser models against the chosen panel size and shows the p
   }
 });
 
-it("marks the last report as historical when a newer statement is blocked and distinguishes local scenarios", async () => {
+it("shows the opening time instead of an unusable statement upload", async () => {
+  const node = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(node);
+  try {
+    vi.stubGlobal("ogb", { platform: "darwin" });
+    const opens = Date.now() + 6 * 86_400_000;
+    save.mockResolvedValue({ seats: [], schedule: {
+      state: "waiting", pending: false, due: opens + 86_400_000, statementOpensAt: opens, config: { unit: "USD" },
+    } });
+    flushSync(() => root.render(createElement(KenCycle, { group: { id: "team" } as Group, threadId: "job", closed: false })));
+    const review = node.querySelector("details")!;
+    flushSync(() => { review.open = true; review.dispatchEvent(new Event("toggle")); });
+    await vi.waitFor(() => expect(node.querySelector("p bdi")?.textContent).toBe(new Date(opens).toLocaleString(intlLocale())));
+    expect(node.querySelector("input[type=file]")).toBeNull();
+  } finally {
+    flushSync(() => root.unmount());
+    node.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
+it.each(["statement", "correct"])("allows a paused owner to choose %s without starting a paid review", async action => {
+  const node = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(node);
+  try {
+    vi.stubGlobal("ogb", { platform: "darwin" });
+    save.mockClear();
+    save.mockResolvedValue({ seats: [], schedule: {
+      key: "paused", revision: 7, state: "paused", pending: false, due: Date.now() + 12 * 3_600_000,
+      ratings: [], count: 1, config: { goal: "Continuity", warning: 20, unit: "USD" },
+      last: { asOf: Date.now(), headroom: 90, accounts: {}, operations: {}, decision: { pick: 0 }, advice: [],
+        evidence: { checks: [] },
+        analysis: { options: [{ jobs: ["X"], cover: null, expected: [4, 5, 6] }], risks: [], costsOfInaction: [4, 5, 6] } },
+    } });
+    flushSync(() => root.render(createElement(KenCycle, { group: { id: "team" } as Group, threadId: "job", closed: false })));
+    const review = node.querySelector("details")!;
+    flushSync(() => { review.open = true; review.dispatchEvent(new Event("toggle")); });
+    await vi.waitFor(() => expect(node.querySelectorAll("input[type=file]")).toHaveLength(3));
+    const label = action === "statement" ? "Scheduled" : "Retry review";
+    const input = [...node.querySelectorAll<HTMLInputElement>("input[type=file]")]
+      .find(el => el.closest("label")?.textContent?.includes(label))!;
+    expect(input.disabled).toBe(false);
+    Object.defineProperty(input, "files", { value: [new File(['{"source":"new"}'], "statement.json")] });
+    flushSync(() => input.dispatchEvent(new Event("change", { bubbles: true })));
+    expect(input.disabled).toBe(true);
+    expect(input.nextElementSibling?.classList.contains("peer-disabled:cursor-not-allowed")).toBe(true);
+    expect(input.nextElementSibling?.classList.contains("peer-disabled:opacity-45")).toBe(true);
+    const posts = () => save.mock.calls.filter(call => call[1]?.method === "POST");
+    await vi.waitFor(() => expect(posts()).toHaveLength(1));
+    expect(JSON.parse(posts()[0]![1].body)).toEqual({ key: "paused", revision: 7, action, data: { source: "new" } });
+    await vi.waitFor(() => expect(input.disabled).toBe(false));
+  } finally {
+    flushSync(() => root.unmount());
+    node.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
+it.each([false, true])("keeps prior advice historical after a block or a new goal (superseded %s)", async superseded => {
   const node = document.body.appendChild(document.createElement("div"));
   const root = createRoot(node);
   try {
     vi.stubGlobal("ogb", { platform: "darwin" });
     save.mockResolvedValue({ seats: [], schedule: {
-      state: "blocked", failure: "expired", pending: true, due: Date.now(), ratings: [], count: 1,
+      ...(superseded ? { state: "waiting", superseded, pending: false } : { state: "blocked", failure: "expired", pending: true }),
+      due: Date.now(), ratings: [], count: 1,
       config: { goal: "Margin", warning: 20, unit: "USD" },
       last: { asOf: Date.now(), headroom: 90, accounts: {}, operations: {}, decision: { pick: 0, basis: "Previous advice 10%×300=30" }, advice: [],
         evidence: { combined: [{ ids: ["H7", "T"], days: 30, byPick: [34, -50], noAction: -210, withoutOrders: { cover: "H7", expected: -86 } }],
@@ -416,8 +476,12 @@ it("marks the last report as historical when a newer statement is blocked and di
     const review = node.querySelector("details")!;
     flushSync(() => { review.open = true; review.dispatchEvent(new Event("toggle")); });
     await vi.waitFor(() => expect(node.textContent).toContain("Previous advice"));
-    expect(node.querySelector('[role="alert"]')?.textContent).toContain("24");
-    expect(node.querySelector("button")!.disabled).toBe(true);
+    if (!superseded) {
+      expect(node.querySelector('[role="alert"]')?.textContent).toContain("24");
+      expect(node.querySelector("button")!.disabled).toBe(true);
+    } else {
+      expect(node.querySelector("label code[dir=ltr]")?.textContent).toContain('"offers": [], "risks": []');
+    }
     const historical = node.querySelector<HTMLDetailsElement>("details details")!;
     expect(historical.open).toBe(false);
     expect(historical.textContent).toContain("Previous advice 10%×300=30");
@@ -445,13 +509,15 @@ it.each(["budget", "interrupted", "review"])("requires separate consent for the 
   try {
     vi.stubGlobal("ogb", { platform: "darwin" });
     save.mockResolvedValue({ seats: [], schedule: { key: "frozen", revision: 4, state: failure === "interrupted" ? "paused" : "blocked",
-      failure, pending: true, config: { goal: "Trial".repeat(100), unit: "CAD" } } });
+      failure, invalidDecision: failure === "review", pending: true, pendingStatement: { source: "Revised ledger", asOf: Date.now() },
+      config: { goal: "Trial".repeat(100), unit: "CAD" } } });
     flushSync(() => root.render(createElement(KenCycle, { group: { id: "team" } as Group, threadId: "orders", closed: false })));
     const review = node.querySelector("details")!;
     flushSync(() => { review.open = true; review.dispatchEvent(new Event("toggle")); });
     const click = (label: string) => flushSync(() => [...node.querySelectorAll("button")].find(b => b.textContent === label)!.click());
     const posts = () => save.mock.calls.filter(call => call[1]?.method === "POST");
     await vi.waitFor(() => expect(node.textContent).toContain("Retry review"));
+    if (failure === "review") expect(node.textContent).toContain("Answer · Rejected · Needs fact checking");
     if (failure === "budget") expect(node.textContent).toContain("Usage cap reached");
     for (const label of ["Delete · New statement", "Delete · Scheduled reviews"]) {
       click(label);
@@ -469,7 +535,9 @@ it.each(["budget", "interrupted", "review"])("requires separate consent for the 
     expect(original.isConnected).toBe(false);
     expect(document.activeElement?.textContent).toBe("Cancel");
     const confirm = [...node.querySelectorAll("button")].find(b => b.textContent === "Confirm · Retry review")!;
-    const fee = document.getElementById(confirm.getAttribute("aria-describedby")!);
+    const [feeId, statementId] = confirm.getAttribute("aria-describedby")!.split(" ");
+    const fee = document.getElementById(feeId!);
+    expect(document.getElementById(statementId!)?.textContent).toContain("Revised ledger");
     expect(fee?.textContent).toContain("Earlier usage still counts. This may incur additional charges.");
     flushSync(() => confirm.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 2 })));
     expect(posts()).toHaveLength(0);

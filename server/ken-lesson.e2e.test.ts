@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 import { launchVerificationServer, runControlOmb } from "../scripts/control-omb.ts";
 import { ownTurnText } from "./testing/room-handoff-agent.ts";
-import { waitForExit } from "./testing/cleanup.ts";
 
 it("keeps reviewed company procedures out of the default CEO's other tasks, rooms, recall and skills", async ({ onTestFinished }) => {
   const scratch = mkdtempSync(join(tmpdir(), "ken-room-"));
@@ -124,6 +123,6 @@ it("keeps reviewed company procedures out of the default CEO's other tasks, room
     expect(JSON.stringify(forgotten)).not.toMatch(/N706|73 kg/);
     expect(ownTurnText(await send(south, "Check again."))).toContain("36 kg");
   } finally {
-    await waitForExit(fixture.child, { signal: "SIGTERM" });
+    await fixture.close();
   }
 }, 150000);

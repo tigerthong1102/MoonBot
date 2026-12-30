@@ -6,14 +6,19 @@ import { launchVerificationServer, runControlOmb, type VerificationServer } from
 
 describe("usage ledger through real turns", () => {
   let session: VerificationServer;
+  let launching: Promise<VerificationServer>;
 
   beforeEach(async () => {
-    session = await launchVerificationServer();
+    launching = launchVerificationServer();
+    session = await launching;
   }, 60_000);
 
   afterEach(async () => {
-    console.info(JSON.stringify(session.info));
-    await session.close();
+    const current = await launching.catch(() => undefined);
+    if (current) {
+      console.info(JSON.stringify(current.info));
+      await current.close();
+    }
   });
 
   const control = (args: string[]) => runControlOmb([...args, "--url", session.info.url]) as Promise<any>;

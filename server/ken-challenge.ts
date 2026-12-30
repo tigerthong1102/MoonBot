@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { FundingSwitch } from "../shared/ken-cycle.ts";
-import { DAY, fundingGap, horizons, note, reconcile, type Books, type opportunities } from "./ken-economics.ts";
+import { DAY, fundingGap, horizons, marginAt, note, reconcile, type Books, type opportunities } from "./ken-economics.ts";
 
 const signalKey = (text: string) => text.normalize("NFKC").toLowerCase().replace(/\s+/gu, " ").trim();
 
@@ -44,7 +44,7 @@ export function evidenceReview(b: Books, a: ReturnType<typeof opportunities>, ow
     }
     withoutOrders.expected = Number((noAction + withoutOrders.expected).toFixed(6));
     const byPick = () => a.options.map(p =>
-      Number((noAction + p.margin + (p.cover ? gains.get(p.cover)! : 0)).toFixed(6)));
+      Number((noAction + marginAt(b, p, horizons[i]!) + (p.cover ? gains.get(p.cover)! : 0)).toFixed(6)));
     return { noAction: Number(noAction.toFixed(6)), withoutOrders, byPick };
   }
   const current = currentPrecedents(b, owner);
@@ -83,16 +83,17 @@ export function evidenceReview(b: Books, a: ReturnType<typeof opportunities>, ow
   const single = conditional.filter(row => row.ids.length === 1);
   const checks = a.risks.flatMap(r => horizons.map((days, i) => {
     const avoidable = r.exposure[i]! * (r.avoidedBps / 10000);
-    // Every cover has its highest-margin feasible job set on the shortlist.
-    // A mitigation may displace a higher-margin order or a better use of the same money.
-    const protect = a.options.findIndex(p => p.cover === r.id);
-    let alternative = 0;
+    let protect = -1;
     for (const [k, p] of a.options.entries()) {
-      if (p.cover !== r.id && (alternative === protect || p.expected[i]! > a.options[alternative]!.expected[i]!)) alternative = k;
+      if (p.cover === r.id && (protect < 0 || p.expected[i]! > a.options[protect]!.expected[i]!)) protect = k;
+    }
+    let alternative = -1;
+    for (const [k, p] of a.options.entries()) {
+      if (p.cover !== r.id && (alternative < 0 || p.expected[i]! > a.options[alternative]!.expected[i]!)) alternative = k;
     }
     const other = a.options[alternative]!;
     const rival = a.risks.find(v => v.id === other.cover);
-    const displaced = protect < 0 ? null : Math.max(0, other.margin - a.options[protect]!.margin + (rival?.net[i] ?? 0));
+    const displaced = protect < 0 ? null : Math.max(0, marginAt(b, other, days) - marginAt(b, a.options[protect]!, days) + (rival?.net[i] ?? 0));
     const hurdle = displaced == null ? null : r.cost + displaced;
     const criticalPct = avoidable > 0 && hurdle !== null ? 100 * hurdle / avoidable : null;
     const cases = observations(r, days).map(v => {

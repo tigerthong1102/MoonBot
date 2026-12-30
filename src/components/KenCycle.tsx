@@ -1,5 +1,5 @@
 import { KenFigures } from "./KenFigures";
-import { ChevronDown } from "lucide-react";
+import { CalendarClock, ChevronDown, Upload } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { intlLocale, t } from "@/lib/i18n";
 import { Select } from "./Select";
@@ -163,7 +163,7 @@ function Report({ data }: { data: NonNullable<Snapshot["schedule"]> }) {
       <span className="block tabular-nums">{t("room.review.noAction")} · {money(fmt(c.noAction))}</span>
     </>;
   return <section className="space-y-2 rounded-lg bg-control p-3">
-    <strong>Ken · {data.count} · {new Date(r.asOf).toLocaleDateString(intlLocale())}</strong>
+    <strong>Ken · {t("kenGoal.recommendation")} · {data.count} · {new Date(r.asOf).toLocaleDateString(intlLocale())}</strong>
     <p><strong>{t("kenGoal.next")}</strong> · <bdi><KenFigures text={r.decision.next}/></bdi></p>
     {r.headroom <= data.config.warning && <p role="status" className="text-warning">
       {t("room.review.warning")} · {money(fmt(r.headroom) + " ≤ " + fmt(data.config.warning))}
@@ -282,12 +282,15 @@ function TaskCycle({ group, threadId, closed }: CycleProps) {
   const [error, fail] = useState(false);
   const [confirm, removing] = useState<"remove" | "discard" | "retry">();
   const confirmationId = useId();
+  const pendingId = useId();
   const actions = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<typeof confirm>(undefined);
   const cancel = () => { returnFocus.current = confirm; removing(undefined); };
   const s = snapshot?.schedule;
   const archived = closed || snapshot?.closed;
-  const retry = s?.pending && (s.failure === "budget" || s.failure === "interrupted" || s.failure === "review");
+  const retry = s?.pending && (s.retryConsent || s.failure === "budget" || s.failure === "interrupted" || s.failure === "review");
+  const untilDue = (s?.due ?? 0) - Date.now();
+  const correct = s?.state === "paused" && !s.pending && !s.superseded && s.last?.decision.pick != null && untilDue > 0;
   const needsStatement = s?.state === "blocked" && ["expired", "reconcile", "liquidity"].includes(s.failure ?? "");
   useLayoutEffect(() => {
     returnFocus.current = undefined;
@@ -333,18 +336,39 @@ function TaskCycle({ group, threadId, closed }: CycleProps) {
           {!archived && <p>{t(stateLabel[s.state])}
             {s.state === "waiting" && <> · {!s.pending && s.due <= Date.now() ? t("room.review.ledger") : t("mobileChat.aiState_planned") + " · " + new Date(s.due).toLocaleString(intlLocale())}</>}
           </p>}
-          {!archived && s.state === "blocked" && <p role="alert" className="text-sm text-warning">{blockedReason(s.failure)}</p>}
-          {s.last && (s.pending || s.state === "blocked" ? <details>
+          {!archived && s.state === "blocked" && <p role="alert" className="text-sm text-warning">
+            {s.invalidDecision ? [t("kenGoal.answer"), t("kenGoal.rejected"), t("kenGoal.review")].join(" · ") : blockedReason(s.failure)}
+          </p>}
+          {!archived && s.pendingStatement && <p id={pendingId} className="text-sm [overflow-wrap:anywhere]">
+            {t("room.review.ledger")} · <bdi>{s.pendingStatement.source}</bdi> · <bdi>{new Date(s.pendingStatement.asOf).toLocaleString(intlLocale())}</bdi>
+          </p>}
+          {s.last && (s.superseded || s.pending || s.state === "blocked" ? <details key={s.key}>
             <summary className="cursor-pointer text-sm touch:min-h-11 touch:py-2">{t("room.review.previous")} · {new Date(s.last.asOf).toLocaleDateString(intlLocale())}</summary>
             <Report data={s}/>
           </details> : <Report data={s}/>)}
-          {!archived && s.state !== "running" && (!s.pending || s.state !== "waiting") && (["statement", "close"] as const).map(kind =>
-            kind === "close" && (s.pending || !s.last) ? null : <label className="block" key={kind}>
-              {t(kind === "statement" ? "room.review.ledger" : "room.review.closing")} · JSON
-              <input className="mt-1 block w-full" type="file" accept=".json" onChange={e => {
+          {!archived && !s.pending && s.state !== "running" && s.statementOpensAt !== undefined &&
+            <p className="flex items-start gap-2 text-sm text-ink-secondary">
+              <CalendarClock aria-hidden="true" className="mt-0.5 size-4 shrink-0"/>
+              <span>{t("room.review.ledger")} · <bdi>{new Date(s.statementOpensAt).toLocaleString(intlLocale())}</bdi></span>
+            </p>}
+          {!archived && s.state !== "running" && (!s.pending || s.state !== "waiting") && (["statement", "correct", "close"] as const).map(kind =>
+            (kind === "close" && (s.pending || !s.last)) || (kind === "correct" && !correct) ||
+            (kind === "statement" && s.statementOpensAt !== undefined) ? null : <label className="block w-fit max-w-full" key={kind}>
+              <input className="peer sr-only" disabled={busy} type="file" accept=".json" onChange={e => {
                 const file = e.target.files?.[0]; e.target.value = "";
                 if (file && file.size <= 60000) void post(kind, file); else fail(true);
               }}/>
+              <span className={chip + " max-w-full whitespace-normal peer-focus-visible:ring-2 peer-enabled:cursor-pointer peer-enabled:hover:bg-raised-hover peer-enabled:hover:text-ink peer-enabled:active:bg-raised peer-disabled:cursor-not-allowed peer-disabled:opacity-45"}>
+                <Upload aria-hidden="true" className="size-4 shrink-0"/>
+                <span className="min-w-0 text-start [overflow-wrap:anywhere]">
+                  {kind === "correct" && t("room.review.retry") + " · "}
+                  {t(kind === "close" ? "room.review.closing" : "room.review.ledger")} · JSON
+                  {kind === "statement" && correct && <span className="block text-xs text-ink-secondary">
+                    {t("mobileChat.aiState_planned")} · <bdi>{new Date(s.due).toLocaleString(intlLocale())}</bdi>
+                  </span>}
+                </span>
+              </span>
+              {kind === "close" && <code dir="ltr" className="mt-1 block text-xs text-ink-secondary">{"\"offers\": [], \"risks\": []"}</code>}
             </label>)}
           {!archived && s.state !== "running" && (!s.pending || s.state !== "waiting") &&
             <details className="text-xs text-ink-secondary">
@@ -368,7 +392,8 @@ function TaskCycle({ group, threadId, closed }: CycleProps) {
           {confirm === "remove" && <p id={confirmationId} dir="auto" className="text-sm [overflow-wrap:anywhere]">{s.config.goal}</p>}
           <div className="flex flex-wrap gap-2">
             <button type="button" autoFocus className={chip} onClick={cancel}>{t("common.cancel")}</button>
-            <button type="button" className={chip} aria-describedby={confirm === "discard" ? undefined : confirmationId} onClick={event => {
+            <button type="button" className={chip} aria-describedby={confirm === "remove" ? confirmationId :
+              [confirm === "retry" && confirmationId, s.pendingStatement && pendingId].filter(Boolean).join(" ") || undefined} onClick={event => {
               if (event.detail > 1) return;
               removing(undefined);
               if (confirm === "retry") void post("resume", { retry: true });

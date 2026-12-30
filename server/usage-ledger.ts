@@ -7,7 +7,7 @@ import { join } from "node:path";
 import type { TraceParent, TraceStatus, TraceUsageStatus } from "../shared/usage-trace.ts";
 import type { ResolvedSender } from "../shared/wire.ts";
 import type { CostSource } from "./model-prices.ts";
-import { billableFor, type PriceList } from "./prices.ts";
+import { billableAmount, billableFor, UsdTotal, type PriceList } from "./prices.ts";
 import type { RequestAuth } from "./request-auth.ts";
 
 export type UsageBilling = "subscription" | "metered";
@@ -37,6 +37,7 @@ export interface UsageRow {
   cachedInput?: number;
   promptBytes?: { stable: number; volatile: number };
   costUsd: number | null;
+  costUsdExact?: string;
   costSource?: CostSource;
   /** Whether this turn ran under a flat subscription or metered billing when booked. */
   billing?: UsageBilling;
@@ -365,8 +366,16 @@ export function usageGroupOf(row: UsageRow, groupBy: UsageGroupBy): { key: strin
 }
 
 /** An empty group before any ledger row is booked into it. */
-function emptyGroup(key: string, label: string): UsageGroup {
-  return { key, label, turns: 0, input: 0, output: 0, cachedInput: 0, costUsd: null, estimatedUsd: null, unpriced: 0, billableUsd: null, barTokens: 0 };
+type RunningGroup = { group: UsageGroup; cost?: UsdTotal; estimated?: UsdTotal; billable?: UsdTotal };
+function emptyGroup(key: string, label: string): RunningGroup {
+  return { group: { key, label, turns: 0, input: 0, output: 0, cachedInput: 0, costUsd: null, estimatedUsd: null, unpriced: 0, billableUsd: null, barTokens: 0 } };
+}
+
+function finishGroup({ group, cost, estimated, billable }: RunningGroup): UsageGroup {
+  group.costUsd = cost?.value ?? null;
+  group.estimatedUsd = estimated?.value ?? null;
+  group.billableUsd = billable?.value ?? null;
+  return group;
 }
 
 export function costSourceOf(row: Pick<UsageRow, "costUsd" | "costSource">): CostSource | null {
@@ -388,7 +397,8 @@ export function isOnPlanRow(
 }
 
 /** Books one row into a group, keeping its raw aggregates and its additive bar total. */
-function add(group: UsageGroup, row: UsageRow, prices: PriceList | null): void {
+function add(totals: RunningGroup, row: UsageRow, cost: number | UsdTotal | null, billable: number | UsdTotal | null): void {
+  const { group } = totals;
   const input = clean(row.input);
   const output = clean(row.output);
   const cachedInput = clean(row.cachedInput);
@@ -397,14 +407,12 @@ function add(group: UsageGroup, row: UsageRow, prices: PriceList | null): void {
   group.output += output;
   group.cachedInput += cachedInput;
   group.barTokens = (group.barTokens ?? 0) + Math.max(0, input - Math.min(cachedInput, input)) + output;
-  const cost = finiteOrNull(row.costUsd);
   if (cost === null) group.unpriced += 1;
   else {
-    group.costUsd = (group.costUsd ?? 0) + cost;
-    if (costSourceOf(row) === "estimated") group.estimatedUsd = (group.estimatedUsd ?? 0) + cost;
+    (totals.cost ??= new UsdTotal()).add(cost);
+    if (row.costSource === "estimated") (totals.estimated ??= new UsdTotal()).add(cost);
   }
-  const billable = prices ? billableFor(row, prices) : null;
-  if (billable !== null) group.billableUsd = (group.billableUsd ?? 0) + billable;
+  if (billable !== null) (totals.billable ??= new UsdTotal()).add(billable);
 }
 
 /** The tokens a bar shows: the row-by-row sum when the ledger has it, or the old aggregate for older callers. */
@@ -419,9 +427,9 @@ export function summarizeUsage(
   prices: PriceList | null = null,
   splitBy: UsageSplitBy | null = null,
 ): UsageSummary {
-  const groups = new Map<string, UsageGroup>();
+  const groups = new Map<string, RunningGroup>();
   const total = emptyGroup("total", "total");
-  const splits = new Map<string, Map<string, UsageGroup>>();
+  const splits = new Map<string, Map<string, RunningGroup>>();
   const split = splitBy && splitBy !== groupBy ? splitBy : null;
   for (const row of rows) {
     const { key, label } = usageGroupOf(row, groupBy);
@@ -430,8 +438,11 @@ export function summarizeUsage(
       group = emptyGroup(key, label);
       groups.set(key, group);
     }
-    add(group, row, prices);
-    add(total, row, prices);
+    const billable = prices ? billableAmount(row, prices) : null;
+    const amount = finiteOrNull(row.costUsd);
+    const cost = amount === null ? null : UsdTotal.fromReceipt(amount, row.costUsdExact);
+    add(group, row, cost, billable);
+    add(total, row, cost, billable);
     if (!split) continue;
     let inside = splits.get(key);
     if (!inside) {
@@ -444,12 +455,12 @@ export function summarizeUsage(
       piece = emptyGroup(pieceOf.key, pieceOf.label);
       inside.set(pieceOf.key, piece);
     }
-    add(piece, row, prices);
+    add(piece, row, cost, billable);
   }
   for (const [key, inside] of splits) {
-    groups.get(key)!.segments = [...inside.values()].sort((a, b) => barTokensOf(b) - barTokensOf(a));
+    groups.get(key)!.group.segments = Array.from(inside.values(), finishGroup).sort((a, b) => barTokensOf(b) - barTokensOf(a));
   }
-  const ordered = [...groups.values()];
+  const ordered = Array.from(groups.values(), finishGroup);
   if (groupBy === "day") ordered.sort((a, b) => a.key.localeCompare(b.key));
   else {
     ordered.sort((a, b) => {
@@ -458,7 +469,7 @@ export function summarizeUsage(
       return costB - costA || b.input + b.output - (a.input + a.output);
     });
   }
-  return { groups: ordered, total };
+  return { groups: ordered, total: finishGroup(total) };
 }
 
 export function csvCell(value: string | number | null): string {

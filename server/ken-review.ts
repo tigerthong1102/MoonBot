@@ -1,10 +1,11 @@
 import { currentPrecedents, decisionPivots, fundingDelay, studyKey, ownerPolicy, challenges, evidenceReview } from "./ken-challenge.ts";
 import { z } from "zod";
+import { invalidConclusion } from "../apps/ai-pilot/commercial/ken-conclusion.mjs";
 import { councilRound } from "../apps/ai-pilot/commercial/council-round.mjs";
-import { books, cashWithoutFunding, DAY, fundingGap, horizons, note, opportunities, rankAdvisers, reconcile, type Adviser, type Books, type Review } from "./ken-economics.ts";
+import { books, cashWithoutFunding, DAY, horizons, note, reviewOpportunities, rankAdvisers, reconcile, type Adviser, type Books, type Review } from "./ken-economics.ts";
 
 export const directorMandate = "Evaluate 30, 90 and 365 days separately. Include inaction and delayed costs, liquidity, capacity and opportunity cost. Quantify probability × exposure using records, subtract intervention cost and residual risk. Do not sum nested horizons. Without evidence give a break-even threshold, not invented odds. Keep dissent independent. Reject the initial plan when a quantified counterexample survives scrutiny. If there is no material change, say so instead of inventing a disagreement. Revisit previous decisions when results arrive.";
-export const chairMandate = "Ken owns the decision. You may reject every recommendation. Name the decisive evidence and what would reverse the decision. Compare the downside of waiting with acting. Never treat consensus or a model name as proof. Identify the single unknown most likely to flip the decision. Give the cheapest reversible check, owner, deadline and measurable stop rule.";
+export const chairMandate = "Ken selects an internal recommendation. You may reject every recommendation. Never claim to approve, commit or execute. Routine owner sign-off to execute an otherwise clear plan alone does not block a recommendation. Never presume consent or waive disputed authority, missing evidence or prerequisites. Name the decisive evidence and what would reverse the decision. Compare the downside of waiting with acting. Never treat consensus or a model name as proof. Identify the single unknown most likely to flip the decision. Give the cheapest reversible check, owner, deadline and measurable stop rule.";
 export const twinMandate = "Use only the owner's approved lessons. Distinguish growth goals, risk limits, past mistakes and current exceptions. Name a precedent only if it matches the current signal. Say exactly which action or threshold changes because of it. Explain conflicts and when to ignore it. Never infer consent or take a lesson as a current fact.";
 
 const authorityCheck = "Eligibility tests feasibility, not permission. Flag conflicting authority, changed beneficiaries, shared-source confirmations and data misuse. Require independent verification of material red flags. ";
@@ -48,7 +49,7 @@ export type Result = Review & {
   operations: z.infer<typeof operating>;
   advice: (z.infer<typeof ballot> & { id: string; critique?: z.infer<typeof challenge> })[];
   decision: z.infer<typeof ruling>;
-  analysis: ReturnType<typeof opportunities>;
+  analysis: ReturnType<typeof reviewOpportunities>["analysis"];
   delay?: ReturnType<typeof fundingDelay>;
   rejectedAll: boolean;
   evidence: ReturnType<typeof evidenceReview>;
@@ -91,10 +92,14 @@ function reassessPriorStudies(previous: Result | undefined, evidence: Result["ev
   return { withdrawn, omitPriorText };
 }
 
+export class UnverifiedDecision extends Error {}
+
 export async function reviewPeriod(m: Mandate, b: Books, history: Result[], dispatch: Dispatch): Promise<Result> {
   if (m.twin?.sharedId && !dispatch.shared) throw new Error("Approved lesson missing");
   const numbers = reconcile(b);
-  const analysis = opportunities(b, m.warning);
+  const owner = m.twin;
+  const priorities = owner ? [owner.growth, owner.risk, ...owner.lessons, owner.sharedId ? dispatch.shared : undefined].join("\n") : "";
+  const { analysis, publicCount } = reviewOpportunities(b, m.warning, m.goal, priorities);
   const person = (id: string) => {
     const member = dispatch.people.find(p => p.id === id);
     if (!member) throw new Error("Missing member");
@@ -151,42 +156,55 @@ export async function reviewPeriod(m: Mandate, b: Books, history: Result[], disp
     'As Ken delegate recurring accounting and operating reviews to two different listed staff by specialty. Set duties for each review and escalation thresholds. Use only the approved reviewIntervalDays cadence. Do not invent a daily routine. {"finance":"staff id","operations":"other staff id","instructions":"under 200 characters"}',
     staff.map(({ id, model, specialty }) => ({ id, model, specialty })), a => a.finance !== a.operations && m.staff.includes(a.finance) && m.staff.includes(a.operations));
   const { offers, risks: _risks, ...ledger } = b;
-  const table = analysis.options.map((v, pick) => ({
-    pick, ...v, delayedCash: cashWithoutFunding(b, v), fundingGap: fundingGap(b, v) || undefined, cashAboveFloor: v.cash - b.floor, cashWarning: v.cash - b.floor <= m.warning,
-  }));
+  const table = analysis.options.map((v, pick) => {
+    const delayedCash = cashWithoutFunding(b, v);
+    return { pick, ...v, delayedCash, fundingGap: delayedCash < b.floor ? b.floor - delayedCash : undefined,
+      cashAboveFloor: v.cash - b.floor, cashWarning: v.cash - b.floor <= m.warning };
+  });
   const continuity = previous ? "Last plan was proposed, never assume execution. Do not infer past estimates from current rows. " +
     (scenarios.length ? "priorPlanScenarios estimates its net under that period's local rates. Compare matching horizons only. " : "") : "";
-  const funding = table.some(row => row.delayedCash !== row.cash)
-    ? "delayedCash excludes advances and credit. If omitted, use cash. fundingGap and minimumToKeepLeader only reach the floor. toClearWarning is the total funding needed from delayedCash to exceed warningAt. Neither is a receipt. Before committing, verify funding or use a feasible fallback. Name the trigger and fallback. "
-    : "";
-  const liquidity = funding + "Compare the best profitable option outside the cash warning zone when available. " +
-    "A warning is advisory, not a veto. If accepting one, quantify the trade-off and explain why. " +
-    "potentialVsIdle is best modeled net minus doing nothing, before authority checks. Blocked margin is conditional, never a loss. " +
-    "Price delay only on cleared options proven to expire. Protection may remain. ";
   const joint = evidence.combined.length ? "combined shows what happens if all listed local rates apply together, byPick indexed by pick. Verify the conditions and additive losses before using it. Individual cases change just one rate. Never sum cases. " : "";
   const single = evidence.single ? "single applies the one confirmed local rate at its stated horizon. byPick is conditional net, indexed by pick. " : "";
   const disputed = new Set(evidence.checks.filter(c => c.cases.some(v => v.origin === "ledger" && v.conflict)).map(c => c.id));
   const risks = analysis.risks.map(r => disputed.has(r.id) ? { ...r, local: undefined } : r);
-  const warningPicks = table.filter(p => p.cashWarning).map(p => p.pick);
-  const groupCashWarnings = table.length > 12;
-  const promptTable = table.map(({ delayedCash, cashAboveFloor, cashWarning, ...row }) => ({
-    ...row, ...(groupCashWarnings ? {} : { cashAboveFloor, cashWarning }),
-    delayedCash: delayedCash !== row.cash ? delayedCash : undefined,
-    toClearWarning: delayedCash !== row.cash && delayedCash <= context.warningAt
-      ? context.warningAt + 1 - delayedCash : undefined,
-  }));
-  const data = { offers, capacity: b.capacity, risks, floor: b.floor, context: b.context, table: promptTable,
-    cashWarningPicks: groupCashWarnings ? warningPicks : undefined,
-    single: evidence.single, priorPlanScenarios: scenarios.length ? scenarios : undefined,
-    horizons, potentialVsIdle: analysis.costsOfInaction, combined: evidence.combined.length ? evidence.combined : undefined };
+  function packetFor(rows: typeof table) {
+    const visible = (scenario: typeof evidence.combined[number]) => rows === table ? scenario :
+      { ...scenario, byPick: scenario.byPick.slice(0, rows.length) };
+    const funding = rows.some(row => row.delayedCash !== row.cash)
+      ? "delayedCash excludes advances and credit. If omitted, use cash. fundingGap and minimumToKeepLeader only reach the floor. toClearWarning is the total funding needed from delayedCash to exceed warningAt. Neither is a receipt. Before committing, verify funding or use a feasible fallback. Name the trigger and fallback. "
+      : "";
+    const timing = offers.some(o => o.revenueAfterDays != null)
+      ? "Cost counts now. Revenue counts from revenueAfterDays. Use expected by horizon, not full margin. Advances affect cash separately. " : "";
+    const liquidity = funding + timing + "Honor the owner's stated priorities before ranking by profit. Compare the best profitable option outside the cash warning zone when available. " +
+      "A warning is advisory, not a veto. If accepting one, quantify the trade-off and explain why. " +
+      "potentialVsIdle is best modeled net minus doing nothing, before authority checks. Blocked margin is conditional, never a loss. " +
+      "Price delay only on cleared options proven to expire. Protection may remain. ";
+    const warningPicks = rows.filter(p => p.cashWarning).map(p => p.pick);
+    const groupCashWarnings = rows.length > 12;
+    const promptTable = rows.map(({ delayedCash, cashAboveFloor, cashWarning, ...row }) => ({
+      ...row, ...(groupCashWarnings ? {} : { cashAboveFloor, cashWarning }),
+      delayedCash: delayedCash !== row.cash ? delayedCash : undefined,
+      toClearWarning: delayedCash !== row.cash && delayedCash <= context.warningAt
+        ? context.warningAt + 1 - delayedCash : undefined,
+    }));
+    const data = { offers, capacity: b.capacity, risks, floor: b.floor, context: b.context, table: promptTable,
+      cashWarningPicks: groupCashWarnings ? warningPicks : undefined,
+      single: evidence.single?.map(visible), priorPlanScenarios: scenarios.length ? scenarios : undefined,
+      horizons, potentialVsIdle: analysis.costsOfInaction, combined: evidence.combined.length ? evidence.combined.map(visible) : undefined };
+    return { data, liquidity };
+  }
+  const full = packetFor(table);
+  const { data, liquidity } = full;
+  const promptTable = data.table;
+  const staffView = publicCount === table.length ? full : packetFor(table.slice(0, publicCount));
   const valid = (p: { pick: number }) => p.pick < table.length;
   const [accounts, operations] = await complete([
     call(person(team.finance), "finance", account,
       'Send Ken the treasury report. Compute variance = statement - (opening + receipts - payments), available = statement - restricted - due. Do not add receivables. Report only reconciliation and treasury issues. No operational judgments from the partial ledger. No inferred classification. warningAt is the cash threshold. aboveWarningBy is the signed difference. Leave warning empty unless there is an issue. Describe the issue without restating amounts. {"available":0,"variance":0,"warning":"under 180 characters"}',
       { ledger, duty: team.instructions }, a => a.variance === numbers.variance && a.available === numbers.available),
     call(person(team.operations), "operations", operating,
-      continuity + liquidity + authorityCheck + single + joint + 'Report the bottleneck, risk of delay and a feasible option to Ken. Choose one numeric pick from table (expected = net contribution after cumulative expected losses and prevention). {"pick":0,"constraint":"under 180 characters"}',
-      { ...data, duty: team.instructions }, valid),
+      continuity + staffView.liquidity + authorityCheck + single + joint + 'Report the bottleneck, risk of delay and a feasible option to Ken. Choose one numeric pick from table (expected = net contribution after cumulative expected losses and prevention). {"pick":0,"constraint":"under 180 characters"}',
+      { ...staffView.data, duty: team.instructions }, p => p.pick < publicCount),
   ]);
   const { capacity: _capacity, floor: _floor, context: _context, ...balances } = ledger;
   const packet = { ...data, ledger: balances, accounts,
@@ -198,7 +216,7 @@ export async function reviewPeriod(m: Mandate, b: Books, history: Result[], disp
       return { source, origin, asOf, conflict };
     }) })),
     ...(m.twin ? { approvedOwner: {
-    growth: m.twin.growth, risk: m.twin.risk, lessons: m.twin.lessons, excerpt: dispatch.shared,
+    growth: m.twin.growth, risk: m.twin.risk, lessons: m.twin.lessons, excerpt: m.twin.sharedId ? dispatch.shared : undefined,
   } } : {}) };
   const conflicts = evidence.checks.some(x => x.cases.some(c => c.conflict));
   const hasCases = packet.comparableCases.length > 0;
@@ -255,7 +273,7 @@ export async function reviewPeriod(m: Mandate, b: Books, history: Result[], disp
   const { idle, ...decision } = await call(chair, "decision", ruling.extend({ idle: z.union([z.literal("cleared"), z.boolean()]).optional() }), continuity + policy + chairMandate + chairHistory +
     (pivots.length ? " Pivots compare best net by pick ID at one horizon. Local replaces only confirmed rates. Delayed removes advances and credit. extraCost is the additional net forgone to clear the cash warning. These are financial comparisons only. Verify authority before switching. Explain material departures. " : "") +
     (explicitIdle ? ' No safe alternative and a binding rule fails or proof is pending: "pick":null, even if waiting is profitable. Only for a voluntary wait with no unresolved blocker through next review use pick ' + idlePlan.pick + ' with "idle":"cleared".' : "") +
-    ' Escalate to the human owner. Use each event date for its governing rule. context.day dates the review only. Ignore the system date. Use relative deadlines. ' +
+    ' Escalate to the human owner. Name the human owner as approver in next when required. Use each event date for its governing rule. context.day dates the review only. Ignore the system date. Use relative deadlines. ' +
     'Cite the controlling term and match its exact field, scope and time. Separate signing, payment and delivery. Apply verified exceptions. Exclude disputed commitments. ' +
     'In next, assign the last check before commitment or handover against an independent record. Stop on mismatch. Require all clearances and truthful declarations. Distinguish suppliers from customers. Switch only while still free. ' +
     'If law is unclear ask jurisdiction and seek qualified review. Never invent law or allege fraud. Name jobs, protections, amounts, rejection reason and KPI. {"pick":0,"basis":"under 320 characters","next":"under 150 characters","reverse":"under 150 characters"}',
@@ -263,6 +281,8 @@ export async function reviewPeriod(m: Mandate, b: Books, history: Result[], disp
       pivots: pivots.length ? pivots : undefined, operations, advice, performance: panel.map(p => ({ id: p.person.id,
         record: p.record.filter(r => r.samples || r.abstained || r.pending || r.missed) })) },
     d => d.pick === null || d.pick < table.length && (!d.idle || d.pick === idlePlan?.pick));
+  if ([decision.basis, decision.next, decision.reverse].some(invalidConclusion))
+    throw new UnverifiedDecision("Unverified decision");
   if (explicitIdle && decision.pick === idlePlan.pick && idle !== "cleared") decision.pick = null;
   const from = table[operations.pick]!, to = decision.pick === null ? null : table[decision.pick]!;
   return { ...current, assignment: team, accounts, operations, advice, decision, analysis, evidence,

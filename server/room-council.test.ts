@@ -119,9 +119,10 @@ it("checks the first delayed receipt before starting more interactive seats with
   type Input = Parameters<typeof invokeRoomCouncil>[0];
   const members = seats.map(id => ({ id, name: id })) as unknown as Input["members"];
   const room = { id: "room", name: "Room" };
+  const history = vi.fn(() => []);
   const store = {
     groupByThread: () => room, group: () => room, groupTaskByThread: () => ({}),
-    boundedActivePath: () => [], roomPulse: () => undefined, appendMessage: () => {},
+    boundedActivePath: history, roomPulse: () => undefined, appendMessage: () => {},
   } as unknown as Input["store"];
   const instance = { driverKind: "openai-compat", instanceId: "fixture" } as NonNullable<ReturnType<Input["eligible"]>>["instance"];
   const server = { dailyTokens: 20 };
@@ -144,6 +145,7 @@ it("checks the first delayed receipt before starting more interactive seats with
   });
   expect(started).toBe(1);
   expect(booked).toBe(20);
+  expect(history).toHaveBeenCalledTimes(1);
 });
 
 it.each([true, false])("waits for receipts only for a metered council (serialize=%s)", async serialize => {

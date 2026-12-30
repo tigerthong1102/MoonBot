@@ -105,6 +105,7 @@ export function ComposioUsers() {
     setProblem(null);
     try {
       const next: ComposioUsersAnswer = await api("/api/connectors/composio-users", { method: "POST", body: JSON.stringify({ userId }) });
+      forgetConnectedApps();
       if (mine === generation.current) setAnswer(next);
     } catch (cause) {
       if (mine === generation.current) setProblem(cause instanceof Error ? cause.message : String(cause));

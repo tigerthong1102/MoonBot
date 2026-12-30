@@ -105,6 +105,10 @@ describe("an automation's line in the chat", () => {
       dispatch.mockClear();
       flushSync(() => button(t("chat.automation.openLogs")).click());
       expect(dispatch).toHaveBeenCalledWith({ type: "showRoutines", section: "logs", botId: "pepper" });
+      const activity = button(t("chat.automation.activity"));
+      expect(activity.getAttribute("aria-expanded")).toBe("false");
+      flushSync(() => activity.click());
+      expect(activity.getAttribute("aria-expanded")).toBe("true");
       flushSync(() => document.querySelector<HTMLButtonElement>('[role="switch"][aria-label="' + t("chat.automation.showInChat") + '"]')!.click());
       expect(document.querySelector('[data-mid="routine"]')?.textContent).toContain("No new calls.");
     } finally {

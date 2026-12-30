@@ -1,3 +1,4 @@
+import { serverFetch } from "@/lib/relay-server";
 import { useEffect, useRef, useState } from "react";
 import labels from "../../cloudflare/startupbot-accounts/referral-login.json";
 import factors from "../../cloudflare/startupbot-accounts/referral-factor.json";
@@ -79,7 +80,7 @@ export function ReferralCredentials({ lang, route, accountChanged }: {
     setBusy(true);
     setError("");
     try {
-      const res = await fetch("/referrals", {
+      const res = await serverFetch("/referrals", {
         method: "POST", credentials: "same-origin", redirect: "error", cache: "no-store",
         headers: { "Content-Type": "application/json", "X-StartupBot-Web": "1", "X-StartupBot-Connect": "sign-in" },
         body: JSON.stringify({ action: step, email: normalized, ...proof }),

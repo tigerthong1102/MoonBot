@@ -1,3 +1,4 @@
+import { serverFetch } from "@/lib/relay-server";
 import { activeLocale, loadLocale } from "@/lib/i18n";
 import { productName } from "@/lib/brand";
 import { inviteEdition } from "../../shared/friend-invite";
@@ -15,7 +16,7 @@ async function continueAccount(route: string, fragment: string) {
       const verifier = sessionStorage.getItem(key);
       sessionStorage.removeItem(key);
       if (verifier && /^[A-Za-z0-9]{48}$/.test(code)) {
-        const result = await fetch(route, {
+        const result = await serverFetch(route, {
           method: "POST", credentials: "same-origin", redirect: "error", cache: "no-store",
           signal: AbortSignal.timeout(10000),
           headers: { "content-type": "application/json", "x-startupbot-web": "1", "x-startupbot-connect": "exchange" },
@@ -45,7 +46,7 @@ async function continueAccount(route: string, fragment: string) {
 }
 
 async function hasSession(route: string) {
-  const check = await fetch(route, {
+  const check = await serverFetch(route, {
     method: "HEAD", credentials: "same-origin", redirect: "error", cache: "no-store",
     signal: AbortSignal.timeout(10000),
   }).catch(() => null);

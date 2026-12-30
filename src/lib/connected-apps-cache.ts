@@ -70,6 +70,13 @@ export function readCachedInventory(explicit?: Storage): CachedInventory | null 
   }
 }
 
+export function clearCachedInventory(): void {
+  try {
+    store()?.removeItem(CONNECTED_APPS_CACHE_KEY);
+  } catch {
+  }
+}
+
 export function writeCachedInventory(
   services: Record<string, ConnectorStatus>,
   now: number,

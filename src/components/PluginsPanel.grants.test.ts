@@ -8,6 +8,9 @@ import type { Bot, InstanceInfo } from "@/state/store";
 const fixture = vi.hoisted(() => ({
   state: { pluginsSurface: "apps", bots: [] as unknown[], instances: [] as unknown[], config: null as unknown },
   dispatch: vi.fn(),
+  user: "alice" as string | null,
+  switchable: false,
+  launch: vi.fn(async (_url: string) => true),
   admin: true as boolean | null,
   services: {} as Record<string, unknown>,
   after: undefined as unknown,
@@ -17,6 +20,14 @@ const fixture = vi.hoisted(() => ({
 
 vi.mock("@/state/store", () => ({
   api: vi.fn(async (path: string, init?: RequestInit) => {
+    if (path === "/api/connectors/composio-users/refresh") {
+      return { available: true, choose: fixture.switchable, others: [{ userId: "bob", apps: ["apollo"] }] };
+    }
+    if (path === "/api/connectors/composio-users") {
+      if (init?.method === "POST") fixture.user = JSON.parse(String(init.body)).userId;
+      if (!fixture.user) throw new Error("Offline");
+      return { available: true, current: { userId: fixture.user, apps: Object.keys(fixture.services) } };
+    }
     if (path === "/api/connectors/catalog") {
       const cards = ["apollo", ...fixture.extraCards].map((slug) => ({ slug, label: slug[0]!.toUpperCase() + slug.slice(1), blurb: "leads", logo: null, domain: null }));
       return { cards, source: "api", configured: true, mode: "self-hosted" };
@@ -30,6 +41,7 @@ vi.mock("@/state/store", () => ({
 }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => fixture.admin }));
 vi.mock("@/lib/connected-apps", () => ({
+  forgetConnectedApps: vi.fn(),
   preloadConnectedApps: vi.fn(async () => ({ services: fixture.services, authoritative: true })),
   connectorStatusMemory: () => null,
   rememberConnectorStatus: () => {},
@@ -38,7 +50,7 @@ vi.mock("@/lib/connected-apps", () => ({
 vi.mock("@/lib/connected-apps-cache", () => ({ readCachedInventory: () => null, writeCachedInventory: () => {} }));
 vi.mock("@/lib/connector-oauth", async (original) => ({
   ...await original<typeof import("@/lib/connector-oauth")>(),
-  reserveConnectionPage: () => ({ open: async () => true, cancel: () => {} }),
+  reserveConnectionPage: () => ({ open: fixture.launch, cancel: () => {} }),
 }));
 vi.mock("@/lib/product-events", () => ({ connectorConnect: vi.fn() }));
 vi.mock("./McpServersPanel", () => ({ McpServersPanel: () => null }));
@@ -55,6 +67,7 @@ vi.mock("./EmailCard", () => ({
 vi.mock("./Avatar", () => ({ BotAvatar: () => null }));
 
 import { api } from "@/state/store";
+import { forgetConnectedApps, preloadConnectedApps } from "@/lib/connected-apps";
 import { AppGrantNotice, connectAppFromBot, showAppGrantNotice } from "./AppGrantPrompt";
 const { PluginsPanel } = await import("./PluginsPanel");
 
@@ -62,7 +75,7 @@ const { PluginsPanel } = await import("./PluginsPanel");
 
 const claude = { instanceId: "claude", capabilities: { composioMcp: true } } as unknown as InstanceInfo;
 const bot = (id: string, extra: Partial<Bot> = {}) => ({ id, name: id[0]!.toUpperCase() + id.slice(1), color: "blue", modelSelection: { instanceId: "claude", model: "m" }, ...extra }) as unknown as Bot;
-const active = { connected: true, accounts: [{ id: "ca_new", status: "ACTIVE" }] };
+const active = { connected: true, accounts: [{ id: "ca_new", alias: "work", status: "ACTIVE" }] };
 
 let host: HTMLDivElement;
 let root: Root;
@@ -83,12 +96,14 @@ const type = async (input: HTMLInputElement, value: string) => {
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 };
-/** Presses Connect, names the account, and lets one poll read the answer. */
-const connectApp = async (slug: string, resume = false) => {
+const startConnection = async (slug: string) => {
   await click(tile(slug).querySelector("button")!);
   await type(tile(slug).querySelector("form input") as HTMLInputElement, "work");
   await act(async () => { tile(slug).querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
   await flush();
+};
+const connectApp = async (slug: string, resume = false) => {
+  await startConnection(slug);
   if (resume) await click(button(tile(slug), "Continue"));
   await settlePoll();
 };
@@ -107,7 +122,11 @@ beforeEach(() => {
   fixture.state = { pluginsSurface: "apps", bots: [], instances: [claude], config: null };
   fixture.dispatch.mockReset();
   vi.mocked(api).mockClear();
+  vi.mocked(forgetConnectedApps).mockClear();
   fixture.admin = true;
+  fixture.user = "alice";
+  fixture.switchable = false;
+  fixture.launch.mockClear();
   fixture.services = {};
   fixture.after = active;
   fixture.email = null;
@@ -121,6 +140,190 @@ afterEach(async () => {
 });
 
 describe("after connecting an app", () => {
+  it.each(["waiting", "resumed", "authorizing"])("drops the original user's %s connection on a dashboard switch", async phase => {
+    fixture.switchable = true;
+    fixture.state.bots = [bot("scout", { connectorScopes: { apps: {} } })];
+    fixture.after = { connected: false, pending: true, status: "INITIATED" };
+    await open();
+    const authorization = Promise.withResolvers<{ url: string }>();
+    const original = vi.mocked(api).getMockImplementation()!;
+    vi.mocked(api).mockImplementation((path, options) => phase === "authorizing" && path.endsWith("/authorize")
+      ? authorization.promise : original(path, options));
+    try {
+      await startConnection("apollo");
+      if (phase === "resumed") {
+        await act(async () => { await vi.advanceTimersByTimeAsync(120_000); });
+        await click(button(tile(), "Continue"));
+        expect(fixture.launch).toHaveBeenCalledTimes(2);
+      }
+      fixture.services = { apollo: active };
+      fixture.after = active;
+      await click(host.querySelector<HTMLButtonElement>("[data-composio-dashboard-use]")!);
+      expect(fixture.user).toBe("bob");
+      expect(forgetConnectedApps).toHaveBeenCalledOnce();
+      expect(preloadConnectedApps).toHaveBeenLastCalledWith(true);
+      expect(vi.mocked(forgetConnectedApps).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(preloadConnectedApps).mock.invocationCallOrder.at(-1)!);
+      await act(async () => authorization.resolve({ url: "https://auth.example.com/old-user" }));
+      await settlePoll();
+      expect(writes()).toEqual([]);
+      expect(toast()).toBeNull();
+      expect(fixture.launch).not.toHaveBeenCalledWith("https://auth.example.com/old-user");
+      expect(button(tile(), "Continue")).toBeUndefined();
+      expect(tile().querySelector('[aria-label="Connected"]')).not.toBeNull();
+    } finally {
+      vi.mocked(api).mockImplementation(original);
+    }
+  });
+
+  it.each(["switched", "lost", "unknown-at-start", "already-connected", "unchanged"])("checks the self-hosted account at grant time (%s)", async scenario => {
+    fixture.state.bots = [bot("scout", { connectorScopes: { apps: {} } })];
+    if (scenario === "unknown-at-start") fixture.user = null;
+    await open();
+    if (scenario === "already-connected") fixture.services = { apollo: active };
+    await startConnection("apollo");
+    const pending = Promise.withResolvers<{ services: { apollo: typeof active } }>();
+    vi.mocked(api).mockReturnValueOnce(pending.promise);
+    await settlePoll();
+    fixture.user = scenario === "switched" ? "bob" : scenario === "lost" ? null : "alice";
+    await act(async () => pending.resolve({ services: { apollo: active } }));
+    await flush();
+    expect(writes()).toHaveLength(scenario === "unchanged" ? 1 : 0);
+    expect(Boolean(toast())).toBe(scenario === "unchanged");
+  });
+
+  it.each(["dashboard", "profile", "disconnect"])("revokes the pending grant while checking the account (%s)", async cause => {
+    fixture.switchable = true;
+    fixture.state.bots = [bot("scout", { connectorScopes: { apps: {} } })];
+    fixture.after = { connected: true, accounts: [{ id: "ca_new", alias: "work", status: "ACTIVE" }] };
+    await open();
+    await startConnection("apollo");
+    const checking = Promise.withResolvers<{ available: boolean; current: { userId: string } }>();
+    const original = vi.mocked(api).getMockImplementation()!;
+    vi.mocked(api).mockImplementation((path, options) => path === "/api/connectors/composio-users" && options?.method !== "POST"
+      ? checking.promise : original(path, options));
+    try {
+      await settlePoll();
+      expect(writes()).toEqual([]);
+      if (cause === "dashboard") {
+        await click(host.querySelector<HTMLButtonElement>("[data-composio-dashboard-use]")!);
+      } else if (cause === "profile") {
+        fixture.state.config = { profile: { email: "other@example.test" } };
+        await open();
+      } else {
+        await click(button(tile(), "Disconnect work from Apollo"));
+        fixture.after = { connected: false, status: "not_connected" };
+        await click(button(document.body.querySelector("[role=alertdialog]")!, "Disconnect"));
+      }
+      await act(async () => checking.resolve({ available: true, current: { userId: "alice" } }));
+      expect(writes()).toEqual([]);
+      expect(toast()).toBeNull();
+    } finally {
+      vi.mocked(api).mockImplementation(original);
+    }
+  });
+
+  it("does not carry a bot's opt-in over to a different user's next connection", async () => {
+    fixture.extraCards = ["bolt"];
+    fixture.state.bots = [bot("scout", { composio: false })];
+    connectAppFromBot(fixture.dispatch, "scout");
+    await open();
+    await startConnection("apollo");
+    fixture.user = "bob";
+    await settlePoll();
+    expect(writes()).toEqual([]);
+    await connectApp("bolt");
+    expect(writes()).toEqual([]);
+    expect(toast()?.textContent).toContain("No bot uses Bolt yet.");
+  });
+
+  it.each([false, true])("requires one new ACTIVE account with the requested alias (resume=%s)", async resume => {
+    const home = { id: "home", alias: "home", status: "ACTIVE" };
+    const pending = { id: "work", alias: "work", status: "INITIATED" };
+    const other = { id: "other", alias: "work", status: "ACTIVE" };
+    fixture.state.bots = [bot("scout", { connectorScopes: { apps: {} } })];
+    await open();
+    await startConnection("apollo");
+    if (resume) await click(button(tile(), "Continue"));
+    for (const accounts of [[pending, home], [home], [], [{ id: "unknown", status: "ACTIVE" }], [other]]) {
+      fixture.after = { connected: true, pending: true, accounts };
+      await settlePoll();
+      expect(writes()).toEqual([]);
+      expect(toast()).toBeNull();
+    }
+  });
+
+  it.each([true, false])("keeps the pending account's identity when resuming after timeout (same id=%s)", async same => {
+    const work = { id: "work", alias: "work", status: "INITIATED" };
+    fixture.state.bots = [bot("scout", { connectorScopes: { apps: {} } })];
+    fixture.after = { connected: false, pending: true, accounts: [work] };
+    await open();
+    await startConnection("apollo");
+    await act(async () => { await vi.advanceTimersByTimeAsync(120_000); });
+    await click(button(tile(), "Continue"));
+    fixture.after = { connected: true, accounts: [{ ...work, id: same ? work.id : "other", status: "ACTIVE" }] };
+    await settlePoll();
+    expect(writes()).toHaveLength(same ? 1 : 0);
+    expect(Boolean(toast())).toBe(same);
+  });
+
+  it.each(["identity", "poll"])("respects new bots and bot permission changes while waiting for %s", async stage => {
+    const scoped = (id: string) => bot(id, { connectorScopes: { apps: {} } });
+    fixture.state.bots = [scoped("ada"), scoped("scout"), scoped("tools"), scoped("unchanged")];
+    connectAppFromBot(fixture.dispatch, "ada");
+    await open();
+    const user = Promise.withResolvers<{ available: boolean; current: { userId: string; apps: string[] } }>();
+    if (stage === "identity") vi.mocked(api).mockReturnValueOnce(user.promise);
+    await startConnection("apollo");
+    fixture.state.bots = [
+      bot("ada", { composio: false, connectorScopes: { apps: {} } }),
+      bot("scout", { connectorScopes: { apps: { slack: "read" } } }),
+      bot("tools", { connectorScopes: { apps: {} }, connectorTools: { slack: { tools: "*" } } }),
+      scoped("new"), scoped("unchanged"),
+    ];
+    await open();
+    await act(async () => user.resolve({ available: true, current: { userId: "alice", apps: [] } }));
+    await settlePoll();
+    expect(writes()).toEqual([{ type: "updateBot", botId: "unchanged", patch: { connectorScopes: { apps: { apollo: "write" } } } }]);
+  });
+
+  it.each(["wrong-alias", "missing", "unlabelled", "ambiguous", "inactive", "no-service"] as const)(
+    "shows service state without granting a bot access on %s evidence", async scenario => {
+      fixture.state.bots = [bot("scout", { connectorScopes: { apps: {} } })];
+      const work = active.accounts[0]!;
+      const accounts = {
+        "wrong-alias": [{ ...work, alias: "home" }], missing: [], unlabelled: [{ id: "new", status: "ACTIVE" }],
+        ambiguous: [work, { ...work, id: "other" }], inactive: [{ ...work, status: "INITIATED" }], "no-service": [work],
+      }[scenario];
+      fixture.after = { connected: scenario !== "no-service", accounts };
+      await open();
+      await connectApp("apollo", true);
+      expect(writes()).toEqual([]);
+      expect(toast()).toBeNull();
+      if (scenario === "wrong-alias") expect(tile().querySelector('[aria-label="Connected"]')).not.toBeNull();
+    });
+
+  it.each(["poll", "verification", "timely"])("checks the original ten-minute deadline on Continue (%s)", async phase => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    fixture.state.bots = [bot("scout", { connectorScopes: { apps: {} } })];
+    await open();
+    await startConnection("apollo");
+    const began = Date.now();
+    vi.setSystemTime(began + (phase === "poll" ? 599_000 : 590_000));
+    await click(button(tile(), "Continue"));
+    const original = vi.mocked(api).getMockImplementation()!;
+    vi.mocked(api).mockImplementation((path, options) => {
+      if (path === "/api/connectors/composio-users" && phase === "verification") vi.setSystemTime(began + 600_001);
+      return original(path, options);
+    });
+    try {
+      await settlePoll();
+      expect(writes()).toHaveLength(phase === "timely" ? 1 : 0);
+      expect(Boolean(toast())).toBe(phase === "timely");
+    } finally {
+      vi.mocked(api).mockImplementation(original);
+    }
+  });
+
   it("cannot grant bot access from a poll that completes during removal", async () => {
     fixture.state.bots = [bot("scout", { connectorScopes: { apps: {} } })];
     fixture.after = { connected: false, pending: true, accounts: [{ id: "ca_new", alias: "work", status: "INITIATED" }] };
@@ -247,10 +450,10 @@ describe("after connecting an app", () => {
     let grants!: ReturnType<typeof useAppGrants>;
     const Probe = () => { grants = useAppGrants({ status: {}, emailConnected: null, inventoryReady: true }); return null; };
     await act(async () => root.render(createElement(Fragment, null, createElement(Probe), createElement(AppGrantNotice))));
-    await act(async () => grants.appConnected("apollo", "Apollo"));
+    await act(async () => (await grants.prepareGrant("apollo", "Apollo", false))?.(() => true));
     expect(writes()).toEqual([]);
     expect(toast()).toBeNull();
-    await act(async () => grants.appConnected("slack", "Slack"));
+    await act(async () => (await grants.prepareGrant("slack", "Slack", false))?.(() => true));
     expect(writes()).toEqual([{ type: "updateBot", botId: "scout", patch: { connectorScopes: { apps: { slack: "write" } } } }]);
   });
 

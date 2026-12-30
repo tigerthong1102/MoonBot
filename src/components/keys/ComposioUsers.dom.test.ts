@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { rememberConnectorStatus, connectorStatusMemory } from "@/lib/connected-apps";
 import { setLocale } from "@/lib/i18n";
 
 const fx = vi.hoisted(() => ({
@@ -65,6 +66,7 @@ describe("the Composio users row under the key", () => {
     expect(text()).toContain("Your Composio account already has connected apps. Use them here:");
     expect(text()).toContain("Gmail, Slack");
 
+    rememberConnectorStatus({ calendar: { connected: true } }, true);
     fx.api.mockResolvedValueOnce({
       available: true, current: { userId: "default", apps: ["gmail", "slack"], accounts: 2, overCap: [], foreign: true },
       others: [{ userId: "pg-test-1", apps: ["notion"], accounts: 1, overCap: [] }], previous: "openmausbot_this", truncated: false,
@@ -74,6 +76,7 @@ describe("the Composio users row under the key", () => {
     expect(fx.api).toHaveBeenLastCalledWith("/api/connectors/composio-users", { method: "POST", body: JSON.stringify({ userId: "default" }) });
     expect(host.querySelector("[data-composio-users-current]")!.textContent).toContain("Using the apps already connected in your Composio account (2)");
     expect(host.querySelector("[data-composio-users-current]")!.textContent).toContain("Gmail, Slack · default");
+    expect(connectorStatusMemory()).toBeNull();
     expect(host.querySelector("[data-composio-users-back]")).not.toBeNull();
     expect(fx.dispatch).not.toHaveBeenCalled();
   });

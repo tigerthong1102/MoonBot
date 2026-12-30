@@ -57,6 +57,16 @@ it.each([false, true])("dismisses chat activity on Escape, outside press and ope
       await act(async () => trigger.click());
       expect(trigger.getAttribute("aria-expanded")).toBe("true");
     };
+    const panel = document.getElementById(trigger.getAttribute("aria-controls")!)!;
+    expect(panel.hidden).toBe(true);
+    await open();
+    expect(panel.hidden).toBe(false);
+    const toggle = panel.querySelector<HTMLElement>('[role="switch"]')!;
+    toggle.focus();
+    expect(document.activeElement).toBe(toggle);
+    await act(async () => { toggle.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); });
+    expect(document.activeElement).toBe(trigger);
+    expect(panel.hidden).toBe(true);
     await open();
     await act(async () => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
     expect(trigger.getAttribute("aria-expanded")).toBe("false");

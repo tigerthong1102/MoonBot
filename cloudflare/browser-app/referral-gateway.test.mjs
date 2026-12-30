@@ -506,6 +506,92 @@ test("revoking a workspace after a bound staff handoff still ends its staff view
   assert.equal(reads,1);
 });
 
+async function inactiveWorkspaceLink(mode) {
+  const {env,id,seal,request}=await fixture();
+  const cookie=await seal(mode==="exchange" ? {temporary:true} : {});
+  const forwarded=[];
+  env.REFERRAL_PORTAL.fetch=async req=>{
+    if (req.url.endsWith("/exchange") || req.url.endsWith("/sign-in"))
+      return Response.json({userId:"other",sessionId:"referral-session",staff:true,expires:Date.now()+360000});
+    if (req.headers.has("authorization")) return new Response(null,{status:401});
+    assert.equal(req.headers.get("x-browser-user"),"other");
+    assert.equal(req.headers.get("x-linked-session"),"referral-session");
+    forwarded.push(req.url);
+    return Response.json({id:req.headers.get("x-browser-session")});
+  };
+  const start={origin,cookie,"x-startupbot-web":"1","x-startupbot-connect":mode};
+  const credentials={action:"password",email:"fixture@example.test",password:"test-only"};
+  const result=await request(mode==="account"?staff:personal,start,mode==="sign-in"?credentials:{code:"one",verifier:"two"});
+  assert.equal(result.status,200);
+  const both=cookie+"; "+result.headers.get("set-cookie").split(";")[0];
+  const {id:linkedId}=await (await request(personal,{cookie:both})).json();
+  assert.ok(linkedId && linkedId!==id);
+  const write={cookie:both,origin,"x-startupbot-web":"1","x-startupbot-session":linkedId};
+  const revoke=()=>env.WORKSPACES.get("web-session/"+id).exchange(id,null,Date.now()+60000);
+  return {env,request,write,forwarded,revoke,credentials};
+}
+
+test("workspace revocation ends personal and staff access linked to a different account",async()=>{
+  for (const mode of ["sign-in","account","exchange"]) {
+    const {env,request,write,forwarded,revoke,credentials}=await inactiveWorkspaceLink(mode);
+    const {cookie}=write;
+    assert.equal((await request(staff,{cookie})).status,200);
+    assert.equal((await request(staff,write,{action:"directory"})).status,200);
+    forwarded.length=0;
+    await revoke();
+    assert.equal(await request(personal,{cookie}),null);
+    assert.equal(await referralGateway(new Request(origin+personal,{method:"HEAD",headers:{cookie}}),env),null);
+    assert.equal((await request(personal,write,{action:"invite"})).status,401);
+    assert.equal((await request("/admin/ref",{cookie})).status,404);
+    assert.equal((await request(staff,write,{action:"directory"})).status,404);
+    assert.equal(forwarded.length,0);
+    const fresh=await request(personal,{cookie,origin,"x-startupbot-web":"1","x-startupbot-connect":"sign-in"},credentials);
+    assert.equal(fresh.status,200);
+    assert.equal(forwarded.length,0);
+    const next=cookie.split(";")[0]+"; "+fresh.headers.get("set-cookie").split(";")[0];
+    const {id}=await (await request(personal,{cookie:next})).json();
+    assert.notEqual(id,write["x-startupbot-session"]);
+    const out=await request(personal,{...write,cookie:next,"x-startupbot-session":id},{action:"logout",account:"other"});
+    assert.equal(out.headers.get("set-cookie").split(";")[0],"__Host-sb-referrals=off");
+  }
+});
+
+test("withholds a linked response and any tab proof when the workspace is revoked in flight",async()=>{
+  for (const path of [personal,staff]) {
+    const {env,request,write,revoke}=await inactiveWorkspaceLink("sign-in");
+    env.REFERRAL_PORTAL.fetch=async req=>{
+      if (req.headers.has("authorization")) return new Response(null,{status:401});
+      await revoke();
+      return Response.json({proof:"fixture"});
+    };
+    const response=await request(path,write,{action:path===staff?"unlock":"report"});
+    assert.equal(response.status,path===staff?404:401);
+    assert.equal(response.headers.has("set-cookie"),false);
+    assert.doesNotMatch(await response.text(),/fixture/);
+  }
+});
+
+test("does not forward a linked write if the workspace is revoked while checking the limit",async()=>{
+  const {env,request,write,forwarded,revoke}=await inactiveWorkspaceLink("account");
+  env.MUTATE.limit=async()=>{ await revoke(); return {success:true}; };
+  forwarded.length=0;
+  assert.equal((await request(staff,write,{action:"directory"})).status,404);
+  assert.equal(forwarded.length,0);
+});
+
+test("a workspace revoked during a new referral sign-in cannot issue a linked cookie",async()=>{
+  const {env,id,cookie,request}=await fixture();
+  env.REFERRAL_PORTAL.fetch=async req=>{
+    if (req.headers.has("authorization")) return new Response(null,{status:401});
+    await env.WORKSPACES.get("web-session/"+id).exchange(id,null,Date.now()+60000);
+    return Response.json({userId:"other",sessionId:"new",expires:Date.now()+360000});
+  };
+  const headers={cookie,origin,"x-startupbot-web":"1","x-startupbot-connect":"sign-in"};
+  const response=await request(personal,headers,{action:"password",email:"fixture@example.test",password:"test-only"});
+  assert.equal(response.status,409);
+  assert.equal(response.headers.has("set-cookie"),false);
+});
+
 test("a revoked staff handoff cannot mask the same signed-in workspace or replay a write",async()=>{
   const {env,request,cookie,write}=await fixture();
   const jar=vault(env,new Request(origin));

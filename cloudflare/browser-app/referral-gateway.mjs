@@ -9,9 +9,10 @@ const endpoint="https://referrals.internal";
 const linkedCookie="__Host-sb-referrals";
 const tabCookie="__Host-sb-ref-tab";
 async function workspaceState(env,web) {
-  if (!web || web.temporary) return "inactive";
-  if (!web.id || !web.userId || !web.token) return "unknown";
+  if (!web) return "inactive";
+  if (!web.id || !web.userId || (!web.temporary && !web.token)) return "unknown";
   if (!await browserBinding(env,web)) return "unbound";
+  if (web.temporary) return "inactive";
   const check=await env.REFERRAL_PORTAL.fetch(new Request(endpoint+"/personal",{
     method:"POST",redirect:"manual",headers:{"content-type":"application/json",
       authorization:"Bearer "+web.token,"x-browser-session":web.id,"x-browser-user":web.userId},
@@ -20,9 +21,11 @@ async function workspaceState(env,web) {
   return check.ok ? "active" : check.status===401 ? "inactive" : "unknown";
 }
 
-function linkedScope(workspace,state) {
-  // Only a binding already inactive at sign-in can be ignored. Later revocation still ends a bound staff view.
-  return {workspaceId:workspace?.id ?? null,...(state==="unbound" && {unbound:true})};
+async function issueLink(env,jar,workspace,state,identity,seconds,response) {
+  // Only a binding already inactive at sign-in can be ignored. Later revocation ends every bound referral view.
+  if (workspace && state!=="unbound" && !await browserBinding(env,workspace)) return fail(409,"account_changed");
+  return jar.set(response,linkedCookie,{id:crypto.randomUUID(),...identity,
+    workspaceId:workspace?.id ?? null,...(state==="unbound" && {unbound:true})},seconds);
 }
 
 async function exchange(request,env,jar,ip,workspace,explicit=false,staff=false) {
@@ -41,10 +44,9 @@ async function exchange(request,env,jar,ip,workspace,explicit=false,staff=false)
   if (state==="active" && workspace.userId!==userId) return fail(409,"account_changed");
   const seconds=Math.min(browserSeconds,Math.floor((expires-Date.now())/1000));
   if (!userId || !sessionId || !(seconds>0)) return fail(401,"unauthorized");
-  const conflict=await existingAccountConflict(env,jar,workspace,userId);
+  const conflict=await existingAccountConflict(env,jar,workspace,state,userId);
   if (conflict) return conflict;
-  return jar.set(json({ok:true}),linkedCookie,
-    {id:crypto.randomUUID(),userId,sessionId,...linkedScope(workspace,state),...(staff && {staff:true})},seconds);
+  return issueLink(env,jar,workspace,state,{userId,sessionId,staff},seconds,json({ok:true}));
 }
 
 function checkLink(env,linked) {
@@ -55,10 +57,10 @@ function checkLink(env,linked) {
   }));
 }
 
-async function existingAccountConflict(env,jar,workspace,userId) {
+async function existingAccountConflict(env,jar,workspace,state,userId) {
   const linked=await jar.get(linkedCookie);
   if (!linked?.sessionId || (linked.workspaceId ?? null)!==(workspace?.id ?? null) ||
-      (userId && linked.userId===userId)) return null;
+      (state==="unbound" && !linked.unbound) || (userId && linked.userId===userId)) return null;
   const check=await checkLink(env,linked);
   if (check.status===401) return null;
   return check.ok ? fail(409,"account_changed") : serviceUnavailable();
@@ -69,7 +71,7 @@ async function signIn(request,env,jar,ip,workspace) {
   const state=await workspaceState(env,workspace);
   if (state==="unknown") return serviceUnavailable();
   if (state==="active") return fail(409,"account_changed");
-  const conflict=await existingAccountConflict(env,jar,workspace);
+  const conflict=await existingAccountConflict(env,jar,workspace,state);
   if (conflict) return conflict;
   const data=await readBody(request,2048);
   if (!data || !["send","password","email","factor"].includes(data.action)) return missing();
@@ -88,8 +90,7 @@ async function signIn(request,env,jar,ip,workspace) {
   const {userId,sessionId,expires,staff}=value;
   const seconds=Math.min(browserSeconds,Math.floor((expires-Date.now())/1000));
   if (!userId || !sessionId || !(seconds>0)) return serviceUnavailable();
-  return jar.set(json({ok:true,staff:staff===true}),linkedCookie,
-    {id:crypto.randomUUID(),userId,sessionId,...linkedScope(workspace,state),staff:staff===true},seconds);
+  return issueLink(env,jar,workspace,state,{userId,sessionId,staff:staff===true},seconds,json({ok:true,staff:staff===true}));
 }
 
 export async function referralGateway(request,env) {
@@ -141,8 +142,10 @@ export async function referralGateway(request,env) {
   // A linked view can coexist with the specific inactive or guest workspace
   // that was present at exchange. It cannot shadow a new login in another tab.
   const sameWorkspace=linked && (linked.workspaceId ?? null)===(workspace?.id ?? null);
+  const boundLink=sameWorkspace && workspace && !linked.unbound;
   // Writes are bound to the browser identity that received the form.
   const staffCandidate=admin && sameWorkspace && linked.staff && linked.userId===workspace?.userId;
+  if (staffCandidate && !post && boundLink && !await browserBinding(env,workspace)) return unavailable();
   const check=staffCandidate && !post ? await checkLink(env,linked) : null;
   if (check && !check.ok && check.status!==401) return serviceUnavailable();
   const staffLink=staffCandidate && (post ? request.headers.get("x-startupbot-session")===linked.id : check.ok);
@@ -152,7 +155,7 @@ export async function referralGateway(request,env) {
   const auth=web || (sameWorkspace && check?.status!==401 && linked);
   if (!auth || auth.temporary || !auth.userId || !(web ? auth.token : auth.sessionId) ||
       (post && request.headers.get("x-startupbot-session")!==auth.id)) return unavailable();
-  const requireBinding=web || (staffLink && !linked.unbound);
+  const requireBinding=web || boundLink;
   if (requireBinding && !await browserBinding(env,workspace)) return unavailable();
   if (post && !(await env.MUTATE.limit({key:"referral:"+auth.userId})).success) return fail(429,"rate_limited");
   const data=post ? await readBody(request,2048) : null;
@@ -164,6 +167,7 @@ export async function referralGateway(request,env) {
       return json({ready:false});
     proof=tab.proof;
   }
+  if (post && requireBinding && !await browserBinding(env,workspace)) return unavailable();
   const result=await env.REFERRAL_PORTAL.fetch(new Request(endpoint+(admin?"/staff":"/personal"),{
     method:post ? "POST":"GET",redirect:"manual",
     headers:{"content-type":"application/json","cf-connecting-ip":ip,

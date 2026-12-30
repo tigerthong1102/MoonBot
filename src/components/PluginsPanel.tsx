@@ -10,21 +10,16 @@ import { activeLocale, intlLocale, t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import { readCachedInventory } from "@/lib/connected-apps-cache";
 import { canResumeFirstLink, displayLinks, unlinked, useFirstLinkRecovery, useLinkExpiry, verifyUnlinked, withoutService } from "@/lib/connector-first-link";
-import { connectorStatusMemory, ownAppsPossible, preloadConnectedApps, rememberConnectorStatus } from "@/lib/connected-apps";
-import { reserveConnectionPage, reusableConnectionUrl, type PendingAuthorization } from "@/lib/connector-oauth";
+import { connectorStatusMemory, forgetConnectedApps, ownAppsPossible, preloadConnectedApps, rememberConnectorStatus } from "@/lib/connected-apps";
+import { reserveConnectionPage, reusableConnectionUrl } from "@/lib/connector-oauth";
 import { mcpSignInLink } from "@/lib/mcp-sign-in";
-import { connectorPollEnd, pollConnector } from "@/lib/connector-poll";
-import { connectorConnect } from "@/lib/product-events";
+import { connectorPollEnd } from "@/lib/connector-poll";
+import { useConnectorSession, type ConnectionPage } from "./use-connector-session";
 import { managedConnectorUnavailableReason } from "../../shared/connector-availability";
 import { isConnectorToolGrantShape } from "@/lib/connector-grants";
 import {
-  accountAliasTaken,
-  connectedInventoryCopy, connectorSetupNotice,
-  hasActiveConnection,
-  requiresAccountAlias,
-  type ConnectorAccount,
-  type ConnectorInventoryPhase,
-  type ConnectorStatus,
+  accountAliasTaken, connectedInventoryCopy, connectorSetupNotice, hasActiveConnection, requiresAccountAlias,
+  type ConnectorAccount, type ConnectorInventoryPhase, type ConnectorStatus,
 } from "@/lib/connector-status";
 import { SidebarPopoverMenu } from "./SidebarPopoverMenu";
 import { appCategoryLabel, CATEGORY_SECTION_SIZE, catalogSections, connectorDescription, inCategory, listedConnection, rankCategories, withConnectedCards } from "@/lib/app-catalog";
@@ -138,7 +133,7 @@ export function PluginsPanel() {
     connectorStatusMemory()?.authoritative === false ? "stale" : "current",
   );
   const stale = inventoryTrust !== "current";
-  const [pendingUrls, setPendingUrls] = useState<Record<string, PendingAuthorization & { before?: ConnectorStatus }>>({});
+  const [pendingUrls, setPendingUrls] = useState<Record<string, ConnectionPage>>({});
   const status = useMemo(() => displayLinks(inventory, pendingUrls, web), [inventory, pendingUrls]);
   const [aliasSlug, setAliasSlug] = useState<string | null>(null);
   const [aliasDraft, setAliasDraft] = useState("");
@@ -162,14 +157,11 @@ export function PluginsPanel() {
   const githubSignedIn = useGithubConnected(); const githubShown = useGithubShown();
 
   const disconnectingRef = useRef<{ slug: string; label: string; account: ConnectorAccount } | null>(null);
-  const polls = useRef(new Map<string, () => void>());
-  const pausedSignIns = useRef(new Map<string, PendingAuthorization>());
+  const { epoch, opening, pausedSignIns, reconnecting, startPolling, stopPolling, switched, reset } = useConnectorSession(onSwitched);
   const statusGenerations = useRef(new Map<string, number>());
   const latestStatusRequests = useRef(new Map<string, number>());
   const inventoryRequest = useRef(0);
   const listedServices = useRef<Record<string, ConnectorStatus>>({});
-  const opening = useRef<ReturnType<typeof reserveConnectionPage> | null>(null);
-  const reconnecting = useRef(new Set<string>());
 
   useLinkExpiry(pendingUrls, setPendingUrls);
   useFirstLinkRecovery(
@@ -193,6 +185,7 @@ export function PluginsPanel() {
   };
   const refreshStatus = useCallback((slugs: string[]): Promise<Record<string, ConnectorStatus>> => {
     if (!slugs.length) return Promise.resolve({});
+    const account = epoch.current;
     const requestGenerations = new Map(slugs.map((slug) => [slug, statusGenerations.current.get(slug) ?? 0]));
     const requestIds = new Map(slugs.map((slug) => {
       const requestId = (latestStatusRequests.current.get(slug) ?? 0) + 1;
@@ -201,6 +194,7 @@ export function PluginsPanel() {
     }));
     return api(`/api/connectors?services=${slugs.join(",")}`)
       .then((r) => {
+        if (epoch.current !== account) return {};
         const services = onlyLatestConnectorResponses(
           r.services ?? {},
           latestStatusRequests.current,
@@ -254,18 +248,24 @@ export function PluginsPanel() {
       .finally(() => { if (request === inventoryRequest.current) setRefreshing(false); });
   }, []);
 
-  useEffect(() => () => {
-    opening.current?.cancel();
-    opening.current = null;
-    for (const stop of polls.current.values()) stop();
-    polls.current.clear();
-  }, []);
   const appGrants = useAppGrants({ status, emailConnected, inventoryReady: inventoryPhase === "ready" && !stale });
+  function onSwitched() {
+    appGrants.reset();
+    setDisconnecting(null);
+    setBusySlug(null);
+    setAliasDraft("");
+    setAliasSlug(null);
+    setPendingUrls({});
+    setInventory({});
+    forgetConnectedApps();
+    void loadConnectionInventory(true);
+  }
 
+  const inventoryEpoch = epoch.current;
   useEffect(() => {
-    if (inventoryPhase !== "ready") return;
+    if (inventoryPhase !== "ready" || inventoryEpoch !== epoch.current) return;
     rememberConnectorStatus(inventory, !stale);
-  }, [inventoryPhase, stale, inventory]);
+  }, [inventoryPhase, stale, inventory, inventoryEpoch]);
 
   useEffect(() => {
     let alive = true;
@@ -355,15 +355,7 @@ export function PluginsPanel() {
     }
   };
 
-  const startPolling = (slug: string, before: ConnectorStatus | undefined, firstConnection: boolean) => {
-    polls.current.get(slug)?.();
-    const stop = pollConnector(before, () => refreshStatus([slug]).then((services) => services[slug]), (result) => {
-      if (polls.current.get(slug) === stop) polls.current.delete(slug);
-      connectorConnect(slug, result);
-      if (!web && result === "connected" && firstConnection) appGrants.appConnected(slug, cards?.find((card) => card.slug === slug)?.label ?? slug);
-    });
-    polls.current.set(slug, stop);
-  };
+  const poll = (slug: string, page: ConnectionPage) => startPolling(slug, page, async () => (await refreshStatus([slug]))[slug]);
 
   useEffect(() => {
     if (stale || inventoryPhase !== "ready") return;
@@ -372,7 +364,7 @@ export function PluginsPanel() {
       pausedSignIns.current.delete(slug);
       const page = pendingUrls[slug];
       if (page === paused && reusableConnectionUrl(page) && !connectorPollEnd(page.before, inventory[slug], 0)) {
-        startPolling(slug, page.before, false);
+        poll(slug, { ...page, grant: undefined });
       }
     }
   }, [inventoryPhase, inventory, stale, pendingUrls, busySlug]);
@@ -385,6 +377,7 @@ export function PluginsPanel() {
     if (!web && stale && (replacing || !firstLink(slug))) return;
     const launch = reserveConnectionPage();
     opening.current = launch;
+    stopPolling(slug);
     statusGenerations.current.set(slug, (statusGenerations.current.get(slug) ?? 0) + 1);
     setBusySlug(slug);
     setError(null);
@@ -402,16 +395,22 @@ export function PluginsPanel() {
           return;
         }
       }
+      const grant = !web && firstConnection && alias && appGrants.bots.length
+        ? await appGrants.prepareGrant(slug, appName(slug), mode === "self-hosted") : undefined;
+      if (opening.current !== launch) return;
       const createdAt = Date.now();
       if (replacing && !web) await api(`/api/connectors/${slug}/accounts/${encodeURIComponent(replacing.id)}`, { method: "DELETE" });
+      if (opening.current !== launch) return;
       if (whomFor(slug)) await api("/api/team/connection-scopes", { method: "PUT", body: JSON.stringify({ kind: "app", id: slug, scope: whom === "me" ? "person" : "team" }) });
+      if (opening.current !== launch) return;
       const request: RequestInit = { method: "POST" };
       if (alias) request.body = JSON.stringify({ alias });
       const result = await api(`/api/connectors/${slug}/authorize`, request);
       if (opening.current !== launch) return;
       const url = mcpSignInLink(typeof result.url === "string" ? result.url : null);
       if (!url) throw new Error(t("connectors.invalidAuthorizationUrl"));
-      setPendingUrls((current) => ({ ...current, [slug]: { url, createdAt, before: status[slug], verifiedFirst, firstConnection } }));
+      const page = { url, createdAt, before: status[slug], verifiedFirst, alias, grant };
+      setPendingUrls((current) => ({ ...current, [slug]: page }));
       if (!web && !verifiedFirst) setInventory((current) => ({
         ...current,
         [slug]: {
@@ -423,7 +422,7 @@ export function PluginsPanel() {
       }));
       setAliasSlug(null);
       setAliasDraft("");
-      startPolling(slug, status[slug], firstConnection);
+      poll(slug, page);
       if (!await launch.open(url) && opening.current === launch) {
         setError({ key: "connectors.popupBlockedContinue" });
       }
@@ -448,12 +447,12 @@ export function PluginsPanel() {
   };
 
   const disconnectAccount = async (slug: string, accountId: string) => {
+    const account = epoch.current;
     const page = pendingUrls[slug];
     const keepSignIn = page?.before?.accounts?.some(account => account.id === accountId);
     setBusySlug(slug);
     const invalidate = () => statusGenerations.current.set(slug, (statusGenerations.current.get(slug) ?? 0) + 1);
-    polls.current.get(slug)?.();
-    polls.current.delete(slug);
+    stopPolling(slug);
     invalidate();
     if (keepSignIn && page) pausedSignIns.current.set(slug, page);
     if (web) {
@@ -467,6 +466,7 @@ export function PluginsPanel() {
     }
     try {
       await api(`/api/connectors/${slug}/accounts/${encodeURIComponent(accountId)}`, { method: "DELETE" });
+      if (epoch.current !== account) return;
       invalidate();
       if (!web && page && !keepSignIn) {
         setPendingUrls(current => current[slug] === page ? withoutService(current, slug) : current);
@@ -477,6 +477,7 @@ export function PluginsPanel() {
         setInventoryPhase("ready");
       }
     } catch (cause) {
+      if (epoch.current !== account) return;
       if (web) {
         setInventoryPhase("error");
         setInventory(current => withoutService(current, slug));
@@ -487,7 +488,7 @@ export function PluginsPanel() {
         if (page && row && unlinked(row)) setPendingUrls(current => current[slug] === page ? withoutService(current, slug) : current);
       }
     } finally {
-      setBusySlug(null);
+      if (epoch.current === account) setBusySlug(null);
     }
   };
 
@@ -765,9 +766,9 @@ export function PluginsPanel() {
           {web && (!selected || cards?.length && !unavailable && inventoryPhase === "ready") ? <BrowserConnections linkedSlug={selected} accountButton={accountButton} configured={configured} name={appName} status={status}
             initial={pluginsSearch?.startsWith("@") && !pluginsSearch.startsWith("@counter-") ? pluginsSearch.slice(1) : ""}
             refresh={(signedIn) => {
-              for(const stop of polls.current.values()) stop();
-              polls.current.clear();
-              pausedSignIns.current.clear();
+              reset();
+              setBusySlug(null);
+              setDisconnecting(null);
               setPendingUrls({});setInventory({});setError(null);setAliasDraft("");
               setAliasSlug(signedIn?requestedApp.current:null);requestedApp.current=null;
               if(!signedIn){setConfigured(false);setTab("marketplace");setSearch(linked?.label ?? "");setCategory(null);}
@@ -792,7 +793,7 @@ export function PluginsPanel() {
           ) : (
             !web && <SavedKeysReset notice />
           )}
-          <ComposioDashboardBanner active={!web && configured && mode === "self-hosted" && !remoteClient && filter !== "mcp"} onSwitched={() => loadConnectionInventory(true)} nameOf={appName} />
+          <ComposioDashboardBanner active={!web && configured && mode === "self-hosted" && !remoteClient && filter !== "mcp"} onSwitched={switched} nameOf={appName} />
           {setupNotice && filter !== "mcp" && !zaloSearch && (
             <div className="mb-3 rounded-xl bg-control/50 px-4 py-3 text-[13px] text-ink-secondary">
               {connectedHosted.length > 0
@@ -977,7 +978,7 @@ export function PluginsPanel() {
         key={card.slug}
         checkStatus={selected === card.slug ? () => void loadConnectionInventory(true) : undefined}
         resumePolling={page && !busySlug && inventoryPhase === "ready" && (!stale || resume)
-          ? () => startPolling(card.slug, page.before, page.firstConnection === true) : undefined}
+          ? () => poll(card.slug, page) : undefined}
         card={card}
         serviceStatus={serviceStatus}
         pendingUrl={page}

@@ -1,6 +1,6 @@
 // Modified for StartupBot.
-import { useCallback, useMemo, useRef, useState, type CSSProperties } from "react";
-import { usePopoverDismiss } from "@/hooks/use-popover-dismiss";
+import { useCallback, useId, useMemo, useRef, useState, type CSSProperties } from "react";
+import { popoverClosesOnKey, usePopoverDismiss } from "@/hooks/use-popover-dismiss";
 import { List } from "lucide-react";
 import { Switch } from "./SettingsPrimitives";
 import { t } from "@/lib/i18n";
@@ -54,11 +54,15 @@ export function ChatActivityControls({ activity, botId, style, compact = false }
   const dispatch = useStoreDispatch();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
   usePopoverDismiss(open, root, () => setOpen(false));
   return (
     <section ref={root} aria-label={t("chat.automation.activity")} className={compact ? "shrink-0" : "flex min-w-0 flex-wrap items-center gap-1.5"} style={style}>
       <button
         type="button"
+        ref={trigger}
+        aria-controls={panelId}
         aria-expanded={open}
         onClick={() => setOpen((was) => !was)}
         className={compact ? "grid size-10 place-items-center rounded-full text-ink-secondary hover:bg-raised aria-expanded:bg-raised" : "ui-pill shrink-0"}
@@ -66,21 +70,28 @@ export function ChatActivityControls({ activity, botId, style, compact = false }
         data-chat-activity=""
         title={t("chat.automation.activity")}
       ><List size={compact ? 18 : 14} aria-hidden="true" />{!compact && <span className="@max-4xl/chathead:hidden">{t("chat.automation.activity")}</span>}</button>
-      {open && (
-        <section className={compact ? "absolute inset-x-3 top-full z-30 flex max-h-[65dvh] flex-col gap-1 overflow-auto rounded-2xl border border-hairline bg-card p-2 shadow-lg [&>*]:min-h-11 [&>*]:justify-between [&>*]:whitespace-normal" : "chat-run-log-actions flex min-w-0 flex-wrap items-center gap-1.5"}>
-          <label className="ui-pill shrink-0">
-            {t("chat.automation.showInChat")}
-            <Switch compact aria-label={t("chat.automation.showInChat")} checked={activity.routines} onClick={activity.toggleRoutines} />
-          </label>
-          <label className="ui-pill shrink-0">
-            {t("chat.automation.showTools")}
-            <Switch compact aria-label={t("chat.automation.showTools")} checked={activity.tools} onClick={activity.toggleTools} />
-          </label>
-          <button type="button" className="ui-pill" onClick={() => { setOpen(false); dispatch({ type: "showRoutines", section: "logs", botId }); }}>
-            {t("chat.automation.openLogs")}
-          </button>
-        </section>
-      )}
+      <section
+        id={panelId}
+        hidden={!open}
+        onKeyDown={(event) => {
+          if (!popoverClosesOnKey(event.nativeEvent)) return;
+          event.preventDefault();
+          setOpen(false);
+          trigger.current?.focus();
+        }}
+        className={!open ? undefined : compact ? "absolute inset-x-3 top-full z-30 flex max-h-[65dvh] flex-col gap-1 overflow-auto rounded-2xl border border-hairline bg-card p-2 shadow-lg [&>*]:min-h-11 [&>*]:justify-between [&>*]:whitespace-normal" : "chat-run-log-actions flex min-w-0 flex-wrap items-center gap-1.5"}>
+        <label className="ui-pill shrink-0">
+          {t("chat.automation.showInChat")}
+          <Switch compact aria-label={t("chat.automation.showInChat")} checked={activity.routines} onClick={activity.toggleRoutines} />
+        </label>
+        <label className="ui-pill shrink-0">
+          {t("chat.automation.showTools")}
+          <Switch compact aria-label={t("chat.automation.showTools")} checked={activity.tools} onClick={activity.toggleTools} />
+        </label>
+        <button type="button" className="ui-pill" onClick={() => { setOpen(false); dispatch({ type: "showRoutines", section: "logs", botId }); }}>
+          {t("chat.automation.openLogs")}
+        </button>
+      </section>
     </section>
   );
 }

@@ -1,6 +1,6 @@
 import { api } from "@/state/store";
 import { unlessRefused } from "@/lib/admin-scope";
-import { readCachedInventory, writeCachedInventory } from "@/lib/connected-apps-cache";
+import { clearCachedInventory, readCachedInventory, writeCachedInventory } from "@/lib/connected-apps-cache";
 import type { ConnectorStatus } from "@/lib/connector-status";
 
 // The connected-apps inventory and its 30 s memory cache. Its own module so the sidebar, the usage meter and a bot's apps
@@ -12,6 +12,7 @@ let cachedConnectorStatusAuthoritative = true;
 let connectorStatusRequest: Promise<ConnectorInventory> | null = null;
 const CONNECTOR_STATUS_CACHE_MS = 30_000;
 let ownAppsHere = false;
+let accountGeneration = 0;
 
 /** On a Team Cloud, whether an app connected from here can be the signed-in person's own instead of the team's. */
 export function ownAppsPossible(): boolean {
@@ -42,6 +43,7 @@ export function preloadConnectedApps(force = false, background = false, isolated
     });
   }
   if (!isolated && connectorStatusRequest) return connectorStatusRequest;
+  const generation = accountGeneration;
   force ||= isolated;
   type ConnectedAnswer = {
     configured?: boolean;
@@ -53,6 +55,7 @@ export function preloadConnectedApps(force = false, background = false, isolated
   };
   const request: Promise<ConnectorInventory> = unlessRefused<ConnectedAnswer | null>("/api/connectors/connected", () => api("/api/connectors/connected", force || background ? { ...(force ? { headers: { "cache-control": "no-cache" } } : {}), ...(background ? { background: true } : {}) } : undefined), null)
     .then((response): ConnectorInventory => {
+      if (generation !== accountGeneration) return { services: {}, authoritative: false };
       if (!response) return REFUSED_INVENTORY;
       const services: Record<string, ConnectorStatus> = response.services ?? {};
       if (response.credentialStore === "unavailable" || response.inventoryComplete === false) {
@@ -70,7 +73,7 @@ export function preloadConnectedApps(force = false, background = false, isolated
       writeCachedInventory(services, Date.now());
       return { services, authoritative: true };
     })
-    .catch(() => isolated ? { services: {}, authoritative: false } : unavailableInventory())
+    .catch(() => isolated || generation !== accountGeneration ? { services: {}, authoritative: false } : unavailableInventory())
     .finally(() => {
       if (connectorStatusRequest === request) connectorStatusRequest = null;
     });
@@ -80,6 +83,9 @@ export function preloadConnectedApps(force = false, background = false, isolated
 
 /** The next read asks the server afresh: the Composio key changed, so the list held here is another account's. */
 export function forgetConnectedApps(): void {
+  accountGeneration++;
+  ownAppsHere = false;
+  clearCachedInventory();
   cachedConnectorStatus = null;
   cachedConnectorStatusAt = 0;
   connectorStatusRequest = null;

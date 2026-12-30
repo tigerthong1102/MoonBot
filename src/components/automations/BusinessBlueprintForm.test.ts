@@ -20,7 +20,7 @@ vi.mock("@/state/store-select", () => ({
 vi.mock("@/lib/sha256", () => ({ sha256Hex: async (input: Uint8Array) => createHash("sha256").update(input).digest("hex") }));
 vi.mock("@/lib/session", () => ({ readSessionState: () => Promise.resolve({ kind: "loopback" }) }));
 vi.mock("@/lib/admin-scope", () => ({ unlessRefused: (_path: string, read: () => unknown) => read() }));
-vi.mock("@/lib/connected-apps-cache", () => ({ readCachedInventory: () => null, writeCachedInventory: vi.fn() }));
+vi.mock("@/lib/connected-apps-cache", () => ({ readCachedInventory: () => null, writeCachedInventory: vi.fn(), clearCachedInventory: vi.fn() }));
 vi.mock("@/lib/browser-records", () => ({ browserRecord: async () => undefined }));
 vi.mock("@/state/team-people", () => ({ useTeamPeople: () => null }));
 vi.mock("../TeamPrivateChatsLine", () => ({}));

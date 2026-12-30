@@ -1,6 +1,5 @@
 package com.openmausbot.companion.ui
 
-import androidx.compose.ui.semantics.getOrNull
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
@@ -247,17 +246,18 @@ class MobileEmailLoginRestorationTest {
         restoration.emulateSavedInstanceStateRestore()
 
         compose.onNodeWithText("test@example.com").assertExists()
-        compose.onNodeWithText("Email code").assertExists().assertIsNotEnabled()
+        compose.onNodeWithText("Email code").assertExists().assertIsEnabled()
         compose.onNodeWithText("Send desktop tasks as drafts to my receiving computer").assertDoesNotExist()
         compose.onNodeWithText("Chats are automatically saved to your account. This is required.").assertDoesNotExist()
-        compose.onNodeWithText("Sign in").assertIsNotEnabled()
-        compose.onNodeWithText("Sign in without AI").assertDoesNotExist()
+        compose.onNodeWithText("Email code").performTextInput("01234567")
+        compose.onNodeWithText("Sending…").assertIsNotEnabled()
+        compose.onNodeWithText("Sign in").assertDoesNotExist()
+        compose.onNodeWithText("Change email").assertIsNotEnabled()
         assertEquals(1, requests)
 
         response.complete(true)
-        compose.waitUntil(5_000) {
-            compose.onNodeWithText("Email code").fetchSemanticsNode().config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Disabled) == null
-        }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Sign in").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Sign in").assertIsEnabled()
         compose.onNodeWithText("Email code").assertIsEnabled()
         compose.onNodeWithText("Send desktop tasks as drafts to my receiving computer").assertDoesNotExist()
         assertEquals(1, requests)
@@ -477,7 +477,7 @@ class MobileEmailLoginRestorationTest {
         compose.onNodeWithText("Sign up or sign in").performClick()
         compose.onNodeWithText("Email").performTextInput("first@example.com")
         requestPrivateCode()
-        compose.onNodeWithText("Email code").assertExists().assertIsNotEnabled()
+        compose.onNodeWithText("Email code").assertExists().assertIsEnabled()
         compose.runOnIdle { visible.value = false }
         compose.runOnIdle { visible.value = true }
         compose.onNodeWithText("Sign up or sign in").performClick()

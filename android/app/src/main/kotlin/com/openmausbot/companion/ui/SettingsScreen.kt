@@ -163,6 +163,7 @@ internal fun SettingsScreen(
     onOpenRoutines: (() -> Unit)? = null,
     onOpenConnectedApps: (() -> Unit)? = null,
     onOpenVoice: (() -> Unit)? = null,
+    companyEntry: (@Composable () -> Unit)? = null,
     onConnect: (() -> Unit)? = null,
 ) {
     val resources = androidx.compose.ui.platform.LocalResources.current
@@ -275,6 +276,7 @@ internal fun SettingsScreen(
                         if (accountKey != null) ConnectAIRow { showingProvider = true }
                         if (status != Session.Status.Unauthorized) AiPlansButton()
                         if (retainedPlan != null) AccountUsageButton(session, account.id, retained = retainedPlan)
+                        if (!accountState.planOnly) companyEntry?.invoke()
                         MobileSecurityButton(account)
                     }
                 }

@@ -125,6 +125,7 @@ export interface SettingsTarget {
 
 /** Every older page name, as notices, links and the native menu still send them, and where it now lives. */
 export const LEGACY_SETTINGS: Record<Exclude<AppSettingsSection, SettingsPageId>, (ctx: SettingsContext) => SettingsTarget> = {
+  businessProfiles: () => ({ page: "app", anchor: "business-profiles" }),
   desktopWorkspaces: () => ({ page: "app", anchor: "your-computers" }),
   organization: () => ({ page: "account", anchor: "organization" }),
   cloudAccount: (ctx) => (ctx.plan ? { page: "plan", anchor: "plan" } : { page: "account" }),

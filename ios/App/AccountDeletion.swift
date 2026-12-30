@@ -16,7 +16,7 @@ final class DeletionPreviewProtocol: URLProtocol, @unchecked Sendable {
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func stopLoading() {}
-    private var isCompanyList: Bool {
+    private var companyCommand: [String: Any]? {
         let value: Any?
         if let data = request.httpBody {
             value = try? JSONSerialization.jsonObject(with: data)
@@ -24,8 +24,8 @@ final class DeletionPreviewProtocol: URLProtocol, @unchecked Sendable {
             stream.open()
             defer { stream.close() }
             value = try? JSONSerialization.jsonObject(with: stream, options: [])
-        } else { return false }
-        return value as? [String: String] == ["action": "list", "account": "preview"]
+        } else { return nil }
+        return value as? [String: Any]
     }
     override func startLoading() {
         guard let url = request.url, url.host == "mobile.example.invalid" else {
@@ -33,6 +33,7 @@ final class DeletionPreviewProtocol: URLProtocol, @unchecked Sendable {
             return
         }
         let body: String
+        var status = 200
         let arguments = ProcessInfo.processInfo.arguments
         switch (request.httpMethod, url.path) {
         case ("GET", "/.well-known/openmausbot/environment"):
@@ -48,25 +49,20 @@ final class DeletionPreviewProtocol: URLProtocol, @unchecked Sendable {
         case ("POST", "/api/bots/preview-pepper/messages") where ProcessInfo.processInfo.arguments.contains("-consent-preview"):
             body = #"{"ok":true,"threadId":"preview-icloud"}"#
         case ("GET", "/api/mobile-history"):
-            body = #"{"account":"preview","historyGeneration":1}"#
-        case ("GET", "/api/today") where arguments.contains("-company-preview"):
-            body = #"{"opcAccount":"preview","lines":[],"moreLines":0,"reminders":[]}"#
-        case ("GET", "/api/reminders") where arguments.contains("-company-preview"):
-            body = #"{"account":"preview","revision":1,"reminders":[]}"#
-        case ("POST", "/api/opc") where arguments.contains("-company-preview") && isCompanyList:
-            if arguments.contains("-company-count-0") {
-                body = #"{"version":1,"companies":[]}"#
-            } else if arguments.contains("-company-count-1") {
-                body = #"{"version":1,"companies":[{"id":"one","name":"Maple Studio"}]}"#
+            body = #"{"account":"preview","historyGeneration":\#(CompanyPreview.shared.historyGeneration)}"#
+        case ("POST", "/api/opc") where arguments.contains("-company-preview"):
+            if request.value(forHTTPHeaderField: "X-StartupBot-History-Generation") == String(CompanyPreview.shared.historyGeneration) {
+                (status, body) = CompanyPreview.shared.response(to: companyCommand ?? [:])
             } else {
-                body = #"{"version":1,"companies":[{"id":"one","name":"Maple Studio"},{"id":"two","name":"River Studio"},{"id":"three","name":"Orchard Studio"}]}"#
+                status = 409
+                body = #"{"error":"history_changed"}"#
             }
         case ("POST", "/api/account-deletion/preflight") where ProcessInfo.processInfo.arguments.contains("-deletion-available"):
             body = #"{"version":1,"acceptanceState":"external_review_required","maskedEmail":"a***@b***"}"#
         default:
             body = ""
         }
-        guard let response = HTTPURLResponse(url: url, statusCode: body.isEmpty ? 404 : 200, httpVersion: nil, headerFields: nil) else {
+        guard let response = HTTPURLResponse(url: url, statusCode: body.isEmpty ? 404 : status, httpVersion: nil, headerFields: nil) else {
             client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
             return
         }

@@ -10,7 +10,7 @@ import { createDesktopSmokeFixture, freePort, freePortExcept, removeDesktopSmoke
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { desktopSmokeNetwork } from "./desktop-smoke-network.mjs";
+import { blockExternalHosts, checkAccountBridge, checkSmokeNetwork, installedAccount } from "./desktop-account-smoke.mjs";
 import { smokeDesktopRestart, waitPortClosed } from "./smoke-desktop-restart.mjs";
 import { smokeGroupUsernames } from "./smoke-group-usernames.mjs";
 import { captureWindowsFixtureWindows, smokeWindowsQuit } from "./smoke-windows-quit.mjs";
@@ -31,6 +31,7 @@ for (const entry of ["app.asar", "server/index.js", "ui/index.html", baseline ? 
   assert(existsSync(path.join(resources, entry)), `Missing packaged resource: ${entry}`);
 }
 if (!baseline) verifyDesktopRuntime(path.join(resources, "app.asar"), root);
+const account = baseline ? null : await installedAccount(path.join(resources, "app.asar"));
 for (const [family, notice] of [["geist", "Geist"], ["geist-mono", "Geist-Mono"], ["inter", "Inter"]]) {
   const original = readFileSync(path.join(root, "node_modules", "@fontsource-variable", family, "LICENSE"));
   assert.deepEqual(readFileSync(path.join(resources, "licenses", `${notice}-OFL.txt`)), original, `Font notice mismatch: ${family}`);
@@ -103,7 +104,8 @@ if (process.platform === "win32") for (const folder of [env.APPDATA, env.LOCALAP
 const args = [`--user-data-dir=${profile}`, `--remote-debugging-port=${debug}`, "--remote-debugging-address=127.0.0.1", "--no-first-run"];
 if (inspect) args.push(`--inspect=127.0.0.1:${inspect}`);
 const netLog = path.join(fixture, "chromium-netlog.json");
-if (mac) args.push(`--log-net-log=${netLog}`);
+if (mac || account?.issuer) args.push(`--log-net-log=${netLog}`);
+args.push(blockExternalHosts);
 const child = spawn(executable, args, { cwd: fixture, env, stdio: ["ignore", "pipe", "pipe"] });
 let output = "";
 const launchLog = path.join(evidence, "desktop-smoke.log");
@@ -182,6 +184,7 @@ try {
   await cdp("Inspector.enable");
   await cdp("Network.enable");
   await until(() => evaluate("Boolean(window.ogb?.getCapabilities && document.readyState === 'complete')"), "the preload bridge");
+  if (account) report.account = await checkAccountBridge(account, evaluate);
   const request = (route, body, method = "POST") => evaluate(`(async()=>{const r=await fetch(${JSON.stringify(route)},${JSON.stringify(body === undefined ? {} : { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) })});return {status:r.status,body:await r.json()};})()`);
   const health = await request("/api/health");
   assert.equal(health.status, 200);
@@ -975,11 +978,7 @@ try {
     await until(() => child.exitCode !== null || child.signalCode !== null, "application exit", 15_000);
     await waitPortClosed(port, "server shutdown");
     firstStopped = true;
-    if (mac && report.status === "PASS") {
-      const network = desktopSmokeNetwork(JSON.parse(readFileSync(netLog, "utf8")));
-      writeFileSync(path.join(evidence, "chromium-network.json"), JSON.stringify(network, null, 2) + "\n");
-      assert.equal(network.faviconRequests, 0, "Service badges requested an external favicon");
-    }
+    if ((mac || account?.issuer) && report.status === "PASS") checkSmokeNetwork(account, report, netLog, evidence);
   } catch (error) {
     report.status = "FAIL";
     report.cleanupError = error.stack;

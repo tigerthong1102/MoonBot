@@ -1,4 +1,5 @@
 import { desktopSmokeClaudeSdk } from "./smoke-desktop-provider.mjs";
+import { blockExternalHosts, selectInboxApp } from "./desktop-account-smoke.mjs";
 import { captureWindowsFixtureWindows } from "./smoke-windows-quit.mjs";
 import assert from "node:assert/strict";
 import { spawn, execFileSync } from "node:child_process";
@@ -76,18 +77,20 @@ async function disconnect(connection) {
   });
 }
 
-let child, inspector, renderer, inbox, appPort, result, failure, cleanupFailure, log = "";
+let child, inspector, renderer, inbox, appPort, result, failure, cleanupFailure, targetApp, log = "";
 try {
+  targetApp = await selectInboxApp(path.resolve(values.app), evidence);
   await new Promise(resolve => cloud.listen(0, "127.0.0.1", resolve)); origin = `https://127.0.0.1:${cloud.address().port}`;
   appPort = await port(); const webhookPort = await port(), debugPort = await port(), inspectPort = await port();
   writeFileSync(path.join(data, "config.json"), JSON.stringify({ language: "en", profile: { name: "Fixture Owner" }, features: { smartSetupChoices: false }, instances: { claude: { driver: "claudeAgent", displayName: "Fixture", config: { cli: path.join(root, "server", "testing", "fake-claude-cli.ts") }, environment: { ANTHROPIC_API_KEY: "synthetic-fixture-key" } } } }));
-  const mac = process.platform === "darwin", executable = mac ? path.join(path.resolve(values.app), "Contents", "MacOS", "StartupBot") : path.resolve(values.app);
+  const mac = process.platform === "darwin", executable = mac ? path.join(targetApp.app, "Contents", "MacOS", "StartupBot") : targetApp.app;
   const env = { PATH: process.env.PATH, HOME: mac ? process.env.HOME : home, USERPROFILE: home, APPDATA: path.join(home, "AppData", "Roaming"), LOCALAPPDATA: path.join(home, "AppData", "Local"),
     STARTUPBOT_CLAUDE_AGENT_SDK_DIR: desktopSmokeClaudeSdk(root),
     OMB_DATA_DIR: data, OMB_SMOKE_HOME: home, OMB_SMOKE_TEST: "1", OMB_SMOKE_KEEP_OPEN: "1", OMB_SMOKE_CUA: "0", OMB_COMPANION_BONJOUR: "0", OMB_PORT: String(appPort), OMB_WEBHOOK_PORT: String(webhookPort), STARTUPBOT_INBOX_ORIGIN: origin,
     ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot, WINDIR: process.env.SystemRoot } : {}), ...(process.env.TEMP ? { TEMP: process.env.TEMP, TMP: process.env.TEMP } : {}) };
   if (process.platform === "win32") for (const folder of [env.APPDATA, env.LOCALAPPDATA]) mkdirSync(folder, { recursive: true });
-  child = spawn(executable, [`--user-data-dir=${profile}`, `--remote-debugging-port=${debugPort}`, `--inspect=127.0.0.1:${inspectPort}`, `--ignore-certificate-errors-spki-list=${pin}`], { env, cwd: fixture, stdio: ["ignore", "pipe", "pipe"] });
+  child = spawn(executable, [`--user-data-dir=${profile}`, `--remote-debugging-port=${debugPort}`, `--inspect=127.0.0.1:${inspectPort}`, `--ignore-certificate-errors-spki-list=${pin}`,
+    blockExternalHosts], { env, cwd: fixture, stdio: ["ignore", "pipe", "pipe"] });
   child.stdout.on("data", value => { log += value; }); child.stderr.on("data", value => { log += value; });
   const target = await until(async () => (await fetch(`http://127.0.0.1:${debugPort}/json/list`).then(r => r.json())).find(item => item.type === "page" && item.url === `http://127.0.0.1:${appPort}/`), "fixture renderer");
   renderer = await connect(target.webSocketDebuggerUrl);
@@ -95,6 +98,7 @@ try {
   inspector = await connect(mainTarget.webSocketDebuggerUrl);
   await evaluate(inspector, `(()=>{const r=process.getBuiltinModule('module').createRequire(process.resourcesPath+'/app.asar/package.json');const e=r('electron');const original=e.Menu.buildFromTemplate.bind(e.Menu);globalThis.__fixtureMenus=[];e.Menu.buildFromTemplate=(template)=>{const menu=original(template);if(template.some(item=>item.label?.startsWith('Synthetic Inbox Bot')))globalThis.__fixtureMenus.push(menu);return menu};return true})()`);
   await until(() => evaluate(renderer, "Boolean(window.ogb?.personalAccount && window.ogb?.openPersonalInbox)"), "desktop Inbox bridge");
+  assert.equal(await evaluate(renderer, "Boolean(window.ogb.personalAccount.browser || window.ogb.personalAccount.direct)"), false);
   await until(() => evaluate(renderer, "(async () => !document.querySelector('[data-welcome]') && Boolean(document.querySelector('[data-startupbot-avatar]')) && Boolean((await (await fetch('/api/config')).json()).onboarding?.completedAt))()"), "the configured provider to open the branded first-run chat");
   console.log("Fixture: authenticating");
   assert.equal(await evaluate(renderer, "window.ogb.personalAccount.sendCode('synthetic@example.test')"), "ok");
@@ -145,13 +149,15 @@ try {
   cloud.closeAllConnections();
   await new Promise(resolve => cloud.close(resolve));
   writeFileSync(path.join(evidence, "packaged-inbox-identity.log"), log);
+  try { targetApp?.cleanup?.(); } catch (error) { cleanupFailure = error; failure ??= error; }
   try { rmSync(fixture, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); } catch (error) { cleanupFailure = error; failure ??= error; }
 }
 if (failure) {
-  const report = { status: "FAIL", fixture: "loopback TLS fake Cloud", reason: failure.message, ...(cleanupFailure ? { cleanupFailure: cleanupFailure.message } : {}), counts };
+  const report = { status: "FAIL", fixture: "loopback TLS fake Cloud", coverage: targetApp?.coverage, reason: failure.message, ...(cleanupFailure ? { cleanupFailure: cleanupFailure.message } : {}), counts };
   writeFileSync(path.join(evidence, "packaged-inbox-identity.json"), JSON.stringify(report, null, 2) + "\n");
   console.error(JSON.stringify(report));
   throw failure;
 }
+result.coverage = targetApp.coverage;
 writeFileSync(path.join(evidence, "packaged-inbox-identity.json"), JSON.stringify(result, null, 2) + "\n");
-console.log(JSON.stringify({ status: "PASS", evidence }));
+console.log(JSON.stringify({ status: "PASS", evidence, coverage: targetApp.coverage }));

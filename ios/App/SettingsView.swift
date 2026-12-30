@@ -10,6 +10,8 @@ struct SettingsView: View {
     @State private var showingEraseConfirmation = false
     @State private var erasing = false
     @State private var showingPrivacy = false
+    @State private var companyWorkspace: AccountWorkspaceScope?
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage(PrefKey.activityDetail) private var activityDetail = ActivityDetail.full.rawValue
     @AppStorage(PrefKey.islandIntro) private var islandIntro = IslandIntro.defaultValue.rawValue
     @AppStorage(PrefKey.language) private var language = AppLanguage.system.rawValue
@@ -33,6 +35,23 @@ struct SettingsView: View {
                 .id(session.clientRevision)
             }
             AIConnectionsLink()
+            if let scope = session.companyWorkspaceScope {
+                Button {
+                    guard scenePhase == .active, session.companyWorkspaceScope == scope else { return }
+                    companyWorkspace = scope
+                } label: {
+                    HStack {
+                        Label("Business profiles", systemImage: "building.2")
+                        Spacer()
+                        Image(systemName: "chevron.forward").font(.footnote.weight(.semibold))
+                            .foregroundStyle(.tertiary).accessibilityHidden(true)
+                    }
+                    .frame(minHeight: CompanionSpacing.tapTarget)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("settings-company")
+            }
             if let ui = FriendInvitation.resolve(locale.identifier) {
                 NavigationLink {
                     FriendInviteView(ui: ui, connectionID: session.connection.flatMap { connection in
@@ -302,6 +321,14 @@ struct SettingsView: View {
         }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: session.companyWorkspaceIdentity) { _, identity in
+            if companyWorkspace?.identity != identity { companyWorkspace = nil }
+        }
+        .sheet(item: $companyWorkspace) { scope in
+            if scope.identity == session.companyWorkspaceIdentity {
+                CompanyWorkspaceView(identity: scope.identity)
+            }
+        }
         .sheet(isPresented: $showingPrivacy) {
             NavigationStack {
                 PrivacySettingsView()

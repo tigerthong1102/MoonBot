@@ -332,8 +332,24 @@ internal object NewGroupRules {
 
     fun accountGroupLabels(groups: List<AccountGroup>) = pickerLabels(groups, AccountGroup::id, AccountGroup::name) { null }
 
-    fun companyLabels(companies: List<CompanyIndex.Entry>) =
-        pickerLabels(companies, CompanyIndex.Entry::id, CompanyIndex.Entry::name) { null }
+    fun companyLabels(companies: List<CompanyIndex.Entry>): Map<String, String> {
+        val labels = pickerLabels(companies, CompanyIndex.Entry::id, CompanyIndex.Entry::name) { null }
+        val reserved = labels.values.mapTo(mutableSetOf()) { it.trim().lowercase() }
+        if (reserved.size == labels.size) return labels
+        val used = mutableSetOf<String>()
+        return labels.toSortedMap().mapValues { (_, label) ->
+            if (used.add(label.trim().lowercase())) label
+            else {
+                var number = 2
+                var unique = "$label · #$number"
+                while (!reserved.add(unique.trim().lowercase())) {
+                    number++
+                    unique = "$label · #$number"
+                }
+                unique
+            }
+        }
+    }
 
     fun matchesLabel(label: String, query: String): Boolean {
         val term = query.trim()

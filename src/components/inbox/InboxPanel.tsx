@@ -204,12 +204,17 @@ export const InboxPanel = memo(function InboxPanel() {
             )}
             <MyWorkList
               items={myWork}
+              allItems={myWorkAll}
               faces={faces}
               now={now}
               current={openThread}
               departments={myWorkDepartments}
               departmentFilter={activeMyWorkDept}
               onDepartmentChange={setMyWorkDept}
+              onSettings={() => {
+                closeInbox();
+                dispatch({ type: "toggleAppSettings", open: true, section: "businessProfiles" });
+              }}
               onOpen={jump}
             />
           </div>

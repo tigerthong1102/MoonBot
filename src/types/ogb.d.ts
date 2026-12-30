@@ -187,6 +187,12 @@ const __APP_VERSION__: string;
         signOut(): Promise<void>;
         onChange(callback: () => void): () => void;
       };
+      openLocalCompany?: () => Promise<void>;
+      businessWork?: {
+        list(): Promise<{ companies: { id: string; name: string; paused?: boolean }[]; links: { target: string; companyId: string }[]; revision: number; scopeRevision: number } | null>;
+        assign(target: string, companies: string | readonly string[] | null, revision: number): Promise<boolean>;
+        onChanged(callback: () => void): () => void;
+      };
       openPersonalInbox?: () => Promise<void>;
       personalInbox?: {
         sharePersonalSkill?(seq: number): Promise<void>;

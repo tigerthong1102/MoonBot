@@ -28,6 +28,7 @@ export function autostartEntry(exec, { lending = true } = {}) {
  * adds the person's kind of item, and `homeRelease()` takes away only that one, or gives it to lending.
  */
 export function createOpenAtLogin({ app, file, platform = process.platform, env = process.env, home, argv = process.argv, execPath = process.execPath }) {
+  const available = () => app.isPackaged && !process.mas;
   const autostart = path.join(env.XDG_CONFIG_HOME || path.join(home, ".config"), "autostart", "openmausbot.desktop");
   const saved = () => { try { return JSON.parse(fs.readFileSync(file, "utf8")) ?? {}; } catch { return {}; } };
   const store = (fields) => { try { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify({ ...saved(), ...fields })); } catch {} };
@@ -41,7 +42,7 @@ export function createOpenAtLogin({ app, file, platform = process.platform, env 
   let holding = false;
   let whenChosen = () => {};
   function choose(on) {
-    if (!app.isPackaged) return;
+    if (!available()) return;
     if (platform === "linux") {
       if (on) {
         fs.mkdirSync(path.dirname(autostart), { recursive: true });
@@ -60,7 +61,7 @@ export function createOpenAtLogin({ app, file, platform = process.platform, env 
   }
   const login = {
     follow(on) {
-      if (!app.isPackaged || (!on && holding)) return;
+      if (!available() || (!on && holding)) return;
       try {
         if (platform === "linux") {
           if (on && !fs.existsSync(autostart)) {
@@ -81,8 +82,9 @@ export function createOpenAtLogin({ app, file, platform = process.platform, env 
         else if (!set && added()) remember(false);
       } catch {}
     },
-    available: () => app.isPackaged,
+    available,
     chosen() {
+      if (process.mas) return false;
       try {
         if (platform === "linux") return fs.existsSync(autostart) && !ours();
         if (platform === "win32") return windowsStartsApp().length > 0;
@@ -91,6 +93,7 @@ export function createOpenAtLogin({ app, file, platform = process.platform, env 
     },
     /** The person's own choice, from Settings or the app menu. */
     choose(on) {
+      if (process.mas) return;
       choose(on);
       whenChosen();
     },
@@ -100,6 +103,7 @@ export function createOpenAtLogin({ app, file, platform = process.platform, env 
     hold(on) { holding = on === true; },
     /** Anything starts the app at login: the person's item, lending's or the home's. */
     starts() {
+      if (process.mas) return false;
       try {
         if (platform === "linux") return fs.existsSync(autostart);
         if (platform === "win32") return windowsStartsApp().length > 0;
@@ -116,7 +120,7 @@ export function createOpenAtLogin({ app, file, platform = process.platform, env 
     /** Takes away only the item `homeAdd` added (on Windows its own entry, and the saved word put back), or, while
      * `lending`, gives it to lending, which then removes it once it stops. */
     homeRelease({ declined = null, lending = false } = {}) {
-      if (!app.isPackaged) return;
+      if (!available()) return;
       if (platform === "linux") {
         if (!fs.existsSync(autostart) || ours()) return;
         if (lending) fs.writeFileSync(autostart, autostartEntry(env.APPIMAGE || execPath));
@@ -134,6 +138,7 @@ export function createOpenAtLogin({ app, file, platform = process.platform, env 
       else app.setLoginItemSettings({ openAtLogin: false });
     },
     startedHidden() {
+      if (process.mas) return false;
       if (platform === "darwin") {
         try { return app.getLoginItemSettings().wasOpenedAtLogin === true; } catch { return false; }
       }

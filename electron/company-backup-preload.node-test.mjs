@@ -85,3 +85,12 @@ test("invalid snapshot requests are ignored and schedule settings use only their
   await f.bridge.companyBackups.configureSchedule(input);
   assert.deepEqual(f.invoked, [["company-backups:configure-schedule", input]]);
 });
+
+test("company settings open only from a local desktop and send no arguments", async () => {
+  const local = fixture();
+  assert.deepEqual(local.invoked, []);
+  await local.bridge.openLocalCompany("ignored");
+  assert.deepEqual(local.invoked, [["opc:open-settings", undefined]]);
+  assert.equal(fixture({remote: true}).bridge.openLocalCompany, undefined);
+  assert.equal(fixture({remoteClient: true}).bridge.openLocalCompany, undefined);
+});

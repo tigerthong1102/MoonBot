@@ -1,18 +1,45 @@
+import {memoryLibrary,privateExport} from "./opc-memory-ui.js";
 import {draftTitle,founderToday,revealDraftSection} from "./opc-today.js";
 import {businessTypes,readyFor,isCompanyDraft,roleFor,workKinds} from "./opc-roles.js";
 import {runPlan,workControls} from "./opc-plan.js";
 import { reconcileCash } from "./opc-cash.js";
-import { companyText } from "./opc-copy.js";
+import { companyText, companySuffixes } from "./opc-copy.js";
 
-export function installCompany({el,api,owner,locale,languageNames,companySelect,localOnly=false,privateProfile=false,goalView,goalText,localModelPicker,reading}) {
+export function installCompany({el,api,owner,locale,profileLocale=locale,languageNames,companySelect,translate,profilesOnly=false,localOnly=false,privateProfile=false,goalView,goalText,localModelPicker,reading,pdfText}) {
   const panel = el("opc"), content = el("opcContent"), notice = el("opcStatus");
+  const settings=panel.closest("details#tools");
+  function revealStart(target) {
+    if (!settings) {
+      panel.scrollTop=0;
+      return;
+    }
+    if (!settings.open || !panel.open) return;
+    const top=settings.getBoundingClientRect().top+settings.clientTop;
+    settings.scrollTop+=target.getBoundingClientRect().top-top;
+  }
   const copy = companyText(locale);
-  const label = key => (localOnly && goalText?.(locale,"kenGoal.company."+key)) || copy(key);
-  const t = key => (localOnly && goalText?.(locale,key)) || (privateProfile && label(key+"Private")) || (localOnly && label(key+"Local")) || label(key);
+  const label = key => (localOnly && key!=="confirm" && goalText?.(locale,"kenGoal.company."+key)) || copy(key);
+  const t = key => translate?.(key) || (localOnly && goalText?.(locale,key)) || (privateProfile && label(key+"Private")) || (localOnly && label(key+"Local")) || label(key);
   el("opcTitle").textContent = t("title");
   let generation = 0, access, pending = false;
+  let activeOwner, restricted=false;
+  let suffixes=new Map();
+  const exitGuards=new WeakMap();
+  const currentEditor=()=>exitGuards.get(content.querySelector("[data-profile-editor]"));
   function reset(mode) {
-    if (access === mode && mode) return;
+    const nextOwner=owner();
+    const basic=mode==="profiles";
+    if (basic) mode="pilot";
+    if (access===mode && mode && activeOwner===nextOwner) {
+      if (restricted===basic) return;
+      if (currentEditor()) {
+        restricted=basic;
+        return;
+      }
+    }
+    restricted=basic;
+    activeOwner=nextOwner;
+    suffixes.clear();
     generation++;
     pending = false;
     access = mode;
@@ -41,25 +68,81 @@ export function installCompany({el,api,owner,locale,languageNames,companySelect,
     control.onclick = run;
     return control;
   }
-  async function request(action,fields={},render=show) {
-    if (pending || !access || !owner()) return;
+  function picker(label,options,current) {
+    if (companySelect) return companySelect(label,options,current);
+    const select=node("select");
+    for (const {value,label} of options) {
+      const option=node("option",label);
+      option.value=value;
+      select.append(option);
+    }
+    select.value=current;
+    return select;
+  }
+  async function request(action,fields={},render=show,reconcile) {
+    if (activeOwner!==owner()) return reset();
+    if (pending || !access || !activeOwner) return;
     pending = true;
-    const version = ++generation, account = owner();
+    const version = ++generation, account = owner(), previous=content.firstChild;
+    let savingSource=false;
     content.inert = true;
     notice.textContent = t("loading");
     try {
-      const data = await (await api("opc",{action,...fields})).json();
-      if (version !== generation || account !== owner()) return;
+      const send=async command=>{
+        if (version!==generation || account!==owner()) throw Object.assign(Error(),{code:"account_changed"});
+        if (command.action==="memorySave") savingSource=true;
+        return (await api("opc",command)).json();
+      };
+      const data=typeof fields==="function" ? await fields(send) : await send({action,...fields});
+      if (version !== generation) return;
+      if (account !== owner()) return reset();
       notice.replaceChildren();
       render(data);
-      panel.scrollTop = 0;
     } catch (error) {
-      if (version !== generation || account !== owner()) return;
+      if (version !== generation) return;
+      if (account !== owner()) return reset();
+      const denied=[401,403,404].includes(error.status) ||
+        ["opc_missing","account_changed","history_changed"].includes(error.code) ||
+        (error.code==="opc_locked" && (error.status!==409 || localOnly || privateProfile)) ||
+        (error.code==="opc_disabled" && !(error.status>=500));
+      if (denied) content.replaceChildren();
+      const uncertain=!denied && reconcile && (!error.status || error.status===408 || error.status>=500);
+      if (uncertain || (action==="registrationSave" && error.code==="opc_changed")) {
+        const editor=content.querySelector("form[data-registration]");
+        if (editor) {
+          editor.onsubmit=event=>event.preventDefault();
+          for (const control of editor.querySelectorAll("button")) control.disabled=true;
+          for (const field of editor.querySelectorAll("input")) field.readOnly=true;
+        }
+        if (uncertain) {
+          notice.replaceChildren(node("span",t("error")),button("retry",reconcile));
+          return;
+        }
+        notice.replaceChildren(node("span",t("registrationReload")));
+        const reload=content.querySelector("[data-reload-registration]");
+        if (reload) {
+          reload.textContent=t("retry");
+          reload.focus();
+        }
+        return;
+      }
       notice.textContent = t(error.code) || t("error");
-      notice.append(button("retry",error.code === "opc_stale" ? ()=>request("read",{id:fields.id}) : list));
-      panel.scrollTop = 0;
+      if (savingSource && !denied && (!error.status || error.status===408 || error.status>=500)) {
+        const submit=content.querySelector("[data-memory-editor] button[type=submit]");
+        if (submit) submit.disabled=true;
+      }
+      const reload=error.code === "opc_stale" ? ()=>request("read",{id:fields.id}) : list;
+      notice.append(button("retry",()=>{
+        const editor=currentEditor();
+        return editor ? editor.leave(reload) : reload();
+      }));
     } finally {
-      if (version === generation) { pending = false; content.inert = false; }
+      if (version === generation) {
+        pending = false;
+        content.inert = false;
+        if (notice.hasChildNodes()) revealStart(notice);
+        else if (content.firstChild!==previous) revealStart(content);
+      }
     }
   }
   async function start(data) {
@@ -88,14 +171,121 @@ export function installCompany({el,api,owner,locale,languageNames,companySelect,
   function list() {
     return request("list",{},({companies,version}) => {
       content.replaceChildren();
+      suffixes=companySuffixes(companies);
       for (const company of companies) {
-        const item = button("edit",()=>request(access === "pilot" ? "visit" : "read",{id:company.id}));
-        item.textContent = company.name;
+        const item = button("edit",()=>request("read",{id:company.id}));
+        item.textContent = suffixes.has(company.id) ? companyCaption(company.name,company.id) : company.name;
         content.append(item);
       }
       if (access !== "pilot") content.append(node("p",t("limited")));
       else content.append(button("add",()=>edit({version},{})));
     });
+  }
+  function companyCaption(name,id) {
+    return name+" · "+(suffixes.get(id)??id.slice(0,8));
+  }
+  function guardEditor(editor,changed) {
+    const leave=proceed=>{
+      if (pending || activeOwner!==owner() || !content.contains(editor)) return;
+      if (!changed()) return proceed();
+      content.querySelector("[data-discard]")?.remove();
+      const choice=node("div");
+      choice.dataset.discard="";
+      const previous=document.activeElement;
+      const cancel=button("cancel",()=>{choice.remove();previous?.focus();});
+      const discard=button("discard",()=>{
+        if (pending || activeOwner!==owner() || !content.contains(choice)) return;
+        choice.remove();
+        proceed();
+      });
+      choice.append(cancel,discard);
+      editor.before(choice);
+      cancel.focus();
+    };
+    editor.dataset.profileEditor="";
+    exitGuards.set(editor,{leave,changed});
+    editor.addEventListener("startupbot:leave-profile",event=>{
+      if (typeof event.detail!=="function") return;
+      event.preventDefault();
+      leave(event.detail);
+    });
+    return leave;
+  }
+  function registrationForm(record,details,draft) {
+    const {id,profile,paused}=record;
+    if (details.id!==id || !Number.isSafeInteger(details.revision) || details.revision<0) {
+      notice.textContent=t("error");
+      return;
+    }
+    const current=details.registration;
+    const form=node("form");
+    form.dataset.registration=id;
+    form.autocomplete="off";
+    form.spellcheck=false;
+    form.append(node("h3",t("registration")),node("p",companyCaption(profile.name,id)));
+    const fields={};
+    for (const [name,limit] of Object.entries({legalName:160,number:80,authority:160,issuedOn:10})) {
+      const label=node("label",t(name));
+      const field=fields[name]=node("input");
+      field.name=name;
+      field.type=name==="issuedOn" ? "date" : "text";
+      field.maxLength=limit;
+      field.required=name==="legalName";
+      field.readOnly=paused;
+      field.value=draft?.[name] ?? current?.[name] ?? "";
+      field.oninput=()=>field.setCustomValidity("");
+      label.append(field);
+      form.append(label);
+    }
+    form.append(node("p",t("registrationNote")));
+    const leave=guardEditor(form,()=>Object.entries(fields).some(([name,field])=>field.value!==(current?.[name] ?? "")));
+    const returnButton=button("back",()=>leave(()=>request("read",{id})));
+    returnButton.dataset.reloadRegistration="";
+    const save=registration=>{
+      const reconcile=()=>request("registrationRead",{id},fresh=>{
+        if (fresh.id!==id) throw Error();
+        if (fresh.revision===details.revision) {
+          const draft=Object.fromEntries(Object.entries(fields).map(([name,field])=>[name,field.value]));
+          return registrationForm(record,fresh,draft);
+        }
+        const matches=registration===null ? fresh.registration===null :
+          Object.entries(registration).every(([name,value])=>fresh.registration?.[name]===value);
+        if (matches && fresh.revision===details.revision+1) return registrationForm(record,fresh);
+        notice.textContent=t("registrationReload");
+        returnButton.textContent=t("retry");
+      },reconcile);
+      return request("registrationSave",{id,revision:details.revision,registration},saved=>{
+        if (saved.id!==id || saved.revision!==details.revision+1) throw Error();
+        show({...record,registrationRevision:registration ? saved.revision : undefined});
+      },reconcile);
+    };
+    form.onsubmit=event=>{
+      event.preventDefault();
+      if (paused) return;
+      if (!fields.legalName.value.trim()) {
+        fields.legalName.setCustomValidity(t("legalName"));
+        fields.legalName.reportValidity();
+        return;
+      }
+      void save(Object.fromEntries(Object.entries(fields).map(([name,field])=>[name,field.value.trim()])));
+    };
+    if (!paused) {
+      const submit=button("registrationSave",null);
+      submit.type="submit";
+      form.append(submit);
+      if (current) {
+        const remove=button("registrationClear",()=>{
+          const confirm=node("div");
+          const cancel=button("cancel",()=>{confirm.replaceWith(remove);remove.focus();});
+          confirm.append(node("p",t("registrationConfirm")+" "+companyCaption(profile.name,id)),
+            cancel,button("registrationClear",()=>save(null)));
+          remove.replaceWith(confirm);
+          cancel.focus();
+        });
+        form.append(remove);
+      }
+    }
+    content.replaceChildren(returnButton,form);
   }
   function roles() {
     const box=node("details");
@@ -115,20 +305,22 @@ export function installCompany({el,api,owner,locale,languageNames,companySelect,
     const inputs = {};
     function field(key,max,choices) {
       const label = node("label",t(key));
-      const input = node(choices ? "select" : "input");
       if (choices) {
-        for (const choice of choices) {
-          const option = node("option",t(choice));
-          option.value = choice;
-          input.append(option);
-        }
-      } else if (key === "consent") {
+        const input = picker(t(key),choices.map(value=>({value,label:t(value)})),profile[key] || choices[0]);
+        (input.querySelector("select") ?? input).required = true;
+        inputs[key] = input;
+        label.append(input);
+        form.append(label);
+        return;
+      }
+      const input = node("input");
+      if (key === "consent") {
         input.type = "checkbox";
         input.checked = profile.consent === true;
       } else if (key === "deadline") input.type = "date";
       else input.maxLength = max;
       if (key !== "consent" && profile[key]) input.value = profile[key];
-      input.required = Boolean(max || choices) && !["priority","customer","question","blocker","quote","brand","performance","cashSource"].includes(key);
+      input.required = Boolean(max) && !["priority","customer","question","blocker","quote","brand","performance","cashSource"].includes(key);
       inputs[key] = input;
       label.append(input);
       (input.required ? form : optional).append(label);
@@ -149,21 +341,14 @@ export function installCompany({el,api,owner,locale,languageNames,companySelect,
     const languageLabel=goalText?.(locale,"kenGoal.profileLanguage") ?? t("profileLanguage");
     if (languageNames) {
       const options=Object.entries(languageNames).map(([value,label])=>({value,label}));
-      const current=profile.locale??locale;
+      const language=profile.locale ?? profileLocale;
+      const current=Object.hasOwn(languageNames,language) ? language : "en";
       const label=node("label",languageLabel);
-      const picker=companySelect ? companySelect(languageLabel,options,current) : node("select");
-      if (!companySelect) {
-        for (const {value,label} of options) {
-          const option=node("option",label);
-          option.value=value;
-          picker.append(option);
-        }
-        picker.value=current;
-      }
-      picker.dataset.companyLanguage="true";
-      label.append(picker);
+      const control=picker(languageLabel,options,current);
+      control.dataset.companyLanguage="true";
+      label.append(control);
       form.append(label);
-      inputs.locale=picker;
+      inputs.locale=control;
     }
     field("goal",300);
     field("product",300);
@@ -231,18 +416,19 @@ export function installCompany({el,api,owner,locale,languageNames,companySelect,
         cash.focus();
         return;
       }
-      const proposed = {locale:profile.locale ?? locale,version:1,approved:true};
+      const proposed = {locale:profile.locale ?? profileLocale,version:1,approved:true};
       const preview = node("div");
       for (const [key,input] of Object.entries(inputs)) {
         if (key === "businessLabel" && inputs.template.value !== "custom") continue;
         const value = key === "consent" ? input.checked : key === "cash" ? input.value : input.value.trim();
         if (key === "locale") {
+          if (!Object.hasOwn(languageNames,value)) { input.focus(); return; }
           proposed.locale=value;
           preview.append(node("p",languageLabel+" · "+languageNames[value]));
           continue;
         }
         if (key === "cash" && value) {
-          const report = reconcileCash(value,locale);
+          const report = reconcileCash(value,locale,translate);
           if (report.error) {
             cashError.textContent = t(report.error)+" · "+(report.line ?? report.delta);
             optional.open = true;
@@ -254,7 +440,7 @@ export function installCompany({el,api,owner,locale,languageNames,companySelect,
           continue;
         }
         proposed[key] = value;
-        const display = key === "consent" ? t(value ? "yes":"no") : input.tagName === "SELECT" ? t(value) : value;
+        const display = key === "consent" ? t(value ? "yes":"no") : input.selectedOptions ? t(value) : value;
         if (display) preview.append(reference(t(key),display));
       }
       preview.append(node("p",t("policy")),roles());
@@ -278,10 +464,14 @@ export function installCompany({el,api,owner,locale,languageNames,companySelect,
       }
       preview.append(button("edit",()=>edit(scope,proposed,original)),save);
       preview.dataset.preview = "true";
+      guardEditor(preview,()=>true);
       content.replaceChildren(preview);
-      panel.scrollTop = 0;
+      revealStart(content);
     };
-    content.replaceChildren(button("back",list),node("p",t("intro")),form);
+    const snapshot=()=>Object.values(inputs).map(input=>input.type==="checkbox"?input.checked:input.value);
+    const initial=snapshot();
+    const leave=guardEditor(form,()=>original!==profile || snapshot().some((value,i)=>value!==initial[i]));
+    content.replaceChildren(button("back",()=>leave(list)),node("p",t("intro")),form);
   }
   function outcomes(tasks) {
     const section = node("details");
@@ -333,17 +523,53 @@ export function installCompany({el,api,owner,locale,languageNames,companySelect,
   function show(data,goalDraft) {
     const {id,revision,profile,tasks,paused,history} = data;
     const scope = {id,revision};
-    content.replaceChildren(button("back",list),node("h3",profile.name));
+    content.replaceChildren(button("back",list),node("h3",suffixes.has(id) ? companyCaption(profile.name,id) : profile.name));
+    const settingsOnly=profilesOnly || restricted || data.profilesOnly;
+    const allowed=key=>settingsOnly ? data[key]===true : data[key]!==false;
+    if (data.renameAvailable && (!settingsOnly || allowed("editAvailable")) && access==="pilot" && !profile.revoked) {
+      content.append(button("rename",()=>{
+        const form=node("form");
+        const label=node("label",t("name"));
+        const field=node("input");
+        field.required=true;
+        field.maxLength=100;
+        field.value=profile.name;
+        guardEditor(form,()=>field.value!==profile.name);
+        label.append(field);
+        const submit=button("rename",null);
+        submit.type="submit";
+        form.onsubmit=event=>{
+          event.preventDefault();
+          if (!field.value.trim()) { field.focus();return; }
+          if (field.value.trim()===profile.name) return show(data);
+          void request("rename",{...scope,name:field.value.trim()},saved=>{
+            if (saved.id!==id || saved.revision!==revision+1) throw Error();
+            show(saved);
+          });
+        };
+        form.append(node("h3",companyCaption(profile.name,id)),label,button("cancel",()=>show(data)),submit);
+        content.replaceChildren(form);
+        field.focus();
+      }));
+    }
+    if (data.registrationAvailable && access==="pilot" && !profile.revoked) {
+      const registration=button("registration",()=>request("registrationRead",{id},details=>registrationForm(data,details)));
+      registration.dataset.registrationOpen=id;
+      const memory=button("memoryLibrary",memoryLibrary({id,content,node,t,button,request,guardEditor,picker,pdfText,
+        back:()=>request("read",{id})}));
+      memory.dataset.memoryOpen=id;
+      content.append(registration,memory);
+    }
     if (!profile.revoked && businessTypes.includes(profile.template)) {
       const value = profile.template === "custom" ? profile.businessLabel : t(profile.template);
       content.append(node("p",t("template")+" · "+value));
     }
     const items=new Map();
     if (profile.revoked) content.append(node("p",t("revoked")));
-    else content.append(founderToday(data,{node,button,t,locale,access,items}));
+    else if (!profilesOnly && !restricted && !data.profilesOnly) content.append(founderToday(data,{node,button,t,locale,access,items}));
     if (privateProfile && goalView && !profile.revoked) content.append(goalView(data,{node,t,request,locale,api,notice,show,goalDraft}));
     const confirmation = node("details");
-    if (!profile.revoked && !paused && access === "pilot" && data.stale) {
+    if (allowed("verifyAvailable") && !profile.revoked && !paused && access === "pilot" && data.stale) {
       confirmation.append(node("summary",t("opc_stale")));
       for (const key of ["product","audience","brand","performance","priority","deadline","blocker","customer","question","quote"]) {
         if (profile[key]) confirmation.append(reference(t(key),profile[key]));
@@ -353,6 +579,19 @@ export function installCompany({el,api,owner,locale,languageNames,companySelect,
       confirmation.append(node("p",t("consent")+" · "+t(profile.consent ? "yes":"no")),
         button("verify",()=>request("verify",{...scope,confirm:id})));
       content.append(confirmation);
+    }
+    if (settingsOnly) {
+      if (!profile.revoked) {
+        for (const key of ["goal","priority","deadline","blocker"]) {
+          if (profile[key]) content.append(reference(t(key),profile[key]));
+        }
+        if (access==="pilot") {
+          if (allowed("editAvailable")) content.append(button("edit",()=>edit(scope,profile)));
+          const action=paused ? "resume" : "pause";
+          if (allowed("pauseAvailable")) content.append(button(action,()=>request(action,scope)));
+        }
+      }
+      return management(data);
     }
     if (tasks.length) content.append(outcomes(tasks));
     if (!profile.revoked && data.pastOutcomes) {
@@ -412,6 +651,9 @@ export function installCompany({el,api,owner,locale,languageNames,companySelect,
       content.append(log);
     }
     if (data.schedule) {
+      if (!data.schedule.hosted && !data.schedule.inactive && !paused && !profile.revoked &&
+          access==="pilot" && data.schedule.nextAt<=Date.now())
+        content.append(button("reviewDue",()=>request("visit",{id})));
       content.append(button("unschedule",()=>request("unschedule",scope)));
     }
     if ((!data.schedule || data.schedule.inactive) && !paused && access === "pilot") {
@@ -424,7 +666,7 @@ export function installCompany({el,api,owner,locale,languageNames,companySelect,
       label.append(time);
       schedule.append(node("summary",t("daily")),node("p",t("schedulePolicy")),label,
         button("schedule",()=>request("schedule",{...scope,confirm:id,time:time.value,timeZone:zone})));
-      if (!localOnly) {
+      if (!localOnly && data.hostedAvailable!==false) {
         const frequency=node("select");
         frequency.setAttribute("aria-label",t("hosted"));
         const every=node("option",t("daily"));
@@ -508,22 +750,42 @@ export function installCompany({el,api,owner,locale,languageNames,companySelect,
       }
       content.append(versions);
     }
-    content.append(button("export",()=>request("read",{id},current=>{
+    management(data);
+  }
+  function management(data) {
+    const {id,revision,profile}=data;
+    const scope={id,revision};
+    content.append(button("export",()=>request(localOnly ? "read" : "export",{id},current=>{
+      if (current.id!==id || current.profilesOnly || !current.profile || !Array.isArray(current.tasks) || !Array.isArray(current.history)) throw Error();
       const link = node("a");
       link.download = "startupbot-company.json";
       link.href = URL.createObjectURL(new Blob([JSON.stringify(current,null,2)],{type:"application/json"}));
       link.click();
       setTimeout(()=>URL.revokeObjectURL(link.href),1000);
     })));
+    if (!profile.revoked && (data.registrationRevision || data.memoryRevision))
+      content.append(privateExport({id,content,node,t,button,request,back:()=>show(data)}));
     for (const action of profile.revoked ? ["delete"] : ["revoke","delete"]) {
-      content.append(button(action,()=>content.replaceChildren(node("p",profile.name+" · "+t(action)),
-        button("cancel",()=>show(data)),button("confirm",()=>request(action,{...scope,confirm:id},action === "delete" ? listAfterDelete : show)))));
+      content.append(button(action,()=>{
+        content.replaceChildren(node("p",companyCaption(profile.name,id)+" · "+t(action)),
+        ...(!profile.revoked && (data.registrationAvailable || data.memoryRevision || data.registrationRevision) ? [node("p",t("clearScope"))] : []),
+        button("cancel",()=>show(data)),button("confirm",()=>request(action,{...scope,confirm:id,registrationRevision:data.registrationRevision,memoryRevision:data.memoryRevision},action === "delete" ? listAfterDelete : show)));
+        content.querySelector("button")?.focus();
+      }));
     }
   }
   function listAfterDelete() {
     content.replaceChildren(button("back",list));
   }
+  settings?.addEventListener("toggle",()=>{
+    if (settings.open || !panel.open) return;
+    panel.open=false;
+    panel.ontoggle();
+  });
   panel.ontoggle = () => {
+    if (activeOwner!==owner()) return reset();
+    const editor=currentEditor();
+    if (editor && (pending || editor.changed())) return;
     if (content.querySelector("[data-setup],[data-preview]")) return;
     if (panel.open) void list();
     else { generation++; pending = false; content.inert = false; content.replaceChildren(); notice.replaceChildren(); }

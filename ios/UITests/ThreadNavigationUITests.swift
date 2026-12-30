@@ -1132,21 +1132,19 @@ final class ThreadNavigationUITests: XCTestCase {
 
     #if MOBILE_CHAT_FIXTURE
     @MainActor
-    func testHomeCompanyOpensOnlyTheDirectoryAndKeepsDraft() async throws {
+    func testCompanyOnlyInSettingsOpensDirectoryAndKeepsHomeDraft() async throws {
         for count in [0, 1, 3] {
             let app = launchPreview(standalone: true, computerHelp: count <= 1, home: true,
                                     quietHome: count == 1, chiefEmpty: count == 0, companyCount: count)
-            let row = app.buttons["home-company"]
-            XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 5))
-            XCTAssertEqual(row.label, "Business profiles")
-            XCTAssertEqual(app.buttons.matching(identifier: "home-company").count, 1)
-            XCTAssertGreaterThanOrEqual(row.frame.height, 44)
+            let row = app.buttons["settings-company"]
+            XCTAssertFalse(app.buttons["home-company"].exists)
+            XCTAssertFalse(row.exists)
+            XCTAssertFalse(app.buttons["Business profiles"].exists)
             if count > 0 {
                 let recent = app.buttons[count == 1 ? "home-thread.preview-help" : "home-thread.preview-gmail"]
                 XCTAssertTrue(recent.waitForExistence(timeout: 5))
-                XCTAssertLessThanOrEqual(row.frame.maxY, recent.frame.minY + 1)
             }
-            recordScreenshot("Home company entry with \(count) recent chats", in: app)
+            recordScreenshot("Home without a company entry and \(count) recent chats", in: app)
             let draft = "Synthetic draft"
             let input = app.textFields["home-chat-input"]
             if count == 0 {
@@ -1155,6 +1153,14 @@ final class ThreadNavigationUITests: XCTestCase {
                 app.buttons["home-chat-hide-keyboard"].tap()
                 XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
             }
+            app.buttons["Settings"].firstMatch.tap()
+            let settings = app.navigationBars["Settings"]
+            XCTAssertTrue(settings.waitForExistence(timeout: 5))
+            XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            XCTAssertEqual(row.label, "Business profiles")
+            XCTAssertEqual(app.buttons.matching(identifier: "settings-company").count, 1)
+            XCTAssertGreaterThanOrEqual(row.frame.height, 44)
+            recordScreenshot("Settings business profiles", in: app)
             row.tap()
             let bar = app.navigationBars["Business profiles"]
             XCTAssertTrue(bar.waitForExistence(timeout: 5))
@@ -1184,16 +1190,507 @@ final class ThreadNavigationUITests: XCTestCase {
                 XCTAssertTrue(app.buttons["River Studio"].exists)
             }
             bar.buttons["Done"].tap()
+            if count == 0 {
+                let alert = app.alerts.firstMatch
+                XCTAssertTrue(alert.buttons["Cancel"].waitForExistence(timeout: 5))
+                alert.buttons["Cancel"].tap()
+                let name = app.textFields["company-name"]
+                XCTAssertTrue(name.waitForExistence(timeout: 5))
+                XCTAssertEqual(name.value as? String, "Orchard Studio")
+                bar.buttons["Done"].tap()
+                XCTAssertTrue(alert.buttons["Discard changes"].waitForExistence(timeout: 5))
+                alert.buttons["Discard changes"].tap()
+            }
             XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            settings.buttons.firstMatch.tap()
+            XCTAssertTrue(row.waitForNonExistence(timeout: 5))
+            XCTAssertFalse(app.buttons["Business profiles"].exists)
             if count == 0 {
                 XCTAssertEqual(input.value as? String, draft)
                 app.primaryTab("AI Agents").tap()
                 XCTAssertTrue(app.buttons["roster-bot.fixture-chief"].waitForExistence(timeout: 5))
                 XCTAssertFalse(app.buttons["agents-workspace-switch"].exists)
+                XCTAssertFalse(app.buttons["home-company"].exists)
+                XCTAssertFalse(row.exists)
+                XCTAssertFalse(app.buttons["Business profiles"].exists)
             }
         }
         let computer = launchPreview(home: true)
         XCTAssertFalse(computer.buttons["home-company"].exists)
+        computer.buttons["Settings"].firstMatch.tap()
+        XCTAssertTrue(computer.navigationBars["Settings"].waitForExistence(timeout: 5))
+        XCTAssertFalse(computer.buttons["settings-company"].exists)
+    }
+
+    @MainActor
+    func testVietnameseBusinessProfilesFromSettingsOpensAndReturnsToDirectory() {
+        let app = launchPreview(standalone: true, home: true, companyCount: 1, vietnamese: true)
+        let row = app.buttons["settings-company"]
+        XCTAssertFalse(row.exists)
+        XCTAssertFalse(app.buttons["Hồ sơ kinh doanh"].exists)
+        app.buttons["Cài đặt"].firstMatch.tap()
+        let settings = app.navigationBars["Cài đặt"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertEqual(row.label, "Hồ sơ kinh doanh")
+        row.tap()
+        let bar = app.navigationBars["Hồ sơ kinh doanh"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        let profile = app.buttons["Maple Studio"]
+        XCTAssertTrue(profile.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertEqual(app.buttons["company-create"].label, "Tạo")
+        profile.tap()
+        XCTAssertTrue(app.buttons["Tạm dừng"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Maple Studio"].exists)
+        recordScreenshot("Vietnamese business profile opened from Settings", in: app)
+        bar.buttons["Quay lại"].tap()
+        XCTAssertTrue(profile.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        bar.buttons["Xong"].tap()
+        XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        settings.buttons.firstMatch.tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5))
+        app.primaryTab("AI Agents").tap()
+        XCTAssertTrue(app.buttons["threads-toggle.preview-pepper"].waitForExistence(timeout: 5))
+        XCTAssertFalse(row.exists)
+        XCTAssertFalse(app.buttons["Hồ sơ kinh doanh"].exists)
+    }
+
+    @MainActor
+    func testVietnameseRegistrationDistinguishesDuplicateProfilesAndConfirmsClear() async throws {
+        let app = launchPreview(standalone: true, home: true, companyCount: 3, vietnamese: true,
+                                companyAccess: "-company-duplicates")
+        app.buttons["Cài đặt"].firstMatch.tap()
+        let entry = app.buttons["settings-company"]
+        XCTAssertTrue(entry.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        entry.tap()
+        let bar = app.navigationBars["Hồ sơ kinh doanh"]
+        let details = app.buttons["company-registration"]
+        let save = app.buttons["registration-save"]
+        let done = app.buttons["registration-done"]
+        let name = app.textFields["registration-name"]
+        let date = app.textFields["registration-date"]
+        let clear = app.buttons["registration-clear"]
+        let literal = "Maple Studio · #1"
+        let first = "Maple Studio · #2"
+        let second = "Maple Studio · #3"
+        func open(_ title: String) {
+            let row = app.buttons[title]
+            XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            row.tap()
+            XCTAssertTrue(details.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            XCTAssertTrue(app.staticTexts[title].exists)
+            XCTAssertEqual(details.label, "Đăng ký kinh doanh và giấy phép")
+            details.tap()
+            XCTAssertTrue(name.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            XCTAssertTrue(app.staticTexts[title].exists)
+        }
+        func back() {
+            done.tap()
+            XCTAssertTrue(details.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            XCTAssertFalse(app.staticTexts["Maple Legal"].exists)
+            bar.buttons["Quay lại"].tap()
+        }
+        open(literal)
+        XCTAssertFalse(clear.exists)
+        back()
+        open(second)
+        XCTAssertEqual(name.label, "Tên pháp lý (bắt buộc)")
+        XCTAssertEqual(app.textFields["registration-number"].label, "Số đăng ký kinh doanh hoặc số giấy phép")
+        XCTAssertEqual(app.textFields["registration-authority"].label, "Cơ quan cấp")
+        XCTAssertEqual(date.label, "Ngày cấp (YYYY-MM-DD)")
+        XCTAssertEqual(save.label, "Lưu")
+        XCTAssertFalse(save.isEnabled)
+        recordScreenshot("Vietnamese registration form for a duplicate business name", in: app)
+        enterDraft("Maple Legal", into: name, in: app)
+        try await waitForDraft("Maple Legal", in: name)
+        app.typeText("\n")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        done.tap()
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.buttons["Hủy"].waitForExistence(timeout: 5))
+        alert.buttons["Hủy"].tap()
+        try await waitForDraft("Maple Legal", in: name)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        enterDraft("2024-02-2", into: date, in: app)
+        try await waitForDraft("2024-02-2", in: date)
+        XCTAssertFalse(save.isEnabled)
+        XCTAssertTrue(app.staticTexts["registration-invalid-date"].exists)
+        app.typeText("9")
+        try await waitForDraft("2024-02-29", in: date)
+        XCTAssertTrue(save.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        save.tap()
+        XCTAssertTrue(clear.waitForExistence(timeout: 5))
+        back()
+        open(first)
+        XCTAssertFalse(save.isEnabled)
+        XCTAssertFalse(clear.exists)
+        XCTAssertNotEqual(name.value as? String, "Maple Legal")
+        back()
+        open(second)
+        try await waitForDraft("Maple Legal", in: name)
+        try await waitForDraft("2024-02-29", in: date)
+        for _ in 0..<3 where !clear.isHittable { app.swipeUp() }
+        clear.tap()
+        XCTAssertTrue(alert.staticTexts[second].waitForExistence(timeout: 5))
+        alert.buttons["Hủy"].tap()
+        XCTAssertTrue(clear.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        clear.tap()
+        XCTAssertTrue(alert.buttons["Xóa"].waitForExistence(timeout: 5))
+        alert.buttons["Xóa"].tap()
+        XCTAssertTrue(clear.waitForNonExistence(timeout: 5))
+        back()
+        open(second)
+        XCTAssertFalse(clear.exists)
+        XCTAssertNotEqual(name.value as? String, "Maple Legal")
+    }
+
+    @MainActor
+    func testRegistrationConflictNeedsExplicitRefreshAndDraftDiscard() async throws {
+        let app = launchPreview(standalone: true, home: true, companyCount: 1, companyAccess: "-company-conflict")
+        app.buttons["Settings"].firstMatch.tap()
+        app.buttons["settings-company"].tap()
+        let profile = app.buttons["Maple Studio"]
+        XCTAssertTrue(profile.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        profile.tap()
+        let details = app.buttons["company-registration"]
+        XCTAssertTrue(details.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        details.tap()
+        let name = app.textFields["registration-name"]
+        enterDraft("Local edit", into: name, in: app)
+        try await waitForDraft("Local edit", in: name)
+        app.buttons["registration-save"].tap()
+        let refresh = app.buttons["registration-refresh"]
+        XCTAssertTrue(refresh.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertTrue(app.staticTexts["Registration details changed. Refresh to review them."].exists)
+        XCTAssertFalse(app.buttons["registration-save"].exists)
+        refresh.tap()
+        let discard = app.alerts.firstMatch.buttons["Discard changes"]
+        XCTAssertTrue(discard.waitForExistence(timeout: 5))
+        discard.tap()
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        try await waitForDraft("Other edit", in: name)
+        XCTAssertFalse(app.buttons["registration-save"].isEnabled)
+    }
+
+    @MainActor
+    func testCompanyRefreshAfterHistoryErasureReadsOnlyTheNewDirectory() async throws {
+        for mode in ["-company-erased-before-open", "-company-erased-before-save"] {
+            let app = launchPreview(standalone: true, home: true, companyCount: 1, companyAccess: mode)
+            app.buttons["Settings"].firstMatch.tap()
+            let entry = app.buttons["settings-company"]
+            XCTAssertTrue(entry.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            entry.tap()
+            let profile = app.buttons["Maple Studio"]
+            XCTAssertTrue(profile.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            profile.tap()
+            if mode == "-company-erased-before-save" {
+                let registration = app.buttons["company-registration"]
+                XCTAssertTrue(registration.wait(for: \.isHittable, toEqual: true, timeout: 5))
+                registration.tap()
+                let name = app.textFields["registration-name"]
+                enterDraft("Transient edit", into: name, in: app)
+                try await waitForDraft("Transient edit", in: name)
+                app.buttons["registration-save"].tap()
+            }
+            let refresh = app.buttons["company-directory-refresh"]
+            XCTAssertTrue(refresh.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            XCTAssertFalse(app.textFields["registration-name"].exists)
+            XCTAssertFalse(profile.exists)
+            refresh.tap()
+            XCTAssertTrue(app.staticTexts["Nothing to show yet"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["company-create"].isHittable)
+            XCTAssertFalse(profile.exists)
+            XCTAssertFalse(app.buttons["company-registration"].exists)
+            app.navigationBars["Business profiles"].buttons["Done"].tap()
+            XCTAssertTrue(entry.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        }
+    }
+
+    @MainActor
+    func testBasicBusinessProfilesOfferOnlyPermittedManagementAndRenameInPlace() async throws {
+        for mode in ["-company-profiles-only", "-company-live-plan"] {
+            let app = launchPreview(standalone: true, home: true, companyCount: 1, companyAccess: mode)
+            app.buttons["Settings"].firstMatch.tap()
+            let entry = app.buttons["settings-company"]
+            XCTAssertTrue(entry.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            entry.tap()
+            let profile = app.buttons["Maple Studio"]
+            XCTAssertTrue(profile.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            XCTAssertTrue(app.buttons["company-create"].isHittable)
+            profile.tap()
+            XCTAssertTrue(app.buttons["company-registration"].wait(for: \.isHittable, toEqual: true, timeout: 5))
+            XCTAssertFalse(app.buttons["ken-plan"].exists)
+            XCTAssertFalse(app.buttons["company-accept-brief"].exists)
+            XCTAssertFalse(app.staticTexts["Internal drafts only. No paid AI or sending."].exists)
+            XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Competitors")).firstMatch.exists)
+            let rename = app.buttons["company-rename"]
+            if mode == "-company-live-plan" {
+                XCTAssertFalse(rename.exists)
+                XCTAssertFalse(app.buttons["Pause"].exists)
+                XCTAssertFalse(app.buttons["Resume"].exists)
+                continue
+            }
+            XCTAssertTrue(app.buttons["Pause"].isHittable)
+            rename.tap()
+            let input = app.textFields["company-rename-name"]
+            XCTAssertTrue(input.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            let save = app.buttons["company-rename-save"]
+            XCTAssertFalse(save.isEnabled)
+            input.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+            app.typeText(" Ltd")
+            try await waitForDraft("Maple Studio Ltd", in: input)
+            XCTAssertTrue(save.isEnabled)
+            save.tap()
+            XCTAssertTrue(app.buttons["Maple Studio Ltd"].wait(for: \.isHittable, toEqual: true, timeout: 5))
+            XCTAssertFalse(profile.exists)
+        }
+    }
+
+    @MainActor
+    func testCompanyKenQuestionSurvivesMemoryChangeAndOversizedRequest() async throws {
+        let app = launchPreview(standalone: true, home: true, companyCount: 1, companyAccess: "-company-memory-limit")
+        app.buttons["Settings"].firstMatch.tap()
+        let entry = app.buttons["settings-company"]
+        XCTAssertTrue(entry.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        entry.tap()
+        let company = app.buttons["Maple Studio"]
+        XCTAssertTrue(company.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        company.tap()
+        let memory = app.buttons["company-memory"]
+        XCTAssertTrue(memory.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        func reveal(_ element: XCUIElement) {
+            for _ in 0..<6 where !element.isHittable { app.swipeUp(velocity: .slow) }
+            XCTAssertTrue(element.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        }
+        let question = app.descendants(matching: .any).matching(identifier: "ken-question").firstMatch
+        reveal(question)
+        enterDraft("What next?", into: question, in: app)
+        try await waitForDraft("What next?", in: question)
+        for _ in 0..<4 where !memory.isHittable { app.swipeDown(velocity: .slow) }
+        XCTAssertTrue(memory.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        memory.tap()
+        let note = app.buttons["Opening hours"]
+        XCTAssertTrue(note.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        note.tap()
+        let share = app.switches["memory-approve"].firstMatch
+        reveal(share)
+        let edge = share.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
+        edge.withOffset(CGVector(dx: -min(share.frame.width / 2, 32), dy: 0)).tap()
+        let save = app.buttons["memory-save"]
+        XCTAssertTrue(save.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        save.tap()
+        XCTAssertTrue(note.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        app.buttons["memory-done"].tap()
+        XCTAssertTrue(memory.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        reveal(question)
+        try await waitForDraft("What next?", in: question)
+        let ask = app.buttons["ken-plan"]
+        reveal(ask)
+        ask.tap()
+        let consent = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@",
+                                                           "approved company notes and location", "What next?")).firstMatch
+        XCTAssertTrue(consent.waitForExistence(timeout: 5))
+        app.buttons["Approve one call"].tap()
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.staticTexts["Shorten your text or include fewer details."].waitForExistence(timeout: 5))
+        alert.buttons["OK"].tap()
+        for _ in 0..<4 where !question.isHittable { app.swipeDown(velocity: .slow) }
+        XCTAssertTrue(question.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        try await waitForDraft("What next?", in: question)
+    }
+
+    @MainActor
+    func testVietnameseCompanyMemoryRequiresWorkForEachCompanyAndConfirmsSharedDeletion() {
+        let app = launchPreview(standalone: true, home: true, companyCount: 3, vietnamese: true,
+                                companyAccess: "-company-memory")
+        app.buttons["Cài đặt"].firstMatch.tap()
+        let entry = app.buttons["settings-company"]
+        XCTAssertTrue(entry.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        entry.tap()
+        let item = app.buttons["Opening hours"]
+        let memory = app.buttons["company-memory"]
+        let save = app.buttons["memory-save"]
+        func open(_ name: String) {
+            let row = app.buttons[name]
+            XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            row.tap()
+            XCTAssertTrue(memory.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            XCTAssertEqual(memory.label, "Bộ nhớ công ty")
+            memory.tap()
+            XCTAssertTrue(item.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        }
+        func reveal(_ control: XCUIElement) {
+            for _ in 0..<6 where !control.isHittable { app.swipeUp(velocity: .slow) }
+            XCTAssertTrue(control.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        }
+        func toggle(_ id: String) {
+            let control = app.switches[id].firstMatch
+            reveal(control)
+            let edge = control.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
+            edge.withOffset(CGVector(dx: -min(control.frame.width / 2, 32), dy: 0)).tap()
+            let checked = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "1"), object: control)
+            XCTAssertEqual(XCTWaiter.wait(for: [checked], timeout: 4), .completed)
+            XCTAssertEqual(control.value as? String, "1")
+        }
+        open("Maple Studio")
+        app.buttons["memory-add"].tap()
+        XCTAssertTrue(app.textFields["memory-title"].waitForExistence(timeout: 5))
+        XCTAssertFalse(save.isEnabled)
+        app.buttons["memory-cancel"].tap()
+        XCTAssertTrue(item.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        item.tap()
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        XCTAssertFalse(save.isEnabled)
+        toggle("memory-company-two")
+        XCTAssertFalse(save.isEnabled)
+        toggle("memory-work-goal:two")
+        let approve = app.switches["memory-approve"].firstMatch
+        reveal(approve)
+        XCTAssertEqual(approve.value as? String, "0")
+        toggle("memory-approve")
+        XCTAssertTrue(save.isEnabled)
+        recordScreenshot("Vietnamese company memory with two assigned companies", in: app)
+        save.tap()
+        XCTAssertTrue(item.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        app.buttons["memory-done"].tap()
+        XCTAssertTrue(memory.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        let notice = app.descendants(matching: .any).matching(identifier: "ken-memory-notice").firstMatch
+        reveal(notice)
+        let ask = app.buttons["ken-plan"]
+        reveal(ask)
+        ask.tap()
+        let consent = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@",
+                                                           "ghi chú và địa điểm công ty", "Sample")).firstMatch
+        XCTAssertTrue(consent.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Hủy"].wait(for: \.isHittable, toEqual: true, timeout: 5))
+        app.buttons["Hủy"].tap()
+        app.navigationBars["Hồ sơ kinh doanh"].buttons["Quay lại"].tap()
+        open("River Studio")
+        item.tap()
+        let delete = app.buttons["memory-delete"]
+        reveal(delete)
+        delete.tap()
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.staticTexts["Xóa mục này khỏi tất cả công ty?"].waitForExistence(timeout: 5))
+        alert.buttons["Hủy"].tap()
+        XCTAssertTrue(delete.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        delete.tap()
+        alert.buttons["Xóa"].tap()
+        XCTAssertTrue(app.staticTexts["Chưa có gì để hiển thị"].waitForExistence(timeout: 5))
+        XCTAssertFalse(item.exists)
+    }
+
+    @MainActor
+    func testCompanyRenameSurvivesBackgroundAndTransientFailureWithoutReplay() async throws {
+        let app = launchPreview(standalone: true, home: true, companyCount: 1, companyAccess: "-company-rename-retry")
+        app.buttons["Settings"].firstMatch.tap()
+        let entry = app.buttons["settings-company"]
+        XCTAssertTrue(entry.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        entry.tap()
+        let profile = app.buttons["Maple Studio"]
+        XCTAssertTrue(profile.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        profile.tap()
+        let rename = app.buttons["company-rename"]
+        XCTAssertTrue(rename.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        rename.tap()
+        let input = app.textFields["company-rename-name"]
+        let save = app.buttons["company-rename-save"]
+        XCTAssertTrue(input.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        input.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        app.typeText(" Ltd")
+        try await waitForDraft("Maple Studio Ltd", in: input)
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 6) || app.state == .runningBackgroundSuspended)
+        app.activate()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 6))
+        XCTAssertTrue(input.wait(for: \.isHittable, toEqual: true, timeout: 6))
+        try await waitForDraft("Maple Studio Ltd", in: input)
+        save.tap()
+        let refresh = app.buttons["company-directory-refresh"]
+        XCTAssertTrue(refresh.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        refresh.tap()
+        XCTAssertTrue(input.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        try await waitForDraft("Maple Studio Ltd", in: input)
+        XCTAssertFalse(app.buttons["Maple Studio Ltd"].exists)
+        save.tap()
+        XCTAssertTrue(app.buttons["Maple Studio Ltd"].wait(for: \.isHittable, toEqual: true, timeout: 5))
+    }
+
+    @MainActor
+    func testCompanyReviewOnlyCanManageProfilesWhenSeparatelyAuthorized() {
+        let app = launchPreview(standalone: true, home: true, companyCount: 3, companyAccess: "-company-review-profiles")
+        app.buttons["Settings"].firstMatch.tap()
+        let entry = app.buttons["settings-company"]
+        XCTAssertTrue(entry.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        entry.tap()
+        XCTAssertTrue(app.buttons["company-create"].wait(for: \.isHittable, toEqual: true, timeout: 5))
+        app.buttons["Maple Studio"].tap()
+        let registration = app.buttons["company-registration"]
+        XCTAssertTrue(registration.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertTrue(app.buttons["company-memory"].isHittable)
+        XCTAssertTrue(app.buttons["company-rename"].isHittable)
+        XCTAssertFalse(app.buttons["ken-plan"].exists)
+        registration.tap()
+        let name = app.textFields["registration-name"]
+        XCTAssertTrue(name.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertTrue(name.isEnabled)
+        app.buttons["registration-done"].tap()
+        XCTAssertTrue(registration.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        app.navigationBars["Business profiles"].buttons["Back"].tap()
+        let other = app.buttons["River Studio"]
+        XCTAssertTrue(other.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        other.tap()
+        XCTAssertTrue(registration.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertFalse(app.buttons["company-rename"].exists)
+        for _ in 0..<3 where !app.buttons["company-accept-brief"].isHittable { app.swipeUp() }
+        XCTAssertTrue(app.buttons["company-accept-brief"].isHittable)
+        XCTAssertTrue(app.buttons["company-reject-brief"].exists)
+        XCTAssertFalse(app.buttons["ken-plan"].exists)
+    }
+
+    @MainActor
+    func testRestrictedBusinessProfilesShowOnlyAvailableActions() {
+        for mode in ["-company-disabled", "-company-review-only", "-company-paused"] {
+            let app = launchPreview(standalone: true, home: true, companyCount: 1, companyAccess: mode)
+            app.buttons["Settings"].firstMatch.tap()
+            let row = app.buttons["settings-company"]
+            XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            row.tap()
+            let bar = app.navigationBars["Business profiles"]
+            XCTAssertTrue(bar.waitForExistence(timeout: 5))
+            if mode == "-company-disabled" {
+                XCTAssertTrue(app.staticTexts["Business profiles aren’t available for this account."].waitForExistence(timeout: 5))
+                XCTAssertTrue(app.buttons["Refresh"].isHittable)
+                XCTAssertFalse(app.buttons["Maple Studio"].exists)
+            } else {
+                let profile = app.buttons["Maple Studio"]
+                XCTAssertTrue(profile.wait(for: \.isHittable, toEqual: true, timeout: 5))
+                XCTAssertEqual(app.buttons["company-create"].exists, mode == "-company-paused")
+                profile.tap()
+                if mode == "-company-paused" {
+                    let details = app.buttons["company-registration"]
+                    XCTAssertTrue(details.wait(for: \.isHittable, toEqual: true, timeout: 5))
+                    details.tap()
+                    let name = app.textFields["registration-name"]
+                    XCTAssertTrue(name.waitForExistence(timeout: 5))
+                    XCTAssertFalse(name.isEnabled)
+                    XCTAssertFalse(app.buttons["registration-save"].exists)
+                    XCTAssertFalse(app.buttons["registration-clear"].exists)
+                    app.buttons["registration-done"].tap()
+                    XCTAssertTrue(details.wait(for: \.isHittable, toEqual: true, timeout: 5))
+                } else {
+                    XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 5))
+                    XCTAssertFalse(app.buttons["company-registration"].exists)
+                    XCTAssertFalse(app.buttons["company-memory"].exists)
+                    XCTAssertFalse(app.buttons["company-rename"].exists)
+                }
+            }
+            XCTAssertFalse(app.buttons["company-create"].exists)
+            bar.buttons["Done"].tap()
+            XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        }
     }
 
     @MainActor
@@ -1254,7 +1751,7 @@ final class ThreadNavigationUITests: XCTestCase {
     #endif
 
     @MainActor
-    private func launchPreview(queue: Bool = false, standalone: Bool = false, computerHelp: Bool = false, home: Bool = false, deletion: Bool? = nil, quietHome: Bool = false, emptyHome: Bool = false, chiefEmpty: Bool = false, chiefLegacyTitle: Bool = false, fiveReplies: Bool = false, history: Bool = false, deepSeek: Bool = false, consent: Bool = false, companyCount: Int? = nil, workspaces: Bool = false) -> XCUIApplication {
+    private func launchPreview(queue: Bool = false, standalone: Bool = false, computerHelp: Bool = false, home: Bool = false, deletion: Bool? = nil, quietHome: Bool = false, emptyHome: Bool = false, chiefEmpty: Bool = false, chiefLegacyTitle: Bool = false, fiveReplies: Bool = false, history: Bool = false, deepSeek: Bool = false, consent: Bool = false, companyCount: Int? = nil, workspaces: Bool = false, vietnamese: Bool = false, companyAccess: String? = nil) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         if app.state != .notRunning {
@@ -1264,13 +1761,15 @@ final class ThreadNavigationUITests: XCTestCase {
         app.launchArguments = [
             "-startupbot.ga4.optIn", "NO",
             "-store-preview", "-threads-preview",
-            "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-companion.prefs.language", "en",
+            "-AppleLanguages", vietnamese ? "(vi)" : "(en)", "-AppleLocale", vietnamese ? "vi_VN" : "en_US",
+            "-companion.prefs.language", vietnamese ? "vi" : "en",
             "-companion.prefs.islandIntro", "never",
             "-companion.onboarding.welcomeSeen", "YES",
             "-companion.onboarding.notificationsSeen", "YES"
         ]
         if consent { app.launchArguments.append("-consent-preview") }
         if let companyCount { app.launchArguments += ["-company-preview", "-company-count-\(companyCount)"] }
+        if let companyAccess { app.launchArguments.append(companyAccess) }
         if history { app.launchArguments.append("-history-preview") }
         if deepSeek { app.launchArguments.append("-deepseek-thread-preview") }
         if fiveReplies { app.launchArguments.append("-five-replies-preview") }

@@ -87,14 +87,14 @@ if (personalAccountEnabled) ipcRenderer.on("personal-account:prompt", (_event, i
 const railLookOf = (look) => (look && typeof look === "object" && typeof look.skin === "string" ? look : null);
 let railLook = null;
 if (isLocalPage) ipcRenderer.on("rail:look", (_event, look) => { railLook = railLookOf(look) ?? railLook; });
-function hearRailLook(cb) {
-  const handler = (_event, look) => { const told = railLookOf(look); if (told) cb(told); };
-  ipcRenderer.on("rail:look", handler);
-  // Main tells the look once the page loads, which can be before the page listens.
-  if (railLook) cb(railLook);
-  return () => ipcRenderer.removeListener("rail:look", handler);
+function listenWithCurrent(channel, handler, current) {
+  const stop = listen(channel, handler);
+  if (current !== null) handler(undefined, current);
+  return stop;
 }
-// Likewise the page beside's news dot, for the rail's foot: null until that page says (main, electron/chrome-rail.mjs).
+const hearRailLook = cb => listenWithCurrent("rail:look", (_event, look) => {
+  if (railLookOf(look)) cb(look);
+}, railLook);
 const railNews = (unread) => (typeof unread === "boolean" ? unread : null);
 let railUnread = null;
 if (isLocalPage) ipcRenderer.on("rail:unread", (_event, unread) => { railUnread = railNews(unread); });
@@ -245,6 +245,14 @@ const bridge = {
       onChange: subscribeToSignal("personal-account:changed"),
     },
   } : {}),
+  ...(isLocalPage && localOrigin && !desktopRemoteClient ? {
+    openLocalCompany: () => ipcRenderer.invoke("opc:open-settings"),
+    businessWork: {
+      list: () => ipcRenderer.invoke("opc:work-list"),
+      assign: (target, companies, revision) => ipcRenderer.invoke("opc:work-assign", target, companies, revision),
+      onChanged: subscribeToSignal("opc:work-changed"),
+    },
+  } : {}),
   ...(inboxEnabled ? {
     inboxDictation: {
       subscribe: listener => listen("personal-inbox:dictation-command", (_event, command) => listener(command)),
@@ -358,13 +366,7 @@ const bridge = {
     ...(isLocalPage ? {
       act: (action) => navigator.userActivation?.isActive === true && RAIL_ACTIONS.has(action)
         ? ipcRenderer.invoke("rail:act", action) : Promise.reject(new Error("Choose what to open.")),
-      onUnread: (cb) => {
-        const handler = (_event, unread) => cb(railNews(unread));
-        ipcRenderer.on("rail:unread", handler);
-        // The foot loads after the rail's page, and main may have told it already.
-        if (railUnread !== null) cb(railUnread);
-        return () => ipcRenderer.removeListener("rail:unread", handler);
-      },
+      onUnread: cb => listenWithCurrent("rail:unread", (_event, unread) => cb(railNews(unread)), railUnread),
       expand: (on) => ipcRenderer.invoke("rail:expand", on === true),
       onLook: hearRailLook,
       // The older name, for a rail page of an earlier release: the skin of that look alone.

@@ -216,11 +216,14 @@ internal fun MobileEmailLogin(
     var nativeSent by rememberSaveable(device) { mutableStateOf(false) }
     val signingIn = sent || ((nativeSent || passwordMode) && device != null)
     val busy = verifying || requestState == MobileCodeRequestState.Pending
+    val sendingCode = (sent && requestState == MobileCodeRequestState.Pending) ||
+        (verifying && device != null && !signingIn)
     var error by remember { mutableStateOf<String?>(null) }
 
     fun privateCode(request: suspend (String) -> Boolean) {
         if (MobileCodeRecovery.handoff(recoveryEmails, email) == null) rememberRecovery(email, false)
         handoffAvailable = false
+        code = ""
         sent = true
         codeRequest.start(attemptId, email.trim(), request)
     }
@@ -249,7 +252,7 @@ internal fun MobileEmailLogin(
                     choosing = false
                     error = context.getString(R.string.mobile_auth_unavailable)
                 } else if (sent) {
-                    if (result.reason == MobileAuthFailure.RATE_LIMITED) { sent = false; choosing = false }
+                    if (result.reason == MobileAuthFailure.RATE_LIMITED) { sent = false; choosing = false; code = "" }
                     else rememberRecovery(email, false)
                     error = context.getString(result.reason.loginMessage())
                 } else {
@@ -372,10 +375,10 @@ internal fun MobileEmailLogin(
                     }
                 }
                 account.pending?.let { result ->
-                    androidx.compose.material3.CircularProgressIndicator()
+                    if (!sendingCode) androidx.compose.material3.CircularProgressIndicator()
                     androidx.compose.runtime.key(result) { HumanCheck(result) }
                 }
-                if (signingIn) {
+                if (signingIn || sendingCode) {
                     if (account.confirmation == null) {
                         val label = when {
                             account.needsFactor -> R.string.mobile_native_factor
@@ -396,7 +399,7 @@ internal fun MobileEmailLogin(
                                 }
                             }
                             error = null
-                        }, enabled = !busy, label = stringResource(label),
+                        }, enabled = !busy || sendingCode, label = stringResource(label),
                             options = KeyboardOptions(keyboardType =
                                 if (!account.needsFactor && !passwordMode) KeyboardType.NumberPassword else KeyboardType.Password))
                     }
@@ -469,6 +472,7 @@ internal fun MobileEmailLogin(
                         }
                     } catch (e: CancellationException) { throw e }
                     catch (e: Exception) {
+                        if (!signingIn) code = ""
                         error = context.getString(when {
                             grant != null -> {
                                 if ((e as? NativeAccountLogin.Failure)?.reason == NativeAccountLogin.Reason.EXPIRED) {
@@ -482,12 +486,12 @@ internal fun MobileEmailLogin(
                     } finally { verifying = false }
                 }
             }
-            if (signingIn) {
+            if (signingIn || sendingCode) {
                 accountTerms()
                 Button(modifier = Modifier.fillMaxWidth().heightIn(min = CompanionSpacing.primaryControl),
                     enabled = enabled, onClick = { submit() }) {
                     Text(
-                        stringResource(R.string.mobile_sign_in),
+                        stringResource(if (sendingCode) R.string.ui_sending else R.string.mobile_sign_in),
                         fontWeight = if (enabled) FontWeight.Bold else FontWeight.Medium,
                         textAlign = TextAlign.Center,
                     )

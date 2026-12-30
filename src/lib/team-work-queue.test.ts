@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildMyWorkQueue, matchesViewer, textMentionsViewer, workQueueDepartments } from "./team-work-queue";
+import { buildMyWorkQueue, businessWorkTarget, matchesViewer, textMentionsViewer, workQueueDepartments } from "./team-work-queue";
 import type { Bot, Group } from "@/state/store";
 
 const viewer = { email: "maya@acme.com", name: "Maya Patel" };
@@ -19,6 +19,19 @@ const makeGroup = (overrides: Partial<Group> & { id: string; name: string }): Gr
 } as Group);
 
 describe("team-work-queue", () => {
+  it("keys a private company link by the exact local thread, including a group's non-current thread", () => {
+    const task = { threadId: "thread", title: "Private title", createdAt: 1, queued: false };
+    const bot = { kind: "bot", botName: "Duplicate name", botId: "same", task } as const;
+    const group = { kind: "group", groupName: bot.botName, groupId: bot.botId, groupThreadId: "current", task } as const;
+    expect(businessWorkTarget(bot)).toBe('["bot","same","thread"]');
+    expect(businessWorkTarget(group)).toBe('["group","same","thread"]');
+    expect(businessWorkTarget({ ...bot, botId: 'a",b' })).toBe(JSON.stringify(["bot", 'a",b', "thread"]));
+    for (const id of ["", "  ", "x".repeat(257), "cloud:other", "s0123abcd:remote", "t\n1", "t\ud800"]) {
+      expect(businessWorkTarget({ ...bot, botId: id })).toBeNull();
+      expect(businessWorkTarget({ ...group, task: { ...task, threadId: id } })).toBeNull();
+    }
+  });
+
   it("matches viewer by email, display name, or @handle", () => {
     expect(matchesViewer("maya@acme.com", viewer)).toBe(true);
     expect(matchesViewer("MAYA PATEL", viewer)).toBe(true);

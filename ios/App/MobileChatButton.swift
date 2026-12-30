@@ -85,6 +85,7 @@ private struct LoginField: View {
     let label: Text
     @Binding var value: String
     var sensitive = false
+    var focusOnAppear = false
     @FocusState private var editing: Bool
 
     var body: some View {
@@ -106,6 +107,7 @@ private struct LoginField: View {
         }
         .contentShape(Rectangle())
         .onTapGesture { editing = true }
+        .onAppear { if focusOnAppear { editing = true } }
     }
 }
 
@@ -159,6 +161,7 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
 
     private var address: String { email.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var verifying: Bool { passwordMode || form.acceptsCode }
+    private var showsCredential: Bool { verifying || form.requestingCode }
     private var canSubmit: Bool {
         if checking || submitting { return false }
         if !choosing { return !address.isEmpty }
@@ -201,6 +204,7 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
             #endif
             return
         }
+        if !verifying { form.beginCodeRequest() }
         submitting = true
     }
 
@@ -242,7 +246,7 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
                 Label { Text(verbatim: address).foregroundStyle(.primary) } icon: { Image(systemName: "pencil") }
                     .font(CompanionType.content).frame(minHeight: 44)
             }.accessibilityHint(Text("Change email", tableName: "StartupBotMobile"))
-            if !form.acceptsCode && !needsFactor && confirmation == nil {
+            if !form.requestingCode && !form.acceptsCode && !needsFactor && confirmation == nil {
                 // A segmented picker clips long translations and ignores larger reading sizes.
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: CompanionSpacing.small) { methods }.fixedSize(horizontal: true, vertical: false)
@@ -286,13 +290,14 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
             LoginField(label: Text("Password", tableName: "StartupBotMobile"), value: $password, sensitive: true)
                 .textContentType(.password).accessibilityIdentifier("mobile-login-password")
         } else {
-            LoginField(label: Text("Email code", tableName: "StartupBotMobile"), value: $form.code, sensitive: true)
+            LoginField(label: Text("Email code", tableName: "StartupBotMobile"), value: $form.code, sensitive: true, focusOnAppear: form.requestingCode)
                 .accessibilityIdentifier("mobile-login-code")
                 .keyboardType(.numberPad).textContentType(.oneTimeCode)
         }
     }
 
     private var actionTitle: Text {
+        if form.requestingCode { return Text("Sending…") }
         if verifying { return Text("Sign in", tableName: "StartupBotMobile") }
         if choosing { return Text("Send email code", tableName: "StartupBotMobile") }
         return Text("Sign up or sign in", tableName: "StartupBotMobile")
@@ -308,20 +313,54 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
                 .padding(.vertical, CompanionSpacing.tight)
                 .frame(maxWidth: .infinity, minHeight: CompanionSpacing.primaryControl)
                 .contentShape(Rectangle())
-                .opacity(submitting || checking ? 0 : 1)
+                .opacity((submitting || checking) && !form.requestingCode ? 0 : 1)
         }
         .buttonStyle(AccountActionStyle())
         .accessibilityLabel(actionTitle)
         .accessibilityIdentifier("mobile-login-send")
         .disabled(!canSubmit)
         .overlay {
-            if submitting || checking {
+            if (submitting || checking) && !form.requestingCode {
                 ProgressView()
                     .accessibilityLabel(verifying ? Text("Loading…") : Text("Sending…"))
                     .accessibilityIdentifier("login-progress")
                     .allowsHitTesting(false)
             }
         }
+    }
+
+    private func panel(pinned: Bool) -> some View {
+        VStack(alignment: .leading, spacing: CompanionSpacing.small) {
+            if !showsCredential {
+                VStack(spacing: CompanionSpacing.tight) {
+                    Image("StartupBotLogo").resizable().scaledToFit().frame(width: 55, height: 55)
+                        .clipShape(RoundedRectangle(cornerRadius: 11)).accessibilityHidden(true)
+                    Text(verbatim: "StartupBot").font(CompanionType.documentTitle)
+                    Text("Build Your AI Team").font(CompanionType.content).foregroundStyle(Color.primary.opacity(0.7))
+                        .fixedSize(horizontal: false, vertical: true)
+                }.multilineTextAlignment(.center).frame(maxWidth: .infinity)
+                    .padding(.bottom, CompanionSpacing.small)
+            }
+            addressField.disabled(submitting || checking)
+            if showsCredential { verification.disabled(!form.requestingCode && (submitting || checking)) }
+            else if choosing, let handoff = recovery.handoff(for: address) {
+                Button { form.receivedCodeResponse(desktopHandoff: handoff); error = nil } label: {
+                    Text("I already have a code", tableName: "StartupBotMobile")
+                }.frame(minHeight: 44)
+            }
+            if let error { Text(error).font(CompanionType.content).foregroundStyle(.red) }
+            if !pinned {
+                if showsCredential { terms }
+                actions.padding(.top, choosing || showsCredential ? 0 : CompanionSpacing.tight)
+            }
+            if !choosing, let onConnect {
+                ProviderChoices(onConnect: onConnect) { addressFocused = true }
+                    .padding(.top, CompanionSpacing.small)
+            }
+        }
+        .font(CompanionType.content)
+        .padding(.horizontal, CompanionSpacing.row)
+        .padding(.vertical, CompanionSpacing.row)
         .background {
             if checking {
                 AccountHumanCheck(answer: $answer, failed: $checkFailed)
@@ -342,44 +381,10 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
         .onChange(of: checkFailed) { _, failed in
             if failed && checking {
                 checking = false
+                if form.requestingCode { form = MobileCodeForm() }
                 error = NativeAccountLogin.Failure.unavailable.message
             }
         }
-    }
-
-    private func panel(pinned: Bool) -> some View {
-        VStack(alignment: .leading, spacing: CompanionSpacing.small) {
-            if !verifying {
-                VStack(spacing: CompanionSpacing.tight) {
-                    Image("StartupBotLogo").resizable().scaledToFit().frame(width: 55, height: 55)
-                        .clipShape(RoundedRectangle(cornerRadius: 11)).accessibilityHidden(true)
-                    Text(verbatim: "StartupBot").font(CompanionType.documentTitle)
-                    Text("Build Your AI Team").font(CompanionType.content).foregroundStyle(Color.primary.opacity(0.7))
-                        .fixedSize(horizontal: false, vertical: true)
-                }.multilineTextAlignment(.center).frame(maxWidth: .infinity)
-                    .padding(.bottom, CompanionSpacing.small)
-            }
-            addressField
-            if verifying { verification.disabled(checking) }
-            else if choosing, let handoff = recovery.handoff(for: address) {
-                Button { form.receivedCodeResponse(desktopHandoff: handoff); error = nil } label: {
-                    Text("I already have a code", tableName: "StartupBotMobile")
-                }.frame(minHeight: 44)
-            }
-            if let error { Text(error).font(CompanionType.content).foregroundStyle(.red) }
-            if !pinned {
-                if verifying { terms }
-                actions.padding(.top, choosing || verifying ? 0 : CompanionSpacing.tight)
-            }
-            if !choosing, let onConnect {
-                ProviderChoices(onConnect: onConnect) { addressFocused = true }
-                    .padding(.top, CompanionSpacing.small)
-            }
-        }
-        .font(CompanionType.content)
-        .disabled(submitting || checking)
-        .padding(.horizontal, CompanionSpacing.row)
-        .padding(.vertical, CompanionSpacing.row)
         .onChange(of: form.code) { _, value in if !submitting && !value.isEmpty { error = nil } }
         .task(id: submitting) {
             guard submitting else { return }
@@ -440,13 +445,13 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
 
     private var formViewport: some View {
         GeometryReader { viewport in
-            let pinned = verifying && viewport.size.height >= minimumViewport
+            let pinned = showsCredential && viewport.size.height >= minimumViewport
             // Hug a short form. Only let the fields scroll away from the action when space runs out.
             let page = VStack(spacing: 0) {
                 ScrollView {
                     VStack(spacing: CompanionSpacing.small) {
                         content(pinned: pinned)
-                        if !verifying { footer() }
+                        if !showsCredential { footer() }
                     }
                     .padding(.horizontal, onConnect == nil ? CompanionSpacing.row : CompanionSpacing.small)
                     .frame(maxWidth: 480).frame(maxWidth: .infinity)
@@ -500,7 +505,7 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
     private func content(pinned: Bool) -> some View {
         VStack(spacing: 2) {
             panel(pinned: pinned)
-            if !verifying { terms }
+            if !showsCredential { terms }
         }.frame(maxWidth: 460).frame(maxWidth: .infinity)
     }
 
@@ -510,7 +515,8 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
         if ProcessInfo.processInfo.arguments.contains("--startupbot-test-email-progress") {
             guard MobileChatButton.origin?.host == "mobile.example.invalid",
                   address == "layout@example.invalid", choosing, !verifying else { return }
-            try? await Task.sleep(for: .seconds(30))
+            do { try await Task.sleep(for: .seconds(15)) } catch { return }
+            form.receivedCodeResponse(desktopHandoff: false)
             return
         }
         #endif
@@ -574,6 +580,7 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
             if onConnect == nil { dismiss() }
         } catch {
             guard !Task.isCancelled else { return }
+            if form.requestingCode { form = MobileCodeForm() }
             let auth = error as? MobileAuthError
             if auth?.invalidatesDeviceApproval == true || (error as? NativeAccountLogin.Failure) == .expired {
                 reset()
@@ -591,9 +598,11 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
     private func legacyCode(_ client: CompanionClient) async throws {
         do {
             let response = try await client.requestMobileCode(email: address)
+            try Task.checkCancellation()
             recovery.remember(address, handoff: response.desktopHandoff)
             form.receivedCodeResponse(desktopHandoff: response.desktopHandoff)
         } catch {
+            try Task.checkCancellation()
             let reason = (error as? MobileAuthError)?.reason
             form.failedCodeRequest(reason)
             if form.acceptsCode { recovery.remember(address, handoff: false) }

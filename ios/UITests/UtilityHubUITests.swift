@@ -567,8 +567,11 @@ final class UtilityHubUITests: XCTestCase {
                 context.interpolationQuality = .high
                 context.draw(image, in: CGRect(x: 0, y: 0, width: 16, height: 16))
                 let rgb = storage.bindMemory(to: UInt8.self)
-                let sum = stride(from: 0, to: rgb.count, by: 4).reduce(0) {
-                    $0 + Int(rgb[$1]) + Int(rgb[$1 + 1]) + Int(rgb[$1 + 2])
+                var sum = 0
+                for offset in stride(from: 0, to: rgb.count, by: 4) {
+                    sum += Int(rgb[offset])
+                    sum += Int(rgb[offset + 1])
+                    sum += Int(rgb[offset + 2])
                 }
                 return Double(sum) / (255 * 16 * 16 * 3)
             }

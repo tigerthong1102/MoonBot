@@ -13,8 +13,9 @@ export async function setup(t,goal="Validate calendars",locale="en") {
   const email="a@example.test";
   await f.call("/code",null,{email});
   const {token}=await (await f.call("/login",null,{email,otp:"12345678",client:"companion"})).json();
-  const post=body=>fetch(f.url+"/api/opc",{method:"POST",headers:{authorization:"Bearer "+token,
-    "content-type":"application/json"},body:JSON.stringify({account:"a",...body})});
+  const post=(body,generation)=>fetch(f.url+"/api/opc",{method:"POST",headers:{authorization:"Bearer "+token,
+    "content-type":"application/json",...(generation===undefined?{}:{"x-startupbot-history-generation":String(generation)})},
+    body:JSON.stringify({account:"a",...body})});
   const profile={version:1,approved:true,name:"Private company",stage:"new",template:"saas",goal,
     product:"Private product",audience:"Private audience",source:"Internal",locale,consent:false};
   const result=await post({action:"create",version:0,profile});

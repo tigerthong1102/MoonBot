@@ -9,12 +9,19 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.longOrNull
 
 /** Only the standalone account's index. No company detail, plan, goal, schedule or provider data. */
-data class CompanyIndex(val version: Long, val companies: List<Entry>, val reviewOnly: Boolean) {
+data class CompanyIndex(
+    val version: Long,
+    val companies: List<Entry>,
+    val reviewOnly: Boolean,
+    val profilesOnly: Boolean = false,
+    val profileAccess: Boolean = false,
+) {
+    val canManageProfiles: Boolean get() = !reviewOnly || profileAccess
     data class Entry(val id: String, val name: String)
 }
 
 private const val MAX_VERSION = 9_007_199_254_740_991L
-private val companyId = Regex("[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}")
+internal val companyId = Regex("[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}")
 
 // An absent or mismatched owner hint grants no authority.
 internal fun advertisedCompanyAccount(today: String?, reminders: String?): String? =
@@ -25,8 +32,8 @@ internal fun validCompanyAccount(account: String): Boolean =
         account.none { it.isISOControl() || it.category == CharCategory.FORMAT ||
             it.category in setOf(CharCategory.LINE_SEPARATOR, CharCategory.PARAGRAPH_SEPARATOR, CharCategory.SURROGATE) }
 
-private fun companyName(value: String): Boolean {
-    if (value.isBlank() || value.length > 100 || value.toByteArray(Charsets.UTF_8).size > 400) return false
+internal fun companyField(value: String, limit: Int = 100): Boolean {
+    if (value.isBlank() || value.length > limit || value.toByteArray(Charsets.UTF_8).size > limit * 4) return false
     val code = value.codePoints().toArray()
     return code.indices.all { i ->
         val c = code[i]
@@ -43,14 +50,16 @@ internal data class CompanyIndexPage(
     val companies: List<CompanyIndex.Entry>,
     val reviewOnly: Boolean,
     val nextAfter: String?,
+    val profilesOnly: Boolean,
+    val profileAccess: Boolean,
 )
 
-internal fun decodeCompanyIndex(bytes: ByteArray, after: String? = null): CompanyIndexPage {
-    require(bytes.size in 1..COMPANY_INDEX_PAGE_BYTES)
+internal fun decodeCompanyIndex(bytes: ByteArray, after: String? = null, maximum: Int = COMPANY_INDEX_PAGE_BYTES): CompanyIndexPage {
+    require(bytes.size in 1..maximum)
     val text = Charsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
         .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes)).toString()
     val root = CompanionJson.parseToJsonElement(text) as? JsonObject ?: error("Invalid company index")
-    require(root.keys.all { it in setOf("version", "companies", "reviewOnly", "nextAfter") })
+    require(root.keys.all { it in setOf("version", "companies", "reviewOnly", "profilesOnly", "profileAccess", "nextAfter") })
     fun JsonObject.number(key: String): Long =
         ((get(key) as? JsonPrimitive)?.takeUnless { it.isString }?.longOrNull ?: error("Invalid index number"))
     fun JsonObject.string(key: String): String =
@@ -65,13 +74,16 @@ internal fun decodeCompanyIndex(bytes: ByteArray, after: String? = null): Compan
         require(row.keys == setOf("id", "revision", "name"))
         val id = row.string("id")
         val name = row.string("name")
-        require(companyId.matches(id) && id > previous && row.number("revision") in 1..MAX_VERSION && companyName(name))
+        require(companyId.matches(id) && id > previous && row.number("revision") in 1..MAX_VERSION && companyField(name))
         previous = id
         CompanyIndex.Entry(id, name)
     }
-    val reviewOnly = if (!root.containsKey("reviewOnly")) false else
-        (root["reviewOnly"] as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull ?: error("Invalid review status")
+    fun flag(key: String) = if (!root.containsKey(key)) false else
+        (root[key] as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull ?: error("Invalid company access")
+    val reviewOnly = flag("reviewOnly")
+    val profilesOnly = flag("profilesOnly")
+    require(!reviewOnly || !profilesOnly)
     val nextAfter = if ("nextAfter" in root) root.string("nextAfter") else null
     require(nextAfter == null || nextAfter == companies.lastOrNull()?.id)
-    return CompanyIndexPage(version, companies, reviewOnly, nextAfter)
+    return CompanyIndexPage(version, companies, reviewOnly, nextAfter, profilesOnly, flag("profileAccess"))
 }

@@ -34,6 +34,7 @@ struct MobileCodeForm {
     }
 
     var code = ""
+    private(set) var requestingCode = false
     private(set) var acceptsCode = false
     private(set) var handoffAvailable = false
 
@@ -50,18 +51,28 @@ struct MobileCodeForm {
     }
 
     func canSubmit(hasDeviceApproval: Bool) -> Bool {
+        if requestingCode { return false }
         guard acceptsCode && !hasDeviceApproval else { return true }
         return !emailCode.isEmpty
     }
 
-    mutating func receivedCodeResponse(desktopHandoff: Bool) {
+    mutating func beginCodeRequest() {
         self = Self()
+        requestingCode = true
+    }
+
+    mutating func receivedCodeResponse(desktopHandoff: Bool) {
+        if !requestingCode { code = "" }
+        requestingCode = false
         acceptsCode = true
         handoffAvailable = desktopHandoff
     }
 
     mutating func failedCodeRequest(_ failure: MobileAuthFailure?) {
-        self = Self()
-        acceptsCode = failure != .rateLimited && failure != .browserRequired && failure != .codeDenied
+        if failure == .rateLimited || failure == .browserRequired || failure == .codeDenied {
+            self = Self()
+        } else {
+            receivedCodeResponse(desktopHandoff: false)
+        }
     }
 }

@@ -526,7 +526,8 @@ public struct CompanionClient: Sendable {
         }
         if let body {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.httpBody = try JSONSerialization.data(withJSONObject: body)
+            let filePart = path == "/api/opc" && body["action"] as? String == "memoryPart"
+            request.httpBody = try JSONSerialization.data(withJSONObject: body, options: filePart ? .withoutEscapingSlashes : [])
         }
         return request
     }
@@ -792,15 +793,47 @@ public struct CompanionClient: Sendable {
         return try await send(request, as: MobileLogin.self, mobileAuth: .verifyCode)
     }
 
-    public func companies(account: String, beforeDispatch: @Sendable () async throws -> Void = {}) async throws -> CompanyIndex {
-        try await send(makeRequest("POST", "/api/opc", body: ["action": "list", "account": account]),
-                       as: CompanyIndex.self, beforeDispatch: beforeDispatch)
+    public func companies(account: String, historyGeneration: Int,
+                          beforeDispatch: @Sendable () async throws -> Void = {}) async throws -> CompanyIndex {
+        let index = try await send(historyRequest("/api/opc", ["action": "list", "account": account], historyGeneration),
+                                   as: CompanyIndex.self, beforeDispatch: beforeDispatch)
+        guard index.version >= 0, Set(index.companies.map(\.id)).count == index.companies.count,
+              index.companies.allSatisfy({ !$0.id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+                  !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
+        else { throw URLError(.cannotParseResponse) }
+        return index
     }
-    public func company(account: String, action: CompanyAction,
+    public func companyRegistration(account: String, historyGeneration: Int, company: CompanyRecord, action: CompanyRegistrationRequest,
+                                    beforeDispatch: @Sendable () async throws -> Void = {}) async throws -> CompanyRegistrationSnapshot {
+        let body = try action.body(account: account, company: company)
+        var request = try historyRequest("/api/opc", body, historyGeneration)
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+        let result = try await send(request, as: CompanyRegistrationSnapshot.self, beforeDispatch: beforeDispatch)
+        try action.verify(result, company: company)
+        return result
+    }
+
+    func sendCompanyMemory<T: Decodable>(_ body: [String: Any], generation: Int,
+                                         beforeDispatch: @Sendable () async throws -> Void) async throws -> T {
+        try Task.checkCancellation()
+        var request = try historyRequest("/api/opc", body, generation)
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+        return try await send(request, as: T.self, beforeDispatch: beforeDispatch)
+    }
+
+    public func company(account: String, historyGeneration: Int, action: CompanyAction,
                         beforeDispatch: @Sendable () async throws -> Void = {}) async throws -> CompanyRecord {
-        var request = try makeRequest("POST", "/api/opc", body: action.body(account: account))
+        let body = try action.body(account: account)
+        var request = try historyRequest("/api/opc", body, historyGeneration)
         if case .kenPlan = action { request.timeoutInterval = 180 }
         let result = try await send(request, as: CompanyRecord.self, beforeDispatch: beforeDispatch)
+        if let id = body["id"] as? String, result.id != id { throw URLError(.cannotParseResponse) }
+        if case let .rename(prior, _) = action {
+            guard !result.revoked, result.revision == prior.revision + 1, result.name == (body["name"] as? String)
+            else { throw URLError(.cannotParseResponse) }
+        }
         try action.verifyMarketChange(result)
         if case let .kenOutcome(source, id, text) = action {
             guard result.id == source.id, result.revision > source.revision,
@@ -968,7 +1001,7 @@ public struct CompanionClient: Sendable {
         public let commercial: PlanUsage
     }
 
-    private func planRequest(_ path: String, _ body: [String: Any], _ generation: Int) throws -> URLRequest {
+    private func historyRequest(_ path: String, _ body: [String: Any], _ generation: Int) throws -> URLRequest {
         guard generation >= 0 else { throw APIError.badURL }
         var request = try makeRequest("POST", path, body: body)
         request.setValue(String(generation), forHTTPHeaderField: "X-StartupBot-History-Generation")
@@ -987,7 +1020,7 @@ public struct CompanionClient: Sendable {
         var body: [String: Any] = ["account": account, "period": plan.period, "operation": "step", "kind": "chat",
                                   "budget": 50000, "step": step, "task": task, "text": text, "model": model]
         body["continuation"] = prior?.continuation
-        var request = try planRequest("/api/commercial-work", body, historyGeneration)
+        var request = try historyRequest("/api/commercial-work", body, historyGeneration)
         request.timeoutInterval = 300
         let turn = try await send(request, as: PlanTurn.self, beforeDispatch: beforeDispatch)
         guard turn.account == account, turn.task == task, turn.steps == step + 1,
@@ -1006,7 +1039,7 @@ public struct CompanionClient: Sendable {
             body["task"] = saved.task
             body["budget"] = saved.budget
         }
-        let request = try planRequest("/api/commercial-work", body, historyGeneration)
+        let request = try historyRequest("/api/commercial-work", body, historyGeneration)
         let result = try await send(request, as: PlanTeamReview.Archive.self, beforeDispatch: beforeDispatch)
         guard result.account == account, result.commercial.period == period, result.commercial.valid, result.task == saved?.task
         else { throw URLError(.cannotParseResponse) }
@@ -1036,7 +1069,7 @@ public struct CompanionClient: Sendable {
                            account: String, plan: PlanUsage, correction: String? = nil, historyGeneration: Int,
                          beforeDispatch: @Sendable () async throws -> Void = {}) async throws -> PlanTeamReview {
         let body = try review.body(operation, account: account, plan: plan, correction: correction)
-        var request = try planRequest("/api/commercial-work", body, historyGeneration)
+        var request = try historyRequest("/api/commercial-work", body, historyGeneration)
         if operation == .step { request.timeoutInterval = 300 }
         let result = try await send(request, as: PlanTeamReview.Response.self, beforeDispatch: beforeDispatch)
         return try review.applying(result, operation: operation, correction: correction)
@@ -1053,7 +1086,7 @@ public struct CompanionClient: Sendable {
         guard plan.active, plan.availableNow > 0, plan.models.contains(model), !account.isEmpty,
               !text.isEmpty, text.utf8.count <= 12000 else { throw URLError(.badURL) }
         let body = ["account": account, "id": id, "period": plan.period, "model": model, "text": text]
-        var request = try planRequest("/api/commercial-draft", body, historyGeneration)
+        var request = try historyRequest("/api/commercial-draft", body, historyGeneration)
         request.timeoutInterval = 300
         let result = try await send(request, as: PlanReply.self, beforeDispatch: beforeDispatch)
         guard result.account == account, result.id == id, result.commercial.period == plan.period,
@@ -1273,7 +1306,13 @@ public struct CompanionClient: Sendable {
     }
 
     public func mobileHistoryScope() async throws -> MobileHistoryScope {
-        try await send(makeRequest("GET", "/api/mobile-history"), as: MobileHistoryScope.self)
+        try await mobileHistoryScope(beforeDispatch: {})
+    }
+
+    public func mobileHistoryScope(beforeDispatch: @Sendable () async throws -> Void) async throws -> MobileHistoryScope {
+        var request = try makeRequest("GET", "/api/mobile-history")
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        return try await send(request, as: MobileHistoryScope.self, beforeDispatch: beforeDispatch)
     }
 
     public func setDraftPrompts(_ enabled: Bool, scope: MobileHistoryScope) async throws -> MobileHistoryScope {

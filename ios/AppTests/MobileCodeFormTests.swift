@@ -3,6 +3,39 @@ import CompanionCore
 @testable import StartupBot
 
 final class MobileCodeFormTests: XCTestCase {
+    func testCodeEnteredDuringDeliveryIsReadyOnlyAfterResponse() {
+        var form = MobileCodeForm()
+        form.beginCodeRequest()
+        form.code = "０１２３４５６７"
+        XCTAssertTrue(form.requestingCode)
+        XCTAssertFalse(form.acceptsCode)
+        XCTAssertFalse(form.canSubmit(hasDeviceApproval: false))
+        form.receivedCodeResponse(desktopHandoff: true)
+        XCTAssertFalse(form.requestingCode)
+        XCTAssertEqual(form.emailCode, "01234567")
+        XCTAssertTrue(form.handoffAvailable)
+        XCTAssertTrue(form.canSubmit(hasDeviceApproval: false))
+        form.beginCodeRequest()
+        XCTAssertTrue(form.code.isEmpty)
+        XCTAssertFalse(form.handoffAvailable)
+    }
+
+    func testPendingCodeSurvivesUncertainDeliveryButNotARejectedRequest() {
+        var form = MobileCodeForm()
+        form.beginCodeRequest()
+        form.code = "12345678"
+        form.failedCodeRequest(.sendUnconfirmed)
+        XCTAssertEqual(form.emailCode, "12345678")
+        XCTAssertFalse(form.requestingCode)
+        XCTAssertTrue(form.acceptsCode)
+        form.beginCodeRequest()
+        form.code = "87654321"
+        form.failedCodeRequest(.rateLimited)
+        XCTAssertFalse(form.requestingCode)
+        XCTAssertFalse(form.acceptsCode)
+        XCTAssertTrue(form.code.isEmpty)
+    }
+
     func testEmailCodeReadinessTracksEditsAndPastedValues() {
         var form = MobileCodeForm()
         form.receivedCodeResponse(desktopHandoff: false)

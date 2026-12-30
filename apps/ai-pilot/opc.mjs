@@ -1,3 +1,5 @@
+import {approvedRevision,companyMemory,memoryActions,memoryRevision} from "./opc-memory.mjs";
+import {companyRegistrations} from "./opc-registration.mjs";
 import {changeCompetitors,marketView} from "./opc-competitors.mjs";
 import nextCronRuns from "./daily-cron.cjs";
 import {compactGoal,goalUsage} from "./opc-ken-history.mjs";
@@ -30,7 +32,7 @@ function approved(input, now) {
     consent:input.consent, updatedAt:now};
   for (const [key,max] of Object.entries(fields)) {
     const value = input[key] ?? "";
-    if (typeof value !== "string" || value.length > max || /[\p{Cc}\p{Cf}]/u.test(textForControlCheck(value))) invalid();
+    if (typeof value !== "string" || value.length > max || /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(textForControlCheck(value))) invalid();
     profile[key] = value.trim();
   }
   if (!profile.name || !profile.source || !profile.goal || !profile.product || !profile.audience) invalid();
@@ -97,14 +99,14 @@ function prepare(state,kind,now,origin="manual") {
 }
 
 export const managedPlan=Symbol("approved Ken plan");
+export const managedSource=Symbol("Ken source record");
 
 const indexPageBytes = 16_384;
 const companyKey = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 
 function indexPage(rows, version) {
   const companies = [];
-  // Reserve the continuation and the gateway's optional read-only flag in every page.
-  let bytes = Buffer.byteLength(JSON.stringify({version,companies,nextAfter:"0".repeat(36),reviewOnly:true}));
+  let bytes = Buffer.byteLength(JSON.stringify({version,companies,nextAfter:"0".repeat(36),reviewOnly:true,profileAccess:true}));
   for (const row of rows) {
     bytes += Buffer.byteLength(JSON.stringify(row)) + (companies.length ? 1 : 0);
     if (bytes > indexPageBytes) {
@@ -116,7 +118,7 @@ function indexPage(rows, version) {
   return {version,companies};
 }
 
-export function companyStore(db, {localOnly = false} = {}) {
+export function companyStore(db, {localOnly = false, privateProfile = false, pendingCompany} = {}) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS opc_companies(
       owner TEXT NOT NULL, id TEXT NOT NULL, revision INTEGER NOT NULL, state TEXT NOT NULL,
@@ -138,6 +140,9 @@ export function companyStore(db, {localOnly = false} = {}) {
       DELETE FROM opc_versions WHERE owner=NEW.owner;
     END;
   `);
+  const registration = !localOnly || privateProfile ? companyRegistrations(db) : null;
+  const memory = registration && companyMemory(db,pendingCompany);
+  const protectedRecord = registration && db.prepare("SELECT revision FROM opc_registrations WHERE owner=? AND id=? AND data IS NOT NULL");
   const history = outcomeHistory(db);
   const list = db.prepare("SELECT id,revision,json_extract(state,'$.profile.name') AS name FROM opc_companies WHERE owner=? AND id>? ORDER BY id");
   const hasKey = db.prepare("SELECT 1 FROM opc_companies WHERE owner=? AND id=?");
@@ -145,7 +150,7 @@ export function companyStore(db, {localOnly = false} = {}) {
   const version = db.prepare("SELECT version FROM opc_versions WHERE owner=?");
   const edits = db.prepare("SELECT edits FROM opc_index_edits WHERE owner=?");
   const bump = db.prepare("INSERT INTO opc_versions VALUES(?,1) ON CONFLICT(owner) DO UPDATE SET version=version+1");
-  return function company(owner, body, {freshDraft=false,hosted=false,occurrence,generated,objective,location,skills}={}) {
+  return function company(owner, body, {freshDraft=false,hosted=false,occurrence,generated,objective,location,skills,profilesOnly=false}={}) {
     if (generated && (!localOnly || body.action!=="draft")) invalid();
     if (localOnly && (hosted || occurrence)) invalid();
     if (!db.isTransaction) throw new Error("Company operation requires a transaction");
@@ -171,18 +176,38 @@ export function companyStore(db, {localOnly = false} = {}) {
       const state = {profile:approved(body.profile,now),paused:false,history:[],tasks:[]};
       db.prepare("INSERT INTO opc_companies VALUES(?,?,1,?)").run(owner,key,JSON.stringify(state));
       bump.run(owner);
-      return {id:key,revision:1,...state};
+      return {id:key,revision:1,...state,renameAvailable:true,...(registration ? {registrationAvailable:true}:{})};
     }
     if (typeof id !== "string" || id.length !== 36) invalid();
     const row = read.get(owner,id);
     if (!row) throw new Fault(404,"opc_missing");
     const state = JSON.parse(row.state);
+    if (action==="privateExport") {
+      if (!registration || !memory || state.profile.revoked) throw new Fault(403,"opc_disabled");
+      if (Object.hasOwn(body,"key")) return memory(owner,{...body,action:"memoryFile"},state,true);
+      const legal=registration(owner,{id,action:"registrationRead"},state);
+      return memory(owner,{...body,action:"memoryList"},state,true,legal);
+    }
+    if (memoryActions.has(action)) {
+      if (!memory) throw new Fault(403,"opc_disabled");
+      return memory(owner,body,state,profilesOnly);
+    }
+    if (action === "registrationRead" || action === "registrationSave") {
+      if (!registration) throw new Fault(403,"opc_disabled");
+      return registration(owner,body,state);
+    }
     for (const task of state.tasks) {
       if (task.kind==="brief" && task.ken===true) task.kind="ken";
     }
-    const view = current => ({id,revision:current,...state,...marketView(state,now),...(localOnly?goalUsage(state):{}),...history.summary(owner,id),...(state.plan ? {workLimit:hostCapacity(),remaining:remaining(state)} : {}),stale:now-state.profile.updatedAt >= 86400000});
+    const canRename = () => !state.profile.revoked && !state.plan && !state.objective && !state.schedule &&
+      !state.tasks.length && !pendingCompany?.(owner,id);
+    const registrationRevision = protectedRecord?.get(owner,id)?.revision;
+    const memoryStamp=memory ? memoryRevision(db,owner,id) : undefined;
+    const view = current => ({id,revision:current,...state,...(!state.profile.revoked && memoryStamp ? {memoryRevision:memoryStamp} : {}),renameAvailable:canRename(),
+      tasks:action===managedSource ? state.tasks : state.tasks.map(({memorySources,...task})=>task),
+      ...(!state.profile.revoked && registrationRevision ? {registrationRevision} : {}),...(registration && !state.profile.revoked ? {registrationAvailable:true}:{}),...marketView(state,now),...(localOnly?goalUsage(state):{}),...history.summary(owner,id),...(state.plan ? {workLimit:hostCapacity(),remaining:remaining(state)} : {}),stale:now-state.profile.updatedAt >= 86400000});
     if (state.profile.revoked) delete state.skills;
-    if (action === "read") return view(row.revision);
+    if (action === "read" || action===managedSource) return view(row.revision);
     if (action === "visit") {
       const plan = state.schedule;
       if (!plan || plan.inactive || state.paused || state.profile.revoked || now < plan.nextAt) return view(row.revision);
@@ -223,13 +248,23 @@ export function companyStore(db, {localOnly = false} = {}) {
       return action==="work" ? {kind:body.kind,revision:row.revision+1} : view(row.revision+1);
     }
     if (revision !== row.revision) throw new Fault(409,"opc_changed");
-    if (action === "delete") {
+    if (action === "delete" || action === "revoke") {
       if (body.confirm !== id) invalid();
+      if (body.registrationRevision !== registrationRevision || body.memoryRevision !== memoryStamp) throw new Fault(409,"opc_changed");
+    }
+    if (action === "delete") {
       db.prepare("DELETE FROM opc_companies WHERE owner=? AND id=?").run(owner,id);
       bump.run(owner);
       return index();
     }
-    if (["competitorArea","competitorAdd","competitorNote","competitorRemove"].includes(action)) {
+    if (action === "rename") {
+      if (!canRename()) throw new Fault(409,"opc_changed");
+      if (Object.keys(body).some(k=>!["action","id","account","historyGeneration","revision","name"].includes(k)) ||
+          typeof body.name !== "string" || body.name.length>fields.name || !body.name.trim() ||
+          /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(textForControlCheck(body.name))) invalid();
+      if (body.name.trim() !== state.profile.name) delete state.location;
+      state.profile.name=body.name.trim();
+    } else if (["competitorArea","competitorAdd","competitorNote","competitorRemove"].includes(action)) {
       changeCompetitors(state,body,now);
     } else if (action==="kenSkillsCommit") {
       if (!localOnly || !Array.isArray(skills) || state.profile.revoked || state.objective) invalid();
@@ -253,6 +288,7 @@ export function companyStore(db, {localOnly = false} = {}) {
     } else if (action===managedPlan) {
       requireFresh(state,now);
       if (localOnly || state.plan || !matchesKenTurn(state,body.result)) invalid();
+      if (body.result.memoryRevision!==approvedRevision(db,owner,id)) throw new Fault(409,"opc_changed");
       state.tasks.unshift({...body.result,kind:"ken",role:"chief",roleVersion:1,
         status:body.result.incomplete?"rejected":"review",createdAt:now,sourceUpdatedAt:state.profile.updatedAt});
     } else if (action === "replace") {
@@ -273,12 +309,12 @@ export function companyStore(db, {localOnly = false} = {}) {
       history.archive(owner,id,state.tasks,now);
       state.history = [state.profile,...state.history].slice(0,4);
       if (state.profile.name!==profile.name) delete state.location;
+      if (profile.goal!==state.profile.goal) state.memoryGoalId="goal:"+randomUUID();
       state.profile = profile;
       retireObjective(state);
       delete state.plan;
       state.tasks = [];
     } else if (action === "revoke") {
-      if (body.confirm !== id) invalid();
       const {name,locale,stage,template} = state.profile;
       state.profile = {name,locale,stage,template,version:1,revoked:true};
       delete state.plan;

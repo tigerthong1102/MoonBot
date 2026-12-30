@@ -1,4 +1,5 @@
 import type { RoomThreadOwner } from "../../shared/room-threads";
+import { isPlaceId } from "../../shared/place-ids";
 import type { AttentionThread } from "@/components/SidebarBotActivity";
 import { groupDisplayName } from "@/lib/group-name";
 import type { Bot, Group, GroupTask, Message, Task } from "@/state/store";
@@ -20,6 +21,14 @@ export interface MyWorkItem {
   updatedAt: number;
   preview?: string;
   ownerName?: string;
+}
+
+export function businessWorkTarget(entry: AttentionThread): string | null {
+  const owner = entry.kind === "bot" ? entry.botId : entry.groupId;
+  const thread = entry.task.threadId;
+  if ([owner, thread].some(id => typeof id !== "string" || !id.trim() || id.length > 256 ||
+    /[\p{Cc}\p{Cs}]/u.test(id) || isPlaceId(id))) return null;
+  return JSON.stringify([entry.kind, owner, thread]);
 }
 
 const REASON_ORDER: Record<MyWorkReason, number> = {

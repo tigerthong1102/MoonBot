@@ -1,3 +1,4 @@
+import { leaveBusinessProfile } from "@/lib/leave-business-profile";
 import { AccountIconsProvider, useAccountIcons } from "@/lib/account-icons";
 import { animalArt, isAnimalBody } from "../../shared/bot-body";
 import { WebCeo } from "./WebCeo";
@@ -17,10 +18,11 @@ import type { WebAccount } from "./BrowserEmail";
 import { BrowserAccount, watchSession } from "./BrowserAccount";
 import { LayerContainer } from "./Layer";
 
+const AccountCompanySettings = lazy(() => import("./BrowserCompanySettings").then(module => ({ default: module.AccountCompanySettings })));
 const BrowserProfileMenu = lazy(() => import("./BrowserProfileMenu"));
 const initialModel = providers.find(p => p.id === "openai")!.featuredModel!;
 const circle = "grid size-9 shrink-0 place-items-center rounded-full text-ink-secondary hover:bg-ink/10";
-function AccountDialog({ children, dismiss }: { children: ReactNode; dismiss(): void }) {
+function AccountDialog({ children, dismiss, label }: { children: ReactNode; dismiss(): void; label?: string }) {
   const [dialog, setDialog] = useState<HTMLDialogElement | null>(null);
   useEffect(() => {
     if (!dialog) return;
@@ -29,10 +31,11 @@ function AccountDialog({ children, dismiss }: { children: ReactNode; dismiss(): 
     dialog.focus({ preventScroll: true });
     return () => dialog.close();
   }, [dialog]);
+  const close = () => leaveBusinessProfile(dialog, dismiss);
   return <dialog ref={setDialog} className="web-account-dialog fixed inset-0 m-auto max-h-[90dvh] max-w-[95vw] w-[min(630px,95vw)] overflow-y-auto rounded-2xl bg-app outline-none p-4 max-[359px]:px-3 sm:p-6 text-ink shadow-xl backdrop:bg-black/40"
-    aria-label={t("personalInbox.signIn")} onCancel={e => { e.preventDefault(); dismiss(); }}>
+    aria-label={label ?? t("personalInbox.signIn")} onCancel={e => { e.preventDefault(); close(); }}>
     <button className="absolute end-2 top-2 grid size-11 place-items-center rounded-full hover:bg-ink/10"
-      type="button" aria-label={t("common.close")} onClick={dismiss}><X size={18} /></button>
+      type="button" aria-label={t("common.close")} onClick={close}><X size={18} /></button>
     <LayerContainer.Provider value={dialog}>{children}</LayerContainer.Provider>
   </dialog>;
 }
@@ -101,6 +104,7 @@ export function GuestChat({ account, offline = false }: { account?: {id: string;
     window.addEventListener("hashchange", navigate);
     return () => window.removeEventListener("hashchange", navigate);
   }, [user, text]);
+  const [settings, setSettings] = useState(false);
   const [drawer,setDrawer] = useState(false);
   const prompted = useRef(false);
   const requireAccount = useCallback(() => { prompted.current = true; setDrawer(false); setDialog(true); }, []);
@@ -187,6 +191,7 @@ export function GuestChat({ account, offline = false }: { account?: {id: string;
         <div className="flex min-h-[68px] items-center justify-between gap-2 px-4 pb-[env(safe-area-inset-bottom)]">
           {user?.email ? <Suspense fallback={profileButton}>
             <BrowserProfileMenu key={user.id} email={user.email} openAccount={requireAccount}
+              openSettings={() => { setDrawer(false); setSettings(true); }}
               beforeInvite={() => { if (drawer) closeDrawer(); }} />
           </Suspense> : profileButton}
           <button type="button" className="flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-full border border-hairline bg-app px-4 text-sm" onClick={requireAccount}>
@@ -237,6 +242,10 @@ export function GuestChat({ account, offline = false }: { account?: {id: string;
         </div>
       </main>
     </div>
+    {settings && user?.email && <AccountDialog key={user.id} dismiss={() => setSettings(false)} label={t("settings.title")}>
+      <h2 className="mb-4 pe-10 text-lg font-semibold">{t("settings.title")}</h2>
+      <Suspense fallback={<span role="status">{t("history.loading")}</span>}><AccountCompanySettings /></Suspense>
+    </AccountDialog>}
     {dialog && <AccountDialog dismiss={dismiss}>
       <BrowserAccount key={target} emailOnly={Boolean(target && !user)} connector={connector}
         account={user} offline={offline} onSignedIn={complete} beforeOpen={id=>keepGuestDraft(id,text)} />

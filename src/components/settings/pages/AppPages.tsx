@@ -1,9 +1,11 @@
+import { leaveBusinessProfile } from "@/lib/leave-business-profile";
 import { UpdatePrivacy } from "@/components/UpdatePrivacy";
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import { productName } from "@/lib/brand";
 import { FEEDBACK_URL, HELP_CENTER_URL, desktopAppVersion, openExternalLink } from "@/lib/app-links";
-import { t } from "@/lib/i18n";
+import { activeLocale, t } from "@/lib/i18n";
+import { companyText } from "../../../../apps/ai-pilot/opc-copy.js";
 import { useStoreDispatch } from "@/state/store-select";
 import { AboutDialog } from "../../AboutDialog";
 import { askUpdateAllWhenShown } from "../../devices/UpdateAll";
@@ -15,6 +17,7 @@ import {
   ToolCallsRow, UniversalPinsRow, UpdatesRow, AutoUpdatesRow,
 } from "../../AppSettingsRows";
 import { ChromeRailRow } from "../../ChromeRailToggle";
+import { BrowserCompanySettings } from "../../BrowserCompanySettings";
 import { BrowserFollowUpRow, BrowserUpdates } from "../../BrowserFollowUp";
 import { ConnectedWorkspacesSettings } from "../../ConnectedWorkspacesSettings";
 import { LendComputerSwitch } from "../../LendComputerSwitch";
@@ -76,14 +79,24 @@ export function AppPage() {
     {ctx.desktop && (window.ogb?.environments
       ? <ConnectedWorkspacesSettings label={t("settings.app.computers")} description={t("settings.app.computersLine")} />
       : !ctx.client && <PlacesFromHere />)}
+    {desk && window.ogb?.openLocalCompany && (
+      <SettingsGroup block="business-profiles">
+        <SettingsRows>
+          <SettingsLinkRow title={companyText(activeLocale())("businessProfiles") ?? t("native.menu.localCompany")} value={t("rail.thisComputer")} onClick={() => void window.ogb?.openLocalCompany?.()} />
+        </SettingsRows>
+      </SettingsGroup>
+    )}
     {ctx.desktop && ctx.advanced && <RemoteComputerSection hideWhenUnavailable legacyOnly />}
-    {import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1" && <><BrowserUpdates/><WebDiagnostics/></>}
+    {import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1" && <><BrowserCompanySettings/><BrowserUpdates/><WebDiagnostics/></>}
     <SettingsGroup label={t("sidebar.menu.helpShort")} block="help">
       <SettingsRows>
         <SettingsLinkRow title={t("sidebar.menu.help")} external onClick={() => void openExternalLink(HELP_CENTER_URL)} />
         {/* Simple keeps the Help card short (feedback and shortcuts are in the outer menu's Help too), with the file for support. */}
         {ctx.advanced && <SettingsLinkRow title={t("sidebar.menu.feedback")} external onClick={() => void openExternalLink(FEEDBACK_URL)} />}
-        {ctx.advanced && <SettingsLinkRow title={t("sidebar.menu.shortcuts")} onClick={() => { dispatch({ type: "toggleAppSettings", open: false }); dispatch({ type: "toggleShortcuts", open: true }); }} />}
+        {ctx.advanced && <SettingsLinkRow title={t("sidebar.menu.shortcuts")} onClick={() => leaveBusinessProfile(document.querySelector("[data-settings-sheet]"), () => {
+          dispatch({ type: "toggleAppSettings", open: false });
+          dispatch({ type: "toggleShortcuts", open: true });
+        })} />}
         {(import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" || (ctx.advanced && !ctx.client)) && <ReplayTourRow />}
         {desk && (window.ogb?.exportDiagnostics ? <DiagnosticsRow simple /> : ctx.advanced && <InertRow title={t("settings.app.diagnostics")}
           control={<button type="button" className="ui-button" tabIndex={-1}>{t("settings.diagnostics.export")}</button>} />)}

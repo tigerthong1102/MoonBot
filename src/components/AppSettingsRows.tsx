@@ -1,3 +1,4 @@
+import { leaveBusinessProfile } from "@/lib/leave-business-profile";
 // Modified for StartupBot.
 import { LanguageSelect } from "./LanguageSelect";
 import { useState } from "react";
@@ -157,9 +158,9 @@ function ReplayAppTourButton({ label = t("settings.welcome.appTour") }: { label?
     <div>
       <button
         disabled={saving}
-        onClick={() => {
+        onClick={event => {
           if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1") {
-            dispatch({ type: "toggleTour", open: true });
+            leaveBusinessProfile(event.currentTarget.closest("[data-settings-sheet]"), () => dispatch({ type: "toggleTour", open: true }));
             return;
           }
           setSaving(true);

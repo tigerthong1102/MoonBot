@@ -2,6 +2,150 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {setup} from "./ken-fixture.mjs";
 
+for (const profilesOnly of [false,true]) {
+  test("a held Ken call protects its company from native and web renames, profiles only: "+profilesOnly,async t=>{
+    const {body,post,s,calls,options,f}=await setup(t);
+    const {id,revision}=body;
+    const cookie=await f.login("a");
+    const web=command=>f.call("/opc",cookie,{account:"a",historyGeneration:0,...command});
+    const profile={...(await (await web({action:"read",id})).json()).profile,approved:true,name:"Other company"};
+    const other=await (await post({action:"create",version:1,profile},0)).json();
+    const results=[];
+    options.dispatch=async()=>{
+      const usage=f.settings.commercial.usage;
+      if (profilesOnly) {
+        f.settings.businessProfiles="verified-owners";
+        f.settings.commercial.usage=()=>undefined;
+      }
+      try {
+        for (const send of [command=>post(command,0),web]) {
+          const view=await (await send({action:"read",id})).json();
+          const rename=await send({action:"rename",id,revision,name:"Changed"});
+          const separate=await send({action:"rename",id:other.id,revision:other.revision,name:"Separate "+results.length});
+          const updated=await separate.json();
+          results.push({profilesOnly:!!view.profilesOnly,canRename:view.renameAvailable===true,
+            rename:rename.status,other:separate.status,name:updated.name??updated.profile?.name});
+          other.revision=updated.revision;
+        }
+        results.push((await web({action:"replace",id,revision,profile,clearTasks:true})).status);
+      } finally {
+        f.settings.commercial.usage=usage;
+      }
+      return {id:calls[0].id,model:body.model,usage:{cost:0.0000033,is_byok:false},
+        choices:[{finish_reason:"stop",message:{content:"Original answer"}}]};
+    };
+    const response=await post(body,0);
+    assert.deepEqual(results,[
+      {profilesOnly,canRename:false,rename:409,other:200,name:"Separate 0"},
+      {profilesOnly,canRename:false,rename:409,other:200,name:"Separate 1"},
+      409,
+    ]);
+    assert.equal(response.status,200);
+    const saved=await response.json();
+    const record=await (await post({action:"read",id,recoverKen:true},0)).json();
+    assert.equal(record.name,"Private company");
+    assert.deepEqual(record.tasks,saved.tasks);
+    assert.equal(record.tasks.length,1);
+    assert.equal(record.tasks[0].output,"Original answer");
+    assert.equal(s.active("a").spent,4);
+    assert.equal(s.active("a").pending,0);
+    assert.equal(calls.length,1);
+  });
+}
+
+test("staged Ken work protects a name until the delivery expires, including after downgrade",async t=>{
+  const {body,post,s,options,f,ai}=await setup(t);
+  const {id,revision}=body;
+  const cookie=await f.login("a");
+  const web=command=>f.call("/opc",cookie,{account:"a",historyGeneration:0,...command});
+  options.pending=true;
+  assert.notEqual((await post(body,0)).status,200);
+  const {request}=s.get("SELECT request FROM ai_ken_plans WHERE owner='a'");
+  options.pending=false;
+  await ai.reconcile("a",request);
+  const rename={action:"rename",id,revision,name:"Changed"};
+  for (const send of [command=>post(command,0),web]) {
+    assert.notEqual((await (await send({action:"read",id})).json()).renameAvailable,true);
+    assert.equal((await send(rename)).status,409);
+  }
+  f.settings.businessProfiles="verified-owners";
+  f.settings.commercial.usage=()=>undefined;
+  assert.equal((await post(rename,0)).status,409);
+  f.ledger.db.prepare("UPDATE opc_deliveries SET expires=1 WHERE owner='a'").run();
+  assert.equal((await (await post({action:"read",id},0)).json()).renameAvailable,true);
+  assert.equal((await post(rename,0)).status,200);
+});
+
+for (const exhausted of [false,true]) {
+  test("opening a company recovers only its session's settled Ken answer without running a due brief, exhausted: "+exhausted,async t=>{
+    const {body,post,s,calls,options,f,ai}=await setup(t);
+    const {id,revision,period}=body;
+    const read={action:"read",id};
+    const open={...read,recoverKen:true};
+    options.reply="Private calendar draft";
+    options.pending=true;
+    assert.notEqual((await post(body)).status,200);
+    assert.deepEqual((await (await post(open,0)).json()).tasks,[]);
+    const {request,task}=s.get("SELECT request,task FROM ai_ken_plans WHERE owner='a'");
+    await f.reopen();
+    options.pending=false;
+    await ai.reconcile("a",request);
+    if (exhausted) s.run("UPDATE ai_periods SET ceiling=4 WHERE grantId=?",period);
+    const db=f.ledger.db;
+    db.prepare("UPDATE opc_companies SET state=json_set(state,'$.schedule',json(?)) WHERE id=?")
+      .run(JSON.stringify({time:"08:00",timeZone:"UTC",nextAt:1}),id);
+    assert.equal((await post(open)).status,409);
+    assert.equal((await post(open,1)).status,409);
+    for (const command of [read,{...read,recoverKen:false},{...read,recoverKen:"true"}]) {
+      const preview=await (await post(command,0)).json();
+      assert.deepEqual(preview.tasks,[]);
+      assert.equal(preview.revision,revision);
+      assert.equal(preview.ken,undefined);
+    }
+    const email="a@example.test";
+    await f.call("/code",null,{email});
+    const {token}=await (await f.call("/login",null,{email,otp:"12345678",client:"companion"})).json();
+    const other=await fetch(f.url+"/api/opc",{method:"POST",headers:{authorization:"Bearer "+token,
+      "content-type":"application/json","x-startupbot-history-generation":"0"},body:JSON.stringify({account:"a",...open})});
+    assert.equal(other.status,200);
+    assert.deepEqual((await other.json()).tasks,[]);
+    assert.equal(db.prepare("SELECT task FROM opc_deliveries WHERE owner='a'").get().task,task);
+    const results=await Promise.all([post(open,0),post(open,0)]);
+    for (const response of results) {
+      assert.equal(response.status,200);
+      const record=await response.json();
+      assert.equal(record.revision,revision+1);
+      assert.equal(record.tasks.length,1);
+      assert.equal(record.tasks[0].id,task);
+      assert.equal(record.tasks[0].output,options.reply);
+      assert.equal(record.tasks[0].providerCostMicros,4);
+      assert.equal(!!record.kenNext,!exhausted);
+    }
+    assert.equal(db.prepare("SELECT json_extract(state,'$.schedule.nextAt') due FROM opc_companies WHERE id=?").get(id).due,1);
+    assert.equal(db.prepare("SELECT count(*) n FROM opc_deliveries").get().n,0);
+    assert.equal(s.active("a").spent,4);
+    assert.equal(calls.length,1);
+  });
+}
+
+test("a profiles-only read cannot claim a staged Ken answer even if recovery is requested",async t=>{
+  const {body,post,s,calls,options,f,ai}=await setup(t);
+  options.pending=true;
+  options.reply="Confidential calendar draft";
+  assert.notEqual((await post(body)).status,200);
+  const {request,task}=s.get("SELECT request,task FROM ai_ken_plans WHERE owner='a'");
+  options.pending=false;
+  await ai.reconcile("a",request);
+  f.settings.businessProfiles="verified-owners";
+  f.settings.commercial.usage=()=>undefined;
+  const record=await (await post({action:"read",id:body.id,recoverKen:true},0)).json();
+  assert.equal(record.profilesOnly,true);
+  assert.deepEqual(record.tasks,[]);
+  assert.equal(record.revision,body.revision);
+  assert.equal(f.ledger.db.prepare("SELECT task FROM opc_deliveries WHERE owner='a'").get().task,task);
+  assert.equal(calls.length,1);
+});
+
 for (const action of ["revoke","delete","logout","history","replace"]) {
   test("discard staged Ken content on "+action,async t=>{
     const {body,post,s,calls,options,f,ai}=await setup(t);

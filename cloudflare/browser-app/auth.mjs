@@ -73,7 +73,7 @@ export function vault(env, request) {
     },
   };
 }
-export async function readBody(request,maxSize=131072) {
+export async function readBody(request,maxSize=131072,overflow=null) {
   if (!request.body) return {};
   const reader = request.body.getReader();
   let total = 0, body = "";
@@ -81,7 +81,7 @@ export async function readBody(request,maxSize=131072) {
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
-    if ((total += value.length) > maxSize) { await reader.cancel(); return null; }
+    if ((total += value.length) > maxSize) { await reader.cancel(); return overflow; }
     body += decoder.decode(value,{stream:true});
   }
   if (!total) return {};
@@ -200,6 +200,28 @@ export async function authorize(request, env, dispatch) {
     return new Response(result.body,{status:result.status,headers:{
       "content-type":"application/json; charset=utf-8","cache-control":"private, no-store","x-content-type-options":"nosniff",
     }});
+  }
+  if (path==="/api/web/business-profiles") {
+    if (!post || auth.temporary || !sid || url.search) return fail(403,"opc_disabled");
+    const overflow=Symbol();
+    const input=await readBody(request,131072,overflow);
+    if (input===overflow) return fail(413,"request_too_large");
+    const {action,scope,...fields}=input ?? {};
+    const discover=action==="discover";
+    if (!["discover","list","read","export","privateExport","create","rename","verify","replace","registrationRead","registrationSave","memoryList","memorySave","memoryPart","memoryFile","memoryDelete","pause","resume","revoke","delete"].includes(action) ||
+        ["owner","account","token"].some(k=>Object.hasOwn(fields,k)) ||
+        (discover ? (scope!==undefined || Object.keys(fields).length) :
+          !Number.isSafeInteger(fields.historyGeneration) || fields.historyGeneration<0)) return fail(400,"opc_invalid");
+    if (!discover && scope!==owner) return fail(409,"account_changed");
+    try {
+      if (!await browserBinding(env,auth,auth.id)) return ended();
+      const {status,data,error}=await env.MOBILE_HISTORY.company({account:user.id,token:auth.token},{action,...fields});
+      if ((await identity(auth.token))?.id!==user.id || !await browserBinding(env,auth,auth.id)) return ended();
+      if (status===200 && data) return json(discover ? {opc:data.opc,historyGeneration:data.historyGeneration,scope:owner} : data);
+      if (status===413) return fail(413,"request_too_large");
+      return fail([400,403,404,409,422,429].includes(status)?status:503,
+        typeof error==="string" && /^(?:opc_[a-z_]{1,32}|history_changed|account_changed)$/.test(error) ? error : "opc_unavailable");
+    } catch { return fail(503,"opc_unavailable"); }
   }
   if (post && path==="/api/account-history") {
     if (auth.temporary || !sid) return fail(403,"Sign in with your account");

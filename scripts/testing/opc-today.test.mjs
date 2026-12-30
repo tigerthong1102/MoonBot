@@ -49,7 +49,7 @@ it.each(["vi","en"])("opens the selected pending draft without making a decision
   links[1].click();
   expect(target.open).toBe(true);
   expect(target.querySelector("pre").textContent).toBe("Second");
-  expect(calls).toEqual(["list","visit"]);
+  expect(calls).toEqual(["list","read"]);
   reset();
   expect(panel.textContent).not.toContain("Reply to Mai");
 });
@@ -87,15 +87,18 @@ it.each([true,false])("keeps stale drafts readable and guides source checks when
     expect(check.open).toBe(true);
     expect(check.textContent).toContain(t("resetPlan"));
   }
-  expect(calls).toEqual(["list","visit"]);
+  expect(calls).toEqual(["list","read"]);
 });
 
 it("distinguishes a missed daily check from a background run",async()=>{
-  const {box,t,calls}=await openCompany("en",{tasks:[],schedule:{time:"08:00",timeZone:"UTC",nextAt:1}});
+  const {box,t,calls,panel}=await openCompany("en",{tasks:[],schedule:{time:"08:00",timeZone:"UTC",nextAt:1}});
   expect(box.textContent).toContain(t("checkDue"));
   expect(box.textContent).toContain(t("noDrafts"));
   expect(box.textContent).not.toContain(t("next"));
-  expect(calls).toEqual(["list","visit"]);
+  expect(calls).toEqual(["list","read"]);
+  const check=[...panel.querySelectorAll("button")].find(button=>button.textContent===t("reviewDue"));
+  check.click();
+  await vi.waitFor(()=>expect(calls).toEqual(["list","read","visit"]));
 });
 
 it.each(["vi","en"])("distinguishes the metered plan from the free daily brief in %s",async locale=>{
@@ -112,5 +115,5 @@ it.each(["vi","en"])("distinguishes the metered plan from the free daily brief i
   expect(box.textContent).toContain(locale==="vi"?"USD 0,000004":"USD 0.000004");
   expect(panel.textContent).toContain("approved-model");
   expect(panel.textContent).toContain("Free brief");
-  expect(calls).toEqual(["list","visit"]);
+  expect(calls).toEqual(["list","read"]);
 });

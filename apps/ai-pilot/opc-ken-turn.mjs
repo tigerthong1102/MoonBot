@@ -35,13 +35,35 @@ function savedOutcome(task) {
     return task.outcome;
 }
 
-export function kenSource(record,{contextFrom,outcomeFrom}) {
+export function kenWorkId(record,memory) {
+  const prior=record.tasks.find(task=>task.ken);
+  if (!prior || !kenSlot(record).slots) return;
+  const task=prior.kind==="brief" && prior.ken===true ? {...prior,kind:"ken"} : prior;
+  if ((previousDraft(task) || savedOutcome(task)) && currentContext(record,task,memory)) return task.id;
+}
+
+// "after" orders turns. Only an explicitly reused draft or outcome carries its
+// ancestors' dependencies. Missing or cyclic ancestry cannot be verified.
+function currentContext(record,task,memory) {
+  for (let depth=0;task && depth<capacity;depth++) {
+    if (!memory.current(task)) return false;
+    const parent=task.contextFrom ?? task.outcomeFrom;
+    if (!parent) return true;
+    if (parent!==task.after || (task.outcomeFrom && task.outcomeFrom!==parent)) return false;
+    task=record.tasks.find(t=>t.ken && t.id===parent);
+  }
+  return false;
+}
+
+export function kenSource(record,{contextFrom,outcomeFrom},memory) {
   const task=record.tasks.find(t=>t.ken);
+  if ((contextFrom || outcomeFrom) && !currentContext(record,task,memory)) throw new Fault(409,"opc_changed");
   const previous=contextFrom && task?.id===contextFrom && previousDraft(task);
   if (contextFrom && !previous) throw new Fault(409,"opc_changed");
   const outcome=outcomeFrom && task?.id===outcomeFrom && savedOutcome(task);
   if (outcomeFrom && !outcome) throw new Fault(409,"opc_changed");
-  return {profile:record.profile,previous,outcome,reportQuestion:outcome?task.question:undefined};
+  return {profile:record.profile,previous,outcome,reportQuestion:outcome?task.question:undefined,
+    memoryRevision:memory.memoryRevision,...memory.context(contextFrom ?? outcomeFrom)};
 }
 
 export function kenSlot(record) {
@@ -68,7 +90,7 @@ export function kenTurn({action,after,question,contextFrom,outcomeFrom}) {
   return {after,question:question.trim(),contextFrom,outcomeFrom:adapt?after:undefined};
 }
 
-export function includeKenOffer(view,record,ken,owner) {
+export function includeKenOffer(view,record,ken,owner,memory) {
   view.kenReportFor=reportFor(record);
   const slot=kenSlot(record);
   if (!slot.slots) {
@@ -78,8 +100,10 @@ export function includeKenOffer(view,record,ken,owner) {
   const quote=ken.offer(owner,view.id,view.revision,record.tasks);
   if (quote) {
     const prior=record.tasks.find(t=>t.ken);
-    const contextFrom=previousDraft(prior)?prior.id:undefined;
-    const outcomeFrom=savedOutcome(prior)?prior.id:undefined;
-    view[slot.after?"kenNext":"ken"]={...quote,...slot,contextFrom,outcomeFrom};
+    const {memoryRevision}=memory;
+    const current=currentContext(record,prior,memory);
+    const contextFrom=current && previousDraft(prior)?prior.id:undefined;
+    const outcomeFrom=current && savedOutcome(prior)?prior.id:undefined;
+    view[slot.after?"kenNext":"ken"]={...quote,...slot,contextFrom,outcomeFrom,...(memoryRevision?{memoryRevision}:{})};
   }
 }

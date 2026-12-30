@@ -2,7 +2,7 @@
 import { clearForgottenEnvironment } from "./remote-sessions.mjs";
 import { phonePairingReadiness } from "./phone-pairing-readiness.mjs";
 import { createMacKeychainQuit, installQuitSignals } from "./mac-keychain-quit.mjs";
-import { app, autoUpdater as nativeAutoUpdater, BrowserWindow, Tray, WebContentsView, clipboard, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification, net, powerMonitor, powerSaveBlocker, safeStorage as nativeSafeStorage, screen, session, shell, systemPreferences, utilityProcess, nativeTheme } from "electron";
+import { app, BrowserWindow, Tray, WebContentsView, clipboard, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification, net, powerMonitor, powerSaveBlocker, safeStorage as nativeSafeStorage, screen, session, shell, systemPreferences, utilityProcess, nativeTheme } from "electron";
 import { launchRecord } from "./launch-record-main.mjs";
 import { createBrowserPanes, fromAppWindow } from "./browser-pane-main.mjs";
 import { createRequire } from "node:module";
@@ -25,6 +25,7 @@ import { registerLocalDeveloperPanes } from "./local-terminal-pane.mjs";
 import { registerClaudeTerminal } from "./claude-native-terminal.mjs";
 import { openBlankTerminal } from "./terminal-launch.mjs";
 import { disableWaylandColorManager, linuxDisablesGpu, SOFTWARE_RENDERING_ARG } from "./linux-gpu.mjs";
+import { onBeforeQuitForUpdate } from "./updater-config.mjs";
 import { contextMenuTemplate, createMediaDownloads } from "./context-menu.mjs";
 import { attachUpdaterWindow, startUpdater, registerUpdaterIpc, sendUpdaterState, reopenedOutOfSight, quietSignals, unattendedUpdates } from "./updater.mjs"; import { installAlwaysOnHome } from "./always-on-home.mjs";
 import {
@@ -213,7 +214,7 @@ if (!app.requestSingleInstanceLock()) {
 // Only an update-driven quit emits before-quit-for-update (the vendored electron-updater re-emits it
 // before app.quit()). The new build can start before before-quit cleanup ends, so release the lock here.
 let updateQuitCommitted = false;
-nativeAutoUpdater.on("before-quit-for-update", () => { updateQuitCommitted = true; releaseSingleInstanceLock(app); });
+onBeforeQuitForUpdate(require("electron"), () => { updateQuitCommitted = true; releaseSingleInstanceLock(app); });
 
 /** To this computer's page, or to My Cloud's once it is home; another server's page is first left for that page. */
 function sendToPage(win, channel, value) {
@@ -1490,7 +1491,9 @@ const inbox = createPersonalInbox({ safeStorage,
   previousChoice: () => nativeText.prefs.updatesConsent(),
 });
 inbox.install(ipcMain, localOnly, requireMainWindowSender);
-const openLocalCompany = localCompanyWindow({ powerMonitor, toolsWindow: () => serverReady && !desktopRemoteAccess && !activeRemote(environmentsState) && mainWindow && !mainWindow.isDestroyed() && senderIsLocal({ sender: mainWindow.webContents }) ? mainWindow : null, language: nativeText.language, skin: () => inbox.skin(mainWindow), t: nativeT, unavailable: () => void dialog.showMessageBox({ message: nativeT("native.menu.companyError") }) });
+const openLocalCompany = localCompanyWindow({ powerMonitor, localOnly, requireMainWindowSender, workspace: () => companionAccountCleanupPending(secureCredentials) ? null : JSON.stringify([
+  cleanWorkspace.profile() ?? null, storedAccount(secureCredentials)?.userId ?? null, cloudAccount?.state()?.account?.id ?? null,
+]), toolsWindow: () => serverReady && !desktopRemoteAccess && !activeRemote(environmentsState) && mainWindow && !mainWindow.isDestroyed() && senderIsLocal({ sender: mainWindow.webContents }) ? mainWindow : null, language: nativeText.language, skin: () => inbox.skin(mainWindow), t: nativeT, unavailable: () => void dialog.showMessageBox({ message: nativeT("native.menu.companyError") }) });
 function refreshApplicationMenu() {
   Menu.setApplicationMenu(
     buildApplicationMenu({
@@ -1501,7 +1504,6 @@ function refreshApplicationMenu() {
       onConnect: () => void workspaceMenuAction(openWorkspaceSettings),
       onOrganizationSignIn: () => queueOrganizationEntry("openmausbot://organization"),
       onForget: (id) => void workspaceMenuAction(() => forgetEnvironment(id)), settingsFile: { enabled: settingsFile.available(), onOpen: () => void settingsFile.open(), onReload: () => void settingsFile.reload() },
-      onLocalCompany: openLocalCompany,
       onAccountChat: accountChat.open ? () => accountChat.open(secureCredentialState?.read() ?? {}, nativeText.language()) : null,
       onPersonalInbox: inbox.origin() ? () => void workspaceMenuAction(() => inbox.open()) : null,
       onOpenSettings: () => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("app:open-settings"); },

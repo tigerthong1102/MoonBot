@@ -138,7 +138,7 @@ async function api(path, body, signal) {
     if (response.status === 401 && path !== "login") signedOut();
     if (code === "account_changed" || code === "history_changed") location.reload();
     const message = code === "request_exists" ? t("interrupted") : t(code) || (code === "account_unavailable" ? t("unavailable") : t("error"));
-    throw Object.assign(Error(message), { code });
+    throw Object.assign(Error(message), { code, status:response.status });
   }
   return response;
 }

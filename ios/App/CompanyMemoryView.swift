@@ -1,0 +1,312 @@
+import CompanionCore
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct CompanyMemoryView: View {
+    @EnvironmentObject private var session: Session
+    @EnvironmentObject private var home: ProviderHome
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.dismiss) private var dismiss
+    let company: CompanyRecord
+    let title: String
+    let owner: CompanyOwner
+    let scope: AccountWorkspaceScope
+    @Binding var refreshDirectory: Bool
+    @Binding var pending: CompanyMemoryDraft?
+    let invalidateOwner: () -> Void
+
+    private enum Failure { case load, changed, uncertain, unavailable }
+    @State private var index: CompanyMemoryIndex?
+    @State private var editing = false
+    @State private var query = ""
+    @State private var problem: Failure?
+    @State private var confirmingDelete = false
+    @State private var confirmingDiscard = false
+    @State private var sensitive = false
+    @State private var reloadAfterDiscard = false
+    @State private var importing = false
+    @State private var exporting = false
+    @State private var export: CompanyMemoryExport?
+    @State private var request: Task<Void, Never>?
+    @State private var saving = false
+    @State private var ticket = UUID()
+    @State private var editorID = UUID()
+    private var active: Bool { phase == .active && session.companyWorkspaceScope == scope }
+    private var dirty: Bool { pending?.dirty == true }
+    private var busy: Bool { request != nil || importing }
+
+    private func readOnly(_ index: CompanyMemoryIndex) -> Bool {
+        company.paused || index.paused || (pending.map { !index.writable($0.original) } ?? false)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if active {
+                    Text(verbatim: title).font(.headline)
+                    if let problem {
+                        failure(problem)
+                    } else if let index {
+                        if editing, let draft = Binding($pending) {
+                            CompanyMemoryEditor(draft: draft, index: index, readOnly: readOnly(index),
+                                                download: { run(.file(index, draft.wrappedValue.original)) },
+                                                remove: { confirmingDelete = true }, importing: $importing)
+                        } else {
+                            library(index)
+                        }
+                    }
+                    if busy { ProgressView() }
+                }
+            }
+            .privacySensitive()
+            .disabled(busy)
+            .scrollDismissesKeyboard(.immediately)
+            .navigationTitle("Company memory")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    if editing {
+                        Button("Cancel") { leave() }.disabled(saving || importing)
+                            .accessibilityIdentifier("memory-cancel")
+                    } else {
+                        Button("Done") { leave() }.disabled(saving)
+                            .accessibilityIdentifier("memory-done")
+                    }
+                }
+                if active, editing, let index, problem == nil, !readOnly(index) {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Save") {
+                            guard let pending, pending.ready(in: index) else { return }
+                            run(.save(index, pending.value, pending.attachment))
+                        }
+                        .disabled(busy || pending?.ready(in: index) != true)
+                        .accessibilityIdentifier("memory-save")
+                    }
+                }
+            }
+        }
+        .interactiveDismissDisabled(dirty || saving || importing)
+        .modifier(PairingLinkConfirmation(editorID: editorID))
+        .onChange(of: dirty || saving || importing, initial: true) { _, changed in
+            home.setEditorDirty(changed, editorID: editorID)
+        }
+        .alert(Text("Discard unsaved changes?", tableName: "StartupBotMobile"), isPresented: $confirmingDiscard) {
+            Button(role: .destructive) {
+                finishLeaving(reload: reloadAfterDiscard)
+            } label: { Text("Discard changes", tableName: "StartupBotMobile") }
+            Button("Cancel", role: .cancel) {}
+        }
+        .alert("Delete this item from all companies?", isPresented: $confirmingDelete) {
+            Button("Delete", role: .destructive) {
+                guard let pending, !dirty, let index, !readOnly(index), pending.current(in: index) else { return }
+                run(.delete(index, pending.original))
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            if active, let pending, let index {
+                let rows = AgentDirectory.namedRows(index.companies, name: \.name, matching: "")
+                Text(verbatim: ([pending.original.title] + rows.filter { pending.original.companyIds.contains($0.id) }
+                    .map(\.title)).joined(separator: "\n"))
+            }
+        }
+        .alert(Text("Remove credentials or payment details before saving. The blocked content was not saved.", tableName: "PhoneTwin"),
+               isPresented: $sensitive) {
+            Button("OK", role: .cancel) {}
+        }
+        .fileExporter(isPresented: $exporting, document: export, contentType: export?.contentType ?? .data,
+                      defaultFilename: export?.attachment.file.name) { result in
+            export = nil
+            if active, case .failure(let error) = result, (error as NSError).code != NSUserCancelledError { problem = .load }
+        }
+        .onChange(of: phase, initial: true) { _, next in
+            if next == .active {
+                if problem == nil { run(.list) }
+            } else {
+                if saving { problem = .uncertain }
+                cancel()
+                index = nil
+                confirmingDelete = false
+                confirmingDiscard = false
+                sensitive = false
+            }
+        }
+        .onDisappear {
+            cancel()
+            if !dirty || session.companyWorkspaceIdentity != scope.identity { pending = nil }
+            home.setEditorDirty(false, editorID: editorID)
+        }
+    }
+
+    @ViewBuilder private func library(_ index: CompanyMemoryIndex) -> some View {
+        if company.paused || index.paused { Label("Paused", systemImage: "pause.circle") }
+        if dirty {
+            Button { editing = true } label: { Label("Private draft", systemImage: "pencil") }
+        } else if !readOnly(index) {
+            Button {
+                pending = CompanyMemoryDraft(scope: scope, owner: owner, companyID: company.id)
+                editing = true
+            } label: { Label("Add to memory", systemImage: "plus") }
+            .accessibilityIdentifier("memory-add")
+        }
+        if index.items.count > 1 || !query.isEmpty {
+            TextField("Search", text: $query).autocorrectionDisabled()
+                .modifier(CompanyInputPrivacy())
+        }
+        if index.items.isEmpty {
+            ContentUnavailableView("Nothing to show yet", systemImage: "books.vertical")
+        }
+        let rows = AgentDirectory.namedRows(index.items, name: \.title, matching: query)
+        if rows.isEmpty && !query.isEmpty { ContentUnavailableView.search(text: query) }
+        ForEach(rows) { row in
+            Button {
+                pending = CompanyMemoryDraft(scope: scope, owner: owner, companyID: company.id, item: row.item)
+                editing = true
+            } label: {
+                HStack {
+                    Image(systemName: row.item.kind.symbol).frame(width: 24)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(verbatim: row.title).foregroundStyle(.primary)
+                        HStack {
+                            Text(row.item.kind.label)
+                            if row.item.file != nil { Image(systemName: "paperclip") }
+                            if row.item.approved { Text(verbatim: "Ken") }
+                            else { Image(systemName: "lock") }
+                        }.font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                }
+            }
+            .accessibilityLabel(Text(verbatim: row.title))
+            .disabled(dirty)
+        }
+        Button("Refresh") { run(.list) }
+    }
+
+    @ViewBuilder private func failure(_ failure: Failure) -> some View {
+        switch failure {
+        case .load: Text("Couldn't load")
+        case .changed, .uncertain: Text("Could not confirm this action. Refresh and check the source before trying again.")
+        case .unavailable: Text("Business profiles aren’t available for this account.")
+        }
+        Button("Refresh") {
+            if failure == .changed { leave(reload: true) }
+            else { editing = false; run(.list) }
+        }
+    }
+
+    private func leave(reload: Bool = false) {
+        guard !saving, !importing else { return }
+        if dirty {
+            reloadAfterDiscard = reload
+            confirmingDiscard = true
+            return
+        }
+        finishLeaving(reload: reload)
+    }
+
+    private func finishLeaving(reload: Bool) {
+        cancel()
+        pending = nil
+        if editing || reload {
+            editing = false
+            if reload || index == nil { run(.list) }
+        } else {
+            dismiss()
+        }
+    }
+
+    private func cancel() {
+        ticket = UUID()
+        request?.cancel()
+        request = nil
+        saving = false
+        export = nil
+        exporting = false
+    }
+
+    private func run(_ action: CompanyMemoryRequest) {
+        guard active, !busy else { return }
+        switch action {
+        case .save, .delete:
+            guard let index, !readOnly(index), problem == nil else { return }
+            saving = true
+        case .list: index = nil
+        case .file: break
+        }
+        problem = nil
+        let nonce = UUID()
+        ticket = nonce
+        let presented: @MainActor @Sendable () -> Bool = { ticket == nonce && active }
+        request = Task { @MainActor in
+            defer { if ticket == nonce { request = nil; saving = false } }
+            do {
+                let result = try await session.performCompanyMemory(action, company: company, in: scope, owner: owner,
+                    beforeSave: {
+                        guard presented(), let index, pending != nil else { throw CancellationError() }
+                        try pending?.beginSave(in: index)
+                    }, whilePresented: presented)
+                guard presented() else { return }
+                switch result {
+                case .list(let list): apply(list)
+                case .file(let file):
+                    export = CompanyMemoryExport(file)
+                    exporting = true
+                case .saved, .deleted:
+                    saving = false
+                    editing = false
+                    pending = nil
+                    index = nil
+                    query = ""
+                    let refreshed = try await session.performCompanyMemory(.list, company: company, in: scope, owner: owner,
+                                                                           whilePresented: presented)
+                    if presented(), case let .list(list) = refreshed { apply(list) }
+                }
+            } catch {
+                guard presented() else { return }
+                if case APIError.status(code: 400, message: "opc_sensitive") = error, saving {
+                    pending?.rejectSave()
+                    pending?.value.approved = false
+                    sensitive = true
+                    return
+                }
+                index = nil
+                if CompanyOwner.requiresVerification(after: error) {
+                    pending = nil
+                    invalidateOwner()
+                } else if case APIError.status(code: 403, message: _) = error {
+                    pending = nil
+                    refreshDirectory = true
+                    problem = .unavailable
+                } else if case APIError.status(code: 409, message: "opc_changed") = error {
+                    problem = .changed
+                } else {
+                    problem = saving ? .uncertain : .load
+                }
+            }
+        }
+    }
+
+    private func apply(_ list: CompanyMemoryIndex) {
+        if var current = pending {
+            if !current.belongs(to: scope, owner: owner, companyID: company.id) {
+                pending = nil
+                editing = false
+            } else {
+                switch current.reconcile(in: list) {
+                case .editable: pending = current
+                case .saved:
+                    pending = nil
+                    editing = false
+                    query = ""
+                case .conflict:
+                    if dirty { problem = .changed; return }
+                    pending = nil
+                    editing = false
+                }
+            }
+        }
+        if list.paused != company.paused { refreshDirectory = true }
+        index = list
+    }
+}

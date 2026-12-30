@@ -31,7 +31,7 @@
 #eraseHistory,[data-computer-options] .ui-button{max-width:100%;height:auto;min-height:44px;white-space:normal;overflow-wrap:anywhere}
 #usageReview p{width:100%;white-space:pre-wrap;overflow-wrap:anywhere}#usageReview textarea,#usageReview select{box-sizing:border-box;width:100%;min-height:44px;min-width:0;font-size:max(16px,1rem)}
 #usageReview button{max-width:100%;height:auto;min-height:44px;white-space:normal;overflow-wrap:anywhere}
-#opc{padding:.4rem 1rem;overflow:auto;max-height:65dvh;overflow-wrap:anywhere}
+#opc{padding:.4rem 0;overflow-wrap:anywhere}
 #opcContent{max-width:44rem;margin:auto}#opc form{grid-template-columns:minmax(0,1fr)}
 #opc summary{min-height:44px;cursor:pointer;padding:.65rem 0}#opc label{min-width:0;display:block;margin:.6rem 0}
 #opc input:not([type=checkbox]),#opc select,#opc textarea{display:block;box-sizing:border-box;width:100%;min-height:44px;min-width:0;font-size:max(16px,1rem)}
@@ -98,7 +98,7 @@
 <button class="ui-button" id="legacyCode" type="submit" data-t="legacyCode"></button> <button class="ui-button" type="button" id="changeEmail" hidden data-t="change"></button></form>
 <details id="receiptPanel" hidden><summary data-t="receiptCheck"></summary><label data-t="receiptKey" for="receiptLookup"></label><input id="receiptLookup" dir="ltr" type="password" autocomplete="off" maxlength="43"><button class="ui-button" id="receiptCheck" data-t="receiptCheck"></button><p role="status" id="receiptResult"></p></details>
 <section id="chat" hidden>
-<details id="opc" hidden><summary id="opcTitle"></summary><p role="status" id="opcStatus"></p><div id="opcContent"></div></details><details id="tools"><summary data-t="history"></summary><label class="sr" for="threads" data-t="history"></label><inbox-select id="threads"></inbox-select>
+<details id="tools"><summary data-t="settings"></summary><label for="threads" data-t="history"></label><inbox-select id="threads"></inbox-select>
 <div class="controls"><button class="ui-button" id="new" data-t="new"></button><button class="ui-button" id="rename" data-t="rename"></button><button class="ui-button" id="remove" data-t="remove"></button></div>
 <button class="ui-button" id="eraseHistory" data-t="eraseHistory"></button>
 <details id="deletionPanel" hidden><summary data-t="deletionRequest"></summary>
@@ -121,6 +121,7 @@
 <input required id="reminderTime" dir="ltr" type="time"><span id="reminderZone"></span>
 <button type="submit" class="ui-button" data-t="addReminder"></button></form></details>
 <details id="usage"><summary data-t="reportTitle"></summary><p id="usageReceipt" role="status"></p><div id="usageText"></div><div class="controls" id="usageReview"></div></details>
+<details id="opc" hidden><summary id="opcTitle"></summary><p role="status" id="opcStatus"></p><div id="opcContent"></div></details>
 <a class="ui-button" href="/mobile/account-security" target="_blank" rel="noopener noreferrer" data-t="accountSecurity"></a>
 <details id="sessions"><summary data-t="sessions"></summary><ul id="sessionList"></ul><button class="ui-button" id="logoutAll" data-t="logoutAll"></button></details>
 <details id="devices"><summary data-t="devices"></summary><p data-t="deviceNote"></p><ul id="deviceList"></ul></details>

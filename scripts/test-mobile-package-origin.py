@@ -47,6 +47,28 @@ class MobilePackageOrigin(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertNotIn(b"private", result.stdout + result.stderr)
 
+    def test_ios_inbox_host(self):
+        def host(origin, override=""):
+            return subprocess.run([sys.executable, Path(__file__).with_name("mobile_package_origin.py"), "ios-inbox-host"],
+                                  env={"STARTUPBOT_INBOX_ORIGIN": origin, "STARTUPBOT_INBOX_HOST": override},
+                                  capture_output=True, text=True)
+        for origin, override, expected in [("", "", "inbox.invalid"),
+                                            ("https://inbox.fixture.dev", "", "inbox.fixture.dev"),
+                                            (ORIGIN, "gateway.fixture.dev", "gateway.fixture.dev")]:
+            with self.subTest(origin=origin):
+                result = host(origin, override)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout, expected + "\n")
+        for origin, override in [("", "other.fixture.dev"), (ORIGIN, "other.fixture.dev"),
+                                 (ORIGIN, "gateway.fixture.dev:8443"), ("http://inbox.fixture.dev", ""),
+                                 (ORIGIN + "?private", ""), (ORIGIN + "/", ""), ("https://private@inbox.fixture.dev", ""),
+                                 ("https://inbox.fixture.dev:443", ""), ("https://inbox.fixture.dev:65536", "")]:
+            with self.subTest(origin=origin, override=override):
+                result = host(origin, override)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, "")
+                self.assertNotIn("private", result.stderr)
+
     def ios(self, name, info):
         folder = self.root / name
         folder.mkdir(exist_ok=True)
@@ -75,6 +97,25 @@ class MobilePackageOrigin(unittest.TestCase):
                              plistlib.dumps({"StartupBotMobileOrigin": ""}))
         with self.assertRaises(ValueError):
             qualify("ios-device", self.root, "standalone", ORIGIN, None)
+
+    def test_ios_inbox_associated_domains(self):
+        def check():
+            qualify("ios", self.root, "pairing-only", "", None, ORIGIN)
+
+        domain = "applinks:gateway.fixture.dev"
+        for arch in ("arm64", "x86_64"):
+            self.ios("ios-" + arch, {"StartupBotMobileOrigin": "", "StartupBotInboxOrigin": ORIGIN})
+            evidence = self.root / ("ios-" + arch) / f"ai.startupbot.ios.{arch}.simulated-entitlements.plist"
+            evidence.write_bytes(plistlib.dumps({"com.apple.developer.associated-domains": [domain]}))
+        check()
+        for domains in ([], ["applinks:other.fixture.dev"], [domain, "applinks:other.fixture.dev"]):
+            evidence.write_bytes(plistlib.dumps({"com.apple.developer.associated-domains": domains}))
+            with self.assertRaises(ValueError):
+                check()
+            self.assertFalse(list(self.root.glob("*/mobile-mode.json")))
+        evidence.unlink()
+        with self.assertRaises((ValueError, FileNotFoundError)):
+            check()
 
     def android(self, origin, override=False, backup=False, inbox=""):
         res = self.root / "res"

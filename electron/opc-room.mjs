@@ -87,7 +87,7 @@ function ownerTurns(job, includeUnverified) {
     (turn.status === "answered" || (includeUnverified && ["unverified","failed"].includes(turn.status) && turn.question !== current.question)));
 }
 
-export async function discuss(job,ask,locale) {
+export async function discuss(job,ask,locale,referenceFacts=[]) {
   const {target,question}=job.room.at(-1);
   const tasks=job.answers.map(a=>({role:a.key,checked:!!a.checkedAt && !a.warnings.length,needsChanges:!!a.warnings.length}));
   const item=job.answers.find(a=>a.key===target);
@@ -126,7 +126,7 @@ export async function discuss(job,ask,locale) {
   const length=[...reply.answer].length;
   if (length>maxLength || (length===maxLength && !/[.!?。？！][”’"')]*$/u.test(reply.answer.trimEnd())))
     throw new Fault(409,"opc_local_failed");
-  if (context && unsupportedFigure(reply.answer,[question,...turns.map(m=>m.question),context.goal,
+  if (context && unsupportedFigure(reply.answer,[question,...turns.map(m=>m.question),context.goal,...referenceFacts,
     context.decision,context.next,context.risks,context.existingFilm?.title,
     Number.isFinite(context.outcome)?String(context.outcome):undefined,context.check])) return;
   return reply.answer;

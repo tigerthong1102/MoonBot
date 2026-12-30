@@ -213,8 +213,8 @@ function desktopCapabilities({
     localComputer.ubuntuDesktop = ubuntuDesktop(env);
   }
 
-  if (remote) {
-    const unavailable = { reasonCode: "remote-server" };
+  if (remote || process.mas) {
+    const unavailable = { reasonCode: remote ? "remote-server" : "unsupported-platform" };
     Object.assign(screenPreview, { available: false, interaction: "none" }, unavailable);
     Object.assign(dictation, { available: false, engine: "none", onDevice: false }, unavailable);
     Object.assign(localComputer, {

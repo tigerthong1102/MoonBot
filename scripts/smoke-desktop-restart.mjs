@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createConnection, createServer } from "node:net";
 import path from "node:path";
+import { blockExternalHosts } from "./desktop-account-smoke.mjs";
 import { smokeWindowsQuit } from "./smoke-windows-quit.mjs";
 
 async function freePort() {
@@ -53,6 +54,7 @@ export async function smokeDesktopRestart({ executable, profile, fixture, env, h
   const promptsBeforeRestart = readFileSync(prompts, "utf8");
   assert(promptsBeforeRestart.split("\n").filter(Boolean).map(line => JSON.parse(line)).some(prompt => JSON.stringify(prompt).includes(workMessage)), "The original work must have reached the provider");
   const args = [`--user-data-dir=${profile}`, `--remote-debugging-port=${debug}`, "--remote-debugging-address=127.0.0.1", "--no-first-run"];
+  args.push(blockExternalHosts);
   if (inspect) args.push(`--inspect=127.0.0.1:${inspect}`);
   lifecycle.started = true;
   lifecycle.stopped = false;

@@ -9,7 +9,10 @@ import { GuestChat } from "./GuestChat";
 
 vi.mock("@/lib/account-human-check", () => ({ checkHuman: async () => "test-proof" }));
 vi.mock("@/lib/relay-server", async load => ({ ...await load<object>(), bindBrowserSession: vi.fn() }));
-vi.mock("./BrowserProfileMenu", () => ({ default: () => null }));
+vi.mock("./BrowserProfileMenu", () => ({ default: ({openSettings}: {openSettings: () => void}) =>
+  createElement("button", {"data-profile-settings":"", onClick:openSettings}) }));
+vi.mock("./BrowserCompanySettings", () => ({ AccountCompanySettings: () =>
+  createElement("form", {"data-profile-editor":""}) }));
 vi.mock("./BrowserDownloads", () => ({ BrowserDownloads: () => null, DesktopInstallers: () => null }));
 vi.mock("./BrowserLanguage", () => ({ BrowserLanguage: () => null }));
 
@@ -436,4 +439,25 @@ it("offers provider-specific models before entering an API key and resets on a p
   expect(ids).toContain("claude-sonnet-4-6");
   expect(ids).not.toContain("gpt-5.4-mini");
   expect(fetch.mock.calls.flat()).not.toContain("/api/web/provider");
+});
+
+it("asks the profile editor before dismissing Settings without a connected provider", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("fetch", async () => Response.json({}));
+  const host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  await act(async () => root.render(createElement(GuestChat, { account:{id:session.id,email:address} })));
+  await act(async () => host.querySelector<HTMLButtonElement>("[data-profile-settings]")!.click());
+  const dialog = host.querySelector("dialog")!;
+  const editor = dialog.querySelector("form")!;
+  const block = vi.fn((event: Event) => event.preventDefault());
+  editor.addEventListener("startupbot:leave-profile", block);
+  act(() => { dialog.dispatchEvent(new Event("cancel", {cancelable:true})); });
+  const close = dialog.querySelector<HTMLButtonElement>("button[aria-label]")!;
+  act(() => close.click());
+  expect(block).toHaveBeenCalledTimes(2);
+  expect(editor.isConnected).toBe(true);
+  editor.removeEventListener("startupbot:leave-profile", block);
+  act(() => close.click());
+  expect(host.querySelector("dialog")).toBeNull();
 });

@@ -1,13 +1,17 @@
 import { EventEmitter } from "node:events";
 import { beforeEach, expect, it, vi } from "vitest";
-import { localCompanyWindow, isCompanyWindow } from "./opc-window.mjs";
+import localOrigin from "./local-origin.cjs";
+import { localCompanyWindow as createWindow, isCompanyWindow } from "./opc-window.mjs";
 
 const state = vi.hoisted(() => ({windows:[], close:vi.fn(), run:vi.fn()}));
 vi.mock("../scripts/build-opc-renderer.mjs",()=>({buildCompanyRenderer:vi.fn()}));
 vi.mock("./opc-store.mjs",()=>({openLocalCompany:()=>state}));
 vi.mock("electron",()=>({
   app:{getPath:()=>"/tmp",getAppPath:()=>"/preview",isPackaged:false},
-  ipcMain:{handle(_name,handler){state.request=handler;}},
+  ipcMain:{handle(name,handler){
+    if(name==="opc:open-settings") state.openFromSettings=handler;
+    if(name==="opc:local") state.request=handler;
+  }},
   BrowserWindow:class extends EventEmitter {
     constructor(options) {
       super();
@@ -24,11 +28,47 @@ vi.mock("electron",()=>({
     async loadURL(url){this.webContents.mainFrame.url=url;await state.loading;}
   },
 }));
+const localCompanyWindow = options => createWindow({
+  localOnly: localOrigin.localOnly,
+  requireMainWindowSender: () => { throw Error("not the main window"); },
+  ...options,
+});
+
+it("opens only from the active local settings page and does not pass renderer data", async () => {
+  const origin="http://127.0.0.1:48992";
+  localOrigin.setLocalOrigin(origin);
+  try {
+    const frame={url:origin+"/"};
+    const sender={mainFrame:frame,isLoadingMainFrame:()=>false};
+    const unavailable=vi.fn();
+    let active=true;
+    localCompanyWindow({
+      language:()=>"vi",unavailable,toolsWindow:()=>active?{webContents:sender}:null,
+      requireMainWindowSender:event=>{
+        if (event.sender!==sender || event.senderFrame!==frame) throw Error("not the main window");
+      },
+    });
+    const open=(target,subframe)=>state.openFromSettings({sender:target,senderFrame:subframe},{action:"unlock",sample:true});
+    expect(()=>open(sender,{url:"https://elsewhere.invalid/"})).toThrow(/local server/);
+    expect(()=>open(sender,{...frame})).toThrow(/main window/);
+    expect(()=>open({},frame)).toThrow(/main window/);
+    active=false;
+    await open(sender,frame);
+    expect(unavailable).toHaveBeenCalledOnce();
+    expect(state.windows).toHaveLength(0);
+    active=true;
+    await open(sender,frame);
+    expect(state.windows).toHaveLength(1);
+    expect(state.run).not.toHaveBeenCalled();
+  } finally { localOrigin.setLocalOrigin(null); }
+});
+
 beforeEach(()=>{state.windows.length=0;state.loading=undefined;vi.clearAllMocks();});
 
 it("opens once, ignores other windows and recovers after renderer failure",async()=>{
   const unavailable=vi.fn();
-  const open=localCompanyWindow({language:()=>"vi",unavailable});
+  const main={webContents:{send:vi.fn(),isLoadingMainFrame:()=>false}};
+  const open=localCompanyWindow({language:()=>"vi",unavailable,toolsWindow:()=>main});
   expect(state.windows).toHaveLength(0);
   await Promise.all([open(),open()]);
   expect(state.windows).toHaveLength(1);
@@ -43,6 +83,7 @@ it("opens once, ignores other windows and recovers after renderer failure",async
   state.request({sender,senderFrame},action);
   expect(state.run).toHaveBeenCalledOnce();
   win.webContents.emit("render-process-gone");
+  expect(main.webContents.send).toHaveBeenCalledWith("opc:work-changed");
   expect(unavailable).toHaveBeenCalledOnce();
   expect(state.close).toHaveBeenCalledOnce();
   await open();

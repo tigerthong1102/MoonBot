@@ -122,12 +122,6 @@ internal fun MobileHub(navigator: CompanionNavigator, tab: HubTab, select: (HubT
         tab == HubTab.AGENTS && planConnection != null -> HubTab.HOME
         else -> tab
     }
-    val companyEntry: (@Composable () -> Unit)? = if (accountId == null || state.planOnly) null else ({
-        CompanyEntry(session) {
-            currentTab() && navigator.current == Destination.Roster &&
-                session.state.value.homeOwner(session.connection.value?.id, session.clientEpoch.value) == owner
-        }
-    })
     BackHandler(enabled = active != HubTab.HOME && (hasHome || active == HubTab.CONNECT)) {
         select(if (!hasHome) HubTab.AGENTS else HubTab.HOME)
     }
@@ -168,12 +162,12 @@ internal fun MobileHub(navigator: CompanionNavigator, tab: HubTab, select: (HubT
                                 HomeWelcome(chief, savedModel, choices, onProvider = openHomeAI, onSearch = { search = true; select(HubTab.AGENTS) },
                                     onOpen = { if (current()) navigator.open(chat) },
                                     onOpenChat = { if (current()) navigator.openRecent(it) },
-                                    onSettings = { navigator.push(Destination.Settings) }, desktop = desktop, companyEntry = companyEntry, create = create)
+                                    onSettings = { navigator.push(Destination.Settings) }, desktop = desktop, create = create)
                             })
                     })
                 }
                 else -> RosterScreen(navigator, initialSearch = search, onSearchHandled = { search = false },
-                    agentsTab = true, companyEntry = if (hasHome) null else companyEntry,
+                    agentsTab = true,
                     hasHomeDraft = drafts::hasUnsentContent, currentTab = currentTab)
             }
         }
@@ -284,7 +278,7 @@ private fun rememberHomeDesktop(session: Session, epoch: Long, status: Session.S
 internal fun HomeWelcome(chief: Bot, savedModel: PhoneModelSummary?, choices: (@Composable () -> Unit)?,
                     onProvider: (() -> Unit)?, onSearch: () -> Unit,
                     onOpen: () -> Unit, onOpenChat: (Chat) -> Unit, onSettings: () -> Unit,
-                    desktop: HomeDesktopAction? = null, companyEntry: (@Composable () -> Unit)? = null,
+                    desktop: HomeDesktopAction? = null,
                     create: @Composable () -> Unit = {}) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(CompanionSpacing.tight), verticalAlignment = Alignment.CenterVertically) {
@@ -307,7 +301,6 @@ internal fun HomeWelcome(chief: Bot, savedModel: PhoneModelSummary?, choices: (@
                     Text(stringResource(R.string.hub_home_slogan), textAlign = TextAlign.Center,
                         style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
                 }
-                companyEntry?.invoke()
                 if (showingChoices) choices()
                 else if (desktop?.name != null) LinkedComputerButton(desktop)
             }

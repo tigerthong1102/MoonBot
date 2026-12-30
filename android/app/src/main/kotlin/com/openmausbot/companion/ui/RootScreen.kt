@@ -133,11 +133,13 @@ fun CompanionRoot(
     val resolution by tapCoordinator.resolution.collectAsState()
     var bondGeneration by rememberSaveable { mutableIntStateOf(0) }
     val homeDrafts: HomeDraftModel = viewModel()
+    val companyDrafts: CompanyDraftModel = viewModel()
     val phoneDrafts: PhoneDraftModel = viewModel()
 
     LaunchedEffect(status) {
         if (NotificationTapCoordinator.leavesBond(status)) {
             homeDrafts.clear()
+            companyDrafts.clear()
             tapCoordinator.discardResolved()
             bondGeneration += 1
         }
@@ -184,7 +186,7 @@ fun CompanionRoot(
                 confirmButton = {
                     TextButton(onClick = {
                         val direct = phoneDrafts.active(session, session.connection.value?.id, epoch)
-                        if (homeDrafts.hasUnsentContent() || direct?.needsDiscardConfirmation == true) discarding = true else switch()
+                        if (homeDrafts.hasUnsentContent() || companyDrafts.edited || direct?.needsDiscardConfirmation == true) discarding = true else switch()
                     }) {
                         Text(workspaceLabels(connections)[otherComputer.id] ?: otherComputer.name)
                     }
@@ -329,7 +331,7 @@ internal fun notificationAuthorization(
 }
 
 @Composable
-private fun PairedScreen(
+internal fun PairedScreen(
     resolution: NotificationTapCoordinator.Resolution?,
     bondGeneration: Int,
     homeDrafts: HomeDraftModel,
@@ -341,6 +343,11 @@ private fun PairedScreen(
     val hubConnection by session.connection.collectAsState()
     val hubEpoch by session.clientEpoch.collectAsState()
     val owner = hubState.homeOwner(hubConnection?.id, hubEpoch)
+    val companyDrafts: CompanyDraftModel = viewModel()
+    val companyDraft = companyDrafts.forConnection(session, hubConnection?.id, hubEpoch)
+    LaunchedEffect(hubState.planOnly) {
+        if (hubState.planOnly) companyDraft.discard()
+    }
     val planDraft = hubConnection?.takeIf { it.isMobileAccount }?.let { rememberPlanDraft(session, it.id) }
     var hubTab by rememberSaveable(bondGeneration, hubEpoch) { mutableStateOf(HubTab.HOME) }
 
@@ -361,7 +368,8 @@ private fun PairedScreen(
         }
         Destination.Settings -> SettingsScreen(
             accountDraft = planDraft,
-            hasHomeDraft = homeDrafts::hasUnsentContent,
+            companyEntry = { CompanyEntry(session, companyDraft) { navigator.current == Destination.Settings } },
+            hasHomeDraft = { homeDrafts.hasUnsentContent() || companyDraft.edited },
             onBack = navigator::pop,
             onOpenRoutines = { navigator.push(Destination.Routines) },
             onOpenConnectedApps = { navigator.push(Destination.ConnectedApps) },

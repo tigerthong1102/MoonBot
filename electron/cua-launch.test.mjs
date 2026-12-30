@@ -102,6 +102,19 @@ afterEach(async () => {
   rmSync(fixture.home, { recursive: true, force: true });
 });
 
+it("does not start or query an external helper in the Mac App Store build", async () => {
+  process.mas = true;
+  try {
+    expect(cua.resolveDriverBinary()).toBeNull();
+    expect(await cua.cuaPermissionsStatus()).toEqual({ available: false });
+    expect(await cua.startCua()).toMatchObject({ mode: "unavailable", reasonCode: "unsupported-platform" });
+    expect(fixture.calls).toHaveLength(0);
+    expect(fixture.hosts).toHaveLength(0);
+  } finally {
+    delete process.mas;
+  }
+});
+
 // Darwin 24 is macOS 15: an older Mac stops at the gate before any of these launches.
 describe.skipIf(process.platform !== "darwin" || Number(os.release().split(".")[0]) < 24)("async standalone CUA launch (isolated commands)", () => {
   const standalone = (driver) => {

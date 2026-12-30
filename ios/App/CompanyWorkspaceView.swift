@@ -2,19 +2,19 @@ import CompanionCore
 import SwiftUI
 
 extension Session {
-    var homeCompanyIdentity: AccountWorkspaceIdentity? {
+    var companyWorkspaceIdentity: AccountWorkspaceIdentity? {
         state.planOnly ? nil : accountWorkspaceIdentity
     }
 
-    var homeCompanyScope: AccountWorkspaceScope? {
+    var companyWorkspaceScope: AccountWorkspaceScope? {
         state.planOnly ? nil : accountWorkspaceScope
     }
 
     func companyWorkspaceRequest<T>(in scope: AccountWorkspaceScope,
                                     whilePresented: @escaping @MainActor @Sendable () -> Bool,
-                                    operation: (CompanionClient, @Sendable () async throws -> Void) async throws -> T) async throws -> T {
+                                    operation: (CompanionClient, @escaping @Sendable () async throws -> Void) async throws -> T) async throws -> T {
         let current: @MainActor @Sendable () -> Bool = {
-            !Task.isCancelled && self.homeCompanyScope == scope && whilePresented()
+            !Task.isCancelled && self.companyWorkspaceScope == scope && whilePresented()
         }
         guard current() else { throw CancellationError() }
         let result = try await accountWorkspaceRequest(scope) { client in
@@ -26,21 +26,62 @@ extension Session {
         return result
     }
 
-    func verifiedCompanyAccount(in scope: AccountWorkspaceScope,
-                                whilePresented: @escaping @MainActor @Sendable () -> Bool = { true }) async throws -> String? {
-        let since = Calendar.current.startOfDay(for: Date()).timeIntervalSince1970
-        async let activity = companyWorkspaceRequest(in: scope, whilePresented: whilePresented) {
-            try await $0.mobileToday(since: Int64(since * 1000), beforeDispatch: $1)
+    private func verifiedCompanyOwner(in scope: AccountWorkspaceScope, expecting expected: CompanyOwner?,
+                                      whilePresented: @escaping @MainActor @Sendable () -> Bool) async throws -> CompanyOwner {
+        let history = try await companyWorkspaceRequest(in: scope, whilePresented: whilePresented) {
+            try await $0.mobileHistoryScope(beforeDispatch: $1)
         }
-        async let schedules = companyWorkspaceRequest(in: scope, whilePresented: whilePresented) {
-            try await $0.mobileReminders(beforeDispatch: $1)
+        let owner = CompanyOwner(account: history.account, historyGeneration: history.historyGeneration)
+        guard !owner.account.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, owner.historyGeneration >= 0,
+              expected == nil || expected == owner else { throw URLError(.cannotParseResponse) }
+        return owner
+    }
+
+    func verifiedCompanyDirectory(in scope: AccountWorkspaceScope, expecting expected: CompanyOwner? = nil,
+                                  whilePresented: @escaping @MainActor @Sendable () -> Bool = { true }) async throws
+        -> (owner: CompanyOwner, index: CompanyIndex) {
+        let owner = try await verifiedCompanyOwner(in: scope, expecting: expected, whilePresented: whilePresented)
+        let index = try await companyWorkspaceRequest(in: scope, whilePresented: whilePresented) {
+            try await $0.companies(account: owner.account, historyGeneration: owner.historyGeneration, beforeDispatch: $1)
         }
-        let (today, reminders) = try await (activity, schedules)
-        guard !Task.isCancelled, scope == homeCompanyScope, whilePresented() else { throw CancellationError() }
-        guard let account = today.opcAccount else { return nil }
-        guard !account.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              account == reminders.account else { throw URLError(.cannotParseResponse) }
-        return account
+        return (owner, index)
+    }
+
+    func performCompanyAction(_ action: CompanyAction, in scope: AccountWorkspaceScope, owner: CompanyOwner,
+                              whilePresented: @escaping @MainActor @Sendable () -> Bool) async throws -> CompanyRecord {
+        let verified = try await verifiedCompanyOwner(in: scope, expecting: owner, whilePresented: whilePresented)
+        return try await companyWorkspaceRequest(in: scope, whilePresented: whilePresented) {
+            try await $0.company(account: verified.account, historyGeneration: verified.historyGeneration,
+                                 action: action, beforeDispatch: $1)
+        }
+    }
+
+    func performCompanyRegistration(_ action: CompanyRegistrationRequest, company: CompanyRecord, in scope: AccountWorkspaceScope,
+                                    owner: CompanyOwner, whilePresented: @escaping @MainActor @Sendable () -> Bool)
+        async throws -> CompanyRegistrationSnapshot {
+        guard company.registrationAvailable == true, !company.revoked else { throw CancellationError() }
+        let verified = try await verifiedCompanyOwner(in: scope, expecting: owner, whilePresented: whilePresented)
+        return try await companyWorkspaceRequest(in: scope, whilePresented: whilePresented) {
+            try await $0.companyRegistration(account: verified.account, historyGeneration: verified.historyGeneration,
+                                             company: company, action: action, beforeDispatch: $1)
+        }
+    }
+
+    func performCompanyMemory(_ action: CompanyMemoryRequest, company: CompanyRecord, in scope: AccountWorkspaceScope,
+                              owner: CompanyOwner, beforeSave: @escaping @MainActor @Sendable () throws -> Void = {},
+                              whilePresented: @escaping @MainActor @Sendable () -> Bool)
+        async throws -> CompanyMemoryResult {
+        guard company.registrationAvailable == true, !company.revoked else { throw CancellationError() }
+        let verified = try await verifiedCompanyOwner(in: scope, expecting: owner, whilePresented: whilePresented)
+        let authorizeDiscard: @MainActor @Sendable () async throws -> Void = {
+            // The sheet may have closed. Only the original verified owner can discard this upload.
+            _ = try await self.verifiedCompanyOwner(in: scope, expecting: verified, whilePresented: { true })
+        }
+        return try await companyWorkspaceRequest(in: scope, whilePresented: whilePresented) {
+            try await $0.companyMemory(account: verified.account, historyGeneration: verified.historyGeneration,
+                                       company: company, action: action, beforeSave: { try await beforeSave() },
+                                       beforeDiscard: { try await authorizeDiscard() }, beforeDispatch: $1)
+        }
     }
 }
 
@@ -50,51 +91,85 @@ struct CompanyWorkspaceView: View {
     @EnvironmentObject private var home: ProviderHome
     @Environment(\.dismiss) private var dismiss
     @State private var draft = CompanyCreationDraft()
+    @State private var registrations = [String: CompanyRegistrationDraft]()
+    @State private var memories = [String: CompanyMemoryDraft]()
+    @State private var rename: CompanyRenameDraft?
     @State private var editorID = UUID()
+    @State private var confirmingClose = false
+    private var unsaved: Bool {
+        draft.needsDiscardConfirmation || !registrations.isEmpty || rename?.changed == true || memories.values.contains(where: \.dirty)
+    }
 
     var body: some View {
         workspace
             .modifier(PairingLinkConfirmation(editorID: editorID))
-            .onChange(of: draft.needsDiscardConfirmation, initial: true) { _, dirty in
+            .alert(Text("Discard unsaved changes?", tableName: "StartupBotMobile"), isPresented: $confirmingClose) {
+                Button(role: .destructive) { dismiss() } label: { Text("Discard changes", tableName: "StartupBotMobile") }
+                Button("Cancel", role: .cancel) {}
+            }
+            .onChange(of: unsaved, initial: true) { _, dirty in
                 home.setEditorDirty(dirty, editorID: editorID)
             }
             .onDisappear { home.setEditorDirty(false, editorID: editorID) }
     }
 
+    private func requestClose() {
+        if unsaved { confirmingClose = true }
+        else { dismiss() }
+    }
+
     @ViewBuilder private var workspace: some View {
-        if let scope = session.homeCompanyScope, scope.identity == identity {
-            LiveCompanyWorkspace(scope: scope, draft: $draft).id(scope)
+        if let scope = session.companyWorkspaceScope, scope.identity == identity {
+            LiveCompanyWorkspace(scope: scope, draft: $draft, registrations: $registrations, memories: $memories, rename: $rename,
+                                 editorID: editorID, requestClose: requestClose).id(scope)
         } else {
             NavigationStack {
                 Text("Not connected").foregroundStyle(.secondary)
                     .navigationTitle("Business profiles")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
-                        ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                        ToolbarItem(placement: .confirmationAction) { Button("Done", action: requestClose) }
                     }
             }
+            .interactiveDismissDisabled(unsaved)
         }
     }
 }
 
 private struct LiveCompanyWorkspace: View {
     @EnvironmentObject private var session: Session
+    @EnvironmentObject private var home: ProviderHome
     @Environment(\.scenePhase) private var phase
     @Environment(\.locale) private var locale
-    @Environment(\.dismiss) private var dismiss
     let scope: AccountWorkspaceScope
-    @State private var account: String?
+    @State private var owner: CompanyOwner?
     @State private var unavailable = false
     @State private var reviewOnly = true
+    @State private var canManageProfiles = false
+    @State private var profilesOnly = false
     @State private var index: CompanyIndex?
     @State private var companyQuery = ""
-    @State private var selection: AgentDirectory.NamedRow<CompanyIndex.Entry>?
+    @State private var selection: (id: String, name: String, title: String)?
     @State private var record: CompanyRecord?
+    @State private var registrationCompany: CompanyRecord?
+    @State private var memoryCompany: CompanyRecord?
+    @State private var refreshAfterEditor = false
     @Binding var draft: CompanyCreationDraft
+    @Binding var registrations: [String: CompanyRegistrationDraft]
+    @Binding var memories: [String: CompanyMemoryDraft]
+    @Binding var rename: CompanyRenameDraft?
+    private var unsaved: Bool {
+        draft.needsDiscardConfirmation || !registrations.isEmpty || rename?.changed == true || memories.values.contains(where: \.dirty)
+    }
+    let editorID: UUID
+    let requestClose: () -> Void
     private var setup: CompanySetup { draft.setup }
     @State private var editing = false
+    @State private var renaming = false
+    private var proposedName: String { rename?.proposedName ?? "" }
     @State private var preview = false
     @State private var failed = false
+    @State private var confirmingChange = false
     @State private var kenLimited = false
     @State private var kenTooLong = false
     @State private var ticket = UUID()
@@ -104,7 +179,7 @@ private struct LiveCompanyWorkspace: View {
     private var busy: Bool { operation != nil }
 
     private var current: Bool {
-        scope == session.homeCompanyScope
+        scope == session.companyWorkspaceScope
     }
 
     var body: some View {
@@ -114,12 +189,16 @@ private struct LiveCompanyWorkspace: View {
                     if current, phase == .active {
                         if unavailable {
                             Text("Business profiles aren’t available for this account.")
-                        } else if failed {
-                            if account == nil { Text("Couldn't load") }
-                            else { Text("Could not confirm the change. Review the current list before trying again.") }
                             Button("Refresh") { run(nil) }
+                        } else if failed {
+                            if confirmingChange { Text("Could not confirm the change. Review the current list before trying again.") }
+                            else { Text("Couldn't load") }
+                            Button("Refresh") { run(nil) }
+                                .accessibilityIdentifier("company-directory-refresh")
                         } else if editing, let index {
                             companySetup(index)
+                        } else if renaming, let record {
+                            nameEditor(record)
                         } else if let record {
                             company(record)
                         } else if let index {
@@ -138,7 +217,9 @@ private struct LiveCompanyWorkspace: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    if editing {
+                    if renaming {
+                        Button("Cancel") { endRename() }.disabled(busy)
+                    } else if editing {
                         SheetBackButton {
                             if preview { preview = false }
                             else { editing = false; draft.resumeEditing = false }
@@ -148,7 +229,20 @@ private struct LiveCompanyWorkspace: View {
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { close() }.disabled(busy && account != nil)
+                    if renaming, let record {
+                        Button("Save") {
+                            guard let owner, rename?.canResume(in: scope, owner: owner, company: record) == true,
+                                  let corrected = record.correctedName(proposedName) else { return }
+                            run(.rename(record, name: corrected))
+                        }
+                        .disabled(busy || record.correctedName(proposedName) == nil)
+                        .accessibilityIdentifier("company-rename-save")
+                    } else {
+                        Button("Done") {
+                            if !unsaved { cancelRequest() }
+                            requestClose()
+                        }.disabled(busy && (confirmingChange || unsaved))
+                    }
                 }
             }
         }
@@ -158,21 +252,50 @@ private struct LiveCompanyWorkspace: View {
         .alert("Shorten your question or remove an attachment.", isPresented: $kenTooLong) {
             Button("OK", role: .cancel) { }
         }
-        .interactiveDismissDisabled(busy && account != nil)
+        .interactiveDismissDisabled(renaming || unsaved || (busy && confirmingChange))
+        .sheet(item: $registrationCompany, onDismiss: { privateEditorClosed() }) { company in
+            if current, canManageProfiles, company.id == record?.id, let owner {
+                CompanyRegistrationEditor(company: company, title: displayedName(company), owner: owner, scope: scope,
+                                          refreshDirectory: $refreshAfterEditor, pending: $registrations[company.id],
+                                          invalidateOwner: invalidateOwner)
+            }
+        }
+        .sheet(item: $memoryCompany, onDismiss: { privateEditorClosed(refreshOffer: true) }) { company in
+            if current, canManageProfiles, company.id == record?.id, let owner {
+                CompanyMemoryView(company: company, title: displayedName(company), owner: owner, scope: scope,
+                                  refreshDirectory: $refreshAfterEditor, pending: $memories[company.id],
+                                  invalidateOwner: invalidateOwner)
+            }
+        }
         .onChange(of: phase, initial: true) { _, value in
+            if registrationCompany != nil || memoryCompany != nil { refreshAfterEditor = true; return }
             if value == .active {
-                if current && !editing && !failed && !unavailable { run(nil) }
+                if current && !failed && !unavailable { run(nil) }
             } else {
                 kenLimited = false
                 kenTooLong = false
-                if busy { failed = true; editing = false; preview = false }
+                if busy && confirmingChange { failed = true }
                 cancelRequest()
                 selection = nil
                 record = nil
-                if !editing { index = nil }
+                editing = false
+                renaming = false
+                preview = false
+                index = nil
             }
         }
         .onDisappear { cancelRequest() }
+    }
+
+    private func privateEditorClosed(refreshOffer: Bool = false) {
+        home.setEditorDirty(unsaved, editorID: editorID)
+        guard !failed else { return }
+        if refreshAfterEditor {
+            refreshAfterEditor = false
+            run(nil)
+        } else if refreshOffer, !profilesOnly, let record {
+            run(.read(record.id))
+        }
     }
 
     @ViewBuilder private func companyPicker(_ index: CompanyIndex) -> some View {
@@ -190,9 +313,10 @@ private struct LiveCompanyWorkspace: View {
                 }
             }
         }
-        if index.reviewOnly == true {
+        if index.reviewOnly == true && !profilesOnly {
             Text("Ken is temporarily unavailable. Check your allowance or try again later.")
-        } else {
+        }
+        if index.canManageProfiles {
             Button {
                 draft.begin(in: locale)
                 editing = true
@@ -208,16 +332,21 @@ private struct LiveCompanyWorkspace: View {
         }
         ForEach(rows) { row in
             Button {
-                selection = row
-                run(.visit(row.id))
+                selection = (row.id, row.item.name, row.title)
+                run(.read(row.id, recoverKen: !profilesOnly))
             } label: {
-                Text(verbatim: row.title)
+                VStack(alignment: .leading) {
+                    Text(verbatim: row.title)
+                    if registrations[row.id] != nil || memories[row.id]?.dirty == true {
+                        Text("Private draft").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
             }
         }
     }
 
     @ViewBuilder private func companySetup(_ index: CompanyIndex) -> some View {
-        Text("Only save information you may store on this pilot server.")
+        if !profilesOnly { Text("Only save information you may store on this pilot server.") }
         if preview {
             Section {
                 LabeledContent("Company name", value: setup.name)
@@ -260,12 +389,53 @@ private struct LiveCompanyWorkspace: View {
         }
     }
 
+    private func displayedName(_ value: CompanyRecord) -> String {
+        guard let selection, selection.id == value.id, selection.name == value.name else { return value.name }
+        return selection.title
+    }
+
+    private func endRename() {
+        renaming = false
+        rename = nil
+    }
+
+    private func nameEditor(_ value: CompanyRecord) -> some View {
+        Section {
+            Text(verbatim: displayedName(value)).font(.headline)
+            TextField("Company name", text: Binding(get: { proposedName }, set: { rename?.proposedName = $0 }))
+                .autocorrectionDisabled()
+                .accessibilityIdentifier("company-rename-name")
+            Text(verbatim: "\(proposedName.utf16.count)/100").font(.caption)
+                .foregroundStyle(CompanySetup.validField(proposedName, limit: 100) ? Color.secondary : Color.red)
+        }
+    }
+
     @ViewBuilder private func company(_ value: CompanyRecord) -> some View {
         Section {
-            if let selection, selection.id == value.id, selection.item.name == value.name {
-                Text(verbatim: selection.title).font(.headline)
-            } else {
-                Text(verbatim: value.name).font(.headline)
+            Text(verbatim: displayedName(value)).font(.headline)
+            if canManageProfiles && !value.revoked && value.renameAvailable == true {
+                Button("Rename") {
+                    guard current, !busy, phase == .active, value.id == record?.id, let owner else { return }
+                    rename = CompanyRenameDraft(scope: scope, owner: owner, company: value)
+                    renaming = true
+                }
+                .accessibilityIdentifier("company-rename")
+            }
+            if canManageProfiles && !value.revoked && value.registrationAvailable == true {
+                Button {
+                    guard current, !busy, phase == .active, value.id == record?.id else { return }
+                    registrationCompany = value
+                } label: {
+                    Label("Registration and license", systemImage: registrations[value.id] == nil ? "doc.text" : "doc.text.fill")
+                }
+                .accessibilityIdentifier("company-registration")
+                Button {
+                    guard current, !busy, phase == .active, value.id == record?.id else { return }
+                    memoryCompany = value
+                } label: {
+                    Label("Company memory", systemImage: memories[value.id]?.dirty == true ? "books.vertical.fill" : "books.vertical")
+                }
+                .accessibilityIdentifier("company-memory")
             }
             if let language = AppLanguage.companyChoices.first(where: { $0.companyCode == value.locale }) {
                 LabeledContent("Language") { Text(language.label) }
@@ -281,7 +451,7 @@ private struct LiveCompanyWorkspace: View {
             if let updated = value.updatedAt {
                 Text(Date(timeIntervalSince1970: Double(updated)/1000), format: .dateTime).foregroundStyle(.secondary)
             }
-            if !value.revoked, let usage = value.earlierUsage {
+            if !profilesOnly, !value.revoked, let usage = value.earlierUsage {
                 Group {
                     if let measured = usage.measured {
                         let amount = measured.dollars.formatted(.number.locale(locale).precision(.fractionLength(2...6)))
@@ -294,26 +464,34 @@ private struct LiveCompanyWorkspace: View {
                 .foregroundStyle(.secondary)
                 .accessibilityIdentifier("company-earlier-usage")
             }
-            if value.revoked || value.stale { Text("Check the source in the web app before continuing.") }
+            if value.revoked || (!profilesOnly && value.stale) { Text("Check the source in the web app before continuing.") }
             if !value.revoked {
-                if !value.paused && value.hasRemaining == true { Text("Pausing cancels the remaining plan.").foregroundStyle(.secondary) }
-                Button(value.paused ? "Resume" : "Pause") { run(.pause(value, paused: !value.paused)) }
-                Button("Refresh") { run(.visit(value.id)) }
+                if value.pauseAvailable != false && !(profilesOnly && value.hasRemaining == true) {
+                    if !value.paused && value.hasRemaining == true { Text("Pausing cancels the remaining plan.").foregroundStyle(.secondary) }
+                    Button { run(.pause(value, paused: !value.paused)) } label: {
+                        if value.paused { Text("Resume") } else { Text("Pause") }
+                    }
+                }
+                Button("Refresh") { run(.read(value.id, recoverKen: !profilesOnly)) }
             }
         }
-        if !value.revoked {
+        if !profilesOnly && !value.revoked {
+            let canDraft = !reviewOnly && !value.paused && !value.stale
             CompanyCompetitors(company: value, readOnly: value.paused || reviewOnly) { run($0) }
                 .id(value.id)
-            if let offer = value.ken, !value.tasks.contains(where: { $0.ken == true }), !value.stale, !value.paused {
+            if canDraft, let offer = value.ken, !value.tasks.contains(where: { $0.ken == true }) {
                 KenPlanSection(offer: offer, revision: value.revision, goal: value.goal, company: value) { model, question, contextFrom, includeOutcome, sendType in
                     run(.kenPlan(value, model: model, question: question, contextFrom: contextFrom, includeOutcome: includeOutcome, includeBusinessType: sendType))
                 }
-                    .id([value.id, offer.period, String(value.revision)])
+                    .id(value.id)
             }
-            Section {
-                Text("Internal drafts only. No paid AI or sending.")
-                ForEach(value.available, id: \.self) { kind in
-                    Button(title(kind)) { run(.draft(value, kind: kind)) }
+            let kinds = value.available.filter { title($0) != nil }
+            if canDraft && !kinds.isEmpty {
+                Section {
+                    Text("Internal drafts only. No paid AI or sending.")
+                    ForEach(kinds, id: \.self) { kind in
+                        if let label = title(kind) { Button(label) { run(.draft(value, kind: kind)) } }
+                    }
                 }
             }
             if value.kenFull == true {
@@ -357,31 +535,31 @@ private struct LiveCompanyWorkspace: View {
                     else if draft.status == "rejected" { Text("Rejected") }
                     if let outcome = draft.outcome {
                         KenReference(title: "Your reported result", value: outcome)
-                    } else if value.kenReportFor == draft.id, draft.status == "accepted" {
+                    } else if canDraft, value.kenReportFor == draft.id, draft.status == "accepted" {
                         KenResultEditor { run(.kenOutcome(value, task: draft.id, text: $0)) }
                     }
                 } header: {
                     if draft.ken == true { Text(verbatim: "Ken · " + (draft.model ?? "")) }
-                    else { Text(title(draft.kind)) }
+                    else if let label = title(draft.kind) { Text(label) }
                 }
-                if draft.ken == true, !value.paused, !value.stale, let offer = value.kenNext, offer.after == draft.id {
+                if canDraft, draft.ken == true, let offer = value.kenNext, offer.after == draft.id {
                     KenPlanSection(offer: offer, revision: value.revision, goal: value.goal, company: value, previous: draft) { model, question, contextFrom, includeOutcome, sendType in
                         run(.kenPlan(value, model: model, question: question, contextFrom: contextFrom, includeOutcome: includeOutcome, includeBusinessType: sendType))
                     }
-                    .id([value.id, offer.period, draft.id])
+                    .id([value.id, draft.id])
                 }
             }
         }
     }
 
-    private func title(_ kind: String) -> LocalizedStringKey {
+    private func title(_ kind: String) -> LocalizedStringKey? {
         switch kind {
         case "brief": return "Daily brief"
         case "sales": return "Sales reply"
         case "marketing": return "Campaign"
         case "cash": return "Cash reconciliation"
         case "week": return "First week"
-        default: return "—"
+        default: return nil
         }
     }
 
@@ -391,29 +569,78 @@ private struct LiveCompanyWorkspace: View {
         operation = nil
     }
 
-    private func close() {
-        cancelRequest()
-        dismiss()
+    private func invalidateOwner() {
+        owner = nil
+        reviewOnly = true
+        canManageProfiles = false
+        profilesOnly = false
+        index = nil
+        selection = nil
+        record = nil
+        companyQuery = ""
+        preparedID = nil
+        editing = false
+        preview = false
+        endRename()
+        draft = CompanyCreationDraft()
+        registrations.removeAll()
+        memories.removeAll()
+        refreshAfterEditor = false
+        failed = true
+        registrationCompany = nil
+        memoryCompany = nil
     }
 
     private func run(_ action: CompanyAction?) {
         guard current, phase == .active, !busy else { return }
+        if !canManageProfiles, let action {
+            switch action {
+            case .create, .rename: return
+            default: break
+            }
+        }
+        if profilesOnly, let action {
+            switch action {
+            case .read, .create, .rename, .pause: break
+            default: return
+            }
+        }
         let request = UUID()
         ticket = request
         failed = false
+        if case .read = action { confirmingChange = false }
+        else { confirmingChange = action != nil }
+        unavailable = false
         let presented: @MainActor @Sendable () -> Bool = { ticket == request && phase == .active }
         operation = Task { @MainActor in
             defer { if ticket == request { operation = nil } }
             do {
                 guard presented(), current else { return }
                 if let action {
-                    guard let account else { throw CancellationError() }
-                    let next = try await session.companyWorkspaceRequest(in: scope, whilePresented: presented) {
-                        try await $0.company(account: account, action: action, beforeDispatch: $1)
-                    }
+                    guard let owner else { throw CancellationError() }
+                    let next = try await session.performCompanyAction(action, in: scope, owner: owner, whilePresented: presented)
                     guard presented(), current else { return }
-                    if case .create = action {
+                    if case .rename = action { endRename() }
+                    if next.profilesOnly == true { profilesOnly = true }
+                    if case let .create(input, _, _) = action {
+                        guard let index, !next.id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                              !index.companies.contains(where: { $0.id == next.id }),
+                              next.name == input.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                        else { throw URLError(.cannotParseResponse) }
+                        let names: [(id: String, name: String, section: String?)] =
+                            index.companies.map { ($0.id, $0.name, nil) } + [(next.id, next.name, nil)]
+                        let label = AgentDirectory.qualifiers(names)[next.id]
+                        selection = (next.id, next.name, [next.name, label].compactMap { $0 }.joined(separator: " · "))
                         draft = CompanyCreationDraft()
+                    } else if next.id != selection?.id {
+                        throw URLError(.cannotParseResponse)
+                    } else if next.name != selection?.name {
+                        try await reloadDirectory(whilePresented: presented)
+                        return
+                    }
+                    if next.revoked || next.registrationAvailable != true {
+                        registrations.removeValue(forKey: next.id)
+                        memories.removeValue(forKey: next.id)
                     }
                     record = next
                     if case .kenPlan = action { preparedID = next.tasks.first(where: { $0.ken == true })?.id }
@@ -422,32 +649,13 @@ private struct LiveCompanyWorkspace: View {
                     }
                     index = nil
                 } else {
-                    let owner: String
-                    if let account { owner = account }
-                    else if let verified = try await session.verifiedCompanyAccount(in: scope, whilePresented: presented) {
-                        owner = verified
-                    } else {
-                        if presented(), current { draft = CompanyCreationDraft(); unavailable = true }
-                        return
-                    }
-                    guard presented(), current else { return }
-                    let next = try await session.companyWorkspaceRequest(in: scope, whilePresented: presented) {
-                        try await $0.companies(account: owner, beforeDispatch: $1)
-                    }
-                    guard presented(), current else { return }
-                    account = owner
-                    reviewOnly = next.reviewOnly == true
-                    draft.bind(to: scope, owner: owner, canCreate: !reviewOnly)
-                    index = next
-                    selection = nil
-                    record = nil
-                    editing = draft.resumeEditing
-                    preview = false
+                    try await reloadDirectory(whilePresented: presented)
                     return
                 }
             } catch {
                 guard presented(), current else { return }
-                if case .kenPlan = action, case APIError.status(code: 409, message: "invalid_work") = error {
+                if case .kenPlan = action, case APIError.status(code: 409, message: let reason) = error,
+                   reason == "invalid_work" || reason == "opc_limit" {
                     kenTooLong = true
                     return
                 }
@@ -455,13 +663,70 @@ private struct LiveCompanyWorkspace: View {
                     kenLimited = true
                     return
                 }
+                if CompanyOwner.requiresVerification(after: error) {
+                    invalidateOwner()
+                    return
+                }
                 selection = nil
                 record = nil
                 index = nil
-                failed = true
+                renaming = false
+                if case let APIError.status(code, message) = error,
+                   (code == 403 && message == "opc_disabled") || (code == 404 && action == nil) {
+                    unavailable = true
+                    if code == 403 {
+                        endRename()
+                        draft = CompanyCreationDraft()
+                        registrations.removeAll()
+                        memories.removeAll()
+                    }
+                } else {
+                    failed = true
+                }
             }
             editing = false
             preview = false
+        }
+    }
+
+    private func reloadDirectory(whilePresented presented: @escaping @MainActor @Sendable () -> Bool) async throws {
+        let (verified, next) = try await session.verifiedCompanyDirectory(in: scope, expecting: owner,
+                                                                         whilePresented: presented)
+        guard presented(), current else { return }
+        owner = verified
+        reviewOnly = next.reviewOnly == true
+        canManageProfiles = next.canManageProfiles
+        profilesOnly = next.profilesOnly == true
+        draft.bind(to: scope, owner: verified, canCreate: canManageProfiles)
+        if !registrations.isEmpty || !memories.isEmpty {
+            let allowed = Set(next.companies.map(\.id))
+            registrations = registrations.filter { id, entry in
+                canManageProfiles && allowed.contains(id) && entry.belongs(to: scope, owner: verified, companyID: id)
+            }
+            memories = memories.filter { id, entry in
+                canManageProfiles && allowed.contains(id) && entry.belongs(to: scope, owner: verified, companyID: id)
+            }
+        }
+        index = next
+        selection = nil
+        record = nil
+        editing = draft.resumeEditing
+        preview = false
+        if let pending = rename {
+            guard canManageProfiles, pending.identity == scope.identity, pending.owner == verified,
+                  let row = AgentDirectory.namedRows(next.companies, name: \.name, matching: "")
+                    .first(where: { $0.id == pending.id && $0.item.name == pending.originalName })
+            else { endRename(); return }
+            let value = try await session.performCompanyAction(.read(pending.id), in: scope, owner: verified,
+                                                               whilePresented: presented)
+            guard presented(), current else { return }
+            guard pending.canResume(in: scope, owner: verified, company: value) else { endRename(); return }
+            profilesOnly = profilesOnly || value.profilesOnly == true
+            selection = (row.id, row.item.name, row.title)
+            record = value
+            index = nil
+            editing = false
+            renaming = true
         }
     }
 }
@@ -519,6 +784,7 @@ private struct KenPlanSection: View {
     }
     private var confirmationText: String {
         var lines = [confirmedModel + " · ≤ " + usageAmount(confirmedLimit, locale: locale)]
+        if confirmedMemoryRevision != nil { lines.append(memoryDisclosure) }
         lines += [confirmedQuestion, goal].compactMap { $0 }
         if let confirmedBusiness, let template = company.template {
             lines.append(businessName(template, confirmedBusiness, locale))
@@ -535,6 +801,10 @@ private struct KenPlanSection: View {
     @FocusState private var editingQuestion: Bool
     @State private var question = ""
     @State private var confirmedQuestion: String?
+    @State private var confirmedMemoryRevision: String?
+    private var memoryDisclosure: String {
+        String(localized: "AI receives the goal, any question, the details you select, and approved company notes and location.", locale: locale)
+    }
     @State private var investment = InvestmentBrief()
 
     private static let investmentLabels: [String: [String: String]] = {
@@ -687,7 +957,9 @@ private struct KenPlanSection: View {
                     .accessibilityAddTraits(includeOutcome ? .isSelected : [])
                     .accessibilityIdentifier("ken-include-result")
                 }
-                if contextFrom != nil {
+                if offer.memoryRevision != nil {
+                    memoryNotice
+                } else if contextFrom != nil {
                     Text("AI receives the goal, your new question and the previous draft with its question, if any. Your new question is saved with the draft.")
                         .font(.footnote)
                 } else if sharedOutcome != nil && business == nil {
@@ -705,6 +977,8 @@ private struct KenPlanSection: View {
                     Spacer()
                     Text(verbatim: "\(composedQuestion.utf16.count)/600").foregroundStyle(composedQuestion.utf16.count > 600 ? Color.red : Color.secondary)
                 }.font(.caption)
+            } else if offer.memoryRevision != nil {
+                memoryNotice
             } else if business == nil {
                 Text("Ken sends only the displayed goal for one Managed AI plan. Review it before use.")
             }
@@ -733,6 +1007,7 @@ private struct KenPlanSection: View {
             Button {
                 editingQuestion = false
                 confirmedQuestion = request
+                confirmedMemoryRevision = offer.memoryRevision
                 confirmedContext = contextFrom
                 confirmedBusiness = business
                 confirmedOutcome = sharedOutcome
@@ -750,7 +1025,8 @@ private struct KenPlanSection: View {
             .disabled(!ready || selected.isEmpty || ceiling <= 0 || offer.available < ceiling)
             .confirmationDialog("Use plan allowance?", isPresented: $confirming, titleVisibility: .visible) {
                 Button("Approve one call") {
-                    if ready && confirmedQuestion == request && confirmedContext == contextFrom && confirmedModel == selected &&
+                    if ready && confirmedMemoryRevision == offer.memoryRevision &&
+                        confirmedQuestion == request && confirmedContext == contextFrom && confirmedModel == selected &&
                         confirmedBusiness == business && confirmedOutcome == sharedOutcome && confirmedLimit == ceiling && ceiling > 0 && offer.available >= ceiling {
                         approve(confirmedModel, confirmedQuestion, confirmedContext, confirmedOutcome != nil, confirmedBusiness != nil)
                     }
@@ -760,14 +1036,12 @@ private struct KenPlanSection: View {
                 Text(verbatim: confirmationText)
             }
         } header: { Text(verbatim: "Ken · Managed AI") }
-        .onChange(of: revision) { _, _ in
-            confirming = false
+        .onChange(of: offer.memoryRevision) { _, _ in invalidateConfirmation() }
+        .onChange(of: [String(revision), offer.period]) { _, _ in
+            invalidateConfirmation()
             includePrevious = false
             includeOutcome = false
             includeBusiness = false
-            confirmedBusiness = nil
-            confirmedOutcome = nil
-            confirmedContext = nil
             if let current = manualModel, !offer.models.contains(current) { manualModel = "" }
         }
         .onAppear {
@@ -775,6 +1049,23 @@ private struct KenPlanSection: View {
                 manualModel = offer.models.contains(previousModel) ? previousModel : ""
             }
         }
+    }
+
+    private func invalidateConfirmation() {
+        confirming = false
+        confirmedBusiness = nil
+        confirmedOutcome = nil
+        confirmedContext = nil
+        confirmedMemoryRevision = nil
+        confirmedQuestion = nil
+        confirmedLimit = 0
+        confirmedModel = ""
+    }
+
+    private var memoryNotice: some View {
+        Label { Text(verbatim: memoryDisclosure) } icon: { Image(systemName: "books.vertical") }
+            .font(.footnote)
+            .accessibilityIdentifier("ken-memory-notice")
     }
 }
 

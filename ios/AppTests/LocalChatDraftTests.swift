@@ -4,6 +4,25 @@ import CompanionCore
 @testable import StartupBot
 
 final class LocalChatDraftTests: XCTestCase {
+    func testCompanyPickerReservesLiteralOrdinalNamesBeforeFiltering() throws {
+        let entries = [["id": "b", "name": "Studio"], ["id": "x", "name": "Studio · #1"],
+                       ["id": "a", "name": "Studio"]]
+        let data = try JSONSerialization.data(withJSONObject: ["version": 3, "companies": entries])
+        let companies = try JSONDecoder().decode(CompanyIndex.self, from: data).companies
+        for rows in [companies, Array(companies.reversed())] {
+            let all = AgentDirectory.namedRows(rows, name: \.name, matching: "")
+            XCTAssertEqual(Set(all.map(\.title)).count, 3)
+            for (id, number) in [("x", 1), ("a", 2), ("b", 3)] {
+                let title = "Studio · #\(number)"
+                for term in ["#\(number)", title.lowercased()] {
+                    let filtered = AgentDirectory.namedRows(rows, name: \.name, matching: term)
+                    XCTAssertEqual(filtered.map(\.id), [id])
+                    XCTAssertEqual(filtered.map(\.title), [title])
+                }
+            }
+        }
+    }
+
     func testCompanyPickerKeepsDistinctTargetsWhenFilteringAndReorderingDuplicateNames() throws {
         var entries = (1...120).map { ["id": String(format: "%03d", $0), "name": "Mây Studio"] }
         entries.append(["id": "121", "name": "Hà Nội"])

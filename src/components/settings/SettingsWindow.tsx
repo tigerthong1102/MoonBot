@@ -1,3 +1,4 @@
+import { leaveBusinessProfile } from "@/lib/leave-business-profile";
 import {logSubject} from "@/lib/discovery";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, X } from "lucide-react";
@@ -103,8 +104,10 @@ export function SettingsWindow() {
   const keyHits = useMemo(() => (import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1" || ctx.client || !query.trim() ? [] : KEY_CATALOG.filter((entry) => !keyHidden(entry.id, config) && keyMatches(entry, query.trim().toLowerCase(), config)).slice(0, 8)), [ctx.client, query, config]);
   const openKey = (entry: KeyEntry) => { setQuery(""); setNarrowPage(true); dispatch(entry.uses ? openKeySettings(entry.uses, entry.id) : openKeySettings(entry.id)); };
   const computer = useSwitchToComputer();
-  const close = () => dispatch({ type: "toggleAppSettings", open: false });
-  const go = (next: SettingsPageId, nextAnchor?: string) => {
+  const leave = (proceed: () => void) => leaveBusinessProfile(dialogRef.current, proceed);
+  const dismiss = () => dispatch({ type: "toggleAppSettings", open: false });
+  const close = () => leave(dismiss);
+  const navigate = (next: SettingsPageId, nextAnchor?: string) => {
     if ((!narrow || narrowPage) && (query.trim() || next !== target.page || (nextAnchor ?? null) !== anchor)) {
       const visit = { page: target.page, anchor, query, top: scrollRef.current?.scrollTop ?? 0 };
       setTrail(stack => [...stack.slice(-39), visit]);
@@ -115,7 +118,8 @@ export function SettingsWindow() {
     dispatch({ type: "toggleAppSettings", open: true, section: next });
     if (nextAnchor) window.setTimeout(() => setAnchor(nextAnchor), 0);
   };
-  const back = () => {
+  const go = (next: SettingsPageId, nextAnchor?: string) => leave(() => navigate(next, nextAnchor));
+  const back = () => leave(() => {
     if (sub) { sub.onBack(); return; }
     if (previous) {
       setTrail(stack=>stack.slice(0,-1));
@@ -129,17 +133,17 @@ export function SettingsWindow() {
       setQuery("");
       setAnchor(null);
       dispatch({type:"toggleAppSettings",open:true,section:"overview"});
-    } else close();
-  };
-  const openHit = (hit: SearchHit) => {
+    } else dismiss();
+  });
+  const openHit = (hit: SearchHit) => leave(() => {
     const entry = hit.entry;
-    if (entry.jump === "apps") { close(); dispatch({ type: "togglePlugins", open: true }); return; }
-    if (entry.jump === "automations") { close(); dispatch({ type: "showRoutines", view: "list" }); return; }
-    if (entry.jump === "shortcuts") { close(); dispatch({ type: "toggleShortcuts", open: true }); return; }
-    if (entry.jump === "bot") { close(); return; }
+    if (entry.jump === "apps") { dismiss(); dispatch({ type: "togglePlugins", open: true }); return; }
+    if (entry.jump === "automations") { dismiss(); dispatch({ type: "showRoutines", view: "list" }); return; }
+    if (entry.jump === "shortcuts") { dismiss(); dispatch({ type: "toggleShortcuts", open: true }); return; }
+    if (entry.jump === "bot") { dismiss(); return; }
     if (hit.elsewhere) { computer.open?.(); return; }
-    go(entry.page, entry.anchor);
-  };
+    navigate(entry.page, entry.anchor);
+  });
   /** Clearing the search puts away an Advanced setting it showed in Simple. */
   const search = (next: string) => {
     setQuery(next);

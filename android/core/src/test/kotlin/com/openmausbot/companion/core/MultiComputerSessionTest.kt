@@ -1613,7 +1613,9 @@ class MultiComputerSessionTest {
                 "/.well-known/openmausbot/environment" -> """{"environmentId":"$identity","label":"Fixture"}"""
                 "/api/today" -> """{"lines":[],"moreLines":0,"reminders":[],"opcAccount":"$who"}"""
                 "/api/reminders" -> """{"account":"$who","revision":0,"reminders":[]}"""
+                "/api/mobile-history" -> """{"account":"$who","historyGeneration":11}"""
                 "/api/opc" -> {
+                    assertEquals("11", req.header("X-StartupBot-History-Generation"))
                     calls.add(who)
                     if (who == "alice") {
                         started.countDown(); check(release.await(5, TimeUnit.SECONDS)); status = 401
@@ -1651,6 +1653,232 @@ class MultiComputerSessionTest {
     }
 
 
+    @Test fun companyLoginPrivateReadSaveAndAccountChangeNeverReplayOrMixRecords() = companyLoginPrivateAccess(false)
+    @Test fun companyReviewersWithProfilePermissionCanManagePrivateDataWithoutChangingIdentityRules() =
+        companyLoginPrivateAccess(true)
+
+    private fun companyLoginPrivateAccess(mixed: Boolean) = runTest {
+        val flags = if (mixed) ""","reviewOnly":true,"profileAccess":true""" else ""
+        val address = "https://mobile.example.invalid"
+        val environment = """{"environmentId":"startupbot-mobile:$address","label":"Fixture"}"""
+        val connectionId = "mobile-" + "a".repeat(64)
+        val token = "sb_mobile_" + "Q".repeat(43)
+        val id = "11111111-1111-4111-8111-111111111111"
+        val other = "22222222-2222-4222-8222-222222222222"
+        val owner = java.util.concurrent.atomic.AtomicReference("owner")
+        val calls = java.util.concurrent.ConcurrentLinkedQueue<String>()
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val req = chain.request()
+            val json = when (req.url.encodedPath) {
+                "/mobile/login" -> {
+                    check(req.header("Authorization") == null && req.header("Origin") == address)
+                    """{"token":"$token","environment":$environment,"connectionId":"$connectionId"}"""
+                }
+                "/.well-known/openmausbot/environment" -> environment
+                "/api/mobile-history" -> """{"account":"${owner.get()}","historyGeneration":1}"""
+                "/api/opc" -> {
+                    check(req.header("Authorization") == "Bearer $token")
+                    check(req.header("X-StartupBot-History-Generation") == "1")
+                    val buffer = okio.Buffer()
+                    req.body!!.writeTo(buffer)
+                    val body = CompanionJson.parseToJsonElement(buffer.readUtf8()) as kotlinx.serialization.json.JsonObject
+                    check(body["account"] == kotlinx.serialization.json.JsonPrimitive("owner"))
+                    val action = (body.getValue("action") as kotlinx.serialization.json.JsonPrimitive).content
+                    calls.add(action)
+                    when (action) {
+                        "list" -> """{"version":2,"companies":[{"id":"$id","revision":7,"name":"HQ"}]$flags}"""
+                        "read" -> """{"id":"$id","name":"HQ","revision":7,"paused":false,"revoked":false,"stale":false,"available":[],"tasks":[],"registrationAvailable":true}"""
+                        "registrationRead" -> """{"id":"$id","revision":0,"registration":null}"""
+                        "memoryList" -> """{"id":"$id","companies":[{"id":"$id","name":"HQ","paused":false,"work":[]}],"items":[]}"""
+                        "memorySave" -> """{"key":"$other","revision":1,"kind":"note","title":"HQ","note":"Private","location":"","approved":false,"companyIds":["$id"],"workIds":[]}"""
+                        "registrationSave" -> {
+                            check(body["revision"] == kotlinx.serialization.json.JsonPrimitive(0))
+                            """{"id":"$id","revision":1,"registration":${body["registration"]}}"""
+                        }
+                        else -> error("Unexpected operation")
+                    }
+                }
+                else -> error("Unexpected route")
+            }
+            Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(200).message("Fixture")
+                .header("Content-Type", "application/json").body(json.toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        val session = Session(backgroundScope, RegistryStore(ConnectionRegistry()), Tokens(emptyMap()),
+            InMemoryOnboardingStore(), { "Pixel" }, httpClient = http, instancesFn = { emptyList() },
+            eventsFn = { _, _, _ -> flow {
+                emit(StreamFrame(Frame.Hello(cursor = "account:1", resumed = false))); awaitCancellation()
+            } }, hydrateFn = { _, _ -> Fleet(emptyList(), emptyList()) })
+        session.awaitRestored()
+        assertNull(session.companyReadScope.value)
+        session.signInToMobile(requireNotNull(Connection.parse(address)), "member@example.invalid", "123456", false)
+        session.status.first { it == Session.Status.Live }
+        val attempt = assertNotNull(session.companyReadScope.first { it != null })
+        assertTrue(calls.isEmpty())
+        val workspace = session.companyWorkspace(connectionId, attempt) { true }
+        val details = CompanyRegistration(id, 0, BusinessRegistration("HQ Limited", "AB-1"))
+        assertEquals(mixed, workspace.index.reviewOnly)
+        assertTrue(workspace.index.canManageProfiles)
+        val saveMemory = MemoryRequest.Save(MemoryItem.new(id).copy(title = "HQ", note = "Private"))
+        assertFailsWith<IllegalArgumentException> { workspace.memory(id, MemoryRequest.Load) }
+        assertFailsWith<IllegalArgumentException> { workspace.registration(id, null) }
+        workspace.perform(CompanyOperation.Read(id))
+        assertFailsWith<IllegalArgumentException> { workspace.registration(other, null) }
+        assertFailsWith<IllegalArgumentException> { workspace.registration(id, details) }
+        assertEquals(CompanyRegistration(id, 0, null), workspace.registration(id, null))
+        assertEquals(details.copy(revision = 1), workspace.registration(id, details))
+        assertFailsWith<IllegalArgumentException> { workspace.registration(id, details) }
+        assertFailsWith<IllegalArgumentException> { workspace.registration(id, details.copy(revision = 1)) }
+        assertFailsWith<IllegalArgumentException> { workspace.memory(other, MemoryRequest.Load) }
+        assertFailsWith<IllegalArgumentException> { workspace.memory(id, saveMemory) }
+        assertEquals(id, (workspace.memory(id, MemoryRequest.Load) as CompanyMemory).id)
+        assertEquals(other, (workspace.memory(id, saveMemory) as MemoryItem).key)
+        assertFailsWith<IllegalArgumentException> { workspace.memory(id, saveMemory) }
+        owner.set("different")
+        assertFailsWith<CompanyWorkspace.ScopeChanged> { workspace.memory(id, MemoryRequest.Load) }
+        assertFailsWith<CompanyWorkspace.ScopeChanged> { workspace.registration(id, null) }
+        assertFailsWith<CompanyWorkspace.ScopeChanged> { session.companyWorkspace(connectionId, attempt, workspace.scopeKey) { true } }
+        assertEquals(listOf("list", "read", "registrationRead", "registrationSave", "memoryList", "memorySave"), calls.toList())
+        session.disconnect()
+    }
+
+    @Test fun companyUploadDismissalOnlyDiscardsWhileAccountAndHistoryRemainCurrent() = runTest {
+        val address = "https://mobile.example.invalid"
+        val identity = "startupbot-mobile:$address"
+        val phone = requireNotNull(Connection.parse(address)).copy(id = "memory-phone", serverEnvironmentId = identity)
+        val token = "sb_mobile_owned1_" + "Q".repeat(43)
+        val id = "11111111-1111-4111-8111-111111111111"
+        val visible = AtomicBoolean(true)
+        val history = AtomicInteger(2)
+        val owner = java.util.concurrent.atomic.AtomicReference("owner")
+        val uploads = java.util.concurrent.ConcurrentLinkedQueue<String>()
+        val discarded = java.util.concurrent.ConcurrentLinkedQueue<String>()
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val req = chain.request()
+            val json = when (req.url.encodedPath) {
+                "/.well-known/openmausbot/environment" -> """{"environmentId":"$identity","label":"Fixture"}"""
+                "/api/mobile-history" -> """{"account":"${owner.get()}","historyGeneration":${history.get()}}"""
+                "/api/opc" -> {
+                    assertEquals("Bearer $token", req.header("Authorization"))
+                    assertEquals("2", req.header("X-StartupBot-History-Generation"))
+                    assertTrue(req.body!!.isOneShot())
+                    val buffer = okio.Buffer()
+                    req.body!!.writeTo(buffer)
+                    val body = CompanionJson.parseToJsonElement(buffer.readUtf8()) as kotlinx.serialization.json.JsonObject
+                    assertEquals(kotlinx.serialization.json.JsonPrimitive("owner"), body["account"])
+                    when ((body.getValue("action") as kotlinx.serialization.json.JsonPrimitive).content) {
+                        "list" -> """{"version":2,"companies":[{"id":"$id","revision":1,"name":"Shop"}]}"""
+                        "read" -> """{"id":"$id","name":"Shop","revision":1,"paused":false,"revoked":false,"stale":false,"available":[],"tasks":[],"registrationAvailable":true}"""
+                        "memoryList" -> """{"id":"$id","companies":[{"id":"$id","name":"Shop","paused":false,"work":[]}],"items":[]}"""
+                        "memoryPart" -> {
+                            assertEquals(kotlinx.serialization.json.JsonPrimitive(id), body["id"])
+                            val upload = (body.getValue("upload") as kotlinx.serialization.json.JsonPrimitive).content
+                            if (body["discard"] == kotlinx.serialization.json.JsonPrimitive(true)) {
+                                assertFalse(visible.get())
+                                discarded.add(upload)
+                                """{"id":"$id","upload":"$upload","discarded":true}"""
+                            } else {
+                                uploads.add(upload)
+                                visible.set(false)
+                                if (uploads.size == 2) history.incrementAndGet()
+                                if (uploads.size == 3) owner.set("other")
+                                """{"id":"$id","upload":"$upload","part":0}"""
+                            }
+                        }
+                        else -> error("No save or retry after dismissal")
+                    }
+                }
+                else -> error("Unexpected route")
+            }
+            Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(200).message("Fixture")
+                .header("Content-Type", "application/json").body(json.toResponseBody()).build()
+        }.build()
+        val session = Session(backgroundScope, RegistryStore(ConnectionRegistry(listOf(phone), phone.id)),
+            Tokens(mapOf(phone.id to token)), InMemoryOnboardingStore(), { "Pixel" }, httpClient = http,
+            instancesFn = { emptyList() }, eventsFn = { _, _, _ -> flow {
+                emit(StreamFrame(Frame.Hello(cursor = "account:1", resumed = false))); awaitCancellation()
+            } }, hydrateFn = { _, _ -> Fleet(emptyList(), emptyList()) })
+        session.awaitRestored()
+        session.connect()
+        session.status.first { it == Session.Status.Live }
+        val attempt = assertNotNull(session.companyReadScope.first { it != null })
+        val workspace = session.companyWorkspace(phone.id, attempt, presented = visible::get)
+        workspace.perform(CompanyOperation.Read(id))
+        val file = MemoryAttachment(MemoryFile("guide.txt", "text/plain", 1), byteArrayOf(65))
+        val save = MemoryRequest.Save(MemoryItem.new(id).copy(title = "Guide"), file)
+        repeat(3) {
+            visible.set(true)
+            history.set(2)
+            owner.set("owner")
+            workspace.memory(id, MemoryRequest.Load)
+            assertFailsWith<kotlinx.coroutines.CancellationException> {
+                withContext(Dispatchers.Default) { workspace.memory(id, save) }
+            }
+        }
+        assertEquals(3, uploads.distinct().size)
+        assertEquals(listOf(uploads.first()), discarded.toList())
+        session.disconnect()
+    }
+
+    @Test fun companyWorkspaceRequiresCurrentGreetingHistoryAndPresentationBeforeEveryAction() = runTest {
+        val address = "https://mobile.example.invalid"
+        val identity = "startupbot-mobile:$address"
+        val phone = requireNotNull(Connection.parse(address)).copy(id = "company-phone", serverEnvironmentId = identity)
+        val token = "sb_mobile_review1_" + "Q".repeat(43)
+        val id = "11111111-1111-4111-8111-111111111111"
+        val generation = AtomicInteger(2)
+        val calls = AtomicInteger()
+        val visible = AtomicBoolean(true)
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val req = chain.request()
+            val json = when (req.url.encodedPath) {
+                "/.well-known/openmausbot/environment" -> """{"environmentId":"$identity","label":"Fixture"}"""
+                "/api/mobile-history" -> """{"account":"owner","historyGeneration":${generation.get()}}"""
+                "/api/opc" -> {
+                    assertEquals("Bearer $token", req.header("Authorization"))
+                    assertEquals("2", req.header("X-StartupBot-History-Generation"))
+                    val buffer = okio.Buffer()
+                    req.body!!.writeTo(buffer)
+                    val action = CompanionJson.parseToJsonElement(buffer.readUtf8()) as kotlinx.serialization.json.JsonObject
+                    calls.incrementAndGet()
+                    when ((action["action"] as kotlinx.serialization.json.JsonPrimitive).content) {
+                        "list" -> """{"version":2,"companies":[{"id":"$id","revision":1,"name":"Shop"}],"reviewOnly":true}"""
+                        "read" -> """{"id":"$id","name":"Shop","revision":1,"paused":false,"revoked":false,"stale":false,"available":[],"tasks":[]}"""
+                        else -> error("Unapproved write")
+                    }
+                }
+                else -> error("Unexpected request " + req.url.encodedPath)
+            }
+            Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(200).message("Fixture")
+                .header("Content-Type", "application/json").body(json.toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        val session = Session(backgroundScope, RegistryStore(ConnectionRegistry(listOf(phone), phone.id)),
+            Tokens(mapOf(phone.id to token)), InMemoryOnboardingStore(), { "Pixel" }, httpClient = http,
+            instancesFn = { emptyList() }, eventsFn = { _, _, _ -> flow {
+                emit(StreamFrame(Frame.Hello(cursor = "account:1", resumed = false))); awaitCancellation()
+            } }, hydrateFn = { _, _ -> Fleet(emptyList(), emptyList()) })
+        session.awaitRestored()
+        session.connect()
+        session.status.first { it == Session.Status.Live }
+        val attempt = assertNotNull(session.companyReadScope.first { it != null })
+        assertFailsWith<kotlinx.coroutines.CancellationException> {
+            session.companyWorkspace(phone.id, "old-attempt", presented = visible::get)
+        }
+        val workspace = session.companyWorkspace(phone.id, attempt, presented = visible::get)
+        assertTrue(workspace.index.reviewOnly)
+        val open = CompanyOperation.Read(id)
+        assertEquals("Shop", workspace.perform(open).name)
+        assertFailsWith<IllegalArgumentException> { workspace.perform(CompanyOperation.Pause(true)) }
+        visible.set(false)
+        assertFailsWith<kotlinx.coroutines.CancellationException> { workspace.perform(open) }
+        visible.set(true)
+        generation.incrementAndGet()
+        assertFailsWith<CompanyWorkspace.ScopeChanged> { workspace.perform(open) }
+        assertFailsWith<CompanyWorkspace.ScopeChanged> {
+            session.companyWorkspace(phone.id, attempt, workspace.scopeKey, visible::get)
+        }
+        assertEquals(2, calls.get())
+    }
+
     @Test fun companyIndexSameClientReconnectDropsLate200() = companyIndexReconnect(200)
     @Test fun companyIndexSameClientReconnectDropsLate401() = companyIndexReconnect(401)
 
@@ -1671,7 +1899,9 @@ class MultiComputerSessionTest {
                 "/.well-known/openmausbot/environment" -> """{"environmentId":"$identity","label":"Fixture"}"""
                 "/api/today" -> """{"lines":[],"moreLines":0,"reminders":[],"opcAccount":"alice"}"""
                 "/api/reminders" -> """{"account":"alice","revision":0,"reminders":[]}"""
+                "/api/mobile-history" -> """{"account":"alice","historyGeneration":5}"""
                 "/api/opc" -> {
+                    assertEquals("5", req.header("X-StartupBot-History-Generation"))
                     if(calls.incrementAndGet() == 1) {
                         entered.countDown(); check(release.await(5,TimeUnit.SECONDS)); status = oldStatus
                         if(oldStatus == 401) """{"error":"signed_out"}""" else """{"version":1,"companies":[{"id":"a1234567-1234-4abc-9abc-123456789abc","revision":1,"name":"Old company"}]}"""

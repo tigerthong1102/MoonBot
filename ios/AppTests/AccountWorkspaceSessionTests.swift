@@ -46,6 +46,7 @@ final class AccountWorkspaceFixture: URLProtocol {
     private static var rotate = false
     private static var agentFailures = 0
     private static var batchHistory = 0
+    private static var eraseAfterHistoryRead = false
     private static var batchAccount = consentAccount
     private static var invalidBatchReceipt = false
     private static var groupFailures = 0
@@ -80,7 +81,7 @@ final class AccountWorkspaceFixture: URLProtocol {
         holdConsentRead = false; heldConsentRead = nil; deferRoster = deferredRoster; deferred = nil; rotate = false
         agentFailures = failOnce ? 1 : 0; groupFailures = failOnce ? 1 : 0; sendFailures = failOnce ? 1 : 0; admitted = nil
         nextRefusal = nil
-        batchHistory = 0; batchAccount = consentAccount; invalidBatchReceipt = false
+        batchHistory = 0; batchAccount = consentAccount; invalidBatchReceipt = false; eraseAfterHistoryRead = false
         busy = false; admitUnconfirmed = admitOnFailure; turnField = 0
         handshakeCount = 0; handshakeLeakedBearer = false
         deferRunningSend = delayedRunningFailure; runningOnSuccess = delayedRunningFailure; heldSend = nil
@@ -171,6 +172,10 @@ final class AccountWorkspaceFixture: URLProtocol {
         lock.lock(); defer { lock.unlock() }
         failRosterPath = path
     }
+    static func rotateAfterHistoryRead() {
+        lock.lock(); eraseAfterHistoryRead = true; lock.unlock()
+    }
+
     static func changeBatchOwner(account: String = AccountWorkspaceFixture.consentAccount, history: Int = 0, invalidReceipt: Bool = false) {
         lock.lock(); defer { lock.unlock() }
         batchHistory = history
@@ -268,7 +273,7 @@ final class AccountWorkspaceFixture: URLProtocol {
         Self.lock.lock()
         Self.calls.append(.init(method:method,path:url.path,body:body,authorized:authorized))
         guard authorized else { Self.lock.unlock(); respond(401,payload:["error":"signed_out"]); return }
-        if method == "GET", url.path == Self.delayedCompanyPath {
+        if url.path == Self.delayedCompanyPath {
             Self.delayedCompanyPath = nil
             Self.heldCompanyRead = self
             Self.lock.unlock()
@@ -288,11 +293,29 @@ final class AccountWorkspaceFixture: URLProtocol {
         }
         var status = 200; var payload: [String: Any] = [:]
         switch (method,url.path) {
-        case ("GET","/api/today"):
-            payload = ["lines": [], "moreLines": 0, "reminders": []]
-            if !Self.oldGateway { payload["opcAccount"] = Self.consentAccount }
-        case ("GET","/api/reminders"):
-            payload = ["revision": 1, "reminders": [], "account": Self.batchAccount]
+        case ("POST","/api/opc"):
+            if Self.oldGateway { status = 404; payload = ["error":"not_found"] }
+            else if request.value(forHTTPHeaderField: "X-StartupBot-History-Generation") != String(Self.batchHistory) {
+                status = 409; payload = ["error":"history_changed"]
+            }
+            else if body["account"] as? String != Self.consentAccount { status = 409; payload = ["error":"account_changed"] }
+            else if body["action"] as? String == "registrationRead", body["id"] as? String == "one", body.count == 3 {
+                payload = ["id": "one", "revision": 0, "registration": NSNull()]
+            }
+            else if body["action"] as? String == "memoryList", body["id"] as? String == "one", body.count == 3 {
+                payload = ["id":"one","companies":[["id":"one","name":"Studio","paused":false,
+                                                    "work":[["id":"goal:one","title":"Launch"]]]],"items":[]]
+            }
+            else if body["action"] as? String == "memoryPart", body["id"] as? String == "one",
+                    let upload = body["upload"] as? String {
+                if body["discard"] as? Bool == true, body.count == 5 {
+                    payload = ["id":"one","upload":upload,"discarded":true]
+                } else if let part = body["part"] as? Int, body["data"] is String, body.count == 6 {
+                    payload = ["id":"one","upload":upload,"part":part]
+                } else { status = 400; payload = ["error":"opc_invalid"] }
+            }
+            else if body["action"] as? String != "list" || body.count != 2 { status = 400; payload = ["error":"opc_invalid"] }
+            else { payload = ["version": 0, "companies": []] }
         case ("GET","/api/bots"):
             payload = ["bots": [], "groups": []]
         case ("GET","/api/account-agents"):
@@ -360,6 +383,10 @@ final class AccountWorkspaceFixture: URLProtocol {
             if Self.holdNextRead { Self.holdNextRead = false; Self.heldRead = (self,payload); Self.lock.unlock(); return }
         case ("GET","/api/mobile-history"):
             payload=["account":Self.batchAccount,"historyGeneration":Self.batchHistory]
+            if Self.eraseAfterHistoryRead {
+                Self.eraseAfterHistoryRead = false
+                Self.batchHistory += 1
+            }
         case ("GET",AccountWorkspaceFixture.consentPath):
             payload=Self.consent()
             if Self.holdConsentRead { Self.holdConsentRead = false; Self.heldConsentRead = (self,payload); Self.lock.unlock(); return }
@@ -452,16 +479,18 @@ final class AccountWorkspaceSessionTests: XCTestCase {
     func testCompanyDraftSurvivesReconnectOnlyForSameVerifiedOwnerAndHistory() throws {
         let identity = AccountWorkspaceIdentity(connectionID: "one", clientRevision: UUID(), historyRevision: UUID())
         let first = AccountWorkspaceScope(identity: identity, liveRevision: UUID())
+        let owner = CompanyOwner(account: "owner", historyGeneration: 1)
         var draft = CompanyCreationDraft()
-        draft.bind(to: first, owner: "owner", canCreate: true)
+        draft.bind(to: first, owner: owner, canCreate: true)
         draft.begin(in: Locale(identifier: "en-US"))
+        XCTAssertFalse(draft.needsDiscardConfirmation)
         draft.resumeEditing = false
         XCTAssertFalse(draft.needsDiscardConfirmation)
         draft.setup.name = "Studio"
         XCTAssertTrue(draft.needsDiscardConfirmation)
         draft.begin(in: Locale(identifier: "en-US"))
         let reconnected = AccountWorkspaceScope(identity: identity, liveRevision: UUID())
-        draft.bind(to: reconnected, owner: "owner", canCreate: true)
+        draft.bind(to: reconnected, owner: owner, canCreate: true)
         XCTAssertEqual(draft.setup.name, "Studio")
         XCTAssertTrue(draft.resumeEditing)
         for changed in [
@@ -470,22 +499,26 @@ final class AccountWorkspaceSessionTests: XCTestCase {
             AccountWorkspaceIdentity(connectionID: "one", clientRevision: identity.clientRevision, historyRevision: UUID())
         ] {
             var replacement = draft
-            replacement.bind(to: .init(identity: changed, liveRevision: UUID()), owner: "owner", canCreate: true)
+            replacement.bind(to: .init(identity: changed, liveRevision: UUID()), owner: owner, canCreate: true)
             XCTAssertTrue(replacement.setup.name.isEmpty)
             XCTAssertFalse(replacement.resumeEditing)
         }
         var restricted = draft
-        restricted.bind(to: first, owner: "owner", canCreate: false)
+        restricted.bind(to: first, owner: owner, canCreate: false)
         XCTAssertFalse(restricted.needsDiscardConfirmation)
         XCTAssertTrue(restricted.setup.name.isEmpty)
         XCTAssertFalse(restricted.resumeEditing)
-        draft.bind(to: reconnected, owner: "another", canCreate: true)
+        var erased = draft
+        erased.bind(to: reconnected, owner: .init(account: "owner", historyGeneration: 2), canCreate: true)
+        XCTAssertFalse(erased.needsDiscardConfirmation)
+        XCTAssertTrue(erased.setup.name.isEmpty)
+        draft.bind(to: reconnected, owner: .init(account: "another", historyGeneration: 1), canCreate: true)
         XCTAssertFalse(draft.needsDiscardConfirmation)
         XCTAssertTrue(draft.setup.name.isEmpty)
         XCTAssertFalse(draft.resumeEditing)
     }
 
-    func testHomeCompanyScopeRejectsStaleAndUnsupportedSessions() async throws {
+    func testSettingsCompanyScopeRejectsStaleAndUnsupportedSessions() async throws {
         AccountWorkspaceFixture.reset()
         let (connection, transport, client) = try newClient()
         defer {
@@ -494,39 +527,56 @@ final class AccountWorkspaceSessionTests: XCTestCase {
             AccountWorkspaceFixture.reset()
         }
         let session = Session(fixtureClient: client, fixtureToken: "sb_mobile_fixture_synthetic")
-        let scope = try XCTUnwrap(session.homeCompanyScope)
+        let scope = try XCTUnwrap(session.companyWorkspaceScope)
         XCTAssertTrue(session.state.bots.isEmpty)
         XCTAssertTrue(AccountWorkspaceFixture.captures().isEmpty)
-        let owner = try await session.verifiedCompanyAccount(in: scope)
-        XCTAssertEqual(owner, AccountWorkspaceFixture.consentAccount)
-        XCTAssertEqual(AccountWorkspaceFixture.captures().map(\.path).sorted(), ["/api/reminders", "/api/today"])
+        let (owner, index) = try await session.verifiedCompanyDirectory(in: scope)
+        XCTAssertEqual(owner.account, AccountWorkspaceFixture.consentAccount)
+        XCTAssertEqual(owner.historyGeneration, 0)
+        XCTAssertEqual(index.version, 0)
+        XCTAssertTrue(index.companies.isEmpty)
+        XCTAssertEqual(AccountWorkspaceFixture.captures().map(\.path), ["/api/mobile-history", "/api/opc"])
+        for (account, generation) in [("different", 0), (owner.account, 1), (" ", 0), (owner.account, -1)] {
+            AccountWorkspaceFixture.changeBatchOwner(account: account, history: generation)
+            do {
+                _ = try await session.verifiedCompanyDirectory(in: scope, expecting: owner)
+                XCTFail("A changed or invalid owner must not open the directory")
+            } catch let error as URLError { XCTAssertEqual(error.code, .cannotParseResponse) }
+            do {
+                _ = try await session.performCompanyAction(.read("one"), in: scope, owner: owner, whilePresented: { true })
+                XCTFail("A profile selected before an account or history change must not open")
+            } catch let error as URLError { XCTAssertEqual(error.code, .cannotParseResponse) }
+        }
+        XCTAssertEqual(AccountWorkspaceFixture.captures().filter { $0.path == "/api/opc" }.count, 1)
         AccountWorkspaceFixture.changeBatchOwner(account: "different")
         do {
-            _ = try await session.verifiedCompanyAccount(in: scope)
-            XCTFail("Mismatched company and reminder accounts")
-        } catch let error as URLError { XCTAssertEqual(error.code, .cannotParseResponse) }
+            _ = try await session.verifiedCompanyDirectory(in: scope)
+            XCTFail("The server must confirm the account on the list request")
+        } catch APIError.status(code: 409, message: "account_changed") {}
         AccountWorkspaceFixture.reset(old: true)
-        let unsupported = try await session.verifiedCompanyAccount(in: scope)
-        XCTAssertNil(unsupported)
+        do {
+            _ = try await session.verifiedCompanyDirectory(in: scope)
+            XCTFail("An unsupported gateway must not return an empty profile list")
+        } catch APIError.status(code: 404, message: "not_found") {}
         let priorRequests = AccountWorkspaceFixture.captures().count
         session.replaceFixtureClient(client, restartRuntime: false)
-        XCTAssertNotEqual(session.homeCompanyScope, scope)
+        XCTAssertNotEqual(session.companyWorkspaceScope, scope)
         do {
-            _ = try await session.verifiedCompanyAccount(in: scope)
+            _ = try await session.verifiedCompanyDirectory(in: scope)
             XCTFail("A replaced session must not authorize an old route")
         } catch is CancellationError {}
         XCTAssertEqual(AccountWorkspaceFixture.captures().count, priorRequests)
-        let identity = try XCTUnwrap(session.homeCompanyIdentity)
+        let identity = try XCTUnwrap(session.companyWorkspaceIdentity)
         session.disconnect()
-        XCTAssertNil(session.homeCompanyScope)
-        XCTAssertEqual(session.homeCompanyIdentity, identity)
+        XCTAssertNil(session.companyWorkspaceScope)
+        XCTAssertEqual(session.companyWorkspaceIdentity, identity)
         let plan = try JSONDecoder().decode(Fleet.self, from: Data(#"{"bots":[],"groups":[],"planOnly":true}"#.utf8))
         let planSession = Session(fixtureClient: client, fleet: plan, fixtureToken: "sb_mobile_fixture_synthetic")
-        XCTAssertNil(planSession.homeCompanyScope)
+        XCTAssertNil(planSession.companyWorkspaceScope)
         var computer = connection
         computer.serverEnvironmentId = nil
         let paired = Session(fixtureClient: CompanionClient(connection: computer, token: "fixture", session: transport))
-        XCTAssertNil(paired.homeCompanyScope)
+        XCTAssertNil(paired.companyWorkspaceScope)
     }
 
     func testOldGatewayKeepsLegacyNewThreadAndDoesNotAdvertiseOrWriteNewRoutes() async throws {
@@ -1333,8 +1383,281 @@ final class AccountWorkspaceSessionTests: XCTestCase {
         XCTAssertNil(directory.current(session, for: old))
     }
 
+    private func companyWithRegistration() throws -> CompanyRecord {
+        try JSONDecoder().decode(CompanyRecord.self, from: Data("""
+        {"id":"one","revision":7,"name":"Studio","paused":false,"revoked":false,
+         "stale":false,"available":[],"tasks":[],"registrationAvailable":true}
+        """.utf8))
+    }
+
+    func testCompanyMemoryRechecksDraftOwnershipAndHistoryBeforeSaving() async throws {
+        AccountWorkspaceFixture.reset()
+        let (connection, transport, client) = try newClient()
+        defer {
+            transport.invalidateAndCancel()
+            AccountSharingPreference.forget(connection.id)
+            AccountWorkspaceFixture.reset()
+        }
+        let session = Session(fixtureClient: client, fixtureToken: "sb_mobile_fixture_synthetic")
+        let scope = try XCTUnwrap(session.companyWorkspaceScope)
+        let owner = CompanyOwner(account: AccountWorkspaceFixture.consentAccount, historyGeneration: 0)
+        let company = try companyWithRegistration()
+        let result = try await session.performCompanyMemory(.list, company: company, in: scope, owner: owner,
+                                                             whilePresented: { true })
+        guard case let .list(index) = result else { return XCTFail() }
+        var draft = CompanyMemoryDraft(scope: scope, owner: owner, companyID: "one")
+        draft.value.title = "Opening hours"
+        draft.value.note = "Weekdays"
+        draft.allWork = false
+        XCTAssertFalse(draft.ready(in: index))
+        draft.value.workIds = ["removed"]
+        XCTAssertFalse(draft.ready(in: index))
+        draft.value.workIds = ["goal:one"]
+        XCTAssertTrue(draft.ready(in: index))
+        XCTAssertFalse(draft.value.approved)
+        XCTAssertFalse(draft.belongs(to: scope, owner: owner, companyID: "another"))
+        let rotated = CompanyOwner(account: owner.account, historyGeneration: 1)
+        XCTAssertFalse(draft.belongs(to: scope, owner: rotated, companyID: "one"))
+        let save = CompanyMemoryRequest.save(index, draft.value, nil)
+        AccountWorkspaceFixture.rotateAfterHistoryRead()
+        do {
+            _ = try await session.performCompanyMemory(save, company: company, in: scope, owner: owner,
+                                                       whilePresented: { true })
+            XCTFail("A stale memory save cannot cross a history reset")
+        } catch APIError.status(code: 409, message: "history_changed") {}
+        do {
+            _ = try await session.performCompanyMemory(save, company: company, in: scope, owner: owner,
+                                                       whilePresented: { true })
+            XCTFail("An old draft cannot be submitted to a newer history")
+        } catch let error as URLError { XCTAssertEqual(error.code, .cannotParseResponse) }
+        XCTAssertEqual(AccountWorkspaceFixture.captures().compactMap { $0.body["action"] as? String },
+                       ["memoryList", "memorySave"])
+    }
+
+    func testCompanyMemoryDiscardAfterDismissalRequiresUnchangedSessionOwnerAndHistory() async throws {
+        enum Change: Equatable, Sendable { case dismiss, switchClient, owner, history }
+        let company = try companyWithRegistration()
+        let index = try JSONDecoder().decode(CompanyMemoryIndex.self, from: Data("""
+        {"id":"one","companies":[{"id":"one","name":"Studio","paused":false,"work":[]}],"items":[]}
+        """.utf8))
+        var item = CompanyMemoryItem(companyID: "one")
+        item.kind = .file
+        item.title = "Hours"
+        let attachment = try CompanyMemoryAttachment(name: "hours.txt", bytes: Data("Weekdays".utf8))
+        for change in [Change.dismiss, .switchClient, .owner, .history] {
+            AccountWorkspaceFixture.reset()
+            let (connection, transport, client) = try newClient()
+            defer {
+                transport.invalidateAndCancel()
+                AccountSharingPreference.forget(connection.id)
+                AccountWorkspaceFixture.reset()
+            }
+            let session = Session(fixtureClient: client, fixtureToken: "sb_mobile_fixture_synthetic")
+            let scope = try XCTUnwrap(session.companyWorkspaceScope)
+            let owner = CompanyOwner(account: AccountWorkspaceFixture.consentAccount, historyGeneration: 0)
+            let presentation = CompanyPresentation()
+            let ticket = presentation.ticket
+            do {
+                _ = try await session.performCompanyMemory(.save(index, item, attachment), company: company,
+                    in: scope, owner: owner, beforeSave: {
+                        presentation.ticket = UUID()
+                        switch change {
+                        case .dismiss: break
+                        case .switchClient: session.replaceFixtureClient(client, restartRuntime: false)
+                        case .owner: AccountWorkspaceFixture.changeBatchOwner(account: "another")
+                        case .history: AccountWorkspaceFixture.changeBatchOwner(history: 1)
+                        }
+                        throw CancellationError()
+                    }, whilePresented: { presentation.ticket == ticket })
+                XCTFail("Dismissal must not commit the attachment")
+            } catch is CancellationError {}
+            let posts = AccountWorkspaceFixture.captures().filter { $0.path == "/api/opc" }.map(\.body)
+            XCTAssertEqual(posts.compactMap { $0["action"] as? String },
+                           change == .dismiss ? ["memoryPart", "memoryPart"] : ["memoryPart"])
+            if change == .dismiss {
+                let discard = try XCTUnwrap(posts.last)
+                XCTAssertEqual(discard["discard"] as? Bool, true)
+                XCTAssertEqual(discard["upload"] as? String, posts.first?["upload"] as? String)
+                XCTAssertEqual(discard["account"] as? String, owner.account)
+                XCTAssertNil(discard["data"])
+            }
+        }
+    }
+
+    func testCompanyMemoryReconcilesLostCreateResponsesBeforeEnablingRetry() throws {
+        let identity = AccountWorkspaceIdentity(connectionID: "one", clientRevision: UUID(), historyRevision: UUID())
+        let scope = AccountWorkspaceScope(identity: identity, liveRevision: UUID())
+        let owner = CompanyOwner(account: "owner", historyGeneration: 4)
+        func index(_ titles: [String]) throws -> CompanyMemoryIndex {
+            let items = titles.enumerated().map { position, title in
+                """
+                {"key":"11111111-1111-4111-8111-11111111111\(position)","revision":1,"kind":"note",
+                 "title":"\(title)","note":"Weekdays","location":"","companyIds":["one"],"workIds":[],"approved":true}
+                """
+            }.joined(separator: ",")
+            return try JSONDecoder().decode(CompanyMemoryIndex.self, from: Data("""
+            {"id":"one","companies":[{"id":"one","name":"Studio","paused":false,"work":[]}],"items":[\(items)]}
+            """.utf8))
+        }
+        let before = try index(["Hours"])
+        let committed = try index(["Hours", "Hours"])
+        var attempt = CompanyMemoryDraft(scope: scope, owner: owner, companyID: "one")
+        attempt.value.title = " Hours "
+        attempt.value.note = "Weekdays"
+        attempt.value.approved = true
+        try attempt.beginSave(in: before)
+        XCTAssertFalse(attempt.ready(in: before))
+        var recognized = attempt
+        XCTAssertEqual(recognized.reconcile(in: committed), .saved)
+        XCTAssertFalse(recognized.ready(in: committed))
+        var unknown = attempt
+        let concurrent = try index(["Hours", "Another"])
+        XCTAssertEqual(unknown.reconcile(in: concurrent), .conflict)
+        XCTAssertFalse(unknown.ready(in: concurrent))
+        XCTAssertThrowsError(try unknown.beginSave(in: concurrent))
+        XCTAssertEqual(attempt.reconcile(in: before), .editable)
+        XCTAssertTrue(attempt.ready(in: before))
+        attempt.attach(try CompanyMemoryAttachment(name: "hours.txt", bytes: Data("Weekdays".utf8)))
+        try attempt.beginSave(in: before)
+        XCTAssertEqual(attempt.reconcile(in: committed), .conflict)
+        XCTAssertFalse(attempt.ready(in: committed))
+        attempt.rejectSave()
+        XCTAssertTrue(attempt.ready(in: before))
+    }
+
+    func testCompanyRenameDraftRequiresFreshAuthorityAndOriginalRevision() throws {
+        func company(_ id: String = "one", _ revision: Int = 7, allowed: Bool = true) throws -> CompanyRecord {
+            try JSONDecoder().decode(CompanyRecord.self, from: Data("""
+            {"id":"\(id)","revision":\(revision),"name":"Studio","paused":false,"revoked":false,
+             "stale":false,"available":[],"tasks":[],"renameAvailable":\(allowed)}
+            """.utf8))
+        }
+        let identity = AccountWorkspaceIdentity(connectionID: "one", clientRevision: UUID(), historyRevision: UUID())
+        let initial = AccountWorkspaceScope(identity: identity, liveRevision: UUID())
+        let reconnect = AccountWorkspaceScope(identity: identity, liveRevision: UUID())
+        let owner = CompanyOwner(account: "owner", historyGeneration: 4)
+        var draft = CompanyRenameDraft(scope: initial, owner: owner, company: try company())
+        XCTAssertFalse(draft.changed)
+        draft.proposedName = "Studio Ltd"
+        XCTAssertTrue(draft.changed)
+        XCTAssertTrue(draft.canResume(in: reconnect, owner: owner, company: try company()))
+        XCTAssertFalse(draft.canResume(in: reconnect, owner: owner, company: try company("one", 8)))
+        XCTAssertFalse(draft.canResume(in: reconnect, owner: owner, company: try company("another")))
+        XCTAssertFalse(draft.canResume(in: reconnect, owner: owner, company: try company(allowed: false)))
+        for other in [CompanyOwner(account: "other", historyGeneration: 4), .init(account: "owner", historyGeneration: 5)] {
+            XCTAssertFalse(draft.canResume(in: reconnect, owner: other, company: try company()))
+        }
+        let changed = AccountWorkspaceIdentity(connectionID: "one", clientRevision: UUID(), historyRevision: identity.historyRevision)
+        XCTAssertFalse(draft.canResume(in: .init(identity: changed, liveRevision: UUID()), owner: owner, company: try company()))
+    }
+
+    func testInterruptedRegistrationDraftIsBoundToCompanyAccountAndHistory() throws {
+        let identity = AccountWorkspaceIdentity(connectionID: "one", clientRevision: UUID(), historyRevision: UUID())
+        let reconnected = AccountWorkspaceScope(identity: identity, liveRevision: UUID())
+        let owner = CompanyOwner(account: "owner", historyGeneration: 4)
+        let prior = try JSONDecoder().decode(CompanyRegistrationSnapshot.self, from:
+            Data(#"{"id":"two","revision":9,"registration":null}"#.utf8))
+        let draft = CompanyRegistrationDraft(identity: identity, owner: owner, snapshot: prior,
+                                              value: CompanyRegistration(legalName: "Fixture"))
+        XCTAssertTrue(draft.belongs(to: reconnected, owner: owner, companyID: "two"))
+        XCTAssertFalse(draft.belongs(to: reconnected, owner: owner, companyID: "one"))
+        for other in [CompanyOwner(account: "other", historyGeneration: 4), .init(account: "owner", historyGeneration: 5)] {
+            XCTAssertFalse(draft.belongs(to: reconnected, owner: other, companyID: "two"))
+        }
+        let replacement = AccountWorkspaceIdentity(connectionID: "one", clientRevision: UUID(),
+                                                    historyRevision: identity.historyRevision)
+        XCTAssertFalse(draft.belongs(to: .init(identity: replacement, liveRevision: UUID()), owner: owner, companyID: "two"))
+    }
+
+    func testCompanyRegistrationRechecksAccountHistoryAndPresentationBeforeSaving() async throws {
+        AccountWorkspaceFixture.reset()
+        let (connection, transport, client) = try newClient()
+        defer {
+            transport.invalidateAndCancel()
+            AccountSharingPreference.forget(connection.id)
+            AccountWorkspaceFixture.reset()
+        }
+        let session = Session(fixtureClient: client, fixtureToken: "sb_mobile_fixture_synthetic")
+        let scope = try XCTUnwrap(session.companyWorkspaceScope)
+        let owner = CompanyOwner(account: AccountWorkspaceFixture.consentAccount, historyGeneration: 0)
+        let company = try companyWithRegistration()
+        let prior = try await session.performCompanyRegistration(.read, company: company, in: scope, owner: owner,
+                                                                 whilePresented: { true })
+        XCTAssertEqual(prior.id, company.id)
+        XCTAssertNil(prior.registration)
+        let save = CompanyRegistrationRequest.save(prior, CompanyRegistration(legalName: "Fixture", number: "012"))
+        for (account, history) in [("other", 0), (owner.account, 1)] {
+            AccountWorkspaceFixture.changeBatchOwner(account: account, history: history)
+            for action in [CompanyRegistrationRequest.read, save] {
+                do {
+                    _ = try await session.performCompanyRegistration(action, company: company, in: scope, owner: owner,
+                                                                     whilePresented: { true })
+                    XCTFail("Private data must stay in its verified account and history")
+                } catch let error as URLError { XCTAssertEqual(error.code, .cannotParseResponse) }
+            }
+        }
+        AccountWorkspaceFixture.changeBatchOwner(account: owner.account, history: 0)
+        let before = AccountWorkspaceFixture.captures().count
+        do {
+            _ = try await session.performCompanyRegistration(save, company: company, in: scope, owner: owner,
+                                                             whilePresented: { false })
+            XCTFail("A dismissed sheet cannot save")
+        } catch is CancellationError {}
+        session.replaceFixtureClient(client, restartRuntime: false)
+        do {
+            _ = try await session.performCompanyRegistration(save, company: company, in: scope, owner: owner,
+                                                             whilePresented: { true })
+            XCTFail("Replacing the client must invalidate the editor")
+        } catch is CancellationError {}
+        let captures = AccountWorkspaceFixture.captures()
+        XCTAssertEqual(captures.count, before)
+        XCTAssertEqual(captures.filter { $0.path == "/api/opc" }.count, 1)
+        XCTAssertEqual(captures.compactMap { $0.body["action"] as? String }, ["registrationRead"])
+        XCTAssertFalse(captures.contains { $0.body["registration"] != nil })
+    }
+
+    func testCompanyRegistrationCannotWriteIfHistoryChangesAfterVerification() async throws {
+        AccountWorkspaceFixture.reset()
+        let (connection, transport, client) = try newClient()
+        defer {
+            transport.invalidateAndCancel()
+            AccountSharingPreference.forget(connection.id)
+            AccountWorkspaceFixture.reset()
+        }
+        let session = Session(fixtureClient: client, fixtureToken: "sb_mobile_fixture_synthetic")
+        let scope = try XCTUnwrap(session.companyWorkspaceScope)
+        AccountWorkspaceFixture.changeBatchOwner(history: 13)
+        let owner = CompanyOwner(account: AccountWorkspaceFixture.consentAccount, historyGeneration: 13)
+        let company = try companyWithRegistration()
+        let prior = try await session.performCompanyRegistration(.read, company: company, in: scope, owner: owner,
+                                                                 whilePresented: { true })
+        AccountWorkspaceFixture.rotateAfterHistoryRead()
+        do {
+            let save = CompanyRegistrationRequest.save(prior, CompanyRegistration(legalName: "Fixture"))
+            _ = try await session.performCompanyRegistration(save, company: company, in: scope, owner: owner,
+                                                             whilePresented: { true })
+            XCTFail("A generation change after GET must reject the POST")
+        } catch {
+            guard case APIError.status(code: 409, message: "history_changed") = error else { throw error }
+            XCTAssertTrue(CompanyOwner.requiresVerification(after: error))
+        }
+        do {
+            _ = try await session.verifiedCompanyDirectory(in: scope, expecting: owner)
+            XCTFail("The old history generation must no longer open the directory")
+        } catch let error as URLError {
+            XCTAssertEqual(error.code, .cannotParseResponse)
+            XCTAssertTrue(CompanyOwner.requiresVerification(after: error))
+        }
+        let refreshed = try await session.verifiedCompanyDirectory(in: scope)
+        XCTAssertEqual(refreshed.owner, CompanyOwner(account: owner.account, historyGeneration: 14))
+        XCTAssertTrue(refreshed.index.companies.isEmpty)
+        XCTAssertEqual(AccountWorkspaceFixture.captures().compactMap { $0.body["action"] as? String },
+                       ["registrationRead", "registrationSave", "list"])
+        XCTAssertFalse(CompanyOwner.requiresVerification(after: APIError.status(code: 409, message: "opc_changed")))
+    }
+
     func testCompanyPreflightUnauthorizedOnlyRejectsTheRequestingSession() async throws {
-        for path in ["/api/today", "/api/reminders"] {
+        for path in ["/api/mobile-history", "/api/opc"] {
             for replace in [false, true] {
                 AccountWorkspaceFixture.reset()
                 let (connection, transport, client) = try newClient()
@@ -1344,18 +1667,19 @@ final class AccountWorkspaceSessionTests: XCTestCase {
                     AccountWorkspaceFixture.reset()
                 }
                 let session = Session(fixtureClient: client, fixtureToken: "sb_mobile_fixture_synthetic")
-                let scope = try XCTUnwrap(session.homeCompanyScope)
+                let scope = try XCTUnwrap(session.companyWorkspaceScope)
                 AccountWorkspaceFixture.delayCompanyRead(path)
-                let check = Task { try await session.verifiedCompanyAccount(in: scope) }
-                for _ in 0..<150 where AccountWorkspaceFixture.captures().count < 2 {
+                let check = Task { try await session.verifiedCompanyDirectory(in: scope) }
+                let expected = path == "/api/opc" ? ["/api/mobile-history", "/api/opc"] : ["/api/mobile-history"]
+                for _ in 0..<150 where AccountWorkspaceFixture.captures().count < expected.count {
                     try await Task.sleep(for: .milliseconds(20))
                 }
-                guard AccountWorkspaceFixture.captures().map(\.path).sorted() == ["/api/reminders", "/api/today"] else {
+                guard AccountWorkspaceFixture.captures().map(\.path) == expected else {
                     check.cancel()
-                    return XCTFail("Expected both company account reads")
+                    return XCTFail("Expected the exact account and directory reads up to the suspended request")
                 }
                 if replace { session.replaceFixtureClient(client, restartRuntime: false) }
-                let active = try XCTUnwrap(session.homeCompanyScope)
+                let active = try XCTUnwrap(session.companyWorkspaceScope)
                 XCTAssertEqual(active == scope, !replace)
                 XCTAssertTrue(AccountWorkspaceFixture.rejectCompanyRead())
                 do {
@@ -1364,10 +1688,10 @@ final class AccountWorkspaceSessionTests: XCTestCase {
                 } catch let error as APIError {
                     XCTAssertTrue(error.isUnauthorized)
                 } catch is CancellationError {
-                    XCTAssertNotEqual(session.homeCompanyScope, scope)
+                    XCTAssertNotEqual(session.companyWorkspaceScope, scope)
                 }
                 XCTAssertEqual(session.status, replace ? .live : .unauthorized, path)
-                XCTAssertEqual(session.homeCompanyScope, replace ? active : nil, path)
+                XCTAssertEqual(session.companyWorkspaceScope, replace ? active : nil, path)
             }
         }
     }
@@ -1385,7 +1709,30 @@ final class AccountWorkspaceSessionTests: XCTestCase {
         setup.source = "Fixture"
         setup.stage = "new"
         let create = CompanyAction.create(setup, version: 1, language: "en")
-        for write in [false, true] {
+        AccountWorkspaceFixture.reset()
+        do {
+            let (connection, transport, client) = try newClient()
+            defer {
+                transport.invalidateAndCancel()
+                AccountSharingPreference.forget(connection.id)
+                AccountWorkspaceFixture.reset()
+            }
+            let session = Session(fixtureClient: client, fixtureToken: "sb_mobile_fixture_synthetic")
+            let scope = try XCTUnwrap(session.companyWorkspaceScope)
+            let owner = CompanyOwner(account: AccountWorkspaceFixture.consentAccount, historyGeneration: 0)
+            AccountWorkspaceFixture.changeBatchOwner(history: 1)
+            do {
+                _ = try await session.performCompanyAction(create, in: scope, owner: owner, whilePresented: { true })
+                XCTFail("A changed history must not receive an earlier create request")
+            } catch let error as URLError { XCTAssertEqual(error.code, .cannotParseResponse) }
+            XCTAssertEqual(AccountWorkspaceFixture.captures().map(\.path), ["/api/mobile-history"])
+        }
+        let company = try companyWithRegistration()
+        let prior = try JSONDecoder().decode(CompanyRegistrationSnapshot.self, from:
+            Data(#"{"id":"one","revision":0,"registration":null}"#.utf8))
+        let save = CompanyRegistrationRequest.save(prior, CompanyRegistration(legalName: "Fixture"))
+        enum Operation { case owner, list, create, registration }
+        for operation in [Operation.owner, .list, .create, .registration] {
             for replace in [false, true] {
                 AccountWorkspaceFixture.reset()
                 let (connection, transport, client) = try newClient()
@@ -1395,17 +1742,23 @@ final class AccountWorkspaceSessionTests: XCTestCase {
                     AccountWorkspaceFixture.reset()
                 }
                 let session = Session(fixtureClient: client, fixtureToken: "sb_mobile_fixture_synthetic")
-                let scope = try XCTUnwrap(session.homeCompanyScope)
+                let scope = try XCTUnwrap(session.companyWorkspaceScope)
                 let presentation = CompanyPresentation()
                 let ticket = presentation.ticket
                 let account = AccountWorkspaceFixture.consentAccount
                 AccountWorkspaceFixture.delayIdentityCheck()
                 let request = Task {
                     try await session.companyWorkspaceRequest(in: scope, whilePresented: { presentation.ticket == ticket }) { client, confirm in
-                        if write {
-                            _ = try await client.company(account: account, action: create, beforeDispatch: confirm)
-                        } else {
-                            _ = try await client.companies(account: account, beforeDispatch: confirm)
+                        switch operation {
+                        case .owner:
+                            _ = try await client.mobileHistoryScope(beforeDispatch: confirm)
+                        case .list:
+                            _ = try await client.companies(account: account, historyGeneration: 7, beforeDispatch: confirm)
+                        case .create:
+                            _ = try await client.company(account: account, historyGeneration: 7, action: create, beforeDispatch: confirm)
+                        case .registration:
+                            _ = try await client.companyRegistration(account: account, historyGeneration: 7, company: company, action: save,
+                                                                     beforeDispatch: confirm)
                         }
                     }
                 }
@@ -1414,7 +1767,7 @@ final class AccountWorkspaceSessionTests: XCTestCase {
                 }
                 guard AccountWorkspaceFixture.identityPending() else {
                     request.cancel()
-                    return XCTFail("Expected issuer validation before the company POST")
+                    return XCTFail("Expected issuer validation before the account or company request")
                 }
                 if replace { session.replaceFixtureClient(client, restartRuntime: false) }
                 else { presentation.ticket = UUID() }

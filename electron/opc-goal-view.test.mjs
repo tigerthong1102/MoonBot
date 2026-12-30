@@ -96,7 +96,8 @@ it.each(["en","vi"])("lists the full local inventory, retains the explicit pick 
   const {companyText}=await import("../apps/ai-pilot/opc-copy.js");
   const t=companyText(locale),request=vi.fn();
   const rows=Array.from({length:513},(_,i)=>({id:"org/qwen:"+i,available:i!==0}));
-  const api=vi.fn(async()=>({json:async()=>rows}));
+  const models=vi.fn(async()=>({json:async()=>rows}));
+  const api=(path,body)=>body.action==="kenSkillFind" ? Promise.resolve({json:async()=>[]}) : models(path,body);
   const profile={locale,goal:"Plan a launch",audience:"Studios",product:"Calendar",consent:true};
   const view=goalView({id:"company",profile,revision:2},{node,t,request,locale,api});
   document.body.append(view);
@@ -106,7 +107,7 @@ it.each(["en","vi"])("lists the full local inventory, retains the explicit pick 
     const auto=control(goalText(locale,"kenGoal.auto"));
     const refresh=control(goalText(locale,"kenGoal.refreshLocal")),plan=control(goalText(locale,"kenGoal.ask"));
     await vi.waitFor(()=>expect(select.options.length).toBe(514));
-    expect(api).toHaveBeenCalledExactlyOnceWith("opc",{action:"localModels"});
+    expect(models).toHaveBeenCalledExactlyOnceWith("opc",{action:"localModels"});
     expect(select.value).toBe("");
     expect(select.options[1].disabled).toBe(true);
     expect(select.options[1].textContent).toContain(goalText(locale,"kenGoal.localUnavailable"));
@@ -142,7 +143,7 @@ it.each(["en","vi"])("lists the full local inventory, retains the explicit pick 
     request.mockClear();
     plan.click();
     expect(request).toHaveBeenCalledWith("kenPlan",expect.objectContaining({model:chosen}));
-    api.mockRejectedValueOnce(new Error("offline"));
+    models.mockRejectedValueOnce(new Error("offline"));
     refresh.click();
     await vi.waitFor(()=>expect(view.textContent).toContain(goalText(locale,"kenGoal.localOffline")));
     expect(select.value).toBe(chosen);

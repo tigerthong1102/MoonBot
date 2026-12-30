@@ -338,26 +338,24 @@ final class LocalizationLayoutTests: XCTestCase {
             XCTAssertTrue(control.wait(for: \.isHittable, toEqual: true, timeout: 5))
         }
         XCTAssertTrue(action.isEnabled)
-        let before = controls.map { $0.frame }
-        let progress = app.descendants(matching: .any)["login-progress"].firstMatch
-        XCTAssertFalse(progress.exists)
         action.tap()
-        XCTAssertTrue(progress.waitForExistence(timeout: 5))
-        snapshot(app, "Stable email code progress")
-        XCTAssertFalse(keyboard.exists)
-        XCTAssertTrue(code.isSelected)
-        XCTAssertFalse(app.secureTextFields["mobile-login-code"].exists)
-        for button in [code, password, action] { XCTAssertFalse(button.isEnabled) }
-        for (control, frame) in zip(controls, before) {
+        let field = app.secureTextFields["mobile-login-code"]
+        XCTAssertTrue(field.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertTrue(field.isEnabled)
+        XCTAssertFalse(code.exists || password.exists)
+        XCTAssertFalse(app.descendants(matching: .any)["login-progress"].firstMatch.exists)
+        XCTAssertFalse(action.isEnabled)
+        field.tap()
+        field.typeText("01234567")
+        XCTAssertFalse(action.isEnabled)
+        let before = [field, action, terms].map { $0.frame }
+        snapshot(app, "Email code entered during delivery")
+        XCTAssertTrue(action.wait(for: \.isEnabled, toEqual: true, timeout: 25))
+        for (control, frame) in zip([field, action, terms], before) {
             XCTAssertTrue(control.exists)
-            let current = control.frame
-            XCTAssertEqual(current.midX, frame.midX, accuracy: 1, control.identifier)
-            XCTAssertEqual(current.midY, frame.midY, accuracy: 1, control.identifier)
-            XCTAssertEqual(current.width, frame.width, accuracy: 1, control.identifier)
-            XCTAssertEqual(current.height, frame.height, accuracy: 1, control.identifier)
+            XCTAssertEqual(control.frame.midY, frame.midY, accuracy: 1, control.identifier)
+            XCTAssertEqual(control.frame.height, frame.height, accuracy: 1, control.identifier)
         }
-        XCTAssertEqual(progress.frame.midX, action.frame.midX, accuracy: 1)
-        XCTAssertEqual(progress.frame.midY, action.frame.midY, accuracy: 1)
     }
     #endif
 

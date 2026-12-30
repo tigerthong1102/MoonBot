@@ -15,7 +15,9 @@ import { opcEntitled } from "./opc-commercial.mjs";
 import {planDelivery} from "./opc-delivery.mjs";
 import {includeKenOffer,kenSource,kenTurn,matchesKenTurn} from "./opc-ken-turn.mjs";
 import {nativeCompany} from "./opc-native.mjs";
-import { companyStore, managedPlan } from "./opc.mjs";
+import { expireCompanyUploads, kenMemory, memoryActions } from "./opc-memory.mjs";
+import { browserProfileManagement, companyProfiles, profileManagement } from "./opc-profiles.mjs";
+import { companyStore, managedPlan, managedSource } from "./opc.mjs";
 import { phoneClock } from "./mobile-clock.mjs";
 import {companySchedules} from "./opc-scheduler.mjs";
 import { boundedRequest } from "./router.mjs";
@@ -93,6 +95,7 @@ const assets = new Map([
   ["/mobile/opc-roles.js", ["./opc-roles.js", "application/javascript"]],
   ["/mobile/opc-plan.js", ["./opc-plan.js", "application/javascript"]],
   ["/mobile/opc-today.js", ["./opc-today.js", "application/javascript"]],
+  ["/mobile/opc-memory-ui.js", ["./opc-memory-ui.js", "application/javascript"]],
   ["/mobile/opc-ui.js", ["./opc-ui.js", "application/javascript"]],
   ["/mobile/opc-copy.js", ["./opc-copy.js", "application/javascript"]],
   ["/mobile/mobile-reminder-ui.js", ["./mobile-reminder-ui.js", "application/javascript"]],
@@ -135,7 +138,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       return sessions.issue(res,owner,...args);
     });
   }
-  const company = companyStore(db);
+  const company = companyStore(db,{pendingCompany:(owner,id)=>pendingKen(owner,id)});
   const admitWork = workAdmission();
   const canUseCompany = (owner,current) => {
     if (settings.commercial?.usage?.(owner)?.active) return true;
@@ -199,6 +202,11 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
   if (db.prepare("SELECT origin FROM mobile_identity_authority WHERE singleton=1").get().origin !== accounts.origin)
     throw new Error("Mobile account issuer differs from the existing database");
   const deliveries=planDelivery(db,company);
+  const heldKen=(owner,id)=>typeof id==="string" && settings.commercial?.ken?.held?.(owner,id);
+  const pendingKen=(owner,id)=>typeof id==="string" && (deliveries.pending(owner,id) || heldKen(owner,id));
+  const profiles=companyProfiles(db,company,pendingKen);
+  const profilesEnabled=()=>settings.businessProfiles==="verified-owners" && !settings.reviewAccounts && !settings.commercialOnly;
+  const basicProfiles=owner=>profilesEnabled() && !canReviewCompany(owner);
   const handoff = mobileHandoff(db,accounts);
   const personalAI = mobileOpenRouter(ledger, settings, http);
   const reconciliation = personalReconciliation(db,settings,http);
@@ -768,6 +776,11 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       }));
     }
     if (method === "POST" && path === "/api/opc") {
+      const stamp=req.headers["x-startupbot-history-generation"];
+      const recoverKen=body.action==="read" && body.recoverKen===true;
+      if ((stamp ?? "0")!==String(initialGeneration) ||
+          (Object.hasOwn(body,"historyGeneration") && body.historyGeneration!==initialGeneration) ||
+          (!stamp && (recoverKen || memoryActions.has(body.action) || ["rename","registrationSave"].includes(body.action)))) throw new Fault(409,"history_changed");
       if (body.account !== owner) throw new Fault(409,"account_changed");
       const ken=settings.commercial?.ken;
       if (body.action==="kenPlan" || body.action==="kenAsk" || body.action==="kenAdapt") {
@@ -776,12 +789,14 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         const {id,revision}=body;
         const source=task=>withSession(()=>{
           ledger.requireOpen(owner);
-          const record=company(owner,{action:"read",id});
+          const record=company(owner,{action:managedSource,id});
           const waiting=deliveries.pending(owner,id);
           if ((waiting && waiting.task!==task) || record.revision!==revision || record.plan || !matchesKenTurn(record,turn) ||
               initialGeneration!==historyGeneration(owner)) throw new Fault(409,"opc_changed");
           requireCompanySource(record,Date.now());
-          return kenSource(record,turn);
+          const memory=kenMemory(db,owner,id);
+          if (body.memoryRevision!==memory.memoryRevision) throw new Fault(409,"opc_changed");
+          return kenSource(record,turn,memory);
         });
         if (typeof id!=="string") throw new Fault(409,"opc_changed");
         const result=await ken.plan(owner,body,verifyIssuer,source,(profile,answer)=>withSession(()=>{
@@ -795,41 +810,64 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
           company(owner,{action:managedPlan,id,revision,result});
           deliveries.delivered(owner,id,result.id);
           const view=nativeCompany(company,owner,{action:"read",id});
-          includeKenOffer(view,view,ken,owner);
+          includeKenOffer(view,company(owner,{action:managedSource,id}),ken,owner,kenMemory(db,owner,id));
           return view;
         }));
       }
       return json(200,withSession(()=>{
         ledger.requireOpen(owner);
         const reviewOnly=!canUseCompany(owner);
+        const profileAccess=reviewOnly && profilesEnabled();
+        if (profileAccess && (!canReviewCompany(owner) || profileManagement.has(body.action))) return profiles(owner,body,true);
         if (reviewOnly && (!canReviewCompany(owner) ||
             !["list","read","visit","accept","reject","pause","resume"].includes(body.action)))
           throw new Fault(403,"opc_disabled");
         const read={action:"read",id:body.id};
-        if (ken && body.action==="visit") deliveries.restore(session,company(owner,read),ken);
-        // A visit can run a scheduled brief. Recovery must only read existing work.
+        if (body.action==="rename" && pendingKen(owner,body.id)) throw new Fault(409,"opc_changed");
+        if (ken && (body.action==="visit" || recoverKen)) deliveries.restore(session,company(owner,read),ken);
         let view=nativeCompany(company,owner,reviewOnly && body.action==="visit" ? read : body);
         if (ken && view.tasks && !view.stale && !view.revoked && !view.paused) {
-          const record=company(owner,{action:"read",id:view.id});
-          if (body.action==="resume" && deliveries.restore(session,record,ken))
+          if (body.action==="resume" && deliveries.restore(session,company(owner,read),ken))
             view=nativeCompany(company,owner,read);
-          else if (!reviewOnly && !record.plan && !deliveries.pending(owner,view.id))
-            includeKenOffer(view,record,ken,owner);
+          const record=company(owner,{action:managedSource,id:view.id});
+          if (!reviewOnly && !record.plan && !deliveries.pending(owner,view.id))
+            includeKenOffer(view,record,ken,owner,kenMemory(db,owner,view.id));
         }
-        if (reviewOnly) return body.action==="list" ? {...view,reviewOnly:true} : {...view,available:[]};
+        if (reviewOnly && body.action==="list") return {...view,reviewOnly:true,...(profileAccess?{profileAccess:true}:{})};
+        if (reviewOnly && !profileAccess) {
+          delete view.registrationAvailable;
+          delete view.renameAvailable;
+        } else if (reviewOnly && view.renameAvailable) {
+          view.renameAvailable=profiles(owner,read,true).renameAvailable;
+        }
+        if (view.renameAvailable && pendingKen(owner,view.id)) delete view.renameAvailable;
+        if (reviewOnly) return {...view,available:[]};
         return view;
       }));
     }
     if (method === "POST" && path === "/mobile/opc") {
       if (body.account !== owner) throw new Fault(409,"account_changed");
+      if ((memoryActions.has(body.action) || body.action==="privateExport" || body.action==="export") &&
+          !Object.hasOwn(body,"historyGeneration")) throw new Fault(409,"history_changed");
+      if ((Object.hasOwn(body,"historyGeneration") ? body.historyGeneration : 0)!==initialGeneration)
+        throw new Fault(409,"history_changed");
       const hosted=body.action==="schedule" && body.hosted===true;
       const proof=hosted && canUseCompany(owner) ? await routines.issueProof(session.token,body.afterLogout===true) : undefined;
-      return json(200,withSession(() => {
+      return json(200,admitHistory(() => {
         ledger.requireOpen(owner);
-        if (!["list","read","delete","revoke","pause","unschedule","cancelPlan"].includes(body.action) && !canUseCompany(owner))
+        if (body.action==="export") return profiles(owner,body,false);
+        const active=canUseCompany(owner);
+        if (!active && (basicProfiles(owner) || (profilesEnabled() && browserProfileManagement.has(body.action))))
+          return profiles(owner,body,false);
+        if (!["list","read","privateExport","delete","revoke","pause","unschedule","cancelPlan"].includes(body.action) && !active)
           throw new Fault(403,"opc_disabled");
+        if (body.action==="rename" && pendingKen(owner,body.id)) throw new Fault(409,"opc_changed");
+        if (body.action==="replace" && heldKen(owner,body.id) && !deliveries.pending(owner,body.id))
+          throw new Fault(409,"opc_changed");
         if (hosted && session.scheduleGeneration!==routines.generation(owner)) throw new Fault(401,"signed_out");
         const result=company(owner,body,{hosted});
+        if (!active) delete result.registrationAvailable;
+        if (!active || (result.renameAvailable && pendingKen(owner,result.id))) delete result.renameAvailable;
         if (hosted) schedules.bind(owner,result,proof,digest(session.token));
         else if (["unschedule","revoke","schedule"].includes(body.action)) schedules.remove(owner,body.id);
         return result;
@@ -1015,7 +1053,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         ...(webAgentBatches ? {agentBatch:native.webChiefScope(owner)} : {}),
         ...native.shopRoster(owner,shop),
         ...(settings.mobileAccountChat === true && textSkills.has("chat") && !disabledSkills.includes("chat") ? {zaloTrial:true} : {}),
-        ...(canUseCompany(owner,current) ? {opc:"pilot"} : db.prepare("SELECT 1 FROM opc_companies WHERE owner=?").get(owner) ? {opc:"export"} : {}),...(settings.accountDeletionReview===true?{accountDeletionReview:true}:{}),
+        ...(canUseCompany(owner,current) ? {opc:"pilot"} : profilesEnabled() ? {opc:"profiles"} : db.prepare("SELECT 1 FROM opc_companies WHERE owner=?").get(owner) ? {opc:"export"} : {}),...(settings.accountDeletionReview===true?{accountDeletionReview:true}:{}),
         transferFromHistory:settings.mobileAccountChat === true && desktopHandoff,
         provider:personalAI.info(session),threads:lists.all(owner).filter(row=>!native.groupForThread(owner,row.id)).map(row => row.provider === "openrouter"
           ? {...row,model:models.selected(owner,row.id,current)} : row),disabledSkills};
@@ -1499,5 +1537,6 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
   };
   serve.zaloShop=shop;
   serve.tickCompany=schedules.tick;
+  serve.expireCompanyUploads=()=>ledger.tx(()=>expireCompanyUploads(db));
   return serve;
 }

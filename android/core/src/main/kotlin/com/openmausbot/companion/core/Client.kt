@@ -1261,32 +1261,30 @@ class CompanionClient(
     suspend fun mobileReminders(beforeDispatch: suspend () -> Unit = {}): ReminderList =
         send(makeRequest("GET", "/api/reminders"), beforeDispatch = beforeDispatch)
 
+    internal val hasCompanySession: Boolean get() = hasAccountExportSession && connection.isMobileAccount &&
+        token?.matches(Regex("sb_mobile_(?:(?:owned|review)1_)?[A-Za-z0-9_-]{43}")) == true
+
     /** Fixed, bounded list operation only. Never use visit: that can execute scheduled company work. */
-    internal suspend fun mobileCompanyIndex(account: String, stillCurrent: suspend () -> Boolean): CompanyIndex {
-        require(connection.isMobileAccount && token?.matches(Regex("sb_mobile_[A-Za-z0-9_-]{43}")) == true && validCompanyAccount(account))
-        // The bearer is valid only at the verified standalone gateway.
-        val reader = actionClient.newBuilder().retryOnConnectionFailure(false)
-            .followRedirects(false).followSslRedirects(false).build()
+    internal suspend fun mobileCompanyIndex(owner: MobileHistoryScope, stillCurrent: suspend () -> Boolean): CompanyIndex {
+        require(hasCompanySession && validCompanyAccount(owner.account))
         suspend fun page(previous: CompanyIndexPage? = null): CompanyIndexPage {
             val after = previous?.nextAfter
-            val request = makeRequest("POST", "/api/opc", body = buildJsonObject {
+            val payload = buildJsonObject {
                 put("action", "list")
-                put("account", account)
+                put("account", owner.account)
                 put("paged", true)
                 if (previous != null) {
                     put("after", requireNotNull(after))
                     put("version", previous.version)
                 }
-            })
-            val raw = perform(request, reader, maximumBytes = COMPANY_INDEX_PAGE_BYTES.toLong(), beforeDispatch = {
+            }
+            val bytes = postCompany(owner, payload, COMPANY_INDEX_PAGE_BYTES) {
+                currentCoroutineContext().ensureActive()
                 require(stillCurrent()) { "Company scope changed" }
-            })
-            currentCoroutineContext().ensureActive()
-            require(stillCurrent()) { "Company scope changed" }
-            check(raw)
-            require(raw.headers["Content-Type"]?.substringBefore(';')?.trim()?.equals("application/json", ignoreCase = true) == true)
-            val result = decodeCompanyIndex(raw.data, after)
-            require(previous == null || (result.version == previous.version && result.reviewOnly == previous.reviewOnly))
+            }
+            val result = decodeCompanyIndex(bytes, after)
+            require(previous == null || (result.version == previous.version && result.reviewOnly == previous.reviewOnly &&
+                result.profilesOnly == previous.profilesOnly && result.profileAccess == previous.profileAccess))
             return result
         }
         var current = page()
@@ -1295,7 +1293,85 @@ class CompanionClient(
             current = page(current)
             companies.addAll(current.companies)
         }
-        return CompanyIndex(current.version, companies, current.reviewOnly)
+        return CompanyIndex(current.version, companies, current.reviewOnly, current.profilesOnly, current.profileAccess)
+    }
+
+    private suspend fun postCompany(
+        owner: MobileHistoryScope, body: JsonObject, maximum: Int, confirm: suspend () -> Unit,
+    ): ByteArray {
+        require(hasCompanySession && validCompanyAccount(owner.account) && body["account"] == JsonPrimitive(owner.account))
+        require(owner.historyGeneration in 0..9_007_199_254_740_991L)
+        confirm()
+        // OkHttp can replay a POST on a 503 with Retry-After: 0 even when connection retries are off.
+        val payload = CompanionJson.encodeToString(JsonObject.serializer(), body).toByteArray()
+        val once = object : RequestBody() {
+            override fun contentType() = JSON_MEDIA_TYPE
+            override fun contentLength() = payload.size.toLong()
+            override fun isOneShot() = true
+            override fun writeTo(sink: okio.BufferedSink) { sink.write(payload) }
+        }
+        val request = makeRequest("POST", "/api/opc", rawBody = once).newBuilder()
+            .header("X-StartupBot-History-Generation", owner.historyGeneration.toString())
+            .header("Cache-Control", "no-store").build()
+        val raw = perform(request, nativeDataClient, maximum.toLong(), beforeDispatch = confirm)
+        confirm()
+        check(raw)
+        require(raw.headers["Content-Type"]?.substringBefore(';')?.trim()?.equals("application/json", true) == true)
+        return raw.data
+    }
+
+    internal suspend fun companyRegistration(
+        owner: MobileHistoryScope, record: CompanyRecord, change: CompanyRegistration?, confirm: suspend () -> Unit,
+    ): CompanyRegistration {
+        require(record.registrationAvailable && !record.revoked && (change == null || !record.paused))
+        val bytes = postCompany(owner, registrationPayload(owner.account, record.id, change), 16_384, confirm)
+        return registrationResponse(bytes, record.id, change)
+    }
+
+    internal suspend fun companyMemory(
+        owner: MobileHistoryScope, record: CompanyRecord, page: CompanyMemory?, request: MemoryRequest,
+        confirmDiscard: (suspend () -> Unit)? = null,
+        confirm: suspend () -> Unit,
+    ): MemoryResult = CompanyMemoryWire(owner.account, record) { body, limit ->
+        val discard = body["action"] == JsonPrimitive("memoryPart") && body["discard"] == JsonPrimitive(true)
+        val guard = if (discard) confirmDiscard ?: confirm else confirm
+        if (discard) {
+            guard()
+            val active = mobileHistoryScope(guard)
+            if (active.account != owner.account || active.historyGeneration != owner.historyGeneration)
+                throw CompanyWorkspace.ScopeChanged()
+        }
+        postCompany(owner, body, limit, guard)
+    }.execute(page, request)
+
+    internal suspend fun companyOperation(
+        owner: MobileHistoryScope, index: CompanyIndex, record: CompanyRecord?, operation: CompanyOperation,
+        confirm: suspend () -> Unit,
+    ): CompanyRecord {
+        require(hasCompanySession)
+        require(validCompanyAccount(owner.account) && operation.permitted(index))
+        val target = if (operation is CompanyOperation.Create) {
+            require(operation.profile.complete)
+            val maximum = 1_048_576
+            val bytes = postCompany(owner, buildJsonObject { put("action", "list"); put("account", owner.account) }, maximum, confirm)
+            val snapshot = decodeCompanyIndex(bytes, maximum = maximum)
+            require(snapshot.nextAfter == null && snapshot.reviewOnly == index.reviewOnly &&
+                snapshot.profileAccess == index.profileAccess && snapshot.profilesOnly == index.profilesOnly &&
+                snapshot.companies == index.companies)
+            index.copy(version = snapshot.version)
+        } else index
+        val bytes = postCompany(owner, operation.payload(owner.account, target, record), 2_097_152, confirm)
+        val result = CompanionJson.decodeFromString<CompanyRecord>(bytes.decodeToString(throwOnInvalidSequence = true))
+            .forDirectory(target).validated()
+        when (operation) {
+            is CompanyOperation.Read -> require(result.id == operation.id)
+            is CompanyOperation.Create -> require(result.name == operation.profile.name.trim() &&
+                result.revision == 1L && index.companies.none { it.id == result.id })
+            is CompanyOperation.Rename -> require(result.id == operation.id && result.revision == operation.revision + 1 &&
+                result.name == operation.name.trim())
+            else -> require(record != null && result.id == record.id && result.revision > record.revision)
+        }
+        return result
     }
 
     @Serializable

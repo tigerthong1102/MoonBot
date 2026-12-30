@@ -46,6 +46,7 @@ export const sharedKeys = {
   email: "email.address",
   login: "personalInbox.signIn",
   logout: "accounts.signOut",
+  settings: "settings.title",
   history: "personalInbox.conversations",
   new: "personalInbox.newConversation",
   empty: "personalInbox.newConversation",

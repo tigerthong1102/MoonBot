@@ -211,6 +211,25 @@ for(const match of [true,false])test('Only a matching signed order and session n
  assert.deepEqual(await restored.reconcile(b.id),match?{paid:false,expired:true}:{paid:false});
  assert.equal(f.receipts.length,2);
 });
+test('An identified subscription renewal cannot hold an unrelated checkout after restart',async t=>{
+ const f=fixture(t);
+ const a=await f.ledger.checkout(opts),other={...opts,user:{...user,id:'other',email:'other@example.org'}};
+ const b=await f.ledger.checkout(other);
+ f.receipts[0].lag=f.receipts[1].lag=true;
+ const notice=f.signed('payment.succeeded',{payment_id:'pay_2'});
+ const renewal={payment_id:'pay_2',business_id:'bus_fixture',status:'succeeded',subscription_id:'sub_other'};
+ f.receipts[2]=renewal;
+ await f.ledger.accept(...notice);
+ await assert.rejects(f.ledger.checkout(opts),/pending/);
+ f.receipts[2]={...renewal,charge_type:'renewal'};
+ assert.deepEqual(await f.ledger.accept(...notice),{paid:false});
+ const restarted=creditLedger(f.db,{api:f.api,products:f.products,now:f.now});
+ assert.deepEqual(await restarted.checkout(opts),a);
+ assert.deepEqual(await restarted.checkout(other),b);
+ f.step(28*hour);
+ for(const o of [a,b])assert.deepEqual(await restarted.reconcile(o.id),{paid:false,expired:true});
+ assert.equal(restarted.balance(user.id).available,0);
+});
 test('No credit on pending, failed or unsigned notification. Concurrent valid deliveries create one lot',async t=>{
  const {ledger,receipts,signed,step}=fixture(t);
  const o=await ledger.checkout(opts);

@@ -468,8 +468,6 @@ private struct PlanBreakdown: View {
     }
 }
 
-// Lives only as long as the verified legacy conversation. The activation
-// decision reads the same fields that the controls edit, even during a poll.
 @MainActor @Observable
 final class PlanDraftWork {
     var failed = false

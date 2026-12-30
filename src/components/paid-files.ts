@@ -18,7 +18,9 @@ export function planImageUnits(data:string) {
       if([192,193,194].includes(marker))return Math.max(word(p+5),word(p+7))<=512 ? 1200 : 4096;
       p+=n+2;
     }
-  } catch { /* An unreadable header uses the larger allowance. */ }
+  } catch {
+    return 4096;
+  }
   return 4096;
 }
 

@@ -161,7 +161,10 @@ export function creditLedger(ledger,{api,products,policy=creditPolicy,now=()=>Da
     check(p.payment_id===pid&&p.business_id===api.businessId,'receipt');
     if(p.metadata?.kind!=='extra'&&!get('SELECT 1 FROM orders WHERE session=? OR id=?',
       p.checkout_session_id??null,p.metadata?.order??null)){
-      if(typeof p.metadata?.kind==='string'&&p.metadata.kind&&p.checkout_session_id&&p.metadata.order)
+      const subscription=typeof p.subscription_id==='string'&&/^sub_[A-Za-z0-9_-]{1,124}$/.test(p.subscription_id)&&
+        ['new','renewal','plan_change'].includes(p.charge_type)&&!p.product_cart?.length;
+      const otherCheckout=typeof p.metadata?.kind==='string'&&p.metadata.kind&&p.checkout_session_id&&p.metadata.order;
+      if(subscription||otherCheckout)
         run('DELETE FROM prepaid_notices WHERE paymentId=? AND orderRef IS NULL',pid);
       return {paid:false};
     }

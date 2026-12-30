@@ -549,7 +549,7 @@ final class AccountWorkspaceSessionTests: XCTestCase {
         XCTAssertNil(home.pairingWarning(for: session))
         commercial?.editor.message = "Not yet sent"
         try cancelPairing()
-        commercial?.invalidate() // Privacy pushes over the editor.
+        commercial?.invalidate()
         try cancelPairing()
         XCTAssertEqual(commercial?.editor.message, "Not yet sent")
         commercial?.editor.startNewThread()

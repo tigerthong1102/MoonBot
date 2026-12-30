@@ -38,6 +38,7 @@ const change = z.strictObject({
   revision: z.number().int().nonnegative(), key: z.string().max(64),
   action: z.enum(["setup", "statement", "correct", "close", "pause", "resume", "remove", "update", "discard"]),
   data: z.unknown().optional(),
+  reviewScope: z.unknown().optional(),
   approval: z.array(z.strictObject({ id: z.string(), instance: z.string(), model: z.string(), connection: z.string().min(1).max(128) })).max(23).optional(),
 });
 function approved(s: Schedule, members: Pick<Adviser, "id" | "model" | "instance" | "connection">[]) {
@@ -124,7 +125,8 @@ export function kenReviews(input: Host) {
     // A deletion during a request must not skip the next task.
     const waiting = list.filter(s => s.state === "waiting" && s.latest);
     for (const s of waiting) {
-      if (!list.includes(s) || nextReviewAt(s) > now() || running.size) continue;
+      const time = now();
+      if (!list.includes(s) || nextReviewAt(s, time) > time || running.size) continue;
       const controller = new AbortController();
       running.set(s, controller);
       let meter: Meter | undefined;
@@ -186,10 +188,10 @@ export function kenReviews(input: Host) {
         const time = now();
         const earliest = s && statementWindow(s, time).earliest;
         return json(res, 200, { seats: c?.seats ?? [], closed, shared: shared?.id, excerpt: shared?.text, schedule: s && {
-          key: s.key, revision: s.revision, state: s.state, due: nextReviewAt(s), config: s.config, failure: s.failure,
+          key: s.key, revision: s.revision, state: s.state, due: nextReviewAt(s, time), config: s.config, failure: s.failure,
           pending: !!s.latest, members: s.people, count: s.results.length, last: s.results.at(-1),
           statementOpensAt: earliest !== undefined && earliest > time ? earliest : undefined,
-          pendingStatement: !closed && s.latest ? { source: s.latest.source, asOf: s.latest.asOf } : undefined,
+          pendingStatement: !closed && s.latest && typeof s.latest.source === "string" && Number.isSafeInteger(s.latest.asOf) ? { source: s.latest.source, asOf: s.latest.asOf } : undefined,
           invalidDecision: s.invalidDecision,
           superseded: s.reassign || undefined, retryConsent: needsRetryConsent(s) || undefined,
           ratings: s.people.filter(p => s.config.advisers.includes(p.id)).map(p => ({
@@ -225,7 +227,7 @@ export function kenReviews(input: Host) {
       } else {
         if (running.has(s)) throw new Error("Review in progress");
         const copy = { ...s, observations: [...s.observations] };
-        if (type === "statement" || type === "correct") ingest(copy, data, now(), type === "correct");
+        if (type === "statement" || type === "correct") ingest(copy, data, now(), type === "correct", action.data.reviewScope);
         if (type === "close") recordClose(copy, data, now());
         if (type === "discard") {
           if (!copy.latest || (s.state !== "blocked" && s.state !== "paused")) throw new Error("Pause first");

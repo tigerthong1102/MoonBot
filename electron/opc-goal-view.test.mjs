@@ -11,6 +11,7 @@ it("explains a blocked pricing lookup in the selected language", () => {
     const objective = { status: "blocked", reason: "opc_research_failed", calls: [], answers: [] };
     const view = goalView({ objective }, { node, locale, t: (key) => key });
     expect(view.textContent).toContain(message);
+    expect([...view.querySelectorAll("button")].map(b=>b.textContent)).toContain(goalText(locale,"kenGoal.archive"));
   }
 });
 
@@ -96,17 +97,30 @@ it.each(["en","vi"])("lists the full local inventory, retains the explicit pick 
   const {companyText}=await import("../apps/ai-pilot/opc-copy.js");
   const t=companyText(locale),request=vi.fn();
   const rows=Array.from({length:513},(_,i)=>({id:"org/qwen:"+i,available:i!==0}));
-  const api=vi.fn(async()=>({json:async()=>rows}));
+  const inventory=vi.fn(async()=>({json:async()=>rows}));
+  const api=vi.fn((channel,body)=>body.action==="localModels"
+    ?inventory(channel,body):Promise.resolve({json:async()=>[]}));
   const profile={locale,goal:"Plan a launch",audience:"Studios",product:"Calendar",consent:true};
-  const view=goalView({id:"company",profile,revision:2},{node,t,request,locale,api});
-  document.body.append(view);
+  // A connected goal also schedules a local skill lookup. Render the full
+  // inventory and then fire that debounce independently of the host's speed.
+  vi.useFakeTimers();
+  let view;
   try {
+    view=goalView({id:"company",profile,revision:2},{node,t,request,locale,api});
+    document.body.append(view);
     const select=view.querySelector(":scope > label select");
     const control=label=>Array.from(view.querySelectorAll("button")).find(b=>b.textContent===label);
     const auto=control(goalText(locale,"kenGoal.auto"));
     const refresh=control(goalText(locale,"kenGoal.refreshLocal")),plan=control(goalText(locale,"kenGoal.ask"));
-    await vi.waitFor(()=>expect(select.options.length).toBe(514));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(select.options.length).toBe(514);
     expect(api).toHaveBeenCalledExactlyOnceWith("opc",{action:"localModels"});
+    await vi.runOnlyPendingTimersAsync();
+    expect(api).toHaveBeenCalledTimes(2);
+    expect(api).toHaveBeenNthCalledWith(2,"opc",expect.objectContaining({
+      action:"kenSkillFind",term:profile.goal,share:false,id:"company",
+    }));
+    expect(inventory).toHaveBeenCalledTimes(1);
     expect(select.value).toBe("");
     expect(select.options[1].disabled).toBe(true);
     expect(select.options[1].textContent).toContain(goalText(locale,"kenGoal.localUnavailable"));
@@ -142,7 +156,7 @@ it.each(["en","vi"])("lists the full local inventory, retains the explicit pick 
     request.mockClear();
     plan.click();
     expect(request).toHaveBeenCalledWith("kenPlan",expect.objectContaining({model:chosen}));
-    api.mockRejectedValueOnce(new Error("offline"));
+    inventory.mockRejectedValueOnce(new Error("offline"));
     refresh.click();
     await vi.waitFor(()=>expect(view.textContent).toContain(goalText(locale,"kenGoal.localOffline")));
     expect(select.value).toBe(chosen);
@@ -156,7 +170,15 @@ it.each(["en","vi"])("lists the full local inventory, retains the explicit pick 
     expect(plan.disabled).toBe(true);
     expect(auto.disabled).toBe(true);
     expect(request).toHaveBeenCalledTimes(1);
-  } finally {view.remove();}
+    await vi.runOnlyPendingTimersAsync();
+    // Manual refreshes must neither duplicate inventory requests nor search online.
+    expect(api.mock.calls.map(([,body])=>body.action)).toEqual([
+      "localModels","kenSkillFind","localModels","localModels","localModels",
+    ]);
+  } finally {
+    view?.remove();
+    vi.useRealTimers();
+  }
 });
 
 it("shows the reviewed quote in history after the company changes its price",()=>{
@@ -367,6 +389,7 @@ it("keeps direct questions out of draft approval and shows only answered follow-
   expect(view.querySelector('input[type="checkbox"]:not([data-invest-toggle])')).toBeNull();
   expect(view.querySelector("[data-invest-toggle]").checked).toBe(false);
   expect(view.textContent).toContain(goalText("en","kenGoal.archiveChat"));
+  expect([...view.querySelectorAll("button")].map(b=>b.textContent)).toContain(goalText("en","kenGoal.archiveChat"));
   expect(view.querySelector("textarea")).not.toBeNull();
 });
 
@@ -597,8 +620,18 @@ it("replays a stored film once opened without regenerating it or displaying a fl
     expect(archive.querySelectorAll("canvas")).toHaveLength(1);
     expect(archive.querySelector("canvas").getAttribute("aria-label")).toBe("Title");
     expect(frame).not.toHaveBeenCalled();
+    document.body.append(view);
     archive.querySelector("button").click();
     expect(frame).toHaveBeenCalledOnce();
+    const tick=performance.now()+16;
+    frame.mock.calls[0][0](tick);
+    expect(frame).toHaveBeenCalledTimes(2);
+    const draws=canvas.mock.calls.length;
+    view.hidden=true;
+    frame.mock.calls[1][0](tick+16);
+    expect(frame).toHaveBeenCalledTimes(2);
+    expect(canvas).toHaveBeenCalledTimes(draws);
+    view.remove();
     expect(api).not.toHaveBeenCalled();
   } finally {
     frame.mockRestore();

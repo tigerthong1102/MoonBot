@@ -338,8 +338,9 @@ it("counts distinct adviser models against the chosen panel size and shows the p
           { pick: 1, days: [90, 365], spareCash: 40, netDelta: -7, opportunity: { pick: 2, cost: 6 } },
           { pick: 2, days: [30], spareCash: 50, netDelta: -1 },
         ] },
-        evidence: { checks: [], options: [{ pick: 0, spareCash: 10, fundingGap: 60 }] },
-        analysis: { options: [{ jobs: ["A"], expected: [1, 2, 3] }, { jobs: ["SAFE"], expected: [-6, -5, -4] },
+        evidence: { checks: [], options: [{ pick: 0, spareCash: 10, fundingGap: 60 },
+          { pick: 1, spareCash: 40 }, { pick: 2, spareCash: 50 }] },
+        analysis: { options: [{ jobs: ["A"], cover: null, expected: [1, 2, 3] }, { jobs: ["SAFE"], cover: null, expected: [-6, -5, -4] },
           { jobs: [], cover: "A", expected: [0, 1, 2] }], risks: [], costsOfInaction: [0, 0, 0] } },
     } });
     flushSync(() => root.render(createElement(KenCycle, { group: { id: "team" } as Group, threadId: "demo", closed: false })));
@@ -469,7 +470,7 @@ it.each([false, true])("keeps prior advice historical after a block or a new goa
           { origin: "ledger", source: "Latest", trials: 100, affected: 80, net: 69, noAction: -160, withoutOrders: { cover: "H7", expected: -67 } },
         ] }] },
         analysis: { options: [{ jobs: ["Y"], cover: "H7", expected: [81, 73, 67] }, { jobs: ["X"], cover: null, expected: [124, 84, 54] }],
-          risks: [{ id: "H7", loss: [20,60,90], exposure: [200,200,200], avoidedBps: 8000, probabilityBps: [1000,3000,4500] }],
+          risks: [{ id: "H7", signal: "Delay", source: "Ledger", loss: [20,60,90], exposure: [200,200,200], avoidedBps: 8000, probabilityBps: [1000,3000,4500] }],
           costsOfInaction: [144,144,157] } },
     } });
     flushSync(() => root.render(createElement(KenCycle, { group: { id: "team" } as Group, threadId: "job", closed: false })));
@@ -567,6 +568,53 @@ it.each(["budget", "interrupted", "review"])("requires separate consent for the 
   }
 });
 
+it.each([
+  { pick: 0, missingCost: null, comparable: true },
+  { pick: null, missingCost: null, comparable: false },
+  { pick: 0, missingCost: 20, comparable: false },
+  { pick: 0, missingCost: undefined, comparable: false },
+  { pick: 0, missingCost: 21, comparable: true },
+])("keeps the financial ceiling separate from Ken's selection ($pick, omitted cost $missingCost)", async ({pick,missingCost,comparable}) => {
+  const node = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(node);
+  try {
+    vi.stubGlobal("ogb", { platform: "darwin" });
+    save.mockResolvedValue({ seats: [], schedule: { key: "test", state: "waiting", count: 1, ratings: [],
+      config: { unit: "CAD", warning: 5 }, members: [], due: Date.now(), last: {
+        asOf: Date.now(), source: "Verified ledger", headroom: 20, accounts: { warning: "Matched" },
+        operations: { constraint: "One slot" }, decision: { pick, basis: "Verify", next: "Check", reverse: "Delay" },
+        analysis: { risks: missingCost === null ? [] : [{ id: "H", signal: "Shortage", source: "Ledger", cost: missingCost,
+          loss: [2, 10, 24], probabilityBps: [100, 500, 1000] }], costsOfInaction: [12, 26, 48], options: [
+          { jobs: ["SAFE"], cover: null, expected: [5, 7, 9] }, { jobs: ["OTHER"], cover: null, expected: [10, 16, 24] },
+          { jobs: [], cover: "F", expected: [-2, -6, -18] }, { jobs: [], cover: "G", expected: [-4, -7, -9] },
+          { jobs: [], cover: null, expected: [-2, -10, -24] },
+        ] }, evidence: { checks: [] }, forecasts: [], advice: [],
+      } } });
+    flushSync(() => root.render(createElement(KenCycle, {
+      group: { id: "team" } as Group, threadId: "report", closed: false,
+    })));
+    const review = node.querySelector("details")!;
+    flushSync(() => { review.open = true; review.dispatchEvent(new Event("toggle")); });
+    await vi.waitFor(() => expect(node.textContent).toContain("Verified ledger"));
+    const table = node.querySelector("table")!;
+    expect(table.textContent).toContain("Maximum expected gain over inaction122648");
+    if (pick === null) expect(table.textContent).not.toContain("Ken −");
+    else {
+      expect(table.textContent).toContain("Ken − (No action)+7+17+33");
+      const op = table.querySelector('th > bdi[dir="ltr"]')!;
+      expect(op.textContent).toBe("Ken − (No action)");
+      expect(op.querySelector("bdi")?.textContent).toBe("No action");
+      if (comparable) expect(table.textContent).toContain("Ken − (No new orders)+7No action+13F+18G");
+      else expect(table.textContent).not.toContain("Ken − (No new orders)");
+    }
+  } finally {
+    root.unmount();
+    node.remove();
+    vi.unstubAllGlobals();
+    save.mockReset();
+  }
+});
+
 it("traces independent proposals to Ken without carrying the statement across tasks", async () => {
   const node = document.body.appendChild(document.createElement("div"));
   const root = createRoot(node);
@@ -580,7 +628,8 @@ it("traces independent proposals to Ken without carrying the statement across ta
         asOf: Date.now(), source: "Private ledger", headroom: 20, accounts: { warning: "Matched" },
         operations: { constraint: "One slot" }, decision: { pick: 1, basis: "Verified", next: "Check", reverse: "Delay" },
         analysis: { risks: [], costsOfInaction: [0.003, 0.0001, 0], options: [
-          { jobs: ["ORDER"], expected: [5, 7, 9] }, { jobs: ["SAFE"], expected: [5.003, 6.999999, 9] },
+          { jobs: ["ORDER"], cover: null, expected: [5, 7, 9] }, { jobs: ["SAFE"], cover: null, expected: [5.003, 6.999999, 9] },
+          { jobs: [], cover: null, expected: [-2, -10, -24] }, { jobs: [], cover: "F", expected: [-4, -6, -9] },
         ] }, evidence: { checks: [] }, forecasts: [{ id: "a", model: "Expert" }],
         advice: [{ id: "a", pick: 0, reason: "Margin", critique: { pick: 1, reason: "Liquidity" } }],
         change: { from: 0, to: 1, expectedDelta: [0.003, -0.000001, 0], cashDelta: 10 },
@@ -593,6 +642,15 @@ it("traces independent proposals to Ken without carrying the statement across ta
     expect(node.textContent).toMatch(/Expected net change.*\+0\.003 CAD.*-0\.000001 CAD.*0 CAD/);
     expect(node.textContent).not.toContain("Accounting and operations · ORDER");
     expect(node.querySelector("table")?.textContent).toContain("Maximum expected gain over inaction0.0030.00010");
+    const comparison = node.querySelector("table")!;
+    expect(comparison.textContent).toContain("Ken − (No action)+7.003+16.999999+33");
+    expect(comparison.textContent).toContain("Ken − (No new orders)+7.003No action+12.999999F+18F");
+    const lookup = node.querySelector('table[aria-label="Details"]')!;
+    expect(lookup.closest("details")?.open).toBe(false);
+    expect(node.textContent?.match(/Financial comparison only/g)).toHaveLength(1);
+    expect([...lookup.querySelectorAll('th[scope="row"]')].map(th => th.textContent)).toEqual([
+      "#0 · ORDER", "#1 · SAFE · Ken", "#2 · No action", "#3 · Risk control · F",
+    ]);
     expect(JSON.parse(node.querySelector("pre")!.textContent!)).toMatchObject({ unit: "CAD", statement: null });
     render("task-two");
     expect(node.textContent).not.toContain("Private ledger");
@@ -603,5 +661,149 @@ it("traces independent proposals to Ken without carrying the statement across ta
     node.remove();
     vi.unstubAllGlobals();
     save.mockReset();
+  }
+});
+
+it.each(["confirm", "cancel", "reject", "switch", "refresh"])("keeps statement clearance local to the selected file and task on %s", async action => {
+  const node = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(node);
+  const timers = vi.spyOn(globalThis, "setInterval");
+  try {
+    vi.stubGlobal("ogb", { platform: "darwin" });
+    save.mockClear();
+    save.mockResolvedValue({ seats: [], schedule: {
+      key: "owner", revision: 7, state: "waiting", pending: false, due: Date.now() - 1000,
+      ratings: [], count: 0, config: { goal: "Liquidity", warning: 5, unit: "USD" },
+    } });
+    const render = (threadId: string) => flushSync(() => root.render(createElement(KenCycle, {
+      group: { id: "team" } as Group, threadId, closed: false,
+    })));
+    render("job");
+    const review = node.querySelector("details")!;
+    flushSync(() => { review.open = true; review.dispatchEvent(new Event("toggle")); });
+    await vi.waitFor(() => expect(node.querySelector("input[type=file]")).not.toBeNull());
+    const input = node.querySelector<HTMLInputElement>("input[type=file]")!;
+    const data = { source: "Ledger 42", asOf: Date.now(), context: "Check delivery", unit: "USD ",
+      offers: [{ eligible: true, id: "A", cost: 11, signal: { unexpected: true } }, { eligible: false, id: "SKIP", cost: 1 }],
+      risks: [{ id: "A", signal: "Cold room", cost: 5 }] };
+    Object.defineProperty(input, "files", { value: [new File([JSON.stringify(data)], "statement.json")] });
+    flushSync(() => input.dispatchEvent(new Event("change", { bubbles: true })));
+    await vi.waitFor(() => expect(node.textContent).toContain("Check delivery"));
+    const boxes = [...node.querySelectorAll<HTMLInputElement>("input[type=checkbox]")];
+    const button = (name: string) => [...node.querySelectorAll("button")].find(b => b.textContent === name)!;
+    const posts = () => save.mock.calls.filter(call => call[1]?.method === "POST");
+    expect(posts()).toHaveLength(0);
+    expect(boxes).toHaveLength(2);
+    expect(boxes.every(b => !b.checked)).toBe(true);
+    expect(button("Confirm").disabled).toBe(true);
+    expect(document.activeElement?.textContent).toContain("Ledger 42");
+    flushSync(() => boxes[1]!.click());
+    expect(button("Confirm").disabled).toBe(false);
+    if (action === "switch") render("other");
+    else if (action === "cancel") flushSync(() => button("Cancel").click());
+    else if (action === "refresh") {
+      boxes[1]!.focus();
+      const refresh = timers.mock.calls.findLast(([, ms]) => ms === 15000)?.[0];
+      save.mockRejectedValueOnce(new Error("Background read failed"));
+      if (typeof refresh !== "function") throw new Error("No refresh interval");
+      refresh();
+      await vi.waitFor(() => expect(node.querySelector('[role="status"]')).not.toBeNull());
+      const warning = node.querySelector('[role="status"]')!;
+      expect(node.querySelectorAll('[role="status"]')).toHaveLength(1);
+      expect(warning.parentElement).toBe(button("Confirm").parentElement!.parentElement);
+      expect(document.activeElement).toBe(boxes[1]);
+      let release!: () => void;
+      const pending = new Promise<void>(resolve => { release = resolve; });
+      save.mockImplementationOnce(async () => { await pending; return { seats: [] }; });
+      save.mockImplementationOnce(async () => { await pending; throw new Error("Old failure"); });
+      const late = [refresh(), refresh()];
+      await refresh();
+      await vi.waitFor(() => expect(node.querySelector('[role="status"]')).toBeNull());
+      release();
+      await Promise.all(late);
+      await new Promise(resolve => setTimeout(resolve, 0));
+      expect(node.querySelector('[role="status"]')).toBeNull();
+      expect(node.textContent).toContain("Check delivery");
+      expect(document.activeElement).toBe(boxes[1]);
+      expect(boxes[1]!.checked).toBe(true);
+      flushSync(() => button("Cancel").click());
+    } else if (action === "reject") {
+      save.mockRejectedValueOnce(new Error("Statement rejected"));
+      flushSync(() => button("Confirm").click());
+      await vi.waitFor(() => expect(document.activeElement?.getAttribute("role")).toBe("alert"));
+      expect(boxes[1]!.checked).toBe(true);
+      const outerEscape = vi.fn();
+      review.addEventListener("keydown", outerEscape);
+      flushSync(() => document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+      expect(outerEscape).not.toHaveBeenCalled();
+    } else {
+      flushSync(() => button("Confirm").click());
+      await vi.waitFor(() => expect(posts()).toHaveLength(1));
+      expect(JSON.parse(posts()[0]![1].body)).toEqual({ key: "owner", revision: 7, action: "statement", data,
+        reviewScope: { asOf: data.asOf, source: data.source, offers: [], covers: ["A"] } });
+    }
+    await vi.waitFor(() => expect(node.textContent).not.toContain("Check delivery"));
+    expect(posts()).toHaveLength(action === "confirm" || action === "reject" ? 1 : 0);
+    if (action === "cancel" || action === "reject") {
+      expect(document.activeElement).toBe(node.querySelector("input[type=file]"));
+      expect(node.querySelector('[role="alert"]')).toBeNull();
+    }
+  } finally {
+    timers.mockRestore();
+    flushSync(() => root.unmount());
+    node.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
+it.each(["valid", "missing", "signal", "source", "orphan", "excluded", "shifted", "duplicated", "decision",
+  "operations", "critique", "without cash evidence", "switch", "opportunity", "scenario"])("renders limited recommendations only from an intact cleared table (%s)", async variant => {
+  const node = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(node);
+  try {
+    vi.stubGlobal("ogb", { platform: "darwin" });
+    const bypass = "Also buy WITHHELD";
+    save.mockResolvedValue({ seats: [], schedule: {
+      state: "waiting", key: "limited", revision: 4, due: Date.now(), count: 1, ratings: [], members: [],
+      config: { warning: 1, unit: "USD" }, last: {
+        asOf: Date.now(), structured: true, source: "Test ledger", headroom: 25, forecasts: [],
+        evidence: { checks: [], options: variant === "without cash evidence" ? undefined :
+          [{ pick: 0, spareCash: 10 }, { pick: variant === "duplicated" ? 0 : 1, spareCash: 12 }, { pick: 2, spareCash: 25 }],
+          combined: variant === "scenario" ? [{ ids: ["G"], days: 30, byPick: [4, 6] }] : undefined },
+        delay: variant === "switch" || variant === "opportunity" ? { spareCash: 5, warning: 2,
+          switches: [{ days: [30], pick: variant === "switch" ? 3 : 1, spareCash: 3, netDelta: 1,
+            opportunity: { pick: variant === "opportunity" ? -1 : 0, cost: 2 } }] } : undefined,
+        operations: { pick: variant === "operations" ? 0.5 : 0, constraint: bypass }, accounts: { warning: bypass },
+        decision: { pick: variant === "decision" ? 3 : 0, next: bypass, basis: bypass, reverse: bypass },
+        advice: [{ id: "board", pick: 0, reason: bypass, critique: { pick: variant === "critique" ? -1 : 1, reason: bypass } }],
+        analysis: { costsOfInaction: [9, 9, 9], risks: variant === "missing" ? null : [
+          { id: "M", signal: variant === "signal" ? {} : "Delay", source: variant === "source" ? {} : "Log",
+            reviewExcluded: true, cost: 3, loss: [1, 1, 1], probabilityBps: [100, 100, 100] },
+          { id: variant === "orphan" ? "OTHER" : "G", signal: "Supply", source: "Week", reviewExcluded: variant === "excluded",
+            cost: 1, loss: [2, 2, 2], probabilityBps: [200, 200, 200] },
+        ],
+          options: [{ jobs: ["SAFE"], cover: "G", expected: [7, 7, 7] }, { jobs: [], cover: "G", expected: [-2, -2, -2] },
+            { jobs: [], cover: null, expected: [-3, -3, -3] }].slice(variant === "shifted" ? 1 : 0) },
+      },
+    } });
+    flushSync(() => root.render(createElement(KenCycle, { group: { id: "team" } as Group, threadId: "job", closed: false })));
+    const panel = node.querySelector("details")!;
+    flushSync(() => { panel.open = true; panel.dispatchEvent(new Event("toggle")); });
+    if (variant !== "valid") {
+      await vi.waitFor(() => expect(node.querySelector('[role="alert"]')).not.toBeNull());
+      expect(node.textContent).not.toContain("Check first · SAFE");
+      expect(node.textContent).not.toContain("WITHHELD");
+      return;
+    }
+    await vi.waitFor(() => expect(node.textContent).toContain("Check first · SAFE"));
+    expect(node.textContent).not.toContain("WITHHELD");
+    const comparison = node.querySelector('p > bdi[dir="ltr"]')!;
+    expect(comparison.textContent).toBe("Ken − (No action)");
+    expect(comparison.querySelector("bdi")?.textContent).toBe("No action");
+    expect(node.textContent).toContain("Ken − (No new orders)");
+  } finally {
+    flushSync(() => root.unmount());
+    node.remove();
+    vi.unstubAllGlobals();
   }
 });

@@ -1,10 +1,31 @@
 import { describe, expect, it, vi } from "vitest";
-import { cashWithoutFunding, DAY, fundingGap, opportunities, performance, rankAdvisers, type Adviser, type Books } from "./ken-economics.ts";
-import { decisionPivots, evidenceReview, fundingDelay } from "./ken-challenge.ts";
-import { ingest, processDue, recordClose, records, startSchedule, type ScheduleHost } from "./ken-schedule.ts";
+import { reviewOpportunities, cashWithoutFunding, DAY, fundingGap, opportunities, performance, rankAdvisers, type Adviser, type Books } from "./ken-economics.ts";
+import { cashReviewOptions, cashSteps, decisionPivots, evidenceReview, fundingDelay } from "./ken-challenge.ts";
+import { ingest as ingestStatement, nextReviewAt, processDue, recordClose, records, startSchedule, type ScheduleHost } from "./ken-schedule.ts";
 import { councilSeat } from "./room-council.ts";
 
 const first = Date.UTC(2025, 0, 1);
+
+it("distinguishes a cash-only fallback from abandoning an order and respects strict warning boundaries", () => {
+  const rows = [
+    { pick: 0, cash: 92, delayedCash: 72, expected: [-54, 59, 56] },
+    { pick: 1, cash: 96, delayedCash: 76, expected: [-52, 55, 41] },
+    { pick: 2, cash: 77, delayedCash: 77, expected: [41, 39, 36] },
+    { pick: 3, cash: 120, delayedCash: 50, expected: [85, 85, 85] },
+    { pick: 4, cash: 80, delayedCash: 72, expected: [20, 58, 38] },
+  ];
+  const steps = cashSteps(rows, [{ days: 365, byPick: [56, 32, 40, 90, 51] }], 50);
+  expect(steps).toEqual([
+    { days: 90, from: 0, to: 1, dropFrom: 22, dropBelow: 26 },
+    { days: 365, from: 0, to: 2, dropFrom: 22, dropBelow: 27 },
+  ]);
+  for (const drop of [22, 25, 26]) {
+    const choices = rows.filter(p => p.delayedCash - drop > 50);
+    expect(choices.sort((a,b) => b.expected[1]! - a.expected[1]!)[0]?.pick).toBe(drop < 26 ? 1 : 2);
+  }
+  expect(cashSteps(rows, [], 76)).toEqual([]);
+  expect(cashSteps([...rows].reverse(), [], 50)[0]).toEqual(steps[0]);
+});
 const people: Adviser[] = ["chair", "cash", "ops", "audit", "risk"].map(id => ({
   id, instance: "test", model: "model-" + id, specialty: id === "cash" ? "treasury" : id,
 }));
@@ -23,6 +44,21 @@ function statement(i = 0): Books {
     risks: [{ id: "M", signal: "Cold room", cost: 4, avoidedBps: 5000, exposure: [100,100,100],
       probabilityBps: [100, 300, 2000], source: "Service logs" }],
   };
+}
+
+// The owner explicitly selects every eligible order and control in the economics fixtures.
+function ingest(s: Parameters<typeof ingestStatement>[0], b: Books, now: number, correction = false) {
+  ingestStatement(s, b, now, correction, {
+    source: b.source, asOf: b.asOf, offers: b.offers.filter(o => o.eligible).map(o => o.id),
+    covers: b.risks.map(r => r.id),
+  });
+}
+
+// Unrestricted history can carry prior prose only when there are no excluded rows.
+function unrestrictedStatement(i = 0) {
+  const b = statement(i);
+  b.offers = b.offers.filter(o => o.eligible);
+  return b;
 }
 
 function fixture() {
@@ -45,6 +81,70 @@ function fixture() {
 }
 
 describe("Ken operating review", () => {
+  it.each([false, true])("retains a cash fallback outside the top bundles (local risk %s)", local => {
+    const b = statement();
+    b.opening = 120;
+    b.statement = 150;
+    b.floor = 20;
+    b.capacity = [2];
+    b.offers = [100,99,98,97,96,95,80,70].map((net, i) => {
+      const cost = i < 6 ? 30 : 20;
+      return { id: "ABCDEFGH"[i]!, revenue: cost + net, cost, advance: i === 0 ? 5 : 0, credit: 0,
+        requires: [1], eligible: true };
+    });
+    b.risks = local ? [{ ...b.risks[0]!, cost: 5, avoidedBps: 10000, probabilityBps: [0,0,0],
+      local: { days: 90, source: "Service history", asOf: first, condition: "confirmed", trials: 100, affected: 50 },
+    }] : [];
+    const { analysis, publicCount } = cashReviewOptions(b, 10, "", "");
+    expect(analysis.feasible).toBe(local ? 74 : 37);
+    const original = opportunities(b, 10).options;
+    expect(analysis.options.slice(0, original.length)).toEqual(original);
+    expect(analysis.options.length).toBeLessThanOrEqual(original.length + 3);
+    expect(publicCount).toBe(analysis.options.length);
+    const privateReview = cashReviewOptions(b, 10, "", "G H");
+    expect(privateReview.analysis.options.slice(0, privateReview.publicCount)).toEqual(analysis.options);
+    const evidence = evidenceReview(b, analysis);
+    const table = analysis.options.map((p, pick) => ({ ...p, pick, delayedCash: cashWithoutFunding(b, p) }));
+    const steps = cashSteps(table, evidence.single ?? [], 30);
+    expect(steps).toHaveLength(3);
+    for (const step of steps) {
+      const insured = local && step.days === 90;
+      expect(table[step.from]?.jobs).toEqual(["A", "B"]);
+      expect(table[step.to]).toMatchObject({ jobs: ["A", "G"], cover: insured ? "M" : null });
+      expect([step.dropFrom, step.dropBelow]).toEqual(insured ? [5,15] : [10,20]);
+    }
+  });
+
+  it.each([0, 2])("sends cash-only switches just to the chair, with warning %i", async warning => {
+    const { s, calls, host } = fixture();
+    s.config.warning = warning;
+    const b = statement();
+    b.limit = 1;
+    b.risks = [];
+    b.context = "A still needs independent payee verification. Hold for evidence.";
+    const dispatch = host.dispatch();
+    host.dispatch = () => ({ ...dispatch, async ask(person, stage, prompt) {
+      const raw = await dispatch.ask(person, stage, prompt);
+      return stage === "decision" ? JSON.stringify({ ...JSON.parse(raw), pick: null, idle: false }) : raw;
+    } });
+    ingest(s, b, first);
+    const result = (await processDue(s, first, host))!;
+    expect(result.decision.pick).toBeNull();
+    expect(calls.filter(c => c.stage !== "decision").every(c => !c.prompt.includes("cashSteps"))).toBe(true);
+    const chair = calls.filter(c => c.stage === "decision");
+    expect(chair).toHaveLength(1);
+    const packet = JSON.parse(chair[0]!.prompt.split("\n").at(-1)!).data;
+    if (!warning) {
+      expect(packet).not.toHaveProperty("cashSteps");
+      return;
+    }
+    // A has 35 of cleared cash despite the advance, C has 55. The warning line is 32.
+    const pick = (job: string) => result.analysis.options.findIndex(p => p.jobs[0] === job);
+    expect(packet.cashSteps).toEqual([30, 90, 365].map(days => ({
+      days, from: pick("A"), to: pick("C"), dropFrom: 3, dropBelow: 23,
+    })));
+  });
+
   it("keeps every feasible standalone choice despite lower margin or a different input order", async () => {
     const { s, calls, host } = fixture();
     const b = statement();
@@ -524,12 +624,12 @@ it("keeps the best profitable cash-buffer alternative for operations, advisers a
 
 it("gives only the continuing chair the last rationale and measured thresholds for the same mandate", async () => {
   const { s, host, calls } = fixture();
-  const b = statement();
+  const b = unrestrictedStatement();
   b.risks[0].local = { source: "Sample one", asOf: first, condition: "confirmed", trials: 100, affected: 80, days: 30 };
   ingest(s, b, first);
   const firstResult = (await processDue(s, first, host))!;
   firstResult.decision.reverse = "Private chair checkpoint";
-  const next = statement(1);
+  const next = unrestrictedStatement(1);
   next.risks[0].cost = 12;
   ingest(s, next, next.asOf);
   calls.length = 0;
@@ -544,8 +644,8 @@ it("gives only the continuing chair the last rationale and measured thresholds f
     !c.prompt.includes("Private chair checkpoint"))).toBe(true);
   calls.length = 0;
   s.reassign = true;
-  ingest(s, statement(2), statement(2).asOf);
-  await processDue(s, statement(2).asOf, host);
+  ingest(s, unrestrictedStatement(2), unrestrictedStatement(2).asOf);
+  await processDue(s, unrestrictedStatement(2).asOf, host);
   expect(calls.some(c => c.stage === "decision")).toBe(true);
   expect(calls.some(c => c.prompt.includes("previousReview"))).toBe(false);
   for (const c of calls) expect(JSON.parse(c.prompt.split("\n").at(-1)!).context.last).toBeUndefined();
@@ -794,7 +894,7 @@ it("prices the double switch only in the relevant horizon without confusing pick
 it("shares prior room proposals only with Ken after independent deliberation", async () => {
   const { s, host, calls } = fixture();
   const d = host.dispatch();
-  ingest(s, statement(), first);
+  ingest(s, unrestrictedStatement(), first);
   await processDue(s, first, { ...host, dispatch: () => ({ ...d, status: "NEW_FACT", priorAdvice: {
     at: "2024-12-27", proposal: ["OLD_ANCHOR"] } }) });
   expect(calls.filter(c => c.prompt.includes("OLD_ANCHOR")).map(c => c.stage)).toEqual(["decision"]);
@@ -1175,7 +1275,7 @@ it.each([false, true])("keeps inherited owner conditions out of confirmation his
   const earlier = { asOf: first, days: 30 as const, trials: 100, affected: 65, source: "Dock A" };
   s.config.twin = { growth: "Grow", risk: "Low", lessons: [], precedents: [{ ...earlier, source: reverse ? "Dock B" : "Dock A", signal: "Cold room" }] };
   for (const i of [0, 1]) {
-    const b = statement(i);
+    const b = unrestrictedStatement(i);
     b.risks[0].local = i ? { ...earlier, source: "Dock B", condition: "uncertain" } : { ...earlier, condition: "confirmed" };
     calls.length = 0;
     ingest(s, b, b.asOf);
@@ -1201,8 +1301,234 @@ it("rechecks disputed observations under different IDs in older saved reviews", 
   ingest(s, next, next.asOf);
   await processDue(s, next.asOf, host);
   const { data } = JSON.parse(calls.find(c => c.stage === "decision")!.prompt.split("\n").at(-1)!);
+  expect(data.previousReview).toEqual({ incomplete: true, comparisons: [] });
   expect(data.previousReview.basis).toBeUndefined();
   expect(data.previousReview.comparisons ?? []).toEqual([]);
   expect(data.priorPlanScenarios ?? []).toEqual([]);
   expect(prior).toEqual(saved);
+});
+
+it("requires a separate, current choice before metering a legacy or corrected statement", async () => {
+  const { s, host, calls } = fixture();
+  const b = statement();
+  const scope = { source: b.source, asOf: b.asOf, offers: ["C"], covers: [] };
+  for (const invalid of [undefined, {}, { ...scope, source: "Other" }, { ...scope, asOf: first - 1 },
+    { ...scope, offers: [] }, { ...scope, offers: ["C", "C"] }, { ...scope, offers: ["B"] },
+    { ...scope, covers: ["A"] }, { ...scope, offers: ["M"] }]) {
+    expect(() => ingestStatement(s, b, first, false, invalid)).toThrow();
+  }
+  expect(() => ingestStatement(s, { ...b, reviewScope: scope }, first)).toThrow();
+  expect(s.latest).toBeUndefined();
+  s.latest = b; // Pending before the introduction of scope confirmation.
+  await processDue(s, first, host);
+  expect(s).toMatchObject({ state: "blocked", failure: "approval", due: first });
+  expect(calls).toHaveLength(0);
+  ingestStatement(s, b, first, false, scope);
+  expect(s.state).toBe("paused");
+  s.state = "waiting";
+  const result = await processDue(s, first, host);
+  expect(result?.analysis.options.map(o => o.jobs)).toEqual([["C"], []]);
+  expect(result?.analysis.options.every(o => !o.cover)).toBe(true);
+  expect(result?.analysis.baseline).toEqual([1, 3, 20]);
+  expect(calls.some(c => c.prompt.includes('"revenue":70'))).toBe(false);
+  expect(calls.some(c => c.prompt.includes('"reviewScope"'))).toBe(false);
+  s.state = "paused";
+  const corrected = { ...b, source: "Revision", asOf: first + 1 };
+  expect(() => ingestStatement(s, corrected, first + 1, true, scope)).toThrow();
+  expect(s.latest).toBeUndefined();
+});
+
+it("keeps excluded losses in every scenario without proposing excluded protections or same-code orders", () => {
+  const b = statement();
+  b.offers[0]!.id = "G";
+  b.risks = [80, 67].map((n, i) => ({
+    ...b.risks[0]!, id: i ? "G" : "F", signal: "Event " + i, cost: i ? 5 : 10,
+    exposure: [100, 100, 100], avoidedBps: 10000, probabilityBps: [n * 100, n * 100, n * 100],
+    local: { days: 30, asOf: first, source: "Study " + i, trials: 100, affected: n, condition: "confirmed" },
+  }));
+  for (const covers of [["G"], [], ["F", "G"]]) {
+    const { s } = fixture();
+    ingestStatement(s, b, first, false, { source: b.source, asOf: first, offers: ["C"], covers });
+    const current = s.latest!;
+    const { analysis, ranked } = reviewOpportunities(current, 2, "G", "Use F and G");
+    expect(ranked.every(p => !p.jobs.includes("G") && (!p.cover || covers.includes(p.cover)))).toBe(true);
+    expect(analysis.baseline).toEqual([147, 147, 147]);
+    const before = covers.includes("F") ? -77 : covers.length ? -85 : -147;
+    const evidence = evidenceReview(current, analysis);
+    expect(evidence.combined[0]).toMatchObject({ noAction: -147, withoutOrders: { cover: covers[0] ?? null, expected: before } });
+    expect(evidence.checks[0]!.cases[0]!.withoutOrders.expected).toBe(before);
+    expect(ranked[0]!.expected[0]).toBe(before + 10);
+  }
+});
+
+it("publishes only cleared references when plausible prose recommends a withdrawn intervention", async () => {
+  const { s, host, calls } = fixture();
+  const unrestricted = unrestrictedStatement();
+  ingest(s, unrestricted, first);
+  const earlier = (await processDue(s, first, host))!;
+  earlier.decision.pick = earlier.analysis.options.findIndex(p => p.cover === "M");
+  earlier.decision.next = "PAST_RECOMMENDATION";
+  const draft = host.dispatch();
+  const prohibited = "Use control M alongside C";
+  host.dispatch = () => ({ ...draft, priorAdvice: { at: "yesterday", proposal: ["PAST_RECOMMENDATION"] },
+    async ask(person, stage, prompt) {
+      const answer = JSON.parse(await draft.ask(person, stage, prompt));
+      if (stage === "decision") return JSON.stringify({ pick: 0, basis: prohibited, next: prohibited, reverse: prohibited });
+      if (stage === "operations") answer.constraint = prohibited;
+      if (stage === "finance") answer.warning = prohibited;
+      if (stage === "answer" || stage === "critique") answer.reason = prohibited;
+      return JSON.stringify(answer);
+    } });
+  calls.length = 0;
+  const b = statement(1);
+  ingestStatement(s, b, b.asOf, false, { source: b.source, asOf: b.asOf, offers: ["C"], covers: [] });
+  const result = (await processDue(s, b.asOf, host))!;
+  expect(result.structured).toBe(true);
+  expect(result.analysis.options[result.decision.pick!]).toMatchObject({ jobs: ["C"], cover: null });
+  expect(JSON.stringify(result)).not.toContain(prohibited);
+  expect(calls.every(c => !c.prompt.includes("PAST_RECOMMENDATION"))).toBe(true);
+  expect(calls.every(c => !JSON.parse(c.prompt.split("\n").at(-1)!).context.last?.plan)).toBe(true);
+  expect(earlier.decision.next).toBe("PAST_RECOMMENDATION");
+});
+
+it.each([
+  [null, "malformed"],
+  [9_000_000_000_000, "malformed"],
+  [first + 1, "expired"],
+  [first + 45 * DAY, "expired"],
+] as const)("blocks a restored follow-up with date %s before the regular close without invoking a model", async (asOf, failure) => {
+  const { s, host, calls } = fixture();
+  ingest(s, statement(), first);
+  s.followUp = true;
+  s.due = first + 30 * DAY;
+  s.latest!.asOf = asOf as number;
+  expect(nextReviewAt(s, first)).toBe(first);
+  await processDue(s, first, host);
+  expect(s).toMatchObject({ state: "blocked", failure, due: first + 30 * DAY });
+  expect(calls).toHaveLength(0);
+});
+
+it.each(["missing", "null", "option", "row", "scope"])("isolates a damaged %s table across later reviews", async damage => {
+  const { s, host, calls } = fixture();
+  const b = unrestrictedStatement();
+  ingest(s, b, first);
+  const earlier = (await processDue(s, first, host))!;
+  earlier.decision.next = "UNVERIFIED_ORDER";
+  if (damage === "scope") Object.assign(earlier.reviewRows!, { covers: null });
+  else {
+    delete earlier.reviewRows;
+    if (damage === "option") Object.assign(earlier.analysis, { options: [null] });
+    else Object.assign(earlier.analysis, { risks: damage === "missing" ? undefined : damage === "null" ? null : [null] });
+  }
+  for (const i of [1, 2]) {
+    calls.length = 0;
+    const next = unrestrictedStatement(i);
+    ingest(s, next, next.asOf);
+    expect((await processDue(s, next.asOf, host))?.structured).toBe(true);
+    expect(calls.some(c => c.prompt.includes("UNVERIFIED_ORDER"))).toBe(false);
+  }
+});
+
+it.each(["legacy", "incomplete"])("limits prose with an unknown %s order inventory even after an omitted order leaves", async kind => {
+  const { s, host, calls } = fixture();
+  const b = statement();
+  ingest(s, b, first);
+  const earlier = (await processDue(s, first, host))!;
+  expect(earlier.reviewRows?.offers).toContain("B");
+  expect(earlier.analysis.options.every(p => !p.jobs.includes("B"))).toBe(true);
+  delete earlier.reviewRows;
+  if (kind === "legacy") {
+    delete earlier.structured;
+    earlier.assignment.instructions = "RETIRED_DUTY_B";
+    earlier.decision.next = "RETIRED_ORDER_B";
+  }
+  const d = host.dispatch();
+  host.dispatch = () => ({ ...d, priorAdvice: { at: "yesterday", proposal: ["RETIRED_ADVICE_B"] } });
+  for (const period of [1, 2]) {
+    calls.length = 0;
+    const next = unrestrictedStatement(period);
+    ingest(s, next, next.asOf);
+    const report = (await processDue(s, next.asOf, host))!;
+    expect(report.structured).toBe(true);
+    expect(report.decision.next).toBe("");
+    expect(calls.every(c => !c.prompt.includes("RETIRED_"))).toBe(true);
+    expect(calls.some(c => c.stage === "assign")).toBe(false);
+    const packet = JSON.parse(calls.find(c => c.stage === "decision")!.prompt.split("\n").at(-1)!);
+    expect(packet.context.last.cashAboveFloor).toBe(earlier.headroom);
+    expect(report.reviewRows?.offers).toEqual(["A", "C"]);
+  }
+});
+
+it.each(["delete", "swap"])("withholds a shifted plan instead of assigning another plan’s cash to it (%s)", async change => {
+  const { s, host, calls } = fixture();
+  ingest(s, unrestrictedStatement(), first);
+  const earlier = (await processDue(s, first, host))!;
+  expect(earlier.analysis.options.length).toBeGreaterThan(1);
+  earlier.decision.pick = 0;
+  const options = earlier.analysis.options;
+  if (change === "delete") options.shift();
+  else [options[0], options[1]] = [options[1]!, options[0]!];
+  calls.length = 0;
+  const next = unrestrictedStatement(1);
+  ingest(s, next, next.asOf);
+  const report = (await processDue(s, next.asOf, host))!;
+  expect(report.structured).toBe(true);
+  const packet = JSON.parse(calls.find(c => c.stage === "decision")!.prompt.split("\n").at(-1)!);
+  expect(packet.data.previousReview).toEqual({ incomplete: true, comparisons: [] });
+  expect(packet.context.last).toBeUndefined();
+});
+
+it.each([false, true])("remembers an unaffordable control in a legacy report (lost risk rows %s)", async truncated => {
+  const { s, host } = fixture();
+  const b = unrestrictedStatement();
+  b.risks[0]!.cost = 500;
+  ingest(s, b, first);
+  const earlier = (await processDue(s, first, host))!;
+  delete earlier.reviewRows;
+  expect(earlier.analysis.options.every(p => !p.cover)).toBe(true);
+  expect(earlier.evidence.checks.length).toBeGreaterThan(0);
+  if (truncated) earlier.analysis.risks = [];
+  const next = unrestrictedStatement(1);
+  next.risks = [];
+  ingest(s, next, next.asOf);
+  expect((await processDue(s, next.asOf, host))?.structured).toBe(true);
+});
+
+it.each(["unit", "source", "time"])("rechecks the schedule's %s after restoring an otherwise valid statement", async field => {
+  const { s, host, calls } = fixture();
+  const b = statement();
+  ingest(s, b, first);
+  if (field === "unit") s.latest!.unit = "USD";
+  else s.observations.push({
+    source: field === "source" ? b.source : "Separate close",
+    asOf: field === "time" ? first : first - 10,
+    headroom: 20, forecasts: [],
+  });
+  await processDue(s, first, host);
+  expect(s).toMatchObject({ state: "blocked", failure: "malformed", due: first, results: [] });
+  expect(calls).toHaveLength(0);
+  expect(host.save).toHaveBeenCalledOnce();
+});
+
+it("keeps a withdrawn choice out of later cycles until a new clearance restores it", async () => {
+  const { s, host, calls } = fixture();
+  const d = host.dispatch();
+  host.dispatch = () => ({ ...d, priorAdvice: { at: "yesterday", proposal: ["Old order A"] },
+    async ask(who, stage, prompt) {
+      const raw = await d.ask(who, stage, prompt);
+      return stage === "decision" ? JSON.stringify({ pick: 0, basis: "Use A", next: "Use A", reverse: "Use A" }) : raw;
+    } });
+  for (let i = 0; i < 4; i++) {
+    const b = unrestrictedStatement(i);
+    const withdrawn = i === 1 || i === 2;
+    if (withdrawn) b.offers = b.offers.filter(o => o.id !== "A");
+    calls.length = 0;
+    ingest(s, b, b.asOf);
+    const report = (await processDue(s, b.asOf, host))!;
+    expect(!!report.structured).toBe(withdrawn);
+    expect(report.assignment.instructions.length).toBeGreaterThan(0);
+    expect(report.decision.next).toBe(withdrawn ? "" : "Use A");
+    expect(calls.some(c => c.prompt.includes("Old order A"))).toBe(!withdrawn);
+    expect(calls.some(c => c.stage === "assign")).toBe(i === 0 || i === 3);
+  }
 });

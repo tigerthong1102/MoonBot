@@ -41,6 +41,24 @@ export function installCompany({el,api,owner,locale,languageNames,companySelect,
     control.onclick = run;
     return control;
   }
+  async function confirmChange(body) {
+    // A timeout says nothing about whether the server already committed.
+    // Bound both the transport and response body, including IPC without abort support.
+    const controller=new AbortController();
+    let timer;
+    try {
+      const deadline=new Promise((_,reject)=>{
+        timer=setTimeout(()=>{
+          reject(new Error("Unconfirmed change"));
+          controller.abort();
+        },15000);
+      });
+      const read=async()=> (await api("opc",body,controller.signal)).json();
+      return await Promise.race([read(),deadline]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
   async function request(action,fields={},render=show) {
     if (pending || !access || !owner()) return;
     pending = true;
@@ -48,15 +66,28 @@ export function installCompany({el,api,owner,locale,languageNames,companySelect,
     content.inert = true;
     notice.textContent = t("loading");
     try {
-      const data = await (await api("opc",{action,...fields})).json();
+      const body={action,...fields};
+      const data=action==="delete" || action==="revoke"
+        ? await confirmChange(body) : await (await api("opc",body)).json();
       if (version !== generation || account !== owner()) return;
       notice.replaceChildren();
       render(data);
       panel.scrollTop = 0;
     } catch (error) {
       if (version !== generation || account !== owner()) return;
-      notice.textContent = t(error.code) || t("error");
-      notice.append(button("retry",error.code === "opc_stale" ? ()=>request("read",{id:fields.id}) : list));
+      // These actions run beside a live draft. A generic reload would discard it.
+      if (action==="kenSkillInstall") {
+        // Let the picker keep the error beside its recovery controls.
+        notice.replaceChildren();
+        throw error;
+      }
+      if (action==="delete" || action==="revoke") {
+        notice.textContent=t("changeUnconfirmed");
+        if (error?.code==="opc_stale") notice.append(" "+t("opc_stale"));
+        return;
+      }
+      notice.textContent = t(error?.code) || t("error");
+      notice.append(button("retry",error?.code === "opc_stale" ? ()=>request("read",{id:fields.id}) : list));
       panel.scrollTop = 0;
     } finally {
       if (version === generation) { pending = false; content.inert = false; }
@@ -516,13 +547,64 @@ export function installCompany({el,api,owner,locale,languageNames,companySelect,
       setTimeout(()=>URL.revokeObjectURL(link.href),1000);
     })));
     for (const action of profile.revoked ? ["delete"] : ["revoke","delete"]) {
-      content.append(button(action,()=>content.replaceChildren(node("p",profile.name+" · "+t(action)),
-        button("cancel",()=>show(data)),button("confirm",()=>request(action,{...scope,confirm:id},action === "delete" ? listAfterDelete : show)))));
+      const trigger=button(action,()=>{
+        if (pending || trigger.parentNode!==content) return;
+        // Keep the live editor connected so Cancel preserves drafts and picker state.
+        const savedNotice=[...notice.childNodes];
+        const editor=node("div");
+        editor.hidden=true;
+        editor.inert=true;
+        const description=node("p",profile.name+" · "+t(action));
+        description.id="opcConfirmAction";
+        description.dir="auto";
+        const cancel=button("cancel",()=>{
+          if (pending || editor.parentNode!==content) return;
+          notice.replaceChildren(...(confirm.disabled ? [] : savedNotice));
+          content.replaceChildren(...editor.childNodes);
+          trigger.focus();
+        });
+        const confirm=button(localOnly ? action : "confirm",async()=>{
+          if (pending || confirm.disabled || editor.parentNode!==content) return;
+          confirm.disabled=true;
+          await request(action,{...scope,confirm:id},action === "delete" ? listAfterDelete : show);
+          if (editor.parentNode!==content) return;
+          // A failed action leaves only Cancel. Keep it beside the status even
+          // when the full company name takes several lines in a short window.
+          confirm.remove();
+          content.prepend(cancel);
+          cancel.setAttribute("aria-describedby","opcStatus opcConfirmAction");
+          const active=document.activeElement;
+          if (!active || active===document.body || active===document.documentElement || content.contains(active)) {
+            cancel.focus({preventScroll:true});
+            notice.scrollIntoView?.({block:"start"});
+          }
+        });
+        cancel.dataset.opcCancel="";
+        for (const control of [cancel,confirm]) control.setAttribute("aria-describedby",description.id);
+        notice.replaceChildren();
+        editor.append(...content.childNodes);
+        content.append(description,cancel,confirm,editor);
+        cancel.focus();
+      });
+      content.append(trigger);
     }
   }
   function listAfterDelete() {
     content.replaceChildren(button("back",list));
   }
+  // The inline prompt shares a panel with a focusable summary. Dismiss it
+  // before allowing a summary click to discard the live editor.
+  function dismissConfirmation(event) {
+    const cancel=content.querySelector("[data-opc-cancel]");
+    if (!cancel) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!pending) cancel.click();
+  }
+  panel.onkeydown=event=>{
+    if (event.key==="Escape" && !event.isComposing) dismissConfirmation(event);
+  };
+  el("opcTitle").onclick=dismissConfirmation;
   panel.ontoggle = () => {
     if (content.querySelector("[data-setup],[data-preview]")) return;
     if (panel.open) void list();

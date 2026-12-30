@@ -124,6 +124,7 @@ function kenLabels(tag) {
     const pack = readPack(LOCALES_DIR, code, fs);
     const fields = Object.fromEntries(Object.entries(pack).filter(([key]) => key.startsWith("kenGoal.")));
     if (pack["native.company.previewLanguage"]) fields["kenGoal.company.prompt"] = pack["native.company.previewLanguage"];
+    if (pack["native.common.cancel"]) fields["kenGoal.company.cancel"] = pack["native.common.cancel"];
     return fields;
   };
   const selected = nativeLanguage(tag);

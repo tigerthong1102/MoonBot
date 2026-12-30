@@ -192,7 +192,7 @@ export function filmPlayer(film,label) {
     cancelAnimationFrame(frame);
     const start=performance.now();
     const step=now=>{
-      if (!canvas.isConnected || !canvas.closest("details")?.open) return;
+      if (!canvas.isConnected || !canvas.closest("details")?.open || canvas.closest("[hidden]")) return;
       const time=(now-start)/1000;
       drawFilm(canvas,film,time>=duration?1.8:time);
       if (time<duration) frame=requestAnimationFrame(step);

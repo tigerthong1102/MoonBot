@@ -10,6 +10,19 @@ summary { cursor: pointer; font-weight: 550; padding-block: 10px; }
 #opc[open] { min-height: min(10rem, 45vh); }
 #opcTitle { font-size: 22px; letter-spacing: -.02em; }
 #opcStatus:empty { display:none; }
+#opc:has([data-opc-cancel]) > #opcStatus:not(:empty) {
+  font-size: 14px; line-height: 1.35; margin-block: 4px;
+}
+/* Keep progress and Stop within reach when a request starts deep in a profile. */
+#opc:has(> #opcContent[inert]) > #opcStatus:not(:empty) {
+  position: sticky; top: 0; z-index: 2;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 12px; border-radius: 10px; background: var(--color-raised, Canvas);
+  box-shadow: 0 0 0 1px var(--color-hairline);
+}
+#opcStatus > p { margin: 0; min-width: 0; }
+#opcStatus > button { flex: none; }
+#opcContent[inert] button { opacity: .55; }
 h3,h4 { margin: 12px 0; }
 p { margin-block: 10px; }
 label { display:block; margin: 12px 0; }

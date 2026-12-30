@@ -4,7 +4,7 @@ import { chmodSync, closeSync, lstatSync, mkdirSync, openSync, readFileSync, rmS
 import { createServer, type Server } from "node:http";
 import { dirname, isAbsolute, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { createLocalJWKSet, jwtVerify, type JSONWebKeySet } from "jose";
+import type { createLocalJWKSet, jwtVerify, JSONWebKeySet } from "jose";
 import { writeFileAtomic } from "../atomic.ts";
 import type { ModelCatalog, ProviderAuthenticationStart, ProviderAuthenticationStatus, ProviderSnapshot } from "../contracts.ts";
 
@@ -16,6 +16,8 @@ const LIFETIME = 15 * 60_000;
 const TERMINAL_REFRESH = new Set(["invalid_grant", "invalid_refresh_token", "token_expired", "refresh_token_expired", "refresh_token_invalidated", "refresh_token_reused"]);
 const SIGN_IN = "Sign in with ChatGPT in Settings to use your ChatGPT plan.";
 const CONSENT = "ChatGPT plan usage is not enabled. Sign in with ChatGPT in Settings and allow plan usage, or explicitly choose another provider.";
+
+type IdentityVerifier = { keys: ReturnType<typeof createLocalJWKSet>; verify: typeof jwtVerify };
 
 type Credentials = {
   clientId: string; subject: string; email?: string; hostId: string;
@@ -216,18 +218,19 @@ export class ChatGptPlanAuthController {
     return { access: body.access_token, refresh: string(body.refresh_token) ? body.refresh_token : "", id, scopes, expiresAt: Date.now() + body.expires_in * 1000,
       ...(typeof body.earliest_refresh_at === "number" && Number.isFinite(body.earliest_refresh_at) ? { earliestRefreshAt: body.earliest_refresh_at * 1000 } : {}) };
   }
-  private async identityKeys(signal?: AbortSignal) {
+  private async identityVerifier(signal?: AbortSignal): Promise<IdentityVerifier> {
     const { response, body } = await this.request(`${this.issuer}/.well-known/jwks.json`, { signal });
     if (!response.ok) throw new Error("ChatGPT identity keys are unavailable. Try signing in again later.");
     try {
       if (!Array.isArray(body.keys) || body.keys.length === 0) throw new Error("Empty identity keys.");
-      return createLocalJWKSet(body as unknown as JSONWebKeySet);
+      const jose = await import("jose");
+      return { keys: jose.createLocalJWKSet(body as unknown as JSONWebKeySet), verify: jose.jwtVerify };
     }
     catch { throw new Error("ChatGPT identity keys could not be verified. Try signing in again later."); }
   }
-  private async identity(id: string, clientId: string, keys: ReturnType<typeof createLocalJWKSet>, nonce?: string) {
+  private async identity(id: string, clientId: string, verifier: IdentityVerifier, nonce?: string) {
     try {
-      const { payload } = await jwtVerify(id, keys, {
+      const { payload } = await verifier.verify(id, verifier.keys, {
         issuer: this.issuer, audience: clientId, algorithms: ["RS256", "ES256"], requiredClaims: ["sub", "exp", "iat"], clockTolerance: 30,
       });
       if (!string(payload.sub, 512) || typeof payload.iat !== "number" || payload.iat > Date.now() / 1000 + 30
@@ -311,7 +314,7 @@ export class ChatGptPlanAuthController {
       if (!string(clientId, 256) || clientId === "dynamic_agent_client" || (flow.clientId && flow.clientId !== clientId) || !string(code, 4096)) {
         throw new Error("ChatGPT registration was incomplete or did not match the selected account. Start sign-in again.");
       }
-      const keys = await this.identityKeys(flow.abort.signal);
+      const verifier = await this.identityVerifier(flow.abort.signal);
       const { response, body } = await this.exchange(new URLSearchParams({ grant_type: "authorization_code", client_id: clientId, code,
         code_verifier: flow.verifier, redirect_uri: flow.redirectUri, resource: this.resource }), flow.abort.signal);
       if (!response.ok) {
@@ -320,7 +323,7 @@ export class ChatGptPlanAuthController {
         throw new Error("ChatGPT could not finish this sign-in. Start again with a fresh authorization.");
       }
       const tokens = this.tokenSet(body);
-      const identity = await this.identity(tokens.id, clientId, keys, flow.nonce);
+      const identity = await this.identity(tokens.id, clientId, verifier, flow.nonce);
       if (flow.previous && identity.subject !== flow.previous.subject) throw new Error("ChatGPT returned a different account. Use a separate account entry; the saved account was not replaced.");
       await locked(this.options.directory, async () => {
         if (this.disposed || flow.status.phase !== "waiting" || flow.abort.signal.aborted) return;
@@ -369,7 +372,7 @@ export class ChatGptPlanAuthController {
         throw new Error("ChatGPT credentials cannot refresh yet. Please try again shortly.");
       }
       // Fetch validation keys first: nothing fallible between receiving a rotated token and saving its successor.
-      const keys = await this.identityKeys();
+      const verifier = await this.identityVerifier();
       const { response, body } = await this.exchange(new URLSearchParams({ grant_type: "refresh_token", client_id: record.clientId,
         refresh_token: record.tokens.refresh, resource: this.resource }));
       if (!response.ok) {
@@ -382,7 +385,7 @@ export class ChatGptPlanAuthController {
       try {
         tokens = this.tokenSet(body, record.tokens);
         if (body.id_token !== undefined) {
-          const identity = await this.identity(tokens.id, record.clientId, keys);
+          const identity = await this.identity(tokens.id, record.clientId, verifier);
           if (identity.subject !== record.subject) throw new Error("ChatGPT returned a different account during renewal.");
         }
       } catch {

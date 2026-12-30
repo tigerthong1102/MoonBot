@@ -1049,6 +1049,9 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertFalse(send.isEnabled)
         XCTAssertFalse(app.buttons["home-chat-attach"].isEnabled)
         XCTAssertFalse(app.buttons["home-chat-mic"].isEnabled)
+        guard app.hasStableVisibleFrame(input), input.isEnabled else {
+            return XCTFail("The unassigned Chief composer must be visible and enabled")
+        }
         let draft = "Offline QA draft 42"
         enterDraft(draft, into: input, in: app)
         try await waitForDraft(draft, in: input)
@@ -1125,7 +1128,10 @@ final class ThreadNavigationUITests: XCTestCase {
         }
         input.tap()
         guard app.keyboards.firstMatch.waitForExistence(timeout: 10) else {
-            XCTFail("Tapping the composer did not open the software keyboard", file: file, line: line)
+            let fieldState = input.exists ? "frame=\(input.frame) focus=\(input.hasFocus)" : "field disappeared"
+            let hideVisible = app.buttons["home-chat-hide-keyboard"].exists
+            XCTFail("Tapping the composer did not open the software keyboard. \(fieldState) hideControl=\(hideVisible)",
+                    file: file, line: line)
             return
         }
         // Keyboard presentation can replace the SwiftUI field's accessibility snapshot.

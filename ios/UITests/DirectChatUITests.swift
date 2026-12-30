@@ -237,6 +237,10 @@ final class DirectChatUITests: XCTestCase {
                                "-companion.prefs.language", "en", "--startupbot-test-fresh-welcome"]
         app.launch()
         defer { app.terminate() }
+        guard app.wait(for: .runningForeground, timeout: 5),
+              app.hasStableVisibleFrame(app.windows.firstMatch) else {
+            return XCTFail("Welcome window did not settle in the foreground")
+        }
         let provider = app.buttons["mobile-provider-OpenAI"]
         XCTAssertTrue(provider.waitForExistence(timeout: 12))
         let providers = ["OpenAI", "Claude", "Gemini", "OpenRouter", "Grok", "DeepSeek"]

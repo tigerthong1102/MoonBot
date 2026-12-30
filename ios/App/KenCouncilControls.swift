@@ -17,6 +17,27 @@ struct KenCouncilControls: View {
     private var ordinary: Bool { selection == .independent || selection == .critique }
     private var board: Bool { room.kenBoardAvailable == true && room.kenBoardState != nil }
 
+    // A native switch only responds on its track on some iOS versions. Give
+    // the adjacent label a separate hit area, but expose one switch to VoiceOver.
+    private func advisorSwitch(_ title: String, isOn: Binding<Bool>) -> some View {
+        HStack(spacing: 0) {
+            Button { isOn.wrappedValue.toggle() } label: {
+                Text(verbatim: title)
+                    .padding(.trailing, 8)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            Toggle(isOn: isOn) { Text(verbatim: title) }
+                .labelsHidden()
+                .frame(minHeight: 44)
+        }
+        .fixedSize(horizontal: true, vertical: false)
+        .accessibilityRepresentation {
+            Toggle(isOn: isOn) { Text(verbatim: title) }
+        }
+    }
+
     private func settingsRow(_ title: String, _ editor: Editor) -> some View {
         Button {
             requestedEditor = editor
@@ -39,7 +60,7 @@ struct KenCouncilControls: View {
             : AnyLayout(HStackLayout(spacing: 12))
         VStack(alignment: .leading, spacing: 2) {
             layout {
-                Toggle(isOn: Binding(
+                advisorSwitch("AI Council", isOn: Binding(
                     get: { selection.hasBoard || (setup != nil && enabling) || ordinary },
                     set: { on in
                         if !on { selection = selection.hasTwin ? .twin : .off }
@@ -47,22 +68,16 @@ struct KenCouncilControls: View {
                         else if room.kenBoardState == "ready" { selection = selection.hasTwin ? .combined : .board }
                         else { enabling = true; setup = room }
                     }
-                )) { Text(verbatim: "AI Council") }
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
+                ))
                 .accessibilityIdentifier("ken-board")
                 .accessibilityHint(board ? Text("Ken’s board · 5–7 AI calls, extra tokens") : Text("AI council"))
-                .fixedSize(horizontal: true, vertical: false)
                 if board {
-                    Toggle(isOn: Binding(
+                    advisorSwitch("AI Twin", isOn: Binding(
                         get: { selection.hasTwin },
                         set: { selection = selection.hasBoard ? ($0 ? .combined : .board) : ($0 ? .twin : .off) }
-                    )) { Text(verbatim: "AI Twin") }
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
+                    ))
                     .accessibilityIdentifier("ken-twin")
                     .accessibilityHint("AI Twin uses only approved answers for this group. Set them up in AI Twin → Answer in groups.")
-                    .fixedSize(horizontal: true, vertical: false)
                     Button { showSettings = true } label: {
                         Image(systemName: "slider.horizontal.3")
                             .font(.system(size: typeSize.isAccessibilitySize ? 19 : 16, weight: .medium))

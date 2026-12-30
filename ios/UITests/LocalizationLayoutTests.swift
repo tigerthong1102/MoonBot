@@ -240,6 +240,7 @@ final class LocalizationLayoutTests: XCTestCase {
     @MainActor
     private func focusEmptyField(_ field: XCUIElement, in app: XCUIApplication) async throws -> Bool {
         guard app.wait(for: .runningForeground, timeout: 5),
+              app.hasStableVisibleFrame(field),
               field.wait(for: \.isHittable, toEqual: true, timeout: 5) else { return false }
         let screen = app.frame
         let keyboard = app.keyboards.firstMatch

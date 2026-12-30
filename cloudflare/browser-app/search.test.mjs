@@ -23,6 +23,14 @@ test("private app states stay out of the index", () => {
     assert.equal(r.headers.get("cache-control"), "private, no-store, no-transform");
   }
 });
+test("public HEAD omits validators and length for the unmodified HTML asset", () => {
+  const headers = { ...html, etag: '"asset"', "last-modified": "Wed, 30 Dec 2026 01:00:00 GMT", "content-length": "1024" };
+  const req = new Request(root, { method: "HEAD" });
+  const res = searchPolicy(req, new Response(null, { headers }));
+  assert.equal(res.body, null);
+  assert.equal(res.headers.get("x-robots-tag"), "index, follow");
+  for (const key of ["etag", "last-modified", "content-length"]) assert.equal(res.headers.get(key), null, key);
+});
 test("private API and workspace data override cacheable upstream headers", async () => {
   for (const path of ["api/bots", "api/web/poll", ".well-known/openmausbot/environment"]) {
     for (const status of [200, 401, 503]) {

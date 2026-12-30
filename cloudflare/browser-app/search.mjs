@@ -33,8 +33,9 @@ export function searchPolicy(request, response) {
   out.headers.set("x-content-type-options", "nosniff");
   out.headers.set("referrer-policy", "no-referrer");
   out.headers.set("x-robots-tag", page ? "index, follow" : "noindex, nofollow");
-  if (!page || request.method === "HEAD") return out;
+  if (!page) return out;
   for (const key of ["etag", "content-length", "last-modified"]) out.headers.delete(key);
+  if (request.method === "HEAD") return out;
   return new HTMLRewriter().on("head", {element(el) {
     el.append(`<meta name="startupbot-guest" content="1"><link rel="canonical" href="${publicAppRoot}"><meta name="description" content="Build your AI team with StartupBot. Sign in to the web app to chat with AI agents and manage your workspace in your browser.">`, {html:true});
   }}).transform(out);

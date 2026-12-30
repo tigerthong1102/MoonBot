@@ -376,8 +376,6 @@ export function inference(s, config, api = openRouter()) {
   const chatEnabled = () => s.prepaidPass === true || s.monthlyChat === true;
   function autoIds(g) {
     if (!chatEnabled() || approved || !s.autoCandidates) return [];
-    // Check the exact paid grant once per synchronous snapshot, including
-    // again after I/O. Avoid a database read per catalog entry.
     if (s.defaultRouter && s.passEntitled) {
       const plan=s.catalog.permitted(g,smartAuto);
       const pass=s.passEntitled(g,plan);

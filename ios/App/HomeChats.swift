@@ -262,8 +262,6 @@ struct HomeChats: View {
                 guard isCurrent(), let entry = plus, entry.scope == scope else { return }
                 do { try await PaidBalanceLookup.waitForExpiry(entry.plan.ends) } catch { return }
                 guard isCurrent(), plus == entry else { return }
-                // Renewal can still be pending. Reuse the bounded activation checks
-                // so transient failures preserve the draft and a new period can appear.
                 plus = nil
                 checkedPlan = nil
             }

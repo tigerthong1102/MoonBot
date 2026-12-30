@@ -23,6 +23,8 @@ export function creditLedger(ledger,{api,products,policy=creditPolicy,now=()=>Da
       CREATE UNIQUE INDEX IF NOT EXISTS prepaid_once ON grants(orderId);
       CREATE UNIQUE INDEX IF NOT EXISTS prepaid_pending ON orders(owner) WHERE state='pending';
     `);
+    if(!get("SELECT 1 FROM pragma_table_info('prepaid_notices') WHERE name='orderRef'"))
+      db.exec('ALTER TABLE prepaid_notices ADD COLUMN orderRef TEXT');
     run("INSERT OR IGNORE INTO prepaid_config VALUES(1,?)",binding);
     check(get("SELECT binding FROM prepaid_config").binding===binding,'merchant_mismatch');
   });
@@ -39,7 +41,8 @@ export function creditLedger(ledger,{api,products,policy=creditPolicy,now=()=>Da
     return run(`UPDATE orders SET state='expired'
       WHERE id=? AND owner=? AND state='pending' AND session=?
       AND NOT EXISTS (SELECT 1 FROM grants WHERE orderId=?)
-      AND NOT EXISTS (SELECT 1 FROM prepaid_notices WHERE observed>=orders.created)
+      AND NOT EXISTS (SELECT 1 FROM prepaid_notices
+        WHERE orderRef=orders.id OR (orderRef IS NULL AND observed>=orders.created))
       AND NOT EXISTS (SELECT 1 FROM prepaid_confirmations WHERE orderId=?)`,o.id,o.owner,o.session,o.id,o.id).changes===1;
   }
   function suspend(o,pid){
@@ -59,7 +62,7 @@ export function creditLedger(ledger,{api,products,policy=creditPolicy,now=()=>Da
       return !!notice?.held;
     });
   }
-  function notePayment(pid,hold){
+  function notePayment(pid,hold,data){
     return ledger.tx(()=>{
       const bound=get(`SELECT orderId FROM prepaid_confirmations WHERE paymentId=?
         UNION SELECT orderId FROM grants WHERE payment=?`,pid,'dodo:'+pid);
@@ -67,9 +70,13 @@ export function creditLedger(ledger,{api,products,policy=creditPolicy,now=()=>Da
         if(hold)suspend(order(bound.orderId),pid);
         return hold;
       }
-      // A signed notice may have only a payment ID. It cannot identify a buyer or authorize a grant.
-      run(`INSERT INTO prepaid_notices VALUES(?,?,?) ON CONFLICT(paymentId) DO UPDATE
-        SET held=max(held,excluded.held)`,pid,now(),Number(hold));
+      // Signed checkout hints can narrow a hold, but only a verified receipt can authorize credit.
+      const meta=data.metadata,session=data.checkout_session_id;
+      const ref=meta?.kind==='extra'&&typeof meta.order==='string'&&typeof session==='string'&&
+        session&&order(meta.order)?.session===session?meta.order:null;
+      run(`INSERT INTO prepaid_notices(paymentId,observed,held,orderRef) VALUES(?,?,?,?)
+        ON CONFLICT(paymentId) DO UPDATE SET held=max(held,excluded.held),
+        orderRef=coalesce(orderRef,excluded.orderRef)`,pid,now(),Number(hold),ref);
       return false;
     });
   }
@@ -103,7 +110,7 @@ export function creditLedger(ledger,{api,products,policy=creditPolicy,now=()=>Da
         // The committed order is the dispatch intent. A missing response never authorizes a second POST.
         check(!existing||(prior.session&&prior.url),'pending');
         if(existing)check(!get("SELECT 1 FROM prepaid_confirmations WHERE orderId=?",id) &&
-          !get("SELECT 1 FROM prepaid_notices WHERE observed>=?",prior.created),'pending');
+          !get("SELECT 1 FROM prepaid_notices WHERE orderRef=? OR (orderRef IS NULL AND observed>=?)",id,prior.created),'pending');
         return prior;
       });
       if(row.url)return {url:row.url,id};
@@ -149,12 +156,13 @@ export function creditLedger(ledger,{api,products,policy=creditPolicy,now=()=>Da
     check(ev.type==='payment.succeeded'||dodoHoldEvent(ev.type),'event');
     const pid=ev.data.payment_id;
     check(typeof pid==='string'&&/^pay_[A-Za-z0-9_-]{1,124}$/.test(pid),'receipt');
-    if(notePayment(pid,ev.type!=='payment.succeeded'))return {paid:false,review:true};
+    if(notePayment(pid,ev.type!=='payment.succeeded',ev.data))return {paid:false,review:true};
     const p=await api.payment(pid);
     check(p.payment_id===pid&&p.business_id===api.businessId,'receipt');
     if(p.metadata?.kind!=='extra'&&!get('SELECT 1 FROM orders WHERE session=? OR id=?',
       p.checkout_session_id??null,p.metadata?.order??null)){
-      run('DELETE FROM prepaid_notices WHERE paymentId=?',pid);
+      if(typeof p.metadata?.kind==='string'&&p.metadata.kind&&p.checkout_session_id&&p.metadata.order)
+        run('DELETE FROM prepaid_notices WHERE paymentId=? AND orderRef IS NULL',pid);
       return {paid:false};
     }
     check(p.metadata?.kind==='extra'&&p.metadata.order,'receipt');

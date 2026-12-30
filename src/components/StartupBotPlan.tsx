@@ -170,7 +170,6 @@ export function StartupBotPlan({detail=false,home=false,verifyOnSignIn=false,onM
   }
   // One bounded refresh per edit while visible. Never poll an idle draft or send its text.
   const prime=useRef(prepare);prime.current=prepare;
-  // Start the one-time metadata check before the first keystroke. No content is sent.
   useEffect(()=>{
     if(home&&plan?.ready&&model===autoRoute&&!document.hidden&&!unverified&&!concealed)prime.current(model);
   },[home,model,plan?.email,plan?.plan,plan?.ends,plan?.canPrepare,blocked,unverified,concealed]);
@@ -228,7 +227,6 @@ export function StartupBotPlan({detail=false,home=false,verifyOnSignIn=false,onM
         const single=!!provider && data.singleSource===true;
         setOtherSource(provider);setEligible(single);
         if(!single || provider!==backup)setBackup(undefined);
-        // Open the single-source workspace, never dispatch a message or copy a draft.
         if(canSwitch && single && provider===backup && !pending.current && !checking.current && !files.capturingNow() &&
           !input.current?.value && !document.hidden && plan.ends>Date.now() && (!plan.next || plan.next>Date.now()))location.assign("/");
       }).catch(()=>{if(!controller.signal.aborted){setOtherSource(undefined);setEligible(false);setBackup(undefined)}});

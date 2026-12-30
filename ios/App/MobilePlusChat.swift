@@ -79,8 +79,6 @@ struct PlanOnlyChat: View {
         let scope = phase == .active ? session.accountWorkspaceScope : nil
         Group {
             if let checked, checked == identity {
-                // Keep the same editor mounted during retries. It owns the decision
-                // to switch once the user has finished the current conversation.
                 AccountUsageView(connectionID: connectionID, fromChat: true,
                                  activated: entry.flatMap { $0.scope.identity == checked ? $0 : nil },
                                  plusUnavailable: failed?.identity == checked)

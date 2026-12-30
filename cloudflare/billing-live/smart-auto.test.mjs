@@ -31,8 +31,6 @@ test("Restricted paid inventories share the default without adding any concrete 
 async function fixture(t, native=false, vision=false) {
   const f = inferenceFixture(undefined, undefined, true);
   const { s, options, config, calls } = f;
-  // Keep the synthetic organization above the unchanged $1 workspace ceiling
-  // even after the first receipt has settled.
   options.credits.total_credits = 2;
   t.after(() => s.db.close());
   const inventory = routeInventory(config, ids => enabledModels(s, ids, ids));
@@ -526,8 +524,6 @@ test("When the alarm wins the receipt race a late duplicate preserves the one wa
 
 test("Native Auto budgets complete recent pairs before dropping them under the pass ceiling",async t=>{
   const {calls,draft,s}=await fixture(t,true);
-  // A long but valid history fits the lower tariff with 2048 output tokens.
-  // The cost of the highest permitted endpoint would otherwise cut it.
   s.run("UPDATE grants SET spent=170000 WHERE owner='a'");
   const history=Array.from({length:24},(_,i)=>({question:"Q"+i+"x".repeat(160),answer:"A"+i}));
   const result=await draft({history},()=>{});

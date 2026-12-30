@@ -308,7 +308,6 @@ internal fun PlusComposer(
                 }
                 if (sources != null) {
                     val idle = canSwitch
-                    // A new thread does not discard a pending draft or its files.
                     val sent = draft.dispatched.get()
                     if (target != null && sent && idle) {
                         Text(

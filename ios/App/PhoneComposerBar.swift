@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// The account and personal-key chats have separate send/approval paths and share this input row.
 struct PhoneComposerBar<Leading: View>: View {
     @Environment(\.colorScheme) private var scheme
     @Binding var draft: String

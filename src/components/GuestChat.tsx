@@ -94,7 +94,6 @@ export function GuestChat({ account, offline = false }: { account?: WebAccount; 
   useEffect(() => {
     const navigate = () => {
       const next = linkedApp();
-      // Switching targets would unmount the form before it can bind the rotated session.
       if (savingProvider) {
         if (next !== target) history.replaceState(history.state, "", location.pathname + location.search + target);
         return;

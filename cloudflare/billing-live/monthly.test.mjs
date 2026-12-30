@@ -938,8 +938,6 @@ test('a cooldown starting during the final product read retires only the unsent 
   const f=await fixture(t);
   let now=Date.now(),reads=0;
   t.mock.method(Date,'now',()=>now);
-  // Trigger a second buyer's 429 after preflight, during the first buyer's
-  // final price verification. No checkout POST has reached the transport.
   const service=await monthlyService(f.ledger,f.env,async()=>{},async(url,init)=>{
     const result=await f.transport(url,init);
     if(new URL(url).pathname==='/products/pdt_starter' && ++reads===2){

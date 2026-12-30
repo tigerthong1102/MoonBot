@@ -160,7 +160,6 @@ test("verified web plan binds the account, streams long mixed-model context and 
   assert.match(new TextDecoder().decode((await reader.read()).value),/before/);
   const nextFrame=reader.read();
   env.ACCOUNT_PLANS.lookup=async()=>assert.fail("revoked session reached billing");
-  // Revoke the browser grant after authorization, while its upload is still in flight.
   const {promise:reading,resolve:started}=Promise.withResolvers();
   let upload;
   const body=new ReadableStream({

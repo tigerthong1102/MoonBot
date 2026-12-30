@@ -128,8 +128,6 @@ class MobilePlusChatTest {
         }
         compose.runOnIdle { scene.session.connect() }
         if (tier.isEmpty()) {
-            // No plan UI is mounted for an inactive account. Drain the main looper
-            // before reading the SideEffect, just as a semantics query would.
             compose.waitUntil(10_000) { compose.runOnIdle { homeStatus == MobilePlusCheck.Inactive } }
             return
         }
@@ -425,7 +423,6 @@ class MobilePlusChatTest {
             compose.activity.lifecycleScope.launch {
                 val plan = requireNotNull(scene.session.mobilePlus(requireNotNull(scene.session.accountWorkspaceScope)))
                 home.forPlus(1, scene.session, plan).files = List(4) { index ->
-                    // 1024 x 1024 JPEG frame and scan headers, without a full camera fixture.
                     val data = byteArrayOf(-1, -40, -1, -64, 0, 11, 8, 4, 0, 4, 0, 1, 1, 17, 0,
                         -1, -38, 0, 8, 1, 1, 0, 0, 63, 0, 1, -1, -39)
                     PendingMessageAttachment(data = data, name = "img$index.jpg",

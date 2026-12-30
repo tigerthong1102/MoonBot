@@ -11,7 +11,6 @@ import { cn } from "@/lib/cn";
 
 type StreamHandlers = { delta(text: string): void; done(model?: string, historyTruncated?: boolean, truncated?: boolean): void; error(reason: string): void };
 type ActiveStream = { streamId: string; threadId: string; accountId: string; membership: string; accountRevision: number; seq: number; handlers: StreamHandlers };
-// Keep an explicit source choice across chat remounts without persisting account data.
 const routes = new Map<string, string | null>();
 
 function groups(models: string[]) {

@@ -33,13 +33,13 @@ function fixture(t){
    throw Error('unknown');
  }});
  const ledger=creditLedger(db,{api,products,now:()=>clock});
- const signed=(type='payment.succeeded')=>{
+ const signed=(type='payment.succeeded',data={payment_id:'pay_0'})=>{
    const timestamp=Math.floor(Date.now()/1000),id='msg_test';
-   const raw=JSON.stringify({business_id:'bus_fixture',timestamp:new Date().toISOString(),type,data:{payment_id:'pay_0'}});
+   const raw=JSON.stringify({business_id:'bus_fixture',timestamp:new Date().toISOString(),type,data});
    const signature=createHmac('sha256',key).update(id+'.'+timestamp+'.'+raw).digest('base64');
    return [raw,{'webhook-id':id,'webhook-timestamp':String(timestamp),'webhook-signature':'v1,'+signature}];
  };
- return {ledger,receipts,signed,step:(ms=hour)=>clock+=ms,db,api,products};
+ return {ledger,receipts,signed,step:(ms=hour)=>clock+=ms,db,api,products,now:()=>clock};
 }
 test('12 calendar months, leap years, different AI shares and monthly rounding',()=>{
  assert.equal(new Date(expiresAt(Date.parse('2028-02-29T12:00:00Z'))).toISOString(),'2029-02-28T12:00:00.000Z');
@@ -173,6 +173,43 @@ for(const hold of [false,true])test('signed credit notice survives 429, restart 
    assert.equal((await recovered.accept(...f.signed())).paid,true);
  }
  assert.equal(recovered.balance(user.id).available,hold?0:4000000);
+});
+test('An incomplete payment read after a dispute cannot clear a hold on replay',async t=>{
+ const f=fixture(t),o=await f.ledger.checkout(opts);
+ await assert.rejects(throttled(f).accept(...f.signed('dispute.opened')),/429/);
+ const full=f.receipts[0];
+ f.receipts[0]={payment_id:'pay_0',business_id:'bus_fixture',status:'succeeded'};
+ await f.ledger.accept(...f.signed());
+ f.receipts[0]=full;
+ const restarted=creditLedger(f.db,{api:f.api,products:f.products});
+ await assert.rejects(restarted.reconcile(o.id),/suspended/);
+ assert.equal(restarted.balance(user.id).available,0);
+});
+test('A legacy unscoped notice survives migration and still suspends its matching payment',async t=>{
+ const f=fixture(t),o=await f.ledger.checkout(opts);
+ f.db.db.exec('ALTER TABLE prepaid_notices DROP COLUMN orderRef');
+ f.db.db.prepare('INSERT INTO prepaid_notices VALUES(?,?,1)').run('pay_0',f.now());
+ const restored=creditLedger(f.db,{api:f.api,products:f.products,now:f.now});
+ await assert.rejects(restored.checkout(opts),/pending/);
+ await assert.rejects(restored.reconcile(o.id),/suspended/);
+ assert.equal(restored.balance(user.id).available,0);
+});
+for(const match of [true,false])test('Only a matching signed order and session narrow a pending notice, match='+match,async t=>{
+ const f=fixture(t),a=await f.ledger.checkout(opts);
+ const second={...opts,user:{...user,id:'other',email:'other@example.org'}};
+ const b=await f.ledger.checkout(second);
+ const notice={...f.receipts[0],checkout_session_id:f.receipts[match?0:1].checkout_session_id};
+ await assert.rejects(throttled(f).accept(...f.signed('payment.succeeded',notice)),/429/);
+ await assert.rejects(throttled(f).accept(...f.signed()),/429/);
+ const restored=creditLedger(f.db,{api:f.api,products:f.products,now:f.now});
+ await assert.rejects(restored.checkout(opts),/pending/);
+ if(match)assert.deepEqual(await restored.checkout(second),b);
+ else await assert.rejects(restored.checkout(second),/pending/);
+ f.receipts[0].lag=f.receipts[1].lag=true;
+ f.step(28*hour);
+ assert.deepEqual(await restored.reconcile(a.id),{paid:false});
+ assert.deepEqual(await restored.reconcile(b.id),match?{paid:false,expired:true}:{paid:false});
+ assert.equal(f.receipts.length,2);
 });
 test('No credit on pending, failed or unsigned notification. Concurrent valid deliveries create one lot',async t=>{
  const {ledger,receipts,signed,step}=fixture(t);

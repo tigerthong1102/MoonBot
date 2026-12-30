@@ -16,7 +16,6 @@ object PlusAttachments {
 
     enum class Status { READY, TOO_LARGE, INVALID }
 
-    // Match the gateway's JPEG size bands using the normalized photo, without decoding pixels.
     private fun photoUnits(image: PendingMessageAttachment): Int {
         val data = image.data
         fun byte(i: Int) = data[i].toInt() and 0xff

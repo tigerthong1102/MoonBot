@@ -189,7 +189,6 @@ el('order').onsubmit=e=>{e.preventDefault();if(!state?.canPay||el('order').hidde
    if(typeof result?.url!=='string'||!/^https:\/\/checkout\.dodopayments\.com\/session\/cks_[\w-]+$/.test(result.url))throw Error('invalid');
    visible('order',false);location.assign(result.url);
  }catch(error){
-   // Authentication clears state. A 429 has already closed payment and scheduled its own delay.
    if(state?.canPay)deferCheckout(0);
    throw error;
  }

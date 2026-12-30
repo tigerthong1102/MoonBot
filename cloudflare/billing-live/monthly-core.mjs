@@ -437,8 +437,6 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
     const ready = !!(allowed && c?.subscription && !review && k?.state === 'ready' && k.cap === g.credits &&
       acceptedTerms(s,owner) && models.length && account?.config.owners.includes(owner));
     const win = windowsFor(s,g).find(w => w.fixed);
-    // Match requireAllowance's grant boundary. Retain the paid chat while
-    // clients poll for a pending upgrade, without reporting a missing receipt.
     const upgradePending = !!s.get("SELECT 1 FROM hosted_upgrades WHERE orderId=? AND grantId=? AND state='pending'",g.orderId,g.id);
     const reconciling = !!g.pending || upgradePending;
     const cancellationPending = !!c?.subscription && payments.cancellationPending(c);

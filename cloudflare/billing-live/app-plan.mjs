@@ -44,7 +44,6 @@ export async function planForUser(stub,user,action,input,via){
    return {reply:d.reply,settling:d.settling===true,...replyInfo(d)};
  }
  const autoRenew = !recurring ? false : s.cancellationPending ? undefined : s.autoRenew ?? s.renew;
- // Monthly preparation is a no-op. A pass may instead miss transiently during a model switch.
  return {via,...(via!=='native'?{canPrepare:!recurring}:{}),...(via!=='native'||recurring?{chatScope}:{}),ready:true,...(typeof autoRenew==='boolean'?{autoRenew}:{}),attachments:s.attachments===true,images:!!s.imageModels?.length,imageModels:s.imageModels??[],plan:s.kind==='pro50'?'pro':s.kind==='subscription'?s.plan:'plus',email:s.email,ends:s.ends,next:s.next,remaining:s.remaining,
     // Never infer depletion from a rounded percentage or an outstanding hold.
     exhausted:s.exhausted===true && s.remaining===0 && !s.reconciling && !s.settling && !s.receiptReview && !s.pending,

@@ -14,7 +14,7 @@
 // moves the window to My Cloud's own page at that bot. Nothing is half-shown.
 import type { Dispatch } from "react";
 import { CLOUD_PLACE, isPlaceId, isPlaceKey, ownId, placeBotsPath, placeEventsPath, placeId, placeKeyOf, type PlaceKey } from "../../shared/place-ids";
-import type { ServerFrame } from "../../shared/wire";
+import type { EventFeedMessage, ServerFrame } from "../../shared/wire";
 import { placeFrame } from "./live-events";
 import { t } from "./i18n";
 import { openOtherPlaceBot, ownServerName } from "./places-together";
@@ -271,7 +271,7 @@ export function keepLive(key: string, cannot: () => boolean | Promise<boolean>, 
     current.onmessage = (event) => {
       if (source !== current) return;
       if (event.lastEventId) since = event.lastEventId;
-      let frame: ServerFrame | { kind: "power"; state?: unknown };
+      let frame: EventFeedMessage["frame"] | { kind: "power"; state?: unknown };
       try { frame = JSON.parse(event.data); } catch { return; }
       if (frame.kind === "ping") return;
       if (frame.kind === "hello") {

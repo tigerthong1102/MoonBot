@@ -330,6 +330,53 @@ it.each(["applied", "denied", "blocked"])("retains the %s receipt when POST repo
   expect(deps.openCreated).not.toHaveBeenCalled();
 });
 
+it.each([
+  ["cancelled", "cancelled", ""],
+  ["cancelled", "interrupted", "cloud:"],
+  ["failed", "interrupted", "s0123abcd:"],
+  ["failed", "recoveryBlocked", ""],
+] as const)("settles the exact source of a %s setup with no destination (%s, %j)", async (state, status, prefix) => {
+  const { deps } = setup();
+  const threadId = prefix + "origin", botId = prefix + "host";
+  const result = { state, bots: [], newTeams: [] };
+  vi.mocked(api).mockResolvedValueOnce({ result, routingState: status === "recoveryBlocked" ? "interrupted" : status,
+    ...(status === "recoveryBlocked" ? { settlementPending: true, message: "Restart to recover" } : {}) });
+  await submitDecision({ ...action, threadId, workOffer: offer }, deps);
+  const decision = deps.current().workDecisions?.get(workDecisionKey(threadId, "request"));
+  const source = { id: "source", workBotRouting: { requestId: "request", sourceBotId: "host", state: "waiting_choice" } } as Message;
+  const ack = (routing: Partial<NonNullable<Message["workBotRouting"]>>) =>
+    acknowledgedRouting(threadId, botId, { ...source, workBotRouting: { ...source.workBotRouting!, ...routing } }, decision);
+  expect(ack({})).toBe(status);
+  expect(ack({ state: "dispatching" })).toBe(status);
+  expect(ack({ requestId: "another" })).toBeUndefined();
+  expect(ack({ sourceBotId: "other" })).toBeUndefined();
+  expect(ack({ targetBotId: "other" })).toBeUndefined();
+  expect(ack({ targetThreadId: "other" })).toBeUndefined();
+  expect(acknowledgedRouting(threadId, botId, { ...source, id: "another" }, decision)).toBeUndefined();
+  expect(acknowledgedRouting(threadId, prefix + "other", source, decision)).toBeUndefined();
+  expect(acknowledgedRouting(prefix + "other", botId, source, decision)).toBeUndefined();
+  expect(deps.openCreated).not.toHaveBeenCalled();
+});
+
+it.each(["no offer", "request", "setup request", "source", "bot", "thread", "another place", "success", "created"])(
+  "leaves the source untouched for a mismatched cancelled receipt (%s)", async field => {
+    const { deps, read } = setup();
+    const setupRequest = { ...offer.teamSetupRequest! };
+    const card = { ...offer, teamSetupRequest: setupRequest };
+    if (field === "request") card.requestId = "other";
+    if (field === "setup request") setupRequest.requestId = "other";
+    if (field === "source") setupRequest.workBotOffer = undefined;
+    if (field === "bot") setupRequest.botId = "other";
+    if (field === "thread") setupRequest.threadId = "other";
+    if (field === "another place") setupRequest.botId = "cloud:host";
+    const result = { state: "cancelled", bots: field === "created" ? [{ id: "new", action: "created" }] : [], newTeams: [] };
+    vi.mocked(api).mockResolvedValueOnce({ result, routingState: field === "success" ? "dispatched" : "cancelled" });
+    await submitDecision({ ...action, workOffer: field === "no offer" ? undefined : card }, deps);
+    const source = { id: "source", workBotRouting: { requestId: "request", state: "waiting_choice" } } as Message;
+    expect(acknowledgedRouting("origin", "host", source, read())).toBeUndefined();
+    expect(deps.openCreated).not.toHaveBeenCalled();
+  });
+
 it.each(["", "cloud:", "s0123abcd:"])("acknowledges only the creation thread in a %s direct submission", async prefix => {
   const { deps } = setup();
   const threadId = prefix + "origin";

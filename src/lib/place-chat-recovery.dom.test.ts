@@ -88,6 +88,7 @@ it("keeps the last approval patch received before its missing row is recovered",
   await reread();
   stream().send({ kind: "message.patch", threadId, message: approval });
   stream().send({ kind: "message.patch", threadId, message: approved });
+  stream().send({ kind: "ping" });
   stream().send({ kind: "message.patch", threadId: "cloud:other", message: approval });
   stream().send({ kind: "message.patch", threadId, message: row("m5") });
   await flush();

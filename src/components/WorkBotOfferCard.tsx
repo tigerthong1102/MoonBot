@@ -1,6 +1,6 @@
 // Modified for StartupBot.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { createdWorkThread, hasRoutingConflict, liveWorkOutcome, refreshWorkDecision, workDecisionKey, workIdInThread, workSourceSnapshot } from "@/state/work-decisions";
+import { acknowledgedRouting, createdWorkThread, hasRoutingConflict, liveWorkOutcome, refreshWorkDecision, workDecisionKey, workIdInThread, workSourceSnapshot } from "@/state/work-decisions";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { useCloudGuest } from "@/lib/cloud-guest";
 import { isRecoveredPlaceBot } from "@/state/open-created-work-bot";
@@ -66,6 +66,17 @@ export function WorkBotOfferCard({ card: live, threadId, messageId }: { card: Op
       ? decision : undefined;
   const liveRoute = liveWorkOutcome(threadId, card, result, source, true, applied?.routing);
   const outcome = liveRoute?.verification ? undefined : liveRoute;
+  const pendingCopy = useStoreSelector(state => {
+    if (!threadId || !outcome?.routing || !source.source || !source.fork) return false;
+    const owner = workIdInThread(threadId, card.teamSetupRequest?.botId);
+    const sourceId = card.teamSetupRequest?.workBotOffer?.sourceMessageId;
+    if (!owner || !sourceId) return false;
+    const rows = source.source.state === "waiting_choice" || source.source.state === "dispatching"
+      ? state.bots.find(bot => bot.id === owner && bot.threadId === threadId)?.messages
+      : state.forkPanel?.messages;
+    const message = rows?.find(row => row.id === sourceId);
+    return !!message && !!acknowledgedRouting(threadId, owner, message, outcome);
+  });
   const recovery = outcome || legacyDecline ? undefined : unresolved;
   const remote = createdId && planned !== null && threadId && canAnswer && !destination && !recovery && result?.state === "applied" &&
     isRecoveredPlaceBot(threadId, createdId);
@@ -90,8 +101,12 @@ export function WorkBotOfferCard({ card: live, threadId, messageId }: { card: Op
   const continued = continuedHere && !recovery && !appliedError && routingState === "dispatched";
   const keepReceipt = !!(applied?.routing || applied?.routingState || (legacyDecline && applied?.legacyDecline)) &&
     (!outcome || hasRoutingConflict(threadId, applied?.routing, source));
+  useLayoutEffect(() => {
+    if (!key || !pendingCopy || !outcome || decision?.phase === "pending" || (applied?.routing && !applied.verification)) return;
+    dispatch({ type: "workDecision", key, expected: decision, decision: { ...outcome, navigationError: applied?.navigationError } });
+  }, [key, pendingCopy, outcome, decision, applied, dispatch]);
   useEffect(() => {
-    if (!key || decision?.phase === "pending" || appliedError || recovery || keepReceipt) return;
+    if (!key || decision?.phase === "pending" || appliedError || recovery || keepReceipt || pendingCopy) return;
     if (continuedHere && !outcome && canAnswer && messageId && card.teamSetupRequest && result) {
       const receipt = { ...card, teamSetupRequest: { ...card.teamSetupRequest, result } };
       dispatch({ type: "workDecision", key, expected: decision,
@@ -99,7 +114,7 @@ export function WorkBotOfferCard({ card: live, threadId, messageId }: { card: Op
     } else if (confirmed && decision) {
       dispatch({ type: "workDecision", key, expected: decision });
     }
-  }, [confirmed, decision, dispatch, key, appliedError, recovery, keepReceipt, continuedHere, outcome, liveRoute, canAnswer, messageId, card, result]);
+  }, [confirmed, decision, dispatch, key, appliedError, recovery, keepReceipt, pendingCopy, continuedHere, outcome, liveRoute, canAnswer, messageId, card, result]);
   const pending = !confirmed && !result && card === live;
   const uncertain = decision?.phase === "uncertain";
   const busy = decision?.phase === "pending";

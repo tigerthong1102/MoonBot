@@ -107,6 +107,10 @@ function matchesDestination(threadId: string, route: NonNullable<Route>, card: O
   return !!destination && (plannedThread === undefined || destination === plannedThread);
 }
 
+function closedWithoutTarget(result?: TeamSetupResult) {
+  return (result?.state === "cancelled" || result?.state === "failed") && result.bots.length === 0;
+}
+
 export function acknowledgedRouting(threadId: string, botId: string, message: Message, decision?: WorkDecision) {
   const route = message.workBotRouting;
   if (!route?.requestId || (route.state !== "waiting_choice" && route.state !== "dispatching")) return;
@@ -117,6 +121,12 @@ export function acknowledgedRouting(threadId: string, botId: string, message: Me
   const setup = receipt?.teamSetupRequest;
   if (setup && (workIdInThread(threadId, setup.botId) !== botId || workIdInThread(threadId, setup.threadId) !== threadId ||
       (setup.workBotOffer?.sourceMessageId && setup.workBotOffer.sourceMessageId !== message.id))) return;
+  if (closedWithoutTarget(result)) {
+    if (!setup?.workBotOffer?.sourceMessageId || receipt?.requestId !== route.requestId || setup.requestId !== route.requestId ||
+        routing || route.targetBotId != null || route.targetThreadId != null) return;
+    const status = decision.routingState;
+    return status === "cancelled" || status === "interrupted" || status === "recoveryBlocked" ? status : undefined;
+  }
   const target = result?.state === "denied" ? botId : workIdInThread(threadId, result?.bots.find(bot => bot.action === "created")?.id);
   if (!target || !matchesDestination(threadId, route, receipt, result, target)) return;
   return routing?.recoveryBlocked ? "recoveryBlocked" as const : routing?.state ?? decision.routingState;
@@ -322,14 +332,16 @@ export async function submitDecision(action: Extract<Action, { type: "decideRequ
     if (key && Array.isArray(response?.result?.bots)) {
       result = response.result;
       decision = { phase: "applied", result };
-      if (result?.state === "applied" || result?.state === "denied") {
-        const card = action.workOffer;
-        const setup = card?.teamSetupRequest;
-        if (card?.requestId === requestId && setup?.requestId === requestId && setup.workBotOffer?.sourceMessageId &&
-            workIdInThread(threadId, setup.threadId) === threadId) {
-          decision.receipt = { ...card, teamSetupRequest: { ...setup, result } };
-        }
-        const routingState = response.routingState;
+      const routingState = response.routingState;
+      const routed = result?.state === "applied" || result?.state === "denied";
+      const closed = closedWithoutTarget(result) && (routingState === "cancelled" || routingState === "interrupted");
+      const card = action.workOffer;
+      const setup = card?.teamSetupRequest;
+      if ((routed || closed) && card?.requestId === requestId && setup?.requestId === requestId && setup.workBotOffer?.sourceMessageId &&
+          workIdInThread(threadId, setup.threadId) === threadId && workIdInThread(threadId, setup.botId)) {
+        decision.receipt = { ...card, teamSetupRequest: { ...setup, result } };
+      }
+      if (routed || (closed && decision.receipt)) {
         if (routingState === "dispatching") decision.verification = "dispatching";
         if (routingState === "interrupted") decision.routingState = response.settlementPending ? "recoveryBlocked" : "interrupted";
         if (routingState === "dispatched" || routingState === "held_for_review" || routingState === "cancelled") decision.routingState = routingState;

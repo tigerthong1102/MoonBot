@@ -36,6 +36,9 @@ it("limits the opening heading and recovery script to the hosted index", () => {
   expect(web.index).toMatch(/<h1\b[^>]*url\(['"]?\/startupbot-icon-192\.png['"]?\)[^>]*>StartupBot<\/h1>/);
   expect(web.index).toContain('<span id="web-opening-status" role="status">Opening the app</span>');
   expect(web.index).toContain('<progress aria-labelledby="web-opening-status"');
+  const reloadPath = web.index.match(/<a href="([^"]*)"[^>]*>↻ Reload<\/a>/)?.[1];
+  const current = new URL("https://app.startupbot.ai/connect?source=fixture");
+  expect(new URL(reloadPath, current).href).toBe(current.href);
   expect(web.index).toContain('src="/startupbot-entry.js"');
   expect(web.assets.get("startupbot-entry.js")).toBe(readFileSync(new URL("cloudflare/browser-app/entry-recovery.js", root), "utf8"));
   expect(web.rail).toBe(readFileSync(new URL("rail.html", root), "utf8"));

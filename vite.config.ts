@@ -43,7 +43,7 @@ function hostedTabTitle(): Plugin {
               <h1 style="font-size:20px;font-weight:600;margin:0;padding-top:68px;background:url('/startupbot-icon-192.png') center top/56px 56px no-repeat">StartupBot</h1>
               <span id="web-opening-status" role="status">Opening the app</span>
               <progress aria-labelledby="web-opening-status" style="width:140px;height:5px"></progress>
-              <a href="/" style="color:inherit;display:grid;place-items:center;min-height:44px">↻ Reload</a>
+              <a href="" style="color:inherit;display:grid;place-items:center;min-height:44px">↻ Reload</a>
             </div>
           </div>`);
       }

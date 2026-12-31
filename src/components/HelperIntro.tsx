@@ -21,11 +21,10 @@ interface IntroProps {
   message: Message;
   /** The person wrote after it, or dismissed it: its asks and setup go. */
   answered: boolean;
-  /** Its follow-up after the look around (helperFollowup), drawn under it in Simple mode. */
   followup?: Message;
 }
 
-/** MausBot's first message: Simple mode's few short bubbles and follow-up, or Advanced mode's one bubble with asks. */
+/** MausBot's first message: Simple mode's short greeting and setup actions, or Advanced mode's one bubble with asks. */
 export function HelperIntro(props: IntroProps) {
   return useAdvancedMode() ? <AdvancedHelperIntro {...props} /> : <SimpleHelperIntro {...props} />;
 }

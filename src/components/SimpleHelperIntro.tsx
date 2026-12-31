@@ -6,7 +6,7 @@ import { useWelcomeLines } from "@/lib/ken-welcome";
 import { cn } from "@/lib/cn";
 import { DEFAULT_BOT_NAME, introChips, introStaged, stageIntro, useWelcomingBot } from "@/lib/default-bot";
 import { offersNotificationChip, useNotificationStatus } from "@/lib/notification-status";
-import { activeLocale, t } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { detectSetupWithin, localSetupImport, setupImportApi } from "@/lib/setup-import";
 import { api, type Bot, type InstanceInfo, type Message } from "@/state/store";
 import { sameFields, useStoreSelector } from "@/state/store-select";
@@ -14,20 +14,15 @@ import { useTeamPeople, type TeamPeople } from "@/state/team-people";
 import { freeFallback } from "../../shared/ai-ranking";
 import { greetingName } from "../../shared/greeting-name";
 import { followupText, type HelperFollowupFacts } from "../../shared/helper-followup";
-import { BotAvatar } from "./Avatar";
 import { joinedCorners, SIMPLE_BOT_BUBBLE, SIMPLE_BUBBLE_MAX } from "./chat-bubble";
-import { loadAppCards } from "./bot-settings/useBotApps";
 import { engineReady } from "./EngineLibrary";
 import { IntroChips } from "./HelperSetup";
 import { usePrefersReducedMotion } from "./mascot-clock";
 import { preloadConnectedApps } from "@/lib/connected-apps";
 
-export const INTRO_TIMING = { first: 300, line: 700, typing: 600, followup: 2_400, chips: 150, noAi: 600 } as const;
+export const INTRO_TIMING = { first: 300, line: 700, chips: 150 } as const;
 const LOOK_MS = 3_000;
-const DELAYS = [INTRO_TIMING.first, INTRO_TIMING.line, INTRO_TIMING.typing, INTRO_TIMING.followup, INTRO_TIMING.chips];
-const TYPING = 3;
-const FOLLOWUP = 4;
-const ALL = DELAYS.length;
+const DELAYS = [INTRO_TIMING.first, INTRO_TIMING.line, INTRO_TIMING.chips];
 
 export function introLines(input: { name: string; chief: boolean; ceo?: boolean; person?: string; team?: string }): [string, string] {
   const team = input.team ? t("helperIntro.team", { team: input.team }) : "";
@@ -37,9 +32,8 @@ export function introLines(input: { name: string; chief: boolean; ceo?: boolean;
   return [hello, [lead, team].filter(Boolean).join(" ")];
 }
 
-/** The follow-up in the viewer's language. */
-export function followupLine(facts: HelperFollowupFacts): string {
-  return followupText(facts, (key, params) => t(key, params), (items) => new Intl.ListFormat(activeLocale(), { style: "long", type: "conjunction" }).format(items));
+export function followupLine(facts: Pick<HelperFollowupFacts, "ai" | "connects">): string | undefined {
+  return followupText(facts, (key, params) => t(key, params));
 }
 
 /** Who a User reads connects the AI, once the team's people are known; nothing for someone who can connect one themselves. */
@@ -54,65 +48,50 @@ function thinksWith(bot: Bot | undefined, instances: readonly InstanceInfo[]): H
 }
 
 interface Look {
-  apps: string[] | null;
+  appsConnected: boolean;
   phonePaired?: boolean;
   importFound?: boolean;
   settled: boolean;
 }
 
-/** A real look around, without asking an AI: the apps connected here, a paired phone, skills to bring in. Settles within
- * LOOK_MS; anything not known by then is left out. `deep` also looks for skills on this computer. */
-function useLookAround(deep: boolean): Look {
-  const [found, setFound] = useState<Look>({ apps: null, settled: false });
+function useSetupStatus(enabled: boolean): Look {
+  const [found, setFound] = useState<Look>({ appsConnected: false, settled: false });
   useEffect(() => {
+    if (!enabled) return;
     let active = true;
-    const apps = Promise.all([preloadConnectedApps(), loadAppCards()])
-      .then(([inventory, cards]) => Object.entries(inventory.services).filter(([, status]) => status.connected)
-        .map(([slug]) => cards.get(slug)?.label ?? slug))
-      .catch(() => null);
+    const apps = preloadConnectedApps()
+      .then((inventory) => Object.values(inventory.services).some((status) => status.connected))
+      .catch(() => false);
     const phones = api<{ phones?: unknown[] }>("/api/phones").then((response) => (response.phones?.length ?? 0) > 0).catch(() => undefined);
-    const look = deep && localSetupImport(false) ? detectSetupWithin(setupImportApi) : null;
+    const look = localSetupImport(false) ? detectSetupWithin(setupImportApi) : null;
     const timer = setTimeout(() => { if (active) setFound((now) => ({ ...now, settled: true })); }, LOOK_MS);
-    void Promise.all([apps, phones, look?.found ?? null]).then(([appNames, phonePaired, detection]) => {
-      if (active) setFound({ apps: appNames, phonePaired, importFound: Boolean(detection), settled: true });
+    void Promise.all([apps, phones, look?.found ?? null]).then(([appsConnected, phonePaired, detection]) => {
+      if (active) setFound({ appsConnected, phonePaired, importFound: Boolean(detection), settled: true });
     });
     return () => {
       active = false;
       clearTimeout(timer);
       look?.cancel();
     };
-  }, [deep]);
+  }, [enabled]);
   return found;
 }
 
-/** How far the intro has come: everything at once, or part by part when a first run has just landed here (stageIntro).
- * The follow-up waits for its facts, and comes at once when they arrive after its time. Reduced motion shows everything
- * at once. */
-function useArrival(first: boolean, ai: boolean, ready: boolean): { shown: number; staged: boolean } {
+function useArrival(first: boolean) {
   const reduced = usePrefersReducedMotion();
-  const animate = first && !reduced;
-  const [run, setRun] = useState<number | null>(null);
-  const [late, setLate] = useState(false);
-  const readyNow = useRef(ready);
-  readyNow.current = ready;
+  const [step, setStep] = useState<number | null>(null);
   useEffect(() => {
-    if (animate) setRun(0);
-  }, [animate]);
+    if (first && !reduced) setStep(0);
+  }, [first, reduced]);
   useEffect(() => {
-    if (run === null || run >= ALL) return;
-    const next = run + 1 === TYPING && !ai ? FOLLOWUP : run + 1;
-    if (next === FOLLOWUP && late) {
-      if (ready) setRun(FOLLOWUP);
-      return;
-    }
-    const wait = next === FOLLOWUP && !ai ? INTRO_TIMING.noAi : DELAYS[next - 1]!;
-    const timer = setTimeout(() => (next === FOLLOWUP && !readyNow.current ? setLate(true) : setRun(next)), wait);
+    if (step === null || step >= DELAYS.length || reduced) return;
+    const timer = setTimeout(() => setStep(step + 1), DELAYS[step]);
     return () => clearTimeout(timer);
-  }, [run, ai, ready, late]);
-  return { shown: run ?? (animate ? 0 : ALL), staged: run !== null };
+  }, [step, reduced]);
+  return { shown: reduced ? DELAYS.length : step ?? (first ? 0 : DELAYS.length), staged: !reduced && step !== null };
 }
 
-export function SimpleHelperIntro({ botId, threadId, message, answered, followup }: {
+export function SimpleHelperIntro({ botId, message, answered, followup }: {
   botId: string; threadId: string; message: Message; answered: boolean; followup?: Message;
 }) {
   const state = useStoreSelector((s) => ({ bots: s.bots, config: s.config, instances: s.instances }), sameFields);
@@ -123,12 +102,11 @@ export function SimpleHelperIntro({ botId, threadId, message, answered, followup
   const person = greetingName(state.config?.profile?.name) || undefined;
   const welcome = useWelcomeLines(message.kenWelcome && isDefaultCeo(bot) ? message.id : undefined, bot?.name ?? DEFAULT_BOT_NAME, answered);
   const lines = welcome ?? introLines({ name: bot?.name ?? DEFAULT_BOT_NAME, chief: Boolean(bot?.chiefOfStaff), ceo: isDefaultCeo(bot), person, team });
-  const look = useLookAround(!answered);
+  const setup = useSetupStatus(!answered);
   const ai = thinksWith(bot, state.instances);
-  const connects = whoConnectsAi(useTeamPeople());
+  const people = useTeamPeople();
+  const connects = people ? whoConnectsAi(people) : team ? followup?.helperFollowup?.connects : undefined;
 
-  // A first run's intro plays once: it asks for the follow-up, which then stays in the conversation. One the person could
-  // already see when the first run landed keeps its lines rather than vanishing to arrive again.
   const [first, setFirst] = useState(false);
   const due = !hidden && introStaged(botId);
   const seen = useRef(false);
@@ -140,42 +118,25 @@ export function SimpleHelperIntro({ botId, threadId, message, answered, followup
     stageIntro(null);
     setFirst(true);
   }, [due]);
-  const [posted, setPosted] = useState<HelperFollowupFacts | null>(null);
-  const [unsaved, setUnsaved] = useState(false);
-  const asked = useRef(false);
-  useEffect(() => {
-    if (message.kenWelcome || !first || !look.settled || followup || asked.current) return;
-    asked.current = true;
-    void api<{ message?: Message }>(`/api/bots/${encodeURIComponent(botId)}/helper-followup`, {
-      method: "POST",
-      body: JSON.stringify({ threadId, ai, apps: look.apps ?? [] }),
-    }).then((answer) => (answer.message?.helperFollowup ? setPosted(answer.message.helperFollowup) : setUnsaved(true)), () => setUnsaved(true));
-  }, [message.kenWelcome, first, look.settled, look.apps, followup, botId, threadId, ai]);
-
-  // An intro from before follow-ups were written says what it sees, without saving it.
-  const local: HelperFollowupFacts | null = look.settled && (message.kenWelcome || unsaved || !(first || due))
-    ? { ai, apps: look.apps ?? [], bots: state.bots.filter((candidate) => !candidate.hidden && !candidate.defaultBot).length, routines: 0 }
-    : null;
-  const said = followup?.helperFollowup ?? posted ?? local;
-  const facts = said && connects !== undefined ? { connects, ...said } : said;
-  const { shown, staged } = useArrival(!message.kenWelcome && (first || due) && !seen.current, ai !== "none", facts !== null);
+  const { shown, staged } = useArrival(!message.kenWelcome && (first || due) && !seen.current);
   const notifications = useNotificationStatus().status;
   if (hidden || welcome === null) return null;
 
-  const report = shown >= FOLLOWUP && facts && (!welcome || (!answered && facts.ai !== "own"));
-  const bubbles = [...lines.slice(0, shown), ...(report && facts ? [followupLine(facts)] : [])];
-  const chips = answered || shown < ALL || !facts ? [] : introChips({
+  const showSetup = !answered && shown >= DELAYS.length && setup.settled;
+  const hint = showSetup && followupLine({ ai, connects });
+  const bubbles = lines.slice(0, shown);
+  if (hint) bubbles.push(hint);
+  const chips = !showSetup ? [] : introChips({
     aiReady: ai === "own",
     ownBots: state.bots.filter((candidate) => !candidate.hidden && !candidate.defaultBot).length,
     onCloud: state.config?.cloudHome === true,
     team: Boolean(state.config?.team),
     remote: typeof window !== "undefined" && window.ogb?.remoteClient?.active === true,
-    appsConnected: Boolean(look.apps?.length),
-    phonePaired: look.phonePaired,
-    importFound: look.importFound,
+    appsConnected: setup.appsConnected,
+    phonePaired: setup.phonePaired,
+    importFound: setup.importFound,
     notificationsOff: offersNotificationChip(notifications),
   });
-  const typing = staged && ai !== "none" && shown === TYPING && Boolean(bot);
   return (
     <div data-helper-intro={message.id} className="flex w-full flex-col items-start gap-1">
       {bubbles.map((text, index) => (
@@ -190,12 +151,6 @@ export function SimpleHelperIntro({ botId, threadId, message, answered, followup
           {text}
         </div>
       ))}
-      {typing && bot && (
-        <div role="status" data-helper-typing="" className="mt-1.5 flex items-center gap-2">
-          <BotAvatar bot={bot} size={32} state="thinking" />
-          <span className="text-[14px] leading-5 text-ink-tertiary">{t("helperIntro.typing")}</span>
-        </div>
-      )}
       <IntroChips chips={chips} />
     </div>
   );

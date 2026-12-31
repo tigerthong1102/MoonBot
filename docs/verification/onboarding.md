@@ -2,8 +2,7 @@
 
 When an AI is ready, a new desktop installation opens directly in Ken's chat. The first two bubbles introduce Ken
 and ask what to prioritize. No inventory report is added to the conversation. Setup chips offer actions that are
-still available. Other built-in helpers introduce themselves and describe their role in two bubbles. A separate
-follow-up can show details about their workspace or AI setup.
+still available. Other built-in helpers introduce themselves and describe their role in two bubbles. People without an AI connection can still see how to set one up.
 
 With no AI working, one screen comes first, "Welcome to OpenMausBot": the sign-ins (Claude, ChatGPT and
 OpenCode) with "Other ways to connect · Set up later" under them; once an AI answers its one test message, or Set up
@@ -176,7 +175,7 @@ pnpm exec vitest run src/lib/onboarding.test.ts src/lib/default-bot.test.ts src/
 - `src/components/onboarding/ConnectAi.test.ts` covers the recommended sign-in,
   Other ways and the failed check.
 - `src/components/HelperIntro.test.ts` covers the two introductory bubbles in each language,
-  setup chips, staged arrival and separate follow-ups for other helpers.
+  setup chips, staged arrival and the absence of automatic workspace reports.
 - `src/lib/corner-popup.test.ts` and `src/components/AppNotices.test.ts` keep
   every corner notice out of the first conversation until a reply;
   `src/components/onboarding/FirstConversationTour.test.ts` keeps its

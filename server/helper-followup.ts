@@ -1,5 +1,3 @@
-// POST /api/bots/:id/helper-followup (routes/bot-messages.ts): MausBot's follow-up after its first look around, written
-// once under its intro as a real bot message. Its client says what it saw (an AI, the apps); the counts are the server's.
 import { z } from "zod";
 
 import { defaultBotPerson } from "../shared/default-bot.ts";
@@ -49,12 +47,13 @@ export function followupFacts(
   };
 }
 
-/** The follow-up to append to `transcript`, or the one already there: a conversation gets one, under MausBot's intro. */
 export function helperFollowup(transcript: readonly Message[], facts: () => HelperFollowupFacts):
-  { existing: Message } | { append: Omit<Message, "id" | "at"> } | null {
+  { skipped: true } | { existing: Message } | { append: Omit<Message, "id" | "at"> } | null {
   if (!transcript.some((message) => message.helperIntro)) return null;
   const existing = transcript.find((message) => message.helperFollowup);
-  if (existing) return { existing };
+  if (existing) return existing.helperFollowup?.ai === "own" ? { skipped: true } : { existing };
   const found = facts();
-  return { append: { role: "bot", kind: "text", text: englishFollowup(found), helperFollowup: found } };
+  const text = englishFollowup(found);
+  if (!text) return { skipped: true };
+  return { append: { role: "bot", kind: "text", text, helperFollowup: found } };
 }

@@ -12,7 +12,7 @@ import type { HelperFollowupFacts } from "../../shared/helper-followup";
 const f = vi.hoisted(() => ({
   state: {} as Record<string, unknown>, dispatch: vi.fn(), advanced: false, local: false, reduced: false,
   services: {} as Record<string, { connected: boolean }>, phones: [] as unknown[], found: null as unknown, detect: vi.fn(),
-  followups: [] as unknown[], saves: true, bots: 0, routines: 0, welcome: vi.fn(),
+  followups: [] as unknown[], welcome: vi.fn(),
 }));
 vi.mock("@/state/store", () => ({
   useStore: () => ({ state: f.state, dispatch: f.dispatch }),
@@ -22,14 +22,11 @@ vi.mock("@/state/store", () => ({
     if (path.endsWith("/helper-followup")) {
       const body = JSON.parse(init?.body ?? "{}");
       f.followups.push(body);
-      if (!f.saves) throw new Error("older server");
-      return { message: { id: "f", role: "bot", kind: "text", at: 2, text: "", helperFollowup: { ai: body.ai, apps: body.apps, bots: f.bots, routines: f.routines } } };
     }
     return {};
   },
 }));
-vi.mock("./PluginsPanel", () => ({ preloadConnectedApps: async () => ({ services: f.services, authoritative: true }) }));
-vi.mock("./bot-settings/useBotApps", () => ({ loadAppCards: async () => new Map([["gmail", { label: "Gmail" }], ["github", { label: "GitHub" }]]) }));
+vi.mock("@/lib/connected-apps", () => ({ preloadConnectedApps: async () => ({ services: f.services, authoritative: true }) }));
 vi.mock("./Avatar", () => ({ BotAvatar: () => null }));
 vi.mock("./mascot-clock", () => ({ usePrefersReducedMotion: () => f.reduced }));
 vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => f.advanced }));
@@ -86,9 +83,6 @@ beforeEach(() => {
   f.phones = [];
   f.found = null;
   f.followups = [];
-  f.saves = true;
-  f.bots = 0;
-  f.routines = 0;
   f.state = { bots: [maus()], instances: [claude(true)], config: { profile: { name: "" } } };
   stageIntro(null);
   setWelcomingBot(null);
@@ -120,6 +114,10 @@ describe("what Ken says first", () => {
     expect(introLines({ name, chief: true, ceo: true })).toEqual([t("helperIntro.hello", { name }), t("helperIntro.ceo")]);
     expect(introLines({ name, chief: false })).toEqual([t("helperIntro.hi.helper", { name }), t("helperIntro.lead.helper")]);
     expect(introLines({ name, chief: false, team: "Acme" })).toHaveLength(2);
+    await show(false, saved({ ai: "own", apps: [], bots: 0, routines: 0 }));
+    expect(lines()).toEqual([t("helperIntro.hello", { name }), t("helperIntro.ceo")]);
+    expect(host.querySelector("[data-helper-followup]")).toBeNull();
+    expect(f.followups).toEqual([]);
   });
 
   it("keeps a helper's lines for a Ken that is not the Chief", () => {
@@ -129,33 +127,28 @@ describe("what Ken says first", () => {
     expect(member[1]).toBe("Ask me how to do anything here. I can set up bots, apps and routines with you. On Acme, I'm here for you and look after your own bots.");
   });
 
-  it("follows up on what it found, never naming the AI it thinks with", () => {
-    const none = { apps: [], bots: 0, routines: 0 };
-    expect(followupLine({ ai: "own", ...none })).toBe("I looked around and nothing's waiting on you yet. There's no unfinished work, no other bots or routines, and no apps are connected so far. If you'd like me to keep an eye on your day, I can connect your email and calendar so I can flag what matters each morning. Just say the word, or hand me whatever's on your plate today.");
-    expect(followupLine({ ai: "own", apps: [], bots: 1, routines: 3 })).toContain("You have 1 other bot and 3 routines, and no apps are connected so far.");
-    expect(followupLine({ ai: "own", apps: [], bots: 2, routines: 0 })).toContain("You have 2 other bots and no routines,");
-    expect(followupLine({ ai: "own", apps: ["Gmail", "GitHub"], bots: 0, routines: 0 })).toBe("I looked around and nothing's waiting on you yet. I can already use Gmail and GitHub. Hand me whatever's on your plate today, or ask me to set up a bot for something you do every week.");
-    expect(followupLine({ ai: "own", apps: ["Gmail", "GitHub", "Slack", "Notion", "Linear"], bots: 0, routines: 0 })).toContain("Gmail, GitHub, Slack, and 2 more");
-    expect(followupLine({ ai: "none", ...none })).toBe(t("helperIntro.followup.noAi"));
-    expect(followupLine({ ai: "backup", ...none })).toContain("free backup model");
+  it("only gives setup guidance when a connection is missing", () => {
+    expect(followupLine({ ai: "own" })).toBeUndefined();
+    expect(followupLine({ ai: "own", connects: "Olive" })).toBeUndefined();
+    expect(followupLine({ ai: "none" })).toBe(t("helperIntro.followup.noAi"));
+    expect(followupLine({ ai: "backup" })).toContain("free backup model");
     expect(whoConnectsAi(null), "off a team").toBeUndefined();
-    expect(followupLine({ ai: "backup", ...none, connects: "" })).toBe(t("helperIntro.followup.backupTeamOwner"));
-    expect(followupLine({ ai: "own", ...none, connects: "Olive" }), "with an AI there is nothing to connect").toContain("nothing's waiting");
+    expect(followupLine({ ai: "backup", connects: "" })).toBe(t("helperIntro.followup.backupTeamOwner"));
   });
 });
 
 describe("in the chat (Simple mode)", () => {
-  it("draws its lines and follow-up as the chat's own bubbles, with chips for only what is missing", async () => {
+  it("omits the saved inventory report and keeps setup actions", async () => {
     f.services = { gmail: { connected: false } };
     await show(false, saved({ ai: "own", apps: [], bots: 0, routines: 0 }));
-    expect(lines()).toHaveLength(3);
-    expect(host.querySelector("[data-helper-followup]")?.textContent).toContain("nothing's waiting on you yet");
+    expect(lines()).toHaveLength(2);
+    expect(host.querySelector("[data-helper-followup]")).toBeNull();
     const first = host.querySelector<HTMLElement>('[data-helper-line="0"]')!;
     expect(first.dataset.chatBubble, "the chat's own Simple bubble").toBe("simple");
     expect(first.className).toContain(SIMPLE_BOT_BUBBLE);
     expect(chips()).toEqual(["apps", "phone", "cloud"]);
     expect([...host.querySelectorAll("[data-helper-step]")].map((node) => node.textContent)).toEqual(["Connect email & calendar", "Connect your phone", "Try Cloud"]);
-    expect(f.followups, "only a first run asks for a follow-up").toEqual([]);
+    expect(f.followups).toEqual([]);
   });
 
   it("tells a User the team's owner connects the AI, even under a follow-up written before it knew to", async () => {
@@ -227,7 +220,7 @@ describe("in the chat (Simple mode)", () => {
   it("drops the chips once the person has written, and no longer looks for skills", async () => {
     f.local = true;
     await show(true, saved({ ai: "own", apps: [], bots: 0, routines: 0 }));
-    expect(lines()).toHaveLength(3);
+    expect(lines()).toHaveLength(2);
     expect(chips()).toEqual([]);
     expect(f.detect).not.toHaveBeenCalled();
   });
@@ -253,40 +246,34 @@ describe("in the chat (Simple mode)", () => {
 });
 
 describe("as a first run lands in the chat", () => {
-  it("arrives part by part: two lines, the bot typing, its follow-up (written once by the server), then the chips", async () => {
+  it("shows two lines and setup actions without a typing pause or an inventory post", async () => {
     vi.useFakeTimers();
-    f.bots = 2;
     stageIntro("maus");
     await show();
     expect(lines()).toEqual([]);
-    expect(f.followups, "asked for once its look around settles").toEqual([{ threadId: "t", ai: "own", apps: [] }]);
     await tick(INTRO_TIMING.first);
     expect(lines()).toHaveLength(1);
     await tick(INTRO_TIMING.line);
     expect(lines()).toHaveLength(2);
-    expect(host.querySelector("[data-helper-typing]")).toBeNull();
-    await tick(INTRO_TIMING.typing);
-    expect(host.querySelector("[data-helper-typing]")?.textContent).toContain("Typing…");
-    await tick(INTRO_TIMING.followup - 1);
-    expect(lines()).toHaveLength(2);
-    await tick(1);
-    expect(lines()[2], "the server's counts").toContain("You have 2 other bots and no routines");
-    expect(host.querySelector("[data-helper-typing]")).toBeNull();
     expect(chips()).toEqual([]);
     await tick(INTRO_TIMING.chips);
+    expect(host.querySelector("[data-helper-typing]")).toBeNull();
     expect(chips()).toEqual(["apps", "phone", "cloud"]);
+    await tick(5000);
     await show();
-    expect(f.followups, "never asked twice").toHaveLength(1);
+    expect(lines()).toHaveLength(2);
+    expect(f.followups).toEqual([]);
   });
 
-  it("keeps lines the person could already see when the first run lands, and still saves its follow-up once", async () => {
+  it("keeps the visible greeting even if a legacy report arrives later", async () => {
     vi.useFakeTimers();
     await show();
-    expect(lines()).toHaveLength(3);
+    const original = lines();
+    expect(original).toHaveLength(2);
     stageIntro("maus");
-    await show();
-    expect(lines(), "nothing vanishes to arrive again").toHaveLength(3);
-    expect(f.followups).toEqual([{ threadId: "t", ai: "own", apps: [] }]);
+    await show(false, saved({ ai: "own", apps: ["Gmail"], bots: 2, routines: 3 }));
+    expect(lines()).toEqual(original);
+    expect(f.followups).toEqual([]);
   });
 
   it("still arrives part by part when it was drawn only behind the welcome's cover", async () => {
@@ -311,18 +298,17 @@ describe("as a first run lands in the chat", () => {
     await tick(INTRO_TIMING.first);
     await tick(INTRO_TIMING.line);
     expect(lines()).toHaveLength(2);
-    await tick(INTRO_TIMING.noAi);
+    await tick(INTRO_TIMING.chips);
     expect(host.querySelector("[data-helper-typing]")).toBeNull();
     expect(lines()[2]).toBe(t("helperIntro.followup.noAi"));
   });
 
-  it("shows everything at once with reduced motion, and says what it saw itself when the server can't save it", async () => {
+  it("shows the greeting and actions at once with reduced motion", async () => {
     f.reduced = true;
-    f.saves = false;
     stageIntro("maus");
     await show();
-    expect(f.followups).toHaveLength(1);
-    expect(lines()).toHaveLength(3);
+    expect(f.followups).toEqual([]);
+    expect(lines()).toHaveLength(2);
     expect(chips()).toEqual(["apps", "phone", "cloud"]);
   });
 });
@@ -440,7 +426,7 @@ describe("StartupBot CEO greetings", () => {
     await view("old-answered", true);
     expect(lines()).toHaveLength(2);
     await show(true, saved({ ai: "own", apps: [], bots: 0, routines: 0 }));
-    expect(lines()).toHaveLength(3);
+    expect(lines()).toHaveLength(2);
     expect(f.welcome).not.toHaveBeenCalled();
   });
 });

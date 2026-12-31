@@ -270,6 +270,7 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
     form.append(node("h3",t("registration")),node("p",companyCaption(profile.name,id)));
     const fields={};
     const values=()=>Object.fromEntries(Object.entries(fields).map(([name,field])=>[name,field.value]));
+    const registrationValues=()=>Object.fromEntries(Object.entries(fields).map(([name,field])=>[name,field.value.trim()]));
     for (const [name,limit] of Object.entries({legalName:160,number:80,authority:160,issuedOn:10})) {
       const field=fields[name]=node("input");
       field.name=name;
@@ -365,7 +366,7 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
         fields.legalName.reportValidity();
         return;
       }
-      void save(Object.fromEntries(Object.entries(fields).map(([name,field])=>[name,field.value.trim()])));
+      void save(registrationValues());
     };
     if (!paused) {
       const submit=button("registrationSave",null);
@@ -396,7 +397,7 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
         form.append(remove);
       }
     } else {
-      const retry=button("retry",()=>reconcile(values()));
+      const retry=button("retry",()=>reconcile(registrationValues()));
       notice.replaceChildren(node("span",t("opc_locked")),retry);
     }
     content.replaceChildren(returnButton,form);

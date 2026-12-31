@@ -61,10 +61,17 @@ it("shows the code immediately, recovers a declined request and verifies only af
   await vi.advanceTimersByTimeAsync(1);
   expect(confirmations).toEqual([{email,otp:"01234567"}]);
   address.elements.email.value="other@example.test";
+  code.value="87654321";
+  verify.requestSubmit();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(confirmations).toHaveLength(1);
   address.elements.email.dispatchEvent(new Event("input"));
   expect(verify.hidden).toBe(true);
   expect(code.value).toBe("");
+  code.value="87654321";
+  expect(code.checkValidity()).toBe(true);
   verify.requestSubmit();
+  await vi.advanceTimersByTimeAsync(1);
   expect(confirmations).toHaveLength(1);
   address.elements.email.value=email;
   address.elements.email.dispatchEvent(new Event("input"));
@@ -73,6 +80,6 @@ it("shows the code immediately, recovers a declined request and verifies only af
   code.value="12345678";
   verify.requestSubmit();
   await vi.advanceTimersByTimeAsync(1);
-  expect(confirmations.at(-1)).toEqual({email,otp:"12345678"});
+  expect(confirmations).toEqual([{email,otp:"01234567"},{email,otp:"12345678"}]);
   expect(requests).toHaveLength(2);
 });

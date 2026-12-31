@@ -234,9 +234,13 @@ export function memoryLibrary({id,content,node,t,button,request,guardEditor,pick
         validation.hidden=true;
         approved.checked=false;
       };
-      const picked=new Set(prior?.companyIds ?? [id]);
-      const selected=new Set(prior?.workIds ?? []);
+      const originalCompanies=prior?.companyIds ?? [id],originalWork=prior?.workIds ?? [];
+      const picked=new Set(originalCompanies);
+      const selected=new Set(originalWork);
       let allWork=!selected.size;
+      const sameScope=()=>allWork===!selected.size &&
+        originalCompanies.length===picked.size && originalCompanies.every(key=>picked.has(key)) &&
+        originalWork.length===selected.size && originalWork.every(key=>selected.has(key));
       const toggle=(section,label,key,set,locked,after)=>{
         const control=node("input");
         control.type="checkbox";
@@ -303,14 +307,15 @@ export function memoryLibrary({id,content,node,t,button,request,guardEditor,pick
         dirty=true;
         if (kind.contains(event.target)) kindBeforeFile=undefined;
       };
-      const undoFile=button("cancel",()=>{
+      const undoFile=button("undoFile",()=>{
         if (extracting || saveLocked() || !form.isConnected) return;
         file.value="";
         resetSelection();
+        dirty=!sameScope() || kind.value!==(prior?.kind ?? "note") || title.value!==(prior?.title ?? "") ||
+          location.value!==(prior?.location ?? "") || note.value!==displayedNote || approved.checked!==(prior?.approved ?? false);
         file.focus();
       });
       undoFile.dataset.memoryUndoFile="";
-      undoFile.textContent=t("memory_file")+" · "+t("cancel");
       function resetSelection() {
         undoFile.remove();
         pick.dataset.memoryFile=initialFile;
@@ -376,10 +381,8 @@ export function memoryLibrary({id,content,node,t,button,request,guardEditor,pick
         const item={key:prior?.key ?? "",revision:prior?.revision ?? 0,kind:kind.value,title:title.value.trim(),
           location:location.value.trim(),note:editedNote===displayedNote ? originalNote : editedNote,
           approved:approved.checked,companyIds:[...picked],workIds:[...selected]};
-        const unchanged=prior && !source && allWork===!selected.size &&
-          ["kind","title","note","location"].every(key=>item[key]===prior[key]) &&
-          prior.companyIds.length===picked.size && prior.companyIds.every(key=>picked.has(key)) &&
-          prior.workIds.length===selected.size && prior.workIds.every(key=>selected.has(key));
+        const unchanged=prior && !source && sameScope() &&
+          ["kind","title","note","location"].every(key=>item[key]===prior[key]);
         if (unchanged && item.approved===prior.approved) {
           dirty=false;
           return void open();

@@ -43,7 +43,9 @@ async function editor(prior,receipt=item=>item) {
   const field=name=>form.querySelector('[name="'+name+'"]');
   const choose=async (name,contents)=>{
     const file=field("file");
-    Object.defineProperty(file,"files",{configurable:true,value:name?[new File([contents],name)]:[]});
+    const selection=new window.DataTransfer();
+    if (name) selection.items.add(new window.File([contents],name));
+    file.files=selection.files;
     await file.onchange();
   };
   const write=(name,value)=>{
@@ -122,8 +124,28 @@ it("undoes just the selected file and returns to the saved name without discardi
   expect(field("kind").value).toBe("image");
   expect(field("noteText").value).toBe("Keep my notes");
   expect(field("approved").checked).toBe(false);
+  expect(field("file").files).toHaveLength(0);
   expect(saves).toEqual([]);
+  form.requestSubmit();
+  await vi.waitFor(()=>expect(form.isConnected).toBe(false));
+  expect(saves).toHaveLength(1);
+  expect(saves[0].item).toMatchObject({key:"brand",revision:3,kind:"image",note:"Keep my notes",approved:false});
+  expect(saves[0].file).toBeUndefined();
+  expect(saves[0].upload).toBeUndefined();
   expect(parts).toEqual([]);
+});
+
+it.each([false,true])("only requests discard after undo if the permission changed, approved=%s",async approved=>{
+  const prior={key:"logo",revision:3,title:"Brand",note:"Saved notes",approved,kind:"image",
+    location:"",companyIds:["studio"],workIds:[],file:{name:"logo.png",type:"image/png",size:90}};
+  const {form,choose,saves}=await editor(prior);
+  await choose("brand.md","Updated brand");
+  form.querySelector("[data-memory-undo-file]").click();
+  const leave=vi.fn();
+  form.dispatchEvent(new form.ownerDocument.defaultView.CustomEvent("startupbot:leave-profile",{detail:leave,cancelable:true}));
+  expect(leave).toHaveBeenCalledTimes(approved ? 0 : 1);
+  expect(Boolean(document.querySelector("[data-discard]"))).toBe(approved);
+  expect(saves).toEqual([]);
 });
 
 it("rejects a mismatched manual image kind before upload and accepts a corrected document kind",async()=>{

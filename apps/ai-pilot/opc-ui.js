@@ -310,9 +310,21 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
         }
         baseline=fresh.registration;
         for (const control of form.querySelectorAll("button")) control.hidden=true;
-        const resume=button("edit",()=>{
+        const resume=button("edit",async()=>{
           if (pending || !content.contains(form) || activeOwner!==owner()) return;
-          registrationForm(record,fresh,values(),firstEdit);
+          let focus;
+          await request("read",{id},latest=>{
+            if (latest.id!==id || !Number.isSafeInteger(latest.revision) || latest.revision<record.revision ||
+              !latest.profile?.name) throw Error();
+            if (latest.profile.revoked || !latest.registrationAvailable)
+              throw Object.assign(Error(),{code:"opc_disabled",status:403});
+            if (latest.paused) {
+              notice.textContent=t("opc_locked");
+              return;
+            }
+            focus=registrationForm(latest,fresh,values(),firstEdit);
+          });
+          if (focus && content.contains(focus) && !pending && activeOwner===owner()) focus.focus();
         });
         resume.classList.add("ui-button-primary");
         resume.dataset.registrationEdit="";
@@ -368,7 +380,7 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
       }
     }
     content.replaceChildren(returnButton,form);
-    fields[focusField]?.focus();
+    return fields[focusField];
   }
   function roles() {
     const box=node("details");

@@ -20,6 +20,7 @@ const COMPANY_CONTROLS = new Map([
   ["browserCompany.unavailable", "opc_disabled"],
   ["browserCompany.export", "export"],
   ["browser.page.chooseFile", "chooseFile"],
+  ["common.undo", "undoFile"],
   ["common.saved", "registrationSaved"],
   ["kenGoal.draft", "registrationDraft"],
   ["settings.search", "search"],

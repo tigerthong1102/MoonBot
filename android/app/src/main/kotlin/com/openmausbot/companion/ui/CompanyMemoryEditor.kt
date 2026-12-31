@@ -300,7 +300,7 @@ internal fun CompanyMemoryEditor(
         if (input != null) {
             val conflict = input.conflictingItem(page)
             val editable = saved != null && !record.paused && conflict == null && page.active(saved.companyIds)
-            if (deleting && editable && saved != null && edit == null) {
+            if (deleting && editable && edit == null) {
                 val companies = remember(page) {
                     NewGroupRules.companyLabels(page.companies.map { CompanyIndex.Entry(it.id, it.name) })
                 }
@@ -320,7 +320,7 @@ internal fun CompanyMemoryEditor(
                     }) { Text(stringResource(R.string.ui_delete_9), color = MaterialTheme.colorScheme.error) } })
             }
             MemoryForm(page, input, record.name, editable, edit != null, conflict, message, update = { changed ->
-                if (editable && saved != null && visible()) {
+                if (editable && visible()) {
                     message = 0
                     if (changed == MemoryDraft(saved)) draft.memories.remove(id)
                     else draft.memories[id] = changed

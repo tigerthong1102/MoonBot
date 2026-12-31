@@ -145,8 +145,11 @@ internal fun MemoryDraftReview(input: MemoryDraft, name: String, missing: Boolea
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         TextButton(onClick = back, modifier = Modifier.testTag("memory-back")) { Text(stringResource(R.string.ui_back)) }
         Text(name, style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(if (missing) R.string.usage_missing else R.string.company_index_review_only))
-        Text(stringResource(R.string.draft_block_title), style = MaterialTheme.typography.titleMedium)
+        val status = stringResource(if (missing) R.string.usage_missing else R.string.ui_ken_status_updated)
+        Text(stringResource(R.string.company_memory) + " · " + status)
+        if (input.editedTitle != null || input.editedNote != null || input.editedLocation != null) {
+            Text(stringResource(R.string.draft_block_title), style = MaterialTheme.typography.titleMedium)
+        }
         @Composable fun field(label: Int, value: String?, tag: String) {
             if (value == null) return
             Text(stringResource(label), style = MaterialTheme.typography.labelMedium)

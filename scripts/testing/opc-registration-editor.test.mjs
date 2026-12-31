@@ -260,7 +260,7 @@ it.each([true, false])("continues a compared draft on the new revision only on e
       return { ...result, revision: 4 };
     },
     reread: () => ({ id: "studio", revision: 3, registration: { legalName: "Other", number: "204" } }),
-    refresh: record => ({ ...record, revision: 5, registrationRevision: 4 }),
+    refresh: record => ({ ...record, revision: 5, registrationRevision: writes.length === 1 ? 3 : 4 }),
   });
   const old = await edit();
   old.requestSubmit();
@@ -269,6 +269,7 @@ it.each([true, false])("continues a compared draft on the new revision only on e
   await vi.waitFor(() => expect(content.querySelector("[data-registration-edit]")).toBeTruthy());
   const resume = content.querySelector("[data-registration-edit]");
   resume.click();
+  await vi.waitFor(() => expect(old.isConnected).toBe(false));
   const form = content.querySelector("[data-registration]");
   const name = form.querySelector("[name=legalName]");
   expect(document.activeElement).toBe(name);
@@ -284,6 +285,35 @@ it.each([true, false])("continues a compared draft on the new revision only on e
   await vi.waitFor(() => expect(form.isConnected).toBe(false));
   expect(writes).toHaveLength(2);
   expect(writes[1]).toMatchObject({ revision: 3, registration: { legalName: "Combined", number: "204" } });
+});
+
+it.each([true, false])("keeps a compared draft read-only while its company is paused elsewhere, desktop=%s", async desktop => {
+  let paused = true;
+  const { edit, content, notice, writes } = await open({
+    desktop,
+    save: () => { throw Object.assign(Error(), { code: "opc_changed", status: 409 }); },
+    reread: () => ({ id: "studio", revision: 3, registration: { legalName: "Saved", number: "220" } }),
+    refresh: record => ({ ...record, revision: paused ? 5 : 6, registrationRevision: 3, paused }),
+  });
+  const old = await edit();
+  old.requestSubmit();
+  await vi.waitFor(() => expect(notice.querySelector("button")).toBeTruthy());
+  notice.querySelector("button").click();
+  await vi.waitFor(() => expect(content.querySelector("[data-registration-edit]")).toBeTruthy());
+  const resume = content.querySelector("[data-registration-edit]");
+  resume.click();
+  await vi.waitFor(() => expect(notice.textContent).toBe(companyText("en")("opc_locked")));
+  expect(old.isConnected).toBe(true);
+  expect(old.querySelector("[name=legalName]").readOnly).toBe(true);
+  old.requestSubmit();
+  expect(writes).toHaveLength(1);
+  paused = false;
+  resume.click();
+  await vi.waitFor(() => expect(old.isConnected).toBe(false));
+  expect(content.querySelector("[name=legalName]").value).toBe("Alice draft");
+  expect(content.querySelector("[name=number]").value).toBe("220");
+  expect(content.querySelector("[name=legalName]").readOnly).toBe(false);
+  expect(writes).toHaveLength(1);
 });
 
 it("never compares unrelated registration data after losing access", async () => {

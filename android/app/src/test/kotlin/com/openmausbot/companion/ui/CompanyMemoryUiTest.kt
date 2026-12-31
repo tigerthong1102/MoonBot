@@ -629,6 +629,30 @@ class CompanyMemoryUiTest {
         reviewPrivateChanges(removed = false)
     }
 
+    @Test fun onlyPermissionChangedBeforeAnotherSessionReplacedTheSource() {
+        val previous = MemoryItem.new(hq.id).copy(key = "saved", revision = 1, title = "Guide", note = "Former notes", approved = true)
+        var current = page.copy(items = listOf(previous))
+        mount { _, request ->
+            assertEquals(MemoryRequest.Load, request)
+            current
+        }
+        compose.onNodeWithText(previous.title).performScrollTo().performClick()
+        click("approve")
+        compose.runOnIdle {
+            owner.lifecycle.currentState = Lifecycle.State.STARTED
+            current = page.copy(items = listOf(previous.copy(revision = 2, note = "Revised")))
+        }
+        compose.onNodeWithTag("companySummary").assertDoesNotExist()
+        compose.runOnIdle { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+        open()
+        compose.onNodeWithText(compose.activity.getString(R.string.ui_ken_status_updated), substring = true).assertExists()
+        compose.onNodeWithText(compose.activity.getString(R.string.company_index_review_only)).assertDoesNotExist()
+        compose.onNodeWithText(compose.activity.getString(R.string.draft_block_title)).assertDoesNotExist()
+        node("note").assertDoesNotExist()
+        node("save").assertDoesNotExist()
+        node("cancel").assertExists()
+    }
+
     private fun reviewPrivateChanges(removed: Boolean) {
         val previous = MemoryItem.new(hq.id).copy(key = "saved", revision = 1, title = "Former title",
             note = "Former notes", location = "Former office", file = MemoryFile("Former.txt", "text/plain", 4),

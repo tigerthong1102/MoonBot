@@ -320,10 +320,9 @@ private class InboxWebView(
             }
 
             override fun onPageFinished(view: WebView, url: String?) {
-                if (!trusted(url) || !trusted(view.url)) return
+                if (page !== view || !trusted(url) || !trusted(view.url)) return
                 applySkin()
-                captions.cancel()
-                channel?.close()
+                if (channel != null) return
                 val ports = view.createWebMessageChannel()
                 channel = ports[0]
                 ports[0].setWebMessageCallback(object : WebMessagePort.WebMessageCallback() {
@@ -333,7 +332,17 @@ private class InboxWebView(
                 })
                 view.postWebMessage(WebMessage("startupbot-mobile-voice", arrayOf(ports[1])), origin.buildUpon().fragment(null).build())
                 if (TinySpeechEngine.enabled(view.context)) {
-                    ports[0].postMessage(WebMessage(JSONObject().put("action", "voiceCapabilities").put("caption", true).toString()))
+                    val nonce = UUID.randomUUID().toString()
+                    val target = JSONObject.quote(origin.toString())
+                    val confirm = "location.origin === new URL($target).origin && " +
+                        "window.dispatchEvent(new CustomEvent('startupbot-android-voice', {detail:'$nonce'}))"
+                    view.evaluateJavascript(confirm) { accepted ->
+                        if (accepted == "true" && page === view && channel === ports[0] && trusted(view.url)) {
+                            val capabilities = JSONObject().put("action", "voiceCapabilities")
+                                .put("caption", true).put("nonce", nonce)
+                            ports[0].postMessage(WebMessage(capabilities.toString()))
+                        }
+                    }
                 }
             }
         }

@@ -155,7 +155,6 @@ describe("composer dictation through Fish Audio", () => {
     expect(speechStart).not.toHaveBeenCalled();
     expect(fish.speechStart).not.toHaveBeenCalled();
 
-    // The same provider is available when selected before a fresh tap.
     toggle();
     flushSync(fail);
     expect(fish.speechStart).toHaveBeenCalledOnce();

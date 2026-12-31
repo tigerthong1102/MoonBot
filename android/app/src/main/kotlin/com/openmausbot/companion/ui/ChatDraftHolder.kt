@@ -21,7 +21,6 @@ internal class VoiceReview(val destination: VoiceDestination, val epoch: Long, v
     val caption = mutableStateOf<String?>(null)
 }
 
-/** Retain volatile attachments across Activity recreation only within one pairing. */
 class PairedChatDrafts : ViewModel() {
     private data class Owner(val generation: Int, val connection: String?, val epoch: Long)
 
@@ -54,7 +53,6 @@ class PairedChatDrafts : ViewModel() {
 
 class ChatDraftHolder {
     class Attachments {
-        // Only a finished clip can survive recreation. Never retain a recorder or a permission request.
         private var preview: VoiceReview? = null
 
         internal fun retain(review: VoiceReview) {

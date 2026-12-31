@@ -44,8 +44,6 @@ export function connectMobileVoice(receive, available) {
   function bind(send, sendCaption) {
     return {
       ...(sendCaption && { async caption(file, id, current) {
-        // Compatibility hint for older bridges. Current apps resolve their
-        // own spoken language independently of the Inbox display locale.
         const language = navigator.language || navigator.languages?.[0] || "";
         const pcm = await captionSamples(file);
         if (current()) sendCaption({ action: "caption", id, language, pcm });
@@ -78,16 +76,25 @@ export function connectMobileVoice(receive, available) {
       },
     };
   }
-  if (platform !== "android") return null;
+  if (platform !== "android" || window.top !== window || window.opener || location.protocol !== "https:") return null;
+  let proof;
+  window.addEventListener("startupbot-android-voice", event => {
+    if (event instanceof CustomEvent && typeof event.detail === "string" && event.detail.length === 36) proof = event.detail;
+  }, { once: true });
   window.addEventListener("message", function connect(event) {
+    if (event.source !== null || (event.origin !== "" && event.origin !== "null")) return;
     const port = event.ports[0];
     if (event.data !== "startupbot-mobile-voice" || !port) return;
     window.removeEventListener("message", connect);
     port.onmessage = response => {
+      if (port !== mobilePort) return;
       try {
         const message=JSON.parse(response.data);
-        if (message.action === "voiceCapabilities" && message.caption === true && port === mobilePort) available(bind(send, send));
-        else if (message.action==="readPrivate") void sendSlice(port,message).catch(()=>downloads.delete(message.id));
+        if (message.action === "voiceCapabilities") {
+          if (!proof || message.nonce !== proof || message.caption !== true) return;
+          proof = undefined;
+          available(bind(send, send));
+        } else if (message.action==="readPrivate") void sendSlice(port,message).catch(()=>downloads.delete(message.id));
         else receive(message);
       } catch {}
     };

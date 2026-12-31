@@ -96,8 +96,6 @@ export function useComposerDictation({ draftId, text, onText, onPhase }: {
     }
     function previous() {
       const bridge = initialBridge;
-      // Loading a pack can outlive a settings change. Require a new tap before
-      // switching helpers or starting a clip under a different server config.
       const routeChanged = !spoken && (bridge !== speechBridge(configNow.current) ||
         (recordsClips(bridge) && initialConfig !== configNow.current));
       const available = spoken

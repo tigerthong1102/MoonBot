@@ -68,6 +68,26 @@ it("saves an Android attachment without push and clears pending downloads on sig
   expect(messages.slice(3)).toEqual([{ action: "inboxReady", user: "bob" }]);
 });
 
+it("accepts the Android channel only in a standalone HTTPS document from a native sender", () => {
+  vi.stubGlobal("location", new URL("https://inbox.example.test/?mobile=android"));
+  const available = vi.fn();
+  const native = () => new MessageEvent("message", { data: "startupbot-mobile-voice", ports: [{ postMessage: vi.fn() }] });
+  vi.stubGlobal("opener", {});
+  connectMobileVoice(vi.fn(), available);
+  window.dispatchEvent(native());
+  expect(available).not.toHaveBeenCalled();
+  vi.unstubAllGlobals();
+  vi.stubGlobal("location", new URL("https://inbox.example.test/?mobile=android"));
+  connectMobileVoice(vi.fn(), available);
+  for (const sender of [{ source: window }, { origin: "https://other.example.test" }]) {
+    window.dispatchEvent(new MessageEvent("message", { ...sender, data: "startupbot-mobile-voice", ports: [{}] }));
+  }
+  expect(available).not.toHaveBeenCalled();
+  window.dispatchEvent(native());
+  expect(available).toHaveBeenCalledOnce();
+  expect(available.mock.calls[0][0].caption).toBeUndefined();
+});
+
 it("only offers Android clip captions after the current native port confirms support", async () => {
   vi.stubGlobal("location", new URL("https://inbox.example.test/?mobile=android"));
   vi.stubGlobal("navigator", { language: "vi-VN" });
@@ -75,16 +95,22 @@ it("only offers Android clip captions after the current native port confirms sup
     const port = { postMessage: vi.fn() };
     const available = vi.fn();
     connectMobileVoice(vi.fn(), available);
-    window.dispatchEvent(new MessageEvent("message", { data: "startupbot-mobile-voice", ports: [port] }));
+    const nonce = crypto.randomUUID();
+    window.dispatchEvent(new CustomEvent("startupbot-android-voice", { detail: nonce }));
+    window.dispatchEvent(new MessageEvent("message", { data: "startupbot-mobile-voice", origin: "null", ports: [port] }));
     expect(available.mock.calls[0][0].caption).toBeUndefined();
-    return { port, available };
+    return { port, available, nonce };
   };
   const stale = connect(), active = connect();
-  const response = { data: JSON.stringify({ action: "voiceCapabilities", caption: true }) };
-  stale.port.onmessage(response);
+  const response = nonce => ({ data: JSON.stringify({ action: "voiceCapabilities", caption: true, nonce }) });
+  stale.port.onmessage(response(stale.nonce));
+  active.port.onmessage(response());
+  active.port.onmessage(response(stale.nonce));
   expect(stale.available).toHaveBeenCalledOnce();
   expect(active.available).toHaveBeenCalledOnce();
-  active.port.onmessage(response);
+  active.port.onmessage(response(active.nonce));
+  active.port.onmessage(response(active.nonce));
+  expect(active.available).toHaveBeenCalledTimes(2);
   const bridge = active.available.mock.calls[1][0];
   vi.stubGlobal("OfflineAudioContext", class {
     async decodeAudioData() {

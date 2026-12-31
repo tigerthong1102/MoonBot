@@ -6,7 +6,7 @@ interface Recognition {
   lang: string;
   continuous: boolean;
   interimResults: boolean;
-  onresult: (event: {results: ArrayLike<{0:{transcript:string}}>}) => void;
+  onresult: (event: {results: ArrayLike<{0:{transcript:string};isFinal?:boolean}>}) => void;
   onerror: (event: {error:string}) => void;
   onend: () => void;
   start():void;
@@ -117,11 +117,15 @@ export function startVoice(service:VoiceService, events:{
     engine.lang=locale;
     engine.continuous=!!events.continuous;
     engine.interimResults=true;
-    let text="";
+    let text="", confirmed="";
     engine.onresult=event=>{
       if (signal.aborted || recognition !== engine) return;
-      const next=Array.from(event.results,r=>r[0].transcript.trim()).join(" ").trim();
-      if (!next || next === text) return;
+      const hadInterim=text!==confirmed;
+      const results=Array.from(event.results);
+      const words=results.map(r=>r[0].transcript.trim());
+      confirmed=words.filter((_,i)=>results[i].isFinal!==false).join(" ").trim();
+      const next=words.join(" ").trim();
+      if (next===text || (!next && !hadInterim)) return;
       text=next;
       events.preview(text);
     };
@@ -134,7 +138,7 @@ export function startVoice(service:VoiceService, events:{
       }
       fail(["not-allowed","service-not-allowed","audio-capture"].includes(e.error)?"permission":e.error==="no-speech"?"empty":"failed");
     };
-    engine.onend=()=>{ if (recognition === engine) done(text); };
+    engine.onend=()=>{ if (recognition === engine) done(confirmed); };
     engine.start();
     if (signal.aborted || recognition !== engine) return;
     events.status("listening");

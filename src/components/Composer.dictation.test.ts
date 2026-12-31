@@ -274,6 +274,16 @@ describe("native dictation in the real composer", () => {
     click(t("composer.dictation.start"));
     await Promise.resolve();
     expect(document.querySelector("[data-voice-device]")).toBeNull();
+    const interim = Object.assign([{transcript:"unconfirmed"}], {isFinal:false});
+    flushSync(() => engines.at(-1)!.onresult({results:[interim]}));
+    expect(input().value).toBe("Existing new words unconfirmed");
+    flushSync(() => engines.at(-1)!.onresult({results:[]}));
+    expect(input().value).toBe("Existing new words");
+    flushSync(() => engines.at(-1)!.onresult({results:[interim]}));
+    flushSync(() => engines.at(-1)!.onend());
+    expect(input().value).toBe("Existing new words");
+    click(t("composer.dictation.start"));
+    await Promise.resolve();
     say("more");
     expect(input().value).toBe("Existing new words more");
     const change = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;

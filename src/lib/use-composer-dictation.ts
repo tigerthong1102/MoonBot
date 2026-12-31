@@ -56,10 +56,17 @@ export function useComposerDictation({ draftId, text, onText, onPhase }: {
       onText(next);
     };
     if (session.current.browser) {
+      const preview = (words: string) => {
+        if (words) return update(words);
+        if (!active || draft.current.id !== draftId || draft.current.text !== lastText || lastText === base) return;
+        lastText = draft.current.text = base;
+        onText(base);
+      };
       const action = startVoice("native", {
-        continuous:true, status:()=>{}, preview:update,
+        continuous:true, status:()=>{}, preview,
         transcript(words){ update(words); stop(); },
         error(reason){
+          if (reason === "empty") preview("");
           stop();
           setSpeechError(t(reason === "permission" ? "browserVoice.permission" : reason === "empty" ? "browserVoice.empty" : "browserVoice.unavailable"));
         },

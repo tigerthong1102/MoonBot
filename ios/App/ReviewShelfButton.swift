@@ -145,7 +145,10 @@ private struct ReviewShelf: View {
                             if let i = value.notes.firstIndex(of: note) { value.notes[i].done.toggle() }
                         } } label: { Label("Done", systemImage: note.done ? "checkmark.circle.fill" : "circle") }
                         Spacer()
-                        Button("Edit") { editing = note; draft = note.text }.disabled(!draft.isEmpty || editing != nil)
+                        Button { editing = note; draft = note.text } label: {
+                            Label("Edit", systemImage: "pencil").labelStyle(.iconOnly)
+                                .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                        }.disabled(!draft.isEmpty || editing != nil)
                         Button("Delete", role: .destructive) {
                             update(current) { $0.notes.removeAll { $0.id == note.id } }
                         }

@@ -1,6 +1,7 @@
 // Buying another Cloud, for someone who has one: a plan, then its name and colour, then the Admin's checkout in the
 // browser; the sheet follows the payment and the setup by itself and opens the new Cloud. Without an Admin that sells more
 // than one Cloud per account it says so calmly. Main keeps the checkout page and the account; the page sees only this.
+import { ActionIcon } from "@/components/ActionIcon";
 import { useEffect, useRef, useState } from "react";
 import { Copy, ExternalLink, Loader2 } from "lucide-react";
 import type { CloudOfferPlan } from "../../../electron/cloud-home.mjs";
@@ -60,7 +61,7 @@ function Stop({ reason, home, busy, interest, onInterest, onClose }: {
       : <><Heading title={t("cloudAdd.title")} /><p role="status" className="text-[14px] leading-relaxed text-ink">{t(STOP_LINE[reason])}</p></>}
     <div className="flex flex-wrap items-center justify-end gap-2">
       {reason === "one" && interest !== "sent" && <button type="button" className="ui-button" disabled={busy} onClick={onInterest}>{t("cloudBuy.one.email")}</button>}
-      <button type="button" data-autofocus className="ui-button ui-button-primary" onClick={onClose}>{t("cloudAdd.close")}</button>
+      <button type="button" data-autofocus className="ui-button ui-button-primary" onClick={onClose} title={t("cloudAdd.close")}><ActionIcon label={t("cloudAdd.close")} name="X" /></button>
     </div>
     <div aria-live="polite" className="text-[13px] empty:-mt-4">
       {interest === "sent" && <p className="text-ink-secondary">{t("cloudBuy.one.thanks")}</p>}
@@ -145,7 +146,7 @@ export function AddCloudFlow({ onClose, onFirstCloud, onWide = () => {}, onBack 
         <Heading title={t("cloudAdd.title")} />
         <p role="alert" className="text-[14px] leading-relaxed text-ink">{t(screen.kind === "error" ? "cloudAdd.failed" : "cloudAdd.unreachable")}</p>
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <button type="button" className="ui-button" onClick={onClose}>{t("cloudAdd.close")}</button>
+          <button type="button" className="ui-button" onClick={onClose} title={t("cloudAdd.close")}><ActionIcon label={t("cloudAdd.close")} name="X" /></button>
           <button type="button" data-autofocus className="ui-button ui-button-primary" onClick={() => { setFailed(false); setView(undefined); void read(); }}>{t("cloudAdd.tryAgain")}</button>
         </div>
       </div>;
@@ -169,8 +170,7 @@ export function AddCloudFlow({ onClose, onFirstCloud, onWide = () => {}, onBack 
             onClick={() => act(async () => { if (!(await bridge?.reopen())) setNote("pay-failed"); }, () => setNote("pay-failed"))}>
             <ExternalLink size={14} aria-hidden="true" />{t("cloudAdd.reopenCheckout")}</button>
           <button type="button" className="ui-button" disabled={busy}
-            onClick={() => act(async () => setNote((await bridge?.copyLink()) ? "copied" : "pay-failed"), () => setNote("pay-failed"))}>
-            <Copy size={14} aria-hidden="true" />{t("cloudBuy.pay.copy")}</button>
+            onClick={() => act(async () => setNote((await bridge?.copyLink()) ? "copied" : "pay-failed"), () => setNote("pay-failed"))} title={t("cloudBuy.pay.copy")} data-compact-action=""><Copy size={14} aria-hidden="true" /><span className="sr-only">{t("cloudBuy.pay.copy")}</span></button>
         </div>}
         <div aria-live="polite" className="text-[13px] empty:-mt-4">
           {note === "copied" && <p className="text-ink-secondary">{t("cloudBuy.pay.copied")}</p>}
@@ -180,7 +180,7 @@ export function AddCloudFlow({ onClose, onFirstCloud, onWide = () => {}, onBack 
       case "starting": return <div data-cloud-add="extra-starting" className="flex flex-col gap-4 px-[30px] pb-[26px] pt-7">
         <Heading title={t("cloudBuy.extra.setupTitle", { name: screen.adding.name })} sub={t("cloudBuy.extra.setupSub")} />
         <ProgressBar value={screen.adding.progress ?? 0} label={t("cloudBuy.setup.progress")} />
-        <div className="flex justify-end"><button type="button" data-autofocus className="ui-button" onClick={onClose}>{t("cloudAdd.close")}</button></div>
+        <div className="flex justify-end"><button type="button" data-autofocus className="ui-button" onClick={onClose} title={t("cloudAdd.close")}><ActionIcon label={t("cloudAdd.close")} name="X" /></button></div>
       </div>;
       case "ready": return <div data-cloud-add="extra-ready" className="flex flex-col gap-4 px-[30px] pb-[26px] pt-7">
         <Heading title={t("cloudBuy.ready.title", { name: screen.adding.name })} sub={t("cloudBuy.extra.readySub")} />
@@ -191,7 +191,7 @@ export function AddCloudFlow({ onClose, onFirstCloud, onWide = () => {}, onBack 
       case "problem": return <div data-cloud-add="extra-problem" className="flex flex-col gap-4 px-[30px] pb-[26px] pt-7">
         <Heading title={t("cloudAdd.title")} />
         <p role="alert" className="text-[14px] leading-relaxed text-ink">{t("cloudBuy.extra.problem", { name: screen.adding.name })}</p>
-        <div className="flex justify-end"><button type="button" data-autofocus className="ui-button ui-button-primary" onClick={onClose}>{t("cloudAdd.close")}</button></div>
+        <div className="flex justify-end"><button type="button" data-autofocus className="ui-button ui-button-primary" onClick={onClose} title={t("cloudAdd.close")}><ActionIcon label={t("cloudAdd.close")} name="X" /></button></div>
       </div>;
     }
   })();

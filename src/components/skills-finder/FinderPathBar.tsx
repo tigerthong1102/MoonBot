@@ -1,4 +1,5 @@
-import { ChevronRight, Folder, RotateCcw } from "lucide-react";
+import { ActionIcon } from "@/components/ActionIcon";
+import { ChevronRight, Folder } from "lucide-react";
 import { useState, type DragEvent } from "react";
 
 import { cn } from "@/lib/cn";
@@ -77,7 +78,7 @@ export function FinderPathBar({
   onUndo: () => void;
 }) {
   return (
-    <footer className="flex h-7 shrink-0 items-center justify-between gap-4 border-t border-edge bg-panel/85 px-3 text-[11px] tracking-[-0.01em] text-ink-tertiary">
+    <footer className="flex min-h-8 touch:min-h-11 shrink-0 items-center justify-between gap-4 border-t border-edge bg-panel/85 px-3 text-[11px] tracking-[-0.01em] text-ink-tertiary">
       <nav aria-label={t("skillsFinder.breadcrumbAria")} className="flex min-w-0 items-center gap-0.5 overflow-hidden">
         {breadcrumbs.map((crumb, index) => (
           <span key={`${crumb.label}:${index}`} className="flex min-w-0 items-center gap-0.5">
@@ -102,10 +103,7 @@ export function FinderPathBar({
                 type="button"
                 onClick={onUndo}
                 className="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 font-medium text-accent-text hover:bg-ink/[0.06]"
-              >
-                <RotateCcw size={10} aria-hidden="true" />
-                {t("common.undo")}
-              </button>
+               title={t("common.undo")} ><ActionIcon label={t("common.undo")} name="Undo2" /></button>
             )}
           </span>
         )}

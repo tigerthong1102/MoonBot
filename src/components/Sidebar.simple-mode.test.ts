@@ -91,7 +91,7 @@ describe("bot-first sidebar", () => {
     { advanced: true, enabled: true, density: "comfortable", size: 32, spacing: ["gap-2", "py-2", "pl-6"] },
     { advanced: true, enabled: true, density: "icons", size: 44, spacing: ["justify-center", "px-1", "py-1.5"] },
     { advanced: true, enabled: false, density: "comfortable", size: 44, spacing: ["gap-3", "py-2", "pl-2.5", "pr-9"] },
-    { advanced: false, enabled: false, density: "comfortable", size: 42, spacing: ["gap-2.5", "rounded-xl", "p-2", "md:h-[54px]"] },
+    { advanced: false, enabled: false, density: "comfortable", size: 42, spacing: ["gap-2.5", "rounded-xl", "p-2", "md:min-h-[54px]"] },
     { advanced: false, enabled: false, density: "icons", size: 36, spacing: ["h-[54px]", "justify-center"] },
   ] as const)("sizes bot portraits and row spacing in $density density with threads $enabled (advanced $advanced)", ({ advanced, enabled, density, size, spacing }) => {
     fixture.advanced = advanced;
@@ -130,18 +130,20 @@ describe("bot-first sidebar", () => {
     });
   }
 
-  it.each([false, true])("uses 14px medium names in comfortable rows in both modes (advanced %s)", (advanced) => {
+  it.each([false, true])("uses scalable medium names in comfortable rows in both modes (advanced %s)", (advanced) => {
     fixture.advanced = advanced;
     fixture.showThreads = false;
     const markup = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", { ...bot, tasks: [], projects: [] })));
     const name = markup.match(/<span class="flex min-w-0 grow items-center gap-1\.5 truncate text-ink ([^"]*)"/)?.[1];
-    expect(name).toBe("text-[14px] font-medium leading-5");
+    expect(name).toBe("ui-agent-name font-medium");
     expect(markup).toContain("truncate text-[13px] leading-[18px]");
   });
 
-  it("puts the bot's role in its name line in Advanced mode", () => {
-    fixture.advanced = true;
-    const markup = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", { ...bot, title: "Research" })));
+  it.each([false, true])("only qualifies matching agent names (advanced %s)", (advanced) => {
+    fixture.advanced = advanced;
+    const row = rowProps("comfortable", { ...bot, title: "Research" });
+    expect(renderToStaticMarkup(createElement(BotListItem, row))).not.toContain('data-testid="bot-role"');
+    const markup = renderToStaticMarkup(createElement(BotListItem, { ...row, qualifier: "Research" }));
     const nameLine = markup.match(/<span class="flex min-w-0 grow items-center gap-1\.5 truncate text-ink [^"]*">([\s\S]*?)<\/span><\/span><\/span>/)?.[1] ?? "";
     expect(nameLine.indexOf(">Atlas<")).toBeGreaterThan(-1);
     expect(nameLine.indexOf('data-testid="bot-role"')).toBeGreaterThan(nameLine.indexOf(">Atlas<"));
@@ -319,11 +321,11 @@ describe("bot-first sidebar", () => {
   });
 
   it.each([
-    { advanced: false, density: "comfortable", slot: "size-9", spacing: ["gap-2.5", "rounded-xl", "pl-2", "pr-2", "md:h-[54px]"] },
+    { advanced: false, density: "comfortable", slot: "size-9", spacing: ["gap-2.5", "rounded-xl", "pl-2", "pr-2", "md:min-h-[54px]"] },
     { advanced: false, density: "icons", slot: "size-9", spacing: ["h-[54px]", "justify-center"] },
     { advanced: true, density: "icons", slot: "size-12", spacing: ["justify-center", "px-1", "py-1.5"] },
     { advanced: true, density: "comfortable", slot: "size-8", spacing: ["gap-2", "py-1.5", "pl-6", "pr-9"] },
-  ] as const)("sizes group chat rows in $density density (advanced $advanced), names at 14/20 medium and previews at 13/18", ({ advanced, density, slot, spacing }) => {
+  ] as const)("sizes group chat rows in $density density (advanced $advanced), scalable medium names and previews at 13/18", ({ advanced, density, slot, spacing }) => {
     fixture.advanced = advanced;
     const group: Group = { id: "room", threadId: "room-thread", name: "Launch", memberIds: [bot.id], messages: [], defaultResponder: { kind: "mentions" }, bulletin: "", description: "Launch plans", unread: false, createdAt: 1 };
     let tree: ReactNode;
@@ -332,7 +334,7 @@ describe("bot-first sidebar", () => {
     const row = findElement(tree, "data-sidebar-group-row", group.id)!;
     expect(String(row.props.className).split(" ")).toEqual(expect.arrayContaining([...spacing]));
     expect(markup).toMatch(new RegExp(`data-room-mark="" class="[^"]*\\b${slot}\\b[^"]*"><svg[^>]*width="16" height="16"`));
-    expect(markup).toContain("truncate text-[14px] font-medium leading-5 text-ink");
+    expect(markup).toContain("truncate ui-agent-name font-medium text-ink");
     expect(markup).toContain("truncate text-[13px] leading-[18px] text-ink-secondary");
   });
 

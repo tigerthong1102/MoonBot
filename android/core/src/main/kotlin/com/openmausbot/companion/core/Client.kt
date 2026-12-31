@@ -648,11 +648,20 @@ class CompanionClient(
         ).bot
     }
 
-    suspend fun updateModel(botId: String, selection: ModelSelection, threadId: String? = null): Bot {
+    suspend fun updateModel(botId: String, selection: ModelSelection, threadId: String? = null, botDefault: Boolean = false): Bot {
         val model = CompanionJson.encodeToJsonElement(ModelSelection.serializer(), selection).jsonObject
-        val path = if (threadId == null) "/api/bots/${segment(botId)}/model"
-            else "/api/bots/${segment(botId)}/tasks/${segment(threadId)}"
-        val body = if (threadId == null) model else buildJsonObject {
+        val base = "/api/bots/${segment(botId)}"
+        val task = threadId?.let { segment(it) }
+        val path = when {
+            task == null || (botDefault && hasAccountExportSession) -> "$base/model"
+            botDefault -> base
+            else -> "$base/tasks/$task"
+        }
+        val body = if (path == "$base/model") model else buildJsonObject {
+            if (botDefault) {
+                put("threadId", requireNotNull(threadId))
+                put("keepThreadModels", true)
+            }
             put("modelSelection", model)
             put("requireAvailableModel", true)
         }

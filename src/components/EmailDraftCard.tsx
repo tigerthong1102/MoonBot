@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { useState } from "react";
 
 import { openExternalLink } from "@/lib/app-links";
@@ -124,7 +125,7 @@ export function EmailDraftCard({ threadId, message, viewOnly }: { threadId?: str
           <p dir="auto" className="max-h-80 overflow-y-auto whitespace-pre-wrap break-words border-t border-hairline/45 pt-2 text-[14px] leading-relaxed text-ink">{draftBodyText(card)}</p>
           <div className="flex flex-wrap gap-2">
             {live && !card.html && <button type="button" disabled={saving} aria-busy={saving || undefined} onClick={() => void send()} className={`${button} ui-button-primary`}>{t(saving ? "chat.emailDraft.sending" : "chat.send")}</button>}
-            {live && !card.html && <button type="button" disabled={saving} onClick={() => setEditing({ fields: fieldsOf(card), base: baseOf(card) })} className={button}>{t("chat.emailDraft.edit")}</button>}
+            {live && !card.html && <button type="button" disabled={saving} onClick={() => setEditing({ fields: fieldsOf(card), base: baseOf(card) })} className={button} title={t("chat.emailDraft.edit")}><ActionIcon label={t("chat.emailDraft.edit")} name="Pencil" /></button>}
             {!card.sentAt && <button type="button" onClick={() => void openExternalLink(card.url ?? GMAIL_DRAFTS)} className={button}>{t("chat.emailDraft.openInGmail")}</button>}
           </div>
         </>

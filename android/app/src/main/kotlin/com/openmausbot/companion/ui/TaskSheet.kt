@@ -356,7 +356,7 @@ fun TaskSheet(
                         }
                         Spacer(Modifier.weight(1f))
                     }
-                    TextButton(onClick = onDismiss, enabled = !saving) { Text(stringResource(R.string.ui_done)) }
+                    androidx.compose.material3.IconButton(onClick = onDismiss, enabled = !saving) { CompactGlyph(R.string.ui_done) }
                 }
             }
         }

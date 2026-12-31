@@ -1117,7 +1117,7 @@ private fun GroupTileFrame(
     Column(
         modifier = (when {
             !preview?.text.isNullOrBlank() -> Modifier.width(204.dp)
-            else -> Modifier.width(76.dp)
+            else -> Modifier.width(96.dp * LocalDensity.current.fontScale.coerceIn(1f, 2f))
         })
             .clip(RoundedCornerShape(18.dp))
             .clickable(role = Role.Button, onClick = onClick)
@@ -1128,11 +1128,11 @@ private fun GroupTileFrame(
         Box(modifier = Modifier.size(64.dp), contentAlignment = Alignment.Center, content = content)
         Text(
             text = label,
-            fontSize = CompanionType.detail,
+            fontSize = CompanionType.content,
             fontWeight = listWeight(preview?.unread == true),
             color = labelColor,
             textAlign = TextAlign.Center,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         ThreadPreview(preview)
@@ -1152,7 +1152,7 @@ private fun ChatRow(
     onClick: () -> Unit,
 ) {
     val chat = summary.chat
-    val subtitle = directoryLabel ?: chat.subtitle
+    val subtitle = directoryLabel ?: chat.rosterDetail
     val rows = LocalThreadRows.current
     val row = if (previewBelow) null else rows[chat.threadId]
     val count = if (previewBelow) 0 else rows.rosterUnread(chat, collapsed)
@@ -1166,22 +1166,23 @@ private fun ChatRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = MIN_TOUCH_TARGET)
             .unreadState(unread)
             .padding(start = CompanionSpacing.section),
-        verticalAlignment = Alignment.Top,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
             modifier = Modifier
                 .weight(1f)
                 .padding(end = if (narrowActions) 4.dp else 16.dp),
             horizontalArrangement = Arrangement.spacedBy(CompanionSpacing.row),
-            verticalAlignment = Alignment.Top,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             ChatAvatar(
                 chat = chat,
                 size = 42.dp,
                 state = face,
-                modifier = Modifier.padding(top = 5.dp),
+                modifier = Modifier,
             )
 
             Column(
@@ -1196,7 +1197,7 @@ private fun ChatRow(
                         val line = if (narrowActions) Modifier.fillMaxWidth() else Modifier.align(Alignment.CenterVertically)
                         Text(
                             text = chat.name,
-                            fontSize = CompanionType.title,
+                            fontSize = CompanionType.content,
                             fontWeight = listWeight(unread),
                             color = listColor(unread),
                             maxLines = 2,

@@ -3234,9 +3234,11 @@ class Session(
 
     suspend fun modelInstances(): List<Instance> = requestCurrent { it.instances() } ?: emptyList()
 
-    suspend fun updateModel(selection: ModelSelection, forBot: Bot): Bot? = requestCurrent(apply = { bot ->
+    suspend fun updateModel(selection: ModelSelection, forBot: Bot, botDefault: Boolean = false): Bot? = requestCurrent(apply = { bot ->
         _state.update { it.apply(Frame.Bot(bot)) }
-    }) { it.updateModel(forBot.id, selection, forBot.threadId) }?.forTask(forBot.threadId)
+    }) { it.updateModel(forBot.id, selection, forBot.threadId, botDefault) }?.let {
+        if (botDefault) it else it.forTask(forBot.threadId)
+    }
 
     suspend fun uploadAvatar(data: ByteArray, mime: String, forBot: Bot, crop: AvatarCrop): Bot? = requestCurrent(apply = { bot ->
         _state.update { it.apply(Frame.Bot(bot)) }

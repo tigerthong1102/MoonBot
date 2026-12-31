@@ -128,7 +128,7 @@ struct KenCouncilControls: View {
         .sheet(isPresented: $showTwin) {
             NavigationStack {
                 AiTwinView().id(session.connection?.id)
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showTwin = false } } }
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { SheetDoneButton { showTwin = false } } }
             }
         }
     }
@@ -173,7 +173,7 @@ private struct KenAdvisorSetup: View {
         NavigationStack {
             List {
                 Section {
-                    Text("Choose one CEO and 2–3 advisors with different models. Saving adds the selected bots to this group.")
+                    Text("Choose one CEO and 2–3 advisors with different models. Saving adds the selected bots to this group.").font(CompanionType.content)
                     Text("Ken’s board · 5–7 AI calls, extra tokens").font(.footnote).foregroundStyle(.secondary)
                 }
                 ForEach(options) { bot in
@@ -182,12 +182,18 @@ private struct KenAdvisorSetup: View {
                             get: { picked.contains(bot.id) },
                             set: { if $0 { picked.insert(bot.id) } else { picked.remove(bot.id) }; failed = false }
                         )) {
-                            Text(verbatim: bot.name)
+                            Text(verbatim: bot.name).font(CompanionType.content)
                             Text(verbatim: [bot.councilRole ?? "", bot.modelSelection.model].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption)
                         }
                         .disabled(saving || (!picked.contains(bot.id) && (picked.count >= 4 || !independent(bot) || roles.contains(seat(bot) ?? ""))))
-                        Button { editing = bot } label: { Image(systemName: "slider.horizontal.3").frame(width: 40, height: 44) }
-                            .buttonStyle(.borderless).accessibilityLabel("Bot settings").disabled(saving)
+                        Button { editing = bot } label: {
+                            Image(systemName: "slider.horizontal.3")
+                                .frame(width: CompanionSpacing.tapTarget, height: CompanionSpacing.tapTarget)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel("Open \(bot.name) settings")
+                        .disabled(saving)
                     }
                 }
                 if !enough || failed {
@@ -215,7 +221,7 @@ private struct KenAdvisorSetup: View {
             }
         }
         .interactiveDismissDisabled(saving)
-        .sheet(item: $editing) { bot in AgentProfileView(bot: bot) }
+        .sheet(item: $editing) { bot in AgentProfileView(bot: bot, editsBotDefault: true) }
         .onAppear {
             guard !initialized else { return }
             initialized = true

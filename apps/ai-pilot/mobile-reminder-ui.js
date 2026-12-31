@@ -1,3 +1,4 @@
+import { compactAction } from "./commercial/compact-action.js";
 export function installReminders({el,t,api,action,owner,locale,status}) {
   const panel = el("reminderPanel"), form = el("reminderForm");
   let revision, pending, timer, version = 0;
@@ -147,8 +148,7 @@ function reminderEditor({item,reminder,revision,api,action,render,current,t,canc
   const edit = document.createElement("button");
   edit.className = "ui-button";
   edit.type = "button";
-  edit.textContent = t("edit");
-  edit.setAttribute("aria-label",t("edit")+" "+reminder.title);
+  compactAction(edit,"edit",t("edit")+" "+reminder.title);
   edit.onclick = () => {
     if (!current()) return;
     cancelRemoval();

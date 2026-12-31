@@ -46,3 +46,13 @@ artifacts from the merged commit. Signing, store and public distribution gates s
 Use standard GitHub-hosted Apple Silicon runners (`macos-26`, `arm64`) for macOS jobs on pull requests, merge groups and their reruns. Keep the architecture and Xcode checks, the full simulator plan, macOS smokes, Linux ARM64 tests and both release architectures. Do not register a personal Mac as a GitHub runner.
 
 Start native QA early on the owner's Apple Silicon MacBook in an isolated checkout with locked dependencies, synthetic data and analytics disabled. Record the exact head and base, toolchain, runtime, results and any differences. For an individually authorized merge, only the owner's existing hosted iOS exception may use complete matching MacBook iOS and macOS results. Investigate failures and require all other checks, reviews and queue approvals.
+
+<!-- startupbot-icon-actions:start -->
+## Compact controls across StartupBot
+
+Use familiar icons alone for unambiguous standalone actions throughout desktop, web and mobile, including Copy, Copy all, Close, Done, Edit and Open. Prefer Lucide, SF Symbols and Material icons on their respective platforms. Use the existing localized name for accessibility and desktop tooltips. Preserve keyboard focus, feedback such as a checkmark after copying, and generous hit areas (44 pt on iOS and 48 dp on Android). Verify narrow layouts and long translations.
+
+Keep visible wording when it clarifies the target, outcome or risk, including menu choices, permissions, payments, destructive actions and important states. Never hide arbitrary text globally or turn a status indicator into an apparent action. When editing models, distinguish the bot default from the current conversation and preserve explicit choices for other conversations.
+
+Use the same scalable content size for agent and group names in lists, conversation headers and reports. Emphasize with weight. Keep agent lists name-only except when a qualifier distinguishes duplicate names. Show the actual selected model in model settings, never infer it from a bot title.
+<!-- startupbot-icon-actions:end -->

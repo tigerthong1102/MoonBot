@@ -3022,11 +3022,11 @@ final class Session: ObservableObject {
         }
     }
 
-    func updateModel(_ selection: ModelSelection, for bot: Bot) async -> Bot? {
+    func updateModel(_ selection: ModelSelection, for bot: Bot, botDefault: Bool = false) async -> Bot? {
         let requestGeneration = runtimeGeneration
         guard let client else { return nil }
         do {
-            let updated = try currentResult(try await client.updateModel(botId: bot.id, selection: selection, threadId: bot.threadId), using: client, generation: requestGeneration)
+            let updated = try currentResult(try await client.updateModel(botId: bot.id, selection: selection, threadId: bot.threadId, botDefault: botDefault), using: client, generation: requestGeneration)
             guard !Task.isCancelled else { return nil }
             state.apply(.bot(updated))
             return updated
@@ -3934,6 +3934,11 @@ enum Chat: Identifiable, Hashable {
         case .bot: return true
         case let .room(room): return room.dm != true && room.tasks != nil
         }
+    }
+
+    var rosterDetail: String {
+        if case .bot = self { return "" }
+        return subtitle
     }
 
     var subtitle: String {

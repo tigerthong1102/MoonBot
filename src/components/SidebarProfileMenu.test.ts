@@ -295,7 +295,11 @@ describe("the Connect your phone choice", () => {
     const html = render([to("cloud", "to the Cloud (always on)"), to("here", "to this computer")]);
     expect(html).toContain("Connect your phone");
     expect(html).toContain("to this computer");
-    expect(html).not.toMatch(/App Store|Google Play|apps\.apple\.com|play\.google\.com|\.apk|<svg|<a /);
+    const glyphs = html.match(/<svg\b[^>]*>[\s\S]*?<\/svg>/g) ?? [];
+    expect(glyphs).toHaveLength(1);
+    expect(glyphs[0]).toContain("lucide-x");
+    expect(html).toContain('title="Close"');
+    expect(html).not.toMatch(/App Store|Google Play|apps\.apple\.com|play\.google\.com|\.apk|<a |<canvas|<img|<image|<use/);
     expect(render([])).not.toContain("data-phone-app-connect");
   });
 

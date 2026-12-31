@@ -211,7 +211,7 @@ export function ProviderSettings({vault=false}:{vault?:boolean}={}) {
       <button type="button" className="settings-quiet flex items-center gap-1.5" disabled={refresh==="busy"} onClick={async()=>{
         setRefresh("busy");
         try {await refreshInstances({reportErrors:true});setRefresh("idle");} catch {setRefresh("failed");}
-      }}><RefreshCw size={14} className={refresh==="busy"?"animate-spin":""}/>{t("planUsage.refresh")}</button>}>
+      }} title={t("planUsage.refresh")} data-compact-action=""><RefreshCw size={14} className={refresh==="busy"?"animate-spin":""} aria-hidden="true" /><span className="sr-only">{t("planUsage.refresh")}</span></button>}>
       {refresh==="failed" && <p role="alert" className="text-sm text-danger">{t("settings.account.connectionFailed")}</p>}
       <SettingsRows icons>
         {featured.filter(connected).map(p=>row(p))}

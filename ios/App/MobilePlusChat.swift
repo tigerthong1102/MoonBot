@@ -504,7 +504,7 @@ struct MobilePlusChat: View {
             .privacySensitive()
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { settings = false } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { SheetDoneButton { settings = false } } }
         }
     }
 

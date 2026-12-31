@@ -1,4 +1,5 @@
 // Modified for StartupBot.
+import { ActionIcon } from "@/components/ActionIcon";
 import { useEffect, useId, useRef, useState } from "react";
 import { FolderDown, Github, Globe, Library, Loader2 } from "lucide-react";
 
@@ -119,7 +120,7 @@ export function ShareTemplateDialog({ target, onClose }: { target: ShareTemplate
   return (
     <TemplateModal title={department !== null ? t("template.saveDepartment", { name: department }) : t("template.publishTitle", { name: "name" in target ? target.name : "" })}
       labelledBy={titleId} onClose={onClose}
-      footer={<button type="button" className="ui-button ui-button-md" onClick={onClose}>{t("common.close")}</button>}>
+      footer={<button type="button" className="ui-button ui-button-md" onClick={onClose} title={t("common.close")}><ActionIcon label={t("common.close")} name="X" /></button>}>
       <div data-share-department={department ?? undefined} data-publish-bot={botId ?? undefined}>
         {card ? department !== null ? <DepartmentTemplate card={card} /> : <Shared card={card} action={"action" in target ? target.action : undefined} />
           : error ? <div role="alert" className="text-[13px] text-danger">

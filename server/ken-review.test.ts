@@ -26,6 +26,26 @@ it("distinguishes a cash-only fallback from abandoning an order and respects str
   expect(cashSteps(rows, [], 76)).toEqual([]);
   expect(cashSteps([...rows].reverse(), [], 50)[0]).toEqual(steps[0]);
 });
+it("rechecks a recommended fallback before dropping orders on a further cash decline", () => {
+  const rows = [
+    { pick: 5, cash: 68, delayedCash: 52, expected: [-64, 59, 45] },
+    { pick: 6, cash: 56, delayedCash: 56, expected: [41.6, 40, 37.2] },
+    { pick: 2, cash: 60, delayedCash: 60, expected: [44, 36, 22] },
+    { pick: 7, cash: 69, delayedCash: 69, expected: [31.6, 30, 27.2] },
+    { pick: 3, cash: 64, delayedCash: 48, expected: [-58.4, 63, 60.2] },
+  ];
+  const steps = cashSteps(rows, [], 50, new Set([6])).filter(s => s.days === 90);
+  expect(steps).toEqual([
+    { days: 90, from: 5, to: 6, dropFrom: 2, dropBelow: 6 },
+    { days: 90, from: 6, to: 2, dropFrom: 6, dropBelow: 10 },
+  ]);
+  for (const drop of [2, 5, 6, 9]) {
+    const best = rows.filter(p => p.delayedCash - drop > 50).sort((a, b) => b.expected[1]! - a.expected[1]!)[0]!;
+    expect(steps.find(step => step.dropFrom <= drop && drop < step.dropBelow)?.to).toBe(best.pick);
+  }
+  expect(cashSteps(rows, [], 50, new Set([7])).filter(s => s.days === 90)).toEqual(steps.slice(0, 1));
+});
+
 const people: Adviser[] = ["chair", "cash", "ops", "audit", "risk"].map(id => ({
   id, instance: "test", model: "model-" + id, specialty: id === "cash" ? "treasury" : id,
 }));
@@ -140,6 +160,31 @@ describe("Ken operating review", () => {
     expect(packet.cashSteps).toEqual([30, 90, 365].map(days => ({
       days, from: pick("A"), to: pick("C"), dropFrom: 3, dropBelow: 23,
     })));
+  });
+
+  it("shows the chair the next cash interval for an operating recommendation without another vote", async () => {
+    const { s, host, calls } = fixture();
+    s.config.warning = 2;
+    const b = unrestrictedStatement();
+    b.limit = 1;
+    b.risks = [];
+    b.offers.push({ ...b.offers[1]!, id: "D", cost: 8, revenue: 13 });
+    const dispatch = host.dispatch();
+    host.dispatch = () => ({ ...dispatch, async ask(person, stage, prompt) {
+      const raw = await dispatch.ask(person, stage, prompt);
+      if (stage !== "operations") return raw;
+      const { table } = JSON.parse(prompt.split("\n").at(-1)!).data;
+      const pick = table.find((p: { jobs: string[] }) => p.jobs[0] === "C").pick;
+      return JSON.stringify({ ...JSON.parse(raw), pick });
+    } });
+    ingest(s, b, first);
+    const result = (await processDue(s, first, host))!;
+    const pick = (job: string) => result.analysis.options.findIndex(p => p.jobs[0] === job);
+    const chair = calls.filter(c => c.prompt.includes("cashSteps"));
+    expect(chair.map(c => c.stage)).toEqual(["decision"]);
+    const packet = JSON.parse(chair[0]!.prompt.split("\n").at(-1)!).data;
+    expect(packet.cashSteps).toContainEqual({ days: 90, from: pick("C"), to: pick("D"), dropFrom: 23, dropBelow: 30 });
+    expect(calls.filter(c => c.stage === "answer")).toHaveLength(2);
   });
 
   it("keeps every feasible standalone choice despite lower margin or a different input order", async () => {

@@ -88,6 +88,7 @@
 #zaloPanel :is(code,small){display:block;overflow-wrap:anywhere;white-space:pre-wrap}
 #zaloPanel .danger{color:var(--color-danger);background:var(--color-app);border:1px solid currentColor}
 @media(max-width:740px){#zaloContent.board{grid-template-columns:minmax(0,1fr)}#zaloContent,#zaloBar{padding-inline:.8rem}}
+button.ui-button.compact-action{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:6px}
 </style><link rel="stylesheet" href="/mobile/zalo-ui.css"></head><body><header><b>StartupBot</b><button class="ui-button" hidden id="logout" data-t="logout"></button></header>
 <main><a id="startupRetry" href="/mobile"><!--mobile-retry-label--></a><form id="login" hidden>
 <label for="email" data-t="email"></label><input type="email" id="email" dir="ltr" autocomplete="email" required maxlength="254">

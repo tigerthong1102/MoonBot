@@ -235,7 +235,7 @@ class SettingsReconnectWiringTest {
         compose.onNodeWithText(disclosure).assertExists()
         compose.onNodeWithText(analytics).assertIsOff().performClick()
         compose.onNodeWithText(analytics).assertIsOn()
-        compose.onNodeWithText(compose.activity.getString(R.string.ui_done)).performClick()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_done)).performClick()
         compose.onNodeWithText(privacy).performScrollTo().performClick()
         compose.onNodeWithText(analytics).assertIsOn().performClick()
         compose.onNodeWithText(analytics).assertIsOff()

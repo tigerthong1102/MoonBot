@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { useState } from "react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -98,9 +99,7 @@ export function VpsAliasField({ bot }: { bot: Bot }) {
           type="submit"
           disabled={saving || draft === null || (typing && !value.trim())}
           className="shrink-0 rounded-lg bg-control px-3 py-2 text-[13px] text-ink hover:bg-raised-hover disabled:opacity-50"
-        >
-          {t("botAccess.cloud.serverSave")}
-        </button>
+         title={t("botAccess.cloud.serverSave")}><ActionIcon label={t("botAccess.cloud.serverSave")} name="Check" /></button>
       </form>
       {error && <div className="mt-2 text-[12px] text-danger">{error}</div>}
       {notice && <div role="status" className="mt-2 break-words text-[12px] text-ink-secondary">{notice}</div>}

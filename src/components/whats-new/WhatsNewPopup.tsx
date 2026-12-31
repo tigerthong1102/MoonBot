@@ -183,8 +183,8 @@ export function WhatsNewPopup({ view, report, onBuy, onSetUpServer, onAddKey, on
             </button>)}
           </div>
           <div className="flex items-center gap-1.5">
-            {at > 0 && <button type="button" className={NAV} onClick={() => go(at - 1)}><ArrowLeft size={14} aria-hidden="true" className="rtl:-scale-x-100" />{t("whatsNew.back")}</button>}
-            {at < count - 1 && <button type="button" className={NAV} onClick={() => go(at + 1)}>{t("whatsNew.next")}<ArrowRight size={14} aria-hidden="true" className="rtl:-scale-x-100" /></button>}
+            {at > 0 && <button type="button" className={NAV} onClick={() => go(at - 1)} title={t("whatsNew.back")} data-compact-action=""><ArrowLeft size={14} aria-hidden="true" className="rtl:-scale-x-100" /><span className="sr-only">{t("whatsNew.back")}</span></button>}
+            {at < count - 1 && <button type="button" className={NAV} onClick={() => go(at + 1)} title={t("whatsNew.next")} data-compact-action=""><ArrowRight size={14} aria-hidden="true" className="rtl:-scale-x-100" /><span className="sr-only">{t("whatsNew.next")}</span></button>}
           </div>
         </>}
       </div>

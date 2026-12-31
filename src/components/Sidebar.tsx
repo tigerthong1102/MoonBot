@@ -1,4 +1,5 @@
 /* Modified for StartupBot. */ import { DesktopMenuEntry } from "./BrowserDesktopButton";
+import { ActionIcon } from "@/components/ActionIcon";
 import { BrowserDownloads } from "./BrowserDownloads";
 import { chiefRole } from "@/lib/chief-role";
 import { groupDisplayName } from "@/lib/group-name";
@@ -14,7 +15,7 @@ import { SidebarWorkingStep, workingThreadId } from "./SidebarWorkingStep"; impo
 import { openBotRow } from "@/state/thread-navigation";
 import { openRoomRow } from "@/lib/last-room-thread";
 import { BotAvatar } from "./Avatar"; import { useMotionBeat } from "./mascot-beat";
-import { BotEngineMark, BotModelBadge, botTooltip } from "./BotModelBadge"; import { distinctRole, SidebarBotRole } from "./BotRole";
+import { BotEngineMark, BotModelBadge, botTooltip } from "./BotModelBadge"; import { botQualifiers, distinctRole, SidebarBotRole } from "./BotRole";
 import { stateForBot } from "@/lib/mascot";
 import { cn } from "@/lib/cn";
 import { searchMatchesThreads, useSearchDisclosure } from "@/lib/search-disclosure";
@@ -191,7 +192,7 @@ export const GroupListItem = memo(function GroupListItem({ group, viewerEmail, d
       className={cn(
         "relative flex w-full items-center rounded-md text-left", SIMPLE_ROW_FOCUS,
         density === "icons" ? (railTile ? "h-[54px] justify-center" : "justify-center px-1 py-1.5") : simpleRow
-          ? cn("gap-2.5 rounded-xl py-2 pr-2 group-hover:pr-9 group-focus-within:pr-9 max-md:pr-9 touch:pr-9 md:h-[54px] md:py-0", !group.dm && hasThreadList ? "pl-6" : "pl-2") : "gap-2 py-1.5 pl-6 pr-9",
+          ? cn("gap-2.5 rounded-xl py-2 pr-2 group-hover:pr-9 group-focus-within:pr-9 max-md:pr-9 touch:pr-9 md:min-h-[54px] md:py-0", !group.dm && hasThreadList ? "pl-6" : "pl-2") : "gap-2 py-1.5 pl-6 pr-9",
         selected && !expanded ? rowSelectedSurface : "hover:bg-ink/[0.06]",
       )}
       title={density === "icons" ? groupDisplayName(group) : undefined}
@@ -200,7 +201,7 @@ export const GroupListItem = memo(function GroupListItem({ group, viewerEmail, d
       {group.dm ? <StackedMauses members={members} density={railTile ? "comfortable" : density} large={simpleRow || railTile} /> : <RoomMark density={railTile ? "comfortable" : density} large={simpleRow || railTile} />}
       <div className={cn("min-w-0 flex-1", density === "icons" && "hidden")}>
         <div className={cn("flex items-baseline justify-between gap-2", simpleRow && "pr-7")}>
-          <span className="truncate text-[14px] font-medium leading-5 text-ink">{groupDisplayName(group)}</span>
+          <span className="truncate ui-agent-name font-medium text-ink">{groupDisplayName(group)}</span>
           {advanced && selected && last && !expanded && <span className="shrink-0 text-[12px] font-medium leading-4 text-ink-secondary">{formatTime(last.at)}</span>}
           {!simpleRow && expanded && group.unread && <span className="size-1.5 shrink-0 rounded-full bg-accent" aria-label={t("task.unreadMany")} />}
           {simpleRow && !expanded && group.unread && <RowDot />}
@@ -636,6 +637,7 @@ export function BotThreadList({ bot, selected, drafting, query, pendingQueued, r
 }
 
 export interface BotRowProps {
+  qualifier?: string;
   bot: Bot;
   selected: boolean; drafting?: boolean;
   deleting: boolean;
@@ -660,7 +662,7 @@ export function botRowProps<State extends Pick<AppState, "activeView" | "selecte
   state: State,
   dispatch: Dispatch<Action>,
   bot: Bot,
-  layout: Pick<BotRowProps, "density" | "query" | "onMenu" | "renameRequest" | "botDrag" | "botDrop" | "botDragging" | "placeHere">,
+  layout: Pick<BotRowProps, "qualifier" | "density" | "query" | "onMenu" | "renameRequest" | "botDrag" | "botDrop" | "botDragging" | "placeHere">,
 ): BotRowProps {
   const selected = state.activeView === "chat" && state.selectedId === bot.id;
   const reveal = state.revealThread;
@@ -703,16 +705,16 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
   const simpleList = !advanced && !iconOnly;
   const railTile = iconOnly && !advanced;
   const avatarSize = iconOnly ? (railTile ? 36 : 44) : showThreads ? 32 : simpleRow ? 36 : 44;
-  const tooltip = simpleList ? botTooltip(bot, instances) : undefined;
+  const tooltip = simpleList ? botTooltip(bot, instances, props.qualifier) : undefined;
   const visible = useVisibleMessages(bot);
   const last = lastNonReceipt(visible); useWelcomePreviews();
-  const title = distinctRole(bot);
+  const title = props.qualifier || distinctRole(bot);
   const details = [props.held ? t("pause.badge") : "", title, bot.chiefOfStaff && title !== chiefRole(bot) ? chiefRole(bot) : ""].filter(Boolean);
   const rowClass = cn(
     "flex w-full items-center rounded-xl text-left transition-colors duration-150", SIMPLE_ROW_FOCUS,
     iconOnly
       ? railTile ? "h-[54px] justify-center" : "justify-center px-1 py-1.5"
-      : simpleRow ? "gap-2.5 rounded-xl p-2 md:h-[54px] md:py-0"
+      : simpleRow ? "gap-2.5 rounded-xl p-2 md:min-h-[54px] md:py-0"
         : cn(showThreads ? "gap-2 py-2" : "gap-3 py-2", showThreads ? "pl-6 pr-9 group-hover:pr-[5.75rem] group-focus-within:pr-[5.75rem] max-md:pr-9 touch:pr-[5.75rem]" : "pl-2.5 pr-9"),
     !iconOnly && "max-md:rounded-2xl max-md:py-2.5",
     rowSelected ? rowSelectedSurface : "hover:bg-ink/[0.06]",
@@ -764,7 +766,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
       </span>
       <div className={cn("min-w-0 flex-1", iconOnly && "hidden")}>
         <div className={cn("flex items-baseline justify-between gap-2", simpleRow && "pe-7 group-hover:pe-[3.25rem] group-focus-within:pe-[3.25rem] touch:pe-[3.25rem] max-md:touch:pe-7")}>
-          <span className={cn("flex min-w-0 grow items-center gap-1.5 truncate text-ink", "text-[14px] font-medium leading-5")}>
+          <span className={cn("flex min-w-0 grow items-center gap-1.5 truncate text-ink", "ui-agent-name font-medium")}>
             {!simpleList && bot.pinned && <Pin size={12} className="shrink-0 text-ink-secondary" />}
             {placed ? <span className="truncate" title={tooltip}>{bot.name}</span> : <RenameTitle
               key={iconOnly ? "icons" : "expanded"}
@@ -794,7 +796,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
                 <title>{t("call.live.badge")}</title>
               </Phone>
             )}
-            {!renaming && <BotPlaceMark mark={placeMark} />}{!simpleList && title && !renaming && <SidebarBotRole role={title} />}
+            {!renaming && <BotPlaceMark mark={placeMark} />}{props.qualifier && !renaming && <SidebarBotRole role={props.qualifier} />}
           </span>
           {last && !renaming && !expanded && (
             <span className={cn(
@@ -819,7 +821,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
               <RowMoveLine bot={bot}>{working ? (
                 <SidebarWorkingStep bot={bot} last={last} subagentMessages={workingThreadId(bot) === bot.threadId ? visible : []} />
               ) : (
-                <FadeLine>{waiting ? waitingPreview(visible) : teammateWait ? t("sidebar.preview.waitingOnTeammate") : queued && !failed ? t("task.queued") : failed ? lastLine(bot, visible, instances, advanced) : placed ? placedLine(bot, advanced) : botPreview(bot, visible, instances, advanced)}</FadeLine>
+                <FadeLine>{waiting ? waitingPreview(visible) : teammateWait ? t("sidebar.preview.waitingOnTeammate") : queued && !failed ? t("task.queued") : failed ? lastLine(bot, visible, instances, advanced) : placed ? placedLine(bot) : botPreview(bot, visible, instances, advanced)}</FadeLine>
               )}</RowMoveLine>
             </span>
           )}
@@ -844,7 +846,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
   return (
     <>
     <div className={cn("group relative", railTile && "mx-auto w-[54px]", botRowDropClass(drop, dragging))} data-bot-drop={drop ?? undefined} {...(drag && !renaming ? drag.row(bot.id) : {})}
-      title={railTile ? botTooltip(bot, instances) : iconOnly ? [bot.name, title].filter(Boolean).join(" · ") : undefined}><BotDropLine place={drop} />
+      title={railTile ? botTooltip(bot, instances, props.qualifier) : iconOnly ? [bot.name, title].filter(Boolean).join(" · ") : undefined}><BotDropLine place={drop} />
       {/* Keep this wrapper mounted: replacing it remounts RenameTitle and leaves the row stuck in rename mode. */}
       <div
         role={renaming ? undefined : "button"}
@@ -1115,7 +1117,8 @@ export const Sidebar = memo(function Sidebar({ open, onClose, collapseToIcons = 
   const attention = showAttention ? crossBotAttentionThreads(state.bots, state.pendingQueued, undefined, state.groups) : [];
   const inboxRunning = showAttention ? attentionHasRunningWork(attention) : hasCrossBotRunningWork(state.bots, state.pendingQueued, state.groups);
   const restoreBot = teamFeedback?.restoreBot, pendingUndo = teamFeedback?.undo ?? (restoreBot ? () => void undoBotArchive(restoreBot) : undefined);
-  const botRow = (bot: Bot) => isPlacedBot(bot) ? botRowProps(state, otherPlaceDispatch(bot, dispatch), bot, { density, query: q, onMenu: openPlacedMenu, placeHere, ...drops.row(bot.id) }) : botRowProps(state, dispatch, bot, { density, query: q, onMenu: setMenu, placeHere, renameRequest: renameRequest?.botId === bot.id ? renameRequest.nonce : 0, ...drops.row(bot.id) });
+  const qualifiers = botQualifiers(oneList?.bots ?? matchingBots);
+  const botRow = (bot: Bot) => isPlacedBot(bot) ? botRowProps(state, otherPlaceDispatch(bot, dispatch), bot, { qualifier: qualifiers.get(bot.id), density, query: q, onMenu: openPlacedMenu, placeHere, ...drops.row(bot.id) }) : botRowProps(state, dispatch, bot, { qualifier: qualifiers.get(bot.id), density, query: q, onMenu: setMenu, placeHere, renameRequest: renameRequest?.botId === bot.id ? renameRequest.nonce : 0, ...drops.row(bot.id) });
   const pinnedRoster = (bots: Bot[]) => <PinnedBotRoster bots={bots} density={density} circles={pinnedCircles} row={botRow} listItem={BotListItem} />;
   const railSearch = () => {
     if (collapseToIcons) return openCommandPalette();
@@ -1600,9 +1603,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, collapseToIcons = 
                 <button
                   onClick={() => { setTeamFeedback(null); void pendingUndo(); }}
                   className="rounded-md px-1.5 py-0.5 font-medium text-accent hover:bg-raised"
-                >
-                  {t("common.undo")}
-                </button>
+                 title={t("common.undo")}><ActionIcon label={t("common.undo")} name="Undo2" /></button>
               )}
             </div>
           </div>,

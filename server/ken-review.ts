@@ -213,6 +213,7 @@ export async function reviewPeriod(m: Mandate, b: Books, history: Result[], disp
       ? "Count reviewExcluded losses. Never recommend those controls. " : "";
     const liquidity = scope + funding + timing + "Honor the owner's stated priorities before ranking by profit. Compare the best profitable option outside the cash warning zone when available. " +
       "A warning is advisory, not a veto. If accepting one, quantify the trade-off and explain why. " +
+      (m.warning && risks.length ? "For cash stress, compare the same orders without optional cover before dropping orders. " : "") +
       "potentialVsIdle is best modeled net minus doing nothing, before authority checks. Blocked margin is conditional, never a loss. " +
       "Price delay only on cleared options proven to expire. Protection may remain. ";
     const warningPicks = rows.filter(p => p.cashWarning).map(p => p.pick);
@@ -307,13 +308,16 @@ export async function reviewPeriod(m: Mandate, b: Books, history: Result[], disp
     "Distinguish changed inputs from changed assumptions. Never reconstruct an old threshold from current prices. If history is absent, say so. " : "";
   const conditions = [...evidence.single ?? [], ...evidence.combined];
   const pivots = decisionPivots(table, conditions, context.warningAt);
-  const steps = m.warning > 0 ? cashSteps(table, conditions, context.warningAt) : [];
+  const recommendations = table.length === analysis.feasible
+    ? new Set([operations.pick, ...advice.flatMap(v => [v.pick, v.critique?.pick].filter((n): n is number => n != null))])
+    : undefined;
+  const steps = m.warning > 0 ? cashSteps(table, conditions, context.warningAt, recommendations) : [];
   const idlePlan = table.find(p => !p.jobs.length && !p.cover);
   const explicitIdle = (table.length > 1 || b.offers.length > 0 || b.risks.length > 0) && idlePlan != null;
   const { idle, ...decision } = await call(chair, "decision", ruling.extend({ idle: z.union([z.literal("cleared"), z.boolean()]).optional() }), continuity + policy + chairMandate + chairHistory +
     (steps.length ? " cashSteps: a cash drop in [dropFrom,dropBelow) shifts best net from→to strictly above warningAt without funding. " +
       (conditions.length ? "Use single or combined rates for matching days only. " : "") +
-      "Cash only. Recheck safety, cover, demand and authority independently. " : "") +
+      "For cash alone, use the matching interval over unsupported advice. Re-rank separately for capacity changes. Recheck cover, safety and authority. " : "") +
     " Price waiting against your selected plan, not the theoretical maximum. Use plan names in prose. " +
     (pivots.length ? " Pivots compare best net by pick ID at one horizon. Local replaces only confirmed rates. Delayed removes advances and credit. extraCost is the additional net forgone to clear the cash warning. These are financial comparisons only. Verify authority before switching. Explain material departures. " : "") +
     (explicitIdle ? ' No safe alternative and a binding rule fails or proof is pending: "pick":null, even if waiting is profitable. Only for a voluntary wait with no unresolved blocker through next review use pick ' + idlePlan.pick + ' with "idle":"cleared".' : "") +

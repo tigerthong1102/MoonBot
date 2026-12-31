@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { useCallback, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { BookOpen, X } from "lucide-react";
@@ -111,9 +112,7 @@ export function BotInstructionsDialog({ bot, onClose, inline = false }: { bot: B
 
         <footer className="flex items-center justify-between gap-4 border-t border-hairline/40 px-6 py-4 text-[12px] text-ink-secondary sm:px-8">
           <span>{t("botIdentity.dialog.contextHelp")}</span>
-          <button type="button" onClick={close} className="rounded-lg bg-control px-3.5 py-2 text-[13px] font-medium text-ink hover:bg-raised-hover">
-            {t("common.done")}
-          </button>
+          <button type="button" onClick={close} className="rounded-lg bg-control px-3.5 py-2 text-[13px] font-medium text-ink hover:bg-raised-hover" title={t("common.done")}><ActionIcon label={t("common.done")} name="Check" /></button>
         </footer>
       </div>
     </div>

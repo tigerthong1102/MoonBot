@@ -41,10 +41,10 @@ describe("a row of the other place as a bot of the one list", () => {
     expect("section" in placedBot(row("computer", "git"), "ready")).toBe(false);
   });
 
-  it("shows its title as its second line in Simple, and nothing in Advanced, whose row shows it as the role", () => {
+  it("keeps the role available without presenting it as conversation content", () => {
     const bot = placedBot(row("cloud", "nova", { title: "Research" }), "ready");
-    expect(placedLine(bot, false)).toBe("Research");
-    expect(placedLine(bot, true)).toBe("");
+    expect(bot.title).toBe("Research");
+    expect(placedLine(bot)).toBe("");
   });
 
   it("is not working while its place is asleep, waking or can't be reached: a row kept from before is not working now", () => {
@@ -58,14 +58,12 @@ describe("a row of the other place as a bot of the one list", () => {
 
   it("with no preview, its second line is the conversation it has open there, before its role", () => {
     const bot = placedBot(row("cloud", "nova", { title: "Research", chat: "Leeds trip" }), "ready");
-    expect(placedLine(bot, false)).toBe("Leeds trip");
-    expect(placedLine(bot, true)).toBe("Leeds trip");
+    expect(placedLine(bot)).toBe("Leeds trip");
   });
 
   it("shows the start of its newest line, in the same plain words as this place's own rows, when the other place sent one", () => {
     const bot = placedBot(row("cloud", "nova", { title: "Research", preview: "**Filed** the [March invoices](https://drive.example/x) in your Drive." }), "ready");
-    expect(placedLine(bot, false)).toBe("Filed the March invoices in your Drive.");
-    expect(placedLine(bot, true)).toBe("Filed the March invoices in your Drive.");
+    expect(placedLine(bot)).toBe("Filed the March invoices in your Drive.");
   });
 
   it("is keyed by a place, not by My Cloud: a third place of the person's own joins with its own key, kind and name", () => {

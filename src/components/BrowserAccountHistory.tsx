@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { randomUuid } from "@/lib/random-uuid";
 import {useEffect, useRef, useState} from "react";
 import {api, ApiError} from "@/state/api";
@@ -54,9 +55,9 @@ function History() {
     <SettingsRows>
       {!query ? <SettingsLinkRow title={title} onClick={()=>navigate({})}/> : <>
         <div className="flex min-h-11 items-center justify-between gap-2 px-3">
-          <button className="settings-quiet" type="button" onClick={()=>navigate(query.thread ? {} : undefined)}>{t("rail.back")}</button>
+          <button className="settings-quiet" type="button" onClick={()=>navigate(query.thread ? {} : undefined)} title={t("rail.back")}><ActionIcon label={t("rail.back")} name="ArrowLeft" /></button>
           <span dir="auto" className="min-w-0 truncate text-sm font-medium">{query.thread ? threadTitle : title}</span>
-          <button className="settings-quiet" type="button" onClick={()=>navigate(query.thread ? {thread:query.thread} : {})}>{t("planUsage.refresh")}</button>
+          <button className="settings-quiet" type="button" onClick={()=>navigate(query.thread ? {thread:query.thread} : {})} title={t("planUsage.refresh")}><ActionIcon label={t("planUsage.refresh")} name="RefreshCw" /></button>
         </div>
         {page===null ? <p role="alert" className="px-4 py-3">{t("settings.account.connectionFailed")}</p> : !page ? "…" : <>
           {page.threads?.length===0 && <p className="px-4 py-3">{t("sidebar.preview.noMessages")}</p>}

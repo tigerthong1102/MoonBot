@@ -26,6 +26,7 @@ export function ModelSection({ bot }: { bot: Bot }) {
         <ModelPicker
           bot={bot}
           contained
+          scopeLabel={t("model.section.default")}
           label={
             <div>
               <div className="text-[15px] font-medium text-ink">{t("model.section.default")}</div>

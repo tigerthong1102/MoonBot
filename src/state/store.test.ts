@@ -461,6 +461,27 @@ describe("connector grants persistence", () => {
     expect(JSON.parse(String(request.mock.calls[0]?.[1]?.body))).toEqual({ connectorTools: grants });
   });
 
+  it("isolates the paired agent model from coalesced profile edits and refuses approval changes", async () => {
+    const request = vi.fn(async (_path: string, _init?: RequestInit) => ({ bot: announcement() }));
+    const signal = new AbortController().signal;
+    const patch = { threadId: "pinned", keepThreadModels: true, modelSelection: { instanceId: "codex", model: "new" } };
+    vi.stubGlobal("ogb", { remoteClient: { active: true } });
+    try {
+      await persistBotUpdate("bot-1", { ...patch, pinned: true }, signal, request);
+      expect(request.mock.calls.map(([, init]) => JSON.parse(String(init?.body)))).toEqual([
+        { pinned: true }, { ...patch, requireAvailableModel: true },
+      ]);
+      request.mockClear();
+      const rejected = vi.fn(async () => { throw new Error("Profile update denied"); });
+      await expect(persistBotUpdate("bot-1", { ...patch, title: "Scout" }, signal, rejected)).rejects.toThrow("Profile update denied");
+      expect(rejected).toHaveBeenCalledTimes(1);
+      await expect(persistBotUpdate("bot-1", { ...patch, approvalMode: "ask" }, signal, request)).rejects.toThrow();
+      expect(request).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("sends null to drop the record and return to the legacy boolean", async () => {
     const request = vi.fn(async (_path: string, _init?: RequestInit) => ({ bot: announcement() }));
     await persistBotUpdate("bot-1", { connectorTools: null }, new AbortController().signal, request);

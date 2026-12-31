@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { useState } from "react";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 
@@ -163,9 +164,7 @@ function BedrockRow({ instance, onEdit }: { instance: InstanceInfo; onEdit: () =
           <div className="truncate text-[13px] font-medium text-ink" title={instance.displayName}>{instance.displayName}</div>
           <div className="truncate font-mono text-[11px] text-ink-secondary">{t("claudeBedrock.rowSubtitle", { profile: bedrock?.awsProfile ?? "", region: bedrock?.awsRegion ?? "" })}</div>
         </div>
-        <button type="button" onClick={onEdit} disabled={removing} className="shrink-0 rounded-lg px-2.5 py-1.5 text-[12px] font-medium text-ink-secondary hover:bg-control hover:text-ink disabled:opacity-50">
-          {t("claudeBedrock.edit")}
-        </button>
+        <button type="button" onClick={onEdit} disabled={removing} className="shrink-0 rounded-lg px-2.5 py-1.5 text-[12px] font-medium text-ink-secondary hover:bg-control hover:text-ink disabled:opacity-50" title={t("claudeBedrock.edit")}><ActionIcon label={t("claudeBedrock.edit")} name="Pencil" /></button>
         <button type="button" disabled={removing || usedBy > 0} onClick={() => setConfirming(true)}
           title={usedBy > 0 ? t("accounts.inUse", { count: String(usedBy) }) : t("accounts.remove")}
           aria-label={t("claudeBedrock.remove", { name: instance.displayName })}

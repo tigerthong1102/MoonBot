@@ -1940,11 +1940,22 @@ public struct CompanionClient: Sendable {
         ).bot
     }
 
-    public func updateModel(botId: String, selection: ModelSelection, threadId: String? = nil) async throws -> Bot {
+    public func updateModel(botId: String, selection: ModelSelection, threadId: String? = nil, botDefault: Bool = false) async throws -> Bot {
         guard Self.validRouteID(botId) else { throw APIError.badURL }
         if let threadId {
             guard Self.validRouteID(threadId) else { throw APIError.badURL }
             let model = try JSONSerialization.jsonObject(with: JSONEncoder().encode(selection))
+            if botDefault {
+                if hasAccountExportSession {
+                    return try await send(try makeRequest("PATCH", "/api/bots/\(botId)/model", encodedBody: selection), as: BotResponse.self).bot
+                }
+                return try await send(
+                    try makeRequest("PATCH", "/api/bots/\(botId)", body: [
+                        "modelSelection": model, "requireAvailableModel": true,
+                        "threadId": threadId, "keepThreadModels": true,
+                    ]), as: BotResponse.self
+                ).bot
+            }
             return try await send(
                 try makeRequest("PATCH", "/api/bots/\(botId)/tasks/\(threadId)", body: [
                     "modelSelection": model, "requireAvailableModel": true,

@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { ELEVATED_FLOAT, ELEVATED_HOVER } from "./elevated";
 import { cn } from "@/lib/cn";
 import {useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes} from "react";
@@ -132,7 +133,7 @@ export function DesktopButton({label,onClick,children,service=false,...button}:B
       onKeyDown={e=>e.stopPropagation()}
       className="fixed inset-auto z-[100] m-0 max-h-[min(75dvh,500px)] w-[min(360px,calc(100vw-16px))] overflow-auto rounded-xl border border-hairline bg-menu p-4 text-start text-ink shadow-xl">
       <div className="flex items-center justify-between gap-3 text-sm font-semibold"><span className="min-w-0 wrap-anywhere">{label}</span>
-        <button type="button" className="settings-quiet min-h-10!" onClick={()=>close(true)}>{t("common.close")}</button></div>
+        <button type="button" className="settings-quiet min-h-10!" onClick={()=>close(true)} title={t("common.close")}><ActionIcon label={t("common.close")} name="X" /></button></div>
       <p className="my-2 text-sm leading-5 text-ink-secondary">{service && ["en","vi"].includes(activeLocale()) ? activeLocale()==="vi"
         ? "Tính năng này chưa có trong phiên bản web. Bạn có thể dùng trên ứng dụng StartupBot cho máy tính."
         : "This feature is not available in the web app yet. It currently requires the StartupBot desktop app."

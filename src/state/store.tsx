@@ -85,7 +85,7 @@ import { useShowThreads } from "@/lib/thread-preferences";
 import { speechOwner, spokenReplyStream } from "@/lib/spoken-reply-stream";
 import { t } from "@/lib/i18n";
 export { formatTime } from "@/lib/clock-time";
-import { createBotPatchQueue, flushWhenLeaving, keepaliveFits, type BotUpdatePatch } from "./bot-patch-queue"; import { createNewTaskOnce } from "./new-task-once"; import { createNewChat, reduceNewChat, type NewChatAction, type NewChat } from "./new-chat";
+import { createBotPatchQueue, flushWhenLeaving, keepaliveFits, pairedAgentUpdate, type BotUpdatePatch } from "./bot-patch-queue"; import { createNewTaskOnce } from "./new-task-once"; import { createNewChat, reduceNewChat, type NewChatAction, type NewChat } from "./new-chat";
 import { liveCallFromFrame, nextLiveCallLookup } from "./live-call";
 import { isNoAiRefusal, useChatErrorClear } from "./chat-error";
 import { openLiveEvents, placeFrames, publishLiveFrame, publishMissedFrames, withoutScreenPixels } from "@/lib/live-events"; import { beginPlaceSelection, keptPlaceBots } from "@/lib/place-chat";
@@ -1886,6 +1886,13 @@ export async function persistBotUpdate(
   const viaBridge = approvalMode === "custom" || leavesCustom ||
     (approvalMode === "full" && trustedApprovals !== undefined);
 
+  if (typeof window !== "undefined" && window.ogb?.remoteClient?.active && ordinaryPatch.keepThreadModels && ordinaryPatch.modelSelection) {
+    const split = pairedAgentUpdate(patch);
+    if (!split) throw new Error(t("approvalMode.levelNeedsDesktopApp"));
+    if (split.other) await persistBotUpdate(botId, split.other, signal, request, trustedApprovals, currentBot, leaving);
+    const body = JSON.stringify(split.model);
+    return (await request(`/api/bots/${botId}`, { method: "PATCH", body, signal, keepalive: leaving && keepaliveFits(body) })).bot;
+  }
   if (!viaBridge) {
     const body = JSON.stringify(
       approvalMode === undefined ? ordinaryPatch : {
@@ -2620,7 +2627,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           if (botBeforeUpdate) {
             botPatchQueue.enqueue(
               action.botId,
-              { modelSelection: action.selection, threadId: botBeforeUpdate.switchingTo ?? botBeforeUpdate.threadId },
+              { modelSelection: action.selection, threadId: botBeforeUpdate.switchingTo ?? botBeforeUpdate.threadId,
+                keepThreadModels: true, ...(action.resetApprovalToAsk ? { approvalMode: "ask" as const, autoApprove: false, alwaysAllow: [] } : {}) },
               botBeforeUpdate,
             );
           }

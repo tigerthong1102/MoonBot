@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 
@@ -67,9 +68,7 @@ export function PhoneAppDialog({ open, onClose, connect = [] }: { open: boolean;
           type="button"
           onClick={onClose}
           className="mt-3 w-full rounded-xl bg-raised px-4 py-2 text-[13px] font-medium text-ink hover:brightness-110"
-        >
-          {t("common.close")}
-        </button>
+         title={t("common.close")}><ActionIcon label={t("common.close")} name="X" /></button>
       </div>
     </div>
   );

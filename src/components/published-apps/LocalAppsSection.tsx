@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { useEffect, useRef, useState } from "react";
 import { Grid2x2Plus } from "lucide-react";
 import { cn } from "@/lib/cn";
@@ -105,7 +106,7 @@ export function LocalAppsSection({ place, alone = false }: { place: "computer" |
         {line?.kind === "removed" && (
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-inset px-3 py-2 text-[13px] text-ink-secondary">
             <span dir="auto" className="min-w-0 truncate">{t("localApps.removed", { name: line.app.name })}</span>
-            <button type="button" onClick={line.undo} className="ms-auto font-medium text-accent-text hover:underline">{t("common.undo")}</button>
+            <button type="button" onClick={line.undo} className="ms-auto font-medium text-accent-text hover:underline" title={t("common.undo")}><ActionIcon label={t("common.undo")} name="Undo2" /></button>
           </p>
         )}
         {line?.kind === "failed" && <p role="alert" className="rounded-lg bg-inset px-3 py-2 text-[13px] text-danger">{line.text}</p>}

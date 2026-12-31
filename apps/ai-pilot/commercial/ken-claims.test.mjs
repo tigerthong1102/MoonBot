@@ -155,6 +155,74 @@ test("Ken follows the current request without selecting a workflow from company 
   assert.equal(prompts.size,1);
 });
 
+test("Ken can repeat the shared currency of monetary amounts without inventing figures",async t=>{
+  const {body,post,options,calls}=await setup(t,"Recommend one shipment while protecting cash and reserves. No outreach.");
+  const question="EUR 116 cash incl 21 restricted. Payroll 24 tomorrow, floor 35. Choose one. A pays 90 in 60 days, costs 39 now. B pays 59 in 8 days, costs 31 now. A deposit of 12 is only a screenshot. Why, and what changes the choice? No execution.";
+  options.reply="Choose B. Its EUR 31 cost leaves the EUR 21 restricted funds, EUR 24 payroll tomorrow and EUR 35 floor intact. It pays EUR 59 in 8 days.\n\nA offers more profit but costs EUR 39 now, breaching the floor. Don’t count the EUR 12 deposit from a screenshot.\n\nReconsider A if the deposit clears as unrestricted cash before payment and you can maintain the floor while waiting 60 days for payment.";
+  const [task]=(await (await post({...body,action:"kenAsk",question})).json()).tasks;
+  assert.equal(task.status,"review");
+  assert.equal(task.output,options.reply);
+  assert.equal(calls.length,1);
+});
+
+for (const [question,reply,status="rejected"] of [
+  ["USD 50 cash. Location: Lobby, floor 10.","It costs USD 10."],
+  ["USD 50 cash. We have 20 shares including 10 restricted shares.","It costs USD 10."],
+  ["USD 50 cash. The order is priced in cad. It costs 10 now.","It costs USD 10."],
+  ["USD 50 cash. Invoice is in eur. It costs 10 now.","It costs USD 10."],
+  ["USD 50 cash. Review all orders. Try B. Order costs 10 now.","It costs USD 10.","review"],
+  ["VND 50 tiền mặt. Xem lại hợp đồng. Chi phí 10.","Chi phí VND 10.","review"],
+  ["USD 50 cash. Reserve 10 in stock.","It costs USD 10."],
+  ["USD 50 cash. We operate on floor 10.","It costs USD 10."],
+  ["USD 50 cash. Order costs 10 in credits.","It costs USD 10."],
+  ["VND 50 tiền mặt. Đơn vị là đô la Mỹ. Chi phí 10.","Chi phí VND 10."],
+  ["VND 50 tiền mặt. Giá tính bằng điểm. Chi phí 10.","Chi phí VND 10."],
+  ["USD 50 cash. All prices use store credits. Order costs 10 now.","It costs USD 10."],
+  ["USD 50 cash. We won the order. Order costs 10 now.","It costs USD 10.","review"],
+  ["USD 50 cash. Quote in Korean won. Order costs 10 now.","It costs USD 10."],
+  ["USD 50 cash. Price currency is eur. Order costs 10 now.","It costs USD 10."],
+  ["USD 50 cash. Currency will be gbp. Order costs 10.","It costs USD 10."],
+  ["USD 50 cash. A deposit of 10 is in shares.","The deposit is USD 10."],
+  ["USD 50 cash. Order costs 10 now in credits.","It costs USD 10."],
+  ["USD 50 cash. All prices in Chinese yuan. Order costs 10 now.","It costs USD 10."],
+  ["USD 50 cash. All prices are in points. Order costs 10 tomorrow.","It costs USD 10."],
+  ["USD 50 cash. Invoice in pesos. Order costs 10.","It costs USD 10."],
+  ["USD 50 cash. Buyer pays 10 in 3 days in credits.","It pays USD 10."],
+  ["USD 50 cash. A deposit of 10 is in store credit.","The deposit is USD 10."],
+  ["USD 50 cash. Buyer pays 10 in 3 days.","It pays USD 10.","review"],
+  ["USD 50 cash. Order costs 10 today.","It costs USD 10.","review"],
+  ["USD 50 cash. Order costs 10. Invoice 9 cad.","It costs USD 10."],
+  ["Wait 60 days.","A 60-day wait.","review"],
+  ["Wait 60 days.","A 60‑day wait.","review"],
+  ["Wait 60 days.","A 60-week wait."],
+  ["Wait 60 days.","A 60 payment."],
+  ["Wait 60 days.","A 61-day wait."],
+  ["Wait 60 days.","A 60% payment."],
+  ["Wait 60 days.","A -60-day wait."],
+  ["USD 50 cash. Order costs 10 now.","It costs USD 10.","review"],
+  ["USD 50 cash. Order costs 10 now.","It costs USD 11."],
+  ["USD 50 cash. Order costs 10 now.","It costs EUR 10."],
+  ["USD 50 cash. Order costs 10 now.","It costs USD -10."],
+  ["USD 50 cash. Order costs 10%.","It costs USD 10."],
+  ["USD 50 cash. Order costs 10 million.","It costs USD 10."],
+  ["USD 50 cash. Order costs -10.","It costs USD 10."],
+  ["USD 50 cash. Order 10 pays in 20 days.","It costs USD 10."],
+  ["USD 50 cash. Delay costs 10 hours.","It costs USD 10."],
+  ["USD 50 cash. Delay costs 10 units.","It costs USD 10."],
+  ["USD 50 cash. Invoice EUR 20. Order costs 10 now.","It costs USD 10."],
+  ["USD 50 cash. Order costs 10 CAD.","It costs USD 10."],
+  ["USD 50 cash. Order costs 10. Tax $2.","It costs USD 10."],
+  ["USD 50 cash.\nOrder costs 10.","It costs USD 10."],
+  ["Order costs 10.","It costs USD 10."],
+]) test("Ken checks inferred currency for "+question+" / "+reply,async t=>{
+  const {body,post,options,calls}=await setup(t,"Compare incoming orders.");
+  options.reply=reply;
+  const [task]=(await (await post({...body,action:"kenAsk",question})).json()).tasks;
+  assert.equal(task.status,status);
+  assert.equal(calls.length,1);
+  assert.equal(task.providerCostMicros,4);
+});
+
 test("Ken compares named inputs without authorizing new totals or losing numeric option IDs",async t=>{
   const {body,post,calls,options}=await setup(t,"Keep EUR 4000 available for wages.");
   const question="Order 312 costs EUR 1000 and order 207 costs EUR 2000. Which leaves more cash?";

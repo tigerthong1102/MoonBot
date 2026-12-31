@@ -285,7 +285,7 @@ private struct ThreadSwitchSheet: View {
             }
             .navigationTitle(Text("Quick switch", tableName: "ThreadShortcuts"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { SheetDoneButton { dismiss() } } }
             .modifier(ThreadFilter(query: $query, visible: browsing && (all.count > 6 || !query.isEmpty)))
         }
         .onChange(of: scenePhase) { if scenePhase == .active { now = .now } }

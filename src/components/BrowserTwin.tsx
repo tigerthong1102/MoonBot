@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import {
   AI_TWIN_LESSON_ANSWER_MAX, AI_TWIN_LESSON_QUESTION_MAX, AI_TWIN_NAME_MAX, AI_TWIN_QUESTION_MAX, AI_TWIN_STYLE_MAX, twinLessonKey,
 } from "../../shared/ai-twin";
@@ -252,7 +253,7 @@ export function BrowserTwin() {
         <div><strong dir="auto">{twin.name}</strong> · {t(twin.paused?"settings.aiTwin.paused":"settings.aiTwin.private")}
           {twin.style && <p dir="auto" className="mt-1 whitespace-pre-wrap">{twin.style}</p>}</div>
         <div className={row}>
-          <button className={secondary} disabled={sourceEditing || lessonDirty} onClick={()=>edit(true)}>{t("settings.aiTwin.edit")}</button>
+          <button className={secondary} disabled={sourceEditing || lessonDirty} onClick={()=>edit(true)} title={t("settings.aiTwin.edit")}><ActionIcon label={t("settings.aiTwin.edit")} name="Pencil" /></button>
           <button className={secondary} disabled={sourceEditing || lessonDirty} onClick={()=>void submit("pause",{paused:!twin.paused})}>{t(twin.paused?"settings.aiTwin.resume":"settings.aiTwin.pause")}</button>
         </div>
         {!twin.paused && <>
@@ -288,7 +289,7 @@ export function BrowserTwin() {
           <summary dir="auto" className="cursor-pointer py-2">{item.question}</summary>
           <p className="mb-2 whitespace-pre-wrap" dir="auto">{item.answer}</p>
           <div className={row}>
-            {!twin.paused && <button className={secondary} disabled={lessonDirty} onClick={()=>select(item)}>{t("settings.aiTwin.editLesson")}</button>}
+            {!twin.paused && <button className={secondary} disabled={lessonDirty} onClick={()=>select(item)} title={t("settings.aiTwin.editLesson")}><ActionIcon label={t("settings.aiTwin.editLesson")} name="Pencil" /></button>}
             <button type="button" className={secondary+" text-danger!"} disabled={busy || sourceEditing || lessonDirty}
               onClick={()=>void submit("forget",{id:item.id})}>{t("settings.aiTwin.forgetLesson")}</button>
           </div>
@@ -313,9 +314,7 @@ export function BrowserTwin() {
             <strong dir="auto">{collision.latest.question}</strong>
             <span>{t("settings.aiTwin.lessonSource")}</span>
             <p dir="auto" className="whitespace-pre-wrap">{collision.latest.answer}</p>
-            <button type="button" disabled={sourceEditing} className={secondary+" justify-self-start"} onClick={reviewLatestLesson}>
-              {t("planUsage.refresh")}
-            </button>
+            <button type="button" disabled={sourceEditing} className={secondary+" justify-self-start"} onClick={reviewLatestLesson} title={t("planUsage.refresh")}><ActionIcon label={t("planUsage.refresh")} name="RefreshCw" /></button>
           </div>}
           <div className={row}><button disabled={sourceEditing || !!collision} className={secondary}>{t("settings.aiTwin.saveLesson")}</button>
             {(lesson || lessonDirty) && <button type="button" className={secondary} onClick={()=>{
@@ -338,7 +337,7 @@ export function BrowserTwin() {
       {view && !twin && !editing && <LocalMemory {...memoryProps} ownerRef={owner} key={view.version+":"+cleanupRevision}/>}
       {busy && <span role="status">…</span>}
       {error && <div role="alert" className={row}><span className="text-danger">{error}</span>
-        <button disabled={editing || sourceEditing || lessonDirty} className={secondary} onClick={reloadTwin}>{t("planUsage.refresh")}</button>
+        <button disabled={editing || sourceEditing || lessonDirty} className={secondary} onClick={reloadTwin} title={t("planUsage.refresh")}><ActionIcon label={t("planUsage.refresh")} name="RefreshCw" /></button>
       </div>}
     </fieldset>
   </SettingsGroup>;

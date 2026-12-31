@@ -866,10 +866,10 @@ struct ChatView: View {
             } label: {
                 HStack(spacing: 6) {
                     Text(current.name)
-                        .font(CompanionType.title)
+                        .font(CompanionType.content.weight(.semibold))
                         .foregroundStyle(Color.primary)
                         .lineLimit(1)
-                    let detail = current.supportsTasks ? displayedThreadTitle : current.subtitle
+                    let detail = current.supportsTasks ? displayedThreadTitle : current.rosterDetail
                     if !detail.isEmpty && detail != current.name {
                         Text(detail)
                             .font(CompanionType.detail)

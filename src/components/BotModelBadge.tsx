@@ -42,11 +42,11 @@ export function botModelMark(model: BotModel): Pick<InstanceInfo, "driverKind" |
   return preset ? { driverKind: model.instance.driverKind, icon: { kind: "preset", preset } } : model.instance;
 }
 
-export function botTooltip(bot: Pick<Bot, "name" | "title" | "chiefOfStaff" | "modelSelection">, instances: InstanceInfo[]): string {
+export function botTooltip(bot: Pick<Bot, "name" | "title" | "chiefOfStaff" | "modelSelection">, instances: InstanceInfo[], qualifier?: string): string {
   const model = botModel(bot, instances);
   return [
     bot.name,
-    distinctRole(bot),
+    qualifier || distinctRole(bot),
     bot.chiefOfStaff && bot.title.trim() !== chiefRole(bot) ? chiefRole(bot) : "",
     model ? botModelDescription(model) : "",
   ].filter(Boolean).join(" · ");

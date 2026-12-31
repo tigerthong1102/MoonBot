@@ -156,7 +156,7 @@ private struct OriginalPDFPage: View {
             }
             .navigationTitle("Original page")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { SheetDoneButton { dismiss() } } }
         }
     }
 }

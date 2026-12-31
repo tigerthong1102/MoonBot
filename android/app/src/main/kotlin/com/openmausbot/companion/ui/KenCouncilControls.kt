@@ -143,8 +143,10 @@ private fun AdvisorSetup(room: Room, finish: (Boolean) -> Unit) {
         mutableStateOf(saved?.toSet() ?: add.toSet())
     }
     var editing by remember { mutableStateOf<Bot?>(null) }
-    editing?.let { bot ->
-        AgentProfileSheet(bot, modelOnly = true, onDismiss = { editing = null }, onOpenOverview = { editing = null })
+    val connection by session.connection.collectAsState()
+    val canEditDefault = connection?.canAdministerComputer == true
+    editing?.takeIf { canEditDefault }?.let { bot ->
+        AgentProfileSheet(bot, modelOnly = true, councilDefault = true, onDismiss = { editing = null }, onOpenOverview = { editing = null })
         return
     }
     var pending by remember { mutableStateOf(false) }
@@ -168,9 +170,9 @@ private fun AdvisorSetup(room: Room, finish: (Boolean) -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked, { picked = if (it) picked + bot.id else picked - bot.id },
                             enabled = !pending && (checked || (picked.size < 4 && seat(bot) !in roles && independent(bot.councilRole, bot.modelSelection.model, key))))
-                        Text(listOfNotNull(bot.name, bot.councilRole, bot.modelSelection.model.takeIf { it.isNotBlank() }).joinToString(" · "), Modifier.weight(1f))
-                        IconButton(enabled = !pending, onClick = { editing = bot }) {
-                            Icon(Icons.Filled.Settings, stringResource(R.string.ui_model), Modifier.size(18.dp))
+                        Text(listOfNotNull(bot.name, bot.councilRole, bot.modelSelection.model.takeIf { it.isNotBlank() }).joinToString(" · "), Modifier.weight(1f), fontSize = CompanionType.content)
+                        if (canEditDefault) IconButton(enabled = !pending, onClick = { editing = bot }) {
+                            Icon(Icons.Filled.Settings, stringResource(R.string.ui_open_chat_settings, bot.name), Modifier.size(18.dp))
                         }
                     }
                 }
@@ -214,7 +216,7 @@ internal fun KenTaskStatus(room: Room, task: com.openmausbot.companion.core.BotT
         AlertDialog(
             onDismissRequest = { source = false },
             title = { Text(stringResource(R.string.ui_ken_status_source)) },
-            confirmButton = { TextButton(onClick = { source = false }) { Text(stringResource(R.string.ui_ken_status_close)) } },
+            confirmButton = { androidx.compose.material3.IconButton(onClick = { source = false }) { CompactGlyph(R.string.ui_ken_status_close) } },
             text = { SelectionContainer { MarkdownText(body, modifier = Modifier.verticalScroll(rememberScrollState()), preserveLineBreaks = true, openLink = {}) } },
         )
         return
@@ -223,11 +225,11 @@ internal fun KenTaskStatus(room: Room, task: com.openmausbot.companion.core.BotT
     AlertDialog(
         onDismissRequest = close,
         title = { Text(stringResource(R.string.ui_ken_status_title)) },
-        confirmButton = { TextButton(onClick = close) { Text(stringResource(R.string.ui_ken_status_close)) } },
+        confirmButton = { androidx.compose.material3.IconButton(onClick = close) { CompactGlyph(R.string.ui_ken_status_close) } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(room.name, style = MaterialTheme.typography.labelMedium)
-                Text(task.title, style = MaterialTheme.typography.titleMedium)
+                Text(room.name, fontSize = CompanionType.content)
+                Text(task.title, style = MaterialTheme.typography.titleMedium, fontSize = CompanionType.content)
                 room.description?.takeIf { it.isNotBlank() }?.let { Text(it) }
                 Text(stringResource(phase), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                 if (report != null && body.isNotBlank()) {

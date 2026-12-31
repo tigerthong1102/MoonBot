@@ -1798,7 +1798,7 @@ class AndroidThreadNavigationTest {
         compose.onNodeWithText("Recently opened").assertDoesNotExist()
         compose.onNodeWithContentDescription("Remove from favorites, First thread").performClick()
         compose.onNodeWithText("Favorites on this device").assertDoesNotExist()
-        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_done)).performClick()
         compose.onNodeWithContentDescription("Settings").performClick()
         compose.runOnIdle { assertEquals(Destination.Settings, navigator.current) }
         assertTrue(requests.none { it.method == "PATCH" || it.path?.endsWith("/scoped-messages") == true })

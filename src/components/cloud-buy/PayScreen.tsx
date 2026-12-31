@@ -28,7 +28,7 @@ export function PayScreen({ plan, offer, browser, late, link, email, busy, copie
     <div className="flex flex-wrap items-center gap-2">
       <button type="button" className={late ? PRIMARY : QUIET} disabled={busy} onClick={onReopen}>
         <ExternalLink size={14} aria-hidden="true" />{t("cloudAdd.reopenCheckout")}</button>
-      {link && <button type="button" className={QUIET} disabled={busy} onClick={onCopy}><Copy size={14} aria-hidden="true" />{t("cloudBuy.pay.copy")}</button>}
+      {link && <button type="button" className={QUIET} disabled={busy} onClick={onCopy} title={t("cloudBuy.pay.copy")} data-compact-action=""><Copy size={14} aria-hidden="true" /><span className="sr-only">{t("cloudBuy.pay.copy")}</span></button>}
       <button type="button" className={`${LINK} ms-1 px-1 py-1`} onClick={onChangePlan}>{t("cloudAdd.changePlan")}</button>
     </div>
     <div aria-live="polite" className="text-[13px] leading-[18px] empty:-mt-5">

@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { ZaloReplyPreview, ZaloReplySource } from "../../shared/zalo-approved-send";
 import { randomUuid } from "@/lib/random-uuid";
@@ -214,7 +215,7 @@ export function ZaloApprovedReply({ ownerLocalReplyPilot = false, connectionId, 
       {!ownerChat && <label className="grid gap-1">{t("zaloOfficial.token")}<input type="password" ref={secret} autoComplete="off" spellCheck={false}
         maxLength={289} required className="rounded-md border border-hairline bg-card px-2 py-1" /></label>}
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="ui-button" onClick={() => setPreview(undefined)}>{t("zaloSend.edit")}</button>
+        <button type="button" className="ui-button" onClick={() => setPreview(undefined)} title={t("zaloSend.edit")}><ActionIcon label={t("zaloSend.edit")} name="Pencil" /></button>
         <button type="submit" className="ui-button" disabled={busy}>{t("zaloSend.confirm")}</button>
       </div>
     </form>}

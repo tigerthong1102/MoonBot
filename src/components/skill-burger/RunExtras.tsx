@@ -1,4 +1,5 @@
 // Modified for StartupBot.
+import { ActionIcon } from "@/components/ActionIcon";
 import { Check, ChevronRight, XCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -89,7 +90,7 @@ export function RunHistory({ name, everyChat, botId, threadId, refreshKey, team 
         </button>
       )}
       {kept === "done" && <p className="px-3 text-[12px] text-ink-secondary">{t("skillBurger.run.fixKept")}</p>}
-      {kept === "done" && undo && <button type="button" disabled={undoing} onClick={() => void undoFix()}>{t("common.undo")}</button>}
+      {kept === "done" && undo && <button type="button" disabled={undoing} onClick={() => void undoFix()} title={t("common.undo")}><ActionIcon label={t("common.undo")} name="Undo2" /></button>}
       {undoError && <p role="alert" className="px-3 text-[12px] text-danger">{t("skillBurger.run.addPathFailed")}</p>}
       {kept === "error" && <p role="alert" className="px-3 text-[12px] text-danger">{t("skillBurger.run.addPathFailed")}</p>}
       {team && fixed && kept !== "done" && <p className="px-3 text-[12px] text-ink-secondary">{t(everyChat ? "skillBurger.share.teamBody" : "skillBurger.share.botBody")}</p>}

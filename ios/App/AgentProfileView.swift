@@ -5,6 +5,8 @@ import SwiftUI
 
 struct AgentProfileView: View {
     let bot: Bot
+    let councilDefault: Bool
+    @State private var editsBotDefault: Bool
 
     @EnvironmentObject private var session: Session
     @Environment(\.dismiss) private var dismiss
@@ -31,8 +33,11 @@ struct AgentProfileView: View {
     @StateObject private var voicePreview = VoicePreviewPlayer()
     @State private var baseline: ProfileFormSnapshot
 
-    init(bot: Bot) {
+    init(bot: Bot, editsBotDefault: Bool = false) {
         self.bot = bot
+        self.councilDefault = editsBotDefault
+        _editsBotDefault = State(initialValue: editsBotDefault)
+        let initialModel = editsBotDefault ? bot.modelSelection : bot.currentTaskModelSelection
         _name = State(initialValue: bot.name)
         _title = State(initialValue: bot.title)
         _description = State(initialValue: bot.description)
@@ -40,10 +45,10 @@ struct AgentProfileView: View {
         _crop = State(initialValue: bot.avatarCrop ?? .mascot)
         _voice = State(initialValue: bot.voice ?? "")
         _speakReplies = State(initialValue: bot.speakReplies == true)
-        _selectedInstanceID = State(initialValue: bot.currentTaskModelSelection.instanceId)
-        _selectedModelID = State(initialValue: bot.currentTaskModelSelection.model)
-        _selectedEffort = State(initialValue: bot.currentTaskModelSelection.effort)
-        _savedModel = State(initialValue: bot.currentTaskModelSelection)
+        _selectedInstanceID = State(initialValue: initialModel.instanceId)
+        _selectedModelID = State(initialValue: initialModel.model)
+        _selectedEffort = State(initialValue: initialModel.effort)
+        _savedModel = State(initialValue: initialModel)
         _baseline = State(initialValue: ProfileFormSnapshot(bot: bot))
     }
 
@@ -104,6 +109,18 @@ struct AgentProfileView: View {
             Form {
                 if session.canAdminister || session.isMobileAccount {
                     Section {
+                        if !session.isMobileAccount && !councilDefault {
+                            Picker("Model", selection: $editsBotDefault) {
+                                Text("Chat").tag(false)
+                                Text("Agent").tag(true)
+                            }
+                            .pickerStyle(.segmented)
+                            .disabled(busy)
+                            .onChange(of: editsBotDefault) { _, useDefault in
+                                let profile = session.state.bot(bot.id) ?? bot
+                                showModel(useDefault ? profile.modelSelection : current.currentTaskModelSelection)
+                            }
+                        }
                         if !modelsLoaded {
                             HStack {
                                 Text("Loading models")
@@ -176,7 +193,8 @@ struct AgentProfileView: View {
                             .disabled(busy || !canApplyModel)
                         }
                     } header: {
-                        Text("Model")
+                        if councilDefault { Text("Agent") + Text(" · ") + Text("Model") }
+                        else { Text("Model") }
                     } footer: {
                         if !session.isMobileAccount { Text("Provider accounts and API keys stay on your computer. Default sends no reasoning level and lets the provider decide.") }
                     }
@@ -338,7 +356,7 @@ struct AgentProfileView: View {
             .navigationTitle(session.isMobileAccount && session.botLookFile(current) == nil ? Text("Model") : Text("Bot settings"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() }.disabled(savingPortrait) }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton { dismiss() }.disabled(savingPortrait) }
             }
             .interactiveDismissDisabled(savingPortrait)
             .overlay { if busy || savingPortrait { ProgressView().controlSize(.large) } }
@@ -411,13 +429,17 @@ struct AgentProfileView: View {
         guard canApplyModel else { return }
         busy = true
         defer { busy = false }
-        if let updated = await session.updateModel(modelDraft, for: current) {
-            let model = updated.projected(forThread: bot.threadId)?.currentTaskModelSelection ?? modelDraft
-            selectedInstanceID = model.instanceId
-            selectedModelID = model.model
-            selectedEffort = model.effort
-            savedModel = model
+        if let updated = await session.updateModel(modelDraft, for: current, botDefault: editsBotDefault) {
+            let model = editsBotDefault ? updated.modelSelection : (updated.projected(forThread: bot.threadId)?.currentTaskModelSelection ?? modelDraft)
+            showModel(model)
         }
+    }
+
+    private func showModel(_ model: ModelSelection) {
+        selectedInstanceID = model.instanceId
+        selectedModelID = model.model
+        selectedEffort = model.effort
+        savedModel = model
     }
 
     private func selectDefaults(for instanceID: String) {

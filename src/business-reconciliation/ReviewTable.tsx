@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { useMemo, useState } from "react";
 import type { SelectHTMLAttributes, ComponentType } from "react";
 import { sourceRows, type Report } from "./report";
@@ -45,9 +46,9 @@ export function ReviewTable({ report, t, initialChanges, persist, dropdown: Drop
         <td>{row.reasons.map(key => t(key)).join(", ")}</td><td>{row.difference}</td><td>{latest.get(row.document)?.assignee}</td>
         <td>{t(`reconcile.review.${latest.get(row.document)?.status ?? "open"}`)}</td></tr>)}</tbody></table></div>
     {report.exceptions.length > pageSize && <div className="reconcile-actions">
-      <button type="button" className="ui-button ui-button-sm" disabled={page === 0} onClick={() => setPage(page - 1)}>{t("reconcile.review.previous")}</button>
+      <button type="button" className="ui-button ui-button-sm" disabled={page === 0} onClick={() => setPage(page - 1)} title={t("reconcile.review.previous")}><ActionIcon label={t("reconcile.review.previous")} name="ArrowLeft" /></button>
       <span>{page + 1} / {Math.ceil(report.exceptions.length / pageSize)}</span>
-      <button type="button" className="ui-button ui-button-sm" disabled={(page + 1) * pageSize >= report.exceptions.length} onClick={() => setPage(page + 1)}>{t("reconcile.review.next")}</button>
+      <button type="button" className="ui-button ui-button-sm" disabled={(page + 1) * pageSize >= report.exceptions.length} onClick={() => setPage(page + 1)} title={t("reconcile.review.next")}><ActionIcon label={t("reconcile.review.next")} name="ArrowRight" /></button>
     </div>}
     {documentId !== null && <fieldset aria-busy={saving} disabled={saving}><legend>{documentId}</legend>
       {selected?.leftSource && <p>{t("reconcile.left")} · {sourceRows(selected.leftSource)}</p>}

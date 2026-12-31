@@ -61,7 +61,7 @@ export function ModelPicker({
   threadId,
   className,
   contained = false,
-  label,
+  label, scopeLabel,
   size = "md", quiet = false, folded = false, compact = false, chatHeader = false,
 }: {
   bot: Bot;
@@ -69,6 +69,7 @@ export function ModelPicker({
   className?: string;
   contained?: boolean;
   label?: ReactNode;
+  scopeLabel?: string;
   compact?: boolean;
   chatHeader?: boolean;
   size?: "sm" | "md"; quiet?: boolean; /** The header's pill folds to its mark while a side panel narrows the chat. */ folded?: boolean;
@@ -314,6 +315,9 @@ export function ModelPicker({
   };
 
   const profile = (state.profile?.id === bot.id ? state.profile : undefined) ?? bot;
+  // A default edit must never clear a thread override, including one just pinned on another device.
+  // Use the visible task only to decide which provider-switch warnings the owner needs.
+  const pinnedThread = !threadId && profile.tasks?.some((task) => task.threadId === bot.threadId && task.followsBotModel === false);
   const follows = threadId ? profile.tasks?.find((task) => task.threadId === threadId)?.followsBotModel : undefined;
   const botModelInstance = state.instances.find((instance) => instance.instanceId === profile.modelSelection.instanceId);
   const botModelName = botModelInstance ? `${engineDisplayName(botModelInstance)} · ${modelLabel(botModelInstance, profile.modelSelection.model)}${variantSuffix(botModelInstance, profile.modelSelection.model, profile.modelSelection.variant)}` : profile.modelSelection.model;
@@ -347,7 +351,7 @@ export function ModelPicker({
     const nextSelection = modelSelectionForPick(selection, instance, model);
     if (variant !== undefined) nextSelection.variant = variant;
     const updateBotDefault = !threadId;
-    const targets = [currentTaskBot(profile, threadId ?? bot.threadId), ...(updateBotDefault ? [profile] : [])];
+    const targets = pinnedThread ? [profile] : [currentTaskBot(profile, threadId ?? bot.threadId), ...(updateBotDefault ? [profile] : [])];
     if (targets.some((target) => modelSwitchNeedsAsk(approvalModeFor(target),
       state.instances.find((candidate) => candidate.instanceId === target.modelSelection.instanceId)?.driverKind,
       instance.driverKind))) {
@@ -359,7 +363,7 @@ export function ModelPicker({
     dispatch({
       type: "setModel",
       botId: bot.id,
-      threadId: threadId ?? bot.threadId,
+      threadId,
       updateBotDefault,
       selection: nextSelection,
     });
@@ -371,7 +375,7 @@ export function ModelPicker({
 
   const resetVariant = contained && selection.variant !== undefined ? () => {
     const { variant: _variant, ...nextSelection } = selection;
-    dispatch({ type: "setModel", botId: bot.id, threadId: threadId ?? bot.threadId, updateBotDefault: !threadId, selection: nextSelection });
+    dispatch({ type: "setModel", botId: bot.id, threadId, updateBotDefault: !threadId, selection: nextSelection });
     close(true);
   } : undefined;
 
@@ -484,6 +488,7 @@ export function ModelPicker({
         openMenu();
       }
     },
+    "aria-label": scopeLabel ? `${scopeLabel} · ${summary}` : undefined,
     "aria-expanded": open && !locked,
     "aria-haspopup": "dialog" as const,
     "aria-controls": open ? menuId : undefined,
@@ -848,7 +853,7 @@ export function ModelPicker({
   return (
     <div ref={rootRef} className={cn(contained ? "w-full" : "relative", className)}>
       {contained ? (
-        <div className="flex items-center justify-between gap-4">
+        <div className={cn("flex items-center justify-between", scopeLabel ? "flex-wrap gap-x-3 gap-y-1 [&>button]:min-w-0 [&>button]:max-w-full touch:[&>button]:min-h-11" : "gap-4")}>
           {label}
           {trigger}
         </div>
@@ -869,7 +874,7 @@ export function ModelPicker({
           if (!pendingSwitch || bot.busy || pendingSwitch.botId !== bot.id || pendingSwitch.threadId !== (threadId ?? bot.threadId)) {
             setPendingSwitch(null); return;
           }
-          dispatch({ type: "setModel", botId: pendingSwitch.botId, threadId: pendingSwitch.threadId,
+          dispatch({ type: "setModel", botId: pendingSwitch.botId, threadId: pendingSwitch.updateBotDefault ? undefined : pendingSwitch.threadId,
             selection: pendingSwitch.selection, updateBotDefault: pendingSwitch.updateBotDefault,
             resetApprovalToAsk: true });
           setPendingSwitch(null);

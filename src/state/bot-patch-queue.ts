@@ -23,6 +23,7 @@ export type BotUpdatePatch = Partial<
     | "avatarFocusX"
     | "avatarFocusY"
     | "autoApprove"
+    | "alwaysAllow"
     | "approvalMode"
     | "outbound"
     | "fallback"
@@ -339,5 +340,16 @@ export function flushWhenLeaving(queue: Pick<BotPatchQueue, "flushAll">, target:
     target.removeEventListener("pagehide", leaving);
     target.removeEventListener("beforeunload", leaving);
     page.removeEventListener("visibilitychange", hidden);
+  };
+}
+
+// The paired endpoint accepts the default model only as a standalone, thread-bound choice.
+export function pairedAgentUpdate(patch: BotUpdatePatch) {
+  const { modelSelection, threadId, keepThreadModels, ...other } = patch;
+  if (!threadId || !keepThreadModels || !modelSelection || "approvalMode" in other || "applyToAllThreads" in other ||
+      "autoApprove" in other || "alwaysAllow" in other || "acknowledgeLocalAuto" in other) return null;
+  return {
+    model: { modelSelection, threadId, keepThreadModels, requireAvailableModel: true },
+    other: Object.keys(other).length ? other : undefined,
   };
 }

@@ -90,10 +90,10 @@ export function KenBoardSetup({ group, close }: { group: Group; close(enabled: b
   return <Layer modal><dialog ref={modal} aria-modal="true" aria-labelledby="ken-council-heading"
     className="ui-modal m-auto max-h-[88dvh] w-[min(420px,92vw)] overflow-auto p-5 text-ink"
     onCancel={event => { event.preventDefault(); if (!pending) close(false); }}>
-    <h2 id="ken-council-heading" className="min-w-0 break-words text-xl font-semibold tracking-[-0.01em]">AI Council · <bdi>{group.name}</bdi></h2>
-    <p className="my-2 text-sm">{t("room.councilSetup")}</p>
+    <h2 id="ken-council-heading" className="min-w-0 break-words ui-agent-name font-semibold">AI Council · <bdi>{group.name}</bdi></h2>
+    <p className="my-2 text-[length:var(--chat-text-font-size,15px)]">{t("room.councilSetup")}</p>
     <p className="mb-3 text-xs text-ink-secondary">{t("room.kenBoard")}</p>
-    {bots.map(bot => <div key={bot.id} className="flex items-center gap-2 py-1 text-sm">
+    {bots.map(bot => <div key={bot.id} className="flex items-center gap-2 py-1 ui-agent-name">
       <label className="flex min-w-0 flex-1 touch:min-h-11 cursor-pointer items-center gap-3">
         <input type="checkbox" checked={picked.includes(bot.id)} disabled={pending ||
             (!picked.includes(bot.id) && (picked.length >= 4 || !independent(bot) || keys.has(boardKey(bot))))}
@@ -101,14 +101,14 @@ export function KenBoardSetup({ group, close }: { group: Group; close(enabled: b
         <span dir="auto" className="min-w-0 break-words">{bot.name}<small className="block text-ink-secondary">
           {[bot.councilRole, bot.modelSelection?.model].filter(Boolean).join(" · ")}</small></span>
       </label>
-      <button type="button" disabled={pending} aria-label={bot.name + " · " + t("settings.title")}
+      <button type="button" disabled={pending} title={bot.name + " · " + t("settings.title")} aria-label={bot.name + " · " + t("settings.title")}
         className="ui-icon-button shrink-0 touch:size-11" onClick={() => {
           close(false); dispatch({ type: "toggleSettings", open: true, section: "model", botId: bot.id });
         }}><SlidersHorizontal size={16} aria-hidden/></button>
     </div>)}
-    {!enough && <p className="mt-2 text-sm">{t("server.roomCouncil.boardMissing")}</p>}
-    {(changed || error) && <p role="alert" className="mt-2 text-sm">{changed ? t("room.members.changed") : error}</p>}
-    <div className="mt-5 flex flex-wrap justify-end gap-2 text-sm">
+    {!enough && <p className="mt-2 text-[length:var(--chat-text-font-size,15px)]">{t("server.roomCouncil.boardMissing")}</p>}
+    {(changed || error) && <p role="alert" className="mt-2 text-[length:var(--chat-text-font-size,15px)]">{changed ? t("room.members.changed") : error}</p>}
+    <div className="mt-5 flex flex-wrap justify-end gap-2 text-[length:var(--chat-text-font-size,15px)]">
       <button type="button" className="ui-button touch:min-h-11 touch:min-w-11" disabled={pending} onClick={() => close(false)}>{t("common.cancel")}</button>
       <button type="button" className="ui-button ui-button-primary touch:min-h-11 touch:min-w-11"
         disabled={pending || changed || !enough} onClick={() => void save()}>{t("common.save")}</button>

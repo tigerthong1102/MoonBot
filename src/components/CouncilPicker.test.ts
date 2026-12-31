@@ -117,6 +117,26 @@ it("binds operating reviews to the visible task when the group is focused elsewh
   }
 });
 
+it("focuses the first status field and identifies who can read every note", () => {
+  const root = createRoot(document.createElement("div"));
+  const task = { threadId: "fork", title: "Displayed", createdAt: 123 } as GroupTask;
+  const group = { id: "team", threadId: "main", name: "Scope" } as Group;
+  try {
+    flushSync(() => root.render(createElement(KenTaskStatus, { group, task, close() {}, messages: [] })));
+    const edit = document.querySelector<HTMLButtonElement>("dialog footer button:last-child")!;
+    flushSync(() => edit.click());
+    const fields = document.querySelectorAll<HTMLTextAreaElement>("dialog textarea");
+    expect(fields.length).toBe(3);
+    expect(document.activeElement).toBe(fields[0]);
+    for (const field of fields) {
+      const description = field.getAttribute("aria-describedby")!;
+      expect(document.getElementById(description)?.textContent).toContain("AI");
+    }
+  } finally {
+    root.unmount();
+  }
+});
+
 it("keeps an existing review manageable without a CEO and hides unsupported workspaces", async () => {
   const root = createRoot(document.createElement("div"));
   const task = { threadId: "fork", title: "Displayed", createdAt: 123 } as GroupTask;

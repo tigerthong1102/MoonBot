@@ -1,6 +1,7 @@
 // Modified for StartupBot.
 // A shareable template of a bot or a department: its card (in the chat, in a department's Share and after a bot's Publish),
 // what it brings (the Details sheet, also Import's preview), and the card's actions.
+import { ActionIcon } from "@/components/ActionIcon";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ArrowUpRight, Check, ChevronDown, Copy, FolderDown, Github, Library, Loader2, MoreHorizontal, RefreshCw, Trash2, Upload } from "lucide-react";
@@ -385,7 +386,7 @@ export function TemplateDetailsSheet({ id, name, onClose }: { id: string; name: 
   }, [id]);
   return (
     <TemplateModal title={name} labelledBy={titleId} onClose={onClose}
-      footer={<button type="button" className="ui-button ui-button-md" onClick={onClose}>{t("common.close")}</button>}>
+      footer={<button type="button" className="ui-button ui-button-md" onClick={onClose} title={t("common.close")}><ActionIcon label={t("common.close")} name="X" /></button>}>
       {details ? <TemplateDetailsBody details={details} />
         : error ? <p role="alert" className="text-[13px] text-danger">{error}</p>
         : <p role="status" className="flex items-center gap-2 text-[13px] text-ink-secondary"><Loader2 size={14} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />{t("template.loading")}</p>}
@@ -441,7 +442,7 @@ export function TemplateRepoPublishDialog({ card, onClose }: { card: Pick<Templa
   };
 
   const footer = done ? <>
-    <button type="button" className="ui-button ui-button-md" onClick={onClose}>{t("common.close")}</button>
+    <button type="button" className="ui-button ui-button-md" onClick={onClose} title={t("common.close")}><ActionIcon label={t("common.close")} name="X" /></button>
     <button type="button" className="ui-button ui-button-md ui-button-primary" onClick={() => void openExternalLink(done.url).catch(() => {})}>
       <ArrowUpRight size={14} aria-hidden="true" />{t(done.kind === "pull_request" ? "template.viewPullRequest" : "template.viewOnGithub")}
     </button>
@@ -449,7 +450,7 @@ export function TemplateRepoPublishDialog({ card, onClose }: { card: Pick<Templa
     <button type="button" className="ui-button ui-button-md" onClick={onClose}>{t("common.cancel")}</button>
     <button type="button" data-template-open-apps className="ui-button ui-button-md ui-button-primary" onClick={openApps}>{t("template.repo.openApps")}</button>
   </> : connection.state === "refused" ? (
-    <button type="button" className="ui-button ui-button-md" onClick={onClose}>{t("common.close")}</button>
+    <button type="button" className="ui-button ui-button-md" onClick={onClose} title={t("common.close")}><ActionIcon label={t("common.close")} name="X" /></button>
   ) : <>
     <button type="button" className="ui-button ui-button-md" onClick={onClose} disabled={busy}>{t("common.cancel")}</button>
     <button type="submit" form={titleId} data-template-repo-publish className="ui-button ui-button-md ui-button-primary" disabled={busy || connection.state !== "connected" || !repo.trim()}>

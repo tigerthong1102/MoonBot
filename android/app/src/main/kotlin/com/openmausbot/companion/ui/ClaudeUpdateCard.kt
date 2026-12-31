@@ -22,7 +22,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,12 +37,10 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.ClaudeUpdateResult
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private const val UPDATE_COMMAND = "claude update"
@@ -65,12 +62,6 @@ fun ClaudeUpdateCard(messageId: String, instanceId: String) {
     val clipboard = LocalClipboard.current
     var phase by remember(messageId) { mutableStateOf<ClaudeUpdatePhase>(ClaudeUpdatePhase.Ask) }
     var copied by remember(messageId) { mutableStateOf(false) }
-    LaunchedEffect(copied) {
-        if (copied) {
-            delay(1_200)
-            copied = false
-        }
-    }
 
     fun update() {
         if (phase == ClaudeUpdatePhase.Updating) return
@@ -154,7 +145,7 @@ fun ClaudeUpdateCard(messageId: String, instanceId: String) {
                     SelectionContainer(modifier = Modifier.weight(1f)) {
                         Text(UPDATE_COMMAND, fontSize = 14.sp, fontFamily = FontFamily.Monospace)
                     }
-                    TextButton(
+                    androidx.compose.material3.IconButton(
                         onClick = {
                             scope.launch {
                                 clipboard.setClipEntry(
@@ -163,7 +154,7 @@ fun ClaudeUpdateCard(messageId: String, instanceId: String) {
                                 copied = true
                             }
                         },
-                    ) { Text(if (copied) stringResource(R.string.ui_copied) else stringResource(R.string.ui_copy), fontWeight = FontWeight.Medium) }
+                    ) { CopyGlyph(copied, R.string.ui_copy) { copied = false } }
                 }
                 if (current is ClaudeUpdatePhase.Failed) {
                     Button(onClick = ::update) { Text(stringResource(R.string.ui_try_updating_again)) }

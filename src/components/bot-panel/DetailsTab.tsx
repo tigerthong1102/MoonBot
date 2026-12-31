@@ -33,7 +33,8 @@ export function ModelRows({ bot, show }: { bot: Bot; show: "model" | "reasoning"
         bot={thread}
         contained
         threadId={thread.threadId}
-        label={<span className="flex shrink-0 items-center gap-2.5"><RowIcon icon={Sparkles} /><RowText title={t("model.simple.model")} /></span>}
+        scopeLabel={t("botPanel.thisConversation")}
+        label={<div className="flex min-w-0 items-center gap-2.5"><RowIcon icon={Sparkles} /><RowText title={t("botPanel.thisConversation")} /></div>}
       />
     </div>
   );

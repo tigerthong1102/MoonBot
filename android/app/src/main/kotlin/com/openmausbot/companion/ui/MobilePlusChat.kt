@@ -348,7 +348,7 @@ internal fun PlusComposer(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { settings = false }) { Text(stringResource(R.string.ui_done)) } },
+        confirmButton = { androidx.compose.material3.IconButton(onClick = { settings = false }) { CompactGlyph(R.string.ui_done) } },
     )
     LaunchedEffect(models) {
         if (draft.model.isNotEmpty() && draft.model !in models) {
@@ -441,7 +441,9 @@ internal fun PlusComposer(
         }
     }
     if (draft.text.length > 900) Text(draft.text.length.toString() + " / 1000")
-    TextButton(onClick = { settings = true }, enabled = !sending && !mic.active) { Text(stringResource(R.string.ui_settings)) }
+    androidx.compose.material3.IconButton(onClick = { settings = true }, enabled = !sending && !mic.active) {
+        CompactGlyph(R.string.ui_settings)
+    }
     if (sending) CircularProgressIndicator()
     if (!sending && draft.unconfirmed) Text(stringResource(R.string.team_uncertain))
     if (draft.turns.isNotEmpty() || draft.unconfirmed) TextButton(enabled = !sending && !draft.importing && !mic.active, onClick = {

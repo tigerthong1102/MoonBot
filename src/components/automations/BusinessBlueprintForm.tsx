@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import "./business-report.css";
 import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { supportsReadOnlyRoutine } from "../../../shared/routines";
@@ -115,7 +116,7 @@ export function BusinessBlueprintForm({ bot, offer, onBack, onClose, hosted = fa
     {!hosted && !supported && <p role="note">{offer ? t("blueprint.invalid") : t("blueprint.engine")}</p>}
     {error && <p role="alert" className="text-warning">{error}</p>}
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <button type="button" disabled={busy} className="ui-button" onClick={onBack}>{t("automations.newBox.back")}</button>
+      <button type="button" disabled={busy} className="ui-button" onClick={onBack} title={t("automations.newBox.back")}><ActionIcon label={t("automations.newBox.back")} name="ArrowLeft" /></button>
       <span role="status" aria-live="polite" aria-atomic="true" className="ms-auto text-[13px] text-ink-secondary">{busy ? t("common.saving") : ""}</span>
       {(!hosted || offer) && <button type="submit" disabled={busy || !supported || !preview} className="ui-button ui-button-pill ui-button-primary">{t("blueprint.install")}</button>}
     </div>

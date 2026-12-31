@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { groupDisplayName } from "@/lib/group-name";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
@@ -89,9 +90,7 @@ function InstructionsRow({ group }: { group: Group }) {
               bulletin.save();
             }}
             className={buttonCls}
-          >
-            {t("botSettings.simple.done")}
-          </button>
+           title={t("botSettings.simple.done")}><ActionIcon label={t("botSettings.simple.done")} name="Check" /></button>
         </div>
       </ColRow>
     );

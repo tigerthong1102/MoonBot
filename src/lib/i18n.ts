@@ -106,6 +106,11 @@ export function activePackComplete(): boolean {
 /** `{app}` is the product's name as a person reads it (productName) unless `params` names it. A key neither the
  * active pack nor English carries shows itself: a dynamic call site must not unmount the view it renders. */
 export function t(key: LocaleKey, params?: Record<string, string | number>): string {
+  // Use the translated short scope in packs that predate the two model settings rows.
+  if (!activePack[key]) {
+    if (key === "botPanel.thisConversation" && activePack["native.accountChat.threads"]) return activePack["native.accountChat.threads"];
+    if (key === "model.section.default" && activePack["model.effort.default"]) return activePack["model.effort.default"];
+  }
   const template = activePack[key] ?? en[key] ?? key;
   if (!params && !template.includes("{app}")) return template;
   return template.replace(/\{(\w+)\}/g, (match, name: string, offset: number) => {

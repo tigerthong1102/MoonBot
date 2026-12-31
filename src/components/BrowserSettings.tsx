@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { StartupBotPlan } from "./StartupBotPlan";
 import { BrowserBusinessReports } from "./automations/BrowserBusinessReports";
 import { Select } from "./Select";
@@ -86,7 +87,7 @@ export function BrowserUsage({botId}:{botId?:string}) {
         <option value="90">{t("usage.history.last90Days")}</option>
       </Select>
     </label>
-    <button type="button" className="settings-quiet min-h-10" onClick={()=>{setUsage(undefined);refresh(n=>n+1);}}>{t("planUsage.refresh")}</button>
+    <button type="button" className="settings-quiet min-h-10" onClick={()=>{setUsage(undefined);refresh(n=>n+1);}} title={t("planUsage.refresh")}><ActionIcon label={t("planUsage.refresh")} name="RefreshCw" /></button>
     </div>
     {usage===null ? <p role="alert">{t("settings.account.connectionFailed")}</p> : !usage ? "…" : usage.length===0 ?
       <p>{vi()?"Chưa có phản hồi trong khoảng thời gian này.":"No replies in this period."}</p> :

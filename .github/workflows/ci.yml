@@ -95,8 +95,9 @@ jobs:
             trusted=$(mktemp -d)
             git archive "$base" compliance scripts/upstream-sync/policy | tar -x -C "$trusted"
             if [[ "$base" == 21e08f23ac11a5e71470b9db5a05aeae31a740e2 ]]; then
-              reviewed=967a4e54ade8b2073037bc2501c4b055c7ed4998
-              checker=31d8625219e3d332f08bb33a9e8c488ef18c5f98
+              reviewed=9e1b4bee7f1b1e6e65a3a2d097888e3bc06f339a
+              checker=5cca83691bdd922c5638553eeb9bc0d54784afcc
+              checksum=f7c20399ab6eb8f5458730750604312acb42bd38
               if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
                 git merge-base --is-ancestor ffdd963be40f41995de23a05729cd384cedc6a92 "$PR_HEAD"
                 git merge-base --is-ancestor "$reviewed" "$PR_HEAD"
@@ -105,7 +106,9 @@ jobs:
               # A squash can omit the reviewed commit but must retain the identical Git blob.
               test "$(git rev-parse HEAD:compliance/ws_transition.py)" = "$checker"
               git cat-file blob "$checker" > "$trusted/ws_transition.py"
-              echo "3f62d9576a675adaa8d509727372e8bb76dfaabbad99202629249444053095c0  $trusted/ws_transition.py" | sha256sum -c -
+              test "$(git rev-parse HEAD:compliance/ws_transition.sha256)" = "$checksum"
+              git cat-file blob "$checksum" > "$trusted/ws_transition.sha256"
+              (cd "$trusted" && sha256sum --check ws_transition.sha256)
               python3 -I -B "$trusted/ws_transition.py" "$trusted" "$base" HEAD
             else
               python3 -I -B "$trusted/compliance/guard.py" post --repo "$PWD" --base "$base"

@@ -14,16 +14,21 @@ const requiredRuntimeJobs = SELECTABLE_JOBS;
 it("uses the reviewed transition blob with the trusted base before running candidate tests", () => {
   const preflight = workflow.jobs.static.steps[1].run as string;
   const file = readFileSync(new URL("../compliance/ws_transition.py", import.meta.url), "utf8").replaceAll("\r\n", "\n");
-  const expected = "3f62d9576a675adaa8d509727372e8bb76dfaabbad99202629249444053095c0";
+  const checksum = readFileSync(new URL("../compliance/ws_transition.sha256", import.meta.url), "utf8").replaceAll("\r\n", "\n");
+  const expected = "8f7d78a560cc0c081d6c250426b6901453423ec283eb82171dafd990e66dcda2";
+  expect(checksum).toBe(`${expected}  ws_transition.py\n`);
   expect(createHash("sha256").update(file).digest("hex")).toBe(expected);
   const steps = [
-    "reviewed=967a4e54ade8b2073037bc2501c4b055c7ed4998",
-    "checker=31d8625219e3d332f08bb33a9e8c488ef18c5f98",
+    "reviewed=9e1b4bee7f1b1e6e65a3a2d097888e3bc06f339a",
+    "checker=5cca83691bdd922c5638553eeb9bc0d54784afcc",
+    "checksum=f7c20399ab6eb8f5458730750604312acb42bd38",
     'git merge-base --is-ancestor "$reviewed" "$PR_HEAD"',
     'test "$(git rev-parse "$reviewed:compliance/ws_transition.py")" = "$checker"',
     'test "$(git rev-parse HEAD:compliance/ws_transition.py)" = "$checker"',
     'git cat-file blob "$checker" > "$trusted/ws_transition.py"',
-    expected + '  $trusted/ws_transition.py" | sha256sum -c -',
+    'test "$(git rev-parse HEAD:compliance/ws_transition.sha256)" = "$checksum"',
+    'git cat-file blob "$checksum" > "$trusted/ws_transition.sha256"',
+    '(cd "$trusted" && sha256sum --check ws_transition.sha256)',
     'python3 -I -B "$trusted/ws_transition.py" "$trusted" "$base" HEAD',
     "python3 -B -m unittest discover -s compliance",
   ];

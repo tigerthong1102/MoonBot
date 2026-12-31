@@ -93,6 +93,14 @@ async function chooseRoot(): Promise<React.ReactNode> {
       const { GuestChat } = await (guestPage ?? import("./components/GuestChat"));
       return <GuestChat offline={session.kind === "unreachable"} />;
     }
+    if (location.pathname === "/sign-in" && location.search) {
+      const { billingReturn } = await import("./lib/web-billing");
+      const destination = billingReturn(new URL(location.href));
+      if (destination) {
+        location.replace(destination);
+        return null;
+      }
+    }
     const { watchSession } = await import("./components/BrowserAccount");
     bindBrowserSession(session.id, session.environmentId);
     watchSession(session.id);

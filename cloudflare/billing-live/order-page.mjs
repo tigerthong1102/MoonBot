@@ -8,7 +8,7 @@ const el=id=>document.getElementById(id);
 const vi=document.documentElement.lang==='vi',t=(a,b)=>vi?a:b;
 const plan=document.body.dataset.plan,invoice=document.body.dataset.view==='invoices';
 const inApp=document.body.dataset.hosted==='true';
-let sessionId;
+let sessionId,temporaryId;
 const visible=(id,v)=>el(id).hidden=!v;
 const renewalUnknown=t('Chưa xác minh được trạng thái tự động gia hạn.','Unable to verify auto-renewal.');
 const msg=s=>{el('note').textContent=s;if(s)requestAnimationFrame(()=>el('note').scrollIntoView({block:'nearest'}))};
@@ -31,7 +31,12 @@ const back=()=>{
 function auth(next,factor){
  back();count=0;
  mode=next;state=null;clearTimeout(refreshTimer);visible('login',true);visible('account',false);
- if(inApp){sessionId=undefined;return}
+ if(inApp){
+   sessionId=undefined;
+   visible('emailLogin',!temporaryId);visible('temporary',!!temporaryId);
+   el('leaveSession').checked=false;
+   return;
+ }
  const code=next==='verify'||next==='register',pw=next==='login'||next==='register';
  const n=factor==='totp'?6:8;
  el('email').readOnly=code;
@@ -66,6 +71,7 @@ async function api(action,body={},pdf=false){
      const check=await fetch('/api/auth/session',{cache:'no-store',credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(15000)});
      if(!check.ok&&check.status!==401)throw Error('unavailable');
      const current=check.ok?await check.json():null;
+     temporaryId=current?.kind==='session'&&current.personalBotControls===true&&!current.email?current.id:undefined;
      if(current?.kind==='session'&&current.email&&current.scopes?.includes('admin'))sessionId=current.id;
    }
    if(!sessionId){
@@ -187,7 +193,20 @@ async function refresh(){
  if(!s.review&&((!s.ready&&(s.pending||s.paid||s.retryAfter>0))||s.management?.waiting)&&++count<=20)
    pollStatus(s.retryAfter);
 }
-if(!inApp){
+if(inApp){
+ el('temporary').onsubmit=e=>{
+   e.preventDefault();
+   if(!temporaryId||el('temporary').hidden||!el('leaveSession').checked)return;
+   act(async()=>{
+     const result=await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin',redirect:'error',
+       headers:{'x-startupbot-session':temporaryId,'Content-Type':'application/json'},
+       body:'{}',signal:AbortSignal.timeout(15000)});
+     if(!result.ok||(await result.json()).signedOut!==true)throw Error('changed');
+     temporaryId=undefined;
+     location.replace(el('emailSignIn').href);
+   });
+ };
+}else{
 el('change').onclick=()=>{msg('');auth(mode==='login'?'start':'login')};
 el('login').onsubmit=e=>{e.preventDefault();act(async()=>{
  const email=el('email').value.trim(),password=el('password').value,code=el('code').value;
@@ -227,6 +246,7 @@ act(refresh);
 export function orderPage(req){
  const u=new URL(req.url), vi=u.searchParams.get('lang')==='vi',t=(a,b)=>vi?a:b;
  const inApp=u.origin==='https://app.startupbot.ai';
+ const entry=inApp&&u.searchParams.get('entry')==='web'?'&amp;entry=web':'';
  const lang=vi?'vi':'en',sel=u.searchParams.get('plan'),view=u.searchParams.get('view');
  const plan=catalog.find(p=>p.name.toLowerCase()===sel),credit=view==='credits',invoices=view==='invoices';
  const nonce=crypto.randomUUID();
@@ -235,9 +255,15 @@ export function orderPage(req){
  const title=credit?t('Credit StartupBot','StartupBot credits'):invoices?t('Hóa đơn','Invoices'):'Startup AI '+plan.name;
  const account=`<section id="card" aria-label="${title}">
  ${inApp?`<div id="login" hidden>
- <p>${t('Đăng nhập bằng tài khoản StartupBot đã mua gói.','Sign in with your StartupBot account to continue.')}</p>
- <a class="btn" href="/sign-in?billing=${invoices?'invoices':sel}&amp;lang=${lang}">${t('Đăng nhập','Sign in to StartupBot')}</a>
- <a href="">${t('Đã đăng nhập? Tải lại','Already signed in? Refresh')}</a></div>`:`
+ <form id="temporary" hidden>
+ <p>${t('Bạn đang dùng phiên tạm với khóa API riêng. Để giữ phiên này, hãy mở trang này trong cửa sổ riêng tư và đăng nhập bằng email.','You are using a temporary session with your own API key. To keep it, open this page in a private window and sign in with email.')}</p>
+ <label class="consent"><input id="leaveSession" type="checkbox" required>
+ <span>${t('Tôi hiểu rằng đăng xuất sẽ xóa khóa đã lưu trong trình duyệt và mất quyền truy cập các cuộc trò chuyện tạm.','I understand that signing out removes my saved key from this browser and ends access to my temporary chats.')}</span></label>
+ <button type="submit">${t('Đăng xuất và tiếp tục','Sign out and continue')}</button>
+ <a href="/">${t('Giữ phiên và quay lại trò chuyện','Keep this session and return to chat')}</a></form>
+ <div id="emailLogin"><p>${t('Đăng nhập bằng tài khoản StartupBot để tiếp tục.','Sign in with your StartupBot account to continue.')}</p>
+ <a id="emailSignIn" class="btn" href="/sign-in?billing=${invoices?'invoices':sel}&amp;lang=${lang}${entry}">${t('Đăng nhập','Sign in to StartupBot')}</a>
+ <a href="">${t('Đã đăng nhập? Tải lại','Already signed in? Refresh')}</a></div></div>`:`
  <form id="login" hidden method="post"><h2>${t('Tài khoản StartupBot','StartupBot account')}</h2>
  <p>${t('Dùng cùng tài khoản trên web, máy tính và điện thoại.','Use the same account on the web, on desktop, and on mobile.')}</p>
  <label>Email<input id="email" type="email" maxlength="254" autocomplete="username" required></label>
@@ -266,7 +292,7 @@ export function orderPage(req){
  const html=`<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
  <title>${title} · StartupBot</title><meta name="application-name" content="Startup AI Plan"><style nonce="${nonce}">${styles}
  .checkout{max-width:944px;margin-inline:auto}.checkout main{display:grid;grid-template-columns:1.32fr 1fr;align-items:start;gap:clamp(20px,4vw,60px);padding:clamp(28px,7vh,76px) 0}
- .checkout section,.checkout form,.checkout #account{display:grid;grid-template-columns:minmax(0,1fr);gap:15px}
+ .checkout section,.checkout form,.checkout #account,.checkout #emailLogin{display:grid;grid-template-columns:minmax(0,1fr);gap:15px}
  .checkout #account{margin:20px 0}
  .checkout section{background:var(--panel);padding:24px;border:1px solid var(--line);border-radius:19px}
  .checkout p{line-height:1.55;margin:9px 0;font-size:15px}.checkout h1{margin:0 0 12px}.checkout h2{overflow-wrap:anywhere;font-size:19px}
@@ -279,13 +305,13 @@ export function orderPage(req){
  @media(max-width:740px){.checkout main{display:block;padding-top:18px}.checkout header{height:54px;align-items:center}.checkout section{padding:17px;margin-top:20px}.checkout p{font-size:14px}.checkout #account,.checkout #who,.checkout #state{margin:0}}
  @media(max-width:340px){.checkout main{padding-top:6px}}
  </style></head><body data-hosted="${inApp}" data-plan="${plan?sel:''}" data-view="${view||'plan'}" data-cents="${plan?.cents??0}"><div class="wrap checkout">
- <header><a href="${inApp?'/':'/'+lang+'/'}" class="brand"><img src="https://startupbot.ai/startupbot-icon-192.png" width="28" height="28" alt="">StartupBot</a><a href="/billing?lang=${lang}#plans">${t('Xem các gói','View plans')}</a></header>
+ <header><a href="${inApp?'/':'/'+lang+'/'}" class="brand"><img src="https://startupbot.ai/startupbot-icon-192.png" width="28" height="28" alt="">StartupBot</a><a href="/billing?lang=${lang}${entry}#plans">${t('Xem các gói','View plans')}</a></header>
  <main><div><h1>${title}</h1>
  ${plan?`<div id="cost">${plan.cents/100} USD</div><p id="cycle">${t('Giá niêm yết mỗi tháng trước thuế','Monthly price before tax')}</p>`:''}
  ${credit?`<p>${creditNote(vi)}</p><p>${creditPolicy.amounts.map(n=>n/100+' USD').join(' · ')}</p>`:`<p id="description">${description}</p>
  <div id="checkoutInfo"><details><summary>${t('Hóa đơn doanh nghiệp','Business invoice')}</summary><p>${t('Khi thanh toán tại Dodo, chọn “Mua với tư cách doanh nghiệp”, nhập tên pháp nhân, địa chỉ và mã số thuế trước khi trả tiền. Cá nhân có thể bỏ qua.','In Dodo checkout, select “Purchasing as a business” and enter your legal name, address and tax ID before payment. Individuals can skip this step.')}</p></details>
  ${plan?`<p>${t('Dodo hiển thị thuế áp dụng và tổng tiền trước khi xác nhận.','Dodo shows the tax and total before you pay.')}</p>`:''}</div>`}</div>
- ${credit?`<section><h2>${t('Hạn mức và credit','Allowance and credits')}</h2><a class="btn" href="/billing?lang=${lang}#billing">${t('Quản lý gói','Manage plan')}</a></section>`:account}
+ ${credit?`<section><h2>${t('Hạn mức và credit','Allowance and credits')}</h2><a class="btn" href="/billing?lang=${lang}${entry}#billing">${t('Quản lý gói','Manage plan')}</a></section>`:account}
  </main><footer><a href="https://startupbot.ai/${lang}/refunds/">${t('Chính sách huỷ','Cancellation policy')}</a><a href="https://startupbot.ai/${lang}/privacy/">${t('Quyền riêng tư','Privacy')}</a><a href="mailto:support@startupbot.ai">support@startupbot.ai</a></footer>
  </div><script nonce="${nonce}">try{const x=localStorage.getItem("startupbot-site-theme");if(x==="dark"||x==="light")document.documentElement.dataset.theme=x}catch{}
  ${credit?'':client}</script></body></html>`;

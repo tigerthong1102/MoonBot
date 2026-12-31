@@ -90,7 +90,7 @@ for (const button of document.querySelectorAll("article button")) {
     compare.selectedIndex=mobile.indexOf(parent)===0?1:mobile.indexOf(parent)-1;
     comparePrices();
     const id=parent.querySelector("h2").textContent.trim().toLowerCase();
-    one("#continue").href="https://app.startupbot.ai/billing?lang="+(vi?"vi":"en")+"&plan="+id;
+    one("#continue").href="https://app.startupbot.ai/billing?lang="+(vi?"vi":"en")+"&plan="+id+(location.origin==="https://app.startupbot.ai"&&new URL(location.href).searchParams.get("entry")==="web"?"&entry=web":"");
     dialog.showModal();
   });
 }
@@ -152,6 +152,7 @@ export function renderPlans(vi,webEntry,nonce,portalURL='',inApp=false) {
 
   const external = webEntry ? ' target="_blank" rel="noopener noreferrer"' : '';
   const billingTarget = inApp ? '' : external;
+  const entry = inApp && webEntry ? '&amp;entry=web' : '';
   const open=webEntry ? `<button type="button" class="btn return-app">${t("Về tab StartupBot","Back to StartupBot")}</button>
     <p hidden>${t("Chuyển về tab StartupBot đã mở hoặc","Switch to your StartupBot tab or")} <a href="${app}"${external}>${t("mở tab mới","open a new tab")}</a>.</p>` : `<a class="btn" href="${app}"${external}>${t("Mở StartupBot","Open StartupBot")} <span aria-hidden="true">↗</span></a>`;
   const tax=t("Giá chưa gồm thuế áp dụng.","Prices exclude applicable taxes.");
@@ -185,14 +186,14 @@ export function renderPlans(vi,webEntry,nonce,portalURL='',inApp=false) {
 <a class="btn secondary" href="#plans">${t("Xem các gói","View plans")}</a>
 <p>${t("Để xem hạn mức và thời điểm đặt lại, chọn tên gói trên web, mở Gói và thanh toán trên máy tính hoặc mở Cài đặt trong cuộc trò chuyện trên điện thoại.",
 "To check your remaining allowance and next reset, select your plan name on the web, open Plan &amp; billing on desktop, or open Settings in your mobile chat.")}</p>
-${open}<a class="btn secondary" ${billingTarget} href="https://app.startupbot.ai/billing?lang=${lang}&amp;view=credits">${t('Xem credit · Chưa mở bán','View credits · Not yet available')}</a></div>
+${open}<a class="btn secondary" ${billingTarget} href="https://app.startupbot.ai/billing?lang=${lang}&amp;view=credits${entry}">${t('Xem credit · Chưa mở bán','View credits · Not yet available')}</a></div>
 <div class="panel"><h2>${t("Hoá đơn và phương thức thanh toán","Invoices and payment methods")}</h2>
 <p>${t("Dùng tài khoản đã mua gói để tải hóa đơn gần nhất. Quản lý thẻ và thuê bao qua Dodo.","Use your StartupBot account for the latest invoice. Manage payment methods and subscriptions on Dodo.")}</p>
-<a class="btn" id="invoiceLink" ${billingTarget} href="https://app.startupbot.ai/billing?lang=${lang}&amp;view=invoices">${t('Xem hóa đơn','View invoices')}</a>
+<a class="btn" id="invoiceLink" ${billingTarget} href="https://app.startupbot.ai/billing?lang=${lang}&amp;view=invoices${entry}">${t('Xem hóa đơn','View invoices')}</a>
 ${portal}</div>
 <p>${t("Nếu không thấy lựa chọn huỷ gói hoặc không mở được Dodo, hãy gửi email từ tài khoản đã mua gói đến","If you cannot find the cancellation option or open Dodo, email us from your purchase account at")} <a href="mailto:support@startupbot.ai">support@startupbot.ai</a>.</p></div>
 <details><summary>${t("Gia hạn và huỷ gói","Renewal and cancellation")}</summary><p>${subscription} ${t("Gói mua một lần không tự gia hạn.","One-time purchases do not renew.")}</p><a${external} href="${web}refunds/">${t("Chính sách huỷ","Cancellation policy")} ↗</a></details>
-<details id="extraCredit"><summary>${t("Credit StartupBot","StartupBot credits")}</summary><p>${escape(creditNote(vi))}</p><a ${billingTarget} href="https://app.startupbot.ai/billing?lang=${lang}&amp;view=credits">${t('Xem các mức credit','See credit options')}</a></details>
+<details id="extraCredit"><summary>${t("Credit StartupBot","StartupBot credits")}</summary><p>${escape(creditNote(vi))}</p><a ${billingTarget} href="https://app.startupbot.ai/billing?lang=${lang}&amp;view=credits${entry}">${t('Xem các mức credit','See credit options')}</a></details>
 <dialog aria-labelledby="chosen"><div class="row"><h2 id="chosen"></h2><button type="button" autofocus class="close" aria-label="${t("Đóng","Close")}">×</button></div>
 <div id="selection"></div>
 <div class="compare"><label for="compare">${t("So sánh giá niêm yết với","Compare list price with")}</label>

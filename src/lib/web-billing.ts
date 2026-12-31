@@ -1,9 +1,22 @@
 import { useEffect, useState } from "react";
+import { planNames } from "../components/paid-models";
 import { relayLink, serverFetch } from "./relay-server";
 import { readSessionState, type SessionState } from "./session";
 
 export const webApp = "https://app.startupbot.ai";
 export const billingPage = webApp + "/billing";
+
+export function billingReturn(url: URL) {
+  const choices = url.searchParams.getAll("billing");
+  if (url.pathname !== "/sign-in" || url.hash || choices.length !== 1) return;
+  const section = choices[0];
+  if (section !== "invoices" && !Object.hasOwn(planNames, section)) return;
+  const target = new URL("/billing", url.origin);
+  target.searchParams.set("lang", url.searchParams.get("lang") === "vi" ? "vi" : "en");
+  target.searchParams.set(section === "invoices" ? "view" : "plan", section);
+  if (url.searchParams.get("entry") === "web") target.searchParams.set("entry", "web");
+  return target.href;
+}
 
 let active: { origin: string; session: string; tab: Window } | undefined;
 function catalogOpen(tab: Window, origin: string) {

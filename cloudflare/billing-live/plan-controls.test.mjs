@@ -618,3 +618,44 @@ test('uncertain cancellation '+lang+' '+failure+' hides the old renewal state un
   assert.match(description(),vi?/Đã tắt tự động gia hạn/:/Auto-renewal is off/);
   assert.deepEqual(p.changes().map(c=>c.action),['cancel']);
 });
+
+for(const [lang,section,query] of [['en','pro','plan=pro'],['vi','invoices','view=invoices']])
+test('a temporary provider workspace requires a deliberate switch for '+section,async t=>{
+  const url='https://app.startupbot.ai/billing?lang='+lang+'&'+query+'&entry=web';
+  const w=new Window({url,settings:{disableJavaScriptEvaluation:true,disableJavaScriptFileLoading:true,
+    disableCSSFileLoading:true,disableIframePageLoading:true,disableComputedStyleRendering:true}});
+  t.after(()=>w.happyDOM.close());
+  const d=w.document,el=id=>d.getElementById(id);
+  const html=await orderPage(new Request(url)).text();
+  const script=html.match(/<script nonce="[^"]+">([\s\S]*?)<\/script>/)[1];
+  d.write(html.replaceAll('src=','data-src=').replace(/<script[^>]*>[\s\S]*?<\/script>/g,''));
+  const calls=[],destinations=[];
+  let changed=true;
+  const request=async(path,options)=>{
+    calls.push(path);
+    if(path==='/api/auth/session')return Response.json({kind:'session',id:'temporary-1',personalBotControls:true,
+      webConnected:lang==='en',scopes:['client']});
+    assert.equal(path,'/api/auth/logout');
+    assert.equal(options.method,'POST');
+    assert.equal(options.headers['x-startupbot-session'],'temporary-1');
+    return changed?new Response(null,{status:401}):Response.json({signedOut:true});
+  };
+  const start=new Function('document','fetch','location','localStorage','requestAnimationFrame','addEventListener',script);
+  start(d,request,{replace:href=>destinations.push(href)},w.localStorage,()=>{},()=>{});
+  await tick();
+  assert.equal(el('login').hidden,false);
+  assert.equal(el('temporary').hidden,false);
+  assert.equal(el('emailLogin').hidden,true);
+  assert.equal(el('order').hidden,true);
+  assert.equal(d.querySelector('header a:last-child').getAttribute('href'),'/billing?lang='+lang+'&entry=web#plans');
+  const submit=()=>el('temporary').onsubmit({preventDefault(){}});
+  submit();await tick();
+  assert.deepEqual(calls,['/api/auth/session']);
+  el('leaveSession').checked=true;submit();await tick();
+  assert.deepEqual(destinations,[]);
+  assert.equal(el('leaveSession').checked,false);
+  changed=false;
+  el('leaveSession').checked=true;submit();submit();await tick();
+  assert.deepEqual(calls,['/api/auth/session','/api/auth/logout','/api/auth/logout']);
+  assert.deepEqual(destinations,['https://app.startupbot.ai/sign-in?billing='+section+'&lang='+lang+'&entry=web']);
+});

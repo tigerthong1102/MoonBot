@@ -2,9 +2,18 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { activeWebPlan, useWebPlan } from "./web-billing";
+import { activeWebPlan, billingReturn, useWebPlan } from "./web-billing";
 import { setRelayLink } from "./relay-server";
 import { readSessionState, type SessionState } from "./session";
+
+it("only resumes an unambiguous local plan or invoice after sign-in", () => {
+  const resolve = (path: string) => billingReturn(new URL(path, "https://app.startupbot.ai"));
+  expect(resolve("/sign-in?billing=pro&lang=vi&next=https://example.org")).toBe("https://app.startupbot.ai/billing?lang=vi&plan=pro");
+  expect(resolve("/sign-in?billing=plus&entry=web")).toBe("https://app.startupbot.ai/billing?lang=en&plan=plus&entry=web");
+  expect(resolve("/sign-in?billing=invoices")).toBe("https://app.startupbot.ai/billing?lang=en&view=invoices");
+  for (const path of ["/?billing=pro", "/sign-in?billing=pro&billing=max", "/sign-in?billing=constructor",
+    "/sign-in?billing=plus#other", "/sign-in?billing=unknown", "/sign-in"]) expect(resolve(path)).toBeUndefined();
+});
 
 vi.mock("./session", () => ({ readSessionState: vi.fn() }));
 const user = { kind: "session" as const, label: "Me", scopes: ["admin"], expiresAt: Date.now() + 300000, id: "a" };

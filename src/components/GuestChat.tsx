@@ -1,4 +1,4 @@
-import { planNames } from "./paid-models";
+import { billingReturn } from "@/lib/web-billing";
 import { StartupBotPlan } from "./StartupBotPlan";
 import type { BrowserPlanEntry } from "./BrowserPlanLinks";
 import { AccountIconsProvider, useAccountIcons } from "@/lib/account-icons";
@@ -60,8 +60,7 @@ export function GuestChat({ account, offline = false }: { account?: WebAccount; 
   const [target, setTarget] = useState(() => account && shopLinkTarget(location.hash) ? "" : linkedApp());
   const confirmPlanExit = useRef<() => boolean>(null);
   const connector = connectorLinkTarget(target);
-  const billing = location.pathname === "/sign-in" ? new URLSearchParams(location.search).get("billing") : null;
-  const billingTarget = billing && (billing === "invoices" || Object.hasOwn(planNames, billing)) ? billing : null;
+  const billingTarget = billingReturn(new URL(location.href));
   const [model, setModel] = useState(initialModel);
   useEffect(() => {
     if (target) return;
@@ -143,14 +142,9 @@ export function GuestChat({ account, offline = false }: { account?: WebAccount; 
       return;
     }
     if (location.pathname === "/sign-in") {
-      const query = new URLSearchParams(location.search);
-      const section = billingTarget;
-      if (session.email && section) {
+      if (session.email && billingTarget) {
         keepGuestDraft(session.id, text);
-        const target = new URL("/billing", location.origin);
-        target.searchParams.set("lang", query.get("lang") === "vi" ? "vi" : "en");
-        target.searchParams.set(section === "invoices" ? "view" : "plan", section);
-        location.replace(target.href);
+        location.replace(billingTarget);
         return;
       }
       history.replaceState(null, "", "/" + location.hash);

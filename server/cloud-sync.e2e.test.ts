@@ -195,7 +195,7 @@ it("a bot's turn wakes the desktop, and its new work comes down to Documents/Sta
   }
 }, 60_000);
 
-it("a desktop's open long poll does not block a backup or a restore on My Cloud", async () => {
+it("a desktop's open long poll and a My Cloud backup both complete", async () => {
   const initial = await api("GET", "/api/sync/changes?cursor=0&waitMs=0");
   expect(initial.status).toBe(200);
   const cursor = initial.body.cursor;
@@ -210,6 +210,7 @@ it("a desktop's open long poll does not block a backup or a restore on My Cloud"
   };
   const [changes, backup] = await Promise.all([poll, exportDuringPoll()]);
   expect(changes.status).toBe(200);
+  expect(changes.body).toMatchObject({ cursor: expect.any(Number), folderIds: expect.any(Array) });
   expect(backup.status).toBe(200);
   expect(backup.body.bytes).toBeGreaterThan(0);
 }, hostTimeout(30_000));

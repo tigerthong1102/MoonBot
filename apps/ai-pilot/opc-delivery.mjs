@@ -1,7 +1,23 @@
 import {deliveryContextCurrent,matchesKenTurn} from "./opc-ken-turn.mjs";
 import {approvedRevision} from "./opc-memory.mjs";
 import {managedPlan} from "./opc.mjs";
-import {Fault} from "./ledger.mjs";
+import {digest,Fault} from "./ledger.mjs";
+
+function withdrawnDependency(db,owner,id) {
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='opc_delivery_dependencies'").get()) return;
+  const row=db.prepare(
+    "SELECT i.* FROM opc_delivery_dependencies i JOIN opc_deliveries d USING(owner,company,task,request) "+
+    "WHERE i.owner=? AND i.company=? AND d.expires>?").get(owner,id,Date.now());
+  if (!row) return;
+  if (row.memory!==(approvedRevision(db,owner,id) ?? null)) return row;
+  if (!row.draft && !row.outcome) return;
+  const {state}=db.prepare("SELECT state FROM opc_companies WHERE owner=? AND id=?").get(owner,id);
+  const record=JSON.parse(state);
+  for (const task of record.tasks) if (task.kind==="brief" && task.ken===true) task.kind="ken";
+  const after=record.tasks.find(task=>task.ken)?.id;
+  if (!after || (row.draft && row.draft!==digest(after)) || (row.outcome && row.outcome!==digest(after)) ||
+      !deliveryContextCurrent(record,{after,contextFrom:row.draft && after,outcomeFrom:row.outcome && after})) return row;
+}
 
 function retireInvalidated(db,owner,id,ken) {
   if (!db.isTransaction || !ken?.receipt ||
@@ -9,7 +25,7 @@ function retireInvalidated(db,owner,id,ken) {
   const row=db.prepare(
     "SELECT i.task,i.request,i.revision FROM opc_delivery_invalidations i "+
     "JOIN opc_deliveries d USING(owner,company,task,request) WHERE i.owner=? AND i.company=? AND d.expires>?")
-    .get(owner,id,Date.now());
+    .get(owner,id,Date.now()) ?? withdrawnDependency(db,owner,id);
   if (!row || !ken.receipt(owner,id,row.task,row.request)) return;
   db.prepare("UPDATE opc_companies SET revision=revision+1 WHERE owner=? AND id=? AND revision=?")
     .run(owner,id,row.revision);
@@ -35,6 +51,10 @@ export function planDelivery(db,company) {
     CREATE TABLE IF NOT EXISTS opc_delivery_invalidations(
       owner TEXT NOT NULL, company TEXT NOT NULL, task TEXT NOT NULL, request TEXT NOT NULL, revision INTEGER NOT NULL,
       PRIMARY KEY(owner,company),
+      FOREIGN KEY(owner,company) REFERENCES opc_deliveries(owner,company) ON DELETE CASCADE);
+    CREATE TABLE IF NOT EXISTS opc_delivery_dependencies(
+      owner TEXT NOT NULL, company TEXT NOT NULL, task TEXT NOT NULL, request TEXT NOT NULL, revision INTEGER NOT NULL,
+      memory TEXT, draft TEXT, outcome TEXT, PRIMARY KEY(owner,company),
       FOREIGN KEY(owner,company) REFERENCES opc_deliveries(owner,company) ON DELETE CASCADE);
     CREATE TRIGGER IF NOT EXISTS opc_drop_changed_delivery AFTER UPDATE OF state ON opc_companies
       WHEN json_extract(NEW.state,'$.profile') IS NOT json_extract(OLD.state,'$.profile')
@@ -65,6 +85,9 @@ export function planDelivery(db,company) {
     db.prepare("INSERT INTO opc_deliveries VALUES(?,?,?,?,?,?,?)").run(owner,id,session.hash,task,request,expires,sealed);
     if (invalidated) db.prepare("INSERT INTO opc_delivery_invalidations VALUES(?,?,?,?,?)")
       .run(owner,id,task,request,quotedRevision);
+    else db.prepare("INSERT INTO opc_delivery_dependencies VALUES(?,?,?,?,?,?,?,?)")
+      .run(owner,id,task,request,quotedRevision,memoryRevision ?? null,
+        contextFrom ? digest(contextFrom) : null,outcomeFrom ? digest(outcomeFrom) : null);
     return !invalidated;
   }
   function restore(session,record,ken) {

@@ -204,7 +204,7 @@ export function companyStore(db, {localOnly = false, privateProfile = false, pen
     const registrationRevision = protectedRecord?.get(owner,id)?.revision;
     const memoryStamp=memory ? memoryRevision(db,owner,id) : undefined;
     const view = current => ({id,revision:current,...state,...(!state.profile.revoked && memoryStamp ? {memoryRevision:memoryStamp} : {}),renameAvailable:canRename(),
-      tasks:action===managedSource ? state.tasks : state.tasks.map(({memorySources,...task})=>task),
+      tasks:action===managedSource ? state.tasks : state.tasks.map(({memorySources:_memorySources,...task})=>task),
       ...(!state.profile.revoked && registrationRevision ? {registrationRevision} : {}),...(registration && !state.profile.revoked ? {registrationAvailable:true}:{}),...marketView(state,now),...(localOnly?goalUsage(state):{}),...history.summary(owner,id),...(state.plan ? {workLimit:hostCapacity(),remaining:remaining(state)} : {}),stale:now-state.profile.updatedAt >= 86400000});
     if (state.profile.revoked) delete state.skills;
     if (action === "read" || action===managedSource) return view(row.revision);

@@ -111,6 +111,73 @@ for (const via of ["recovery","linked memory write"]) {
   });
 }
 
+for (const kind of ["memory","draft","outcome"]) for (const via of ["recovery","linked memory write"]) {
+  test("a second session retires "+kind+" withdrawn after staging through "+via,async t=>{
+    const {s,ai,calls,options,ken,id,revision,body,submit,recover,pending,read,reject,login,run}=
+      fixture(t,kind==="memory"?"order":kind);
+    const other=login("a"),foreign=login("b");
+    const profile={...read().profile,approved:true};
+    const sibling=run({action:"create",version:1,profile:{...profile,name:"Other"}});
+    const shared=kind==="memory" && run({action:"create",version:2,profile:{...profile,name:"Shared"}});
+    if (shared) run(note(id,shared.id));
+    await assert.rejects(submit(),{message:"pending_reconciliation"});
+    const {task,request}=pending();
+    const metadata=()=>s.get("SELECT * FROM opc_delivery_dependencies WHERE owner=? AND company=?","a",id);
+    const checks=metadata();
+    assert.equal(checks.revision,revision);
+    assert.match(checks[kind],/^[0-9a-f]{64}$/);
+    for (const text of [body.question,body.after,options.reply,"Original source","Prior draft","Fewer returns."])
+      assert.equal(JSON.stringify(checks).includes(text),false);
+    if (shared) {
+      const {memoryRevision}=run({action:"read",id:shared.id});
+      run({action:"revoke",id:shared.id,revision:shared.revision,confirm:shared.id,memoryRevision});
+    } else reject();
+    const before=read();
+    const write=()=>run(note(sibling.id,id));
+    assert.equal(recover(other),undefined);
+    assert.throws(write,{message:"opc_busy"});
+    assert.equal(pending().request,request);
+    options.pending=false;
+    await ai.reconcile("a",request);
+    const paid=ken.receipt("a",id,task,request);
+    assert.equal(paid.providerCostMicros,4);
+    assert.equal(recover(foreign),undefined);
+    run(note(sibling.id));
+    assert.equal(pending().request,request);
+    if (via==="recovery") assert.equal(recover(other),true);
+    assert.equal(write().revision,1);
+    assert.equal(pending(),undefined);
+    assert.equal(metadata(),undefined);
+    assert.equal(recover(),undefined);
+    assert.equal(recover(other),undefined);
+    assert.equal(read().revision,before.revision+Number(before.revision===revision));
+    assert.equal(run({action:"read",id:sibling.id}).revision,sibling.revision);
+    assert.deepEqual(read().tasks,before.tasks);
+    assert.deepEqual(ken.receipt("a",id,task,request),paid);
+    assert.equal(calls.length,1);
+    assert.equal(s.active("a").spent,4);
+    assert.equal(s.active("a").pending,0);
+  });
+}
+
+test("older encrypted deliveries without checks remain bound to their original session",async t=>{
+  const {s,ai,calls,options,id,submit,recover,pending,read,reject,login,run}=fixture(t,"draft");
+  const other=login("a");
+  await assert.rejects(submit(),{message:"pending_reconciliation"});
+  const {request}=pending();
+  s.run("DELETE FROM opc_delivery_dependencies WHERE owner=? AND company=?","a",id);
+  reject();
+  const before=read();
+  options.pending=false;
+  await ai.reconcile("a",request);
+  assert.equal(recover(other),undefined);
+  assert.throws(()=>run(note(id)),{message:"opc_busy"});
+  assert.equal(pending().request,request);
+  assert.equal(recover(),true);
+  assert.deepEqual(read(),before);
+  assert.equal(calls.length,1);
+});
+
 test("a second session cannot restore or discard a paid answer by writing memory",async t=>{
   const {ai,calls,options,id,submit,recover,pending,read,login,run}=fixture(t,"order");
   const other=login("a");
@@ -168,7 +235,7 @@ for (const kind of ["draft","outcome"]) for (const timing of ["during inference"
 
 for (const kind of ["order","draft","outcome"]) {
   test("Ken "+kind+" recovery survives an unrelated change without another call",async t=>{
-    const {s,ai,calls,options,submit,recover,pending,read,reject,update}=fixture(t,kind);
+    const {s,ai,calls,options,id,submit,recover,pending,read,reject,update,login,run}=fixture(t,kind);
     await assert.rejects(submit(),{message:"pending_reconciliation"});
     const {task,request}=pending();
     if (kind==="order") reject();
@@ -181,6 +248,9 @@ for (const kind of ["order","draft","outcome"]) {
       update("resume");
     }
     const prior=read().tasks;
+    assert.equal(recover(login("a")),undefined);
+    assert.throws(()=>run(note(id)),{message:"opc_busy"});
+    assert.equal(pending().request,request);
     assert.equal(recover(),true);
     assert.equal(recover(),undefined);
     const result=read().tasks;

@@ -8,7 +8,9 @@ extension XCUIApplication {
         let deadline = clock.now.advanced(by: timeout)
         while clock.now < deadline {
             try Task.checkCancellation()
-            if ready() { return clock.now <= deadline }
+            let satisfied = ready()
+            try Task.checkCancellation()
+            if satisfied { return clock.now <= deadline }
             try await clock.sleep(until: min(deadline, clock.now.advanced(by: .milliseconds(200))))
         }
         return false

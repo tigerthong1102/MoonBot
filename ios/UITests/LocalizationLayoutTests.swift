@@ -405,19 +405,33 @@ final class LocalizationLayoutTests: XCTestCase {
         code.tap()
         let keyboard = app.keyboards.firstMatch
         let hasKeypad = try await app.waitForHitTarget(keyboard.keys["1"], within: .seconds(3))
+        func inputBottom() -> CGFloat {
+            guard hasKeypad || keyboard.keys.firstMatch.exists else { return app.frame.maxY }
+            let bounds = keyboard.frame
+            XCTAssertTrue(bounds.intersects(app.frame))
+            return bounds.minY
+        }
         XCTAssertFalse(signIn.isEnabled)
         if hasKeypad {
             for digit in "1234567" { keyboard.keys[String(digit)].tap() }
             XCTAssertTrue(keyboard.frame.intersects(app.frame))
         } else {
             // CI simulators can have a connected hardware keyboard.
+            guard !keyboard.keys.firstMatch.exists else {
+                return XCTFail("Software keyboard appeared without a hittable number key")
+            }
             code.typeText("1234567")
         }
         XCTAssertFalse(signIn.isEnabled)
         snapshot(app, "en-code-incomplete")
-        if hasKeypad { keyboard.keys["8"].tap() } else { code.typeText("8") }
+        if hasKeypad || keyboard.keys.firstMatch.exists {
+            XCTAssertTrue(keyboard.keys["8"].isHittable)
+            keyboard.keys["8"].tap()
+        } else {
+            code.typeText("8")
+        }
         XCTAssertTrue(signIn.isEnabled && signIn.isHittable)
-        if hasKeypad { XCTAssertLessThanOrEqual(signIn.frame.maxY, keyboard.frame.minY - 4) }
+        XCTAssertLessThanOrEqual(signIn.frame.maxY, inputBottom() - 4)
         let completeButton = signIn.frame
         let gap = completeButton.minY - code.frame.maxY
         XCTAssertLessThanOrEqual(gap, 90, "Keep only the terms between the code and the sign-in action")
@@ -435,7 +449,7 @@ final class LocalizationLayoutTests: XCTestCase {
         XCTAssertEqual(signIn.label, "Sign in")
         XCTAssertTrue(signIn.isEnabled && signIn.isHittable)
         XCTAssertGreaterThanOrEqual(signIn.frame.height, 55)
-        XCTAssertLessThanOrEqual(signIn.frame.maxY, (hasKeypad ? keyboard.frame.minY : app.frame.maxY) - 4)
+        XCTAssertLessThanOrEqual(signIn.frame.maxY, inputBottom() - 4)
         XCTAssertLessThanOrEqual(code.frame.maxY, signIn.frame.minY)
         app.buttons["welcome-skip"].tap()
         XCTAssertTrue(app.buttons["welcome-skip"].waitForNonExistence(timeout: 5))

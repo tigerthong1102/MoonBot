@@ -1183,6 +1183,26 @@ final class ThreadNavigationUITests: XCTestCase {
                 enterDraft("Orchard Studio", into: name, in: app)
                 try await waitForDraft("Orchard Studio", in: name)
                 recordScreenshot("New business profile with an unsaved name", in: app)
+                bar.buttons["Back"].tap()
+                let resume = app.buttons["company-resume"]
+                XCTAssertTrue(resume.wait(for: \.isHittable, toEqual: true, timeout: 5))
+                XCTAssertFalse(create.exists)
+                let discard = app.buttons["company-discard-creation"]
+                XCTAssertGreaterThanOrEqual(discard.frame.height, 44)
+                discard.tap()
+                app.alerts.firstMatch.buttons["Cancel"].tap()
+                resume.tap()
+                try await waitForDraft("Orchard Studio", in: name)
+                bar.buttons["Back"].tap()
+                discard.tap()
+                app.alerts.firstMatch.buttons["Discard changes"].tap()
+                XCTAssertTrue(create.wait(for: \.isHittable, toEqual: true, timeout: 5))
+                XCTAssertFalse(resume.exists)
+                create.tap()
+                XCTAssertTrue(name.wait(for: \.isHittable, toEqual: true, timeout: 5))
+                XCTAssertNotEqual(name.value as? String, "Orchard Studio")
+                enterDraft("Orchard Studio", into: name, in: app)
+                try await waitForDraft("Orchard Studio", in: name)
             }
             if count > 1 {
                 enterDraft("River", into: search, in: app)
@@ -1448,6 +1468,56 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
+    func testCompanyMemoryRetainsConfirmationUntilRefreshSucceeds() async throws {
+        let app = launchPreview(standalone: true, home: true, companyCount: 1, companyAccess: "-company-refresh-conflict")
+        app.buttons["Settings"].firstMatch.tap()
+        let entry = app.buttons["settings-company"]
+        XCTAssertTrue(entry.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        entry.tap()
+        let company = app.buttons["Maple Studio"]
+        XCTAssertTrue(company.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        company.tap()
+        let memory = app.buttons["company-memory"]
+        XCTAssertTrue(memory.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        func reveal(_ element: XCUIElement) -> Bool {
+            for _ in 0..<6 where !element.isHittable { app.swipeUp(velocity: .slow) }
+            return element.wait(for: \.isHittable, toEqual: true, timeout: 5)
+        }
+        func refreshConfirmedChange() {
+            let refresh = app.buttons["memory-refresh"]
+            for _ in 0..<2 {
+                XCTAssertTrue(refresh.wait(for: \.isHittable, toEqual: true, timeout: 5))
+                let confirmation = app.descendants(matching: .any)["memory-write-confirmed"]
+                XCTAssertTrue(confirmation.exists)
+                XCTAssertEqual(confirmation.label, "Updated")
+                XCTAssertFalse(app.buttons["memory-save"].exists)
+                XCTAssertFalse(app.buttons["memory-delete"].exists)
+                refresh.tap()
+            }
+        }
+        memory.tap()
+        let note = app.buttons["Opening hours"]
+        XCTAssertTrue(note.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        note.tap()
+        let share = app.switches["memory-approve"].firstMatch
+        guard reveal(share) else { return XCTFail("Company note sharing switch is not reachable") }
+        let edge = share.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
+        edge.withOffset(CGVector(dx: -min(share.frame.width / 2, 32), dy: 0)).tap()
+        let save = app.buttons["memory-save"]
+        XCTAssertTrue(save.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        save.tap()
+        refreshConfirmedChange()
+        XCTAssertTrue(note.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        note.tap()
+        let delete = app.buttons["memory-delete"]
+        guard reveal(delete) else { return XCTFail("Delete is not reachable") }
+        delete.tap()
+        app.alerts.firstMatch.buttons["Delete"].tap()
+        refreshConfirmedChange()
+        XCTAssertTrue(app.staticTexts["Nothing to show yet"].waitForExistence(timeout: 5))
+        XCTAssertFalse(note.exists)
+    }
+
     func testCompanyKenQuestionSurvivesMemoryChangeAndOversizedRequest() async throws {
         let app = launchPreview(standalone: true, home: true, companyCount: 1, companyAccess: "-company-memory-limit")
         app.buttons["Settings"].firstMatch.tap()
@@ -1598,6 +1668,36 @@ final class ThreadNavigationUITests: XCTestCase {
         alert.buttons["Xóa"].tap()
         XCTAssertTrue(app.staticTexts["Chưa có gì để hiển thị"].waitForExistence(timeout: 5))
         XCTAssertFalse(item.exists)
+    }
+
+    @MainActor
+    func testRenamingAFilteredCompanyRevealsTheUpdatedDirectory() async throws {
+        let app = launchPreview(standalone: true, home: true, companyCount: 3, companyAccess: "-company-profiles-only")
+        app.buttons["Settings"].firstMatch.tap()
+        let entry = app.buttons["settings-company"]
+        XCTAssertTrue(entry.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        entry.tap()
+        let search = app.textFields["company-search"]
+        enterDraft("Maple", into: search, in: app)
+        try await waitForDraft("Maple", in: search)
+        let other = app.buttons["River Studio"]
+        XCTAssertTrue(other.waitForNonExistence(timeout: 5))
+        let profile = app.buttons["Maple Studio"]
+        XCTAssertTrue(profile.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        profile.tap()
+        let rename = app.buttons["company-rename"]
+        XCTAssertTrue(rename.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        rename.tap()
+        let field = app.textFields["company-rename-name"]
+        XCTAssertTrue(field.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: "Maple Studio".count) + "Aster Lab")
+        try await waitForDraft("Aster Lab", in: field)
+        app.buttons["company-rename-save"].tap()
+        XCTAssertTrue(app.buttons["Aster Lab"].wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertTrue(other.exists)
+        XCTAssertFalse(profile.exists)
     }
 
     @MainActor

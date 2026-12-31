@@ -16,7 +16,12 @@ const PAGE_CONSENT_KEYS = [
   "privatePublish.grant", "privatePublish.grantNote", "privatePublish.confirmNote", "privatePublish.publish",
 ];
 const SHARED_KEYS = new Set([...PAGE_CONSENT_KEYS, "skills.library.title", "personalInbox.messages", "publishedApps.card.preview", "settings.general.privacy", "alwaysOn.next", "sidebar.tools", "personalInbox.conversations", "sidebar.search", "sidebar.profile.you", "chat.find.noResults", "rail.rename", "sidebar.bot.pin", "sidebar.bot.unpin", "task.archive", "task.archived", "task.unarchive", "chat.export.copyConversation", "chat.copyMessageDone", "chat.copyMessageFailed", "commandAllowlist.provider", "model.simple.model", "server.teammates.room", "studio.question", "automations.fix.answer", "inbox.action.next", "personalInbox.reviewedTerms", "personalInbox.confirmGeneration", "personalInbox.allowGeneration", "personalInbox.reviewGenerated", "personalInbox.publishReviewed", "place.local", "rail.thisComputer", "rail.thisMac", "rail.thisPc", "rail.remove", "cloudHome.tryAgain", "computer.windows.start", "mcp.turnOn", "cloudSetup.myCloud", "computer.badge.local", "room.aBot", "personalInbox.direct", "personalInbox.group", "personalInbox.exactAll", "personalInbox.exactConsent", "personalInbox.exactRetention", "personalInbox.generatedTitle", "personalInbox.generatedTerms", "personalInbox.generatedOngoingTerms", "personalInbox.generatedAllDirect", "personalInbox.generatedAllGroups", "personalInbox.generatedOffer", "personalInbox.exactOffer", "personalInbox.personalizedScope", "personalInbox.temporaryLesson", "personalInbox.currentOnly", "personalInbox.shareLesson", "personalInbox.nextLesson", "personalInbox.releasedAnswer", "personalInbox.ownerReview", "personalInbox.formatplain", "personalInbox.formatshort", "personalInbox.formatlist", "activity.to"]);
-const kept = (key) => key.startsWith("mobileChat.") || key.startsWith("native.") || key.startsWith("kenGoal.") || key.startsWith("personalInbox.groupMission") || key.startsWith("teamMove.") || SHARED_KEYS.has(key);
+const COMPANY_CONTROLS = new Map([
+  ["browserCompany.delete", "delete"],
+  ["common.cancel", "cancel"],
+  ["memory.discard", "discard"],
+]);
+const kept = (key) => key.startsWith("mobileChat.") || key.startsWith("native.") || key.startsWith("kenGoal.") || key.startsWith("personalInbox.groupMission") || key.startsWith("teamMove.") || SHARED_KEYS.has(key) || COMPANY_CONTROLS.has(key);
 
 /** Security: a language is only ever a pack file listed here; a code from a page never reaches a path unchecked. */
 function localeCodes(dir = LOCALES_DIR, files = fs) {
@@ -123,6 +128,9 @@ function kenLabels(tag) {
   const labels = (code) => {
     const pack = readPack(LOCALES_DIR, code, fs);
     const fields = Object.fromEntries(Object.entries(pack).filter(([key]) => key.startsWith("kenGoal.")));
+    for (const [key, action] of COMPANY_CONTROLS) {
+      if (pack[key]) fields["kenGoal.company." + action] = pack[key];
+    }
     if (pack["native.company.previewLanguage"]) fields["kenGoal.company.prompt"] = pack["native.company.previewLanguage"];
     return fields;
   };

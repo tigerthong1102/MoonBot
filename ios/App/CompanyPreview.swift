@@ -13,6 +13,7 @@ final class CompanyPreview: @unchecked Sendable {
     private var interruptedRename = false
     private var memories: [[String: Any]] = []
     private var memoryCompany: String?
+    private var interruptedLists = 0
 
     var historyGeneration: Int {
         lock.lock()
@@ -27,7 +28,7 @@ final class CompanyPreview: @unchecked Sendable {
         let third = arguments.contains("-company-duplicates") ? "Maple Studio · #1" : "Orchard Studio"
         companies = Array([["id": "one", "name": "Maple Studio"], ["id": "two", "name": second],
                            ["id": "three", "name": third]].prefix(count))
-        if arguments.contains("-company-memory") || arguments.contains("-company-memory-limit") {
+        if arguments.contains("-company-memory") || arguments.contains("-company-memory-limit") || arguments.contains("-company-refresh-conflict") {
             memories = [["key": UUID().uuidString.lowercased(), "revision": 1, "kind": "note", "title": "Opening hours",
                          "note": "Weekdays only", "location": "", "approved": false, "companyIds": ["one"],
                          "workIds": ["goal:one"]]]
@@ -115,6 +116,10 @@ final class CompanyPreview: @unchecked Sendable {
         if action.hasPrefix("memory") {
             func assigned(_ item: [String: Any]) -> Bool { (item["companyIds"] as? [String])?.contains(id) == true }
             if action == "memoryList", command.count == 3 {
+                if interruptedLists > 0 {
+                    interruptedLists -= 1
+                    return changed
+                }
                 memoryCompany = id
                 let options = companies.map { company -> [String: Any] in
                     let key = company["id"] ?? ""
@@ -127,6 +132,7 @@ final class CompanyPreview: @unchecked Sendable {
             if action == "memoryDelete", let key = command["key"] as? String,
                let position = memories.firstIndex(where: { ($0["key"] as? String) == key && assigned($0) }),
                command["revision"] as? Int == memories[position]["revision"] as? Int {
+                if arguments.contains("-company-refresh-conflict") { interruptedLists = 2 }
                 memories.remove(at: position)
                 return json(["id": id, "key": key, "deleted": true])
             }
@@ -142,6 +148,7 @@ final class CompanyPreview: @unchecked Sendable {
                       memories[position]["revision"] as? Int == revision else { return changed }
                 memories[position] = item
             }
+            if arguments.contains("-company-refresh-conflict") { interruptedLists = 2 }
             return json(item)
         }
         if action == "rename", basic || (profileAccess && id != "two"), !locked, command.count == 5 {

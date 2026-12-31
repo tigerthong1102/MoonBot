@@ -1,4 +1,4 @@
-import {matchesKenTurn} from "./opc-ken-turn.mjs";
+import {deliveryContextCurrent,matchesKenTurn} from "./opc-ken-turn.mjs";
 import {approvedRevision} from "./opc-memory.mjs";
 import {managedPlan} from "./opc.mjs";
 import {Fault} from "./ledger.mjs";
@@ -27,17 +27,20 @@ export function planDelivery(db,company) {
     prune.run(Date.now());
     return read.get(owner,id);
   }
-  function stage(session,id,profile,{task,request,output,incomplete,after,question,contextFrom,outcomeFrom,memoryRevision,memorySources}) {
+  function stage(session,id,quotedRevision,profile,{task,request,output,incomplete,after,question,contextFrom,outcomeFrom,memoryRevision,memorySources}) {
     const owner=session.owner;
     const record=company(owner,{action:"read",id});
-    if (record.stale || record.profile.revoked || JSON.stringify(record.profile)!==JSON.stringify(profile) ||
-        memoryRevision!==approvedRevision(db,owner,id))
+    if (record.stale || record.profile.revoked || JSON.stringify(record.profile)!==JSON.stringify(profile))
       throw new Fault(409,"opc_changed");
+    const invalidated=memoryRevision!==approvedRevision(db,owner,id) ||
+      !deliveryContextCurrent(record,{after,contextFrom,outcomeFrom});
+    const payload=invalidated ? {invalidated,quotedRevision,memoryRevision} :
+      {quotedRevision,output,incomplete,after,question,contextFrom,outcomeFrom,memoryRevision,memorySources};
     const expires=Math.min(profile.updatedAt+86400000,
       db.prepare("SELECT expires FROM mobile_sessions WHERE handle=?").get(session.hash).expires);
-    const sealed=session.seal(scope({company:id,task,request,expires}),JSON.stringify({
-      output,incomplete,after,question,contextFrom,outcomeFrom,memoryRevision,memorySources}));
+    const sealed=session.seal(scope({company:id,task,request,expires}),JSON.stringify(payload));
     db.prepare("INSERT INTO opc_deliveries VALUES(?,?,?,?,?,?,?)").run(owner,id,session.hash,task,request,expires,sealed);
+    return !invalidated;
   }
   function restore(session,record,ken) {
     const {owner}=session;
@@ -56,13 +59,15 @@ export function planDelivery(db,company) {
         ? "Không xác minh được kế hoạch cũ đã hoàn tất. Đã giữ lại biên lai và không gọi lại AI."
         : "The earlier plan could not be verified as complete. The receipt was kept without another AI call."};
     }
-    if (delivery.memoryRevision!==approvedRevision(db,owner,id)) {
-      if (advance.run(owner,id,revision).changes!==1) throw new Fault(409,"opc_changed");
+    const {quotedRevision=revision,...answer}=delivery;
+    if (answer.invalidated || answer.memoryRevision!==approvedRevision(db,owner,id) ||
+        !deliveryContextCurrent(record,answer)) {
+      if (quotedRevision===revision && advance.run(owner,id,revision).changes!==1) throw new Fault(409,"opc_changed");
       remove.run(owner,id,row.task);
       return true;
     }
-    if (!matchesKenTurn(record,delivery)) return;
-    company(owner,{action:managedPlan,id,revision,result:{...receipt,...delivery}});
+    if (!matchesKenTurn(record,answer)) return;
+    company(owner,{action:managedPlan,id,revision,result:{...receipt,...answer}});
     remove.run(owner,id,row.task);
     return true;
   }

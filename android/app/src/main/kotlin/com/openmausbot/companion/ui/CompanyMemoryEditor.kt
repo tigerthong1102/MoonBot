@@ -78,6 +78,37 @@ internal data class MemoryDraft(
         attempted?.let { prior -> page.items.firstOrNull { it.key !in prior && it.title == item.title.trim() } }
     } else page.items.find { it.key == item.key && it.revision != item.revision }
 
+    fun afterCreateFailure(status: APIError.Status?): MemoryDraft {
+        if (status == null || item.key.isNotEmpty() || attempted == null) return this
+        return when {
+            status.code == 409 && status.serverMessage in setOf("opc_paused", "opc_busy", "opc_limit") ->
+                copy(attempted = null)
+            status.code == 400 && status.serverMessage == "opc_sensitive" ->
+                copy(attempted = null, item = item.copy(approved = false))
+            else -> this
+        }
+    }
+
+    fun unavailableCompanies(page: CompanyMemory): List<String> {
+        if (page.id !in item.companyIds || conflictingItem(page) != null) return emptyList()
+        val original = if (item.key.isEmpty()) MemoryItem.new(page.id)
+            else page.items.singleOrNull { it.key == item.key } ?: return emptyList()
+        if (!page.active(original.companyIds)) return emptyList()
+        val active = page.companies.filterNot { it.paused }.mapTo(mutableSetOf()) { it.id }
+        return item.companyIds.filterNot { it in active }
+    }
+
+    fun removeUnavailableCompanies(page: CompanyMemory): MemoryDraft {
+        val removed = unavailableCompanies(page).toSet()
+        if (removed.isEmpty()) return this
+        val remaining = item.companyIds - removed
+        val removedWork = page.companies.filter { it.id in removed }.flatMap { it.work }.mapTo(mutableSetOf()) { it.id }
+        val remainingWork = page.companies.filter { it.id in remaining }.flatMap { it.work }.mapTo(mutableSetOf()) { it.id }
+        remainingWork.addAll(page.items.singleOrNull { it.key == item.key }?.workIds.orEmpty())
+        val removedOnly = removedWork - remainingWork
+        return edit(item.copy(companyIds = remaining, workIds = item.workIds - removedOnly))
+    }
+
     override fun toString() = "MemoryDraft(redacted)"
 }
 
@@ -99,6 +130,7 @@ internal fun CompanyMemoryEditor(
     var snapshot by remember(id) { mutableStateOf<CompanyMemory?>(null) }
     var editing by remember(id) { mutableStateOf(draft.memories[id]?.item?.key) }
     var pending by remember(id) { mutableStateOf<MemoryRequest?>(MemoryRequest.Load) }
+    var awaitingRefresh by remember(id) { mutableStateOf(false) }
     var transferring by remember(id) { mutableStateOf(false) }
     var message by remember(id) { mutableIntStateOf(0) }
     var deleting by remember { mutableStateOf(false) }
@@ -151,8 +183,8 @@ internal fun CompanyMemoryEditor(
     LaunchedEffect(pending) {
         val action = pending ?: return@LaunchedEffect
         if (!visible()) return@LaunchedEffect
+        val submitted = if (action is MemoryRequest.Save) draft.memories[id] else null
         message = 0
-        var acknowledged = false
         try {
             if (action != MemoryRequest.Load) {
                 val response = access(id, action)
@@ -160,16 +192,22 @@ internal fun CompanyMemoryEditor(
                 if (!visible() || pending !== action) return@LaunchedEffect
                 check(action is MemoryRequest.Save && response is MemoryItem ||
                     action is MemoryRequest.Delete && response == MemoryResult.Deleted)
-                acknowledged = true
                 draft.memories.remove(id)
                 editing = null
-                message = R.string.ui_ken_status_updated
+                snapshot = null
+                awaitingRefresh = true
+                pending = MemoryRequest.Load
+                return@LaunchedEffect
             }
             val page = access(id, MemoryRequest.Load) as CompanyMemory
             currentCoroutineContext().ensureActive()
             if (!visible() || pending !== action) return@LaunchedEffect
             check(page.id == id)
             snapshot = page
+            if (awaitingRefresh) {
+                message = R.string.ui_ken_status_updated
+                awaitingRefresh = false
+            }
             val transfer = consumeTransfer()
             if (transfer != null) {
                 try {
@@ -189,14 +227,18 @@ internal fun CompanyMemoryEditor(
                 invalidate(error.invalidatesCompanyScope || status?.code == 401 || status?.serverMessage == "opc_disabled")
                 return@LaunchedEffect
             }
+            if (submitted != null && draft.memories[id] === submitted) {
+                draft.memories[id] = submitted.afterCreateFailure(status)
+            }
             snapshot = null
             message = when {
+                awaitingRefresh -> R.string.workspace_resource_unavailable
                 status?.code == 409 && status.serverMessage == "opc_changed" -> R.string.company_registration_changed
                 status?.code == 409 && status.serverMessage == "opc_limit" -> R.string.company_memory_limit
                 status?.code == 409 && status.serverMessage in setOf("opc_paused", "opc_busy", "opc_locked") ->
                     R.string.company_memory_locked
                 status?.code == 400 && status.serverMessage == "opc_sensitive" -> R.string.company_memory_sensitive
-                !acknowledged && action != MemoryRequest.Load -> R.string.company_write_uncertain
+                action != MemoryRequest.Load -> R.string.company_write_uncertain
                 else -> R.string.usage_missing
             }
         }
@@ -267,6 +309,7 @@ internal fun CompanyMemoryEditor(
             Text(record.name, style = MaterialTheme.typography.titleLarge)
             Text(stringResource(R.string.company_memory), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.company_memory_private), style = MaterialTheme.typography.bodySmall)
+            if (awaitingRefresh) Text(stringResource(R.string.ui_ken_status_updated))
             if (message != 0) Text(stringResource(message))
             if (page != null && (record.paused || page.paused)) Text(stringResource(R.string.company_index_review_only))
             if (page != null && !record.paused && !page.paused) {

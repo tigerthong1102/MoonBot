@@ -165,6 +165,266 @@ class CompanyMemoryUiTest {
         assertTrue(current.items.isEmpty())
     }
 
+    @Test fun confirmedSaveSurvivesChangedPageAndOfflineRefreshWithoutResubmission() {
+        checkConfirmedRefresh(deleting = false, failures = listOf(APIError.Status(409, "opc_changed"), java.io.IOException()))
+    }
+
+    @Test fun confirmedDeleteSurvivesOfflineRefreshAndChangedPageWithoutResubmission() {
+        checkConfirmedRefresh(deleting = true, failures = listOf(java.io.IOException(), APIError.Status(409, "opc_changed")))
+    }
+
+    private fun checkConfirmedRefresh(deleting: Boolean, failures: List<Exception>) {
+        val previous = MemoryItem.new(hq.id).copy(key = "saved", revision = 1, title = "Hours", note = "Weekdays")
+        var current = page.copy(items = listOf(previous))
+        var writes = 0
+        var loads = 0
+        mount { _, request ->
+            when (request) {
+                MemoryRequest.Load -> {
+                    loads++
+                    if (loads > 1) failures.getOrNull(loads - 2)?.let { throw it }
+                    current
+                }
+                is MemoryRequest.Save -> {
+                    assertFalse(deleting)
+                    writes++
+                    assertEquals(previous.copy(title = "New hours"), request.item)
+                    val saved = request.item.copy(revision = 2)
+                    current = page.copy(items = listOf(saved))
+                    saved
+                }
+                is MemoryRequest.Delete -> {
+                    assertTrue(deleting)
+                    writes++
+                    assertEquals(previous, request.item)
+                    current = page
+                    MemoryResult.Deleted
+                }
+                else -> error("Unexpected transfer")
+            }
+        }
+        compose.onNodeWithText("Hours").performScrollTo().performClick()
+        if (deleting) {
+            click("delete")
+            node("delete-confirm").performClick()
+        } else {
+            node("title").performScrollTo().performTextReplacement("New hours")
+            click("save")
+        }
+        for (attempt in failures.indices) {
+            compose.onNodeWithText(compose.activity.getString(R.string.ui_ken_status_updated)).assertExists()
+            compose.onNodeWithText(compose.activity.getString(R.string.workspace_resource_unavailable)).assertExists()
+            compose.onNodeWithText(compose.activity.getString(R.string.company_registration_changed)).assertDoesNotExist()
+            compose.onNodeWithText(compose.activity.getString(R.string.company_write_uncertain)).assertDoesNotExist()
+            compose.onNodeWithText("Hours").assertDoesNotExist()
+            for (tag in listOf("add", "save", "delete", "stop")) node(tag).assertDoesNotExist()
+            assertFalse(drafts.edited)
+            assertEquals(1, writes)
+            assertEquals(attempt + 2, loads)
+            click("refresh")
+        }
+        val result = if (deleting) compose.activity.getString(R.string.company_memory_empty) else "New hours"
+        compose.onNodeWithText(result).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(compose.activity.getString(R.string.workspace_resource_unavailable)).assertDoesNotExist()
+        assertEquals(failures.size + 2, loads)
+        assertEquals(1, writes)
+    }
+
+    @Test fun historyChangeDuringConfirmedDeleteRefreshStillClosesThePreviousWorkspace() {
+        val previous = MemoryItem.new(hq.id).copy(key = "saved", revision = 1, title = "Hours", note = "Weekdays")
+        var writes = 0
+        mount { _, request ->
+            when (request) {
+                MemoryRequest.Load -> {
+                    if (writes > 0) throw APIError.Status(409, "history_changed")
+                    page.copy(items = listOf(previous))
+                }
+                is MemoryRequest.Delete -> {
+                    writes++
+                    MemoryResult.Deleted
+                }
+                else -> error("Unexpected operation")
+            }
+        }
+        compose.onNodeWithText("Hours").performScrollTo().performClick()
+        click("delete")
+        node("delete-confirm").performClick()
+        compose.onNodeWithTag("companySummary").assertDoesNotExist()
+        node("refresh").assertDoesNotExist()
+        assertNull(drafts.scopeKey)
+        assertEquals(1, writes)
+    }
+
+    @Test fun pausedCompanyAddedOnlyToADraftCanBeRemovedAfterTheAppResumes() {
+        resumeWithUnavailableShop(missing = false)
+    }
+
+    @Test fun missingCompanyRequiresExplicitRemovalOfWorkWithUnknownOwnership() {
+        resumeWithUnavailableShop(missing = true)
+    }
+
+    private fun resumeWithUnavailableShop(missing: Boolean) {
+        var current = page
+        val saves = mutableListOf<MemoryItem>()
+        mount { _, request ->
+            when (request) {
+                MemoryRequest.Load -> current
+                is MemoryRequest.Save -> {
+                    saves.add(request.item)
+                    val saved = request.item.copy(key = "key", revision = 1)
+                    current = current.copy(items = listOf(saved))
+                    saved
+                }
+                else -> error("Unexpected operation")
+            }
+        }
+        click("add")
+        node("title").performTextInput("Opening hours")
+        node("note").performScrollTo().performTextInput("Weekdays")
+        click("companies")
+        compose.onNodeWithText("Shop").performClick()
+        node("scope-done").performClick()
+        click("work")
+        compose.onNodeWithText("Orchard · Stock check").performClick()
+        compose.onNodeWithText("Shop · Welcome desk").performClick()
+        node("scope-done").performClick()
+        click("approve")
+        node("save").performScrollTo().assertIsEnabled()
+        compose.runOnIdle {
+            owner.lifecycle.currentState = Lifecycle.State.STARTED
+            current = page.copy(companies = if (missing) listOf(hq) else listOf(hq, shop.copy(paused = true)))
+        }
+        compose.onNodeWithTag("companySummary").assertDoesNotExist()
+        compose.runOnIdle { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+        open()
+        node("save").performScrollTo().assertIsNotEnabled()
+        val label = if (missing) compose.activity.getString(R.string.routine_calendar_unknown) else "Shop"
+        node("remove-unavailable-companies").performScrollTo().assertTextContains(label, substring = true).performClick()
+        node("remove-unavailable-companies").assertDoesNotExist()
+        node("approve").assertIsOff()
+        if (missing) {
+            node("save").performScrollTo().assertIsNotEnabled()
+            compose.runOnIdle { assertEquals(listOf("stock", "desk"), drafts.memories.getValue(hq.id).item.workIds) }
+            click("remove-unavailable-work")
+        }
+        node("remove-unavailable-work").assertDoesNotExist()
+        assertTrue(saves.isEmpty())
+        node("save").performScrollTo().assertIsEnabled().performClick()
+        compose.onNodeWithText("Opening hours").performScrollTo().assertIsDisplayed()
+        assertEquals(MemoryItem.new(hq.id).copy(title = "Opening hours", note = "Weekdays", workIds = listOf("stock")), saves.single())
+    }
+
+    @Test fun removingAPausedCompanyRequiresSeparateConfirmationToDropHiddenSavedWork() {
+        val prior = MemoryItem.new(hq.id).copy(key = "saved", revision = 1, title = "Hours", note = "Weekdays",
+            approved = true, workIds = listOf("stock", "ken"))
+        val full = hq.copy(work = hq.work + listOf(CompanyMemory.Work("ken", "Plan"), CompanyMemory.Work("new", "Draft task")))
+        var current = page.copy(companies = listOf(full, shop), items = listOf(prior))
+        val saves = mutableListOf<MemoryItem>()
+        mount { _, request ->
+            when (request) {
+                MemoryRequest.Load -> current
+                is MemoryRequest.Save -> {
+                    saves.add(request.item)
+                    val saved = request.item.copy(revision = 2)
+                    current = current.copy(items = listOf(saved))
+                    saved
+                }
+                else -> error("Unexpected operation")
+            }
+        }
+        compose.onNodeWithText("Hours").performScrollTo().performClick()
+        node("note").performScrollTo().performTextReplacement("Weekends")
+        click("companies")
+        compose.onNodeWithText("Shop").performClick()
+        node("scope-done").performClick()
+        click("work")
+        compose.onNodeWithText("Orchard · Draft task").performClick()
+        compose.onNodeWithText("Shop · Welcome desk").performClick()
+        node("scope-done").performClick()
+        click("approve")
+        compose.runOnIdle {
+            owner.lifecycle.currentState = Lifecycle.State.STARTED
+            current = current.copy(companies = listOf(hq, shop.copy(paused = true)))
+        }
+        compose.onNodeWithTag("companySummary").assertDoesNotExist()
+        compose.runOnIdle { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+        open()
+        click("remove-unavailable-companies")
+        node("approve").assertIsOff()
+        node("save").performScrollTo().assertIsNotEnabled()
+        compose.runOnIdle { assertEquals(prior.workIds + "new", drafts.memories.getValue(hq.id).item.workIds) }
+        click("approve")
+        click("remove-unavailable-work")
+        node("approve").assertIsOff()
+        assertTrue(saves.isEmpty())
+        node("save").performScrollTo().assertIsEnabled().performClick()
+        compose.onNodeWithText("Hours").performScrollTo().assertIsDisplayed()
+        assertEquals(prior.copy(note = "Weekends", workIds = listOf("stock"), approved = false), saves.single())
+    }
+
+    @Test fun rejectedCreateCanRecoverAPausedCompanyEvenIfAnotherSourceHasTheSameTitle() {
+        var current = page
+        var writes = 0
+        mount { _, request ->
+            if (request is MemoryRequest.Save) {
+                writes++
+                val other = MemoryItem.new(hq.id).copy(key = "other", revision = 1, title = "Hours", note = "Other")
+                current = page.copy(companies = listOf(hq, shop.copy(paused = true)), items = listOf(other))
+                throw APIError.Status(409, "opc_paused")
+            }
+            current
+        }
+        click("add")
+        node("title").performTextInput("Hours")
+        node("note").performScrollTo().performTextInput("Weekdays")
+        click("companies")
+        compose.onNodeWithText("Shop").performClick()
+        node("scope-done").performClick()
+        click("approve")
+        click("save")
+        click("refresh")
+        click("remove-unavailable-companies")
+        node("note").assertTextContains("Weekdays")
+        node("approve").assertIsOff()
+        node("save").performScrollTo().assertIsEnabled()
+        assertEquals(1, writes)
+    }
+
+    @Test fun rejectedSizeLimitAllowsCorrectionDespiteANewMatchingTitle() {
+        correctRejectedCreate(APIError.Status(409, "opc_limit"), R.string.company_memory_limit)
+    }
+
+    @Test fun rejectedSensitiveSourceReturnsToPrivateDespiteANewMatchingTitle() {
+        correctRejectedCreate(APIError.Status(400, "opc_sensitive"), R.string.company_memory_sensitive)
+    }
+
+    private fun correctRejectedCreate(failure: APIError.Status, message: Int) {
+        var current = page
+        var writes = 0
+        mount { _, request ->
+            if (request is MemoryRequest.Save) {
+                writes++
+                val other = MemoryItem.new(hq.id).copy(key = "other", revision = 1, title = "Hours", note = "Other")
+                current = page.copy(items = listOf(other))
+                throw failure
+            }
+            current
+        }
+        click("add")
+        node("title").performTextInput("Hours")
+        node("note").performScrollTo().performTextInput("Weekdays")
+        click("approve")
+        click("save")
+        compose.onNodeWithText(compose.activity.getString(message)).assertExists()
+        click("refresh")
+        node("note").assertTextContains("Weekdays")
+        if (failure.code == 400) node("approve").assertIsOff()
+        node("note").performScrollTo().performTextReplacement("Monday")
+        node("approve").assertIsOff()
+        node("save").performScrollTo().assertIsEnabled()
+        assertEquals(1, writes)
+    }
+
     @Test fun optionalProfilePermissionNeverUnlocksPriorWork() {
         val scene = WiringScene()
         val previous = CompanyRecord.Draft("old", "brief", "Earlier report", "review")
@@ -325,6 +585,7 @@ class CompanyMemoryUiTest {
         }
         compose.onNodeWithText("Paused reference").performScrollTo().performClick()
         node("save").assertDoesNotExist()
+        node("remove-unavailable-companies").assertDoesNotExist()
         node("delete").assertDoesNotExist()
         node("note").assertTextContains("Old notes")
         click("cancel")

@@ -44,15 +44,26 @@ export function kenWorkId(record,memory) {
 
 // "after" orders turns. Only an explicitly reused draft or outcome carries its
 // ancestors' dependencies. Missing or cyclic ancestry cannot be verified.
-function currentContext(record,task,memory) {
+function contextPath(record,task) {
+  const path=[];
   for (let depth=0;task && depth<capacity;depth++) {
-    if (!memory.current(task)) return false;
+    path.push(task);
     const parent=task.contextFrom ?? task.outcomeFrom;
-    if (!parent) return true;
-    if (parent!==task.after || (task.outcomeFrom && task.outcomeFrom!==parent)) return false;
-    task=record.tasks.find(t=>t.ken && t.id===parent);
+    if (!parent) return path;
+    if (parent!==task.after || (task.outcomeFrom && task.outcomeFrom!==parent)) return;
+    const prior=record.tasks.find(t=>t.ken && t.id===parent);
+    if ((task.contextFrom && !previousDraft(prior)) || (task.outcomeFrom && !savedOutcome(prior))) return;
+    task=prior;
   }
-  return false;
+}
+
+function currentContext(record,task,memory) {
+  return contextPath(record,task)?.every(entry=>memory.current(entry)) ?? false;
+}
+
+export function deliveryContextCurrent(record,turn) {
+  if (!turn.contextFrom && !turn.outcomeFrom) return true;
+  return record.tasks.find(task=>task.ken)?.id===turn.after && !!contextPath(record,turn);
 }
 
 export function kenSource(record,{contextFrom,outcomeFrom},memory) {

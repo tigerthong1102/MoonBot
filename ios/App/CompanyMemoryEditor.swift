@@ -57,6 +57,17 @@ struct CompanyMemoryDraft {
         index.id == companyID && keysBeforeCreate == nil && (original.key.isEmpty || index.items.contains(original))
     }
 
+    func conflictText(in index: CompanyMemoryIndex, scope: AccountWorkspaceScope, owner: CompanyOwner,
+                      companyID: String) -> (title: String?, note: String?, location: String?)? {
+        guard index.id == companyID, index.companies.contains(where: { $0.id == companyID }),
+              belongs(to: scope, owner: owner, companyID: companyID), dirty, !current(in: index) else { return nil }
+        let title = !generated.title && value.title != original.title && !value.title.isEmpty ? value.title : nil
+        let note = !generated.note && value.note != original.note && !value.note.isEmpty ? value.note : nil
+        let location = value.location != original.location && !value.location.isEmpty ? value.location : nil
+        guard title != nil || note != nil || location != nil else { return nil }
+        return (title, note, location)
+    }
+
     mutating func beginSave(in index: CompanyMemoryIndex) throws {
         guard ready(in: index) else { throw CancellationError() }
         if original.key.isEmpty { keysBeforeCreate = Set(index.items.map(\.key)) }
@@ -66,6 +77,14 @@ struct CompanyMemoryDraft {
 
     enum SaveStage { case uploading(UUID), submitting(UUID) }
     enum SaveLimit { case upload, text }
+
+    mutating func rejectedWhileLocked(_ error: Error, during stage: SaveStage?) -> Bool {
+        guard case .submitting(let id) = stage, id == editID,
+              case APIError.status(code: 409, message: let reason) = error,
+              reason == "opc_paused" || reason == "opc_busy" else { return false }
+        rejectSave()
+        return true
+    }
 
     mutating func rejectedLimit(_ error: Error, during stage: SaveStage?) -> SaveLimit? {
         guard case APIError.status(code: 409, message: "opc_limit") = error else { return nil }
@@ -109,6 +128,24 @@ struct CompanyMemoryDraft {
             let removed = Set(company.work.map(\.id))
             value.workIds.removeAll(where: removed.contains)
         }
+    }
+
+    func unavailableCompanies(in index: CompanyMemoryIndex) -> [String] {
+        guard current(in: index), index.writable(original) else { return [] }
+        let active = Set(index.companies.filter { !$0.paused }.map(\.id))
+        return value.companyIds.filter { $0 != companyID && !active.contains($0) }
+    }
+
+    mutating func removeUnavailableCompanies(in index: CompanyMemoryIndex) {
+        let removed = Set(unavailableCompanies(in: index))
+        guard !removed.isEmpty else { return }
+        value.approved = false
+        value.companyIds.removeAll(where: removed.contains)
+        let remaining = Set(value.companyIds)
+        let otherWork = index.companies.filter { removed.contains($0.id) }.flatMap { $0.work.map(\.id) }
+        let retainedWork = index.companies.filter { remaining.contains($0.id) }.flatMap { $0.work.map(\.id) }
+        let detached = Set(otherWork).subtracting(retainedWork).subtracting(original.workIds)
+        value.workIds.removeAll(where: detached.contains)
     }
 
     mutating func removeAttachment() {
@@ -301,7 +338,7 @@ struct CompanyMemoryEditor: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 if draft.attachment != nil {
-                    Button("Remove") { draft.removeAttachment() }
+                    if !readOnly { Button("Remove") { draft.removeAttachment() } }
                 } else {
                     Button(action: download) {
                         Label("Save to Files", systemImage: "square.and.arrow.down")
@@ -369,6 +406,20 @@ struct CompanyMemoryEditor: View {
                     })) { Text(verbatim: row.title) }
                     .accessibilityIdentifier("memory-company-" + row.id)
                 }
+            }
+            let unavailable = draft.unavailableCompanies(in: index)
+            if !readOnly && !unavailable.isEmpty {
+                let paused = companies.filter { unavailable.contains($0.id) }
+                Button { draft.removeUnavailableCompanies(in: index) } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(paused) { row in
+                            HStack { Text(verbatim: row.title); Text("Paused") }
+                        }
+                        if paused.count < unavailable.count { Text("Unknown") }
+                        Label("Remove", systemImage: "minus.circle")
+                    }
+                }
+                .accessibilityIdentifier("memory-remove-unavailable-companies")
             }
         }
         Section("Work") {

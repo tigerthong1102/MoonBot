@@ -48,10 +48,21 @@ struct CompanyRenameDraft {
 
     var changed: Bool { proposedName != originalName }
 
-    func canResume(in scope: AccountWorkspaceScope, owner: CompanyOwner, company: CompanyRecord) -> Bool {
+    func canReview(in scope: AccountWorkspaceScope, owner: CompanyOwner, company: CompanyRecord) -> Bool {
         identity == scope.identity && self.owner == owner && company.id == id &&
-            company.revision == revision && company.name == originalName &&
             company.renameAvailable == true && !company.revoked
+    }
+
+    func canResume(in scope: AccountWorkspaceScope, owner: CompanyOwner, company: CompanyRecord) -> Bool {
+        canReview(in: scope, owner: owner, company: company) &&
+            company.revision == revision && company.name == originalName
+    }
+
+    func reapplying(in scope: AccountWorkspaceScope, owner: CompanyOwner, company: CompanyRecord) -> Self? {
+        guard canReview(in: scope, owner: owner, company: company), changed else { return nil }
+        var updated = Self(scope: scope, owner: owner, company: company)
+        updated.proposedName = proposedName
+        return updated
     }
 }
 
@@ -62,6 +73,27 @@ struct CompanyCreationDraft {
     var language: AppLanguage = .system
     var resumeEditing = false
     private var initialLanguage: AppLanguage = .system
+    private var submitted: (name: String, knownIDs: Set<String>)?
+
+    private var normalizedName: String {
+        setup.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
+    func possibleDuplicate(in index: CompanyIndex) -> Bool {
+        guard let submitted, submitted.name == normalizedName else { return false }
+        return index.companies.contains {
+            !submitted.knownIDs.contains($0.id) &&
+                $0.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == submitted.name
+        }
+    }
+
+    mutating func prepareCreation(in index: CompanyIndex, confirmedDuplicate: Bool = false) -> Bool {
+        guard index.canManageProfiles, setup.complete,
+              confirmedDuplicate || !possibleDuplicate(in: index) else { return false }
+        submitted = (normalizedName, Set(index.companies.map(\.id)))
+        resumeEditing = false
+        return true
+    }
 
     var needsDiscardConfirmation: Bool {
         language != initialLanguage || setup.template != "unknown" ||

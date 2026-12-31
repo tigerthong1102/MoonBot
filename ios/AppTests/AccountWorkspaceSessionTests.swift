@@ -1525,6 +1525,41 @@ final class AccountWorkspaceSessionTests: XCTestCase {
         XCTAssertTrue(attempt.ready(in: before))
     }
 
+    func testLostCompanyCreateReconcilesOnlyNewMatchesForTheSameOwner() throws {
+        let identity = AccountWorkspaceIdentity(connectionID: "one", clientRevision: UUID(), historyRevision: UUID())
+        let scope = AccountWorkspaceScope(identity: identity, liveRevision: UUID())
+        let owner = CompanyOwner(account: "owner", historyGeneration: 1)
+        var draft = CompanyCreationDraft()
+        draft.bind(to: scope, owner: owner, canCreate: true)
+        draft.setup.name = " Aster Lab "
+        draft.setup.stage = "new"
+        draft.setup.goal = "Launch"
+        draft.setup.product = "Software"
+        draft.setup.audience = "Designers"
+        draft.setup.source = "Notes"
+        let first = try JSONDecoder().decode(CompanyIndex.self, from: Data("""
+        {"version":1,"companies":[{"id":"one","name":"Aster Lab"}]}
+        """.utf8))
+        let after = try JSONDecoder().decode(CompanyIndex.self, from: Data("""
+        {"version":2,"companies":[{"id":"one","name":"Aster Lab"},{"id":"two","name":"ASTER LAB"}]}
+        """.utf8))
+        XCTAssertTrue(draft.prepareCreation(in: first))
+        XCTAssertFalse(draft.possibleDuplicate(in: first))
+        draft.bind(to: .init(identity: identity, liveRevision: UUID()), owner: owner, canCreate: true)
+        XCTAssertTrue(draft.possibleDuplicate(in: after))
+        XCTAssertFalse(draft.prepareCreation(in: after))
+        draft.setup.name = "Aster Films"
+        XCTAssertFalse(draft.possibleDuplicate(in: after))
+        draft.setup.name = "aster lab"
+        XCTAssertFalse(draft.prepareCreation(in: after))
+        var authorized = draft
+        XCTAssertTrue(authorized.prepareCreation(in: after, confirmedDuplicate: true))
+        XCTAssertFalse(authorized.possibleDuplicate(in: after))
+        draft.bind(to: scope, owner: .init(account: "owner", historyGeneration: 2), canCreate: true)
+        draft.setup.name = "aster lab"
+        XCTAssertFalse(draft.possibleDuplicate(in: after))
+    }
+
     func testCompanyRenameDraftRequiresFreshAuthorityAndOriginalRevision() throws {
         func company(_ id: String = "one", _ revision: Int = 7, allowed: Bool = true) throws -> CompanyRecord {
             try JSONDecoder().decode(CompanyRecord.self, from: Data("""
@@ -1542,10 +1577,18 @@ final class AccountWorkspaceSessionTests: XCTestCase {
         XCTAssertTrue(draft.changed)
         XCTAssertTrue(draft.canResume(in: reconnect, owner: owner, company: try company()))
         XCTAssertFalse(draft.canResume(in: reconnect, owner: owner, company: try company("one", 8)))
+        let newer = try company("one", 8)
+        let updated = try XCTUnwrap(draft.reapplying(in: reconnect, owner: owner, company: newer))
+        XCTAssertEqual(updated.proposedName, "Studio Ltd")
+        XCTAssertTrue(updated.canResume(in: reconnect, owner: owner, company: newer))
+        XCTAssertFalse(draft.canResume(in: reconnect, owner: owner, company: newer))
+        XCTAssertNil(draft.reapplying(in: reconnect, owner: owner, company: try company("another")))
+        XCTAssertNil(draft.reapplying(in: reconnect, owner: owner, company: try company(allowed: false)))
         XCTAssertFalse(draft.canResume(in: reconnect, owner: owner, company: try company("another")))
         XCTAssertFalse(draft.canResume(in: reconnect, owner: owner, company: try company(allowed: false)))
         for other in [CompanyOwner(account: "other", historyGeneration: 4), .init(account: "owner", historyGeneration: 5)] {
             XCTAssertFalse(draft.canResume(in: reconnect, owner: other, company: try company()))
+            XCTAssertNil(draft.reapplying(in: reconnect, owner: other, company: newer))
         }
         let changed = AccountWorkspaceIdentity(connectionID: "one", clientRevision: UUID(), historyRevision: identity.historyRevision)
         XCTAssertFalse(draft.canResume(in: .init(identity: changed, liveRevision: UUID()), owner: owner, company: try company()))

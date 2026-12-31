@@ -105,8 +105,8 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
         (error.code==="opc_locked" && (error.status!==409 || localOnly || privateProfile)) ||
         (error.code==="opc_disabled" && !(error.status>=500));
       if (denied) content.replaceChildren();
-      const uncertain=!denied && reconcile && (!error.status || error.status===408 || error.status>=500);
-      if (uncertain || (action==="registrationSave" && error.code==="opc_changed")) {
+      const uncertain=!denied && !confirmed && reconcile && (!error.status || error.status===408 || error.status>=500);
+      if (uncertain || (!confirmed && !denied && action==="registrationSave" && error.code==="opc_changed")) {
         const editor=content.querySelector("form[data-registration]");
         if (editor) {
           editor.onsubmit=event=>event.preventDefault();
@@ -119,10 +119,7 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
         }
         notice.replaceChildren(node("span",t("registrationReload")));
         const reload=content.querySelector("[data-reload-registration]");
-        if (reload) {
-          reload.textContent=t("retry");
-          reload.focus();
-        }
+        if (reload) { reload.textContent=t("retry"); retryFocus=reload; }
         return;
       }
       notice.textContent = confirmed && !denied ? copy("memoryUpdated") : errorText(error.code);
@@ -187,9 +184,7 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
       else content.append(button("add",()=>edit({version},{})));
     });
   }
-  function companyCaption(name,id) {
-    return name+" · "+(suffixes.get(id)??id.slice(0,8));
-  }
+  const companyCaption=(name,id)=>name+" · "+(suffixes.get(id)??id.slice(0,8));
   function guardEditor(editor,changed) {
     const leave=proceed=>{
       if (pending || activeOwner!==owner() || !content.contains(editor)) return;
@@ -260,10 +255,15 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
         notice.textContent=t("registrationReload");
         returnButton.textContent=t("retry");
       },reconcile);
-      return request("registrationSave",{id,revision:details.revision,registration},saved=>{
+      return request("registrationSave",async (send,confirmWrite)=>{
+        const saved=await send({action:"registrationSave",id,revision:details.revision,registration});
         if (saved.id!==id || saved.revision!==details.revision+1) throw Error();
-        show({...record,registrationRevision:registration ? saved.revision : undefined});
-      },reconcile);
+        confirmWrite();
+        if (form.parentNode===content) content.replaceChildren();
+        const fresh=await send({action:"read",id});
+        if (fresh.id!==id || !fresh.profile?.name || !Number.isSafeInteger(fresh.revision) || fresh.revision<record.revision) throw Error();
+        return fresh;
+      },show,reconcile);
     };
     form.onsubmit=event=>{
       event.preventDefault();

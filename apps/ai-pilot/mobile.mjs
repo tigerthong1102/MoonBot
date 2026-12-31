@@ -799,11 +799,14 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
           return kenSource(record,turn,memory);
         });
         if (typeof id!=="string") throw new Fault(409,"opc_changed");
-        const result=await ken.plan(owner,body,verifyIssuer,source,(profile,answer)=>withSession(()=>{
-          ledger.requireOpen(owner);
-          if (initialGeneration!==historyGeneration(owner)) throw new Fault(409,"history_changed");
-          deliveries.stage(session,id,profile,answer);
-        }),turn);
+        const result=await ken.plan(owner,body,verifyIssuer,source,(profile,answer)=>{
+          const staged=withSession(()=>{
+            ledger.requireOpen(owner);
+            if (initialGeneration!==historyGeneration(owner)) throw new Fault(409,"history_changed");
+            return deliveries.stage(session,id,revision,profile,answer);
+          });
+          if (!staged) throw new Fault(409,"opc_changed");
+        },turn);
         return json(200,withSession(()=>{
           ledger.requireOpen(owner);
           if (initialGeneration!==historyGeneration(owner)) throw new Fault(409,"opc_changed");

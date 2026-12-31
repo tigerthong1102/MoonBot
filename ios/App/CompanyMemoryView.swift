@@ -31,6 +31,7 @@ struct CompanyMemoryView: View {
     @State private var export: CompanyMemoryExport?
     @State private var request: Task<Void, Never>?
     @State private var saving = false
+    @State private var awaitingUpdatedList = false
     @State private var ticket = UUID()
     @State private var editorID = UUID()
     private var active: Bool { phase == .active && session.companyWorkspaceScope == scope }
@@ -197,13 +198,40 @@ struct CompanyMemoryView: View {
 
     @ViewBuilder private func failure(_ failure: Failure) -> some View {
         switch failure {
-        case .load: Text("Couldn't load")
+        case .load:
+            if awaitingUpdatedList {
+                Label("Updated", systemImage: "checkmark.circle")
+                    .accessibilityIdentifier("memory-write-confirmed")
+            }
+            Text("Couldn't load")
         case .changed, .uncertain: Text("Could not confirm this action. Refresh and check the source before trying again.")
         case .unavailable: Text("Business profiles aren’t available for this account.")
         }
-        Button("Refresh") {
-            if failure == .changed { leave(reload: true) }
-            else { editing = false; run(.list) }
+        if failure == .changed, let index, let local = pending?.conflictText(
+            in: index, scope: scope, owner: owner, companyID: company.id
+        ) {
+            Section("Private draft") {
+                localField("Title", local.title)
+                localField("Notes for Ken", local.note)
+                localField("Location", local.location)
+            }
+            .modifier(CompanyInputPrivacy())
+        }
+        Button("Refresh") { editing = false; run(.list) }
+            .accessibilityIdentifier("memory-refresh")
+        if failure == .changed && dirty {
+            Button(role: .destructive) { leave(reload: true) } label: {
+                Text("Discard changes", tableName: "StartupBotMobile")
+            }
+        }
+    }
+
+    @ViewBuilder private func localField(_ label: LocalizedStringKey, _ value: String?) -> some View {
+        if let value {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(label).font(.caption).foregroundStyle(.secondary)
+                Text(verbatim: value).textSelection(.enabled)
+            }
         }
     }
 
@@ -276,6 +304,7 @@ struct CompanyMemoryView: View {
                     export = CompanyMemoryExport(file)
                     exporting = true
                 case .saved, .deleted:
+                    awaitingUpdatedList = true
                     saving = false
                     editing = false
                     pending = nil
@@ -306,6 +335,10 @@ struct CompanyMemoryView: View {
                     pending = nil
                     refreshDirectory = true
                     problem = .unavailable
+                } else if awaitingUpdatedList {
+                    problem = .load
+                } else if case .save = action, saving, pending?.rejectedWhileLocked(error, during: stage) == true {
+                    problem = .changed
                 } else if case APIError.status(code: 409, message: "opc_changed") = error {
                     problem = .changed
                 } else {
@@ -316,6 +349,7 @@ struct CompanyMemoryView: View {
     }
 
     private func apply(_ list: CompanyMemoryIndex) {
+        awaitingUpdatedList = false
         if var current = pending {
             if !current.belongs(to: scope, owner: owner, companyID: company.id) {
                 pending = nil
@@ -328,8 +362,8 @@ struct CompanyMemoryView: View {
                     editing = false
                     query = ""
                 case .conflict:
-                    if dirty { problem = .changed; return }
-                    pending = nil
+                    if dirty { problem = .changed }
+                    else { pending = nil }
                     editing = false
                 }
             }

@@ -171,6 +171,12 @@ private struct LiveCompanyWorkspace: View {
     private var setup: CompanySetup { draft.setup }
     @State private var editing = false
     @State private var renaming = false
+    @State private var confirmingDuplicate = false
+    @State private var confirmingCreationDiscard = false
+    private var canResumeRename: Bool {
+        guard let owner, let record, let rename else { return false }
+        return rename.canResume(in: scope, owner: owner, company: record)
+    }
     private var proposedName: String { rename?.proposedName ?? "" }
     @State private var preview = false
     @State private var failed = false
@@ -240,7 +246,7 @@ private struct LiveCompanyWorkspace: View {
                                   let corrected = record.correctedName(proposedName) else { return }
                             run(.rename(record, name: corrected))
                         }
-                        .disabled(busy || record.correctedName(proposedName) == nil)
+                        .disabled(busy || !canResumeRename || record.correctedName(proposedName) == nil)
                         .accessibilityIdentifier("company-rename-save")
                     } else {
                         Button("Done") {
@@ -279,6 +285,8 @@ private struct LiveCompanyWorkspace: View {
             } else {
                 kenLimited = false
                 kenTooLong = false
+                confirmingDuplicate = false
+                confirmingCreationDiscard = false
                 if busy && confirmingChange { failed = true }
                 cancelRequest()
                 selection = nil
@@ -322,13 +330,42 @@ private struct LiveCompanyWorkspace: View {
             Text("Ken is temporarily unavailable. Check your allowance or try again later.")
         }
         if index.canManageProfiles {
-            Button {
-                draft.begin(in: locale)
-                editing = true
-            } label: {
-                Label("Create", systemImage: "plus")
+            if draft.possibleDuplicate(in: index) {
+                Text("A new profile with this name appeared. Check it in the list before creating another.")
             }
-            .accessibilityIdentifier("company-create")
+            if draft.needsDiscardConfirmation {
+                HStack(spacing: 12) {
+                    Button(action: openCreation) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Label("Continue", systemImage: "square.and.pencil")
+                            Text("Private draft").font(.caption).foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("company-resume")
+                    Button { confirmingCreationDiscard = true } label: {
+                        Image(systemName: "trash").frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel(Text("Discard changes", tableName: "StartupBotMobile"))
+                    .accessibilityIdentifier("company-discard-creation")
+                    .alert(Text("Discard unsaved changes?", tableName: "StartupBotMobile"),
+                           isPresented: $confirmingCreationDiscard) {
+                        Button(role: .destructive) {
+                            guard current, let owner else { return }
+                            draft = CompanyCreationDraft()
+                            draft.bind(to: scope, owner: owner, canCreate: canManageProfiles)
+                        } label: { Text("Discard changes", tableName: "StartupBotMobile") }
+                        Button("Cancel", role: .cancel) {}
+                    }
+                }
+                .buttonStyle(.borderless)
+            } else {
+                Button(action: openCreation) { Label("Create", systemImage: "plus") }
+                    .accessibilityIdentifier("company-create")
+            }
         }
         if rows.isEmpty && !companyQuery.isEmpty {
             ContentUnavailableView.search(text: companyQuery)
@@ -350,6 +387,11 @@ private struct LiveCompanyWorkspace: View {
         }
     }
 
+    private func openCreation() {
+        draft.begin(in: locale)
+        editing = true
+    }
+
     @ViewBuilder private func companySetup(_ index: CompanyIndex) -> some View {
         if !profilesOnly { Text("Only save information you may store on this pilot server.") }
         if preview {
@@ -364,8 +406,13 @@ private struct LiveCompanyWorkspace: View {
                 KenReference(title: "Source", value: setup.source)
             }
             Button("Save") {
-                draft.resumeEditing = false
-                run(.create(setup, version: index.version, language: draft.language.companyCode))
+                if draft.possibleDuplicate(in: index) { confirmingDuplicate = true }
+                else { createCompany(index) }
+            }
+            .alert("A new profile with this name appeared. Check it in the list before creating another.",
+                   isPresented: $confirmingDuplicate) {
+                Button("Cancel", role: .cancel) {}
+                Button("Create") { createCompany(index, confirmedDuplicate: true) }
             }
         } else {
             Section {
@@ -394,6 +441,12 @@ private struct LiveCompanyWorkspace: View {
         }
     }
 
+    private func createCompany(_ index: CompanyIndex, confirmedDuplicate: Bool = false) {
+        guard current, phase == .active, !busy, editing, preview, self.index?.version == index.version,
+              draft.prepareCreation(in: index, confirmedDuplicate: confirmedDuplicate) else { return }
+        run(.create(setup, version: index.version, language: draft.language.companyCode))
+    }
+
     private func displayedName(_ value: CompanyRecord) -> String {
         guard let selection, selection.id == value.id, selection.name == value.name else { return value.name }
         return selection.title
@@ -407,11 +460,22 @@ private struct LiveCompanyWorkspace: View {
     private func nameEditor(_ value: CompanyRecord) -> some View {
         Section {
             Text(verbatim: displayedName(value)).font(.headline)
-            TextField("Company name", text: Binding(get: { proposedName }, set: { rename?.proposedName = $0 }))
-                .autocorrectionDisabled()
-                .accessibilityIdentifier("company-rename-name")
-            Text(verbatim: "\(proposedName.utf16.count)/100").font(.caption)
-                .foregroundStyle(CompanySetup.validField(proposedName, limit: 100) ? Color.secondary : Color.red)
+            if canResumeRename {
+                TextField("Company name", text: Binding(get: { proposedName }, set: { rename?.proposedName = $0 }))
+                    .autocorrectionDisabled()
+                    .accessibilityIdentifier("company-rename-name")
+                Text(verbatim: "\(proposedName.utf16.count)/100").font(.caption)
+                    .foregroundStyle(CompanySetup.validField(proposedName, limit: 100) ? Color.secondary : Color.red)
+            } else {
+                Text("The saved details have changed. Review both versions before discarding your draft.")
+                LabeledContent("Private draft") { Text(verbatim: proposedName).textSelection(.enabled) }
+                Button("Edit") {
+                    guard current, !busy, phase == .active, let owner,
+                          let updated = rename?.reapplying(in: scope, owner: owner, company: value) else { return }
+                    rename = updated
+                }
+                .accessibilityIdentifier("company-rename-reapply")
+            }
         }
     }
 
@@ -629,7 +693,10 @@ private struct LiveCompanyWorkspace: View {
                     guard let owner else { throw CancellationError() }
                     let next = try await session.performCompanyAction(action, in: scope, owner: owner, whilePresented: presented)
                     guard presented(), current else { return }
-                    if case .rename = action { endRename() }
+                    if case .rename = action {
+                        companyQuery = ""
+                        endRename()
+                    }
                     if next.profilesOnly == true { profilesOnly = true }
                     if case let .create(input, _, _) = action {
                         guard let index, !next.id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
@@ -639,11 +706,13 @@ private struct LiveCompanyWorkspace: View {
                         let names: [(id: String, name: String, section: String?)] =
                             index.companies.map { ($0.id, $0.name, nil) } + [(next.id, next.name, nil)]
                         let label = AgentDirectory.qualifiers(names)[next.id]
+                        companyQuery = ""
                         selection = (next.id, next.name, [next.name, label].compactMap { $0 }.joined(separator: " · "))
                         draft = CompanyCreationDraft()
                     } else if next.id != selection?.id {
                         throw URLError(.cannotParseResponse)
                     } else if next.name != selection?.name {
+                        companyQuery = ""
                         try await reloadDirectory(whilePresented: presented)
                         return
                     }
@@ -721,15 +790,23 @@ private struct LiveCompanyWorkspace: View {
         record = nil
         editing = draft.resumeEditing
         preview = false
+        if draft.possibleDuplicate(in: next) { companyQuery = "" }
         if let pending = rename {
+            if pending.changed { companyQuery = "" }
             guard canManageProfiles, pending.identity == scope.identity, pending.owner == verified,
                   let row = AgentDirectory.namedRows(next.companies, name: \.name, matching: "")
-                    .first(where: { $0.id == pending.id && $0.item.name == pending.originalName })
+                    .first(where: { $0.id == pending.id })
             else { endRename(); return }
             let value = try await session.performCompanyAction(.read(pending.id), in: scope, owner: verified,
                                                                whilePresented: presented)
             guard presented(), current else { return }
-            guard pending.canResume(in: scope, owner: verified, company: value) else { endRename(); return }
+            guard pending.canReview(in: scope, owner: verified, company: value) else { endRename(); return }
+            guard value.name == row.item.name else { throw APIError.status(code: 409, message: "opc_changed") }
+            if !pending.canResume(in: scope, owner: verified, company: value),
+               !pending.changed || pending.proposedName.trimmingCharacters(in: .whitespacesAndNewlines) == value.name {
+                endRename()
+                return
+            }
             profilesOnly = profilesOnly || value.profilesOnly == true
             selection = (row.id, row.item.name, row.title)
             record = value

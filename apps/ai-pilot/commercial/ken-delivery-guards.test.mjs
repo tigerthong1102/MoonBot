@@ -43,9 +43,14 @@ test("an active gateway cannot rename over an undelivered paid answer",async t=>
   assert.equal(s.active("a").spent,4);
 });
 
-for(const action of ["read","visit","resume"]) {
-  test("invalidated Ken delivery on "+action+" preserves the receipt and requires fresh confirmation",async t=>{
-    const {body,post,s,options,f,ai,calls}=await setup(t);
+for(const {action,during,delayed=true,draft=false} of [
+  {action:"read"},{action:"visit"},{action:"resume"},
+  {action:"read",during:"revoke",delayed:false},{action:"read",during:"delete"},
+  {action:"resume",during:"revoke"},{action:"visit",during:"delete",draft:true},
+]) {
+  const when=during ? " during inference ("+during+", delayed receipt: "+delayed+")" : " after staging";
+  test("invalidated Ken delivery on "+action+when+" preserves the receipt and requires fresh confirmation",async t=>{
+    const {body,post,s,options,f,ai,calls,session}=await setup(t);
     const {id,revision}=body;
     const cookie=await f.login("a");
     const web=command=>f.call("/opc",cookie,{account:"a",historyGeneration:0,...command});
@@ -56,25 +61,47 @@ for(const action of ["read","visit","resume"]) {
     const read={action:"read",id};
     const initial=await send(post,read);
     const original={...body,memoryRevision:initial.ken.memoryRevision};
-    options.pending=true;
+    const invalidate=async change=>{
+      const {memoryRevision}=await (await web({action:"read",id:other.id})).json();
+      assert.equal((await web({action:change,id:other.id,confirm:other.id,revision:other.revision,memoryRevision})).status,200);
+    };
+    let retained=[];
+    options.pending=delayed;
+    if (during) options.dispatch=async()=>{
+      assert.equal(f.settings.commercial.ken.held("a",id),true);
+      if (draft) {
+        retained=(await send(post,{action:"draft",kind:"marketing",id,revision})).tasks;
+        assert.equal(retained[0].kind,"marketing");
+      }
+      await invalidate(during);
+      return {id:calls[0].id,model:body.model,usage:{cost:0.0000033,is_byok:false},
+        choices:[{finish_reason:"stop",message:{content:"Obsolete company answer"}}]};
+    };
     assert.equal((await post(original,0)).status,409);
+    options.dispatch=undefined;
     const {request,task}=s.get("SELECT request,task FROM ai_ken_plans WHERE owner='a'");
-    const {memoryRevision}=await (await web({action:"read",id:other.id})).json();
-    assert.equal((await web({action:"revoke",id:other.id,confirm:other.id,revision:other.revision,memoryRevision})).status,200);
-    const held=await send(post,{...read,recoverKen:true});
-    assert.equal(held.revision,revision);
+    if (during) {
+      const row=f.ledger.db.prepare("SELECT * FROM opc_deliveries WHERE owner=? AND company=?").get("a",id);
+      assert.equal(row?.request,request);
+      const marker=JSON.parse(session.open(["opc-delivery-v2",id,task,request,row.expires],row.sealed));
+      assert.deepEqual(marker,{invalidated:true,quotedRevision:revision,memoryRevision:original.memoryRevision});
+      await f.reopen();
+    } else await invalidate("revoke");
+    const held=await send(post,{...read,recoverKen:delayed});
+    assert.equal(held.revision,revision+Number(draft));
     assert.equal(held.ken,undefined);
+    assert.deepEqual(held.tasks,retained);
     const recovery=action==="resume"
       ? {action,id,revision:(await send(post,{action:"pause",id,revision})).revision}
       : {action,id,...(action==="read" && {recoverKen:true})};
     options.pending=false;
-    await ai.reconcile("a",request);
+    if (delayed) await ai.reconcile("a",request);
     const receipt=()=>f.settings.commercial.ken.receipt("a",id,task,request);
     const paid=receipt();
     assert.equal(paid.providerCostMicros,4);
     const refreshed=await send(post,recovery);
-    assert.deepEqual(refreshed.tasks,[]);
-    assert.ok(refreshed.revision>revision);
+    assert.deepEqual(refreshed.tasks,retained);
+    assert.equal(refreshed.revision,revision+(action==="resume"?2:1));
     assert.ok(refreshed.ken);
     assert.notEqual(refreshed.ken.memoryRevision,original.memoryRevision);
     const repeated=await send(post,{...read,recoverKen:true});
@@ -88,8 +115,10 @@ for(const action of ["read","visit","resume"]) {
     assert.equal(calls.length,1);
     const fresh={...body,revision:refreshed.revision,memoryRevision:refreshed.ken.memoryRevision};
     const answer=await send(post,fresh);
-    assert.equal(answer.tasks.length,1);
+    assert.equal(answer.tasks.length,retained.length+1);
+    assert.deepEqual(answer.tasks.slice(1),retained);
     assert.notEqual(answer.tasks[0].id,task);
+    assert.doesNotMatch(JSON.stringify(answer),/Obsolete company answer/);
     assert.equal((await post(fresh,0)).status,409);
     assert.deepEqual(receipt(),paid);
     assert.equal(s.active("a").spent,8);

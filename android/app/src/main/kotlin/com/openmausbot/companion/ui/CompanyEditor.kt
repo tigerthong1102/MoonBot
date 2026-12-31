@@ -53,14 +53,35 @@ private fun Field(title: Int, text: String?, tag: String, limit: Int, preview: B
 }
 
 @Composable
-internal fun CompanyEditor(input: CompanyProfileInput, possibleDuplicate: Boolean, update: (CompanyProfileInput) -> Unit, onBack: () -> Unit, save: () -> Unit) {
+internal fun CompanyEditor(
+    input: CompanyProfileInput,
+    possibleDuplicate: Boolean,
+    update: (CompanyProfileInput) -> Unit,
+    onBack: () -> Unit,
+    onDiscard: () -> Unit,
+    save: () -> Unit,
+) {
     var preview by remember { mutableStateOf(false) }
     var choosing by remember { mutableStateOf(false) }
+    var discarding by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
+    if (discarding) DiscardEditsDialog(onCancel = { discarding = false }, onDiscard = {
+        discarding = false
+        onDiscard()
+    })
     key(preview) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = { if (preview) preview = false else onBack() }) { Text(stringResource(R.string.ui_back)) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                TextButton(onClick = { if (preview) preview = false else onBack() },
+                    modifier = Modifier.weight(1f, fill = false).testTag("company-create-back")) {
+                    Text(stringResource(R.string.ui_back))
+                }
+                TextButton(onClick = { focus.clearFocus(); discarding = true },
+                    modifier = Modifier.weight(2f, fill = false).testTag("company-create-discard")) {
+                    Text(stringResource(R.string.ui_discard_edits), color = MaterialTheme.colorScheme.error)
+                }
+            }
             Field(R.string.company_name, input.name, "company-name", 100, preview) { update(input.copy(name = it)) }
             Box {
                 TextButton(enabled = !preview, onClick = { choosing = true }) {

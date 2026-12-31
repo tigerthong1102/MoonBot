@@ -148,13 +148,13 @@ internal class CompanyDraftBuffer {
         }
     }
 
-    fun created() {
+    fun clearCreation() {
         input = null
         attempt = null
     }
 
     fun discard() {
-        created()
+        clearCreation()
         registrations.clear()
         renames.clear()
         memories.clear()
@@ -359,7 +359,7 @@ internal fun CompanySummaryPanel(
             if (!result.renameAvailable || draft.renames[result.id]?.name?.trim() == result.name) draft.renames.remove(result.id)
             if (requestAction is CompanyOperation.Rename) query = ""
             if (requestAction is CompanyOperation.Create) {
-                draft.created()
+                draft.clearCreation()
                 query = ""
             }
         }
@@ -384,9 +384,16 @@ internal fun CompanySummaryPanel(
             }
             val form = draft.input
             if (editing && form != null && action != null && page?.canManageProfiles == true) {
-                CompanyEditor(form, draft.possibleDuplicate(form.name, page), { draft.input = it }, onBack = { editing = false }) {
-                    perform(CompanyOperation.Create(form))
-                }
+                CompanyEditor(form, draft.possibleDuplicate(form.name, page),
+                    update = { draft.input = it },
+                    onBack = { editing = false },
+                    onDiscard = {
+                        if (visible() && draft.input === form) {
+                            draft.clearCreation()
+                            editing = false
+                        }
+                    },
+                    save = { perform(CompanyOperation.Create(form)) })
                 return@Column
             }
             if (selected != null) {

@@ -50,6 +50,7 @@ private fun MemoryScopes(page: CompanyMemory, draft: MemoryDraft, editable: Bool
             company.work.map { CompanyIndex.Entry(it.id, companies.getValue(company.id) + " · " + it.title) }
         })
     }
+    val unavailable = if (editable) draft.unavailableCompanies(page) else emptyList()
     var chooser by remember { mutableIntStateOf(0) }
     fun toggleCompany(company: String, checked: Boolean) {
         val selected = if (checked) item.companyIds + company else item.companyIds - company
@@ -62,12 +63,28 @@ private fun MemoryScopes(page: CompanyMemory, draft: MemoryDraft, editable: Bool
         val summaries = if (isWork) {
             if (!draft.scoped) listOf(stringResource(R.string.company_memory_all_work))
             else item.workIds.mapNotNull { work[it] }
-        } else item.companyIds.mapNotNull { companies[it] }
+        } else item.companyIds.filterNot { it in unavailable }.mapNotNull { companies[it] }
         OutlinedButton(onClick = { chooser = section }, enabled = editable,
             modifier = Modifier.fillMaxWidth().testTag(if (isWork) "memory-work" else "memory-companies")) {
             Column(Modifier.fillMaxWidth()) {
                 Text(stringResource(section), style = MaterialTheme.typography.labelLarge)
                 if (summaries.isNotEmpty()) Text(summaries.joinToString("\n"), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        if (!isWork && unavailable.isNotEmpty()) {
+            val paused = stringResource(R.string.ui_run_paused)
+            val unknown = stringResource(R.string.routine_calendar_unknown)
+            val labels = unavailable.map { id -> companies[id]?.let { "$it · $paused" } ?: unknown }
+            TextButton(onClick = { update(draft.removeUnavailableCompanies(page)) },
+                modifier = Modifier.testTag("memory-remove-unavailable-companies")) {
+                Text(stringResource(R.string.ui_remove, labels.joinToString("\n")))
+            }
+        }
+        if (isWork && editable && item.workIds.any { it !in work }) {
+            val unknown = stringResource(R.string.ui_work) + " · " + stringResource(R.string.routine_calendar_unknown)
+            TextButton(onClick = { update(draft.edit(item.copy(workIds = item.workIds.filter { it in work }))) },
+                modifier = Modifier.testTag("memory-remove-unavailable-work")) {
+                Text(stringResource(R.string.ui_remove, unknown))
             }
         }
     }

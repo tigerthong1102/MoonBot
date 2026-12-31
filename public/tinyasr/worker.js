@@ -18,14 +18,17 @@ async function verified(response, spec) {
 async function modelBytes(catalog, name, signal) {
   const spec = catalog.models[name];
   const url = "https://raw.githubusercontent.com/dkaraush/tinyasr/" + catalog.revision + "/models/" + name + ".tzf.gz";
-  const cache = await caches.open("startupbot-dictation-v1");
-  const saved = await cache.match(url);
+  let cache, saved;
+  try {
+    cache = await caches.open("startupbot-dictation-v1");
+    saved = await cache.match(url);
+  } catch { /* Private browsing can disable Cache Storage. */ }
   if (saved) {
     try { return await verified(saved, spec); }
-    catch { await cache.delete(url); }
+    catch { await cache.delete(url).catch(() => {}); }
   }
   const model = await verified(await get(url, signal), spec);
-  await cache.put(url, new Response(model));
+  if (cache) await cache.put(url, new Response(model)).catch(() => {});
   return model;
 }
 

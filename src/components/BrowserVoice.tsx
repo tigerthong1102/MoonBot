@@ -1,4 +1,5 @@
 import { Select } from "./Select";
+import { BrowserDictation, useBrowserDictation } from "./BrowserDictation";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Mic, Phone, X } from "lucide-react";
@@ -73,7 +74,10 @@ export function BrowserVoiceDialog({mode,close,insert,startInline}:{mode:VoiceMo
   const closeRef=useRef(close);
   closeRef.current=close;
   const live=kind==="live", turns=kind==="turns";
-  const {native,mime,call}=voiceOptions();
+  const {native,mime,call,tiny}=voiceOptions();
+  const settings=useBrowserDictation(tiny && !live);
+  const choosing=tiny && !live && settings.catalog===undefined;
+  const [local,setLocal]=useState(false);
   const title=mode==="dictation"?t("composer.dictation.start"):t("call.mode.menu");
   function stop() {
     action.current?.cancel();
@@ -97,16 +101,18 @@ export function BrowserVoiceDialog({mode,close,insert,startInline}:{mode:VoiceMo
     };
   },[]);
   const begin=(service:VoiceService)=>{
-    if (action.current) return;
+    if (action.current || choosing) return;
     problem(undefined);display("");setMute(false);
     speaker.stop();
-    if (kind === "dictation" && service === "native" && startInline) {
+    setLocal(service==="tiny");
+    if (!tiny && kind === "dictation" && service === "native" && startInline) {
       close();
       startInline();
       return;
     }
     action.current=startVoice(service,{
-      status:show,preview:display,
+      status:show,preview:display,spoken:tiny && settings.catalog ? settings.choice || settings.appLanguage : undefined,
+      continuous:kind==="dictation",
       transcript(text){insert(text,turns && localSystemVoicesAvailable());close();},
       error(e){action.current=null;show(undefined);display("");problem(e);},
     });
@@ -131,21 +137,22 @@ export function BrowserVoiceDialog({mode,close,insert,startInline}:{mode:VoiceMo
           ? t("browserVoice.dictateOnly")
           :turns?t("browserVoice.turns"):
           t("browserVoice.edit")}</p>
+        {tiny && <BrowserDictation native={!!native} settings={settings} start={()=>begin("tiny")}/>}
         {native && <div className="space-y-2">
-          <button className={button} type="button" data-voice-device="" onClick={()=>begin("native")}>{t("browserVoice.browser")}</button>
+          <button className={button} type="button" data-voice-device="" disabled={choosing} onClick={()=>begin("native")}>{t("browserVoice.browser")}</button>
           <p className="text-ink-secondary">{t("browserVoice.online")}</p>
         </div>}
         {mime && access && <div className="space-y-2 border-t border-hairline pt-3">
-          <button className={button} type="button" data-voice-openai="" onClick={()=>begin("clip")}>{t("browserVoice.record")}</button>
+          <button className={button} type="button" data-voice-openai="" disabled={choosing} onClick={()=>begin("clip")}>{t("browserVoice.record")}</button>
           <p className="text-ink-secondary">{t("browserVoice.clip")}</p>
         </div>}
-        {!native&&!mime && <p>{t("browserVoice.keyboard")}</p>}
+        {!tiny&&!native&&!mime && <p>{t("browserVoice.keyboard")}</p>}
       </>}
       {loading && (live?call:mime) && <p role="status">{t("browserVoice.checking")}</p>}
       {!loading && !access && (live?call:mime) && <p className="text-ink-secondary">{t("browserVoice.connect")}</p>}
       {issue && <p role="alert" className="text-danger">{notice(issue)}</p>}
     </>:<>
-      <p role="status" className="font-medium">{status==="connecting"?t("call.live.connecting"):status==="listening"?t("call.turns.listening"):status==="live"?t("call.mode.live"):t("browserVoice.transcribing")}</p>
+      <p role="status" className="font-medium">{status==="connecting" && local ? "TinyASR · " + t("settings.customThemes.loading") : status==="connecting"?t("call.live.connecting"):status==="listening"?t("call.turns.listening"):status==="live"?t("call.mode.live"):t("browserVoice.transcribing")}</p>
       {preview && <p className="max-h-40 overflow-y-auto break-words">{preview}</p>}
       <div className="flex flex-wrap gap-2">
         {status==="listening"&&<button type="button" className={button} onClick={()=>action.current?.finish()}>{t("composer.dictation.stop")}</button>}

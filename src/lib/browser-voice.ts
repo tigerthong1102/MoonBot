@@ -1,5 +1,6 @@
 import { serverFetch } from "./relay-server";
 import { activeLocale } from "./i18n";
+import { startTinyDictation, tinySystemTag } from "./tiny-dictation";
 
 interface Recognition {
   lang: string;
@@ -31,6 +32,9 @@ export function voiceOptions() {
   const w = window as Window & { SpeechRecognition?: Recognizer; webkitSpeechRecognition?: Recognizer };
   const capture = window.isSecureContext && !!navigator.mediaDevices?.getUserMedia;
   return {
+    tiny: import.meta.env?.VITE_STARTUPBOT_BROWSER_APP === "1" && capture &&
+      typeof Worker === "function" && typeof WebAssembly !== "undefined" &&
+      typeof AudioContext === "function" && typeof DecompressionStream === "function" && !!globalThis.crypto?.subtle,
     native: window.isSecureContext ? w.SpeechRecognition || w.webkitSpeechRecognition : undefined,
     mime: capture && typeof MediaRecorder !== "undefined" ?
       ["audio/webm","audio/mp4"].find(type => MediaRecorder.isTypeSupported?.(type)) : undefined,
@@ -41,7 +45,7 @@ export function voiceOptions() {
 export type VoiceMode = "dictation" | "turns" | "live";
 export type VoiceStatus = "connecting" | "listening" | "sending" | "live";
 export type VoiceIssue = "permission" | "empty" | "failed" | "timeout" | "limit" | "billing" | "device";
-export type VoiceService = "native" | "clip" | "live";
+export type VoiceService = "tiny" | "native" | "clip" | "live";
 
 // A single foreground action owns its resources. Teardown invalidates all
 // outstanding callbacks, including prompts that resolve after leaving a chat.
@@ -51,12 +55,16 @@ export function startVoice(service:VoiceService, events:{
   transcript:(text:string)=>void;
   error:(reason:VoiceIssue)=>void;
   continuous?:boolean;
+  spoken?:string;
 }) {
   const controller = new AbortController();
   const {signal} = controller;
   const options = voiceOptions();
   const fallbackLanguage = speechLanguage(activeLocale(), document.documentElement.lang);
-  const language = speechLanguage(navigator.language, ...navigator.languages || [], fallbackLanguage);
+  const selected = service !== "live" && events.spoken !== undefined
+    ? tinySystemTag(events.spoken || activeLocale()) : undefined;
+  const language = speechLanguage(selected, navigator.language, ...navigator.languages || [], fallbackLanguage);
+  let tiny: ReturnType<typeof startTinyDictation> | undefined;
   let audio:HTMLAudioElement|undefined;
   let stream:MediaStream|undefined;
   let peer:RTCPeerConnection|undefined;
@@ -68,6 +76,7 @@ export function startVoice(service:VoiceService, events:{
   function cancel() {
     if (signal.aborted) return;
     controller.abort();
+    tiny?.cancel();
     clearTimeout(timer);
     try { recognition?.abort(); } catch { /* already closed */ }
     try { if (recorder?.state==="recording") recorder.stop(); } catch { /* release tracks even if already stopped */ }
@@ -118,7 +127,7 @@ export function startVoice(service:VoiceService, events:{
     };
     engine.onerror=e=>{
       if (signal.aborted || recognition !== engine) return;
-      if (e.error==="language-not-supported" && !finished && !text && locale!==fallbackLanguage) {
+      if (e.error==="language-not-supported" && !selected && !finished && !text && locale!==fallbackLanguage) {
         recognition=undefined;
         try { listen(fallbackLanguage); } catch { fail("device"); }
         return;
@@ -188,9 +197,24 @@ export function startVoice(service:VoiceService, events:{
     const result=await submit(true,JSON.stringify({sdp:pc.localDescription?.sdp}));
     if (!signal.aborted) await pc.setRemoteDescription({type:"answer",sdp:result.sdp});
   }
+  function localDictation() {
+    if (!options.tiny || document.hidden) return fail("device");
+    tiny = startTinyDictation(activeLocale(), {
+      ready() { if (!signal.aborted && !finished) events.status("listening"); },
+      update(text) {
+        if (signal.aborted || !text.trim()) return;
+        events.preview(text);
+      },
+      complete: done,
+      end(failed) { fail(failed ? "failed" : "empty"); },
+      permissionDenied() { fail("permission"); },
+      fallback() { fail("failed"); },
+    }, events.spoken || "");
+  }
   async function start() {
-    timeout(35000);
     events.status("connecting");
+    if (service==="tiny") return localDictation();
+    timeout(35000);
     if (service==="native") return listen();
     const media=stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true},video:false});
     if (signal.aborted) return stopTracks();
@@ -207,7 +231,8 @@ export function startVoice(service:VoiceService, events:{
       events.status("sending");
       timeout(10000);
       try {
-        if (recognition) recognition.stop();
+        if (tiny) tiny.finish();
+        else if (recognition) recognition.stop();
         else if (recorder?.state==="recording") {recorder.stop();stopTracks();}
         else fail("failed");
       } catch {fail("failed");}

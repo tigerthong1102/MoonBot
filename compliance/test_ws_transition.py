@@ -12,6 +12,8 @@ class WorkspaceTransition(unittest.TestCase):
         self.checker.policy = {'reviews': {'NOTICE': {'category': 'A'}}}
         self.checker.post.return_value = []
         self.inputs = {path: guard.sha(path.encode()) for path in ws_transition.INPUTS}
+        self.previous = {path: ('100644', 'previous-' + path) for path in self.inputs}
+        self.digests = {path: guard.sha(oid.encode()) for path, (_, oid) in self.previous.items()}
         self.original = {path: ('100644', 'old-' + path) for path in self.inputs}
         self.tip = {path: ('100644', path) for path in self.inputs}
         self.history = {ws_transition.BASE: self.original, 'middle': dict(self.tip), 'tip': self.tip}
@@ -20,7 +22,7 @@ class WorkspaceTransition(unittest.TestCase):
             b'tip\nmiddle\n' if action == 'rev-list' else args[-1].encode())
 
     def run_check(self, base=ws_transition.BASE):
-        with patch.object(ws_transition, 'INPUTS', self.inputs):
+        with patch.object(ws_transition, 'INPUTS', self.inputs), patch.object(ws_transition, 'PREVIOUS', self.digests):
             ws_transition.check(self.legacy, '.', base, 'tip')
 
     def test_retains_the_legacy_check_and_unrelated_records(self):
@@ -30,6 +32,24 @@ class WorkspaceTransition(unittest.TestCase):
         self.checker.post.return_value = ['unrelated finding']
         with self.assertRaises(ValueError):
             self.run_check()
+
+    def test_prior_release_is_accepted_only_as_a_complete_historical_set(self):
+        self.history['middle'] = self.previous
+        self.run_check()
+        policy = self.checker.policy
+        self.assertEqual(set(policy['historicalReviews']), {ws_transition.PREVIOUS_COMMIT})
+        records = policy['historicalReviews'][ws_transition.PREVIOUS_COMMIT]
+        for path in self.inputs:
+            self.assertEqual(records[path]['sha256'], self.digests[path])
+            self.assertEqual(policy['reviews'][path]['sha256'], self.inputs[path])
+            with patch.dict(self.previous, {path: self.tip[path]}), self.assertRaises(ValueError):
+                self.run_check()
+            with patch.dict(self.previous, {path: ('100755', self.previous[path][1])}), self.assertRaises(ValueError):
+                self.run_check()
+        self.history['tip'] = self.previous
+        with self.assertRaises(ValueError):
+            self.run_check()
+        self.checker.post.assert_called_once()
 
     def test_rejects_wrong_base_contents_and_modes_throughout_history(self):
         with self.assertRaises(ValueError):

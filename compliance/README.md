@@ -23,12 +23,12 @@ protected notices, licensing changes, restricted material, binaries and release
 artifacts retain their separate checks. The source check still scans the full
 history and final tree using both the base and proposed policy.
 
-For the transition from `21e08f23`, the owner authorized the four exact
-app and relay inputs for ws 8.23.2 in #732. The legacy guard checks the
-entire history with just those additional product records in memory. They
-match the npm archives verified for `ffdd963b`. All four files must match,
-including mode. Subsequent bases use their own guard directly. This decision
-does not authorize a source import or a release.
+For the transition from `21e08f23`, the legacy guard checks the entire
+history of #732. It recognizes the four app and relay inputs for ws 8.23.2
+at `ffdd963b` as historical records only. The tip must use the verified
+8.23.4 inputs. All four files must match as a set, including mode.
+Subsequent bases use their own guard directly. This decision does not
+authorize a source import or a release.
 
 ## Import
 

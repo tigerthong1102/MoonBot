@@ -173,7 +173,6 @@ internal fun plusBody(
     var space = PLUS_REQUEST_LIMIT - prompt.toString().toByteArray().size - ",\"history\":[]".length
     var trimmed = false
     for (turn in history.asReversed()) {
-        // A charged completion without output has no assistant message to replay.
         if (turn.truncated && turn.answer.isBlank()) continue
         val row = buildJsonObject {
             put("question", turn.question)

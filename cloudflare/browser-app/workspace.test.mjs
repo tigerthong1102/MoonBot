@@ -144,9 +144,11 @@ test("Verified device required, no tokens in client JSON, wrong session and fore
   assert.equal(sentMail,1);
   assert.ok(logout.headers.getSetCookie().some(c=>c.startsWith("__Host-sb-referrals=off;")));
   const removed=logout.headers.getSetCookie().filter(c=>c.includes("Max-Age=0"));
+  assert.ok(removed.includes("__Host-sb-order=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0"));
   for(const old of [cookie,updated]) assert.equal((await run("/api/auth/session",old)).status,401);
   assert.deepEqual(removed.map(v=>v.split("=")[0]).sort(),[
-    "__Host-sb-login","__Host-sb-web","__Host-sb-key","__Host-sb-openrouter","__Host-sb-apps","__Host-sb-app-link"
+    "__Host-sb-login","__Host-sb-web","__Host-sb-key","__Host-sb-openrouter",
+    "__Host-sb-order","__Host-sb-apps","__Host-sb-app-link"
   ].sort());
 });
 

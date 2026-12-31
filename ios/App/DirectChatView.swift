@@ -287,21 +287,26 @@ struct DirectChatView: View {
                             .id(message.id)
                         }
                     }
-                    if let error = error ?? catalogError {
-                        errorText(error).foregroundStyle(.red).id("error")
-                    }
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .onChange(of: messages.last?.id) { _, id in
-                    if let id { reader.scrollTo(id, anchor: .top) }
-                }
-                .onChange(of: error ?? catalogError) { _, value in
-                    if value != nil { reader.scrollTo("error") }
+                    if !editing, let id { reader.scrollTo(id, anchor: .top) }
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                if !editing && inHome != nil {
-                    composer
+                VStack(spacing: 0) {
+                    if let failure = error ?? catalogError {
+                        let message = errorText(failure).font(CompanionType.content).foregroundStyle(.red)
+                        ViewThatFits(in: .vertical) {
+                            message.fixedSize(horizontal: false, vertical: true)
+                            ScrollView { message }.frame(maxHeight: 112)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, CompanionSpacing.row)
+                        .padding(.vertical, CompanionSpacing.small)
+                        .background(.regularMaterial)
+                    }
+                    if !editing && inHome != nil { composer }
                 }
             }
             .sheet(isPresented: $showPrivacy) {

@@ -105,6 +105,11 @@ class MobilePlusChatTest {
         compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
     }
 
+    private fun awaitCommittedFixtureReply() {
+        await("New thread")
+        await("Fixture reply")
+    }
+
     private fun wire() {
         scene = WiringScene(connection, "sb_mobile_fixture", http = http, events = {
             flow {
@@ -471,9 +476,7 @@ class MobilePlusChatTest {
         refresh()
         compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("More").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Send").performScrollTo().performClick()
-        // A streaming delta can contain the complete text before the turn is committed.
-        await("New thread")
-        await("Fixture reply")
+        awaitCommittedFixtureReply()
         compose.onNodeWithText("brief.txt").assertExists()
         assertEquals("Review file", drafts.single().getString("text"))
         assertEquals("brief.txt\nfixture", drafts.single().getJSONObject("attachments").getJSONArray("documents").getString(0))
@@ -503,8 +506,7 @@ class MobilePlusChatTest {
         approve()
         compose.onNodeWithText("Send").performScrollTo().assertIsEnabled().performClick()
         compose.waitUntil(10_000) { !home.hasUnsentContent() }
-        await("New thread")
-        await("Fixture reply")
+        awaitCommittedFixtureReply()
         compose.onNodeWithText("GPT-6.2 Sol", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Settings").performScrollTo().performClick()
         compose.onNodeWithText("Model · GPT-6.2 Sol").assertExists()

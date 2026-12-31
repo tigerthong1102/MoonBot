@@ -60,6 +60,8 @@ class AiPlansButtonTest {
             for (target in AiAccountSection.entries) {
                 val intent = assertNotNull(aiPlansIntent("direct", portal, locale, target))
                 assertEquals("https://app.startupbot.ai/billing?lang=$language#${target.anchor}", intent.dataString)
+                val app = assertNotNull(aiPlansIntent("direct", "https://app.startupbot.ai", locale, target))
+                assertEquals(intent.dataString, app.dataString)
                 assertEquals(Intent.ACTION_VIEW, intent.action)
                 assertNull(intent.extras)
                 assertNull(intent.clipData)

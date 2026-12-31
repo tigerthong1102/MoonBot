@@ -21,12 +21,12 @@ export function planBrowser(
   if (!/^https:\/\/(?!xn--)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.startupbot\.ai$/.test(origin)) return;
 
   const lang = activeLocale() === "vi" ? "vi" : "en";
-  const page = origin === "https://billing.startupbot.ai" ? billingPage : origin + "/";
+  const page = origin === webApp || origin === "https://billing.startupbot.ai" ? billingPage : origin + "/";
   const url = new URL(`${page}?lang=${lang}#plans`);
   const address = url.hostname + (url.pathname === "/" ? "" : url.pathname);
   const hosted = !window.ogb && window.location?.origin === webApp;
   if (hosted) {
-    if (!webSession || origin === webApp) return;
+    if (!webSession) return;
     url.searchParams.set("entry", "web");
   }
   const billingUrl = new URL("#billing", url);

@@ -23,7 +23,8 @@ struct AIPlanLink {
     func destination(locale: Locale, section: Section = .plans, storefront: () async -> String? = { await Storefront.current?.countryCode }) async -> URL? {
         guard await storefront() == "USA", !Task.isCancelled else { return nil }
         let language = locale.language.languageCode?.identifier == "vi" ? "vi" : "en"
-        let page = origin == "https://billing.startupbot.ai" ? "https://app.startupbot.ai/billing" : origin + "/"
+        let page = ["https://billing.startupbot.ai", "https://app.startupbot.ai"].contains(origin)
+            ? "https://app.startupbot.ai/billing" : origin + "/"
         return URL(string: page + "?lang=" + language + "#" + section.rawValue)
     }
 }

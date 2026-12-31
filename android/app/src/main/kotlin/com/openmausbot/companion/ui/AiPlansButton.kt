@@ -51,7 +51,10 @@ internal fun aiPlansIntent(
 ): Intent? {
     if (buildType != "direct" || !billingOrigin.matches(origin)) return null
     val lang = if (language == "vi") "vi" else "en"
-    val page = if (origin == "https://billing.startupbot.ai") "https://app.startupbot.ai/billing" else "$origin/"
+    val page = when (origin) {
+        "https://billing.startupbot.ai", "https://app.startupbot.ai" -> "https://app.startupbot.ai/billing"
+        else -> "$origin/"
+    }
     return Intent(Intent.ACTION_VIEW, Uri.parse("$page?lang=$lang#${section.anchor}"))
         .addCategory(Intent.CATEGORY_BROWSABLE)
 }

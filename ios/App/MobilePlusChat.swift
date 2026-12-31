@@ -309,6 +309,7 @@ struct MobilePlusChat: View {
                 let item = PendingMessageAttachment(data: Data(text.utf8), name: name, mime: "text/plain", kind: .file)
                 guard PlusAttachments.status(files + [item], plan: plan) != .invalid else { throw MobileTextDraft.Problem.invalidFile }
                 files.append(item)
+                limitNotice = nil
                 importFailed = false
                 documentPicker = false
             })
@@ -553,6 +554,7 @@ struct MobilePlusChat: View {
                             PendingAttachmentChip(attachment: file) {
                                 guard editable else { return }
                                 files.removeAll { $0.id == file.id }
+                                limitNotice = nil
                                 importFailed = false
                             }
                             .disabled(!editable)
@@ -660,6 +662,7 @@ struct MobilePlusChat: View {
                     return
                 }
                 files += result
+                if !result.isEmpty { limitNotice = nil }
                 importFailed = false
             } catch AttachmentImportError.tooLarge {
                 if request == attachmentRequest { photoLimitReached = true; importFailed = true }

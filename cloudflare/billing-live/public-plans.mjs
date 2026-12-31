@@ -183,8 +183,8 @@ export function renderPlans(vi,webEntry,nonce,portalURL='',inApp=false) {
 <p>${t("Chọn gói đang dùng để kiểm tra trạng thái gia hạn và xem có thể huỷ hay không. Chọn gói khác để xem bạn có thể chuyển sang gói đó không. Đăng nhập bằng tài khoản đã mua gói.",
 "Choose your current plan to manage renewal or cancel. Select another plan to see your upgrade or downgrade options.")}</p>
 <a class="btn secondary" href="#plans">${t("Xem các gói","View plans")}</a>
-<p>${t("Mở StartupBot bằng tài khoản đã mua gói. Từ màn hình chat, chọn tên gói để xem hạn mức, ngày hết hạn và lần đặt lại tiếp theo (nếu có).",
-"Open StartupBot with the account you used to purchase your plan. In chat, select your plan name to see your remaining usage, expiry date and next reset, if any.")}</p>
+<p>${t("Để xem hạn mức và thời điểm đặt lại, chọn tên gói trên web, mở Gói và thanh toán trên máy tính hoặc mở Cài đặt trong cuộc trò chuyện trên điện thoại.",
+"To check your remaining allowance and next reset, select your plan name on the web, open Plan &amp; billing on desktop, or open Settings in your mobile chat.")}</p>
 ${open}<a class="btn secondary" ${billingTarget} href="https://app.startupbot.ai/billing?lang=${lang}&amp;view=credits">${t('Xem credit · Chưa mở bán','View credits · Not yet available')}</a></div>
 <div class="panel"><h2>${t("Hoá đơn và phương thức thanh toán","Invoices and payment methods")}</h2>
 <p>${t("Dùng tài khoản đã mua gói để tải hóa đơn gần nhất. Quản lý thẻ và thuê bao qua Dodo.","Use your StartupBot account for the latest invoice. Manage payment methods and subscriptions on Dodo.")}</p>

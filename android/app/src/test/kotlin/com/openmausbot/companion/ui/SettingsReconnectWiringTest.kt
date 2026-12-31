@@ -55,6 +55,10 @@ class SettingsReconnectWiringTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
+    private val plansPage = when (BuildConfig.AI_BILLING_ORIGIN) {
+        "https://billing.startupbot.ai", "https://app.startupbot.ai" -> "https://app.startupbot.ai/billing"
+        else -> BuildConfig.AI_BILLING_ORIGIN + "/"
+    }
     private val reconnect = "Try reconnecting"
     private val mac = Connection(id = "c1", name = "Mac", host = "127.0.0.1", port = 8810)
 
@@ -149,19 +153,19 @@ class SettingsReconnectWiringTest {
             val intent = shadowOf(compose.activity).nextStartedActivity
             assertEquals(Intent.ACTION_VIEW, intent.action)
             assertEquals(setOf(Intent.CATEGORY_BROWSABLE), intent.categories)
-            assertEquals(BuildConfig.AI_BILLING_ORIGIN + "/?lang=vi#plans", intent.dataString)
+            assertEquals(plansPage + "?lang=vi#plans", intent.dataString)
             assertEquals(null, intent.extras)
             assertEquals(null, intent.clipData)
             billing.assertIsEnabled().performScrollTo().performClick()
             val opened = shadowOf(compose.activity).nextStartedActivity
             assertEquals(Intent.ACTION_VIEW, opened.action)
             assertEquals(setOf(Intent.CATEGORY_BROWSABLE), opened.categories)
-            assertEquals(BuildConfig.AI_BILLING_ORIGIN + "/?lang=vi#billing", opened.dataString)
+            assertEquals(plansPage + "?lang=vi#billing", opened.dataString)
             assertEquals(null, opened.extras)
             assertEquals(null, opened.clipData)
             credits.assertIsEnabled().performScrollTo().performClick()
             val topUp = shadowOf(compose.activity).nextStartedActivity
-            assertEquals(BuildConfig.AI_BILLING_ORIGIN + "/?lang=vi#credits", topUp.dataString)
+            assertEquals(plansPage + "?lang=vi#credits", topUp.dataString)
             assertEquals(null, topUp.extras)
             assertEquals(null, topUp.clipData)
             compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
@@ -200,14 +204,14 @@ class SettingsReconnectWiringTest {
             }
         }
         val plans = compose.onNodeWithText("KI-Tarife ansehen")
-        val address = compose.onNodeWithText(BuildConfig.AI_BILLING_ORIGIN + "/?lang=en#plans")
+        val address = compose.onNodeWithText(plansPage + "?lang=en#plans")
         address.assertDoesNotExist()
         if (BuildConfig.BUILD_TYPE == "direct") {
             plans.assertIsDisplayed().performClick()
             address.assertIsDisplayed()
             compose.onNodeWithText("Abrechnung").assertIsDisplayed().performClick()
             address.assertDoesNotExist()
-            compose.onNodeWithText(BuildConfig.AI_BILLING_ORIGIN + "/?lang=en#billing").assertIsDisplayed()
+            compose.onNodeWithText(plansPage + "?lang=en#billing").assertIsDisplayed()
         } else {
             plans.assertDoesNotExist()
         }

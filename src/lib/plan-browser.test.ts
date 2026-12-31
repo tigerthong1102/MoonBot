@@ -129,7 +129,11 @@ it("keeps hosted app work in place and reuses its isolated billing tab", async (
   other.closed = true;
   tab.closed = true;
   vi.stubEnv("VITE_STARTUPBOT_AI_BILLING_ORIGIN", "https://app.startupbot.ai");
-  expect(planBrowser({}, true, onFailure, "private-session")).toBeUndefined();
+  expect(planBrowser({}, true, onFailure)).toBeUndefined();
+  const app = planBrowser({}, true, onFailure, "private-session")!;
+  expect(app.url.href).toBe("https://app.startupbot.ai/billing?lang=en&entry=web#plans");
+  expect(app.billingUrl.href).toBe("https://app.startupbot.ai/billing?lang=en&entry=web#billing");
+  expect(app.creditsUrl.href).toBe("https://app.startupbot.ai/billing?lang=en&entry=web#credits");
 });
 
 it("reports blocked tabs and does not send a browser session on fallback", () => {

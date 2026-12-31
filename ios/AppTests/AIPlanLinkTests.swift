@@ -52,13 +52,16 @@ final class AIPlanLinkTests: XCTestCase {
         }
     }
 
-    func testCreditsRequireTheSameStorefrontAndOnlyPassTheLanguage() async throws {
-        let link = try XCTUnwrap(AIPlanLink("https://billing.startupbot.ai"))
-        for (locale, language) in [("vi_VN", "vi"), ("de_DE", "en")] {
-            for store in ["USA", "VNM", nil] {
-                for section in [AIPlanLink.Section.plans, .billing, .credits] {
-                    let url = await link.destination(locale: .init(identifier: locale), section: section) { store }
-                    XCTAssertEqual(url?.absoluteString, store == "USA" ? "https://app.startupbot.ai/billing?lang=" + language + "#" + section.rawValue : nil)
+    func testAppBillingSectionsRequireTheSameStorefrontAndOnlyPassTheLanguage() async throws {
+        for origin in ["https://billing.startupbot.ai", "https://app.startupbot.ai"] {
+            let link = try XCTUnwrap(AIPlanLink(origin))
+            for (locale, language) in [("vi_VN", "vi"), ("de_DE", "en")] {
+                for store in ["USA", "VNM", nil] {
+                    for section in [AIPlanLink.Section.plans, .billing, .credits] {
+                        let url = await link.destination(locale: .init(identifier: locale), section: section) { store }
+                        let address = "https://app.startupbot.ai/billing?lang=" + language + "#" + section.rawValue
+                        XCTAssertEqual(url?.absoluteString, store == "USA" ? address : nil)
+                    }
                 }
             }
         }

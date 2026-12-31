@@ -67,7 +67,9 @@ export function installInboxVoice(ipc, localOnly, requireMainWindowSender) {
     const page = inboxPages.get(event.sender);
     const voice = page && views.get(page);
     if (!voice || !voice.dictation || voice.dictation !== id || voice.workspace !== event.sender || !voice.isHome(page.getURL())) return;
-    if (typeof result?.text === "string") {
+    if (result?.phase === "preparing" || result?.phase === "listening") {
+      page.send("personal-inbox:dictation", { phaseFor: id, phase: result.phase });
+    } else if (typeof result?.text === "string") {
       page.send("personal-inbox:dictation", { id, text: result.text.slice(0, 8000) });
     } else if (["done", "failed", "unavailable"].includes(result?.status)) {
       voice.dictation = null;

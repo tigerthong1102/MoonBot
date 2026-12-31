@@ -1,10 +1,43 @@
 import XCTest
+import Combine
 import Speech
 import UIKit
 import CompanionCore
 @testable import StartupBot
 
 final class SpeechDictationTests: XCTestCase {
+    func testLocalDictationResourcesAreBundledWithLicensesAndVietnameseRoute() throws {
+        func resource(_ name: String) throws -> Data {
+            let url = try XCTUnwrap(Bundle.main.url(forResource: name, withExtension: nil, subdirectory: "tinyasr"))
+            let data = try Data(contentsOf: url, options: .mappedIfSafe)
+            XCTAssertFalse(data.isEmpty, name)
+            return data
+        }
+        for file in ["engine.js", "worker.js", "tinyasr.wasm", "vad.bin", "NOTICE.txt", "Apache-2.0.txt", "Silero-MIT.txt"] {
+            _ = try resource(file)
+        }
+        let data = try resource("tinyasr-catalog.json")
+        let catalog = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let routes = try XCTUnwrap(catalog["routes"] as? [String: [String: String]])
+        XCTAssertEqual(routes["vi"]?["language"], "vi")
+        let pack = try XCTUnwrap(routes["vi"]?["model"])
+        let models = try XCTUnwrap(catalog["models"] as? [String: [String: Any]])
+        XCTAssertNotNil(models[pack])
+    }
+
+    @MainActor
+    func testTinyLanguageChoiceIsIndependentOfDeviceLocale() {
+        XCTAssertGreaterThanOrEqual(TinyDictation.languages.count, 106)
+        XCTAssertEqual(TinyDictation.selectedTag(device: "vi-VN", choice: "ca"), "ca")
+        XCTAssertEqual(TinyDictation.systemTag("ar-x-gulf"), "ar-AE")
+        XCTAssertEqual(TinyDictation.systemTag("ar-x-levant"), "ar-LB")
+        XCTAssertEqual(TinyDictation.systemTag("ja-kana"), "ja-JP")
+        XCTAssertEqual(TinyDictation.selectedTag(device: "vi-VN", choice: "ckb"), "ckb")
+        XCTAssertEqual(TinyDictation.selectedTag(device: "vi-VN", choice: "ar-x-gulf"), "ar-x-gulf")
+        XCTAssertEqual(TinyDictation.selectedTag(device: "vi-VN", choice: "invalid"), "vi-VN")
+        XCTAssertEqual(TinyDictation.selectedTag(device: "vi-VN", choice: nil), "vi-VN")
+    }
+
     func testReleaseLanguagesResolveOnlyToMatchingDeviceRecognizers() {
         let supported = SFSpeechRecognizer.supportedLocales()
         for language in AppLanguage.companyChoices {
@@ -30,6 +63,26 @@ final class SpeechDictationTests: XCTestCase {
         XCTAssertFalse(cancelled)
         let timedOut = await SpeechDictation.permissionReturnedToForeground(state: { .inactive }, pause: {})
         XCTAssertFalse(timedOut)
+    }
+
+    @MainActor
+    func testDeniedMicrophonePublishesFailureBeforeInboxFinishes() async {
+        let recorder = SpeechDictation(requestMicrophone: { false })
+        let ended = expectation(description: "Inbox received a terminal snapshot")
+        var failures: [Bool] = []
+        recorder.toggle(capturing: "keep")
+        let subscription = recorder.$transcript.combineLatest(recorder.$isStarting, recorder.$isListening, recorder.$error)
+            .receive(on: RunLoop.main)
+            .sink { _, starting, listening, error in
+                guard !starting, !listening else { return }
+                failures.append(error != nil)
+                ended.fulfill()
+            }
+        defer { subscription.cancel() }
+        await fulfillment(of: [ended], timeout: 5)
+        XCTAssertEqual(failures, [true])
+        XCTAssertEqual(recorder.base, "keep")
+        XCTAssertTrue(recorder.transcript.isEmpty)
     }
 
     @MainActor

@@ -12,6 +12,8 @@ struct SettingsView: View {
     @State private var showingPrivacy = false
     @AppStorage(PrefKey.activityDetail) private var activityDetail = ActivityDetail.full.rawValue
     @AppStorage(PrefKey.islandIntro) private var islandIntro = IslandIntro.defaultValue.rawValue
+    @AppStorage(TinyDictation.languagePreference) private var tinyLanguage = ""
+    @AppStorage(TinyDictation.preference) private var tinyDictation = true
     @AppStorage(PrefKey.language) private var language = AppLanguage.system.rawValue
     @AppStorage(PrefKey.messageDot) private var messageDot = true
     @AppStorage(PrefKey.messageSound) private var messageSound = false
@@ -184,6 +186,25 @@ struct SettingsView: View {
             }
 
             ReadingSettings()
+
+            Section {
+                Toggle(isOn: $tinyDictation) {
+                    Label { Text(verbatim: "TinyASR") } icon: { SettingsIcon(symbol: "mic", color: .blue) }
+                }
+                if tinyDictation && !TinyDictation.languages.isEmpty {
+                    Picker(selection: $tinyLanguage) {
+                        Text(AppLanguage.system.label).tag("")
+                        ForEach(TinyDictation.languages, id: \.key) { option in
+                            Text(verbatim: option.label).tag(option.key)
+                        }
+                    } label: {
+                        Label {
+                            Text(verbatim: "TinyASR · " + AppLanguage.message("Language"))
+                        } icon: { SettingsIcon(symbol: "waveform", color: .blue) }
+                    }
+                    .pickerStyle(.navigationLink)
+                }
+            }
 
             Section {
                 Picker(selection: $language) {

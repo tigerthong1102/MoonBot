@@ -1932,6 +1932,8 @@ struct ChatView: View {
                             else { dictation.toggle(capturing: draft) }
                         } label: {
                             Image(systemName: dictation.isListening ? "mic.fill" : "mic")
+                                .opacity(dictation.isStarting ? 0 : 1)
+                                .overlay { if dictation.isStarting { ProgressView().controlSize(.small) } }
                                 .font(CompanionType.content.weight(.semibold))
                                 .foregroundStyle(dictation.isListening ? Color.red : Color.primary)
                                 .frame(width: 32, height: 32)
@@ -1947,7 +1949,7 @@ struct ChatView: View {
                         .buttonStyle(.plain)
                         .disabled(preparingAttachments || sendingMessage)
                         .padding(.bottom, 6)
-                        .accessibilityLabel(dictation.isListening ? "Stop dictation" : "Start dictation")
+                        .accessibilityLabel((dictation.isListening || dictation.isStarting) ? "Stop dictation" : "Start dictation")
 
                         if !showsSharingAction {
                             let needsSharing = session.isMobileAccount && !current.busy && !session.allowsAI && !isAgentBatchDraft

@@ -26,17 +26,20 @@ describe.skipIf(!found)("Windows speech helper scripts", () => {
   }, 30_000);
 
   it("the newer speech picks the display language, then the same language in another region, else none", () => {
-    const pick = (tags, name) => run([
+    const pick = (tags, name, exact = false) => run([
       `$errors = $null; $ast = ${parse(ONECORE)}`,
       "$fn = $ast.Find({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Select-SpeechLanguage' }, $true)",
       ". ([ScriptBlock]::Create($fn.Extent.Text))",
-      `$picked = Select-SpeechLanguage @(${tags.map(quoted).join(", ")}) ${quoted(name)}`,
+      `$picked = Select-SpeechLanguage @(${tags.map(quoted).join(", ")}) ${quoted(name)}${exact ? " -Exact" : ""}`,
       "if ($null -eq $picked) { '<none>' } else { $picked }",
     ].join("; "));
     expect(pick(["en-US", "pt-PT", "pt-BR"], "pt-BR")).toBe("pt-BR");
     expect(pick(["en-US", "pt-BR"], "pt-PT")).toBe("pt-BR");
     expect(pick(["en-US", "de-DE"], "pt-BR")).toBe("<none>");
     expect(pick([], "pt-BR")).toBe("<none>");
+    expect(pick(["zh-CN", "zh-TW"], "zh-TW", true)).toBe("zh-TW");
+    expect(pick(["zh-CN"], "zh-TW", true)).toBe("<none>");
+    expect(pick(["sr-Cyrl-RS"], "sr-Latn-RS", true)).toBe("<none>");
   }, 30_000);
 
   it.skipIf(process.platform === "win32")("the newer speech exits 3 and writes nothing where Windows speech is missing", () => {

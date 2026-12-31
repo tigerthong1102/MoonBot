@@ -17,7 +17,8 @@ function Session({ bridge, id, finish, clear }: { bridge: Bridge; id: string; fi
     setTranscript(text);
     report({ text });
   }, [report]);
-  const { recording, ready, speechError, toggle } = useComposerDictation({ draftId: id, text: transcript, onText: update });
+  const onPhase = useCallback((phase: "preparing" | "listening") => report({ phase }), [report]);
+  const { recording, ready, speechError, toggle } = useComposerDictation({ draftId: id, text: transcript, onText: update, onPhase });
   const heard = useRef(false);
   const start = useEffectEvent(() => {
     if (ready && (speechBridge(config) !== fishSpeech || !fishSpeechBusy())) toggle();

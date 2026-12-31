@@ -50,9 +50,14 @@ test("only the originating Inbox gets the active dictation result and closing ca
   assert.equal(f.invoke("dictate", f.source, "start", id), true);
   assert.equal(f.invoke("dictate", f.source, "finish", stale), false);
   f.invoke("dictation-result", { sender: f.workspace }, stale, { text: "stale" });
+  f.invoke("dictation-result", { sender: f.workspace }, stale, { phase: "listening" });
+  f.invoke("dictation-result", { sender: f.workspace }, id, { phase: "preparing" });
+  f.invoke("dictation-result", { sender: f.workspace }, id, { phase: "listening" });
   f.invoke("dictation-result", { sender: f.workspace }, id, { text: "a note" });
   assert.deepEqual(f.calls, [
     ["workspace", "personal-inbox:dictation-command", { id, action: "start" }],
+    ["page", "personal-inbox:dictation", { phaseFor: id, phase: "preparing" }],
+    ["page", "personal-inbox:dictation", { phaseFor: id, phase: "listening" }],
     ["page", "personal-inbox:dictation", { id, text: "a note" }],
   ]);
   f.dispose.close();

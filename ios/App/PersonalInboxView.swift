@@ -215,6 +215,7 @@ struct InboxWebPage: UIViewRepresentable {
         private var subscription: AnyCancellable?
         private var token: String?
         private var started = false
+        private var listeningReported = false
         private var last = ""
         private var downloads: [ObjectIdentifier: URL] = [:]
         private var pendingDownloads: [ObjectIdentifier: WKDownload] = [:]
@@ -309,12 +310,14 @@ struct InboxWebPage: UIViewRepresentable {
             case "start" where token == nil:
                 token = id
                 started = false
+                listeningReported = false
                 last = ""
+                send(["phaseFor": id, "phase": "preparing"])
                 dictation.toggle(capturing: "")
                 subscription = dictation.$transcript.combineLatest(dictation.$isStarting, dictation.$isListening, dictation.$error)
                     .receive(on: RunLoop.main)
                     .sink { [weak self] text, starting, listening, error in
-                        self?.update(id: id, text: text, active: starting || listening, failed: error != nil)
+                        self?.update(id: id, text: text, starting: starting, listening: listening, failed: error != nil)
                     }
             case "finish" where token == id:
                 if dictation.isListening { dictation.finish() }
@@ -449,8 +452,13 @@ struct InboxWebPage: UIViewRepresentable {
             dictation.stop()
         }
 
-        private func update(id: String, text: String, active: Bool, failed: Bool) {
+        private func update(id: String, text: String, starting: Bool, listening: Bool, failed: Bool) {
             guard token == id else { return }
+            let active = starting || listening
+            if listening && !listeningReported {
+                listeningReported = true
+                send(["phaseFor": id, "phase": "listening"])
+            }
             if active { started = true }
             if started && text != last && !text.isEmpty {
                 last = text

@@ -30,6 +30,7 @@ internal class PhoneDraftDictation(
     private var base: String? by mutableStateOf(null)
     private var current: (() -> Boolean)? = null
     val active: Boolean get() = base != null
+    val starting get() = engine.isStarting
     var error by mutableStateOf<String?>(null)
         private set
 

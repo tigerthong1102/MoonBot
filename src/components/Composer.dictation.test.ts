@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Bot } from "@/state/store";
 import { restoreComposerDraft } from "@/lib/drafts";
 import { t } from "@/lib/i18n";
+import { tinyLanguageKey } from "@/lib/tiny-dictation";
 import { isMacPlatform } from "@/lib/keyboard-shortcuts";
 
 const fixture = vi.hoisted(() => ({ dispatch: vi.fn() }));
@@ -81,6 +82,7 @@ describe("native dictation in the real composer", () => {
     container.remove();
     restoreComposerDraft(draftId, { text: "", attachments: [] });
     restoreComposerDraft(`bot:${bot.id}:other-thread`, { text: "", attachments: [] });
+    localStorage.removeItem(tinyLanguageKey);
     delete window.ogb;
     vi.clearAllMocks();
     vi.restoreAllMocks();
@@ -118,6 +120,67 @@ describe("native dictation in the real composer", () => {
     expect(input().value).toBe("");
     expect(speechStop).toHaveBeenCalledBefore(start);
     expect(fixture.dispatch).not.toHaveBeenCalledWith(expect.objectContaining({type:"send"}));
+  });
+
+  it.each(["darwin", "win32"])("tries TinyASR first on %s and keeps the draft on fallback", platform => {
+    hear("Draft");
+    flushSync(() => end({ code: 0 }));
+    Object.assign(window.ogb!, { platform });
+    localStorage.setItem(tinyLanguageKey, "vi");
+    const workers: { onmessage: (message: { data: unknown }) => void }[] = [];
+    vi.stubGlobal("Worker", class {
+      onmessage!: (message: { data: unknown }) => void;
+      constructor() { workers.push(this); }
+      postMessage() {}
+      terminate() {}
+    });
+    click(t("composer.dictation.start"));
+    expect(workers).toHaveLength(1);
+    expect(speechStart).toHaveBeenCalledOnce();
+    flushSync(() => workers[0].onmessage({ data: { failed: true } }));
+    expect(speechStart).toHaveBeenLastCalledWith({ fallbackLanguage: "vi-VN", explicitLanguage: true });
+    expect(speechStart).toHaveBeenCalledTimes(2);
+    hear("xin chào");
+    expect(input().value).toBe("Draft xin chào");
+    flushSync(() => workers[0].onmessage({ data: { text: "late", final: true } }));
+    expect(input().value).toBe("Draft xin chào");
+  });
+
+  it("cancels an initializing mic on hide without starting a fallback", () => {
+    flushSync(() => end({ code: 0 }));
+    Object.assign(window.ogb!, { platform: "win32" });
+    const terminate = vi.fn();
+    let late!: () => void;
+    vi.stubGlobal("Worker", class {
+      onmessage!: (message: { data: unknown }) => void;
+      postMessage() { late = () => this.onmessage({ data: { failed: true } }); }
+      terminate = terminate;
+    });
+    click(t("composer.dictation.start"));
+    vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    flushSync(() => { document.dispatchEvent(new Event("visibilitychange")); });
+    expect(terminate).toHaveBeenCalledOnce();
+    flushSync(late);
+    expect(speechStart).toHaveBeenCalledOnce();
+    expect(container.textContent).not.toContain("TinyASR");
+  });
+
+  it("places TinyASR corrections in the draft and never sends them automatically", () => {
+    flushSync(() => end({ code: 0 }));
+    Object.assign(window.ogb!, { platform: "darwin" });
+    let deliver!: (data: { text: string; final?: boolean }) => void;
+    vi.stubGlobal("Worker", class {
+      onmessage!: (message: { data: unknown }) => void;
+      postMessage() { deliver = data => this.onmessage({ data }); }
+      terminate() {}
+    });
+    click(t("composer.dictation.start"));
+    flushSync(() => deliver({ text: "Mở" }));
+    expect(input().value).toBe("Mở");
+    flushSync(() => deliver({ text: "Mở GitHub", final: true }));
+    expect(input().value).toBe("Mở GitHub");
+    expect(fixture.dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: "send" }));
+    expect(speechStart).toHaveBeenCalledOnce();
   });
 
   it("finishes once on mic stop, accepts the final correction, and waits for explicit Send", () => {

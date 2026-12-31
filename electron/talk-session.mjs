@@ -195,6 +195,13 @@ export function createTalkSession({ speech, server, panel, voiceInUse, release, 
       openChat(chat);
     },
     dismiss,
+    cancelListening() {
+      const ask = current;
+      if (ask?.state !== "listening") return;
+      // Retire the sink before stopping, even if the helper ends synchronously.
+      closeBox(ask);
+      speech.stop(ask.sink);
+    },
     close: dismiss,
     /** Listening, or an ask on its way that has not been answered yet. */
     busy: () => Boolean(current && UNDER_WAY.has(current.state)),

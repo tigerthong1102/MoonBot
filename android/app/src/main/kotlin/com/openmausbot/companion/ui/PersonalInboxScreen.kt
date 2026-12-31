@@ -212,7 +212,14 @@ internal fun PersonalInboxScreen(origin: Uri, onBack: () -> Unit) {
     }
     DisposableEffect(controller) {
         if (environment.dictation.locksComposer()) environment.dictation.stop()
-        onDispose { controller.close() }
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) controller.background()
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            controller.close()
+        }
     }
     BackHandler(onBack = onBack)
 
@@ -256,6 +263,7 @@ private class InboxWebView(
     private var token: String? = null
     val transcript = MutableStateFlow("")
     private var lastText = ""
+    private var listening = false
 
     private fun trusted(url: String?): Boolean = url != null && origin.matchesInbox(Uri.parse(url))
 
@@ -399,9 +407,11 @@ private class InboxWebView(
                 val data = message.optString("data")
                 if (expected == (id to message.optInt("offset", -1)) && data.length in 1..262144) nextChunk?.complete(data)
             }
-            "start" -> if (token == null && dictation.startIsolated(transcript)) {
+            "start" -> if (token == null && foreground() && dictation.startIsolated(transcript)) {
                 token = id
                 lastText = ""
+                listening = false
+                phase(id, "preparing")
                 recognized()
             } else if (token != id) send(id, "status", "unavailable")
             "finish" -> if (token == id) {
@@ -414,7 +424,12 @@ private class InboxWebView(
 
     fun recognized() {
         val id = token ?: return
+        if (!foreground()) return background()
         val active = dictation.ownsCapture(transcript)
+        if (active && dictation.isListening.value && !listening) {
+            listening = true
+            phase(id, "listening")
+        }
         val text = transcript.value
         val failed = dictation.error.value != null
         if (text.isNotEmpty() && text != lastText) {
@@ -429,6 +444,16 @@ private class InboxWebView(
 
     private fun send(id: String, key: String, value: String) {
         channel?.postMessage(WebMessage(JSONObject().put("id", id).put(key, value).toString()))
+    }
+
+    private fun phase(id: String, phase: String) {
+        channel?.postMessage(WebMessage(JSONObject().put("phaseFor", id).put("phase", phase).toString()))
+    }
+
+    fun background() {
+        val id = token ?: return
+        stopDictation()
+        send(id, "status", "done")
     }
 
     fun receiveFiles(uris: Array<Uri>?) {

@@ -528,7 +528,7 @@ struct DirectChatView: View {
             }
             PhoneComposerBar(
                 draft: Binding(get: { draft }, set: { draft = $0 }), focused: $composing,
-                prefix: "direct-chat", sending: operation != nil, capturing: capturing,
+                prefix: "direct-chat", sending: operation != nil, capturing: capturing, starting: speech.isStarting,
                 editable: true, canSend: canSend, canDictate: true, cancel: cancelSend,
                 dictate: {
                     guard composerVisible, phase == .active else { return }

@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.input.KeyboardType
@@ -742,6 +743,7 @@ internal fun PhoneComposerBar(
     editable: Boolean, canSend: Boolean, leading: @Composable () -> Unit = {}, submit: () -> Unit,
 ) {
     val focus = LocalFocusManager.current
+    val micStarting by mic.starting.collectAsState()
     Row(verticalAlignment = Alignment.CenterVertically) {
         leading()
         OutlinedTextField(draft, { if (editable && !mic.active) change(it) },
@@ -754,8 +756,10 @@ internal fun PhoneComposerBar(
                 mic.start(canDictate)
             }
         }, enabled = canDictate() || mic.active, modifier = Modifier.size(48.dp)) {
-            Icon(painterResource(R.drawable.ic_mic),
-                stringResource(if (mic.active) R.string.ui_stop_dictation else R.string.ui_start_dictation),
+            val label = stringResource(if (mic.active) R.string.ui_stop_dictation else R.string.ui_start_dictation)
+            if (mic.active && micStarting) {
+                CircularProgressIndicator(Modifier.size(20.dp).semantics { contentDescription = label }, strokeWidth = 2.dp)
+            } else Icon(painterResource(R.drawable.ic_mic), label,
                 tint = if (mic.active) MaterialTheme.colorScheme.error else LocalContentColor.current)
         }
         TextButton(onClick = { if (!mic.active && canSend) submit() }, enabled = !mic.active && canSend) {

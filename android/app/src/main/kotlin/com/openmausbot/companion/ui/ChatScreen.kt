@@ -1880,7 +1880,7 @@ private fun Composer(
                 TouchTarget(
                     onClick = onToggleDictation,
                     enabled = !preparing,
-                    contentDescription = if (dictationListening) {
+                    contentDescription = if (dictationLocked) {
                         stringResource(R.string.ui_stop_dictation)
                     } else {
                         stringResource(R.string.ui_start_dictation)
@@ -1900,7 +1900,9 @@ private fun Composer(
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
+                        if (dictationLocked && !dictationListening) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        } else Icon(
                             painter = painterResource(R.drawable.ic_mic),
                             contentDescription = null,
                             tint = if (dictationListening) Color.Red else MaterialTheme.colorScheme.onSurface,

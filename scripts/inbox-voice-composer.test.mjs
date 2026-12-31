@@ -195,16 +195,69 @@ function micHarness() {
   const recordButton = button(), dictateButton = button(), cancelButton = button(), draft = document.createElement("textarea");
   draft.value = "Plan";
   draft.maxLength = 100;
-  const stage = vi.fn(), error = vi.fn();
+  const stage = vi.fn(), error = vi.fn(), status = document.createElement("span");
   const voice = voiceComposer({
-    recordButton, dictateButton, cancelButton, draft, status: document.createElement("span"),
+    recordButton, dictateButton, cancelButton, draft, status,
     desktop: false, eligible: () => true, maxBytes: () => 1024, stage,
     changed: () => voice.update(), error, t: key => key,
   });
   voice.update();
   const pointer = (type, id = 1) => dictateButton["onpointer" + type]({ pointerId: id, isPrimary: true, button: 0 });
-  return { voice, recordButton, dictateButton, cancelButton, draft, error, stage, pointer };
+  return { voice, recordButton, dictateButton, cancelButton, draft, error, stage, pointer, status };
 }
+
+it.each(["ready", "timeout", "stop", "legacy"])("handles Inbox microphone preparation and a bounded capture (%s)", mode => {
+  vi.useFakeTimers();
+  let id, receive;
+  const dictate = vi.fn(async (action, token) => { if (action === "start") id = token; return true; });
+  vi.stubGlobal("startupbotInboxVoice", { dictate, onDictation: fn => { receive = fn; } });
+  const { voice, dictateButton, draft, status, error } = micHarness();
+  try {
+    dictateButton.click();
+    if (mode === "legacy") {
+      receive({ phaseFor: "previous-session", phase: "preparing" });
+      expect(status.textContent).toBe("personalInbox.dictatingVoice");
+      expect(draft.value).toBe("Plan");
+      vi.advanceTimersByTime(60000);
+      expect(dictate).toHaveBeenLastCalledWith("finish", id);
+      return;
+    }
+    receive({ phaseFor: id, phase: "preparing" });
+    receive({ phaseFor: "previous-session", phase: "listening" });
+    expect(status.textContent).toBe("personalInbox.startingVoice");
+    vi.advanceTimersByTime(75000);
+    expect(dictate).toHaveBeenCalledTimes(1);
+    expect(draft.value).toBe("Plan");
+    if (mode === "timeout") {
+      receive({ phaseFor: id, phase: "preparing" });
+      vi.advanceTimersByTime(45000);
+      expect(dictate).toHaveBeenLastCalledWith("cancel", id);
+      expect(error).toHaveBeenCalledWith("dictation_failed");
+    } else if (mode === "stop") {
+      dictateButton.click();
+      receive({ phaseFor: id, phase: "listening" });
+      expect(dictate).toHaveBeenLastCalledWith("finish", id);
+      receive({ id, status: "done" });
+    } else {
+      receive({ phaseFor: id, phase: "listening" });
+      expect(status.textContent).toBe("personalInbox.dictatingVoice");
+      vi.advanceTimersByTime(59999);
+      receive({ phaseFor: id, phase: "listening" });
+      receive({ phaseFor: id, phase: "preparing" });
+      expect(dictate).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(1);
+      expect(dictate).toHaveBeenLastCalledWith("finish", id);
+      receive({ id, text: "mở StartupBot" });
+      receive({ id, status: "done" });
+      expect(draft.value).toBe("Plan mở StartupBot");
+      expect(error).not.toHaveBeenCalled();
+    }
+    expect(voice.active).toBe(false);
+  } finally {
+    voice.discard();
+    vi.useRealTimers();
+  }
+});
 
 it("asks again for browser dictation when the account changes and ignores the old session", () => {
   const engines = [];

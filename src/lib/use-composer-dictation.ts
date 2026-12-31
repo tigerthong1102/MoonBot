@@ -5,18 +5,21 @@ import { useStoreSelector } from "@/state/store-select";
 import { useOnCall } from "./call";
 import { activeLocale, t } from "./i18n";
 import { speechLanguage, startVoice } from "./browser-voice";
-import { listensHere, recordsClips, speechBridge } from "./speech";
+import { startTinyDictation, tinyEnabled, tinyLanguage, tinySystemTag } from "./tiny-dictation";
+import { listensHere, recordsClips, registerComposerListening, scribeChosen, speechBridge } from "./speech";
 
-export function useComposerDictation({ draftId, text, onText }: {
+export function useComposerDictation({ draftId, text, onText, onPhase }: {
   draftId: string;
   text: string;
   onText: (text: string) => void;
+  onPhase?: (phase: "preparing" | "listening") => void;
 }) {
   const { capabilities } = useDesktopCapabilities();
   const config = useStoreSelector((state) => state.config);
   const onCall = useOnCall();
   // A Take turns call shown beside the composer owns the speech helper while it runs.
-  const ready = listensHere(capabilities, config) && onCall === null;
+  const ready = onCall === null && (listensHere(capabilities, config)
+    || (tinyEnabled() && !scribeChosen(config)));
   const configNow = useRef(config);
   configNow.current = config;
   const [recording, setRecording] = useState(false);
@@ -35,6 +38,7 @@ export function useComposerDictation({ draftId, text, onText }: {
     if (!recording) return;
     // Chosen once per recording, so a voice change mid-recording cannot stop or insert through another bridge.
     if (session.current.draftId !== draftId) {
+      setSpeechError(null);
       setRecording(false);
       return;
     }
@@ -76,62 +80,132 @@ export function useComposerDictation({ draftId, text, onText }: {
         document.removeEventListener("visibilitychange", hide);
       };
     }
-    const bridge = speechBridge(configNow.current);
-    if (!bridge) { setRecording(false); return; }
-    const cancelSession = () => {
-      if (!active) return;
-      active = false;
-      void bridge.speechStop();
+    const useTiny = tinyEnabled() && !scribeChosen(configNow.current);
+    if (useTiny && document.hidden) {
       setRecording(false);
-    };
-    cancel.current = cancelSession;
-    let finishing = false;
-    finish.current = bridge.speechFinish ? () => {
-      if (finishing || !active) return;
-      finishing = true;
-      void bridge.speechFinish?.().catch(() => {
+      return;
+    }
+    const spoken = useTiny ? tinyLanguage() : "";
+    let cleanup: (() => void) | undefined;
+    function fallback() {
+      if (!active) return;
+      setSpeechError(null);
+      cleanup = previous();
+    }
+    function previous() {
+      // A manual language choice requires a native helper that honors the requested locale.
+      // Clip providers use their own settings and cannot take this per-session language.
+      const bridge = spoken ? window.ogb : speechBridge(configNow.current);
+      const available = spoken
+        ? capabilities.dictation.available && ["apple-speech", "windows-speech"].includes(capabilities.dictation.engine)
+        : listensHere(capabilities, configNow.current);
+      if (!bridge || !available) {
+        setSpeechError(t("composer.dictation.unavailable"));
+        setRecording(false);
+        return;
+      }
+      const cancelSession = () => {
+        if (!active) return;
+        active = false;
+        void bridge.speechStop();
+        setRecording(false);
+      };
+      cancel.current = cancelSession;
+      let finishing = false;
+      finish.current = bridge.speechFinish ? () => {
+        if (finishing || !active) return;
+        finishing = true;
+        void bridge.speechFinish?.().catch(() => {
+          if (!active) return;
+          cancelSession();
+          setSpeechError(t("composer.dictation.failed"));
+        });
+      } : null;
+      const offTranscript = bridge.onSpeechTranscript((line) => update(line.text ?? ""));
+      const offEnd = bridge.onSpeechEnd(({ code, reason, message }) => {
+        if (!active || draft.current.id !== draftId) return;
+        active = false;
+        setRecording(false);
+        if (code === 2) {
+          setSpeechError(t("composer.dictation.macOnly"));
+        } else if (code === 1) {
+          // A refused permission comes with a way to the pane that grants it.
+          setSpeechError(message ?? (reason === "speech-not-authorized" ? withOpenSettings(t("composer.dictation.permission"), "speech")
+            : t(reason === "dictation-disabled" ? "composer.dictation.disabled"
+              : reason === "speech-language-missing" ? "composer.dictation.languageMissing" : "composer.dictation.failed")));
+        }
+      });
+      const start = recordsClips(bridge) ? bridge.speechStart() : bridge.speechStart({
+        fallbackLanguage: speechLanguage(tinySystemTag(spoken), activeLocale()),
+        ...(spoken ? { explicitLanguage: true } : {}),
+      });
+      if (useTiny && active) onPhase?.("listening");
+      void start.catch(() => {
         if (!active) return;
         cancelSession();
         setSpeechError(t("composer.dictation.failed"));
       });
-    } : null;
-    const offTranscript = bridge.onSpeechTranscript((line) => update(line.text ?? ""));
-    const offEnd = bridge.onSpeechEnd(({ code, reason, message }) => {
-      if (!active || draft.current.id !== draftId) return;
+      return () => {
+        if (cancel.current === cancelSession) cancel.current = null;
+        finish.current = null;
+        offTranscript();
+        offEnd();
+        if (active) {
+          active = false;
+          void bridge.speechStop();
+        }
+      };
+    }
+    const unregister = registerComposerListening(() => {
+      // stopListening stops the shared helper itself, before the new call begins.
       active = false;
+      setSpeechError(null);
       setRecording(false);
-      if (code === 2) {
-        setSpeechError(t("composer.dictation.macOnly"));
-      } else if (code === 1) {
-        // A refused permission comes with a way to the pane that grants it.
-        setSpeechError(message ?? (reason === "speech-not-authorized" ? withOpenSettings(t("composer.dictation.permission"), "speech")
-          : t(reason === "dictation-disabled" ? "composer.dictation.disabled"
-            : reason === "speech-language-missing" ? "composer.dictation.languageMissing" : "composer.dictation.failed")));
-      }
     });
-    const start = recordsClips(bridge) ? bridge.speechStart() : bridge.speechStart({ fallbackLanguage: speechLanguage(activeLocale()) });
-    void start.catch(() => {
-      if (!active) return;
-      cancelSession();
-      setSpeechError(t("composer.dictation.failed"));
-    });
+    const hide = () => { if (document.hidden) stop(); };
+    let task: ReturnType<typeof startTinyDictation> | undefined;
+    if (useTiny) {
+      window.addEventListener("pagehide", stop);
+      document.addEventListener("visibilitychange", hide);
+      onPhase?.("preparing");
+      try {
+        setSpeechError("TinyASR · " + t("settings.customThemes.loading"));
+        task = startTinyDictation(activeLocale(), {
+          fallback, update,
+          ready: () => {
+            if (!active) return;
+            setSpeechError(null);
+            onPhase?.("listening");
+          },
+          end: failed => {
+            if (!active) return;
+            setSpeechError(failed ? t("composer.dictation.failed") : null);
+            setRecording(false);
+          },
+        });
+        finish.current = task.finish;
+        cancel.current = () => { active = false; task?.cancel(); setSpeechError(null); };
+      } catch { /* The system recognizer can still be available when workers are disabled. */ }
+    }
+    if (!task) fallback();
     return () => {
-      if (cancel.current === cancelSession) cancel.current = null;
-      finish.current = null;
-      offTranscript();
-      offEnd();
-      if (active) {
-        active = false;
-        void bridge.speechStop();
+      unregister();
+      if (useTiny) {
+        window.removeEventListener("pagehide", stop);
+        document.removeEventListener("visibilitychange", hide);
       }
+      task?.cancel();
+      cleanup?.();
+      active = false;
+      finish.current = cancel.current = null;
     };
-  }, [recording, draftId, onText, stop]);
+  }, [recording, draftId, onText, onPhase, stop]);
 
   const toggle = () => {
     if (recording) {
       if (finish.current) finish.current();
       else stop();
-    } else if (!ready || !speechBridge(config)) {
+    } else if (!ready || (document.hidden && tinyEnabled() && !scribeChosen(configNow.current))) {
       setSpeechError(t("composer.dictation.unavailable"));
     } else {
       session.current = { draftId, base: text, browser: false };

@@ -212,12 +212,28 @@ SFSpeechRecognizer.requestAuthorization { status in
   } else {
     appLocales = []
   }
-  let candidates = Locale.preferredLanguages.map { Locale(identifier: $0) }
-    + [Locale.current] + appLocales + [Locale(identifier: "en-US")]
+  let explicit = args.contains("--explicit-language") ? appLocales.first : nil
+  func matches(_ locale: Locale, _ target: Locale) -> Bool {
+    if #available(macOS 13, *) {
+      return locale.language.languageCode == target.language.languageCode && locale.language.script == target.language.script
+    }
+    return locale.languageCode == target.languageCode
+      && (target.scriptCode == nil || locale.scriptCode == target.scriptCode)
+  }
+  let candidates = explicit.map { requested in
+    [requested] + SFSpeechRecognizer.supportedLocales().filter {
+      matches($0, requested)
+    }.sorted { $0.identifier < $1.identifier }
+  } ?? (Locale.preferredLanguages.map { Locale(identifier: $0) }
+    + [Locale.current] + appLocales + [Locale(identifier: "en-US")])
   guard
     let recognizer = candidates.lazy.compactMap({ SFSpeechRecognizer(locale: $0) })
-      .first(where: { $0.isAvailable })
-  else { fail("recognizer-unavailable") }
+      .first(where: { service in
+        guard service.isAvailable else { return false }
+        guard let explicit else { return true }
+        return matches(service.locale, explicit)
+      })
+  else { fail(explicit == nil ? "recognizer-unavailable" : "speech-language-missing") }
 
   let request = SFSpeechAudioBufferRecognitionRequest()
   request.shouldReportPartialResults = true

@@ -524,11 +524,99 @@ class SpeechDictationTest {
         assertNull(dictation.error.value)
     }
 
+    @Test
+    fun closingDrainsAShortReadAndAcceptsTheRecorderStopSignal() {
+        val data = byteArrayOf(4, 2, 1, 0)
+        assertTrue(microphoneFrame(data, 2, true)!!.contentEquals(byteArrayOf(4, 2)))
+        assertNull(microphoneFrame(data, 0, true))
+        assertNull(microphoneFrame(data, -3, true))
+        assertTrue(runCatching { microphoneFrame(data, -3, false) }.isFailure)
+    }
+
+    @Test
+    fun tinyReplacesHypothesesAndFinishesWithoutStartingTheSystemRecognizer() {
+        val system = FakeEngineFactory()
+        val capture = FakeEngine(true)
+        val dictation = newDictation(system, true, streaming = capture)
+        dictation.toggle("keep")
+        assertTrue(dictation.isStarting.value)
+        capture.listener!!.onReady()
+        assertTrue(dictation.isListening.value)
+        capture.listener!!.onPartial("mở sai")
+        capture.listener!!.onPartial("mở GitHub")
+        assertEquals("mở GitHub", dictation.transcript.value)
+        dictation.toggle("")
+        assertEquals(1, capture.finishes)
+        capture.listener!!.onFinal("Mở GitHub.")
+        assertEquals("Mở GitHub.", dictation.transcript.value)
+        assertEquals(0, system.created)
+    }
+
+    @Test
+    fun unavailablePackKeepsTheFirstLocaleAndIgnoresLateTinyEvents() {
+        val system = FakeEngineFactory()
+        val capture = FakeEngine(true)
+        val dictation = newDictation(system, true, streaming = capture)
+        dictation.toggle("draft")
+        val late = capture.listener!!
+        late.onError(SpeechEngine.ErrorKind.FAILED)
+        assertEquals("en-US", system.engine!!.lastRequest!!.languageTag)
+        late.onPartial("stale")
+        assertEquals("", dictation.transcript.value)
+        system.engine!!.listener!!.onFinal("fresh")
+        assertEquals("fresh", dictation.transcript.value)
+    }
+
+    @Test
+    fun leavingInboxCancelsOnlyItsOwnPendingOrActiveCapture() {
+        for (ready in listOf(false, true)) {
+            val system = FakeEngineFactory()
+            val capture = FakeEngine(true)
+            val mic = newDictation(system, true, streaming = capture, language = "vi")
+            val inbox = MutableStateFlow("")
+            assertTrue(mic.startIsolated(inbox))
+            val late = capture.listener!!
+            if (ready) late.onReady()
+            assertTrue(mic.ownsCapture(inbox))
+            mic.cancelIsolated(inbox)
+            assertFalse(mic.locksComposer())
+            assertEquals(1, capture.cancels)
+            mic.toggle("home")
+            mic.cancelIsolated(inbox)
+            late.onReady()
+            late.onPartial("stale")
+            late.onError(SpeechEngine.ErrorKind.FAILED)
+            assertTrue(mic.isStarting.value)
+            assertEquals("", inbox.value)
+            assertEquals("", mic.transcript.value)
+            assertEquals(0, system.created)
+            mic.stop()
+        }
+    }
+
+    @Test
+    fun explicitTinyLanguageIsRetainedOnSystemFallback() {
+        val system = FakeEngineFactory()
+        val capture = FakeEngine(true)
+        val dictation = newDictation(system, true, streaming = capture, language = "sr-latn")
+        dictation.toggle("draft")
+        assertEquals("sr-Latn", capture.lastRequest!!.languageTag)
+        capture.listener!!.onError(SpeechEngine.ErrorKind.FAILED)
+        assertEquals("sr-Latn", system.engine!!.lastRequest!!.languageTag)
+        dictation.stop()
+    }
+
     private fun newDictation(
         fake: FakeEngineFactory,
         granted: Boolean,
         timeouts: MutableList<() -> Unit> = mutableListOf(),
+        streaming: FakeEngine? = null,
+        language: String? = null,
     ): SpeechDictation = SpeechDictation(
+        localLanguage = { language },
+        localOpener = { streaming?.let { active ->
+            EngineOpener(true) { object : StreamingDictation, SpeechEngine by active {} }
+        } },
         engineFactory = fake,
         hasRecordAudio = { granted },
         requestRecordAudio = { it(granted) },
@@ -537,7 +625,7 @@ class SpeechDictationTest {
         currentLocale = { Locale.US },
         postMain = { it() },
         postDelayed = { delay, block ->
-            assertTrue(delay in 1L..5_000L)
+            assertTrue(delay in 1L..8_000L)
             timeouts.add(block)
         },
     )

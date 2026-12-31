@@ -304,6 +304,8 @@ struct HomeChatStarter: View {
                 if !focused.wrappedValue || capturing {
                     Button(action: toggleDictation) {
                         Image(systemName: capturing ? "stop.fill" : "mic")
+                            .opacity(dictation.isStarting ? 0 : 1)
+                            .overlay { if dictation.isStarting { ProgressView().controlSize(.small) } }
                             .foregroundStyle(capturing ? Color.red : Color.primary)
                             .frame(width: CompanionSpacing.tapTarget, height: CompanionSpacing.tapTarget)
                             .contentShape(Rectangle())

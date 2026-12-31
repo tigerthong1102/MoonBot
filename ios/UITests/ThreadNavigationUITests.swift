@@ -1307,7 +1307,12 @@ final class ThreadNavigationUITests: XCTestCase {
         let bots = app.primaryTab("AI Agents")
         XCTAssertTrue(bots.waitForExistence(timeout: 10))
         if !home {
+            XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
             XCTAssertTrue(app.primaryTab("Home").wait(for: \.isSelected, toEqual: true, timeout: 5))
+            if !standalone && !computerHelp {
+                let recent = app.buttons["home-thread.preview-gmail"]
+                XCTAssertTrue(recent.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            }
             XCTAssertTrue(bots.wait(for: \.isHittable, toEqual: true, timeout: 5))
             bots.tap()
             XCTAssertTrue(bots.wait(for: \.isSelected, toEqual: true, timeout: 5))

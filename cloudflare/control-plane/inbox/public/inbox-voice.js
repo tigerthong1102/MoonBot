@@ -109,6 +109,7 @@ export function voiceComposer({ recordButton, dictateButton, cancelButton, statu
     status.hidden = !active;
     status.textContent = active?.type === "record" ?
       (active.recorder ? t("personalInbox.recordingVoice") : t("personalInbox.startingVoice")) :
+      active?.phase === "preparing" ? t("personalInbox.startingVoice") :
       active ? t("personalInbox.dictatingVoice") : "";
   };
   function release(entry) {
@@ -220,6 +221,9 @@ export function voiceComposer({ recordButton, dictateButton, cancelButton, statu
         "voice_unavailable" : "voice_failed");
     }
   }
+  function timeCapture(entry) {
+    entry.timeout = setTimeout(() => { if (active === entry) dictateButton.click(); }, 60000);
+  }
   async function dictate() {
     if (!bridge) return;
     if (active?.type === "dictate") {
@@ -235,7 +239,8 @@ export function voiceComposer({ recordButton, dictateButton, cancelButton, statu
     const entry = { id: crypto.randomUUID(), type: "dictate", base: draft.value, last: draft.value };
     active = entry;
     changed();
-    entry.timeout = setTimeout(() => { if (active === entry) dictateButton.click(); }, 60000);
+    // Older clients and browser speech do not report a preparation phase.
+    timeCapture(entry);
     try {
       if (!(await bridge.dictate("start", entry.id)) && release(entry)) error("dictation_unavailable");
     } catch {
@@ -256,7 +261,23 @@ export function voiceComposer({ recordButton, dictateButton, cancelButton, statu
       draft.dispatchEvent(new Event("input", { bubbles: true }));
       return;
     }
-    if (entry?.type !== "dictate" || entry.id !== message.id) return;
+    if (entry?.type !== "dictate") return;
+    // Legacy pages treat any matching id as a transcript or completion.
+    if (message.phase === "preparing" || message.phase === "listening") {
+      if (entry.id !== message.phaseFor) return;
+      if (entry.finishing || entry.phase === "listening" || entry.phase === message.phase) return;
+      if (draft.value !== entry.last || !eligible()) { discard(); return; }
+      clearTimeout(entry.timeout);
+      entry.phase = message.phase;
+      if (entry.phase === "preparing") {
+        entry.timeout = setTimeout(() => {
+          if (active === entry) { discard(); error("dictation_failed"); }
+        }, 120000);
+      } else timeCapture(entry);
+      changed();
+      return;
+    }
+    if (entry.id !== message.id) return;
     if (typeof message.text === "string") {
       if (draft.value !== entry.last || !eligible()) { discard(); return; }
       if (!message.text.trim()) return;

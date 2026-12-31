@@ -62,28 +62,31 @@ export function useComposerDictation({ draftId, text, onText, onPhase }: {
         lastText = draft.current.text = base;
         onText(base);
       };
+      let confirmed = "";
       const action = startVoice("native", {
         continuous:true, status:()=>{}, preview,
+        confirmedSpeech(words){ confirmed = words; },
         transcript(words){ update(words); stop(); },
         error(reason){
-          if (reason === "empty") preview("");
+          preview(confirmed);
           stop();
           setSpeechError(t(reason === "permission" ? "browserVoice.permission" : reason === "empty" ? "browserVoice.empty" : "browserVoice.unavailable"));
         },
       });
       finish.current = action.finish;
       cancel.current = () => { active = false; action.cancel(); };
-      const hide = () => { if (document.hidden) stop(); };
-      const logout = (event:StorageEvent) => { if (!event.key || event.key==="startupbot.web.session") stop(); };
+      const discard = () => { preview(""); stop(); };
+      const hide = () => { if (document.hidden) discard(); };
+      const logout = (event:StorageEvent) => { if (!event.key || event.key==="startupbot.web.session") discard(); };
       window.addEventListener("storage", logout);
-      window.addEventListener("pagehide", stop);
+      window.addEventListener("pagehide", discard);
       document.addEventListener("visibilitychange", hide);
       return () => {
         active = false;
         action.cancel();
         finish.current = cancel.current = null;
         window.removeEventListener("storage", logout);
-        window.removeEventListener("pagehide", stop);
+        window.removeEventListener("pagehide", discard);
         document.removeEventListener("visibilitychange", hide);
       };
     }

@@ -52,6 +52,7 @@ export type VoiceService = "tiny" | "native" | "clip" | "live";
 export function startVoice(service:VoiceService, events:{
   status:(state:VoiceStatus)=>void;
   preview:(text:string)=>void;
+  confirmedSpeech?:(text:string)=>void;
   transcript:(text:string)=>void;
   error:(reason:VoiceIssue)=>void;
   continuous?:boolean;
@@ -124,6 +125,7 @@ export function startVoice(service:VoiceService, events:{
       const results=Array.from(event.results);
       const words=results.map(r=>r[0].transcript.trim());
       confirmed=words.filter((_,i)=>results[i].isFinal!==false).join(" ").trim();
+      events.confirmedSpeech?.(confirmed);
       const next=words.join(" ").trim();
       if (next===text || (!next && !hadInterim)) return;
       text=next;

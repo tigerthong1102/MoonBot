@@ -324,7 +324,7 @@ export function installPaidPlanChat({ ipcMain, guard, session, account = session
     if (!owner?.accountToken || owner.cleanupPending || !owner.userId) throw new Error("Sign in to use Startup AI Plan.");
     if (input.accountId !== owner.userId || !matchesPeriod(owner, input) || !UUID.test(input.streamId)) throw new Error("StartupBot account changed before send.");
     // Another window can refresh permissions without changing the account or period.
-    // Apply them to new submissions only. A hold can belong to the current stream.
+    // A pending hold can belong to the current stream.
     if (!verified.allowedModels.has(input.model)) throw new Error("Paid chat model or allowance unavailable.");
     const streamId = input.streamId, controller = new AbortController();
     const entry = { sender: event.sender, streamId, threadId: input.threadId, accountId: owner.userId, accountToken: owner.accountToken,

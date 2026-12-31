@@ -210,8 +210,7 @@ export function StartupBotPlan({detail=false,home=false,verifyOnSignIn=false,onM
   const [eligible,setEligible]=useState(false);
   const [backup,setBackup]=useState<string>();
   const depleted=!!(plan && plan.remaining<=0 && !reserved);
-  // Switch the next empty composer only after a verified zero. A dropped
-  // stream, an unverified account or a held reservation can never trigger a retry.
+  // An interrupted stream, unverified account or outstanding hold does not authorize another charge.
   const canSwitch=depleted && plan?.exhausted===true && !turns.length && !busy && !checkingAccount && !concealed && !unverified &&
     !text && !files.pending && !files.payload && !error && !retry && !opened && !showModels && !!backup;
 

@@ -79,7 +79,6 @@ final class Session: ObservableObject {
     }
     @Published var mobilePlusDraft: MobilePlusDraft?
 
-    // Track presence only. Text and attachments belong to the live editor until it closes.
     @Published private var paidEditors: [UUID: AccountWorkspaceIdentity] = [:]
 
     func setPaidEditor(_ id: UUID, owner: AccountWorkspaceIdentity, dirty: Bool) {
@@ -91,8 +90,7 @@ final class Session: ObservableObject {
         }
     }
 
-    // Navigation to Privacy hides the view but keeps its editor alive. Never retain
-    // its contents in the session or depend on the timing of SwiftUI change events.
+    // SwiftUI keeps the hidden editor alive on the Privacy screen. Retaining its contents here would duplicate private data.
     private struct PlanEditor {
         weak var verification: PlanVerification?
         let owner: AccountWorkspaceIdentity
@@ -1286,8 +1284,7 @@ final class Session: ObservableObject {
                     self.localDrafts?.removeHistory(account: scope.account, generation: scope.historyGeneration)
                     if let roster = self.rosterGeneration, roster.client == current.clientRevision,
                        roster.generation > scope.historyGeneration { return }
-                    // A successful erase guarantees at least N + 1. Reject stale reads of N
-                    // and avoid a second reset when the matching roster reaches this phone.
+                    // A successful erase advances the history generation by at least one.
                     self.rosterGeneration = (current.clientRevision, scope.historyGeneration + 1)
                     self.accountWorkspaceHistoryRevision = UUID()
                     await self.refresh()

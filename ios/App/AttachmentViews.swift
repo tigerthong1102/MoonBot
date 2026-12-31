@@ -24,7 +24,6 @@ private func decodeAttachmentThumbnail(_ data: Data, maximumPixelSize: Int) -> S
     )
 }
 
-/// Normalize the displayed orientation and discard metadata before the plan upload.
 nonisolated func plusPhoto(_ data: Data, name: String) async throws -> PendingMessageAttachment {
     guard data.count <= AttachmentPolicy.maximumImageBytes else {
         throw AttachmentImportError.tooLarge(name, AttachmentPolicy.maximumImageBytes)

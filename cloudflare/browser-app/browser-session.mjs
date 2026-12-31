@@ -25,8 +25,7 @@ export function browserBinding(env, auth, next = auth.id, expiry = auth.exp) {
   return browserSession(env,auth).exchange(auth.id, next, expiry);
 }
 
-// Run in the session object so logout is observed locally, without a network
-// round trip per token. Never persist chat data or forward an account bearer.
+// The session object must not store chat content or forward account credentials.
 export function sessionReply(storage, expected, expiry, response) {
   const reader = response.body.getReader();
   const stream = new ReadableStream({

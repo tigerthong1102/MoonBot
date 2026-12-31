@@ -664,8 +664,6 @@ export function hostedBilling(s, adapter) {
       applyState(c, sub);
       const intent = pendingCancellation(c);
       const change = pendingChange(c);
-      // For scheduling, the old state is no scheduled change. For a removal,
-      // only the exact original scheduled change is evidence of the old state.
       const unchanged = change?.request && sub.state === "active" && sub.renews &&
         Boolean(change.changeId) === Boolean(sub.scheduled);
       // A paused subscription hides its schedule, so neither write is confirmed.

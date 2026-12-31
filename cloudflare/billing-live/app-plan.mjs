@@ -15,8 +15,7 @@ export async function planForUser(stub,user,action,input,via){
  // never proves ownership. The verified user and ledger still authorize every use.
  if(action==='draft'&&input?.chatScope!==undefined&&
     (typeof input.chatScope!=='string'||!/^[0-9a-f]{64}$/.test(input.chatScope)))throw Error('identity');
- // Identity, active order, current grant, approved model and live key are checked by
- // the DO at the operation boundary. Avoid a second status RPC before a streamed send.
+ // The Durable Object verifies the buyer, order, grant, model and key at dispatch.
  const fast=action==='draft'&&(input?.stream===true||input?.prepare===true);
  const s=fast?null:await stub.request('status',user,{});
  if(action==='status'&&s?.kind==='subscription'&&!s.ready&&(s.pending||s.review||s.paid)){

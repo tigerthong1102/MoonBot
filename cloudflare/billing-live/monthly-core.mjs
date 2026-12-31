@@ -95,8 +95,6 @@ function connectAI(s, env, router, http) {
     s.currentAutoPolicy = () => inventory.currentPolicy();
     s.manualCeiling = manualCeiling;
     s.imageModels = ids => inventory.imageModels(ids);
-    // A sale needs a fresh policy, price sheet and usable provider endpoint.
-    // A status refresh may reuse the last verified catalogue.
     let loading, generation = 0, published = 0;
     ai.refreshRoutes = async () => {
       const revision = ++generation;

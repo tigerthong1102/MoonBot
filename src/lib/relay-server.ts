@@ -54,7 +54,6 @@ function ownApiPath(path: string): string | null {
 
 const signInLock = "startupbot.web.sign-in";
 
-// Without Web Locks, keep a short-lived marker while the browser has no shared challenge yet.
 async function signInWithoutLocks(send: () => Promise<Response>): Promise<Response> {
   const busy = () => Response.json({ error: "Workspace changed" }, {
     status: 409, headers: { "x-startupbot-workspace-changed": "1" },

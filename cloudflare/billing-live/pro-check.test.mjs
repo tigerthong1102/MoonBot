@@ -25,7 +25,6 @@ const origin = 'https://billing.startupbot.ai';
 const wrapper = `
   import production, {Acceptance as Real} from './production.mjs';
   export class Acceptance extends Real {
-    // This read-only query exists in the in-memory test bundle only.
     inspectFixture() {
       const {s}=this.init();
       return {

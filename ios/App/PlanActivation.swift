@@ -1,4 +1,3 @@
-// Only a completed usage lookup can confirm that an account has no managed plan.
 struct ManagedPlanCheck {
     let scope: AccountWorkspaceScope
     let name: String?

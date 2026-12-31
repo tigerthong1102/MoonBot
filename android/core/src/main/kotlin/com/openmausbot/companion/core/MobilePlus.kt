@@ -23,7 +23,6 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody
 import okio.BufferedSink
 
-/** Only an authoritative inactive response should remove the chat entry. */
 sealed interface MobilePlusCheck {
     data object Unavailable : MobilePlusCheck
     data object Inactive : MobilePlusCheck

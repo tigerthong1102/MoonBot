@@ -4,8 +4,6 @@ import { DatabaseSync } from "node:sqlite";
 import { registerHooks } from "node:module";
 import { createHash, randomUUID } from "node:crypto";
 
-// Replace only the Workers runtime and its Durable Object storage binding in
-// this test process. All network calls terminate at explicit local fixtures.
 async function workerFixture(t) {
   const native = globalThis.fetch;
   globalThis.fetch = () => { throw Error("unexpected network"); };

@@ -370,8 +370,6 @@ export function inference(s, config, api = openRouter()) {
   function passIdentity(g,k,model) {
     return JSON.stringify([g.id,g.owner,g.end,g.spent,g.credits,k.hash,k.cap,k.workspace,model]);
   }
-  // Chat capabilities are independent from the payment instrument. A paid
-  // subscription must retain normal funding, key rotation and renewal checks.
   const chatEnabled = () => s.prepaidPass === true || s.monthlyChat === true;
   function autoIds(g) {
     if (!chatEnabled() || approved || !s.autoCandidates) return [];

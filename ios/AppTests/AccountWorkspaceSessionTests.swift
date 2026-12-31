@@ -445,6 +445,42 @@ final class AccountWorkspaceSessionTests: XCTestCase {
         return try await session.decideGroupConsent(snapshot, accepted: true, scope: scope, groupID: AccountWorkspaceFixture.group)
     }
 
+    func testInactiveBalanceReadPreservesDraftUntilPlanAccessIsChecked() async throws {
+        AccountWorkspaceFixture.reset()
+        let (connection, transport, client) = try newClient()
+        let session = Session(fixtureClient: client)
+        addTeardownBlock {
+            await session.disconnectFixtureAndWait()
+            transport.invalidateAndCancel()
+            AccountSharingPreference.forget(connection.id)
+            AccountWorkspaceFixture.reset()
+        }
+        let scope = try XCTUnwrap(session.accountWorkspaceScope)
+        let status = try await client.mobilePlusStatus(beforeDispatch: {})
+        let plan = try XCTUnwrap(status)
+        try session.verifyRosterGeneration(plan.historyGeneration, scope: scope)
+        let file = PendingMessageAttachment(data: Data([1]), name: "draft.txt", mime: "text/plain", kind: .file)
+        let pending = UUID()
+        session.mobilePlusDraft = MobilePlusDraft(owner: plan, text: "Draft", files: [file], model: nil,
+            pending: pending, dispatched: true, turns: [], importFailed: false, limitNotice: nil)
+
+        XCTAssertFalse(AIPlanLink.matchesGateway(connection, origin: MobileChatButton.connection?.activeEndpoint?.url))
+        guard case .inactive = await session.readMobilePlus(scope) else {
+            return XCTFail("The fixture is outside the managed gateway")
+        }
+        let saved = try XCTUnwrap(session.mobilePlusDraft?.verified(for: plan))
+        XCTAssertEqual(saved.text, "Draft")
+        XCTAssertEqual(saved.files, [file])
+        XCTAssertEqual(saved.pending, pending)
+        XCTAssertTrue(saved.dispatched)
+        XCTAssertTrue(session.hasUnsavedHomeChanges(text: "", provider: ProviderHome()))
+
+        guard case .inactive = await session.checkMobilePlus(scope) else {
+            return XCTFail("The plan must still be inactive")
+        }
+        XCTAssertNil(session.mobilePlusDraft)
+    }
+
     func testParkedPlanDraftRequiresConfirmationUntilClearedOrWorkspaceReplaced() async throws {
         AccountWorkspaceFixture.reset()
         let (_, transport, client) = try newClient()

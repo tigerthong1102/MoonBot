@@ -374,8 +374,7 @@ export function routeInventory(router,enabled=ids=>ids){
        const rate=row&&liveCatalog([{...row,pricing:e.pricing}],{version:()=>true}).get(flash);
        return rate&&fields.every(k=>rate[k]<=rule[k]);
      });
-     // A reviewed alternative for the private Flash pass. Same exact model, provider
-     // allowlist, collection policy, context and live price checks. No request replay.
+     // Only the same Flash model and approved providers qualify. Replaying a request can double-charge the buyer.
      const fast=rule?.id==="deepseek/deepseek-v4-flash"
        ? data.endpoints.filter(e=>e.tag==="cohere/fp8" && e.provider_name==="Cohere" && e.uptime_last_30m>=99)
        : [];

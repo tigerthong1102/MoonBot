@@ -736,7 +736,6 @@ private fun SourceMenu(label: String, value: String, choices: List<String>, enab
     }
 }
 
-/** The shared phone composer never picks a transport. Its caller owns consent and dispatch. */
 @Composable
 internal fun PhoneComposerBar(
     draft: String, change: (String) -> Unit, mic: PhoneDraftDictation, canDictate: () -> Boolean,

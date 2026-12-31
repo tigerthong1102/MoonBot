@@ -517,7 +517,6 @@ final class PlanDraftWork {
     }
 }
 
-// Keep the draft accessible if the plan expires or runs out while the user types.
 // Starting again is explicit. No text is forwarded to a recovered Plus account.
 private struct PlanDraftRecovery: View {
     let verification: PlanVerification

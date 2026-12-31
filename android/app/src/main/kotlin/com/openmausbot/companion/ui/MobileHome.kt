@@ -59,7 +59,6 @@ internal class HomeDraftModel : ViewModel() {
     private var plus: PlusDraft? = null
     private var consideredPaidHome = false
 
-    // A late status response must never move the user away after they started another draft.
     fun openPaidHome(draft: PlusDraft, idle: Boolean): Boolean {
         if (consideredPaidHome || draft !== plus) return false
         consideredPaidHome = true

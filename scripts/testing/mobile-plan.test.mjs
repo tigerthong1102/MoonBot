@@ -74,8 +74,7 @@ it("requires the approved issuer, native-only request and enabled service", asyn
     expect((await post(status, {}, headers)).status).toBe(403);
   expect((await post(status, { account:"bob" })).status).toBe(400);
   expect(billing).not.toHaveBeenCalled();
-  // Issuer identity is pinned to the database on first launch. Use a fresh
-  // gateway with its own verified user to exercise an unapproved issuer.
+  // The gateway binds issuer identity to its database on first launch.
   await fixture.close();
   fixture = await startMobileFixture();
   fixture.settings.mobilePlus = true;

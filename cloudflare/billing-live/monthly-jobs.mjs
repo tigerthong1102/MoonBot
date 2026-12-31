@@ -100,8 +100,7 @@ export function monthlyJobs(s,payments,ai,resumeAt) {
 
   function needsAI(now) {
     if (s.get('SELECT 1 FROM grants WHERE end>? LIMIT 1',now)) return true;
-    // The first successful AI connection creates these tables before pinning
-    // keyId. Expiry does not clear held charges or revoke a provider key.
+    // Expiry does not release held charges or revoke a provider key.
     if (!s.get('SELECT 1 FROM monthly_identity WHERE keyId IS NOT NULL')) return false;
     return !!(s.get("SELECT 1 FROM ai_keys WHERE state IN ('ready','disabling','assigning') AND hash IS NOT NULL LIMIT 1") ||
       s.get('SELECT 1 '+settlement+' LIMIT 1'));

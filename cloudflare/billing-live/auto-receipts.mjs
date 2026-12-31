@@ -1,5 +1,4 @@
 // OpenRouter public endpoint receipt identities, 2026-12-30.
-// Each row binds the reviewed canonical version to provider, name and price bounds.
 export const receiptDirectory = new Map(Object.entries({"openai/gpt-6-luna":["openai/gpt-6-luna-20260922",[["openai","OpenAI",0.05,0.25,0.0625,0.25],["google-vertex","Google",0.1,0.5,0.125,0.5],["amazon-bedrock","Amazon Bedrock",0.1,0.5,0.125,0.5],["openai","OpenAI",0.1,0.5,0.125,0.5],["openai","OpenAI",0.2,1,0.25,1]]],
 "openai/gpt-6.3-astra":["openai/gpt-6.3-astra-20261211",[["google-vertex","Google",8,40,10,40],["amazon-bedrock","Amazon Bedrock",8,40,10,40],["openai","OpenAI",8,40,10,40],["openai","OpenAI",16,80,20,80]]],
 "anthropic/claude-opus-5.6":["anthropic/claude-opus-5.6-20261221",[["google-vertex","Google",4,20,8,20],["anthropic","Anthropic",4,20,8,20]]],

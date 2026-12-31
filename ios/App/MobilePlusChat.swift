@@ -45,7 +45,6 @@ extension Session {
         return result
     }
 
-    // A balance refresh must not mutate any parked conversation.
     func readMobilePlus(_ scope: AccountWorkspaceScope) async -> MobilePlusAvailability {
         do {
             let entry = try await mobilePlus(scope)
@@ -103,7 +102,7 @@ struct PlanOnlyChat: View {
         }
         .onChange(of: phase == .active ? session.managedSnapshotIdentity(for: connectionID) : nil,
                   initial: true) { _, owner in
-            // AccountUsageView verifies its own permit. Never infer Plus access from a snapshot.
+            // A cached balance is not an authorization grant.
             if let owner, entry?.scope.identity != owner { checked = owner }
         }
         .task(id: scope.map { PlusPoll(scope: $0, refresh: refresh) }) {

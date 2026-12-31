@@ -25,8 +25,9 @@ history and final tree using both the base and proposed policy.
 
 For the transition from `21e08f23`, the legacy guard checks the entire
 history of #732. It recognizes the four app and relay inputs for ws 8.23.2
-at `ffdd963b` as historical records only. The tip must use the verified
-8.23.4 inputs. All four files must match as a set, including mode.
+from `ffdd963b` through `5130b571` as historical records only. The tip must
+use the verified 8.23.4 inputs. All four files must match as a set,
+including mode.
 Subsequent bases use their own guard directly. This decision does not
 authorize a source import or a release.
 

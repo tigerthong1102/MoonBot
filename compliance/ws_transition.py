@@ -4,7 +4,7 @@ import sys
 
 
 BASE = '21e08f23ac11a5e71470b9db5a05aeae31a740e2'
-PREVIOUS_COMMIT = 'ffdd963be40f41995de23a05729cd384cedc6a92'
+PUBLISHED = '5130b57193cfdb40dfb4075391ae0ad8040c9bc6'
 PREVIOUS = {
     'package.json': '87239c8ba6b8991d304d361e5bd5f67a643e4e6f43aaecf1295eb88c801cc42e',
     'pnpm-lock.yaml': '222806bfdff625cfbc46d68f0e49f892161a65ef7f29b660bca4e9e02eae2140',
@@ -24,25 +24,26 @@ def check(legacy, repo, base, head):
     guard = legacy.Guard()
     entries = legacy.tree(repo, head, *INPUTS)
     original = legacy.tree(repo, base, *INPUTS)
-    previous = None
+    previous = published = None
     for commit in legacy.git(repo, 'rev-list', head, '^' + base).decode().splitlines():
         snapshot = legacy.tree(repo, commit, *INPUTS)
         if snapshot == original or snapshot == entries:
             continue
         if previous is None:
+            published = set(legacy.git(repo, 'rev-list', PUBLISHED, '^' + base).decode().splitlines())
             legacy.require(snapshot.keys() == PREVIOUS.keys(), 'Incomplete ws history at ' + commit)
             for path, digest in PREVIOUS.items():
                 mode, oid = snapshot[path]
                 legacy.require(mode == '100644' and legacy.sha(legacy.git(repo, 'cat-file', 'blob', oid)) == digest,
                                'Unexpected ws history at ' + commit)
             previous = snapshot
-        legacy.require(snapshot == previous, 'Unexpected ws history at ' + commit)
-    history = guard.policy.setdefault('historicalReviews', {}).setdefault(PREVIOUS_COMMIT, {})
-    for path, digest in PREVIOUS.items():
-        history[path] = {
-            'category': 'C', 'sha256': digest,
-            'evidence': 'Verified ws 8.23.2 npm archive and MIT license at the original update.',
-        }
+        legacy.require(snapshot == previous and commit in published, 'Unexpected ws history at ' + commit)
+        history = guard.policy.setdefault('historicalReviews', {}).setdefault(commit, {})
+        for path, digest in PREVIOUS.items():
+            history.setdefault(path, {
+                'category': 'C', 'sha256': digest,
+                'evidence': 'Verified ws 8.23.2 npm archive and MIT license at the original update.',
+            })
     legacy.require(entries.keys() == INPUTS.keys(), 'Incomplete ws transition')
     for path, digest in INPUTS.items():
         mode, oid = entries[path]

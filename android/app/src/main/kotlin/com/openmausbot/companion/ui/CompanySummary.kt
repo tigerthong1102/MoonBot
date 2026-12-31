@@ -119,6 +119,7 @@ internal class CompanyDraftBuffer {
     var input by mutableStateOf<CompanyProfileInput?>(null)
     val registrations = mutableStateMapOf<String, CompanyRegistration>()
     val registrationFields = mutableStateMapOf<String, List<RegistrationField>>()
+    val registrationWrites = mutableMapOf<String, CompanyRegistration>()
     val renames = mutableStateMapOf<String, CompanyOperation.Rename>()
     val memories = mutableStateMapOf<String, MemoryDraft>()
     val files = CompanyFilePicker()
@@ -130,9 +131,9 @@ internal class CompanyDraftBuffer {
     fun authorize(key: String, index: CompanyIndex) {
         if (scopeKey != key || !index.canManageProfiles) discard()
         scopeKey = key
-        if (registrations.isNotEmpty() || renames.isNotEmpty() || memories.isNotEmpty()) {
+        if (registrations.isNotEmpty() || registrationWrites.isNotEmpty() || renames.isNotEmpty() || memories.isNotEmpty()) {
             val ids = index.companies.mapTo(mutableSetOf()) { it.id }
-            registrations.keys.filterNot { it in ids }.forEach { clearRegistration(it) }
+            (registrations.keys + registrationWrites.keys).filterNot { it in ids }.forEach { clearRegistration(it) }
             renames.keys.filterNot { it in ids }.forEach { renames.remove(it) }
             memories.keys.filterNot { it in ids }.forEach { memories.remove(it) }
         }
@@ -157,12 +158,14 @@ internal class CompanyDraftBuffer {
     fun clearRegistration(id: String) {
         registrations.remove(id)
         registrationFields.remove(id)
+        registrationWrites.remove(id)
     }
 
     fun discard() {
         clearCreation()
         registrations.clear()
         registrationFields.clear()
+        registrationWrites.clear()
         renames.clear()
         memories.clear()
         files.clear()

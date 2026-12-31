@@ -1635,8 +1635,9 @@ final class AccountWorkspaceSessionTests: XCTestCase {
         let scope = try XCTUnwrap(session.companyWorkspaceScope)
         let owner = CompanyOwner(account: AccountWorkspaceFixture.consentAccount, historyGeneration: 0)
         let company = try companyWithRegistration()
+        let unexpected: @MainActor @Sendable () -> Void = { XCTFail("No write should have been dispatched") }
         let prior = try await session.performCompanyRegistration(.read, company: company, in: scope, owner: owner,
-                                                                 whilePresented: { true })
+                                                                 beforeSave: unexpected, whilePresented: { true })
         XCTAssertEqual(prior.id, company.id)
         XCTAssertNil(prior.registration)
         let save = CompanyRegistrationRequest.save(prior, CompanyRegistration(legalName: "Fixture", number: "012"))
@@ -1645,7 +1646,7 @@ final class AccountWorkspaceSessionTests: XCTestCase {
             for action in [CompanyRegistrationRequest.read, save] {
                 do {
                     _ = try await session.performCompanyRegistration(action, company: company, in: scope, owner: owner,
-                                                                     whilePresented: { true })
+                                                                     beforeSave: unexpected, whilePresented: { true })
                     XCTFail("Private data must stay in its verified account and history")
                 } catch let error as URLError { XCTAssertEqual(error.code, .cannotParseResponse) }
             }
@@ -1654,13 +1655,13 @@ final class AccountWorkspaceSessionTests: XCTestCase {
         let before = AccountWorkspaceFixture.captures().count
         do {
             _ = try await session.performCompanyRegistration(save, company: company, in: scope, owner: owner,
-                                                             whilePresented: { false })
+                                                             beforeSave: unexpected, whilePresented: { false })
             XCTFail("A dismissed sheet cannot save")
         } catch is CancellationError {}
         session.replaceFixtureClient(client, restartRuntime: false)
         do {
             _ = try await session.performCompanyRegistration(save, company: company, in: scope, owner: owner,
-                                                             whilePresented: { true })
+                                                             beforeSave: unexpected, whilePresented: { true })
             XCTFail("Replacing the client must invalidate the editor")
         } catch is CancellationError {}
         let captures = AccountWorkspaceFixture.captures()
@@ -1686,15 +1687,21 @@ final class AccountWorkspaceSessionTests: XCTestCase {
         let prior = try await session.performCompanyRegistration(.read, company: company, in: scope, owner: owner,
                                                                  whilePresented: { true })
         AccountWorkspaceFixture.rotateAfterHistoryRead()
+        let dispatch = CompanyPresentation()
+        let initial = dispatch.ticket
         do {
             let save = CompanyRegistrationRequest.save(prior, CompanyRegistration(legalName: "Fixture"))
             _ = try await session.performCompanyRegistration(save, company: company, in: scope, owner: owner,
-                                                             whilePresented: { true })
+                beforeSave: {
+                    XCTAssertEqual(dispatch.ticket, initial)
+                    dispatch.ticket = UUID()
+                }, whilePresented: { true })
             XCTFail("A generation change after GET must reject the POST")
         } catch {
             guard case APIError.status(code: 409, message: "history_changed") = error else { throw error }
             XCTAssertTrue(CompanyOwner.requiresVerification(after: error))
         }
+        XCTAssertNotEqual(dispatch.ticket, initial)
         do {
             _ = try await session.verifiedCompanyDirectory(in: scope, expecting: owner)
             XCTFail("The old history generation must no longer open the directory")
@@ -1837,6 +1844,72 @@ final class AccountWorkspaceSessionTests: XCTestCase {
         }
     }
 
+    func testRegistrationLostResponseRequiresExactNextSaveForVerifiedOwner() throws {
+        let identity = AccountWorkspaceIdentity(connectionID: "one", clientRevision: UUID(), historyRevision: UUID())
+        let scope = AccountWorkspaceScope(identity: identity, liveRevision: UUID())
+        let owner = CompanyOwner(account: "owner", historyGeneration: 4)
+        func record(_ revision: Int, _ name: String, id: String = "one") throws -> CompanyRegistrationSnapshot {
+            try JSONDecoder().decode(CompanyRegistrationSnapshot.self, from: Data("""
+            {"id":"\(id)","revision":\(revision),"registration":{"legalName":"\(name)","number":"123","authority":"Office","issuedOn":""}}
+            """.utf8))
+        }
+        let prior = try record(2, "Old")
+        let matching = try record(3, "Local")
+        XCTAssertNil(CompanyRegistrationDraft.Submission(.read, ticket: UUID(), scope: scope, owner: owner))
+        for name in ["Local", "  Local  "] {
+            let value = CompanyRegistration(legalName: name, number: " 123 ", authority: " Office ")
+            var draft = CompanyRegistrationDraft(identity: identity, owner: owner, snapshot: prior, value: value)
+            func review(_ result: CompanyRegistrationSnapshot, paused: Bool = false, rejected: Bool = false,
+                        newScope: AccountWorkspaceScope? = nil, newOwner: CompanyOwner? = nil) -> CompanyRegistrationDraft.Recovery {
+                draft.reconcile(result, in: newScope ?? scope, owner: newOwner ?? owner, companyID: "one",
+                                paused: paused, rejected: rejected)
+            }
+            XCTAssertEqual(review(matching), .conflict, "A matching edit alone is not evidence of a submitted save")
+            let save = CompanyRegistrationRequest.save(prior, try XCTUnwrap(value.normalized))
+            draft.submission = try XCTUnwrap(CompanyRegistrationDraft.Submission(save, ticket: UUID(), scope: scope, owner: owner))
+            XCTAssertEqual(review(prior), .unchanged)
+            XCTAssertEqual(review(matching), .saved)
+            XCTAssertEqual(review(try record(3, "Remote")), .conflict)
+            XCTAssertEqual(review(try record(4, "Local")), .conflict)
+            XCTAssertEqual(review(try record(3, "Local", id: "other")), .conflict)
+            XCTAssertEqual(review(matching, paused: true), .conflict)
+            XCTAssertEqual(review(matching, rejected: true), .conflict)
+            XCTAssertEqual(review(matching, newOwner: .init(account: "other", historyGeneration: 4)), .conflict)
+            XCTAssertEqual(review(matching, newOwner: .init(account: "owner", historyGeneration: 5)), .conflict)
+            XCTAssertEqual(review(matching, newScope: .init(identity: identity, liveRevision: UUID())), .conflict)
+            XCTAssertEqual(draft.value, value)
+        }
+    }
+
+    func testRegistrationLostClearRequiresExplicitDeletionAndMatchingRevision() throws {
+        let identity = AccountWorkspaceIdentity(connectionID: "one", clientRevision: UUID(), historyRevision: UUID())
+        let scope = AccountWorkspaceScope(identity: identity, liveRevision: UUID())
+        let owner = CompanyOwner(account: "owner", historyGeneration: 4)
+        let prior = try JSONDecoder().decode(CompanyRegistrationSnapshot.self, from: Data("""
+        {"id":"one","revision":2,"registration":{"legalName":"Old","number":"123","authority":"","issuedOn":""}}
+        """.utf8))
+        func cleared(_ revision: Int) throws -> CompanyRegistrationSnapshot {
+            try JSONDecoder().decode(CompanyRegistrationSnapshot.self, from:
+                Data(#"{"id":"one","revision":\#(revision),"registration":null}"#.utf8))
+        }
+        let result = try cleared(3)
+        let value = try XCTUnwrap(prior.registration)
+        var draft = CompanyRegistrationDraft(identity: identity, owner: owner, snapshot: prior, value: value)
+        func review(_ latest: CompanyRegistrationSnapshot, paused: Bool = false, rejected: Bool = false) -> CompanyRegistrationDraft.Recovery {
+            draft.reconcile(latest, in: scope, owner: owner, companyID: "one", paused: paused, rejected: rejected)
+        }
+        XCTAssertEqual(review(result), .conflict)
+        let clear = CompanyRegistrationRequest.save(prior, nil)
+        draft.submission = try XCTUnwrap(CompanyRegistrationDraft.Submission(clear, ticket: UUID(), scope: scope, owner: owner))
+        XCTAssertEqual(review(prior), .unchanged)
+        XCTAssertEqual(review(result), .saved)
+        XCTAssertEqual(review(try cleared(4)), .conflict)
+        XCTAssertEqual(review(result, paused: true), .conflict)
+        XCTAssertEqual(review(result, rejected: true), .conflict)
+        draft = .init(identity: identity, owner: owner, snapshot: prior, value: .init(), submission: draft.submission)
+        XCTAssertEqual(review(result), .conflict, "An incomplete draft must never be interpreted as a clear")
+    }
+
     func testRegistrationConflictComparesOnlyEditedFieldsWithVerifiedNewValues() throws {
         let identity = AccountWorkspaceIdentity(connectionID: "one", clientRevision: UUID(), historyRevision: UUID())
         let scope = AccountWorkspaceScope(identity: identity, liveRevision: UUID())
@@ -1868,6 +1941,17 @@ final class AccountWorkspaceSessionTests: XCTestCase {
         XCTAssertNil(review(cleared)?.number)
         XCTAssertEqual(draft.snapshot, prior)
         XCTAssertEqual(draft.value, value)
+        let padded = CompanyRegistration(legalName: " Old ", number: " Private ", authority: " Issuer ")
+        let unchanged = CompanyRegistrationDraft(identity: identity, owner: owner, snapshot: prior, value: padded)
+        XCTAssertNil(CompanyRegistrationConflict(draft: unchanged, refreshed: cleared, in: scope, owner: owner,
+                                                 companyID: "one", paused: false))
+        let partial = CompanyRegistration(legalName: " Local ", number: " Private ", authority: " Issuer ", issuedOn: "2026-")
+        let incomplete = CompanyRegistrationDraft(identity: identity, owner: owner, snapshot: prior, value: partial)
+        let changed = try XCTUnwrap(CompanyRegistrationConflict(draft: incomplete, refreshed: cleared, in: scope,
+                                                               owner: owner, companyID: "one", paused: false))
+        XCTAssertEqual(changed.issuedOn?.local, "2026-")
+        XCTAssertNil(changed.number)
+        XCTAssertNil(changed.authority)
     }
 
     func testRegistrationConflictCannotCrossOwnerHistoryCompanyOrLiveScope() throws {

@@ -1,14 +1,15 @@
-// Accept code entry from a localized numeric keyboard without converting
-// passwords, punctuation, or recovery keys. Always keep leading zeros.
+function asciiDigits(text) {
+  return text.replace(/\p{Decimal_Number}/gu, digit => {
+    const point = digit.codePointAt(0);
+    let first = point;
+    while (/\p{Decimal_Number}/u.test(String.fromCodePoint(first - 1))) first--;
+    return String((point - first) % 10);
+  });
+}
 function localizeCodeField(field) {
-  const digits = new Map();
-  for (const locale of [document.documentElement.lang || "en", "ar-u-nu-arab", "fa-u-nu-arabext", "en-u-nu-fullwide"]) {
-    const number = new Intl.NumberFormat(locale);
-    for (let n = 0; n < 10; n++) digits.set(number.format(n), String(n));
-  }
   function normalize(event) {
     if (event.isComposing) return;
-    const text = field.value.replace(/\p{Decimal_Number}/gu, digit => digits.get(digit) ?? digit);
+    const text = asciiDigits(field.value);
     if (text !== field.value) {
       const caret = field.selectionStart;
       field.value = text;
@@ -26,6 +27,10 @@ export function accountSignIn({el,call,run,translate:t,status,signedIn}) {
   let step = "address", busy = false, sending = false, usePassword = false;
   let lastEmail = email.value.trim();
   const sendCode = el("methodChoice");
+  const factorValue = () => {
+    const text = factor.value.trim();
+    return /^\p{Decimal_Number}{6}$/u.test(text) ? asciiDigits(text) : text;
+  };
   email.autocomplete = "username";
   el("loginButton").setAttribute("aria-live", "polite");
   const values = () => {
@@ -46,11 +51,11 @@ export function accountSignIn({el,call,run,translate:t,status,signedIn}) {
       field.required = !field.hidden;
     }
     el("loginButton").hidden = false;
-    const label = t(busy ? "loading" : "sign");
+    const label = t(busy ? "loading" : step === "pending" ? "tryAgain" : "sign");
     if (el("loginButton").textContent !== label) el("loginButton").textContent = label;
     el("loginButton").disabled = busy || (entering && (!email.validity.valid || !password.value))
       || (step === "email" && !/^\d{8}$/.test(otp.value.trim()))
-      || (step === "factor" && !/^[!-~]{6,128}$/.test(factor.value.trim()));
+      || (step === "factor" && !/^[!-~]{6,128}$/.test(factorValue()));
     el("change").disabled = busy;
   }
   function move(next) {
@@ -67,7 +72,6 @@ export function accountSignIn({el,call,run,translate:t,status,signedIn}) {
     move("address");
   }
   localizeCodeField(otp);
-  localizeCodeField(factor);
   sendCode.onclick = () => {
     if (busy || step !== "address" || !email.reportValidity()) return;
     run(async () => {
@@ -109,16 +113,16 @@ export function accountSignIn({el,call,run,translate:t,status,signedIn}) {
         const result = await call("beginLogin", {email:email.value.trim(), method:"password"});
         if (result.step !== "password") throw Error("verification");
       }
-      const response = await call("login", {
+      const response = await call("login", step === "pending" ? {save:true} : {
         value:usePassword ? password.value : otp.value.trim(),
-        factor:factor.value.trim(), save:true,
+        factor:factorValue(), save:true,
       });
       factor.value = "";
       if (response.step === "factor") return move("factor");
       values();
-      if (response.step === "pending") {
-        move("pending");
-        status("verification");
+      if (response.step === "pending" || response.step === "reenter") {
+        move(response.step === "pending" ? "pending" : usePassword ? "address" : "email");
+        status("unavailable");
         return;
       }
       if (response.ok !== true) throw Error("verification");

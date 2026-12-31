@@ -6,10 +6,13 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
 
 class NativeAccountLoginTest {
     private val address = "new@example.invalid"
@@ -48,6 +51,35 @@ class NativeAccountLoginTest {
             assertEquals(NativeAccountLogin.Challenge.APPROVED, final)
         }
         assertEquals(5, paths.size)
+    }
+
+    @Test fun bothSignInMethodsConvertOnlySixDecimalDigitsAndPreserveRecoveryCodes() = runBlocking {
+        val factors = listOf("۰۱۲۳۴۵" to "012345", "０１２３４５" to "012345", "𝟎𝟏𝟐𝟑𝟒𝟓" to "012345",
+            "0۱２3۴5" to "012345", "۰۱۲۳۴" to "۰۱۲۳۴", "０１２３４５６" to "０１２３４５６",
+            "0A۲B３C" to "0A۲B３C", "AB-۰۱۲۳۴۵" to "AB-۰۱۲۳۴۵", "①23456" to "①23456")
+        for (password in listOf("", "０１２３４５")) {
+            for ((typed, expected) in factors) {
+                val api = NativeAccountLogin(OkHttpClient.Builder().addInterceptor { chain ->
+                    val request = chain.request()
+                    val body = Buffer().also { requireNotNull(request.body).writeTo(it) }
+                    val data = CompanionJson.parseToJsonElement(body.readUtf8()).jsonObject
+                    assertEquals(expected, data.getValue("code").jsonPrimitive.content)
+                    if (password.isEmpty()) {
+                        assertEquals("/api/auth/mobile/confirm", request.url.encodedPath)
+                        assertEquals("00123456", data.getValue("otp").jsonPrimitive.content)
+                        assertNull(data["password"])
+                    } else {
+                        assertEquals("/api/auth/mobile/password", request.url.encodedPath)
+                        assertEquals(password, data.getValue("password").jsonPrimitive.content)
+                        assertNull(data["otp"])
+                    }
+                    Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                        .body("""{"ok":true}""".toResponseBody()).build()
+                }.build())
+                val result = api.confirm(address, grant, "00123456", password, typed, if (password.isEmpty()) null else "test-check")
+                assertEquals(NativeAccountLogin.Challenge.APPROVED, result)
+            }
+        }
     }
 
     @Test fun lostSendResponseKeepsTheGrantAndDoesNotResend() = runBlocking {

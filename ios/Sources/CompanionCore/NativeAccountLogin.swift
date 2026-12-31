@@ -86,6 +86,17 @@ public struct NativeAccountLogin: Sendable {
         }
     }
 
+    static func normalizedFactor(_ factor: String) -> String {
+        let scalars = factor.unicodeScalars
+        guard scalars.count == 6 else { return factor }
+        var digits = ""
+        for scalar in scalars {
+            guard scalar.properties.numericType == .decimal, let digit = scalar.properties.numericValue else { return factor }
+            digits += String(Int(digit))
+        }
+        return digits
+    }
+
     public func confirm(email: String, device: CompanionClient.MobileDevice,
                         otp: String, password: String = "", factor: String = "", check: String? = nil) async throws -> Challenge {
         _ = try device.browserURL()
@@ -95,7 +106,7 @@ public struct NativeAccountLogin: Sendable {
             guard check != nil else { throw Failure.unavailable }
             data["password"] = password
         }
-        if !factor.isEmpty { data["code"] = factor }
+        if !factor.isEmpty { data["code"] = Self.normalizedFactor(factor) }
         let result: Reply
         do {
             result = try await post(password.isEmpty ? "/api/auth/mobile/confirm" : "/api/auth/mobile/password", data, check: check)

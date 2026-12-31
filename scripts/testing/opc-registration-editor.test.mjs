@@ -352,6 +352,81 @@ it.each([false,true])("reloads a conflicting removal without a replay using the 
   expect(writes[0].registration).toBeNull();
 });
 
+it.each([true, false])("keeps the draft when the company pauses before save and resumes without a write, desktop=%s", async desktop => {
+  let paused = true;
+  const { edit, content, notice, calls, writes } = await open({
+    desktop,
+    save: () => { throw Object.assign(Error(), { status: 409, code: "opc_paused" }); },
+    refresh: record => ({ ...record, revision: paused ? 5 : 6, paused }),
+  });
+  const form = await edit();
+  form.requestSubmit();
+  await vi.waitFor(() => expect(notice.querySelector("button")).toBeTruthy());
+  expect(notice.textContent).toContain(companyText("en")("opc_locked"));
+  expect(form.querySelector("[name=legalName]").readOnly).toBe(true);
+  form.requestSubmit();
+  notice.querySelector("button").click();
+  await vi.waitFor(() => expect(form.isConnected).toBe(false));
+  const draft = () => content.querySelector("[name=legalName]");
+  expect(draft().value).toBe("Alice draft");
+  expect(draft().readOnly).toBe(true);
+  paused = false;
+  notice.querySelector("button").click();
+  await vi.waitFor(() => expect(draft().readOnly).toBe(false));
+  expect(draft().value).toBe("Alice draft");
+  expect(calls.slice(-4)).toEqual(["registrationRead", "read", "registrationRead", "read"]);
+  expect(writes).toHaveLength(1);
+});
+
+it.each([true, false])("keeps remote edits for fields changed only by surrounding spaces, desktop=%s", async desktop => {
+  const { edit, content, notice, writes } = await open({
+    desktop,
+    save: () => { throw Object.assign(Error(), { status: 409, code: "opc_changed" }); },
+    reread: () => ({ id: "studio", revision: 3, registration: { legalName: "Updated", number: "200", authority: "Office" } }),
+    refresh: record => ({ ...record, revision: 5, registrationRevision: 3 }),
+  });
+  const form = await edit();
+  form.querySelector("[name=number]").value = " 100 ";
+  form.querySelector("[name=authority]").value = "   ";
+  form.requestSubmit();
+  await vi.waitFor(() => expect(notice.querySelector("button")).toBeTruthy());
+  notice.querySelector("button").click();
+  await vi.waitFor(() => expect(content.querySelector("[data-registration-edit]")).toBeTruthy());
+  expect(content.querySelectorAll("[data-registration-saved]")).toHaveLength(1);
+  content.querySelector("[data-registration-edit]").click();
+  await vi.waitFor(() => expect(form.isConnected).toBe(false));
+  expect(content.querySelector("[name=legalName]").value).toBe("Alice draft");
+  expect(content.querySelector("[name=number]").value).toBe("200");
+  expect(content.querySelector("[name=authority]").value).toBe("Office");
+  expect(writes).toHaveLength(1);
+});
+
+it.each([
+  [409, "opc_paused", 3],
+  [409, "opc_changed", 3],
+  [503, "opc_unavailable", 4],
+])("does not infer a receipt from matching text after %s %s and revision %s", async (status, code, revision) => {
+  let paused = code === "opc_paused";
+  const { edit, content, notice, writes } = await open({
+    save: () => { throw Object.assign(Error(), { status, code }); },
+    reread: () => ({ id: "studio", revision: paused ? 2 : revision,
+      registration: { legalName: paused ? "Studio LLC" : "Alice draft", number: "100", authority: "", issuedOn: "" } }),
+    refresh: record => ({ ...record, revision: paused ? 5 : 6, registrationRevision: paused ? 2 : revision, paused }),
+  });
+  const initial = await edit();
+  initial.requestSubmit();
+  await vi.waitFor(() => expect(notice.querySelector("button")).toBeTruthy());
+  notice.querySelector("button").click();
+  if (paused) {
+    await vi.waitFor(() => expect(initial.isConnected).toBe(false));
+    paused = false;
+    notice.querySelector("button").click();
+  }
+  await vi.waitFor(() => expect(content.querySelector("[data-registration-edit]")).toBeTruthy());
+  expect(content.querySelector("[name=legalName]").readOnly).toBe(true);
+  expect(writes).toHaveLength(1);
+});
+
 it.each([true, false])("recognizes a saved, trimmed registration after a pause without a second write, desktop=%s", async desktop => {
   let paused = true;
   const { edit, content, notice, writes } = await open({

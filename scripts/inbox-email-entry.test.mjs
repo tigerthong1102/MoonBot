@@ -11,7 +11,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("shows the code immediately, recovers a declined request and verifies only after delivery", async () => {
+async function openInbox() {
+  vi.resetModules();
   vi.useFakeTimers();
   vi.stubGlobal("Option", function Option(text, value) { return Object.assign(document.createElement("option"), {text,value}); });
   const page=readFileSync("cloudflare/control-plane/inbox/public/index.html","utf8");
@@ -20,6 +21,7 @@ it("shows the code immediately, recovers a declined request and verifies only af
   const code=verify.elements.otp;
   const first=Promise.withResolvers(), second=Promise.withResolvers();
   const requests=[], confirmations=[];
+  const confirmation=Promise.withResolvers();
   vi.stubGlobal("fetch", async (path, init)=>{
     if (path==="/api/me") return Response.json({error:"unauthorized"},{status:401});
     if (path==="/api/auth/email-otp/send-verification-otp") {
@@ -28,7 +30,7 @@ it("shows the code immediately, recovers a declined request and verifies only af
     }
     if (path==="/api/auth/sign-in/email-otp") {
       confirmations.push(JSON.parse(init.body));
-      return Response.json({error:"invalid_request"},{status:400});
+      return confirmation.promise.then(() => Response.json({error:"invalid_request"},{status:400}));
     }
     throw Error("Unexpected request "+path);
   });
@@ -37,6 +39,66 @@ it("shows the code immediately, recovers a declined request and verifies only af
   expect(document.getElementById("signin").hidden).toBe(false);
   const email="sample@example.test";
   address.elements.email.value=email;
+  return {address,verify,code,first,second,requests,confirmations,confirmation,email};
+}
+
+it.each([undefined,"87654321",""])("keeps the latest edit after a resend fails, edit=%s", async edit => {
+  const {address,verify,code,first,second,requests,confirmations}=await openInbox();
+  address.requestSubmit();
+  await vi.advanceTimersByTimeAsync(1);
+  first.resolve(Response.json({}));
+  await vi.advanceTimersByTimeAsync(60_001);
+  code.value="01234567";
+  address.requestSubmit();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(verify.hidden).toBe(false);
+  expect(code.value).toBe("");
+  if (edit !== undefined) {
+    for (const value of ["8",edit]) {
+      code.value=value;
+      code.dispatchEvent(new Event("input",{bubbles:true}));
+    }
+  }
+  second.resolve(Response.json({error:"limited"},{status:429}));
+  await vi.advanceTimersByTimeAsync(1);
+  expect(code.value).toBe(edit ?? "01234567");
+  expect(requests).toHaveLength(2);
+  expect(confirmations).toHaveLength(0);
+});
+
+it("keeps a single email operation in flight across double submit and resend cooldown", async () => {
+  const {address,verify,code,first,requests,confirmations,confirmation,email}=await openInbox();
+  address.requestSubmit();
+  await vi.advanceTimersByTimeAsync(1);
+  first.resolve(Response.json({}));
+  await vi.advanceTimersByTimeAsync(59_900);
+  code.value="01234567";
+  verify.requestSubmit();
+  verify.requestSubmit();
+  await vi.advanceTimersByTimeAsync(200);
+  expect(confirmations).toEqual([{email,otp:"01234567"}]);
+  expect(address.elements.email.readOnly).toBe(true);
+  expect(code.readOnly).toBe(true);
+  expect(verify.querySelector("button").disabled).toBe(true);
+  expect(address.querySelector("button").disabled).toBe(true);
+  address.requestSubmit();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(requests).toHaveLength(1);
+  confirmation.resolve();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(address.elements.email.readOnly).toBe(false);
+  expect(code.readOnly).toBe(false);
+  expect(verify.querySelector("button").disabled).toBe(false);
+  expect(address.querySelector("button").disabled).toBe(false);
+  code.value="87654321";
+  verify.requestSubmit();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(confirmations).toEqual([{email,otp:"01234567"},{email,otp:"87654321"}]);
+});
+
+it("shows the code immediately, recovers a declined request and verifies only after delivery", async () => {
+  const {address,verify,code,first,second,requests,confirmations,confirmation,email}=await openInbox();
+  confirmation.resolve();
   for (const request of [first,second]) {
     address.requestSubmit();
     await vi.advanceTimersByTimeAsync(1);

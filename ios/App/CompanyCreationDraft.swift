@@ -19,13 +19,55 @@ struct CompanyOwner: Equatable, Sendable {
 }
 
 struct CompanyRegistrationDraft {
+    struct Submission {
+        let ticket: UUID
+        let scope: AccountWorkspaceScope
+        let owner: CompanyOwner
+        let prior: CompanyRegistrationSnapshot
+        let replacement: CompanyRegistration?
+
+        init?(_ action: CompanyRegistrationRequest, ticket: UUID, scope: AccountWorkspaceScope, owner: CompanyOwner) {
+            guard case let .save(prior, replacement) = action, prior.revision < Int.max,
+                  replacement != prior.registration, replacement == replacement?.normalized else { return nil }
+            self.ticket = ticket
+            self.scope = scope
+            self.owner = owner
+            self.prior = prior
+            self.replacement = replacement
+        }
+    }
+
+    enum Recovery: Equatable { case unchanged, saved, conflict }
+
     let identity: AccountWorkspaceIdentity
     let owner: CompanyOwner
     let snapshot: CompanyRegistrationSnapshot
     let value: CompanyRegistration
+    var submission: Submission? = nil
 
     func belongs(to scope: AccountWorkspaceScope, owner: CompanyOwner, companyID: String) -> Bool {
         identity == scope.identity && self.owner == owner && snapshot.id == companyID
+    }
+
+    func reconcile(_ refreshed: CompanyRegistrationSnapshot, in scope: AccountWorkspaceScope,
+                   owner: CompanyOwner, companyID: String, paused: Bool, rejected: Bool) -> Recovery {
+        guard !paused, !rejected, belongs(to: scope, owner: owner, companyID: companyID),
+              refreshed.id == companyID else { return .conflict }
+        if refreshed == snapshot { return .unchanged }
+        guard let submission, submission.scope == scope, submission.owner == owner,
+              submission.prior == snapshot, refreshed.revision == snapshot.revision + 1,
+              refreshed.registration == submission.replacement else { return .conflict }
+        if let expected = submission.replacement {
+            return value.normalized == expected ? .saved : .conflict
+        }
+        return value.trimmedForComparison == snapshot.registration ? .saved : .conflict
+    }
+}
+
+extension CompanyRegistration {
+    var trimmedForComparison: Self {
+        .init(legalName: legalName.trimmingCharacters(in: .whitespaces), number: number.trimmingCharacters(in: .whitespaces),
+              authority: authority.trimmingCharacters(in: .whitespaces), issuedOn: issuedOn.trimmingCharacters(in: .whitespaces))
     }
 }
 

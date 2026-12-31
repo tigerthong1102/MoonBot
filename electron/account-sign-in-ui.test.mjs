@@ -10,7 +10,44 @@ function input(id, value) {
 }
 const wait = assertion => vi.waitFor(assertion,{timeout:5000});
 
-it.each([false,true])("signs in by password directly, with second factor %s", async requireFactor => {
+it.each(["email","password"])("returns to the %s input after an uncertain confirmation and clears stale fields", async method => {
+  document.body.innerHTML = html.split("<body>")[1].split("<script")[0];
+  const call=vi.fn().mockResolvedValueOnce({step:method}).mockResolvedValueOnce({step:"pending"})
+    .mockResolvedValueOnce({step:"reenter"});
+  let submitted;
+  const run=work=>submitted=(async()=>{
+    form.controls(true);
+    try { await work(); } finally { form.controls(false); }
+  })();
+  const signedIn=vi.fn();
+  const form=accountSignIn({el,call,run,translate:k=>k,status:vi.fn(),signedIn});
+  form.controls(false);
+  input("email","alice@example.test");
+  const field=method==="password"?"password":"otp";
+  if(method==="email"){
+    el("methodChoice").click();
+    await submitted;
+    expect(el("otp").disabled).toBe(false);
+  }
+  input(field,"01234567");
+  expect(el("loginButton").disabled).toBe(false);
+  el("loginButton").click();
+  await submitted;
+  expect(el(field).hidden).toBe(true);
+  expect(el("loginButton").textContent).toBe("tryAgain");
+  el("loginButton").click();
+  await submitted;
+  expect(call).toHaveBeenCalledTimes(3);
+  expect(call).toHaveBeenLastCalledWith("login",{save:true});
+  expect(el(field).disabled).toBe(false);
+  expect(el(field).value).toBe("");
+  expect(el("email").value).toBe("alice@example.test");
+  expect(el("factor").hidden).toBe(true);
+  expect(signedIn).not.toHaveBeenCalled();
+});
+
+it.each([null,"123456","۰۱۲۳۴۵","０１２３４５","०१२३४५"])("signs in by password directly, with second factor %s", async factor => {
+  const requireFactor = factor !== null;
   document.body.innerHTML = html.split("<body>")[1].split("<script")[0];
   el("login").hidden = false;
   const signedIn = vi.fn();
@@ -37,9 +74,9 @@ it.each([false,true])("signs in by password directly, with second factor %s", as
   if (requireFactor) {
     expect(signedIn).not.toHaveBeenCalled();
     expect(el("factor").disabled).toBe(false);
-    input("factor","123456");
+    input("factor",factor);
     el("loginButton").click();
-    await wait(()=>expect(call).toHaveBeenLastCalledWith("login",{value:"fixture password",factor:"123456",save:true}));
+    await wait(()=>expect(call).toHaveBeenLastCalledWith("login",{value:"fixture password",factor:factor==="123456"?factor:"012345",save:true}));
   }
   await wait(()=>expect(signedIn).toHaveBeenCalledOnce());
   expect(el("password").value+el("factor").value).toBe("");

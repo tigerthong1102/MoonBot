@@ -80,6 +80,20 @@ class NativeAccountLogin internal constructor(private val http: OkHttpClient) {
 
     enum class Delivery { SENT, UNCONFIRMED }
 
+    private fun factorCode(value: String): String {
+        if (value.length !in 6..12 || value.codePointCount(0, value.length) != 6) return value
+        val digits = StringBuilder(6)
+        var offset = 0
+        while (offset < value.length) {
+            val point = value.codePointAt(offset)
+            val digit = Character.digit(point, 10)
+            if (digit < 0) return value
+            digits.append(digit)
+            offset += Character.charCount(point)
+        }
+        return digits.toString()
+    }
+
     suspend fun send(email: String, device: CompanionClient.MobileDevice, check: String): Delivery {
         device.browserURL()
         val result = try {
@@ -107,7 +121,7 @@ class NativeAccountLogin internal constructor(private val http: OkHttpClient) {
             requireNotNull(check)
             data["password"] = password
         }
-        if (factor.isNotEmpty()) data["code"] = factor
+        if (factor.isNotEmpty()) data["code"] = factorCode(factor)
         val result = try {
             post(if (password.isEmpty()) "/api/auth/mobile/confirm" else "/api/auth/mobile/password", data, check)
         } catch (e: IOException) {

@@ -105,6 +105,7 @@ function accountText(language) {
       factorLabel: t("native.accountChat.factorLabel"),
       credentials: t("native.accountChat.credentials"),
       verification: t("native.accountChat.verification"),
+      tryAgain: t("native.recovery.retry.button"),
       signInLimited: t("native.accountChat.signInLimited"),
       deliveryUnconfirmed: t("native.accountChat.deliveryUnconfirmed"),
       allowAndSend: t("native.accountChat.allowAndSend"),

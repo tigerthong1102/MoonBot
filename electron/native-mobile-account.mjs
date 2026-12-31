@@ -322,6 +322,11 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
           if (!result) return {step:"factor"};
           email = result.email;
           device = result;
+          if (device.recheckAfter !== undefined) {
+            const remaining = device.recheckAfter - performance.now();
+            if (remaining > 0) await new Promise(resolve => setTimeout(resolve, remaining));
+            lifetime.signal.throwIfAborted();
+          }
         }
         if (args.save !== true || (!device && (typeof args.otp !== "string" || !/^[^\s]{6,128}$/.test(args.otp)))) invalid();
         const answer = await request(device ? "/mobile/device/poll" : "/mobile/login", {
@@ -331,8 +336,16 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
           desktopDrafts: "deny",
         });
         if (device && answer.pending === true) {
-          if (direct) return {step:"pending"};
-          return { error: "devicePending" };
+          if (!direct) return { error: "devicePending" };
+          if (device.approved) return {step:"pending"};
+          if (device.recheckAfter === undefined) {
+            device.recheckAfter = performance.now() + 600;
+            return {step:"pending"};
+          }
+          device.recheckAfter = undefined;
+          device.poll = false;
+          device.factor = false;
+          return {step:"reenter"};
         }
         if (
           answer.environment?.environmentId !== "startupbot-mobile:" + origin ||

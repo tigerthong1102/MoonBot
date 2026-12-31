@@ -96,7 +96,8 @@ let me,
   current = null,
   revision = 0,
   loginEmail = "",
-  sendingCode = false,
+  emailOperation = null,
+  resendCooldown = false,
   pendingPost,
   pendingCreate,
   activeBatch,
@@ -519,8 +520,18 @@ function signedOut() {
   createLabels();
 }
 localizeCodeField(el("verify").elements.otp);
+function updateEmailControls() {
+  const address = el("send-code"), verify = el("verify");
+  const busy = emailOperation !== null;
+  address.elements.email.readOnly = busy;
+  verify.elements.otp.readOnly = emailOperation === "verify";
+  verify.querySelector("button").disabled = busy;
+  const send = address.querySelector("button");
+  send.disabled = busy || resendCooldown;
+  send.textContent = t(resendCooldown ? "personalInbox.resendWait" : "personalInbox.sendCode");
+}
 el("send-code").elements.email.oninput = () => {
-  if (sendingCode || !loginEmail) return;
+  if (emailOperation || !loginEmail) return;
   const matches = el("send-code").elements.email.value.trim() === loginEmail;
   const verify = el("verify");
   if (matches === !verify.hidden) return;
@@ -529,17 +540,16 @@ el("send-code").elements.email.oninput = () => {
   status(matches ? t("personalInbox.checkMail", { email: loginEmail }) : "");
 };
 el("send-code").onsubmit = run(async () => {
-  const form = el("send-code"),
-    field = form.elements.email,
-    email = field.value.trim(),
-    button = form.querySelector("button");
-  if (button.disabled) return;
-  const verify = el("verify"), otp = verify.elements.otp, signIn = verify.querySelector("button");
+  if (emailOperation || resendCooldown) return;
+  const field = el("send-code").elements.email, email = field.value.trim();
+  const verify = el("verify"), otp = verify.elements.otp;
   const resend = !verify.hidden && loginEmail === email;
-  button.disabled = true;
-  field.readOnly = true;
-  sendingCode = true;
-  signIn.disabled = true;
+  const previousCode = resend ? otp.value : "";
+  let edited = false;
+  const markEdited = () => { edited = true; };
+  otp.addEventListener("input", markEdited);
+  emailOperation = "send";
+  updateEmailControls();
   loginEmail = email;
   verify.reset();
   verify.hidden = false;
@@ -550,37 +560,40 @@ el("send-code").onsubmit = run(async () => {
       email,
       type: "sign-in",
     });
+    if (loginEmail !== email || verify.hidden) return;
+    status(t("personalInbox.checkMail", { email }));
+    resendCooldown = true;
+    setTimeout(() => {
+      resendCooldown = false;
+      updateEmailControls();
+    }, 60_000);
   } catch (error) {
-    button.disabled = false;
-    if (!resend || loginEmail !== email) {
+    if (resend && loginEmail === email && field.value.trim() === email && !verify.hidden) {
+      if (!edited && !otp.value) otp.value = previousCode;
+    } else {
       loginEmail = "";
       verify.hidden = true;
       verify.reset();
-      field.focus();
     }
     throw error;
   } finally {
-    field.readOnly = false;
-    sendingCode = false;
-    signIn.disabled = false;
+    otp.removeEventListener("input", markEdited);
+    emailOperation = null;
+    updateEmailControls();
+    if (verify.hidden && !el("signin").hidden) field.focus();
   }
-  if (loginEmail !== email || verify.hidden) {
-    button.disabled = false;
-    return;
-  }
-  status(
-    t("personalInbox.checkMail", { email }),
-  );
-  button.textContent = t("personalInbox.resendWait");
-  setTimeout(() => {
-    button.textContent = t("personalInbox.sendCode");
-    button.disabled = false;
-  }, 60_000);
 });
 el("verify").onsubmit = run(async () => {
-  if (sendingCode || !loginEmail || el("verify").hidden || el("send-code").elements.email.value.trim() !== loginEmail) return;
-  await api("auth/sign-in/email-otp", { email: loginEmail, otp: el("verify").elements.otp.value });
-  await start();
+  if (emailOperation || !loginEmail || el("verify").hidden || el("send-code").elements.email.value.trim() !== loginEmail) return;
+  emailOperation = "verify";
+  updateEmailControls();
+  try {
+    await api("auth/sign-in/email-otp", { email: loginEmail, otp: el("verify").elements.otp.value });
+    await start();
+  } finally {
+    emailOperation = null;
+    updateEmailControls();
+  }
 });
 el("logout").onclick = run(async () => {
   const owner = me?.id;
@@ -2297,12 +2310,11 @@ function chooseLanguage(tag) {
   el("mail-lang").value = language;
   createLabels();
   composeLabels();
-  if (sendingCode) {
+  updateEmailControls();
+  if (emailOperation === "send") {
     status(t("personalInbox.sending"));
   } else if (!el("verify").hidden) {
     status(t("personalInbox.checkMail", { email: loginEmail }));
-    const send = el("send-code").querySelector("button");
-    if (send.disabled) send.textContent = t("personalInbox.resendWait");
   }
   if (accountOnly) {
     document.title = t("personalInbox.account");

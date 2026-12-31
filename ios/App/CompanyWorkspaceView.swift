@@ -57,13 +57,17 @@ extension Session {
     }
 
     func performCompanyRegistration(_ action: CompanyRegistrationRequest, company: CompanyRecord, in scope: AccountWorkspaceScope,
-                                    owner: CompanyOwner, whilePresented: @escaping @MainActor @Sendable () -> Bool)
+                                    owner: CompanyOwner, beforeSave: @escaping @MainActor @Sendable () throws -> Void = {},
+                                    whilePresented: @escaping @MainActor @Sendable () -> Bool)
         async throws -> CompanyRegistrationSnapshot {
         guard company.registrationAvailable == true, !company.revoked else { throw CancellationError() }
         let verified = try await verifiedCompanyOwner(in: scope, expecting: owner, whilePresented: whilePresented)
-        return try await companyWorkspaceRequest(in: scope, whilePresented: whilePresented) {
-            try await $0.companyRegistration(account: verified.account, historyGeneration: verified.historyGeneration,
-                                             company: company, action: action, beforeDispatch: $1)
+        return try await companyWorkspaceRequest(in: scope, whilePresented: whilePresented) { client, authorize in
+            try await client.companyRegistration(account: verified.account, historyGeneration: verified.historyGeneration,
+                                                 company: company, action: action, beforeDispatch: {
+                try await authorize()
+                if case .save = action { try await beforeSave() }
+            })
         }
     }
 

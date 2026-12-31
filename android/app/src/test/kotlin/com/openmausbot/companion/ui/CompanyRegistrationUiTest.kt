@@ -3,11 +3,14 @@ package com.openmausbot.companion.ui
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.*
+import java.io.IOException
+import kotlinx.coroutines.awaitCancellation
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -29,6 +32,7 @@ class CompanyRegistrationUiTest {
     private val draft = CompanyDraftBuffer().apply { authorize("owner", index) }
     private val company = CompanyRecord("a", "Orchard", 8, false, false, false, emptyList(), emptyList(),
         registrationAvailable = true)
+    private val displayed = mutableStateOf(company)
     private val original = BusinessRegistration("Orchard Legal", "Private number", "Old issuer", "2024-02-29")
     private var server = CompanyRegistration(company.id, 3, original)
     private val requests = mutableListOf<CompanyRegistration?>()
@@ -39,19 +43,185 @@ class CompanyRegistrationUiTest {
     private fun edit(tag: String, value: String) = node(tag).performScrollTo().performTextReplacement(value)
     private fun click(tag: String) = node(tag).performScrollTo().performClick()
 
-    private fun mount() {
+    private fun mount(
+        setBusy: (Boolean) -> Unit = {},
+        write: suspend (CompanyRegistration) -> CompanyRegistration = { throw APIError.Status(409, "opc_changed") },
+    ) {
         compose.setContent {
             CompanionTheme(darkTheme = false) {
                 key(presentation.intValue) {
-                    RegistrationEditor(company, draft, access = { id, change ->
+                    RegistrationEditor(displayed.value, draft, access = { id, change ->
                         assertEquals(company.id, id)
                         requests.add(change)
-                        if (change != null) throw APIError.Status(409, "opc_changed")
-                        server
-                    }, setBusy = {}, invalidate = { invalidated = true }, back = {})
+                        if (change != null) write(change) else server
+                    }, setBusy = setBusy, invalidate = { invalidated = true }, back = {})
                 }
             }
         }
+    }
+
+    @Test fun pauseBeforeDispatchKeepsTheServerCopyAndNeverStartsTheWrite() {
+        mount(setBusy = { busy -> if (busy) displayed.value = company.copy(paused = true) })
+        edit("authority", "Local issuer")
+        click("save")
+        node("authority").assertTextContains(original.authority)
+        node("draft-authority").assertTextContains("Local issuer")
+        node("save").assertDoesNotExist()
+        node("delete").assertDoesNotExist()
+        node("updated").assertDoesNotExist()
+        assertEquals(listOf<CompanyRegistration?>(null), requests)
+        assertTrue(draft.registrationWrites.isEmpty())
+    }
+
+    @Test fun pauseDuringSaveShowsTheOriginalAndDraftSeparatelyEvenAtTheSameRevision() {
+        mount { throw APIError.Status(409, "opc_paused") }
+        edit("name", "Local edit")
+        click("save")
+        compose.onNodeWithText(compose.activity.getString(R.string.company_index_review_only)).assertExists()
+        assertTrue(draft.registrationWrites.isEmpty())
+        click("refresh")
+        node("name").assertTextContains(original.legalName)
+        node("draft-name").assertTextContains("Local edit")
+        node("draft-number").assertDoesNotExist()
+        node("updated").assertDoesNotExist()
+        node("save").assertDoesNotExist()
+        node("delete").assertDoesNotExist()
+        click("discard")
+        compose.onNodeWithTag("discard-edits-confirm").performClick()
+        node("name").assertTextContains(original.legalName)
+        node("draft-name").assertDoesNotExist()
+        node("save").assertDoesNotExist()
+        assertEquals(listOf(null, server.copy(registration = original.copy(legalName = "Local edit")), null), requests)
+    }
+
+    @Test fun conflictDoesNotRestoreFieldsEditedOnlyForSurroundingWhitespace() {
+        mount()
+        edit("number", "  ${original.number}  ")
+        edit("authority", "  ${original.authority}  ")
+        node("save").assertIsNotEnabled()
+        assertFalse(draft.edited)
+        edit("name", "Local edit")
+        val change = server.copy(registration = original.copy(legalName = "Local edit"))
+        server = CompanyRegistration(company.id, 4, original.copy(number = "New number", authority = "New issuer"))
+        click("save")
+        click("refresh")
+        node("number").assertTextContains("New number")
+        node("authority").assertTextContains("New issuer")
+        node("draft-name").assertTextContains("Local edit")
+        node("draft-number").assertDoesNotExist()
+        node("draft-authority").assertDoesNotExist()
+        node("save").assertDoesNotExist()
+        node("updated").assertDoesNotExist()
+        assertEquals(listOf(RegistrationField.Name), draft.registrationFields[company.id])
+        assertEquals(listOf(null, change, null), requests)
+    }
+
+    @Test fun anExplicitConflictIsNotAcknowledgedEvenWhenTheOtherDeviceSavedIdenticalDetails() {
+        mount()
+        edit("name", "Local edit")
+        val change = server.copy(registration = original.copy(legalName = "Local edit"))
+        server = change.copy(revision = 4)
+        click("save")
+        click("refresh")
+        node("updated").assertDoesNotExist()
+        node("draft-name").assertTextContains("Local edit")
+        node("save").assertDoesNotExist()
+        assertTrue(draft.registrationWrites.isEmpty())
+        assertEquals(listOf(null, change, null), requests)
+    }
+
+    @Test fun lostReplyConfirmsOnlyTheNextRevisionWithTheExactNormalizedDetails() {
+        server = server.copy(revision = 2)
+        val change = server.copy(registration = original.copy(legalName = "Local edit"))
+        mount {
+            server = it.copy(revision = 3)
+            throw IOException("Response lost")
+        }
+        edit("name", "  Local edit  ")
+        click("save")
+        node("updated").assertDoesNotExist()
+        assertEquals(change, draft.registrationWrites[company.id])
+        assertEquals(listOf(null, change), requests)
+        click("refresh")
+        node("updated").assertExists()
+        node("name").assertTextContains("Local edit")
+        node("draft-name").assertDoesNotExist()
+        node("save").assertIsNotEnabled()
+        assertTrue(draft.registrationWrites.isEmpty())
+        assertFalse(draft.edited)
+        assertEquals(listOf(null, change, null), requests)
+    }
+
+    @Test fun aLaterIdenticalRevisionDoesNotConfirmAnInterruptedWrite() {
+        mount {
+            server = it.copy(revision = it.revision + 2)
+            throw IOException("Response lost")
+        }
+        edit("name", "Local edit")
+        click("save")
+        click("refresh")
+        node("draft-name").assertTextContains("Local edit")
+        node("updated").assertDoesNotExist()
+        node("save").assertDoesNotExist()
+        assertEquals(1, requests.count { it != null })
+    }
+
+    @Test fun nextRevisionChangingAnUntouchedFieldCannotConfirmTheWrite() {
+        val change = server.copy(registration = original.copy(legalName = "Local edit"))
+        mount {
+            server = it.copy(revision = it.revision + 1, registration = original.copy(
+                legalName = "Local edit", number = "New number"))
+            throw IOException("Response lost")
+        }
+        edit("number", "  ${original.number} ")
+        edit("name", "Local edit")
+        click("save")
+        click("refresh")
+        node("updated").assertDoesNotExist()
+        node("number").assertTextContains("New number")
+        node("draft-number").assertDoesNotExist()
+        node("draft-name").assertTextContains("Local edit")
+        node("save").assertDoesNotExist()
+        assertEquals(listOf(null, change, null), requests)
+    }
+
+    @Test fun interruptedSaveRemainsBoundToTheCurrentOwnerWhenTheEditorReopens() {
+        val change = server.copy(registration = original.copy(number = "AB-12"))
+        mount {
+            server = it.copy(revision = it.revision + 1)
+            awaitCancellation()
+        }
+        edit("number", "AB-12")
+        click("save")
+        compose.runOnIdle {
+            assertEquals(change, draft.registrationWrites[company.id])
+            presentation.intValue++
+        }
+        node("updated").assertExists()
+        node("number").assertTextContains("AB-12")
+        assertFalse(draft.edited)
+        assertTrue(draft.registrationWrites.isEmpty())
+        assertEquals(listOf(null, change, null), requests)
+    }
+
+    @Test fun changingTheOwnerDropsAnUnconfirmedWriteBeforeReopeningTheSameCompanyId() {
+        val change = server.copy(registration = original.copy(number = "AB-12"))
+        mount {
+            server = it.copy(revision = it.revision + 1)
+            throw IOException("Response lost")
+        }
+        edit("number", "AB-12")
+        click("save")
+        compose.runOnIdle {
+            assertEquals(change, draft.registrationWrites[company.id])
+            draft.authorize("new-owner", index)
+            assertTrue(draft.registrationWrites.isEmpty())
+            presentation.intValue++
+        }
+        node("number").assertTextContains("AB-12")
+        node("updated").assertDoesNotExist()
+        assertFalse(draft.edited)
+        assertEquals(listOf(null, change, null), requests)
     }
 
     @Test fun remoteEraseShowsOnlyLocalChangesAfterReadAndDiscardPreservesOtherDrafts() {

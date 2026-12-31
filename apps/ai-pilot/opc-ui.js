@@ -121,19 +121,19 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
         content.replaceChildren();
       }
       const uncertain=!denied && !confirmed && reconcile && (!error.status || error.status===408 || error.status>=500);
-      if (uncertain || (!confirmed && !denied && action==="registrationSave" && error.code==="opc_changed")) {
+      const registrationBlocked=!confirmed && !denied && action==="registrationSave" &&
+        (error.code==="opc_changed" || error.code==="opc_paused");
+      if (uncertain || registrationBlocked) {
         const editor=content.querySelector("form[data-registration]");
         if (editor) {
           editor.onsubmit=event=>event.preventDefault();
           for (const control of editor.querySelectorAll("button")) control.disabled=true;
           for (const field of editor.querySelectorAll("input")) field.readOnly=true;
         }
-        if (uncertain) {
-          notice.replaceChildren(node("span",t("error")),button("retry",()=>reconcile()));
-          return;
-        }
-        retryFocus=button("retry",()=>reconcile(true));
-        notice.replaceChildren(node("span",t("registrationReload")),retryFocus);
+        const reason=registrationBlocked ? error.code : "unconfirmed";
+        const message={opc_changed:"registrationReload",opc_paused:"opc_locked",unconfirmed:"error"};
+        retryFocus=button("retry",()=>reconcile(reason));
+        notice.replaceChildren(node("span",t(message[reason])),retryFocus);
         return;
       }
       notice.textContent = confirmed && !denied ? copy("memoryUpdated") : errorText(error.code);
@@ -255,7 +255,7 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
     });
     return leave;
   }
-  function registrationForm(record,details,draft,focusField) {
+  function registrationForm(record,details,draft,focusField,recovery) {
     const {id,profile,paused}=record;
     if (details.id!==id || !Number.isSafeInteger(details.revision) || details.revision<0) {
       notice.textContent=t("error");
@@ -269,8 +269,10 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
     form.spellcheck=false;
     form.append(node("h3",t("registration")),node("p",companyCaption(profile.name,id)));
     const fields={};
-    const values=()=>Object.fromEntries(Object.entries(fields).map(([name,field])=>[name,field.value]));
-    const registrationValues=()=>Object.fromEntries(Object.entries(fields).map(([name,field])=>[name,field.value.trim()]));
+    const raw=field=>field.value;
+    const normalized=field=>field.value.trim();
+    const registrationValues=read=>Object.fromEntries(Object.entries(fields).map(([name,field])=>[name,read(field)]));
+    const differs=(field,record)=>normalized(field)!==(record?.[field.name] ?? "");
     for (const [name,limit] of Object.entries({legalName:160,number:80,authority:160,issuedOn:10})) {
       const field=fields[name]=node("input");
       field.name=name;
@@ -286,7 +288,7 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
     }
     form.append(node("p",t("registrationNote")));
     let baseline=current;
-    const changed=()=>Object.entries(fields).some(([name,field])=>field.value!==(baseline?.[name] ?? ""));
+    const changed=()=>Object.values(fields).some(field=>differs(field,baseline));
     const leave=guardEditor(form,changed);
     const returnButton=button("memoryBack",()=>leave(()=>request("read",{id})));
     const currentCompany=async send=>{
@@ -297,26 +299,27 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
         throw Object.assign(Error(),{code:"opc_disabled",status:403});
       return latest;
     };
-    const reconcile=(registration,conflict=false)=>request("registrationRead",async send=>{
+    const reconcile=attempt=>request("registrationRead",async send=>{
       const fresh=await send({action:"registrationRead",id});
       if (fresh.id!==id || !Number.isSafeInteger(fresh.revision) ||
-        fresh.revision<details.revision || (conflict && fresh.revision===details.revision)) throw Error();
+        fresh.revision<details.revision || (attempt?.reason==="opc_changed" && fresh.revision===details.revision)) throw Error();
       if (fresh.registration!==null && typeof fresh.registration?.legalName!=="string") throw Error();
-      if (fresh.revision===details.revision) return {fresh,latest:await currentCompany(send),draft:values()};
-      const matches=registration===null ? fresh.registration===null :
-        Object.entries(registration).every(([name,value])=>fresh.registration?.[name]===value);
-      if ((!conflict && matches && fresh.revision===details.revision+1) || !changed())
+      if (fresh.revision===details.revision) return {fresh,latest:await currentCompany(send),draft:registrationValues(raw)};
+      const confirmed=attempt?.reason==="unconfirmed" && fresh.revision===details.revision+1 &&
+        (attempt.registration===null ? fresh.registration===null :
+          Object.entries(attempt.registration).every(([name,value])=>fresh.registration?.[name]===value));
+      if (confirmed || !changed())
         return {fresh,latest:await currentCompany(send)};
       return {fresh};
     },({fresh,latest,draft})=>{
       if (latest) {
-        registrationForm(latest,fresh,draft);
+        registrationForm(latest,fresh,draft,undefined,draft && attempt);
         return;
       }
       let firstEdit;
       for (const [name,field] of Object.entries(fields)) {
         const saved=fresh.registration?.[name] ?? "";
-        if (field.value===(current?.[name] ?? "")) {
+        if (!differs(field,current)) {
           field.value=saved;
           continue;
         }
@@ -339,14 +342,14 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
             notice.textContent=t("opc_locked");
             return;
           }
-          focus=registrationForm(company,fresh,values(),firstEdit);
+          focus=registrationForm(company,fresh,registrationValues(raw),firstEdit);
         });
         if (focus && content.contains(focus) && !pending && activeOwner===owner()) focus.focus();
       });
       resume.classList.add("ui-button-primary");
       resume.dataset.registrationEdit="";
       returnButton.after(resume);
-    },()=>reconcile(registration,conflict));
+    },()=>reconcile(attempt));
     const save=registration=>{
       return request("registrationSave",async (send,confirmWrite)=>{
         const saved=await send({action:"registrationSave",id,revision:details.revision,registration});
@@ -356,7 +359,7 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
         const fresh=await send({action:"read",id});
         if (fresh.id!==id || !fresh.profile?.name || !Number.isSafeInteger(fresh.revision) || fresh.revision<record.revision) throw Error();
         return fresh;
-      },show,conflict=>reconcile(registration,conflict));
+      },show,reason=>reconcile({reason,registration}));
     };
     form.onsubmit=event=>{
       event.preventDefault();
@@ -366,7 +369,7 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
         fields.legalName.reportValidity();
         return;
       }
-      void save(registrationValues());
+      void save(registrationValues(normalized));
     };
     if (!paused) {
       const submit=button("registrationSave",null);
@@ -397,7 +400,7 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
         form.append(remove);
       }
     } else {
-      const retry=button("retry",()=>reconcile(registrationValues()));
+      const retry=button("retry",()=>reconcile(recovery));
       notice.replaceChildren(node("span",t("opc_locked")),retry);
     }
     content.replaceChildren(returnButton,form);

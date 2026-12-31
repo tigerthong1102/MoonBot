@@ -27,6 +27,13 @@ internal enum class RegistrationField(val title: Int, val tag: String, val value
     Date(R.string.company_issued_on, "date", BusinessRegistration::issuedOn),
 }
 
+private fun CompanyRegistration.confirms(write: CompanyRegistration): Boolean =
+    id == write.id && revision == write.revision + 1 && registration == write.registration?.normalized
+
+private fun CompanyRegistration.matchesDraft(edits: CompanyRegistration?): Boolean =
+    if (registration == null) edits == null
+    else edits != null && id == edits.id && revision == edits.revision && registration == edits.registration?.normalized
+
 @Composable
 internal fun RegistrationEditor(
     record: CompanyRecord,
@@ -42,7 +49,9 @@ internal fun RegistrationEditor(
     var pending by remember(record.id) { mutableStateOf<CompanyRegistration?>(null) }
     var loading by remember(record.id) { mutableStateOf(true) }
     var failure by remember(record.id) { mutableIntStateOf(R.string.usage_missing) }
-    var paused by remember(record.id) { mutableStateOf(record.paused) }
+    var pausedOnWrite by remember(record.id) { mutableStateOf(false) }
+    val paused = record.paused || pausedOnWrite
+    var conflict by remember(record.id) { mutableStateOf(false) }
     var saved by remember(record.id) { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     var leaving by remember { mutableStateOf(false) }
@@ -59,24 +68,46 @@ internal fun RegistrationEditor(
     LaunchedEffect(loading, record.id, scope) {
         if (!loading || scope != draft.scopeKey) return@LaunchedEffect
         val change = pending
+        if (change != null && paused) {
+            pending = null
+            loading = false
+            setBusy(false)
+            return@LaunchedEffect
+        }
+        if (change != null) {
+            if (!change.matchesDraft(edits)) {
+                invalidate(false)
+                return@LaunchedEffect
+            }
+            draft.registrationWrites[record.id] = change
+        }
+        val write = draft.registrationWrites[record.id]
         val result = try {
             access(record.id, change).also {
                 require(it.id == record.id && (edits == null || it.revision >= edits.revision))
+                require(change == null || it.confirms(change))
             }
         } catch (error: Exception) {
             currentCoroutineContext().ensureActive()
             if (scope != draft.scopeKey) return@LaunchedEffect
             val status = error as? APIError.Status
             val denied = status?.code == 401 || status?.code == 403 || status?.code == 404
+            if (change != null && (error is IllegalArgumentException ||
+                status != null && status.code in 400..499 && status.code != 408)) {
+                draft.registrationWrites.remove(record.id)
+            }
             if (denied || error.invalidatesCompanyScope || error is IllegalArgumentException) {
                 if (denied) draft.clearRegistration(record.id)
                 invalidate(error.invalidatesCompanyScope)
                 return@LaunchedEffect
             }
             failure = when {
-                status?.code == 409 && status.serverMessage == "opc_changed" -> R.string.company_registration_changed
+                status?.code == 409 && status.serverMessage == "opc_changed" -> {
+                    conflict = true
+                    R.string.company_registration_changed
+                }
                 status?.code == 409 && status.serverMessage == "opc_paused" -> {
-                    paused = true
+                    pausedOnWrite = true
                     R.string.company_index_review_only
                 }
                 change != null -> R.string.company_write_uncertain
@@ -87,9 +118,17 @@ internal fun RegistrationEditor(
         currentCoroutineContext().ensureActive()
         if (scope != draft.scopeKey) return@LaunchedEffect
         snapshot = result
-        saved = result != null && change != null
-        if (result != null && (change != null || edits != null && result.registration == edits.registration?.normalized)) {
-            draft.clearRegistration(record.id)
+        saved = false
+        if (result != null) {
+            if (draft.registrations[record.id] !== edits || draft.registrationWrites[record.id] !== write) {
+                invalidate(false)
+                return@LaunchedEffect
+            }
+            draft.registrationWrites.remove(record.id)
+            if (write != null && result.confirms(write) && write.matchesDraft(edits)) {
+                saved = true
+                draft.clearRegistration(record.id)
+            }
         }
         pending = null
         loading = false
@@ -97,6 +136,7 @@ internal fun RegistrationEditor(
     }
     if (discarding) DiscardEditsDialog(onCancel = { discarding = false }, onDiscard = {
         if (scope == draft.scopeKey) draft.clearRegistration(record.id)
+        conflict = false
         discarding = false
         if (leaving) back()
     })
@@ -134,19 +174,22 @@ internal fun RegistrationEditor(
             return@Column
         }
         val original = current.registration ?: BusinessRegistration()
-        val changed = edits != null && edits.revision != current.revision
-        val form = if (changed) original else edits?.registration ?: original
+        val changed = edits != null && (conflict || edits.revision != current.revision)
         val readOnly = paused || changed
+        var input by remember(current, readOnly) { mutableStateOf<BusinessRegistration?>(null) }
+        val form = if (readOnly) original else input ?: edits?.registration ?: original
         if (paused) Text(stringResource(R.string.company_index_review_only))
         if (changed) Text(stringResource(R.string.company_registration_changed))
         if (saved) Text(stringResource(R.string.ui_ken_status_updated), modifier = Modifier.testTag("registration-updated"))
         fun update(next: BusinessRegistration) {
             if (scope != draft.scopeKey || readOnly || loading) return
             saved = false
-            if (next == original) draft.clearRegistration(record.id)
+            input = next
+            val fields = RegistrationField.entries.filter { it.value(next).trim() != it.value(original).trim() }
+            if (fields.isEmpty()) draft.clearRegistration(record.id)
             else {
                 // Compare with the verified baseline, never with a later read that may have erased private fields.
-                draft.registrationFields[record.id] = RegistrationField.entries.filter { it.value(next) != it.value(original) }
+                draft.registrationFields[record.id] = fields
                 draft.registrations[record.id] = current.copy(registration = next)
             }
         }
@@ -166,7 +209,7 @@ internal fun RegistrationEditor(
         field(R.string.company_number, "registration-number", form.number, 80) { update(form.copy(number = it)) }
         field(R.string.company_authority, "registration-authority", form.authority, 160) { update(form.copy(authority = it)) }
         field(R.string.company_issued_on, "registration-date", form.issuedOn, 10, !form.validDate) { update(form.copy(issuedOn = it)) }
-        if (changed && edits.registration != null) {
+        if (readOnly && edits?.registration != null) {
             val old = requireNotNull(edits.registration)
             val fields = draft.registrationFields[record.id].orEmpty()
             if (fields.isNotEmpty()) Text(stringResource(R.string.draft_block_title), style = MaterialTheme.typography.titleMedium)
@@ -184,7 +227,7 @@ internal fun RegistrationEditor(
             }
         }
         if (!readOnly) {
-            Button(onClick = { request(current.copy(registration = form)) },
+            Button(onClick = { request(current.copy(registration = form.normalized)) },
                 enabled = edits != null && form.valid && form.normalized != original,
                 modifier = Modifier.testTag("registration-save")) { Text(stringResource(R.string.ui_save)) }
             if (current.registration != null) {

@@ -1278,10 +1278,10 @@ class CompanionClient(
                     put("version", previous.version)
                 }
             }
-            val bytes = postCompany(owner, payload, COMPANY_INDEX_PAGE_BYTES) {
+            val bytes = postCompany(owner, payload, COMPANY_INDEX_PAGE_BYTES, confirm = {
                 currentCoroutineContext().ensureActive()
                 require(stillCurrent()) { "Company scope changed" }
-            }
+            })
             val result = decodeCompanyIndex(bytes, after)
             require(previous == null || (result.version == previous.version && result.reviewOnly == previous.reviewOnly &&
                 result.profilesOnly == previous.profilesOnly && result.profileAccess == previous.profileAccess))
@@ -1298,6 +1298,7 @@ class CompanionClient(
 
     private suspend fun postCompany(
         owner: MobileHistoryScope, body: JsonObject, maximum: Int, confirm: suspend () -> Unit,
+        beforeWrite: (() -> Unit)? = null,
     ): ByteArray {
         require(hasCompanySession && validCompanyAccount(owner.account) && body["account"] == JsonPrimitive(owner.account))
         require(owner.historyGeneration in 0..9_007_199_254_740_991L)
@@ -1313,7 +1314,10 @@ class CompanionClient(
         val request = makeRequest("POST", "/api/opc", rawBody = once).newBuilder()
             .header("X-StartupBot-History-Generation", owner.historyGeneration.toString())
             .header("Cache-Control", "no-store").build()
-        val raw = perform(request, nativeDataClient, maximum.toLong(), beforeDispatch = confirm)
+        val raw = perform(request, nativeDataClient, maximum.toLong(), beforeDispatch = {
+            confirm()
+            beforeWrite?.invoke()
+        })
         confirm()
         check(raw)
         require(raw.headers["Content-Type"]?.substringBefore(';')?.trim()?.equals("application/json", true) == true)
@@ -1321,10 +1325,12 @@ class CompanionClient(
     }
 
     internal suspend fun companyRegistration(
-        owner: MobileHistoryScope, record: CompanyRecord, change: CompanyRegistration?, confirm: suspend () -> Unit,
+        owner: MobileHistoryScope, record: CompanyRecord, change: CompanyRegistration?,
+        beforeSave: (() -> Unit)? = null, confirm: suspend () -> Unit,
     ): CompanyRegistration {
         require(record.registrationAvailable && !record.revoked && (change == null || !record.paused))
-        val bytes = postCompany(owner, registrationPayload(owner.account, record.id, change), 16_384, confirm)
+        val bytes = postCompany(owner, registrationPayload(owner.account, record.id, change), 16_384, confirm,
+            beforeWrite = if (change != null) beforeSave else null)
         return registrationResponse(bytes, record.id, change)
     }
 

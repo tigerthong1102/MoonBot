@@ -1881,6 +1881,35 @@ final class AccountWorkspaceSessionTests: XCTestCase {
         }
     }
 
+    func testRegistrationResponseClassificationIsBoundToTheOriginalRequest() throws {
+        let identity = AccountWorkspaceIdentity(connectionID: "one", clientRevision: UUID(), historyRevision: UUID())
+        let scope = AccountWorkspaceScope(identity: identity, liveRevision: UUID())
+        let owner = CompanyOwner(account: "owner", historyGeneration: 4)
+        let prior = try JSONDecoder().decode(CompanyRegistrationSnapshot.self, from: Data("""
+        {"id":"one","revision":2,"registration":{"legalName":"Old","number":"123","authority":"","issuedOn":""}}
+        """.utf8))
+        let result = try JSONDecoder().decode(CompanyRegistrationSnapshot.self, from: Data("""
+        {"id":"one","revision":3,"registration":{"legalName":"New","number":"123","authority":"","issuedOn":""}}
+        """.utf8))
+        let value = try XCTUnwrap(result.registration)
+        let ticket = UUID()
+        let change = try XCTUnwrap(CompanyRegistrationDraft.Submission(.save(prior, value), ticket: ticket,
+                                                                       scope: scope, owner: owner))
+        func refreshed(after error: Error, for request: UUID) -> CompanyRegistrationDraft.Recovery {
+            let draft = CompanyRegistrationDraft(identity: identity, owner: owner, snapshot: prior, value: value,
+                                                 submission: change.retained(after: error, ticket: request))
+            return draft.reconcile(result, in: scope, owner: owner, companyID: "one", paused: false, rejected: false)
+        }
+        for status in [408, 500, 502, 503, 504] {
+            XCTAssertEqual(refreshed(after: APIError.status(code: status, message: ""), for: ticket), .saved, "\(status)")
+        }
+        XCTAssertEqual(refreshed(after: URLError(.timedOut), for: ticket), .saved)
+        for status in [400, 401, 403, 404, 409, 422, 429] {
+            XCTAssertEqual(refreshed(after: APIError.status(code: status, message: ""), for: ticket), .conflict, "\(status)")
+        }
+        XCTAssertEqual(refreshed(after: APIError.status(code: 409, message: "opc_changed"), for: UUID()), .saved)
+    }
+
     func testRegistrationLostClearRequiresExplicitDeletionAndMatchingRevision() throws {
         let identity = AccountWorkspaceIdentity(connectionID: "one", clientRevision: UUID(), historyRevision: UUID())
         let scope = AccountWorkspaceScope(identity: identity, liveRevision: UUID())

@@ -371,9 +371,7 @@ struct CompanyRegistrationEditor: View {
                 saved = confirmed
                 verified = true
             } catch {
-                if case APIError.status(code: 400..<500, message: _) = error, submission?.ticket == nonce {
-                    submission = nil
-                }
+                submission = submission?.retained(after: error, ticket: nonce)
                 guard presented() else { return }
                 verified = false
                 if CompanyOwner.requiresVerification(after: error) {

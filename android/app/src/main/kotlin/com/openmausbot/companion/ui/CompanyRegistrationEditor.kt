@@ -17,6 +17,7 @@ import com.openmausbot.companion.core.APIError
 import com.openmausbot.companion.core.BusinessRegistration
 import com.openmausbot.companion.core.CompanyRecord
 import com.openmausbot.companion.core.CompanyRegistration
+import com.openmausbot.companion.core.CompanyRegistrationAccess
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
@@ -38,7 +39,7 @@ private fun CompanyRegistration.matchesDraft(edits: CompanyRegistration?): Boole
 internal fun RegistrationEditor(
     record: CompanyRecord,
     draft: CompanyDraftBuffer,
-    access: suspend (String, CompanyRegistration?) -> CompanyRegistration,
+    access: CompanyRegistrationAccess,
     setBusy: (Boolean) -> Unit,
     invalidate: (changedOwner: Boolean) -> Unit,
     back: () -> Unit,
@@ -51,6 +52,7 @@ internal fun RegistrationEditor(
     var failure by remember(record.id) { mutableIntStateOf(R.string.usage_missing) }
     var pausedOnWrite by remember(record.id) { mutableStateOf(false) }
     val paused = record.paused || pausedOnWrite
+    val canWrite by rememberUpdatedState(!paused && !record.revoked && record.registrationAvailable)
     var conflict by remember(record.id) { mutableStateOf(false) }
     var saved by remember(record.id) { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
@@ -74,16 +76,16 @@ internal fun RegistrationEditor(
             setBusy(false)
             return@LaunchedEffect
         }
-        if (change != null) {
-            if (!change.matchesDraft(edits)) {
-                invalidate(false)
-                return@LaunchedEffect
-            }
-            draft.registrationWrites[record.id] = change
+        if (change != null && !change.matchesDraft(edits)) {
+            invalidate(false)
+            return@LaunchedEffect
         }
-        val write = draft.registrationWrites[record.id]
+        val write = change ?: draft.registrationWrites[record.id]
         val result = try {
-            access(record.id, change).also {
+            access(record.id, change) {
+                require(canWrite && scope == draft.scopeKey && draft.registrations[record.id] === edits)
+                draft.registrationWrites[record.id] = requireNotNull(change)
+            }.also {
                 require(it.id == record.id && (edits == null || it.revision >= edits.revision))
                 require(change == null || it.confirms(change))
             }

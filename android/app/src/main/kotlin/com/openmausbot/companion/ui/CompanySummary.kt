@@ -36,6 +36,7 @@ import com.openmausbot.companion.core.Session
 import com.openmausbot.companion.core.APIError
 import com.openmausbot.companion.core.CompanyOperation
 import com.openmausbot.companion.core.CompanyRegistration
+import com.openmausbot.companion.core.CompanyRegistrationAccess
 import com.openmausbot.companion.core.CompanyRecord
 import com.openmausbot.companion.core.CompanyProfileInput
 import com.openmausbot.companion.core.CompanyWorkspace
@@ -54,7 +55,7 @@ internal sealed interface CompanyAccess {
     class Granted(
         val scopeKey: String,
         val perform: (suspend (CompanyOperation) -> CompanyRecord)? = null,
-        val registration: (suspend (String, CompanyRegistration?) -> CompanyRegistration)? = null,
+        val registration: CompanyRegistrationAccess? = null,
         val memory: CompanyMemoryAccess? = null,
         val read: suspend () -> CompanyIndex?,
     ) : CompanyAccess

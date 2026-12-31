@@ -63,7 +63,7 @@ class CompanyMemoryUiTest {
                             assertEquals(CompanyOperation.Read(hq.id), it)
                             reads++
                             record.copy(hasRemaining = true)
-                        }, registration = { _, _ -> error("No implicit registration read") }, memory = access) {
+                        }, registration = { _, _, _ -> error("No implicit registration read") }, memory = access) {
                             CompanyIndex(1, listOf(CompanyIndex.Entry(hq.id, hq.name)), false, profilesOnly = true)
                         }
                     }
@@ -535,7 +535,7 @@ class CompanyMemoryUiTest {
                         CompanyAccess.Granted(scope, perform = {
                             assertEquals(CompanyOperation.Read(hq.id), it)
                             record.copy(stale = false, renameAvailable = true, tasks = listOf(previous), available = listOf("week"))
-                        }, registration = { company, _ ->
+                        }, registration = { company, _, _ ->
                             CompanyRegistration(company, 0, null)
                         }, memory = { _, action ->
                             assertEquals(MemoryRequest.Load, action)

@@ -35,6 +35,11 @@ struct CompanyRegistrationDraft {
             self.prior = prior
             self.replacement = replacement
         }
+
+        func retained(after error: Error, ticket failedTicket: UUID) -> Self? {
+            guard failedTicket == ticket, case let APIError.status(code, _) = error else { return self }
+            return (400..<500).contains(code) && code != 408 ? nil : self
+        }
     }
 
     enum Recovery: Equatable { case unchanged, saved, conflict }

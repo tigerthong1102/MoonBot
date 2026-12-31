@@ -45,13 +45,18 @@ class CompanyRegistrationUiTest {
 
     private fun mount(
         setBusy: (Boolean) -> Unit = {},
+        checkOwner: suspend () -> Unit = {},
         write: suspend (CompanyRegistration) -> CompanyRegistration = { throw APIError.Status(409, "opc_changed") },
     ) {
         compose.setContent {
             CompanionTheme(darkTheme = false) {
                 key(presentation.intValue) {
-                    RegistrationEditor(displayed.value, draft, access = { id, change ->
+                    RegistrationEditor(displayed.value, draft, access = { id, change, beforeSave ->
                         assertEquals(company.id, id)
+                        if (change != null) {
+                            checkOwner()
+                            beforeSave()
+                        }
                         requests.add(change)
                         if (change != null) write(change) else server
                     }, setBusy = setBusy, invalidate = { invalidated = true }, back = {})
@@ -128,6 +133,18 @@ class CompanyRegistrationUiTest {
         node("save").assertDoesNotExist()
         assertTrue(draft.registrationWrites.isEmpty())
         assertEquals(listOf(null, change, null), requests)
+    }
+
+    @Test fun identicalRemoteEditCannotConfirmASaveThatNeverPassedTheOwnerCheck() {
+        mount(checkOwner = { throw IOException("Offline before registration dispatch") })
+        edit("name", "Local edit")
+        click("save")
+        server = server.copy(revision = server.revision + 1, registration = original.copy(legalName = "Local edit"))
+        click("refresh")
+        node("updated").assertDoesNotExist()
+        node("draft-name").assertTextContains("Local edit")
+        assertTrue(draft.edited)
+        assertEquals(listOf<CompanyRegistration?>(null, null), requests)
     }
 
     @Test fun lostReplyConfirmsOnlyTheNextRevisionWithTheExactNormalizedDetails() {

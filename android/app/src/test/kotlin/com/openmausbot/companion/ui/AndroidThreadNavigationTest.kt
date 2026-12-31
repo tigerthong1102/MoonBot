@@ -2037,7 +2037,8 @@ class AndroidThreadNavigationTest {
                     CompanyAccess.Granted("owner", perform = {
                         CompanyRecord("id", "Orchard", 15, false, false, true, emptyList(), emptyList(),
                             registrationAvailable = true)
-                    }, registration = { id, change ->
+                    }, registration = { id, change, beforeSave ->
+                        if (change != null) beforeSave()
                         changes.add(change)
                         CompanyRegistration(id, (changes.size - 1).toLong(), change?.registration)
                     }) { CompanyIndex(3, listOf(CompanyIndex.Entry("id", "Orchard")), false) }
@@ -2079,7 +2080,7 @@ class AndroidThreadNavigationTest {
                         is CompanyOperation.Rename -> selected.copy(name = action.name, revision = 9, pauseAvailable = true)
                         else -> error("Unexpected action")
                     }
-                }, registration = { _, _ -> error("No implicit registration read") }) {
+                }, registration = { _, _, _ -> error("No implicit registration read") }) {
                     CompanyIndex(2, listOf(CompanyIndex.Entry("a", "Studio"), CompanyIndex.Entry("b", "Studio")),
                         reviewOnly = false, profilesOnly = true)
                 }
@@ -2119,8 +2120,9 @@ class AndroidThreadNavigationTest {
                 CompanyAccess.Granted("owner-generation-$number", perform = {
                     CompanyRecord(row.id, row.name, 8, false, false, false, emptyList(), emptyList(),
                         registrationAvailable = true)
-                }, registration = { id, change ->
+                }, registration = { id, change, beforeSave ->
                     if (change != null) {
+                        beforeSave()
                         writes++
                         throw APIError.Status(409, "history_changed")
                     }
@@ -2164,7 +2166,8 @@ class AndroidThreadNavigationTest {
                 CompanyAccess.Granted("owner", perform = {
                     CompanyRecord("id", "Orchard", 8, false, false, false, emptyList(), emptyList(),
                         registrationAvailable = true)
-                }, registration = { _, change ->
+                }, registration = { _, change, beforeSave ->
+                    if (change != null) beforeSave()
                     changes.add(change)
                     when (changes.size) {
                         1 -> initial
@@ -2219,7 +2222,7 @@ class AndroidThreadNavigationTest {
                             val id = (it as CompanyOperation.Read).id
                             CompanyRecord(id, "Studio", 3, false, false, false, emptyList(), emptyList(),
                                 registrationAvailable = true)
-                        }, registration = { id, change ->
+                        }, registration = { id, change, _ ->
                             check(change == null)
                             requests.add(id)
                             CompanyRegistration(id, 0, null)

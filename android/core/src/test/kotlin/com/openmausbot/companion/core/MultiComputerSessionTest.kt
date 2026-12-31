@@ -1716,18 +1716,26 @@ class MultiComputerSessionTest {
         assertTrue(calls.isEmpty())
         val workspace = session.companyWorkspace(connectionId, attempt) { true }
         val details = CompanyRegistration(id, 0, BusinessRegistration("HQ Limited", "AB-1"))
+        val dispatches = mutableListOf<String>()
+        suspend fun registration(company: String, change: CompanyRegistration?) =
+            workspace.registration(company, change) { dispatches.add(calls.last()) }
         assertEquals(mixed, workspace.index.reviewOnly)
         assertTrue(workspace.index.canManageProfiles)
         val saveMemory = MemoryRequest.Save(MemoryItem.new(id).copy(title = "HQ", note = "Private"))
         assertFailsWith<IllegalArgumentException> { workspace.memory(id, MemoryRequest.Load) }
-        assertFailsWith<IllegalArgumentException> { workspace.registration(id, null) }
+        assertFailsWith<IllegalArgumentException> { registration(id, null) }
         workspace.perform(CompanyOperation.Read(id))
-        assertFailsWith<IllegalArgumentException> { workspace.registration(other, null) }
-        assertFailsWith<IllegalArgumentException> { workspace.registration(id, details) }
-        assertEquals(CompanyRegistration(id, 0, null), workspace.registration(id, null))
-        assertEquals(details.copy(revision = 1), workspace.registration(id, details))
-        assertFailsWith<IllegalArgumentException> { workspace.registration(id, details) }
-        assertFailsWith<IllegalArgumentException> { workspace.registration(id, details.copy(revision = 1)) }
+        assertFailsWith<IllegalArgumentException> { registration(other, null) }
+        assertFailsWith<IllegalArgumentException> { registration(id, details) }
+        assertEquals(CompanyRegistration(id, 0, null), registration(id, null))
+        assertTrue(dispatches.isEmpty())
+        owner.set("different")
+        assertFailsWith<CompanyWorkspace.ScopeChanged> { registration(id, details) }
+        assertTrue(dispatches.isEmpty())
+        owner.set("owner")
+        assertEquals(details.copy(revision = 1), registration(id, details))
+        assertFailsWith<IllegalArgumentException> { registration(id, details) }
+        assertFailsWith<IllegalArgumentException> { registration(id, details.copy(revision = 1)) }
         assertFailsWith<IllegalArgumentException> { workspace.memory(other, MemoryRequest.Load) }
         assertFailsWith<IllegalArgumentException> { workspace.memory(id, saveMemory) }
         assertEquals(id, (workspace.memory(id, MemoryRequest.Load) as CompanyMemory).id)
@@ -1735,8 +1743,9 @@ class MultiComputerSessionTest {
         assertFailsWith<IllegalArgumentException> { workspace.memory(id, saveMemory) }
         owner.set("different")
         assertFailsWith<CompanyWorkspace.ScopeChanged> { workspace.memory(id, MemoryRequest.Load) }
-        assertFailsWith<CompanyWorkspace.ScopeChanged> { workspace.registration(id, null) }
+        assertFailsWith<CompanyWorkspace.ScopeChanged> { registration(id, null) }
         assertFailsWith<CompanyWorkspace.ScopeChanged> { session.companyWorkspace(connectionId, attempt, workspace.scopeKey) { true } }
+        assertEquals(listOf("registrationRead"), dispatches)
         assertEquals(listOf("list", "read", "registrationRead", "registrationSave", "memoryList", "memorySave"), calls.toList())
         session.disconnect()
     }

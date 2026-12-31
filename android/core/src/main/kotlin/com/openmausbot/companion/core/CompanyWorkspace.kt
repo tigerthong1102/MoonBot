@@ -165,11 +165,13 @@ internal fun CompanyOperation.payload(account: String, index: CompanyIndex, reco
     }
 }
 
+typealias CompanyRegistrationAccess = suspend (id: String, change: CompanyRegistration?, beforeSave: () -> Unit) -> CompanyRegistration
+
 class CompanyWorkspace internal constructor(
     val scopeKey: String,
     val index: CompanyIndex,
     val perform: suspend (CompanyOperation) -> CompanyRecord,
-    val registration: suspend (String, CompanyRegistration?) -> CompanyRegistration,
+    val registration: CompanyRegistrationAccess,
     val memory: CompanyMemoryAccess,
 ) {
     class ScopeChanged internal constructor() : IllegalArgumentException("Company account or history changed")

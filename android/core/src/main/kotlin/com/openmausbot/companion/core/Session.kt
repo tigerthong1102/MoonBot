@@ -1587,7 +1587,7 @@ class Session(
                 memory = null
                 origin.companyOperation(owner, index, prior, operation, ::confirm)
             }
-        }, registration = { id, change ->
+        }, registration = { id, change, beforeSave ->
             operate({ registration = it }) {
                 val selected = requireNotNull(record)
                 require(index.canManageProfiles && selected.id == id && selected.registrationAvailable)
@@ -1597,7 +1597,7 @@ class Session(
                     require(change.registration?.normalized != prior.registration)
                 }
                 registration = null
-                origin.companyRegistration(owner, selected, change, ::confirm)
+                origin.companyRegistration(owner, selected, change, beforeSave, ::confirm)
             }
         }, memory = { id, request ->
             operate({ if (it is CompanyMemory) memory = it }) {

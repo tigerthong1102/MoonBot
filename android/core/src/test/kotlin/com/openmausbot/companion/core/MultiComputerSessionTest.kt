@@ -135,6 +135,7 @@ class MultiComputerSessionTest {
                 metadataFn = { throw APIError.Status(404) })
             suspend fun live(id: String) = withTimeout(5_000) {
                 assertEquals(id, greeted.receive())
+                if (id == mobile.id) session.companyReadScope.first { it != null }
                 assertEquals(id, session.connection.value?.id)
                 assertEquals(Session.Status.Live, session.status.value)
             }

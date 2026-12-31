@@ -95,9 +95,11 @@ it("keeps a teammate reached only across the department bridge in its own folder
     const handed = ((await api("GET", "/api/bots")).bots.find((b: any) => b.id === cliff.id).tasks as any[]).find((t: any) => t.openedBy?.botId === sam.id);
     expect(handed?.cwd).not.toBe(site);
     expect(handed?.approvalMode ?? "ask").toBe("ask");
-    const replies = evidence().find((turn) => turn.botId === sam.id && Array.isArray(turn.evidence))?.evidence
+    const samTurn = () => evidence().find((turn) => turn.botId === sam.id && Array.isArray(turn.evidence));
+    await expect.poll(samTurn, { timeout: 40_000 }).toBeDefined();
+    const replies = samTurn().evidence
       .filter((entry: any) => entry?.step).map((entry: any) => String(entry.response.result?.content?.[0]?.text ?? JSON.stringify(entry.response)));
-    expect(replies?.join("\n")).toMatch(/works in its own folder/);
+    expect(replies.join("\n")).toMatch(/works in its own folder/);
   } finally {
     await session.close();
     rmSync(site, { recursive: true, force: true });

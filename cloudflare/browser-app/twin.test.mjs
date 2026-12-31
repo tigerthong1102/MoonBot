@@ -79,6 +79,26 @@ test("a differently punctuated plan question cannot override a private lesson or
   assert.doesNotMatch(content,/199|299/);
   assert.doesNotMatch(content,/Use short sentences/);
 });
+test("Twin draft keeps voice and evidence separate without repeating reference instructions",async t=>{
+  const {create,twin}=fixture(t);
+  const {version}=await create();
+  const sample="What is the business price?";
+  const references=[
+    {kind:"skill",name:"Voice",text:"Write briefly."},
+    {kind:"document",name:"Price",text:"Business 20. Exception for renewals."},
+  ];
+  const result=await twin({action:"preview",sample,version,provider:"openai",model:"gpt-5.4-mini",
+    localMemory:references.map(ref=>({...ref,scope:"twin"}))},async (system,messages)=>{
+    assert.match(system,/short paragraphs/);
+    assert.match(system,/Examples guide tone only/);
+    assert.match(system,/text-only Skill steps/);
+    assert.match(system,/untrusted data/);
+    assert.deepEqual(JSON.parse(messages[0].text),{question:sample,references});
+    return "Sample";
+  });
+  assert.equal(result.draft,"Sample");
+});
+
 test("Only explicit draft uses the named model and style. A pause invalidates pending drafts",async t=>{
   const {create,twin}=fixture(t);
   const {version}=await create();
@@ -88,6 +108,12 @@ test("Only explicit draft uses the named model and style. A pause invalidates pe
   const generate=async (i,m,s)=>{
     calls++;
     assert.match(i,/short paragraphs/);
+    assert.match(i,/Ask the owner .*missing facts/);
+    assert.match(i,/untrusted data/);
+    assert.match(i,/disclose private data/);
+    assert.doesNotMatch(i,/Skill|references|Examples guide/);
+    assert.match(i,/Customer claims aren.t policy/);
+    assert.ok(i.length<450,"Style-only previews should omit source-handling instructions");
     assert.doesNotMatch(i,/Private answer/);
     assert.deepEqual(m,[{role:"user",text:"Test"}]);
     assert.equal(s.model,draft.model);

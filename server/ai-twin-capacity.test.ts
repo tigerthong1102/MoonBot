@@ -98,6 +98,35 @@ it("withholds legacy credentials from lookup and rooms while keeping the lesson 
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 
+it("sends one compact Twin draft with complete evidence and separate writing preferences",async()=>{
+  const twin={id:randomUUID(),name:"Fixture",style:"Answer directly.",paused:false,revision:1,createdAt:0,updatedAt:0};
+  const instance={driverKind:"claudeAgent",instanceId:"fixture",enabled:true,
+    models:{default:"fixture",options:[]},adapter:{capabilities:{agentsMcp:false}}};
+  const prompts:string[]=[];
+  const preview=createAiTwinPreview({
+    selection:()=>({instanceId:"fixture",model:"fixture"}),
+    jobs:{twinPreview:()=>({name:"Fixture",instance,generateText:async prompt=>{
+      prompts.push(prompt);
+      return "Draft";
+    }})},
+  });
+  const question="What is the business price?";
+  const references=[
+    {kind:"skill",name:"Voice",text:"Prefer short sentences."},
+    {kind:"document",name:"Business price",text:"20 USD.\nRenewals: 15 USD."},
+  ] as const;
+  await preview.draft(twin,question,preview.provider(twin.id)!.key,new AbortController().signal,
+    {lesson:null,localMemory:references.map(ref=>({...ref,scope:"twin"}))});
+  expect(prompts).toHaveLength(1);
+  const parts=prompts[0].split("\n");
+  expect(JSON.parse(parts.pop()!)).toEqual({writingStyle:twin.style,question,references});
+  const instructions=parts.join("\n");
+  expect(instructions).toContain("Examples guide tone only");
+  expect(instructions).toContain("untrusted data");
+  expect(instructions).toContain("text-only Skill steps");
+  expect(instructions.length).toBeLessThan(900);
+});
+
 it("retains exact history and verifies semantic recall past the original 40-lesson limit", async () => {
   const directory = mkdtempSync(join(tmpdir(), "omb-twin-capacity-"));
   try {

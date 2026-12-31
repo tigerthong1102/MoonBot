@@ -16,6 +16,7 @@ struct DeviceMemoryInput {
 }
 
 struct DeviceMemoryView: View {
+    @Environment(\.locale) private var locale
     let store: PhoneTwinChat
     let owner: PhoneTwinScope
     let paused: Bool
@@ -39,12 +40,17 @@ struct DeviceMemoryView: View {
     let changed: () -> Void
     @State private var failed = false
     @State private var sensitive = false
+    @State private var titles: [Int64:String] = [:]
     @State private var filename = ""
     @State private var bundleCount = 0
 
     private enum Selection: Sendable {
         case source(DeviceSource)
         case bundle(DeviceSourceBundle)
+    }
+
+    private func storageSize(_ bytes: Int) -> String {
+        Int64(bytes).formatted(.byteCount(style: .decimal, spellsOutZero: false).locale(locale))
     }
 
     private func noteName() -> String {
@@ -64,9 +70,11 @@ struct DeviceMemoryView: View {
             .pickerStyle(.segmented)
             .disabled(!draft.isEmpty || url != nil)
             if scope != "twin" { Text("Source sharing",tableName:"DeviceMemory").font(.footnote) }
+            let usage = storageSize(used) + " / " + storageSize(PhoneTwinChat.localAllowance)
             ProgressView(value:Double(used),total:Double(PhoneTwinChat.localAllowance)) {
-                Text(verbatim:ByteCountFormatter.string(fromByteCount:Int64(used),countStyle:.decimal) + " / 2 GB")
-            }
+                Text(verbatim:usage)
+            }.accessibilityLabel(Text("Memory",tableName:"DeviceMemory"))
+                .accessibilityValue(Text(verbatim:usage))
             if !(paused && scope=="twin") || !draft.isEmpty {
                 Toggle(isOn:$input.skill) { Text(verbatim:"Skill · SKILL.md") }.disabled(url != nil)
                 Button { picking = true } label: { Text("Choose a document",tableName:"PhoneTwin") }
@@ -90,7 +98,9 @@ struct DeviceMemoryView: View {
                     }.buttonStyle(.borderless).disabled(url != nil)
                 }
             }
-            Text("Storage notice",tableName:"DeviceMemory").font(.footnote).foregroundStyle(.secondary)
+            if failed || !items.isEmpty {
+                Text("Storage notice",tableName:"DeviceMemory").font(.footnote).foregroundStyle(.secondary)
+            }
             if bundleCount > 1 {
                 Button {
                     guard canAccess() else { return }
@@ -116,8 +126,8 @@ struct DeviceMemoryView: View {
                     editing = false
                     do { preview = DeviceMemoryPreview(id: item.id, source: try store.deviceSource(item)) } catch { failed = true }
                 } label: {
-                    let size = ByteCountFormatter.string(fromByteCount:Int64(item.bytes),countStyle:.decimal)
-                    Text(verbatim:(item.kind == "skill" ? "Skill · " : "") + item.name + " · " + size)
+                    let size = storageSize(item.bytes)
+                    Text(verbatim:(item.kind == "skill" ? "Skill · " : "") + (titles[item.id] ?? item.name) + " · " + size)
                         .frame(maxWidth:.infinity,minHeight:44,alignment:.leading)
                         .contentShape(Rectangle())
                 }
@@ -131,13 +141,24 @@ struct DeviceMemoryView: View {
                             filename = item.scope + "-" + String(item.id) + ".sbmemory.json"
                             exporting = true
                         } catch { failed = true }
-                    } label: { Text("Export",tableName:"DeviceMemory") }.disabled(!draft.isEmpty || url != nil)
+                    } label: { Text("Export",tableName:"DeviceMemory") }.accessibilityHint(Text(verbatim:titles[item.id] ?? item.name)).disabled(!draft.isEmpty || url != nil)
                     Spacer()
                     Button(role:.destructive) { pending = item } label: { Text("Delete",tableName:"DeviceMemory") }
+                        .accessibilityHint(Text(verbatim:titles[item.id] ?? item.name))
                 }.buttonStyle(.borderless)
             }
             if items.count>count { Button { count += 10; reload() } label: { Text("Show more",tableName:"DeviceMemory") } }
-        } label: { Label { Text("Memory",tableName:"DeviceMemory") } icon: { Image(systemName:"paperclip") }.accessibilityIdentifier("twin-device-memory") }
+        } label: {
+            Label {
+                VStack(alignment:.leading,spacing:2) {
+                    Text("Memory",tableName:"DeviceMemory").font(.headline)
+                    if !input.expanded && !(paused && scope == "twin") {
+                        Text("Choose a document",tableName:"PhoneTwin").font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }.frame(minHeight:44,alignment:.leading)
+            } icon: { Image(systemName:"paperclip") }
+            .accessibilityIdentifier("twin-device-memory")
+        }
         .disabled(preparing)
         .overlay { if preparing { ProgressView() } }
         .task(id:preparing) {
@@ -153,6 +174,9 @@ struct DeviceMemoryView: View {
             } catch { if canAccess() { failed = true } }
         }
         .onAppear { if preview == nil { reload() } }
+        .onChange(of:input.expanded) { _,open in
+            if open { reload() } else { titles.removeAll() }
+        }
         .onChange(of:scope) { _,_ in input.draft = ""; count = 10; input.skill = false; failed = false; sensitive = false; reload() }
         .alert(Text("Delete",tableName:"DeviceMemory"),isPresented:Binding(get:{ pending != nil },set:{ if !$0 { pending = nil } }),presenting:pending) { item in
             Button(role:.destructive) {
@@ -160,7 +184,7 @@ struct DeviceMemoryView: View {
                 do { try store.forgetDeviceSource(item); reload(); changed() } catch { failed = true }
             } label: { Text("Delete",tableName:"DeviceMemory") }
             Button(role:.cancel) { } label: { Text("Cancel") }
-        } message: { item in Text(verbatim:item.name) }
+        } message: { item in Text(verbatim:titles[item.id] ?? item.name) }
         .fileExporter(isPresented:$exporting,document:file,contentType:.json,defaultFilename:filename) { result in
             file = nil
             if case .failure = result { failed = true }
@@ -189,10 +213,16 @@ struct DeviceMemoryView: View {
         preview = nil
         do {
             let rows = try store.deviceSources(scope,limit:max(count,DeviceSourceBundle.maxCount)+1)
+            let visible = rows.prefix(input.expanded ? count : 0)
+            let names = visible.map { (try? store.deviceSourceTitle($0)) ?? $0.name }
+            let groups = Dictionary(grouping:names,by: { $0 })
+            titles = Dictionary(uniqueKeysWithValues:zip(visible,names).map { item,name in
+                (item.id, groups[name]?.count == 1 || name == item.name ? name : name + " · " + item.name)
+            })
             items = rows
             bundleCount = rows.count <= DeviceSourceBundle.maxCount && rows.reduce(0, { $0+$1.bytes }) <= DeviceSourceBundle.maxExportText ? rows.count : 0
             used = try store.deviceUsage()
-        } catch { items = []; bundleCount = 0; failed = true }
+        } catch { titles = [:]; items = []; bundleCount = 0; failed = true }
     }
 
     private func save(_ source: DeviceSource) {

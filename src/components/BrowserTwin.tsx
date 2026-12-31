@@ -1,3 +1,4 @@
+import { TwinProviderDetails } from "./TwinProviderDetails";
 import {
   AI_TWIN_LESSON_ANSWER_MAX, AI_TWIN_LESSON_QUESTION_MAX, AI_TWIN_NAME_MAX, AI_TWIN_QUESTION_MAX, AI_TWIN_STYLE_MAX, twinLessonKey,
 } from "../../shared/ai-twin";
@@ -81,6 +82,7 @@ export function BrowserTwin() {
     });
   }, [version]);
   const twin=view?.twin;
+  const providerName=view?.selection.instanceId==="openai" ? t("call.live.provider.openai") : view?.selection.instanceId;
   const twinId=twin && (twin.id??version);
   const clearStorageError=useCallback(()=>{
     setError(current=>current===t("localMemory.unavailable")?"":current);
@@ -255,18 +257,19 @@ export function BrowserTwin() {
           <button className={secondary} disabled={sourceEditing || lessonDirty} onClick={()=>edit(true)}>{t("settings.aiTwin.edit")}</button>
           <button className={secondary} disabled={sourceEditing || lessonDirty} onClick={()=>void submit("pause",{paused:!twin.paused})}>{t(twin.paused?"settings.aiTwin.resume":"settings.aiTwin.pause")}</button>
         </div>
+        <LocalMemory {...memoryProps} ownerRef={owner} key={(twinId??view.version)+":"+cleanupRevision}/>
         {!twin.paused && <>
-          <h3 className="border-t border-hairline pt-3 font-medium">{t("settings.aiTwin.preview")}</h3>
+          <h3 className="font-medium">{t("settings.aiTwin.preview")}</h3>
           <label className={field}>{t("settings.aiTwin.sampleQuestion")}
-            <textarea className={area} maxLength={AI_TWIN_QUESTION_MAX} dir="auto" value={sample} onChange={e=>{ask(e.target.value);find(false);show("");}}/>
+            <textarea name="sample" className={area} maxLength={AI_TWIN_QUESTION_MAX} dir="auto" value={sample} onChange={e=>{ask(e.target.value);find(false);show("");}}/>
           </label>
           {view.allowReferences===false && <p className="text-ink-secondary">{t("localMemory.disabled")}</p>}
-          {view.allowReferences!==false && <p className="text-(length:--sb-detail) text-ink-secondary">{t("localMemory.draft", {provider:view.selection.instanceId})} {t("localMemory.twinSharing")}</p>}
-          <p className="text-ink-secondary">{t("settings.aiTwin.previewDisclosure",{provider:view.selection.instanceId,model:view.selection.model})}</p>
           <div className={row}>
             <button disabled={sourceEditing || lessonDirty || !sample.trim()} className={secondary} onClick={()=>void lookupLesson()}>{t("settings.aiTwin.lookupLesson")}</button>
             <button disabled={sourceEditing || lessonDirty || !sample.trim()} className={primary} onClick={()=>void submit("preview",{sample,provider:view.selection.instanceId,model:view.selection.model})}>{t("settings.aiTwin.generateDraft")}</button>
           </div>
+          <TwinProviderDetails provider={providerName ?? view.selection.instanceId} model={view.selection.model}
+            composing={!!sample.trim()} local={view.allowReferences!==false}/>
           {lookup && <div role="status">{t(matches.length>1?"settings.aiTwin.lessonDuplicate":matches.length?"settings.aiTwin.lessonSource":"settings.aiTwin.lessonMissing")}
             {matches.length===1 && <p className="whitespace-pre-wrap" dir="auto">{matches[0].answer}</p>}</div>}
           {lookup && !matches.length && view.allowReferences!==false && <TwinMemoryMatches question={sample}/>}
@@ -323,8 +326,7 @@ export function BrowserTwin() {
               select(undefined); markLessonDirty(false); resetLesson(n=>n+1);
             }}>{t("common.cancel")}</button>}</div>
         </form>}
-        <LocalMemory {...memoryProps} ownerRef={owner} key={(twinId??view.version)+":"+cleanupRevision}/>
-        {!confirm ? <button disabled={sourceEditing || lessonDirty} className="settings-quiet min-h-10 justify-self-start text-danger!" onClick={()=>remove(true)}>{t("settings.aiTwin.delete")}</button> :
+        {!confirm ? <button disabled={sourceEditing || lessonDirty} className="settings-quiet min-h-11 justify-self-start text-danger!" onClick={()=>remove(true)}>{t("settings.aiTwin.delete")}</button> :
         <div role="alert" className="grid gap-2 border-t border-hairline pt-3">
           <p>{t("settings.aiTwin.deleteBody")} {t("localMemory.delete")}</p>
           <div className={row}>

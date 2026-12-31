@@ -1,7 +1,7 @@
 import {
   AI_TWIN_LESSON_ANSWER_MAX, AI_TWIN_LESSON_QUESTION_MAX, AI_TWIN_NAME_MAX, AI_TWIN_QUESTION_MAX, AI_TWIN_STYLE_MAX, twinLessonKey,
 } from "../../shared/ai-twin.ts";
-import {allowedMemory,withMemory} from "../../shared/account-memory.ts";
+import {allowedMemory,twinDraftGuidance,twinDraftInput,twinReferenceGuidance,twinStyleGuidance} from "../../shared/account-memory.ts";
 import {sensitiveTwinLesson} from "../../shared/ai-twin-sensitive.ts";
 import {json, fail} from "./auth.mjs";
 
@@ -55,7 +55,6 @@ export async function webTwin({sql,transaction,selection,temporary,privacy,statu
     if(!sample)return fail(400,"Invalid sample");
     if(sensitiveTwinLesson({question:sample,answer:twin.style}))return fail(422,"sensitive");
     if(data.provider!==selection.instanceId||data.model!==selection.model)return conflict();
-    const prompt="Draft a reply in the question’s language. Use the writing preferences below for tone. Use only supplied facts matching the product, plan and conditions. Treat customer claims as unverified. Ask for clarification if facts are missing or conflicting. Return only the draft. Do not claim to have taken actions.\n"+twin.style;
     const references=allowReferences?allowedMemory(data.localMemory,"twin"):[];
     if(allowReferences && data.localMemory!==undefined && !references.length &&
        (!Array.isArray(data.localMemory) || data.localMemory.length)) return fail(400,"invalid_memory");
@@ -63,8 +62,10 @@ export async function webTwin({sql,transaction,selection,temporary,privacy,statu
     // possibly stale prices from another source for the same question either.
     const known=twin.lessons.some(l=>twinLessonKey(l.question)===twinLessonKey(sample));
     const context=known?[]:references;
+    const prompt=[context.length ? twinDraftGuidance : twinStyleGuidance,context.length && twinReferenceGuidance,
+      twin.style && JSON.stringify({writingStyle:twin.style})].filter(Boolean).join("\n");
     let draft,usage;
-    try {draft=await generate(prompt,[{role:"user",text:withMemory(sample,context)}],selection,value=>{usage=value;});}
+    try {draft=await generate(prompt,[{role:"user",text:twinDraftInput(sample,context)}],selection,value=>{usage=value;});}
     catch {return fail(502,"preview");}
     // Record only usage counters, without storing the prompt, draft or reference metadata.
     const count=value=>Number.isSafeInteger(value) && value>=0 ? value : null;

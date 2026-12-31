@@ -12,14 +12,14 @@ export async function nativePlan(req,env,stub,action){
  try{
   const max=action==='draft'?fileEnvelopeBytes:8192;
   if(!req.body||Number(req.headers.get('content-length'))>max)return reply({},413);
-  const reader=req.body.getReader(),chunks=[];let size=0;
-  while(true){const {value,done}=await reader.read();if(done)break;if((size+=value.length)>max){await reader.cancel();return reply({},413)}chunks.push(value)}
-  const body=JSON.parse(Buffer.concat(chunks).toString('utf8'));
-  if(!body?.attachments && (size>draftBytes || Number(req.headers.get('content-length'))>draftBytes))return reply({},413);
   const id=await env.ACCOUNTS.fetch(issuer,{method:'GET',headers:{Authorization:token},redirect:'manual'});
   if(!id.ok)return reply({ready:false},[401,403].includes(id.status)?401:503);
   const {user}=await id.json();
   if(!user?.id||user.emailVerified!==true||typeof user.email!=='string')return reply({ready:false},403);
+  const reader=req.body.getReader(),chunks=[];let size=0;
+  while(true){const {value,done}=await reader.read();if(done)break;if((size+=value.length)>max){await reader.cancel();return reply({},413)}chunks.push(value)}
+  const body=JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  if(!body?.attachments && (size>draftBytes || Number(req.headers.get('content-length'))>draftBytes))return reply({},413);
   const result=await planForUser(stub,{id:user.id,emailVerified:true,email:user.email},action,body,'native');
   if(result instanceof Response)return result;
   // Native clients clear a draft on definitive sign-out. Preserve the

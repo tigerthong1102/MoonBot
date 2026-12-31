@@ -1,4 +1,5 @@
 import {nativePlan} from './native-plan.mjs';
+import {fileEnvelopeBytes} from '../../apps/ai-pilot/commercial/plan-files.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 test('native bearer verified by issuer, never trusts a posted account',async()=>{
@@ -15,6 +16,28 @@ test('native bearer verified by issuer, never trusts a posted account',async()=>
  }
  assert.equal((await nativePlan(req(),env,{request:async()=>({ready:false})},'status')).status,200);
 });
+test('native requests check declared size first and leave the body unread until account verification',async()=>{
+ for(const action of ['draft','status']){
+  const request=length=>new Request('https://billing.startupbot.ai/v1/plan/'+action,{
+   method:'POST',body:'{}',headers:{'content-type':'application/json',authorization:'Bearer fixture12345',
+    ...(length===undefined?{}:{'content-length':String(length)})}
+  });
+  let proofs=0;
+  const oversized=request((action==='draft'?fileEnvelopeBytes:8192)+1);
+  const rejected={ACCOUNTS:{fetch:async()=>{proofs++;return new Response(null,{status:401})}}};
+  assert.equal((await nativePlan(oversized,rejected,{},action)).status,413);
+  assert.equal(oversized.bodyUsed,false);
+  assert.equal(proofs,0);
+  const denied=request();
+  assert.equal((await nativePlan(denied,rejected,{},action)).status,401);
+  assert.equal(denied.bodyUsed,false);
+  assert.equal(proofs,1);
+  const pending=request(2);
+  const unverified={ACCOUNTS:{fetch:async()=>Response.json({user:{id:'buyer',emailVerified:false}})}};
+  assert.equal((await nativePlan(pending,unverified,{},action)).status,403);
+  assert.equal(pending.bodyUsed,false);
+ }
+});
 test('native draft bounds actual UTF-8 bytes, preserves older pairs and authenticates the plan owner',async()=>{
  const url='https://billing.startupbot.ai/v1/plan/draft';
  const user={id:'verified',emailVerified:true,email:'fixture@example.org'};
@@ -29,7 +52,7 @@ test('native draft bounds actual UTF-8 bytes, preserves older pairs and authenti
   assert.equal((await nativePlan(request,env,stub,'draft')).status,413);
  assert.equal((await nativePlan(req(),env,stub,'status')).status,413);
  assert.equal((await nativePlan(req(),env,stub,'draft')).status,200);
- assert.equal(proofs,1);assert.equal(dispatches,1);
+ assert.equal(proofs,5);assert.equal(dispatches,1);
 });
 test('native lookup distinguishes issuer trouble, eligibility and temporary account failures',async()=>{
  const req=()=>new Request('https://billing.startupbot.ai/v1/plan/status',{method:'POST',body:'{}',headers:{'content-type':'application/json','authorization':'Bearer fixture12345'}});

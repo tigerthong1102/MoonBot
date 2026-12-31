@@ -527,7 +527,8 @@ it.each(["unsaved","committed","conflict"])("reconciles a lost registration rece
   }
   expect(exit).toHaveBeenCalledTimes(1);
   expect(writes).toBe(1);
-  expect(api.mock.calls.map(([,body])=>body.action)).toEqual(["list","read","registrationRead","registrationSave","registrationRead"]);
+  expect(api.mock.calls.map(([,body])=>body.action)).toEqual(["list","read","registrationRead","registrationSave","registrationRead",
+    ...(outcome==="conflict" ? [] : ["read"])]);
 });
 
 it("keeps literal company names distinct from generated labels regardless of list order",async()=>{

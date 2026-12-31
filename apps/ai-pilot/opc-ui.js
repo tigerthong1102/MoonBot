@@ -223,6 +223,11 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
     },undefined,confirmed);
   }
   const companyCaption=(name,id)=>name+" · "+(suffixes.get(id)??id.slice(0,8));
+  function rememberCompany(id,name) {
+    if (listedNames.get(id)===name) return;
+    listedNames.set(id,name);
+    suffixes=companySuffixes(Array.from(listedNames,([id,name])=>({id,name})));
+  }
   function guardEditor(editor,changed) {
     const leave=proceed=>{
       if (pending || activeOwner!==owner() || !content.contains(editor)) return;
@@ -257,6 +262,7 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
       return;
     }
     const current=details.registration;
+    rememberCompany(id,profile.name);
     const form=node("form");
     form.dataset.registration=id;
     form.autocomplete="off";
@@ -282,16 +288,32 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
     const changed=()=>Object.entries(fields).some(([name,field])=>field.value!==(baseline?.[name] ?? ""));
     const leave=guardEditor(form,changed);
     const returnButton=button("memoryBack",()=>leave(()=>request("read",{id})));
+    const currentCompany=async send=>{
+      const latest=await send({action:"read",id});
+      if (latest.id!==id || !Number.isSafeInteger(latest.revision) || latest.revision<record.revision ||
+        !latest.profile?.name) throw Error();
+      if (latest.profile.revoked || !latest.registrationAvailable)
+        throw Object.assign(Error(),{code:"opc_disabled",status:403});
+      return latest;
+    };
     const save=registration=>{
-      const reconcile=(conflict=false)=>request("registrationRead",{id},fresh=>{
+      const reconcile=(conflict=false)=>request("registrationRead",async send=>{
+        const fresh=await send({action:"registrationRead",id});
         if (fresh.id!==id || !Number.isSafeInteger(fresh.revision) ||
           fresh.revision<details.revision || (conflict && fresh.revision===details.revision)) throw Error();
         if (fresh.registration!==null && typeof fresh.registration?.legalName!=="string") throw Error();
-        if (fresh.revision===details.revision) return registrationForm(record,fresh,values());
+        if (fresh.revision===details.revision) return {fresh,latest:await currentCompany(send),draft:values()};
         const matches=registration===null ? fresh.registration===null :
           Object.entries(registration).every(([name,value])=>fresh.registration?.[name]===value);
-        if (!conflict && matches && fresh.revision===details.revision+1) return registrationForm(record,fresh);
-        if (!changed()) return registrationForm(record,fresh);
+        if ((!conflict && matches && fresh.revision===details.revision+1) || !changed())
+          return {fresh,latest:await currentCompany(send)};
+        return {fresh};
+      },({fresh,latest,draft})=>{
+        if (latest) {
+          registrationForm(latest,fresh,draft);
+          if (latest.paused) notice.replaceChildren(node("span",t("opc_locked")),button("retry",()=>reconcile(conflict)));
+          return;
+        }
         let firstEdit;
         for (const [name,field] of Object.entries(fields)) {
           const saved=fresh.registration?.[name] ?? "";
@@ -313,16 +335,12 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
         const resume=button("edit",async()=>{
           if (pending || !content.contains(form) || activeOwner!==owner()) return;
           let focus;
-          await request("read",{id},latest=>{
-            if (latest.id!==id || !Number.isSafeInteger(latest.revision) || latest.revision<record.revision ||
-              !latest.profile?.name) throw Error();
-            if (latest.profile.revoked || !latest.registrationAvailable)
-              throw Object.assign(Error(),{code:"opc_disabled",status:403});
-            if (latest.paused) {
+          await request("read",currentCompany,company=>{
+            if (company.paused) {
               notice.textContent=t("opc_locked");
               return;
             }
-            focus=registrationForm(latest,fresh,values(),firstEdit);
+            focus=registrationForm(company,fresh,values(),firstEdit);
           });
           if (focus && content.contains(focus) && !pending && activeOwner===owner()) focus.focus();
         });
@@ -618,10 +636,7 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
   function show(data,goalDraft) {
     const {id,revision,profile,tasks,paused,history} = data;
     const scope = {id,revision};
-    if (listedNames.get(id)!==profile.name) {
-      listedNames.set(id,profile.name);
-      suffixes=companySuffixes(Array.from(listedNames,([id,name])=>({id,name})));
-    }
+    rememberCompany(id,profile.name);
     content.replaceChildren(button("back",list),node("h3",suffixes.has(id) ? companyCaption(profile.name,id) : profile.name));
     const settingsOnly=profilesOnly || restricted || data.profilesOnly;
     const allowed=key=>settingsOnly ? data[key]===true : data[key]!==false;

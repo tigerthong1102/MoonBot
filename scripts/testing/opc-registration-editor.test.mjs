@@ -9,12 +9,12 @@ import { leaveBusinessProfile } from "../../src/lib/leave-business-profile.ts";
 
 afterEach(() => document.body.replaceChildren());
 
-async function open({ desktop = false, locale = "en", refresh, save, onList, reread, sibling } = {}) {
+async function open({ desktop = false, locale = "en", refresh, save, onList, reread, sibling, id = "studio" } = {}) {
   document.body.innerHTML = '<details id="opc"><summary id="opcTitle"></summary><div id="opcStatus"></div><div id="opcContent"></div></details>';
   const el = id => document.getElementById(id);
   const panel = el("opc"), content = el("opcContent"), notice = el("opcStatus");
   const original = { legalName: "Studio LLC", number: "100", authority: "", issuedOn: "" };
-  const record = name => ({ id: "studio", revision: 4, profile: { name, goal: "Design" }, registrationAvailable: true,
+  const record = name => ({ id, revision: 4, profile: { name, goal: "Design" }, registrationAvailable: true,
     registrationRevision: 2, tasks: [], history: [] });
   let owner = "Alice";
   const calls = [], writes = [];
@@ -22,9 +22,9 @@ async function open({ desktop = false, locale = "en", refresh, save, onList, rer
     calls.push(body.action);
     if (body.action === "list") {
       onList?.(writes.length);
-      return Response.json({ companies: [{ id: "studio", name: owner }, ...(sibling ? [sibling] : [])] });
+      return Response.json({ companies: [{ id, name: owner }, ...(sibling ? [sibling] : [])] });
     }
-    if (body.id !== "studio") throw Error("Unexpected company");
+    if (body.id !== id) throw Error("Unexpected company");
     if (body.action === "read") {
       if (writes.length && owner === "Alice") return Response.json(await refresh(record("Renamed")));
       if (sibling) return Response.json({ ...record(owner), renameAvailable: true, editAvailable: true });
@@ -254,12 +254,12 @@ it.each([true, false])("compares the edited field after a registration conflict 
 
 it.each([true, false])("continues a compared draft on the new revision only on explicit save, desktop=%s", async desktop => {
   const { edit, content, notice, writes } = await open({
-    desktop,
+    desktop, id: "studio001", sibling: { id: "studio002", name: "Renamed" },
     save: result => {
       if (writes.length === 1) throw Object.assign(Error(), { code: "opc_changed", status: 409 });
       return { ...result, revision: 4 };
     },
-    reread: () => ({ id: "studio", revision: 3, registration: { legalName: "Other", number: "204" } }),
+    reread: () => ({ id: "studio001", revision: 3, registration: { legalName: "Other", number: "204" } }),
     refresh: record => ({ ...record, revision: 5, registrationRevision: writes.length === 1 ? 3 : 4 }),
   });
   const old = await edit();
@@ -274,6 +274,7 @@ it.each([true, false])("continues a compared draft on the new revision only on e
   const name = form.querySelector("[name=legalName]");
   expect(document.activeElement).toBe(name);
   expect(name.readOnly).toBe(false);
+  expect(form.querySelector("p").textContent).toBe("Renamed · studio001");
   expect(name.value).toBe("Alice draft");
   expect(form.querySelector("[name=number]").value).toBe("204");
   expect(old.isConnected).toBe(false);
@@ -329,10 +330,11 @@ it("never compares unrelated registration data after losing access", async () =>
   expect(writes).toHaveLength(1);
 });
 
-it("refreshes a conflicting removal without claiming it was saved or replaying it", async () => {
+it.each([false,true])("reloads a conflicting removal without a replay using the current paused state (%s)", async paused => {
   const { edit, content, button, notice, writes } = await open({
     save: () => { throw Object.assign(Error(), { code: "opc_changed", status: 409 }); },
     reread: () => ({ id: "studio", revision: 3, registration: { legalName: "Retained LLC" } }),
+    refresh: record => ({ ...record, revision: 5, registrationRevision: 3, paused }),
   });
   await edit(false);
   const t = companyText("en");
@@ -341,9 +343,11 @@ it("refreshes a conflicting removal without claiming it was saved or replaying i
   await vi.waitFor(() => expect(notice.querySelector("button")).toBeTruthy());
   notice.querySelector("button").click();
   await vi.waitFor(() => expect(content.querySelector("[name=legalName]")?.value).toBe("Retained LLC"));
-  expect(notice.textContent).toBe("");
+  expect(notice.textContent).toBe(paused ? t("opc_locked") + t("retry") : "");
   expect(content.querySelector("[data-registration-saved]")).toBeNull();
-  expect(content.querySelector("[name=legalName]").readOnly).toBe(false);
+  expect(content.querySelector("[name=legalName]").readOnly).toBe(paused);
+  expect(Boolean(button(t("registrationClear")))).toBe(!paused);
+  if (paused) content.querySelector("[data-registration]").requestSubmit();
   expect(writes).toHaveLength(1);
   expect(writes[0].registration).toBeNull();
 });

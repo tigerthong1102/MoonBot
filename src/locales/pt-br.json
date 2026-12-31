@@ -15190,6 +15190,8 @@
   "room.review.reconcile": "Confira o saldo, os recebimentos, os pagamentos e os valores bloqueados.",
   "room.review.liquidity": "O caixa disponível está abaixo do mínimo.",
   "room.review.interrupted": "Revisão interrompida. Verifique o consumo antes de retomar.",
+  "room.review.recordedHeadroom": "Caixa acima do mínimo no fechamento",
+  "room.review.unlinked": "Não foi possível associar os valores salvos a cada plano. Os detalhes dos planos estão ocultos.",
   "room.review.previous": "Relatório anterior",
   "room.review.scenario": "Se esta taxa se aplicar",
   "room.review.combined": "Se essas taxas forem aplicadas em conjunto",

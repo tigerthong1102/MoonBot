@@ -43,7 +43,6 @@ export function installCompany({el,api,owner,locale,languageNames,companySelect,
   }
   async function confirmChange(body) {
     // A timeout says nothing about whether the server already committed.
-    // Bound both the transport and response body, including IPC without abort support.
     const controller=new AbortController();
     let timer;
     try {
@@ -75,9 +74,7 @@ export function installCompany({el,api,owner,locale,languageNames,companySelect,
       panel.scrollTop = 0;
     } catch (error) {
       if (version !== generation || account !== owner()) return;
-      // These actions run beside a live draft. A generic reload would discard it.
       if (action==="kenSkillInstall") {
-        // Let the picker keep the error beside its recovery controls.
         notice.replaceChildren();
         throw error;
       }
@@ -549,7 +546,6 @@ export function installCompany({el,api,owner,locale,languageNames,companySelect,
     for (const action of profile.revoked ? ["delete"] : ["revoke","delete"]) {
       const trigger=button(action,()=>{
         if (pending || trigger.parentNode!==content) return;
-        // Keep the live editor connected so Cancel preserves drafts and picker state.
         const savedNotice=[...notice.childNodes];
         const editor=node("div");
         editor.hidden=true;
@@ -568,8 +564,6 @@ export function installCompany({el,api,owner,locale,languageNames,companySelect,
           confirm.disabled=true;
           await request(action,{...scope,confirm:id},action === "delete" ? listAfterDelete : show);
           if (editor.parentNode!==content) return;
-          // A failed action leaves only Cancel. Keep it beside the status even
-          // when the full company name takes several lines in a short window.
           confirm.remove();
           content.prepend(cancel);
           cancel.setAttribute("aria-describedby","opcStatus opcConfirmAction");
@@ -592,8 +586,6 @@ export function installCompany({el,api,owner,locale,languageNames,companySelect,
   function listAfterDelete() {
     content.replaceChildren(button("back",list));
   }
-  // The inline prompt shares a panel with a focusable summary. Dismiss it
-  // before allowing a summary click to discard the live editor.
   function dismissConfirmation(event) {
     const cancel=content.querySelector("[data-opc-cancel]");
     if (!cancel) return;

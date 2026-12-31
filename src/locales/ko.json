@@ -9618,6 +9618,8 @@
   "room.review.reconcile": "잔액, 입금액, 지급액 및 사용 제한 자금을 확인하세요.",
   "room.review.liquidity": "사용 가능한 현금이 최저 금액보다 적습니다.",
   "room.review.interrupted": "검토가 중단되었습니다. 재개하기 전에 사용량을 확인하세요.",
+  "room.review.recordedHeadroom": "마감 시 최소 보유액을 초과한 현금",
+  "room.review.unlinked": "저장된 수치를 개별 계획과 연결할 수 없어 계획 세부 정보를 숨겼습니다.",
   "room.review.previous": "이전 보고서",
   "room.review.scenario": "이 비율을 적용할 경우",
   "room.review.combined": "이 비율을 동시에 적용할 경우",

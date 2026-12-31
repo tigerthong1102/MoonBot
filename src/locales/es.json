@@ -8450,6 +8450,8 @@
   "room.review.reconcile": "Verifica el saldo, los cobros, los pagos y los fondos restringidos.",
   "room.review.liquidity": "El efectivo disponible está por debajo del mínimo.",
   "room.review.interrupted": "Se interrumpió la revisión. Comprueba el consumo antes de reanudarla.",
+  "room.review.recordedHeadroom": "Efectivo por encima del mínimo al cierre",
+  "room.review.unlinked": "No se pueden vincular las cifras guardadas con cada plan. Los detalles de los planes están ocultos.",
   "room.review.previous": "Informe anterior",
   "room.review.scenario": "Si se aplica esta tasa",
   "room.review.combined": "Si estas tasas se aplican a la vez",

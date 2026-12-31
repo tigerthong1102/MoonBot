@@ -15208,6 +15208,8 @@
   "room.review.reconcile": "Check the balance, receipts, payments and restricted funds.",
   "room.review.liquidity": "Available cash is below the minimum.",
   "room.review.interrupted": "The review was interrupted. Check usage before resuming.",
+  "room.review.recordedHeadroom": "Cash above the minimum at closing",
+  "room.review.unlinked": "The saved figures cannot be matched to individual plans. Plan details are hidden.",
   "room.review.previous": "Previous report",
   "room.review.scenario": "If this rate applies",
   "room.review.combined": "If these rates apply together",

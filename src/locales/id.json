@@ -149,6 +149,8 @@
   "room.review.reconcile": "Periksa saldo, penerimaan, pembayaran, dan dana yang dibatasi.",
   "room.review.liquidity": "Kas tersedia di bawah batas minimum.",
   "room.review.interrupted": "Peninjauan terhenti. Periksa penggunaan sebelum melanjutkan.",
+  "room.review.recordedHeadroom": "Kas di atas batas minimum saat tutup buku",
+  "room.review.unlinked": "Angka yang tersimpan tidak dapat dicocokkan dengan tiap rencana. Rincian rencana disembunyikan.",
   "room.review.previous": "Laporan sebelumnya",
   "room.review.scenario": "Jika tingkat ini berlaku",
   "room.review.combined": "Jika semua tingkat ini berlaku bersamaan",

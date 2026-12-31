@@ -15208,6 +15208,8 @@
   "room.review.reconcile": "Đối chiếu số dư, thu, chi và tiền bị hạn chế sử dụng.",
   "room.review.liquidity": "Tiền khả dụng dưới mức tối thiểu.",
   "room.review.interrupted": "Rà soát bị gián đoạn. Kiểm tra mức sử dụng AI trước khi tiếp tục.",
+  "room.review.recordedHeadroom": "Tiền mặt còn dư so với mức tối thiểu khi chốt sổ",
+  "room.review.unlinked": "Không thể đối chiếu số liệu đã lưu với từng phương án nên chi tiết phương án được ẩn.",
   "room.review.previous": "Báo cáo kỳ trước",
   "room.review.scenario": "Nếu áp dụng tỷ lệ này",
   "room.review.combined": "Nếu các tỷ lệ này cùng áp dụng",

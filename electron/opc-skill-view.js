@@ -65,8 +65,6 @@ export function skillPanel({node,t,box,api,scope,brief,button,selected,launch,sa
         let failure;
         box.inert=true;
         try {
-          // Share the company's request lock. A concurrent export or destructive
-          // action must not take over between installing the skill and planning.
           let saved;
           await request("kenSkillInstall",{...scope,ticket:skill.ticket,digest:skill.digest},result=>{ saved=result; });
           if(!box.isConnected || box.closest("details#opc")?.open===false) return;

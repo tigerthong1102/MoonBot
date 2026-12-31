@@ -1,6 +1,6 @@
 import { cashReviewOptions, cashSteps, currentPrecedents, decisionPivots, fundingDelay, studyKey, ownerPolicy, challenges, evidenceReview } from "./ken-challenge.ts";
 import { z } from "zod";
-import { hasReviewPicks, hasReviewTable } from "../shared/ken-cycle.ts";
+import { hasReviewPicks, hasReviewTable, isAggregateHistory } from "../shared/ken-cycle.ts";
 import { invalidConclusion } from "../apps/ai-pilot/commercial/ken-conclusion.mjs";
 import { councilRound } from "../apps/ai-pilot/commercial/council-round.mjs";
 import { books, clearedForReview, reviewOffers, cashWithoutFunding, DAY, horizons, note, rankAdvisers, reconcile, type Adviser, type Books, type Review } from "./ken-economics.ts";
@@ -99,7 +99,7 @@ function reassessPriorStudies(previous: Result | undefined, evidence: Result["ev
 // A truncated report can retain a control only in the sensitivity checks. It cannot
 // establish clearance or be the basis of the next assignment.
 function usableHistory(r: Result) {
-  if (!hasReviewTable(r.analysis, true) || !hasReviewPicks(r, true, !r.structured && r.reviewRows === undefined)) return false;
+  if (!hasReviewTable(r.analysis, true) || !hasReviewPicks(r, true, isAggregateHistory(r))) return false;
   const ids = new Set(r.analysis.risks.map(risk => risk.id));
   if (!r.evidence.checks.every(c => ids.has(c?.id) && Array.isArray(c.cases) && c.cases.every(v => !!v))) return false;
   for (const group of [r.evidence.single, r.evidence.combined]) {
@@ -147,16 +147,11 @@ export async function reviewPeriod(m: Mandate, b: Books, history: Result[], disp
   const reviewRows = { offers: b.offers.map(o => o.id), covers: b.risks.map(r => r.id) };
   const outsideScope = (rows: typeof reviewRows) => !Array.isArray(rows?.offers) || !Array.isArray(rows.covers) ||
     rows.offers.some(id => !b.reviewScope?.offers.includes(id)) || rows.covers.some(id => !b.reviewScope?.covers.includes(id));
-  // The last report can already have omitted a withdrawn order. Check earlier alternatives
-  // without replaying any historical text or expanding the model's input.
   const restricted = outsideScope(reviewRows) || history.some(r =>
-    // Feasible plans cannot account for ineligible or unaffordable orders. Legacy
-    // numbers remain useful, but missing row inventories cannot clear prior prose.
     !usableHistory(r) || !r.reviewRows || outsideScope(r.reviewRows) ||
     r.analysis.options.some(p => !allowed(p)) || r.analysis.risks.some(risk => !b.reviewScope?.covers.includes(risk.id)));
   const evidence = evidenceReview(b, analysis, m.twin);
   const { withdrawn, omitPriorText } = reassessPriorStudies(previous, evidence, b, m.twin);
-  // Old reports did not bind projections to the order and protection IDs.
   const priorIndex = previous?.evidence.options.every(row => row.plan) ? previous.decision.pick : undefined;
   const priorPlan = priorIndex == null ? undefined : previous?.analysis.options[priorIndex];
   const plan = priorPlan && allowed(priorPlan) ? priorPlan : undefined;
@@ -335,8 +330,7 @@ export async function reviewPeriod(m: Mandate, b: Books, history: Result[], disp
     throw new UnverifiedDecision("Unverified decision");
   if (explicitIdle && decision.pick === idlePlan.pick && idle !== "cleared") decision.pick = null;
   const from = table[operations.pick]!, to = decision.pick === null ? null : table[decision.pick]!;
-  // Free text cannot prove which actions it recommends. For a limited scope publish only
-  // verified pick references, forecasts and measured comparisons, including any fallback.
+  // Free text cannot prove that its recommendations are within owner clearance.
   const report = restricted ? {
     structured: true, treasuryCheck: !!accounts.warning, assignment: { ...team, instructions: duty }, accounts: { ...accounts, warning: "" },
     operations: { pick: operations.pick, constraint: "" },

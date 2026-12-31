@@ -9106,6 +9106,8 @@
   "room.review.reconcile": "Sprawdź saldo, wpływy, płatności i zablokowane środki.",
   "room.review.liquidity": "Dostępna gotówka jest poniżej minimum.",
   "room.review.interrupted": "Przegląd przerwany. Sprawdź zużycie przed wznowieniem.",
+  "room.review.recordedHeadroom": "Gotówka ponad wymagane minimum na koniec okresu",
+  "room.review.unlinked": "Nie można przypisać zapisanych kwot do poszczególnych planów. Szczegóły planów są ukryte.",
   "room.review.previous": "Poprzedni raport",
   "room.review.scenario": "Przy tym wskaźniku",
   "room.review.combined": "Jeśli te wskaźniki mają zastosowanie jednocześnie",

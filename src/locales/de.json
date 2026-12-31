@@ -6377,6 +6377,8 @@
   "room.review.reconcile": "Prüfe Saldo, Ein- und Ausgänge sowie gesperrte Beträge.",
   "room.review.liquidity": "Die verfügbaren Mittel liegen unter dem Mindestbetrag.",
   "room.review.interrupted": "Prüfung unterbrochen. Prüfe vor dem Fortsetzen den Verbrauch.",
+  "room.review.recordedHeadroom": "Liquide Mittel über dem Mindestbetrag zum Abschluss",
+  "room.review.unlinked": "Die gespeicherten Zahlen lassen sich den einzelnen Plänen nicht zuordnen. Die Plandetails sind ausgeblendet.",
   "room.review.previous": "Vorheriger Bericht",
   "room.review.scenario": "Bei dieser Quote",
   "room.review.combined": "Wenn diese Quoten gleichzeitig gelten",

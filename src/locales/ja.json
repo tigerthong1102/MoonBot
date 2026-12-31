@@ -14372,6 +14372,8 @@
   "room.review.reconcile": "残高、入出金、使用制限のある資金を確認してください。",
   "room.review.liquidity": "使用可能な現金が最低額を下回っています。",
   "room.review.interrupted": "レビューが中断されました。再開前に使用量を確認してください。",
+  "room.review.recordedHeadroom": "決算時の最低必要額を上回る現金残高",
+  "room.review.unlinked": "保存済みの数値を各計画に対応付けられないため、計画の詳細は非表示になっています。",
   "room.review.previous": "前回のレポート",
   "room.review.scenario": "この割合を適用した場合",
   "room.review.combined": "これらの比率を同時に適用した場合",

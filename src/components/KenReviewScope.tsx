@@ -10,7 +10,6 @@ type Statement = {
 };
 export type PendingReview = { action: string; statement: Statement };
 
-// Check the preview before rendering file content. The server validates the complete ledger.
 export function previewReview(action: string, statement: Statement, unit: string): PendingReview | undefined {
   const { offers, risks, asOf, source, context } = statement;
   if (!offers?.some(o => o.eligible) && !risks?.length) return;

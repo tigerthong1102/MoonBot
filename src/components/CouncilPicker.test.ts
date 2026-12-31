@@ -430,7 +430,8 @@ it.each(["statement", "correct"])("allows a paused owner to choose %s without st
       key: "paused", revision: 7, state: "paused", pending: false, due: Date.now() + 12 * 3_600_000,
       ratings: [], count: 1, config: { goal: "Continuity", warning: 20, unit: "USD" },
       last: { asOf: Date.now(), headroom: 90, accounts: {}, operations: {}, decision: { pick: 0 }, advice: [],
-        evidence: { checks: [] },
+        evidence: { checks: [], options: [
+          { pick: 0, spareCash: 75, plan: { jobs: ["X"], cover: null } }] },
         analysis: { options: [{ jobs: ["X"], cover: null, expected: [4, 5, 6] }], risks: [], costsOfInaction: [4, 5, 6] } },
     } });
     flushSync(() => root.render(createElement(KenCycle, { group: { id: "team" } as Group, threadId: "job", closed: false })));
@@ -467,7 +468,10 @@ it.each([false, true])("keeps prior advice historical after a block or a new goa
       due: Date.now(), ratings: [], count: 1,
       config: { goal: "Margin", warning: 20, unit: "USD" },
       last: { asOf: Date.now(), headroom: 90, accounts: {}, operations: {}, decision: { pick: 0, basis: "Previous advice 10%×300=30" }, advice: [],
-        evidence: { combined: [{ ids: ["H7", "T"], days: 30, byPick: [34, -50], noAction: -210, withoutOrders: { cover: "H7", expected: -86 } }],
+        evidence: { options: [
+          { pick: 0, spareCash: 79, plan: { jobs: ["Y"], cover: "H7" } },
+          { pick: 1, spareCash: 90, plan: { jobs: ["X"], cover: null } }],
+          combined: [{ ids: ["H7", "T"], days: 30, byPick: [34, -50], noAction: -210, withoutOrders: { cover: "H7", expected: -86 } }],
           checks: [{ id: "H7", days: 30, protect: 0, alternative: 1, cases: [
           { origin: "ledger", source: "Latest", trials: 100, affected: 80, net: 69, noAction: -160, withoutOrders: { cover: "H7", expected: -67 } },
         ] }] },
@@ -590,7 +594,12 @@ it.each([
           { jobs: ["SAFE"], cover: null, expected: [5, 7, 9] }, { jobs: ["OTHER"], cover: null, expected: [10, 16, 24] },
           { jobs: [], cover: "F", expected: [-2, -6, -18] }, { jobs: [], cover: "G", expected: [-4, -7, -9] },
           { jobs: [], cover: null, expected: [-2, -10, -24] },
-        ] }, evidence: { checks: [] }, forecasts: [], advice: [],
+        ] }, evidence: { checks: [], options: [
+          { pick: 0, spareCash: 12, plan: { jobs: ["SAFE"], cover: null } },
+          { pick: 1, spareCash: 9, plan: { jobs: ["OTHER"], cover: null } },
+          { pick: 2, spareCash: 16, plan: { jobs: [], cover: "F" } },
+          { pick: 3, spareCash: 18, plan: { jobs: [], cover: "G" } },
+          { pick: 4, spareCash: 20, plan: { jobs: [], cover: null } }] }, forecasts: [], advice: [],
       } } });
     flushSync(() => root.render(createElement(KenCycle, {
       group: { id: "team" } as Group, threadId: "report", closed: false,
@@ -632,7 +641,11 @@ it("traces independent proposals to Ken without carrying the statement across ta
         analysis: { risks: [], costsOfInaction: [0.003, 0.0001, 0], options: [
           { jobs: ["ORDER"], cover: null, expected: [5, 7, 9] }, { jobs: ["SAFE"], cover: null, expected: [5.003, 6.999999, 9] },
           { jobs: [], cover: null, expected: [-2, -10, -24] }, { jobs: [], cover: "F", expected: [-4, -6, -9] },
-        ] }, evidence: { checks: [] }, forecasts: [{ id: "a", model: "Expert" }],
+        ] }, evidence: { checks: [], options: [
+          { pick: 0, spareCash: 9, plan: { jobs: ["ORDER"], cover: null } },
+          { pick: 1, spareCash: 19, plan: { jobs: ["SAFE"], cover: null } },
+          { pick: 2, spareCash: 20, plan: { jobs: [], cover: null } },
+          { pick: 3, spareCash: 15, plan: { jobs: [], cover: "F" } }] }, forecasts: [{ id: "a", model: "Expert" }],
         advice: [{ id: "a", pick: 0, reason: "Margin", critique: { pick: 1, reason: "Liquidity" } }],
         change: { from: 0, to: 1, expectedDelta: [0.003, -0.000001, 0], cashDelta: 10 },
       } } });
@@ -752,6 +765,46 @@ it.each(["confirm", "cancel", "reject", "switch", "refresh"])("keeps statement c
     }
   } finally {
     timers.mockRestore();
+    flushSync(() => root.unmount());
+    node.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
+it.each(["positional", "no projections"])("keeps historical totals and scores in closed tasks (%s)", async kind => {
+  const node = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(node);
+  try {
+    vi.stubGlobal("ogb", { platform: "darwin" });
+    save.mockClear();
+    const asOf = Date.UTC(2025, 3, 1);
+    save.mockResolvedValue({ seats: [], closed: true, schedule: {
+      state: "paused", key: "archive", revision: 2, due: asOf, count: 2,
+      ratings: [{ id: "audit", scores: [{ score: 88, samples: 3 }, { score: null, samples: 0 }, { score: null, samples: 0 }] }],
+      members: [{ id: "audit", model: "Auditor" }], config: { unit: "EUR", warning: 4 }, last: {
+        asOf, source: "Archived ledger", headroom: 23, forecasts: [],
+        evidence: { checks: [], options: kind === "positional" ?
+          [{ pick: 0, spareCash: 910 }, { pick: 1, spareCash: 923 }] : undefined },
+        analysis: { risks: [], costsOfInaction: [4, 8, 12], options: [
+          { jobs: ["RETIRED"], cover: null, expected: [4, 8, 12] },
+          { jobs: [], cover: null, expected: [0, 0, 0] }] },
+        operations: { pick: 0, constraint: "OLD_DUTY" }, accounts: { warning: "" }, advice: [],
+        decision: { pick: 0, next: "OLD_ADVICE", basis: "", reverse: "" },
+      },
+    } });
+    flushSync(() => root.render(createElement(KenCycle, { group: { id: "team" } as Group, threadId: "archive", closed: true })));
+    const panel = node.querySelector("details")!;
+    flushSync(() => { panel.open = true; panel.dispatchEvent(new Event("toggle")); });
+    await vi.waitFor(() => expect(panel.textContent).toContain("Archived ledger"));
+    expect(panel.textContent).toContain("2025");
+    expect(panel.textContent).toContain("23 EUR");
+    expect(panel.textContent).toContain("Plan details are hidden");
+    expect(panel.textContent).toContain("Auditor");
+    expect(panel.textContent).toContain("88 (3)");
+    expect(panel.textContent).not.toMatch(/RETIRED|OLD_DUTY|OLD_ADVICE|910 EUR|923 EUR/);
+    expect(panel.querySelector("input[type=file]")).toBeNull();
+    expect(save).toHaveBeenCalledTimes(1);
+  } finally {
     flushSync(() => root.unmount());
     node.remove();
     vi.unstubAllGlobals();

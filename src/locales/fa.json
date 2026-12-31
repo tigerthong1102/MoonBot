@@ -161,6 +161,8 @@
   "room.review.reconcile": "مانده، دریافتی‌ها، پرداخت‌ها و وجوه مسدود را بررسی کنید.",
   "room.review.liquidity": "وجه نقد در دسترس کمتر از حداقل است.",
   "room.review.interrupted": "بررسی متوقف شد. پیش از ادامه میزان مصرف را بررسی کنید.",
+  "room.review.recordedHeadroom": "وجه نقد مازاد بر حداقل در پایان دوره",
+  "room.review.unlinked": "تطبیق ارقام ذخیره‌شده با هر طرح ممکن نیست. جزئیات طرح‌ها پنهان شده است.",
   "room.review.previous": "گزارش قبلی",
   "room.review.scenario": "اگر این نرخ اعمال شود",
   "room.review.combined": "اگر این نرخ‌ها هم‌زمان اعمال شوند",

@@ -7944,6 +7944,8 @@
   "room.review.reconcile": "Bakiyeyi, tahsilatları, ödemeleri ve bloke tutarları kontrol edin.",
   "room.review.liquidity": "Kullanılabilir nakit alt sınırın altında.",
   "room.review.interrupted": "İnceleme kesildi. Devam etmeden önce kullanımı kontrol edin.",
+  "room.review.recordedHeadroom": "Kapanışta asgari tutarı aşan nakit",
+  "room.review.unlinked": "Kayıtlı tutarlar tek tek planlarla eşleştirilemediği için plan ayrıntıları gizlendi.",
   "room.review.previous": "Önceki rapor",
   "room.review.scenario": "Bu oran geçerliyse",
   "room.review.combined": "Bu oranlar aynı anda geçerliyse",

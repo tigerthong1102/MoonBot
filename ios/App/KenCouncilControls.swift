@@ -17,8 +17,6 @@ struct KenCouncilControls: View {
     private var ordinary: Bool { selection == .independent || selection == .critique }
     private var board: Bool { room.kenBoardAvailable == true && room.kenBoardState != nil }
 
-    // A native switch only responds on its track on some iOS versions. Give
-    // the adjacent label a separate hit area, but expose one switch to VoiceOver.
     private func advisorSwitch(_ title: String, isOn: Binding<Bool>) -> some View {
         HStack(spacing: 0) {
             Button { isOn.wrappedValue.toggle() } label: {

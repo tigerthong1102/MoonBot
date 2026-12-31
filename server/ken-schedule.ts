@@ -64,7 +64,6 @@ function statementFailure(b: Books, now: number) {
 
 export function nextReviewAt(s: Schedule, now: number) {
   if (!s.followUp || !s.latest) return s.due;
-  // Follow-ups are due immediately. A corrupt date must not postpone validation to the next close.
   const { asOf } = s.latest;
   return Number.isSafeInteger(asOf) && asOf > 0 ? Math.min(now, s.due, asOf) : Math.min(now, s.due);
 }

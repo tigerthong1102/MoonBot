@@ -14608,6 +14608,8 @@
   "room.review.reconcile": "請核對餘額、收款、付款及受限制資金。",
   "room.review.liquidity": "可用現金低於下限。",
   "room.review.interrupted": "審查已中斷。請在繼續前檢查用量。",
+  "room.review.recordedHeadroom": "結帳時高於最低限額的現金餘額",
+  "room.review.unlinked": "無法將已儲存的數據與各項方案一一對應，因此已隱藏方案詳情。",
   "room.review.previous": "上期報告",
   "room.review.scenario": "若套用此比率",
   "room.review.combined": "同時套用這些比率時",

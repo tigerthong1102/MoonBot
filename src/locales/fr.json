@@ -5902,6 +5902,8 @@
   "room.review.reconcile": "Vérifiez le solde, les encaissements, les paiements et les fonds bloqués.",
   "room.review.liquidity": "La trésorerie disponible est inférieure au minimum.",
   "room.review.interrupted": "Examen interrompu. Vérifiez la consommation avant de reprendre.",
+  "room.review.recordedHeadroom": "Trésorerie au-delà du minimum à la clôture",
+  "room.review.unlinked": "Impossible de rattacher les chiffres enregistrés à chaque plan. Le détail des plans est masqué.",
   "room.review.previous": "Rapport précédent",
   "room.review.scenario": "Si ce taux s’applique",
   "room.review.combined": "Si ces taux s’appliquent ensemble",

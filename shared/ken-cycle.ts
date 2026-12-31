@@ -5,7 +5,6 @@ export type ReviewScope = {
   covers: string[];
 };
 
-// A restored report may have lost a table. Never interpret missing rows as zero risk.
 export function hasReviewTable(table: Report["analysis"], structured = false) {
   const series = (values: number[]) => Array.isArray(values) && values.length === 3 && values.every(Number.isFinite);
   return Array.isArray(table?.options) && table.options.length > 0 && series(table.costsOfInaction) &&
@@ -20,8 +19,12 @@ export function hasReviewTable(table: Report["analysis"], structured = false) {
       table.risks.some(r => r.id === p.cover && !r.reviewExcluded)));
 }
 
-// A pick is positional. A shortened table can still have a valid pick 0 while
-// its projection belongs to a different order. Validate before rendering or reuse.
+export function isAggregateHistory(r: Pick<Report, "structured" | "reviewRows" | "evidence">) {
+  const rows = r.evidence?.options;
+  return r.structured === undefined && r.reviewRows === undefined &&
+    (rows === undefined || Array.isArray(rows) && rows.every(row => row?.plan === undefined));
+}
+
 export function hasReviewPicks(
   r: Pick<Report, "analysis" | "evidence" | "decision" | "operations" | "advice" | "delay" | "change">,
   full = false, legacyTotalsOnly = false,
@@ -30,11 +33,9 @@ export function hasReviewPicks(
   const valid = (i: number | undefined) => typeof i === "number" && Number.isInteger(i) && i >= 0 && i < plans.length;
   const optional = (i: number | undefined) => !full && i === undefined || valid(i);
   const rows = r.evidence?.options;
-  if (rows !== undefined || full || r.delay !== undefined) {
+  if (rows !== undefined || full || !legacyTotalsOnly || r.delay !== undefined) {
     if (!Array.isArray(rows) || rows.length !== plans.length || !rows.every((row, index) => {
       if (row?.pick !== index || !Number.isFinite(row.spareCash)) return false;
-      // Legacy projections are usable for aggregate history only. Do not display
-      // plan-specific cash or carry a positional recommendation into a new period.
       if (row.plan === undefined) return legacyTotalsOnly;
       const plan = plans[index]!;
       return row.plan?.cover === plan.cover && Array.isArray(row.plan.jobs) &&
@@ -80,6 +81,7 @@ export type FundingSwitch = {
 };
 type Report = {
   structured?: boolean;
+  reviewRows?: { offers: string[]; covers: string[] };
   treasuryCheck?: boolean;
   asOf: number; source: string; headroom: number;
   decision: { pick: number | null; basis: string; next: string; reverse: string };

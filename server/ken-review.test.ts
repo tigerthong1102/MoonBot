@@ -46,7 +46,6 @@ function statement(i = 0): Books {
   };
 }
 
-// The owner explicitly selects every eligible order and control in the economics fixtures.
 function ingest(s: Parameters<typeof ingestStatement>[0], b: Books, now: number, correction = false) {
   ingestStatement(s, b, now, correction, {
     source: b.source, asOf: b.asOf, offers: b.offers.filter(o => o.eligible).map(o => o.id),
@@ -54,7 +53,6 @@ function ingest(s: Parameters<typeof ingestStatement>[0], b: Books, now: number,
   });
 }
 
-// Unrestricted history can carry prior prose only when there are no excluded rows.
 function unrestrictedStatement(i = 0) {
   const b = statement(i);
   b.offers = b.offers.filter(o => o.eligible);
@@ -138,7 +136,6 @@ describe("Ken operating review", () => {
       expect(packet).not.toHaveProperty("cashSteps");
       return;
     }
-    // A has 35 of cleared cash despite the advance, C has 55. The warning line is 32.
     const pick = (job: string) => result.analysis.options.findIndex(p => p.jobs[0] === job);
     expect(packet.cashSteps).toEqual([30, 90, 365].map(days => ({
       days, from: pick("A"), to: pick("C"), dropFrom: 3, dropBelow: 23,

@@ -101,8 +101,6 @@ it.each(["en","vi"])("lists the full local inventory, retains the explicit pick 
   const api=vi.fn((channel,body)=>body.action==="localModels"
     ?inventory(channel,body):Promise.resolve({json:async()=>[]}));
   const profile={locale,goal:"Plan a launch",audience:"Studios",product:"Calendar",consent:true};
-  // A connected goal also schedules a local skill lookup. Render the full
-  // inventory and then fire that debounce independently of the host's speed.
   vi.useFakeTimers();
   let view;
   try {
@@ -171,7 +169,6 @@ it.each(["en","vi"])("lists the full local inventory, retains the explicit pick 
     expect(auto.disabled).toBe(true);
     expect(request).toHaveBeenCalledTimes(1);
     await vi.runOnlyPendingTimersAsync();
-    // Manual refreshes must neither duplicate inventory requests nor search online.
     expect(api.mock.calls.map(([,body])=>body.action)).toEqual([
       "localModels","kenSkillFind","localModels","localModels","localModels",
     ]);

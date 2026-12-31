@@ -14549,6 +14549,8 @@
   "room.review.reconcile": "Controlla saldo, incassi, pagamenti e fondi vincolati.",
   "room.review.liquidity": "La liquidità disponibile è inferiore al minimo.",
   "room.review.interrupted": "Revisione interrotta. Controlla i consumi prima di riprendere.",
+  "room.review.recordedHeadroom": "Liquidità oltre la soglia minima alla chiusura",
+  "room.review.unlinked": "Non è possibile associare le cifre salvate ai singoli piani. I dettagli dei piani sono nascosti.",
   "room.review.previous": "Rapporto precedente",
   "room.review.scenario": "Se si applica questo tasso",
   "room.review.combined": "Se questi tassi si applicano insieme",

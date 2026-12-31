@@ -13887,6 +13887,8 @@
   "room.review.reconcile": "请核对余额、收款、付款和受限资金。",
   "room.review.liquidity": "可用现金低于最低要求。",
   "room.review.interrupted": "审核已中断。请在恢复前检查用量。",
+  "room.review.recordedHeadroom": "结账时高于最低限额的现金余额",
+  "room.review.unlinked": "无法将已保存的数据与各项方案一一对应，因此已隐藏方案详情。",
   "room.review.previous": "上期报告",
   "room.review.scenario": "若使用此比率",
   "room.review.combined": "同时应用这些比率时",

@@ -7,7 +7,7 @@ import { intlLocale, t } from "@/lib/i18n";
 import { Select } from "./Select";
 import { api } from "@/state/api";
 import type { Group } from "@/state/store";
-import { hasReviewPicks, hasReviewTable, type Adviser, type Inaction, type Mandate, type ReviewScope, type Snapshot } from "../../shared/ken-cycle";
+import { hasReviewPicks, hasReviewTable, isAggregateHistory, type Adviser, type Inaction, type Mandate, type ReviewScope, type Snapshot } from "../../shared/ken-cycle";
 
 const chip = "ui-button max-w-full whitespace-normal [overflow-wrap:anywhere] touch:min-h-11 text-sm";
 const field = "ui-input block w-full min-w-0 mt-1 p-2 bg-control rounded-lg";
@@ -129,17 +129,42 @@ function OpportunityCost({ amount, plan }: { amount: React.ReactNode; plan: stri
   </div>;
 }
 
-function Report({ data }: { data: NonNullable<Snapshot["schedule"]> }) {
+type ReportProps = { data: NonNullable<Snapshot["schedule"]> };
+
+function ForecastRatings({ data }: ReportProps) {
+  if (!data.ratings.length) return null;
+  const fmt = new Intl.NumberFormat(intlLocale(), { maximumFractionDigits: 6 }).format;
+  return <details><summary className="cursor-pointer touch:min-h-11 touch:py-2">{t("room.review.accuracy")} · 30 / 90 / 365</summary>
+      {data.ratings.map(a => <p key={a.id} className="my-1 text-xs">{data.members.find(m => m.id === a.id)?.model} · {a.scores.map(v => v.score == null ? "—" : fmt(v.score) + " (" + v.samples + ")").join(" / ")}</p>)}
+    </details>;
+}
+
+function HistoricalTotals({ data }: ReportProps) {
+  const r = data.last!;
+  const fmt = new Intl.NumberFormat(intlLocale(), { maximumFractionDigits: 6 }).format;
+  return <section className="space-y-2 rounded-lg bg-control p-3 [overflow-wrap:anywhere]">
+    <strong>{t("room.review.previous")} · <bdi>{new Date(r.asOf).toLocaleDateString(intlLocale())}</bdi></strong>
+    <p>{t("room.kenSource")} · <bdi>{r.source}</bdi></p>
+    <p className="tabular-nums">{t("room.review.recordedHeadroom")} · <bdi>{fmt(r.headroom)} {data.config.unit}</bdi></p>
+    <p className="text-sm text-ink-secondary" role="status">{t("room.review.unlinked")}</p>
+    <ForecastRatings data={data}/>
+  </section>;
+}
+
+function Report({ data }: ReportProps) {
   if (!data.last) return null;
   const fallback = <p role="alert" className="text-sm text-warning">{t("room.review.check")}</p>;
-  if (!hasReviewTable(data.last.analysis, data.last.structured) ||
-      !hasReviewPicks(data.last, data.last.structured)) return fallback;
+  const r = data.last;
+  const history = isAggregateHistory(r);
+  if (!hasReviewTable(r.analysis, r.structured) || !hasReviewPicks(r, r.structured, history)) return fallback;
+  if (history && (typeof r.source !== "string" || !r.source.trim() || !Number.isFinite(r.headroom) ||
+      !Number.isFinite(r.asOf) || !Number.isFinite(new Date(r.asOf).valueOf()))) return fallback;
   return <ViewerBoundary key={data.key + ":" + data.revision} fallback={fallback}>
-    <ReportBody data={data}/>
+    {history ? <HistoricalTotals data={data}/> : <ReportBody data={data}/>}
   </ViewerBoundary>;
 }
 
-function ReportBody({ data }: { data: NonNullable<Snapshot["schedule"]> }) {
+function ReportBody({ data }: ReportProps) {
   const r = data.last!;
   const number = new Intl.NumberFormat(intlLocale(), { maximumFractionDigits: 6 });
   const fmt = number.format;
@@ -170,16 +195,12 @@ function ReportBody({ data }: { data: NonNullable<Snapshot["schedule"]> }) {
     return [...option.jobs, control].filter(Boolean).join(" + ") || t("room.review.noAction");
   };
   // Maximum modeled gains can include orders that have not cleared approval.
-  // Keep the selected plan's two waiting comparisons separate from that ceiling.
   const waiting = r.analysis.options.filter(p => p.jobs.length === 0);
   const idle = waiting.find(p => !p.cover);
-  // An older snapshot can omit a profitable, affordable protection-only option.
   const complete = r.analysis.risks.every(risk => risk.reviewExcluded || waiting.some(p => p.cover === risk.id) ||
     (risk.cost != null && risk.cost > r.headroom));
   const bestWait = complete && idle?.expected.map((_, i) =>
     waiting.reduce((a, b) => b.expected[i]! > a.expected[i]! ? b : a, idle));
-  // Let long localized labels wrap before amounts. Keep wider figures scrollable
-  // inside the table instead of widening the enclosing fieldset and dialog.
   const rowLabel = "text-start [overflow-wrap:anywhere]";
   const cell = "px-0.5 py-1";
   const differences = (label: string, baseline: typeof waiting, showControl = false) => plan && <tr>
@@ -329,9 +350,7 @@ function ReportBody({ data }: { data: NonNullable<Snapshot["schedule"]> }) {
         </tbody>
       </table></div>
     </details>}
-    {data.ratings.length > 0 && <details><summary className="cursor-pointer touch:min-h-11 touch:py-2">{t("room.review.accuracy")} · 30 / 90 / 365</summary>
-      {data.ratings.map(a => <p key={a.id} className="my-1 text-xs">{data.members.find(m => m.id === a.id)?.model} · {a.scores.map(v => v.score == null ? "—" : fmt(v.score) + " (" + v.samples + ")").join(" / ")}</p>)}
-    </details>}
+    <ForecastRatings data={data}/>
   </section>;
 }
 
@@ -386,7 +405,6 @@ function TaskCycle({ group, threadId, closed }: CycleProps) {
   useEffect(() => {
     if (!expanded || (edit && !closed) || busy) return;
     let live = true;
-    // Slow polls can overlap. A late response must not undo a newer snapshot or error.
     let sent = 0, settled = 0;
     const read = async () => {
       const id = ++sent;

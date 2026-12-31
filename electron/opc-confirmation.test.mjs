@@ -109,7 +109,6 @@ it.each(["success","error","opc_stale","opc_local_failed","reset","close"])("ser
     expect(content.querySelector("#opcConfirmAction")).toBeNull();
     if (outcome==="reset") reset(null);
     if (outcome==="close") {
-      // The summary has closed, but the queued toggle has not yet detached the editor.
       el("opc").ontoggle=null;
       el("opc").open=false;
     }

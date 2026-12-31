@@ -60,6 +60,8 @@ export function GuestChat({ account, offline = false }: { account?: WebAccount; 
   const [target, setTarget] = useState(() => account && shopLinkTarget(location.hash) ? "" : linkedApp());
   const confirmPlanExit = useRef<() => boolean>(null);
   const connector = connectorLinkTarget(target);
+  const billing = location.pathname === "/sign-in" ? new URLSearchParams(location.search).get("billing") : null;
+  const billingTarget = billing && (billing === "invoices" || Object.hasOwn(planNames, billing)) ? billing : null;
   const [model, setModel] = useState(initialModel);
   useEffect(() => {
     if (target) return;
@@ -142,8 +144,8 @@ export function GuestChat({ account, offline = false }: { account?: WebAccount; 
     }
     if (location.pathname === "/sign-in") {
       const query = new URLSearchParams(location.search);
-      const section = query.get("billing");
-      if (session.email && section && (section === "invoices" || Object.hasOwn(planNames, section))) {
+      const section = billingTarget;
+      if (session.email && section) {
         keepGuestDraft(session.id, text);
         const target = new URL("/billing", location.origin);
         target.searchParams.set("lang", query.get("lang") === "vi" ? "vi" : "en");
@@ -269,7 +271,7 @@ export function GuestChat({ account, offline = false }: { account?: WebAccount; 
       </main>
     </div>
     {dialog && <AccountDialog dismiss={dismiss} saving={savingProvider}>
-      <BrowserAccount key={target} emailOnly={Boolean(target && !user)} connector={connector}
+      <BrowserAccount key={target} emailOnly={Boolean((target || billingTarget) && !user)} connector={connector}
         confirmConnect={() => confirmPlanExit.current?.() !== false}
         onProviderWrite={user ? setSavingProvider : undefined}
         confirmSignIn={() => {

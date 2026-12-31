@@ -54,7 +54,6 @@ internal fun rememberMobilePlus(session: Session, connectionId: String, refresh:
     } ?: return null
     var check by remember(session, scope) { mutableStateOf<MobilePlusCheck?>(null) }
     val active = check as? MobilePlusCheck.Active
-    // A refresh can still be waiting on the network when the verified period ends.
     LaunchedEffect(active) {
         if (active != null) {
             delay(active.plan.ends - System.currentTimeMillis())
@@ -68,7 +67,6 @@ internal fun rememberMobilePlus(session: Session, connectionId: String, refresh:
             val result = session.checkMobilePlus(scope)
             currentCoroutineContext().ensureActive()
             if (!current()) break
-            // The final account check may finish after the status response has expired.
             val now = System.currentTimeMillis()
             val next = if (result is MobilePlusCheck.Active && result.plan.ends <= now) MobilePlusCheck.Unavailable else result
             check = next
@@ -264,7 +262,6 @@ internal fun PlusComposer(
     DisposableEffect(mic, canRecord) { onDispose { mic.cancel() } }
     val panel = rememberScrollState()
     LaunchedEffect(draft.turns.size, partial) { panel.scrollTo(panel.maxValue) }
-    // Switching opens a separate editor. No retry or user content is passed to the provider.
     val session = environment.session
     val canSwitch = editable && !mic.active && draft.text.isEmpty() && draft.files.isEmpty() &&
         !draft.importFailed && sources?.idle() == true

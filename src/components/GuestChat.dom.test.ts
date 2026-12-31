@@ -167,8 +167,9 @@ it("keeps an unsent draft across a signed-in shop link without sending it", asyn
 
 it.each(["pro", "invoices"])("returns to the selected billing screen after sign-in for %s", async section => {
   const replace = vi.spyOn(location, "replace").mockImplementation(() => {});
-  const {signIn} = await startSignIn(() => Response.json({...session, email:address, webConnected:false}), false,
+  const {host, signIn} = await startSignIn(() => Response.json({...session, email:address, webConnected:false}), false,
     {ok:true,sessionId:session.id}, false, session.id, "/sign-in?billing=" + section + "&lang=en");
+  expect(host.querySelector("dialog [data-provider-grid]")).toBeNull();
   await signIn();
   expect(replace).toHaveBeenCalledExactlyOnceWith(location.origin + "/billing?lang=en&" +
     (section === "invoices" ? "view=invoices" : "plan=pro"));

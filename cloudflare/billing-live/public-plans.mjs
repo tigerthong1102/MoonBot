@@ -188,7 +188,7 @@ export function renderPlans(vi,webEntry,nonce,portalURL='',inApp=false) {
 ${open}<a class="btn secondary" ${billingTarget} href="https://app.startupbot.ai/billing?lang=${lang}&amp;view=credits">${t('Xem credit · Chưa mở bán','View credits · Not yet available')}</a></div>
 <div class="panel"><h2>${t("Hoá đơn và phương thức thanh toán","Invoices and payment methods")}</h2>
 <p>${t("Dùng tài khoản đã mua gói để tải hóa đơn gần nhất. Quản lý thẻ và thuê bao qua Dodo.","Use your StartupBot account for the latest invoice. Manage payment methods and subscriptions on Dodo.")}</p>
-<a class="btn" id="invoiceLink" ${billingTarget} href="https://app.startupbot.ai/billing?lang=${lang}&amp;view=invoices">${t('Tải hóa đơn PDF','Download invoice PDF')}</a>
+<a class="btn" id="invoiceLink" ${billingTarget} href="https://app.startupbot.ai/billing?lang=${lang}&amp;view=invoices">${t('Xem hóa đơn','View invoices')}</a>
 ${portal}</div>
 <p>${t("Nếu không thấy lựa chọn huỷ gói hoặc không mở được Dodo, hãy gửi email từ tài khoản đã mua gói đến","If you cannot find the cancellation option or open Dodo, email us from your purchase account at")} <a href="mailto:support@startupbot.ai">support@startupbot.ai</a>.</p></div>
 <details><summary>${t("Gia hạn và huỷ gói","Renewal and cancellation")}</summary><p>${subscription} ${t("Gói mua một lần không tự gia hạn.","One-time purchases do not renew.")}</p><a${external} href="${web}refunds/">${t("Chính sách huỷ","Cancellation policy")} ↗</a></details>

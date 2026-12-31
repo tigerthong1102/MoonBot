@@ -147,7 +147,7 @@ export function StartupBotPlanStatus({ state, openAccount }: {state: ReturnType<
   const time = (date: number) => new Intl.DateTimeFormat(intlLocale(), {dateStyle: "medium", timeStyle: "short"}).format(date);
   const left = plan?.remaining;
   const title = plan ? `Startup AI ${planNames[plan.plan ?? "plus"]}` : "Startup AI Plan";
-  return <section aria-label={title} data-startupbot-plan="" className="mb-5 rounded-2xl border border-hairline bg-card p-4 text-ink">
+  return <section aria-label={title} data-startupbot-plan="" className="rounded-2xl border border-hairline bg-card p-4 text-ink">
     <div className="flex items-center justify-between gap-3">
       <div className="flex min-w-0 items-center gap-3">
         <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent/10 text-accent-text"><Sparkles aria-hidden size={18}/></span>
@@ -173,7 +173,7 @@ export function StartupBotPlanStatus({ state, openAccount }: {state: ReturnType<
       </div>
       <progress className="mt-2 block h-2 w-full overflow-hidden rounded-full accent-accent" aria-label={t("planUsage.weekly")} max={100} value={left}/>
     </div>}
-    {plan?.next && plan.ends && plan.next < plan.ends && <p className="mt-2 text-xs text-ink-secondary">{t("limits.resets",{time:time(plan.next)})}</p>}
+    {plan?.next && plan.ends && plan.next < plan.ends && <p className="mt-2 text-xs text-ink-secondary">{t("paidChat.resets")} · {time(plan.next)}</p>}
     {plan?.ends && <p className="mt-1 text-xs text-ink-secondary">{t(planEndLabel(plan.autoRenew))} · {time(plan.ends)}</p>}
   </section>;
 }

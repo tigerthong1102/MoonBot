@@ -142,7 +142,7 @@ async function refresh(){
  el('who').textContent=s.email;el('agree').checked=false;
  visible('order',!!s.canPay&&!invoice&&!s.pending);visible('retry',!!s.pending&&!!s.canPay&&!invoice);
  visible('download',!!s.invoiceScope&&(invoice||(s.ready&&!s.pending&&!s.review&&s.invoicePlan===plan)));visible('open',!!s.ready);
- if(s.canPay){const price=new Intl.NumberFormat(vi?'vi-VN':'en-US',{minimumFractionDigits:2}).format(s.cents/100);el('pay').textContent=t('Đến Dodo · ','Continue to Dodo · ')+price+' USD'+t(' trước thuế',' before tax')+' →'}
+ if(s.canPay){const price=new Intl.NumberFormat(vi?'vi-VN':'en-US',{minimumFractionDigits:2}).format(s.cents/100);el('pay').textContent=t('Đến Dodo · ','Continue to Dodo · ')+price+' USD'}
  const ownerPlan=s.plan||s.invoicePlan;
  const label=ownerPlan?ownerPlan.charAt(0).toUpperCase()+ownerPlan.slice(1):'';
  const mismatch=!managing&&!s.canPay&&!invoice&&!!ownerPlan&&ownerPlan!==plan&&(s.paid||s.pending||s.invoiceScope);
@@ -276,7 +276,7 @@ export function orderPage(req){
  #changeInfo{line-height:1.5;margin:12px 0;font-size:14px}#changeInfo>div{display:flex;justify-content:space-between;gap:10px;padding:5px 0;flex-wrap:wrap}
  #changeInfo>div:last-of-type{border-top:1px solid currentColor;margin:5px 0;font-size:16px;font-weight:600}
  #note:empty{display:none}.checkout #note{color:var(--accent)}[hidden]{display:none!important}
- @media(max-width:740px){.checkout main{display:block;padding-top:18px}.checkout header{height:54px;align-items:center}.checkout section{padding:17px;margin-top:20px}.checkout p{font-size:14px}}
+ @media(max-width:740px){.checkout main{display:block;padding-top:18px}.checkout header{height:54px;align-items:center}.checkout section{padding:17px;margin-top:20px}.checkout p{font-size:14px}.checkout #account,.checkout #who,.checkout #state{margin:0}}
  @media(max-width:340px){.checkout main{padding-top:6px}}
  </style></head><body data-hosted="${inApp}" data-plan="${plan?sel:''}" data-view="${view||'plan'}" data-cents="${plan?.cents??0}"><div class="wrap checkout">
  <header><a href="${inApp?'/':'/'+lang+'/'}" class="brand"><img src="https://startupbot.ai/startupbot-icon-192.png" width="28" height="28" alt="">StartupBot</a><a href="/billing?lang=${lang}#plans">${t('Xem các gói','View plans')}</a></header>
@@ -284,7 +284,7 @@ export function orderPage(req){
  ${plan?`<div id="cost">${plan.cents/100} USD</div><p id="cycle">${t('Giá niêm yết mỗi tháng trước thuế','Monthly price before tax')}</p>`:''}
  ${credit?`<p>${creditNote(vi)}</p><p>${creditPolicy.amounts.map(n=>n/100+' USD').join(' · ')}</p>`:`<p id="description">${description}</p>
  <div id="checkoutInfo"><details><summary>${t('Hóa đơn doanh nghiệp','Business invoice')}</summary><p>${t('Khi thanh toán tại Dodo, chọn “Mua với tư cách doanh nghiệp”, nhập tên pháp nhân, địa chỉ và mã số thuế trước khi trả tiền. Cá nhân có thể bỏ qua.','In Dodo checkout, select “Purchasing as a business” and enter your legal name, address and tax ID before payment. Individuals can skip this step.')}</p></details>
- ${plan?`<p>${t('Dodo hiển thị thuế áp dụng và tổng tiền trước khi xác nhận. Ưu đãi theo tài khoản hiện sau khi đăng nhập.','Dodo shows the tax and total before you pay. Sign in to see any available offers.')}</p>`:''}</div>`}</div>
+ ${plan?`<p>${t('Dodo hiển thị thuế áp dụng và tổng tiền trước khi xác nhận.','Dodo shows the tax and total before you pay.')}</p>`:''}</div>`}</div>
  ${credit?`<section><h2>${t('Hạn mức và credit','Allowance and credits')}</h2><a class="btn" href="/billing?lang=${lang}#billing">${t('Quản lý gói','Manage plan')}</a></section>`:account}
  </main><footer><a href="https://startupbot.ai/${lang}/refunds/">${t('Chính sách huỷ','Cancellation policy')}</a><a href="https://startupbot.ai/${lang}/privacy/">${t('Quyền riêng tư','Privacy')}</a><a href="mailto:support@startupbot.ai">support@startupbot.ai</a></footer>
  </div><script nonce="${nonce}">try{const x=localStorage.getItem("startupbot-site-theme");if(x==="dark"||x==="light")document.documentElement.dataset.theme=x}catch{}

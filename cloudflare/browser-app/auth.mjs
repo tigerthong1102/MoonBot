@@ -196,8 +196,10 @@ export async function authorize(request, env, dispatch) {
     };
     if (!await verify()) return ended();
     const result = await env.ACCOUNT_PLANS.customer(subject,action,input,action==="invoice" ? verify : null);
-    if (request.signal.aborted || !await browserBinding(env,auth)) return ended();
-    return result;
+    // workerd 1.20260820.1 may truncate gzip and Brotli responses backed by an RPC stream.
+    const bytes = await result.arrayBuffer();
+    if (request.signal.aborted || auth.exp <= Date.now() || !await browserBinding(env,auth)) return ended();
+    return new Response(bytes,result);
   }
   const lookupPlan = (action, input) => env.ACCOUNT_PLANS.lookup(
     {id:user.id, email:user.email, emailVerified:user.emailVerified}, action, input,

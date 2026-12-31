@@ -263,3 +263,48 @@ test("billing uses the verified browser owner, confirms the quoted amount and re
   assert.equal((await request("checkout",input)).status,200);
   assert.deepEqual(orders,[[f.user,"pro",5000]]);
 });
+
+for (const delayed of ["poll","temporary"]) {
+  test("only the first completed sign-in can write session cookies when "+delayed+" is in flight", async t => {
+    const f = await usageFixture();
+    f.env.LOGIN = {limit:()=>({success:true})};
+    const origin = "https://app.startupbot.ai";
+    const paused = Promise.withResolvers(), resume = Promise.withResolvers();
+    async function wait(step) {
+      if (delayed !== step) return;
+      paused.resolve();
+      await resume.promise;
+    }
+    const identity = f.env.ACCOUNTS.fetch;
+    f.env.ACCOUNTS.fetch = async req => {
+      const path = new URL(req.url).pathname;
+      if (path === "/v1/device/start") return Response.json({code:"ABCDE00000",secret:"a".repeat(64)});
+      if (path !== "/v1/device/poll") return identity(req);
+      await wait("poll");
+      return Response.json({}, {headers:{"set-auth-token":"private-token"}});
+    };
+    t.mock.method(globalThis,"fetch",async () => {
+      await wait("temporary");
+      return Response.json({data:[{id:"gpt-5.4-mini"}]});
+    });
+    const send = (step,body,cookie="") => authorize(new Request(origin+"/api/web/"+step, {
+      method:"POST", headers:{origin,cookie,"content-type":"application/json"},body:JSON.stringify(body),
+    }),f.env,()=>assert.fail("unexpected dispatch"));
+    const start = await send("start",{email:f.user.email});
+    const challenge = start.headers.get("set-cookie").split(";")[0];
+    const login = {
+      poll:()=>send("poll",{code:"ABCDE00000"},challenge),
+      temporary:()=>send("temporary",{provider:"openai",key:"sk-"+randomBytes(24).toString("hex")},challenge),
+    };
+    const late = login[delayed]();
+    await Promise.race([paused.promise,late.then(()=>assert.fail("request did not reach provider"))]);
+    const winner = await login[delayed==="poll" ? "temporary" : "poll"]();
+    resume.resolve();
+    assert.equal(winner.status,200);
+    assert.ok(winner.headers.getSetCookie().some(value=>value.startsWith("__Host-sb-web=")));
+    const result = await late;
+    assert.equal(result.status,409);
+    assert.equal(result.headers.get("x-startupbot-workspace-changed"),"1");
+    assert.deepEqual(result.headers.getSetCookie(),[]);
+  });
+}

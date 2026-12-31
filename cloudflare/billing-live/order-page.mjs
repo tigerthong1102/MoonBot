@@ -304,6 +304,7 @@ export function orderPage(req){
  .consent,.tools{display:flex;gap:9px;align-items:baseline}.checkout button{min-height:44px;background:var(--accent);color:var(--panel)}.checkout .alt,.tools button{background:var(--soft);color:var(--ink)}.tools button{flex:1}
  #changeInfo{line-height:1.5;margin:12px 0;font-size:14px}#changeInfo>div{display:flex;justify-content:space-between;gap:10px;padding:5px 0;flex-wrap:wrap}
  #changeInfo>div:last-of-type{border-top:1px solid currentColor;margin:5px 0;font-size:16px;font-weight:600}
+ #temporary>a{display:flex;align-items:center;min-height:44px;width:fit-content;max-width:100%}
  #note:empty{display:none}.checkout #note{color:var(--accent)}[hidden]{display:none!important}
  @media(max-width:740px){.checkout main{display:block;padding-top:18px}.checkout header{height:54px;align-items:center}.checkout section{padding:17px;margin-top:20px}.checkout p{font-size:14px}.checkout #account,.checkout #who,.checkout #state{margin:0}}
  @media(max-width:340px){.checkout main{padding-top:6px}}

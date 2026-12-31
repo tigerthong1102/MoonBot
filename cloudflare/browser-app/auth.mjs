@@ -46,6 +46,16 @@ function clearExtra(request,res,keep=[]) {
   }
   return res;
 }
+function workspaceChanged() {
+  return json({error:"Workspace changed"},409,{"x-startupbot-workspace-changed":"1"});
+}
+
+function claimLogin(env,pending,owner) {
+  const key = pending?.sessionId ?? pending?.retry;
+  if (!key) return true;
+  return browserSession(env,{id:"pending/"+key}).exchange(owner,owner,pending.exp);
+}
+
 function ended() {
   const res = json({ error: "Sign in again" }, 401, { "x-session-ended": "1" });
   return res;
@@ -119,7 +129,7 @@ export async function authorize(request, env, dispatch) {
     if (!(await env.LOGIN.limit({key:ip})).success) return fail(429, "Try again later");
     const existing = await vaultForRequest.get(session);
     if (existing?.temporary && request.headers.get("x-startupbot-session") !== existing.id && await browserBinding(env,existing))
-      return json({error:"Workspace changed"},409,{"x-startupbot-workspace-changed":"1"});
+      return workspaceChanged();
     const data = await readBody(request);
     if (path.endsWith("/start")) {
       const email = typeof data?.email === "string" && data.email.trim().toLowerCase();
@@ -144,6 +154,7 @@ export async function authorize(request, env, dispatch) {
     if (response.status !== 200 || !token) return fail(response.ok ? 502 : response.status, "Verification failed");
     const user = await identity(token);
     if (user?.email.toLowerCase() !== pending.email) return ended();
+    if (!await claimLogin(env,pending,"email")) return workspaceChanged();
     const id = pending.sessionId ?? crypto.randomUUID();
     return vaultForRequest.set(clearExtra(request,cookie(cookie(json({ok:true,sessionId:id}),login),provider)),session,{token,id,userId:user.id},browserSeconds);
   }
@@ -160,10 +171,12 @@ export async function authorize(request, env, dispatch) {
   if (path === "/api/web/temporary" && post) {
     if (auth) return fail(409,"Reload to use your current session");
     if (!(await env.LOGIN.limit({key:ip})).success) return fail(429,"Try again later");
+    const pending = await vaultForRequest.get(login);
     const info=await connectProvider(vaultForRequest,null,await readBody(request));
     if (info.error) return fail(info.error,"Check API access");
     if (info.suggest) return json({suggest:info.suggest},409);
     const id=crypto.randomUUID(), duration=browserSeconds;
+    if (!await claimLogin(env,pending,id)) return workspaceChanged();
     const res=await vaultForRequest.set(clearExtra(request,cookie(json({connected:true,id}),login)),session,
       {id,temporary:true,userId:crypto.randomUUID()},duration);
     return vaultForRequest.set(cookie(res,flowCookie),provider,{...info,sid:id},duration);

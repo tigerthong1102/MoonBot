@@ -171,6 +171,10 @@ export function ConnectModel({ choice, account, beforeOpen, confirmConnect, onPr
       return location.replace("/");
     }
     if (response.status === 409) {
+      if (response.headers.get("x-startupbot-workspace-changed") === "1") {
+        setError(isVi ? "Phiên đăng nhập đã thay đổi. Tải lại trang để tiếp tục." : "Your session changed. Refresh the page to continue.");
+        return;
+      }
       const {suggest} = await response.json();
       if (typeof suggest === "string" && suggest) {
         setSuggestion(suggest);

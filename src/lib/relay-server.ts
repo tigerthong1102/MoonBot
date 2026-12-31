@@ -124,6 +124,13 @@ async function routeRequest(input: string | Request | URL, init: RequestInit | u
       return response;
     }
   }
+  // A tab can start a provider connection before another tab has received its email challenge cookie.
+  if (!current && init?.method === "POST" &&
+      (input === "/api/web/temporary" || input === "/api/web/start" || input === "/api/web/poll") &&
+      globalThis.navigator?.locks?.request) {
+    return navigator.locks.request("startupbot.web.sign-in", { signal: init.signal ?? AbortSignal.timeout(20000) },
+      () => fetch(input, init));
+  }
   const original = typeof Request !== "undefined" && input instanceof Request ? input : null;
   const own = current ? ownApiPath(original?.url ?? String(input)) : null;
   // Called as the caller called it: with no options when it gave none.

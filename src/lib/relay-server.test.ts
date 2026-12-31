@@ -49,6 +49,23 @@ afterEach(() => {
 });
 
 describe("serverFetch", () => {
+  it("shares one cross-tab lock for cookie-changing sign-ins and leaves chat independent", async () => {
+    const writes: string[] = [];
+    const plain = vi.fn(async () => new Response("ok"));
+    vi.stubGlobal("fetch", plain);
+    vi.stubGlobal("navigator", {locks:{request:(name: string, options: LockOptions, run: () => Promise<Response>) => {
+      expect(options.signal?.aborted).toBe(false);
+      writes.push(name);
+      return run();
+    }}});
+    for (const step of ["start","temporary","poll","startupbot-plan"]) {
+      const response = await serverFetch("/api/web/"+step, {method:"POST"});
+      expect(await response.text()).toBe("ok");
+    }
+    expect(writes).toEqual(Array(3).fill("startupbot.web.sign-in"));
+    expect(plain).toHaveBeenCalledTimes(4);
+  });
+
   it("is a plain fetch while no relay link is set, and for paths outside /api", async () => {
     const plain = vi.fn(async (_path: string) => new Response("plain"));
     vi.stubGlobal("fetch", plain);

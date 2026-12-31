@@ -23,7 +23,7 @@ async function editor(prior,receipt=item=>item) {
     }
     if (body.action==="memorySave") {
       saves.push(body);
-      return Response.json(receipt({...body.item,key:body.item.key || "added",revision:body.item.revision+1,
+      return Response.json(receipt({...body.item,key:body.item.key || crypto.randomUUID(),revision:body.item.revision+1,
         file:body.file ?? prior?.file}));
     }
     throw Error(body.action);
@@ -147,3 +147,17 @@ it("keeps the replacement available for review when the receipt still describes 
   expect(form.querySelector('button[type="submit"]').disabled).toBe(true);
   expect(saves).toHaveLength(1);
 });
+
+it.each(["added","11111111-1111-1111-8111-111111111111","11111111-1111-4111-1111-111111111111"])(
+  "does not confirm a new source when the assigned key cannot be read back (%s)",async key=>{
+    const {form,choose,saves,field}=await editor(undefined,item=>({...item,key}));
+    await choose("reference.txt","Private notes");
+    form.requestSubmit();
+    await vi.waitFor(()=>expect(document.querySelector("#opcContent").inert).toBe(false));
+    expect(form.isConnected).toBe(true);
+    expect(field("noteText").value).toBe("Private notes");
+    expect(document.querySelector("#opcStatus button")).toBeTruthy();
+    expect(form.querySelector('button[type="submit"]').disabled).toBe(true);
+    expect(saves).toHaveLength(1);
+  }
+);

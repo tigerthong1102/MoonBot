@@ -61,7 +61,7 @@ function status(message = "", announcement = message) {
 const shop=installZaloShop({el,api,owner:()=>account});
 const picker = personalPicker({el,t,api,status});
 const clearAiRoutines=installAiRoutines({el,t,api,action,owner:()=>account,locale,status});
-const company = installCompany({el,api,owner:()=>account,locale,languageNames:catalog?.languageNames});
+const company = installCompany({el,api,owner:()=>account,locale,mobileMessages:catalog?.messages,languageNames:catalog?.languageNames});
 const clearReminders = installReminders({el,t,api,action,owner:()=>account,locale,status});
 const clearDeletion=installDeletion({el,t,api,action,status,signedOut,channel});
 function signedOut() {

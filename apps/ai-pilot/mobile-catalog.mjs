@@ -4,6 +4,16 @@ import languageNames from "../../shared/app-language-names.json" with { type: "j
 import animals from "../../shared/animal-library/words.json" with { type: "json" };
 
 export const sharedKeys = {
+  "company.title": "kenGoal.company.title",
+  "company.edit": "kenGoal.company.edit",
+  "company.goalField": "kenGoal.company.goalField",
+  "company.cancel": "common.cancel",
+  "company.discard": "memory.discard",
+  "company.loading": "history.loading",
+  "company.error": "browserCompany.error",
+  "company.opc_invalid": "browserCompany.opc_invalid",
+  "company.opc_changed": "browserCompany.opc_changed",
+  "company.opc_stale": "browserCompany.opc_stale",
   agentCreate: "rail.localCreate",
   agentCount: "native.lendTray.bots",
   agentDone: "common.done",

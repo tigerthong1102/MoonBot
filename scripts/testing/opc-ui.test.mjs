@@ -602,7 +602,7 @@ it("requires a deliberate work scope and renewed approval when sharing a company
       case "memoryList":
         if (saves.length) throw Object.assign(Error(),{code:"opc_changed",status:409});
         return Response.json({id,companies,items:[]});
-      case "memorySave": saves.push(body.item);return Response.json({...body.item,key:"added",revision:1,workIds:["west","east"]});
+      case "memorySave": saves.push(body.item);return Response.json({...body.item,key:crypto.randomUUID(),revision:1,workIds:["west","east"]});
       default: throw Error(body.action);
     }
   };

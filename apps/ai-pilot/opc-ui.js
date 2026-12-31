@@ -5,7 +5,7 @@ import {runPlan,workControls} from "./opc-plan.js";
 import { reconcileCash } from "./opc-cash.js";
 import { companyText, companySuffixes } from "./opc-copy.js";
 
-export function installCompany({el,api,owner,locale,profileLocale=locale,languageNames,companySelect,translate,profilesOnly=false,localOnly=false,privateProfile=false,goalView,goalText,localModelPicker,reading,pdfText}) {
+export function installCompany({el,api,owner,locale,mobileMessages,profileLocale=locale,languageNames,companySelect,translate,profilesOnly=false,localOnly=false,privateProfile=false,goalView,goalText,localModelPicker,reading,pdfText}) {
   const panel = el("opc"), content = el("opcContent"), notice = el("opcStatus");
   const settings=panel.closest("details#tools");
   function revealStart(target) {
@@ -18,7 +18,7 @@ export function installCompany({el,api,owner,locale,profileLocale=locale,languag
     settings.scrollTop+=target.getBoundingClientRect().top-top;
   }
   const copy = companyText(locale);
-  const label = key => (localOnly && key!=="confirm" && goalText?.(locale,"kenGoal.company."+key)) || copy(key);
+  const label = key => mobileMessages?.["company."+key] || (localOnly && key!=="confirm" && goalText?.(locale,"kenGoal.company."+key)) || copy(key);
   const t = key => translate?.(key) || (localOnly && goalText?.(locale,key)) || (privateProfile && label(key+"Private")) || (localOnly && label(key+"Local")) || label(key);
   el("opcTitle").textContent = t("title");
   let generation = 0, access, pending = false;
@@ -83,7 +83,7 @@ export function installCompany({el,api,owner,locale,profileLocale=locale,languag
     if (activeOwner!==owner()) return reset();
     if (pending || !access || !activeOwner) return;
     const version = ++generation, account = owner(), previous=content.firstChild;
-    let savingSource=false, confirmed=false, keepPosition=false;
+    let savingSource=false, confirmed=false, retryFocus;
     setPending(true);
     notice.textContent = t("loading");
     try {
@@ -140,12 +140,13 @@ export function installCompany({el,api,owner,locale,profileLocale=locale,languag
         return editor ? editor.leave(reload) : reload();
       });
       notice.append(retry);
-      const active=document.activeElement;
-      keepPosition=confirmed && active && active!==document.body && !content.contains(active);
-      if (confirmed && !denied && !keepPosition) retry.focus();
+      if (confirmed && !denied) retryFocus=retry;
     } finally {
       if (version === generation) {
         setPending(false);
+        const active=document.activeElement;
+        const keepPosition=confirmed && active && active!==document.body && !content.contains(active);
+        if (!keepPosition) retryFocus?.focus();
         if (!keepPosition && notice.hasChildNodes()) revealStart(notice);
         else if (!keepPosition && content.firstChild!==previous) revealStart(content);
       }

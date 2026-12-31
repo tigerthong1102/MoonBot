@@ -92,7 +92,12 @@ it("ships complete sign-in, onboarding, permissions, paired-device, Cloud plan, 
     expect(current["native.dialog.connectFailed.detailOther"], row.id).toContain(current["connect.otherTitle"]);
     const missing = [...keys, ...aliases].filter(key => !current[key]?.trim());
     expect(missing, row.id).toEqual([]);
-    expect(mobileCatalog(row.tag).messages.nextTime, row.id).toBe(current["mobileChat.nextTime"]);
+    const {messages}=mobileCatalog(row.tag);
+    expect(messages.nextTime, row.id).toBe(current["mobileChat.nextTime"]);
+    for (const [key,source] of [["title","kenGoal.company.title"],["edit","kenGoal.company.edit"],
+      ["cancel","common.cancel"],["discard","memory.discard"]]) {
+      expect(messages["company."+key],row.id+" "+key).toBe(current[source]);
+    }
     for (const [message, control] of [
       ["connect.otherComputerDevices", "devicesPage.addFlow.computerShare"],
       ["native.screen.allowMac", "mcp.turnOn"],

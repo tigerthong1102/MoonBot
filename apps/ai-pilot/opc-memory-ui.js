@@ -1,5 +1,6 @@
 import {companySuffixes} from "./opc-copy.js";
 
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const chunk=12288;
 const mime={pdf:"application/pdf",jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp",
   txt:"text/plain",md:"text/markdown",markdown:"text/markdown"};
@@ -19,7 +20,7 @@ function sameIds(actual,expected) {
 function checkSavedSource(result,item,file,items) {
   check(result && result.revision===item.revision+1);
   check(item.key ? result.key===item.key :
-    typeof result.key==="string" && result.key.trim() && !items.some(row=>row.key===result.key));
+    typeof result.key==="string" && uuid.test(result.key) && !items.some(row=>row.key===result.key));
   check(["kind","title","location","note","approved"].every(key=>result[key]===item[key]));
   check(sameIds(result.companyIds,item.companyIds) && sameIds(result.workIds,item.workIds));
   check(file ? ["name","type","size"].every(key=>result.file?.[key]===file[key]) : result.file===undefined);

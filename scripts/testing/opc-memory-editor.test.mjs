@@ -192,14 +192,20 @@ it.each([
   expect(saves).toHaveLength(1);
 });
 
-it("accepts reordered work and leaves focus on the next settings field during refresh",async()=>{
-  const {el,t,form}=await editSource(false,false,"Before",503,item=>({...item,workIds:[...item.workIds].reverse()}));
+it.each([503,200])("accepts reordered work and leaves the next settings field in view during a %i refresh",async status=>{
+  const {el,t,form}=await editSource(false,false,"Before",status===200 ? undefined : status,item=>({...item,workIds:[...item.workIds].reverse()}));
   const other=document.createElement("input");
-  el("tools").append(other);
+  el("opc").before(other);
+  el("opcContent").getBoundingClientRect=()=>({top:300});
+  el("opcStatus").getBoundingClientRect=()=>({top:210});
+  el("tools").scrollTop=60;
   form.querySelector('[name="noteText"]').value="After";
   form.requestSubmit();
   other.focus();
-  await vi.waitFor(()=>expect(el("opcStatus").textContent).toContain(t("memoryUpdated")));
+  await vi.waitFor(()=>expect(el("opcContent").inert).toBe(false));
+  if (status===503) expect(el("opcStatus").textContent).toContain(t("memoryUpdated"));
+  else expect(el("opcContent").querySelector("[data-memory-library]")).toBeTruthy();
+  expect(el("tools").scrollTop).toBe(60);
   expect(document.activeElement).toBe(other);
   expect(form.isConnected).toBe(false);
 });

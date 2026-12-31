@@ -79,7 +79,7 @@ struct StandaloneAccountSection<Profile: View>: View {
                         plan = .loading
                     }
                 accountLink(.billing, label: "Billing")
-                accountLink(.credits, label: "StartupBot credits")
+                accountLink(.credits, label: "Buy Startup AI Credit")
             }
         } header: {
             Text("Standalone account", tableName: "StartupBotMobile")

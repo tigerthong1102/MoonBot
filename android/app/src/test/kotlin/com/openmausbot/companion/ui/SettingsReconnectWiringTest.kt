@@ -145,7 +145,7 @@ class SettingsReconnectWiringTest {
         val usage = compose.onNodeWithText("Số dư và mức sử dụng").assertIsEnabled()
         val plans = compose.onNodeWithText("Xem Startup AI Plan")
         val billing = compose.onNodeWithText("Thanh toán")
-        val credits = compose.onNodeWithText("Credit StartupBot")
+        val credits = compose.onNodeWithText("Mua thêm Startup AI Credit")
         val guidance = compose.onNodeWithText(compose.activity.getString(R.string.usage_plans_account))
         if (BuildConfig.BUILD_TYPE == "direct") {
             guidance.assertIsDisplayed()
@@ -185,7 +185,7 @@ class SettingsReconnectWiringTest {
     fun `Google Play installs never show an external purchase link`() {
         showAccount("com.android.vending")
         compose.onNodeWithText("Billing").assertDoesNotExist()
-        compose.onNodeWithText("StartupBot credits").assertDoesNotExist()
+        compose.onNodeWithText("Buy Startup AI Credit").assertDoesNotExist()
         compose.onNodeWithText("Balance and usage").assertExists()
         compose.onNodeWithText("View Startup AI Plan").assertDoesNotExist()
         compose.onNodeWithText(compose.activity.getString(R.string.usage_plans_account)).assertDoesNotExist()

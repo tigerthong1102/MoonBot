@@ -7347,7 +7347,7 @@
   "paidChat.planTitle": "Startup AI {plan}",
   "paidChat.plans": "Startup AI Plan",
   "paidChat.billing": "Facturación y facturas",
-  "paidChat.credits": "Créditos de StartupBot",
+  "paidChat.buyCredit": "Comprar Startup AI Credit",
   "settings.plan.periodEnd": "Fin del período actual",
   "settings.plan.autoRenew": "Renovación automática",
   "settings.plan.noRenewal": "Vencimiento sin renovación",

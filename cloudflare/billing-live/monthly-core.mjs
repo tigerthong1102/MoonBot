@@ -3,6 +3,7 @@ import { chatBinding,periodTag } from './chat-binding.mjs';
 import { planManager,verifyPlanWrite } from './monthly-management.mjs';
 import { digest, Fault } from '../../apps/ai-pilot/ledger.mjs';
 import { periods, requireState as check } from '../../apps/ai-pilot/commercial/periods.mjs';
+import { upgradePrice } from '../../apps/ai-pilot/commercial/upgrade-pricing.mjs';
 import { commercialPlans } from '../../apps/ai-pilot/commercial/catalog.mjs';
 import { dodoConnection } from '../../apps/ai-pilot/commercial/billing-provider.mjs';
 import { createDodoApi, dodoRateLimit, dodoRetryAt } from '../../apps/ai-pilot/commercial/dodo-api.mjs';
@@ -16,6 +17,7 @@ import { manualCeiling, routeInventory } from './pass-routes.mjs';
 import { checkHistory, smartAuto, paidDefault, replyInfo } from '../../apps/ai-pilot/commercial/pass-chat.mjs';
 import { checkoutReview, monthlyJobs } from './monthly-jobs.mjs';
 import { verifyPassOffer } from './pass.mjs';
+import { closedCredit, monthlyCredits } from './credit-service.mjs';
 
 const origin = 'https://billing.startupbot.ai';
 const dodo = 'https://live.dodopayments.com';
@@ -138,7 +140,7 @@ function connectAI(s, env, router, http) {
 
 export async function monthlyService(ledger, env, wake, transport = (url,init) => fetch(url,init), deferReceipt) {
   check(typeof wake === 'function', 'monthly_alarm');
-  const {merchant,router} = JSON.parse(env.MONTHLY_CONFIG);
+  const {merchant,router,extraProduct} = JSON.parse(env.MONTHLY_CONFIG);
   const settings = {
     AI_BILLING_ENVIRONMENT:'live', STARTUPBOT_DODO_LIVE_BUSINESS:env.MONTHLY_BUSINESS_ID,
     STARTUPBOT_LIVE_ORIGIN:origin, DODO_LIVE_API_KEY:env.DODO_RUNTIME, DODO_LIVE_WEBHOOK_SECRET:env.DODO_SIGNING,
@@ -148,7 +150,8 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
   const resumeAt = () => s.get('SELECT untilMs FROM monthly_dodo_wait WHERE id=1')?.untilMs ?? 0;
   const retryAfter = () => Math.max(0, Math.ceil((resumeAt()-Date.now())/1000));
   const inReview = order => !!s.get('SELECT 1 FROM monthly_pending WHERE orderId=? AND review<>?',order,checkoutReview.automatic);
-  const http = async (url, init) => {
+  const creditWrite = Symbol();
+  const http = async (url, init, channel) => {
     const u = new URL(url);
     check(!u.username && !u.password && [dodo,'https://openrouter.ai'].includes(u.origin), 'provider');
     const resume = u.origin === dodo ? resumeAt() : 0;
@@ -159,7 +162,9 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
         throw Object.assign(new Fault(409,'change_rejected'),{retryAt:resume});
       throw dodoRateLimit(resume);
     }
-    if (u.origin === dodo && init.method !== 'GET' && u.pathname !== '/checkouts') {
+    if (channel === creditWrite) {
+      check(url === dodo+'/checkouts' && init.method === 'POST' && env.MONTHLY_CREDITS === 'open','credit_closed');
+    } else if (u.origin === dodo && init.method !== 'GET' && u.pathname !== '/checkouts') {
       check(!u.search,'monthly_closed');
       verifyPlanWrite(env,merchant,u.pathname,init);
     } else if (u.origin === dodo && init.method !== 'GET') {
@@ -214,7 +219,7 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
       s.ledger.tx(() => {
         s.run(`INSERT INTO monthly_dodo_wait VALUES(1,?) ON CONFLICT(id)
           DO UPDATE SET untilMs=max(untilMs,excluded.untilMs)`,until);
-        if (u.pathname === '/checkouts' && init.method === 'POST') {
+        if (u.pathname === '/checkouts' && init.method === 'POST' && channel !== creditWrite) {
           const id = init.headers['Idempotency-Key'];
           s.run('UPDATE monthly_pending SET review=? WHERE orderId=?',checkoutReview.manual,id);
           s.audit('checkout_review',id,{reason:'rate_limited'});
@@ -239,6 +244,7 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
   // An ID-only notice may belong to either one-time pass. Neither a signed
   // hint nor an unrecognized payment is enough to lift the monthly hold.
   s.verifyLegacyPass = async p => {
+    if (p.metadata?.kind === 'extra') return credits?.verifiedPayment(p) ?? false;
     const kind = p.metadata?.kind, pro = kind === 'pro50';
     const product = pro ? env.PRO_PRODUCT : env.PASS_PRODUCT, tax = p.tax ?? 0;
     const cart = p.product_cart?.[0];
@@ -268,7 +274,9 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
   }
   const account = ai ? await prepareLiveAccount(s,merchant,settings,ai,http) : null;
   const payments = account?.payments ?? connection.billing(s);
-  const manager = planManager(s,env,payments,account,wake,verified);
+  const credits = monthlyCredits(s,{env,merchant,router,extraProduct,account,payments,verifier,verified,
+    http,dispatch:(url,init)=>http(url,init,creditWrite),wake,retryAfter,status});
+  const manager = planManager(s,env,payments,account,wake,verified,credits?.ready);
   const jobs = monthlyJobs(s,payments,ai,resumeAt);
   const busy = new Set();
 
@@ -324,6 +332,8 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
     const h = new Headers(headers);
     try {
       const event = verifier.verify(bytes,h);
+      if (credits && await credits.hook(event) &&
+          !s.get('SELECT 1 FROM hosted_payment_notices WHERE payment=? AND orderId IS NULL',event.data.payment_id)) return 202;
       if (event.type === 'payment.succeeded' && ['pass50','pro50'].includes(event.data.metadata?.kind) &&
           !s.get('SELECT 1 FROM hosted_payment_notices WHERE payment=? AND orderId IS NULL',event.data.payment_id ?? null)) return 202;
       payments.accept(bytes,h);
@@ -396,12 +406,13 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
     s.ledger.requireOpen(owner);
     const eligible = await canOffer(owner,planId,s.contract(owner));
     const prior = s.contract(owner);
-    if (!prior) return {eligible,kind:'subscription',ready:false,paid:false,pending:false,autoRenew:false,retryAfter:retryAfter()};
+    if (!prior) return {...(s.get('SELECT 1 FROM grants WHERE owner=? LIMIT 1',owner)&&{hadPaidPeriod:true}),eligible,kind:'subscription',ready:false,paid:false,pending:false,autoRenew:false,retryAfter:retryAfter()};
     if (prior.state === 'pending') {
       await jobs.checkOrder(prior.orderId);
       await wake(Date.now()+500);
     }
     if (s.current(owner)) await refreshRoutes().catch(() => []);
+    if (credits && ai && s.current(owner) && !credits.ready(owner)) await credits.sync(owner);
     const c = s.contract(owner);
     const g = s.current(owner);
     const canResume = !c || s.restartable(c) || (c.state==='pending' && !!c.url);
@@ -409,6 +420,8 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
       review:c?.state === 'pending' && inReview(c.orderId),retryAfter:retryAfter(),
       ...(g&&{periodTag:periodTag(g.id)}),plan:g?.plan ?? c?.sku,status:c?.state ?? 'new',renew:c?.renew === 1,autoRenew:c?.renew === 1,ends:g?.end};
     if (!g) {
+      // A suspended or expired subscription must never resurrect a converted pass.
+      if (s.get('SELECT 1 FROM grants WHERE owner=? LIMIT 1',owner)) state.hadPaidPeriod=true;
       if (c?.subscription && c.phase==='paid' && c.state==='active' && c.renew===1) {
         const last=s.get(`SELECT p.plan,g.end FROM grants g JOIN ai_periods p ON p.grantId=g.id
           WHERE g.owner=? AND g.orderId=? ORDER BY g.start DESC LIMIT 1`,owner,c.orderId);
@@ -426,17 +439,31 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
     const imageModels = s.monthlyChat ? s.imageModels(models) : [];
     let allowed = false;
     try { allowed = s.active(owner).id === g.id; } catch {}
-    const ready = !!(allowed && c?.subscription && !review && k?.state === 'ready' && k.cap === g.credits &&
+    const ready = !!(allowed && c?.subscription && !review && k?.state === 'ready' &&
+      (credits ? credits.ready(owner) : k.cap === g.credits) &&
       acceptedTerms(s,owner) && models.length && account?.config.owners.includes(owner));
     const win = windowsFor(s,g).find(w => w.fixed);
     const upgradePending = !!s.get("SELECT 1 FROM hosted_upgrades WHERE orderId=? AND grantId=? AND state='pending'",g.orderId,g.id);
     const reconciling = !!g.pending || upgradePending;
+    const creditAvailable = !!(ready && !reconciling && credits?.spendable(owner));
     const cancellationPending = !!c?.subscription && payments.cancellationPending(c);
+    // Read-only estimate. The same calculation is repeated against the paid
+    // grant at quote and confirmation. Only Dodo can supply the final tax.
+    const target = plans.get(planId);
+    if (target && target.amount>offer.amount && ready && !review && !reconciling &&
+        !c.nextPlan && !c.scheduledAction && !cancellationPending && c.state==='active' &&
+        c.subscription && c.renew===1 && c.orderId===g.orderId && c.nextAt===g.end) {
+      try {
+        const {credit,amount,list}=upgradePrice(g,offer,target,Date.now());
+        state.estimate={from:g.plan,target:planId,amount,credit,list};
+      } catch { /* Missing or inconsistent inputs never imply zero credit. */ }
+    }
     return {...state,management:manager.selection(owner,planId),ready,review,upgradePending,cancellationPending,reconciling,settling:reconciling,receiptReview:!!g.pending && jobs.receiptReview(g),
       attachments:ready && !!s.monthlyChat,images:ready && !!imageModels.length,imageModels:ready ? imageModels : [],
       models:ready ? models : [], defaultModel:ready ? (paidDefault(models) ?? models[0]) : undefined,
       next:win?.nextAt, remaining:ready ? 100*win.remaining/win.limit : null,
-      exhausted:!!(ready && !reconciling && win.remaining === 0)};
+      ...(creditAvailable && {creditAvailable:true}),
+      exhausted:!!(ready && !reconciling && !creditAvailable && win.remaining === 0)};
   }
 
   async function draft(user,input,onDelta) {
@@ -487,5 +514,14 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
       return {reply:result.reply,settling:!!result.pending,...replyInfo(result),historyTruncated:context.length < history.length};
     } finally { await wake(Date.now()+8000); }
   }
-  return {checkout,status,manage,draft,hook,receipt,tick:jobs.tick};
+  async function tick() {
+    const monthlyAt = await jobs.tick();
+    if (!credits) return monthlyAt;
+    const creditAt = await credits.tick();
+    const first = Math.min(...[monthlyAt,creditAt].filter(Number.isSafeInteger));
+    return Number.isFinite(first) ? Math.max(Date.now()+500,first) : null;
+  }
+  return {checkout,status,manage,draft,hook,receipt,tick,
+    creditStatus:credits?.creditStatus ?? (async user => { verified(user);return closedCredit(); }),
+    creditCheckout:credits?.creditCheckout ?? (async () => { throw Error('credit_closed'); })};
 }

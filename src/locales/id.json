@@ -5300,7 +5300,7 @@
   "paidChat.planTitle": "Startup AI {plan}",
   "paidChat.plans": "Startup AI Plan",
   "paidChat.billing": "Tagihan dan faktur",
-  "paidChat.credits": "Kredit StartupBot",
+  "paidChat.buyCredit": "Beli Startup AI Credit",
   "planUsage.title": "Penggunaan paket",
   "planUsage.subtitle": "Sisa kuota di setiap penyedia tempat Anda masuk. Jendela 5 jam dan mingguan, jika paket tersebut memilikinya.",
   "planUsage.fiveHour": "5 jam",

@@ -100,7 +100,7 @@ describe("AI plan access in Account settings", () => {
     const html = render("plan");
     expect(html).toContain('data-settings-page-open="plan"');
     expect(html.match(/data-credits-browser=""/g)).toHaveLength(1);
-    expect(html).toContain("StartupBot credits");
+    expect(html).toContain("Buy Startup AI Credit");
     expect(html).not.toContain("Add AI credits");
     expect(html.match(/data-billing-browser=""/g)).toHaveLength(1);
     expect(html.match(/data-plan-browser=""/g)).toHaveLength(1);

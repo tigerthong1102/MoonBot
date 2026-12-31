@@ -583,7 +583,7 @@ test('renewal copy stays off unrelated plan and invoice views',async t=>{
     const p=await fixture(t,{query});
     Object.assign(p.session,{management:null,autoRenew:false});
     await p.click('update');
-    assert.match(p.el('description').textContent,query.startsWith('plan')?/separate order for Startup AI Plus/:/latest verified invoice/);
+    assert.match(p.el('description').textContent,query.startsWith('plan')?/Current plan · Startup AI Plus/:/latest verified invoice/);
     assert.doesNotMatch(p.el('description').textContent,/Auto-renewal/);
   }
 });
@@ -660,4 +660,85 @@ test('a temporary provider workspace requires a deliberate switch for '+section,
   el('leaveSession').checked=true;submit();submit();await tick();
   assert.deepEqual(calls,['/api/auth/session','/api/auth/logout','/api/auth/logout']);
   assert.deepEqual(destinations,['https://app.startupbot.ai/sign-in?billing='+section+'&lang='+lang+'&entry=web']);
+});
+
+const tiers=[['starter',1000],['plus',2000],['pro',5000],['super',10000],['max',20000],['ultra',50000]];
+test('each of 15 higher-tier selections shows the account estimate immediately and never authorizes a charge',async t=>{
+  for(const [target,list] of tiers.slice(1)){
+    const p=await fixture(t,{query:'plan='+target});
+    for(const [from,price] of tiers.filter(([,amount])=>amount<list)){
+      const credit=price/2;
+      Object.assign(p.session,{plan:from,management:{...upgrade,target,from,cents:list},
+        estimate:{target,from,list,amount:list-credit,credit}});
+      await p.click('update');
+      const d=p.el('who').ownerDocument;
+      assert.equal(d.querySelector('h1').textContent.toLowerCase(),'upgrade to startup ai '+target);
+      assert.equal(p.el('summaryRows').hidden,false);
+      assert.deepEqual([...p.el('summaryRows').querySelectorAll('strong')].map(compact),
+        [list,-credit,list-credit].map(v=>(v<0?'-':'')+'USD'+(Math.abs(v)/100).toFixed(2)));
+      assert.equal(p.el('reviewPlan').hidden,false);
+      assert.equal(p.el('confirmPlan').hidden,true);
+      assert.equal(p.el('open').hidden,true);
+      assert.equal(p.el('order').hidden,true);
+      assert.deepEqual(p.changes(),[]);
+    }
+    p.session.estimate.amount++;
+    await p.click('update');
+    assert.equal(p.el('summaryRows').hidden,true);
+    assert.equal(p.el('summaryRows').children.length,0);
+  }
+});
+
+test('prepaid Plus to Super displays full subscription price, not a second order or a $20 monthly discount',async t=>{
+  const p=await fixture(t,{lang:'vi',query:'plan=super'});
+  Object.assign(p.session,{management:undefined,plan:undefined,priorPass:{plan:'plus',ends:now+day},invoicePlan:'plus',
+    paid:false,ready:false,invoiceScope:'old',canPay:false});
+  await p.click('update');
+  const {el}=p;
+  assert.equal(el('who').ownerDocument.querySelector('h1').textContent,'Nâng lên Startup AI Super');
+  assert.equal(compact(el('cost')),'100,00USD');
+  assert.equal(el('cost').hidden,false);
+  assert.match(el('description').textContent,/Plus là gói mua một lần/);
+  assert.doesNotMatch(el('description').textContent,/giao dịch khác/);
+  assert.equal(el('order').hidden,true);
+  assert.equal(el('open').hidden,true);
+  Object.assign(p.session,{monthly:true,cents:10000,canPay:true});
+  await p.click('update');
+  assert.equal(el('order').hidden,false);
+  assert.match(compact(el('pay')),/100,00USD/);
+  assert.equal(el('agree').checked,false);
+  assert.ok(p.calls.every(c=>c.path.endsWith('/session')));
+});
+
+test('all six first purchases show the chosen subtotal, even if a prior invoice exists or checkout is paused',async t=>{
+  for(const [target,cents] of tiers){
+    const p=await fixture(t,{query:'plan='+target});
+    Object.assign(p.session,{management:null,plan:undefined,invoicePlan:'plus',invoiceScope:'previous',ready:false,paid:false});
+    await p.click('update');
+    const {el}=p;
+    assert.equal(compact(el('cost')),'USD'+(cents/100).toFixed(2));
+    assert.equal(el('cost').hidden,false);
+    assert.match(el('cycle').textContent,/First payment before tax/);
+    assert.equal(el('order').hidden,true);
+    Object.assign(p.session,{cents,monthly:true,canPay:true});
+    await p.click('update');
+    assert.equal(el('order').hidden,false);
+    assert.equal(el('agree').checked,false);
+    assert.ok(p.calls.every(c=>c.path.endsWith('/session')));
+  }
+});
+
+test('held passes cannot claim subscription credit and another pending order keeps its real product',async t=>{
+  const p=await fixture(t,{query:'plan=super'}),{el}=p;
+  Object.assign(p.session,{pass:'pass50',management:null});
+  await p.click('update');
+  assert.match(el('description').textContent,/one-time pass/);
+  assert.doesNotMatch(el('description').textContent,/credit reflects/);
+  Object.assign(p.session,{pass:null,paid:false,ready:false,plan:'pro',pending:true,priorPass:{plan:'plus',ends:now+day}});
+  await p.click('update');
+  assert.match(el('description').textContent,/Startup AI Pro/);
+  assert.equal(el('cost').hidden,true);
+  assert.equal(el('order').hidden,true);
+  assert.equal(el('retry').hidden,true);
+  assert.ok(!el('who').ownerDocument.querySelector('h1').textContent.includes('Super'));
 });

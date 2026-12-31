@@ -20,6 +20,8 @@ export class Monthly extends DurableObject {
       undefined,task=>this.ctx.waitUntil(task));
   }
   async checkout(user,planId,terms) { return (await this.#load()).checkout(user,planId,terms); }
+  async creditStatus(user,cents) { return (await this.#load()).creditStatus(user,cents); }
+  async creditCheckout(user,input) { return (await this.#load()).creditCheckout(user,input); }
   async manage(user,input) { return (await this.#load()).manage(user,input); }
   async status(user,planId) { return (await this.#load()).status(user,planId); }
   async invoiceGate(scope,token,release=false,seconds=0){

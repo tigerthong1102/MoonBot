@@ -5192,7 +5192,7 @@
   "paidChat.planTitle": "Startup AI {plan}",
   "paidChat.plans": "Startup AI Plan",
   "paidChat.billing": "Abrechnung und Rechnungen",
-  "paidChat.credits": "StartupBot-Guthaben",
+  "paidChat.buyCredit": "Startup AI Credit kaufen",
   "settings.plan.periodEnd": "Ende des aktuellen Zeitraums",
   "settings.plan.autoRenew": "Automatische Verlängerung",
   "settings.plan.noRenewal": "Ablauf ohne Verlängerung",

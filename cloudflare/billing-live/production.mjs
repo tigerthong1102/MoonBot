@@ -9,7 +9,6 @@ import {handle,handleWebhook,json} from './access.mjs';
 export {Acceptance};
 export {Monthly} from './monthly.mjs';
 const refused=()=>json({error:'closed'},404);
-const ledger=env=>env.ACCEPT.getByName('acceptance-pass-v1');
 // A private service binding on the web app calls this only after verifying the issuer identity.
 // No HTTP handler accepts a caller-provided account, owner ID or entitlement.
 export class AccountPlans extends WorkerEntrypoint {
@@ -42,9 +41,8 @@ export default {
    const match=primary&&u.pathname.match(/^\/billing\/acceptance\/(start|register|login|logout|verify|status|purchase|draft)$/);
    if(!match&&!hook)return primary?refused():page.fetch(req,env);
    if(!env.PRIVATE_CONFIG||!env.SEAL)return json({error:'closed'},503);
-   const stub=ledger(env);
    if(hook)return await handleWebhook(req,routes(env));
-   return await handle(req,env,stub,match[1]);
+   return await handle(req,env,routes(env,{passOnly:true}),match[1]);
   }catch{return json({error:'not_ready'},503)}
  }
 };

@@ -25,6 +25,21 @@ test('only verified paid and active users get plan fields',async()=>{
  assert.equal(r.headers.get('access-control-allow-credentials'),'true');
  const p=await r.json();assert.equal(p.plan,'plus');assert.equal(p.via,'purchase');assert.equal(JSON.stringify(p).includes('private'),false);
 });
+test('only a cleared monthly status exposes credit availability without balances or receipts',async()=>{
+ const monthly={...status,kind:'subscription',periodTag:'grant-1',plan:'plus',remaining:0,
+   creditAvailable:true,creditBalance:456789,credits:987654,lots:[{payment:'private'}]};
+ for(const via of ['app','native','purchase']){
+   const fetchPlan=extra=>planForUser({request:async()=>({...monthly,...extra})},testUser,'status',{},via);
+   const value=await fetchPlan({});
+   assert.equal(value.creditAvailable,true);
+   assert.equal(value.remaining,0);
+   assert.equal(value.exhausted,false);
+   assert.doesNotMatch(JSON.stringify(value),/private|456789|987654|creditBalance|lots/);
+   for(const extra of [{creditAvailable:'true'},{creditAvailable:false},{kind:'pass50'},{pending:true},
+     {settling:true},{receiptReview:true},{review:true},{exhausted:true},{reconciling:true}])
+     assert.equal((await fetchPlan(extra)).creditAvailable,undefined);
+ }
+});
 test('draft allowlist and no order controls',async()=>{
  await assert.rejects(()=>planForUser(stub,testUser,'draft',{model:'other',text:'aaa',id:'a'},'app'));
  const result=await planForUser(stub,testUser,'draft',{model:'test/model',text:'hello',id:'test-id'},'app');

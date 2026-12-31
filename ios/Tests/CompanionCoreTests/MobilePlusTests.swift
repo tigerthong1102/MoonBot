@@ -119,6 +119,26 @@ final class MobilePlusTests: XCTestCase {
         return try XCTUnwrap(status)
     }
 
+    func testScopedCreditAtZeroAllowsSendingOnlyWithoutAHold() async throws {
+        let client = try makeClient()
+        let scope = String(repeating: "a", count: 64)
+        let base = #"{"ready":true,"plan":"plus","models":["openrouter/auto"],"ends":4102444800000,"remaining":0,"creditAvailable":true"#
+        PlusRequestStub.state = base + "}"
+        let unscoped = try await grant(client)
+        XCTAssertFalse(unscoped.canSend)
+        let scoped = base + #","chatScope":"\#(scope)""#
+        PlusRequestStub.state = scoped + "}"
+        let paid = try await grant(client)
+        XCTAssertTrue(paid.canSend)
+        XCTAssertEqual(paid.remaining, 0)
+        for flag in ["settling", "pending", "review", "receiptReview", "reconciling", "exhausted"] {
+            PlusRequestStub.state = scoped + #","\#(flag)":true}"#
+            let held = try await grant(client)
+            XCTAssertFalse(held.canSend, flag)
+            XCTAssertFalse(held.hasConfirmedExhaustion(at: .now), flag)
+        }
+    }
+
     func testPositiveBalanceDoesNotOverridePaymentHolds() async throws {
         let client = try makeClient()
         let before = try await grant(client)

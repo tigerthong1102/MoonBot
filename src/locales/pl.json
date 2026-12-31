@@ -8003,7 +8003,7 @@
   "paidChat.planTitle": "Startup AI {plan}",
   "paidChat.plans": "Startup AI Plan",
   "paidChat.billing": "Rozliczenia i faktury",
-  "paidChat.credits": "Kredyty StartupBot",
+  "paidChat.buyCredit": "Kup Startup AI Credit",
   "settings.plan.periodEnd": "Koniec bieżącego okresu",
   "settings.plan.autoRenew": "Automatyczne odnowienie",
   "settings.plan.noRenewal": "Wygaśnięcie bez odnowienia",

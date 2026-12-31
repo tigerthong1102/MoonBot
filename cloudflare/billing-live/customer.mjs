@@ -1,3 +1,4 @@
+import {creditCustomer} from './credit-customer.mjs';
 import {chatBinding} from './chat-binding.mjs';
 import {createHash} from 'node:crypto';
 import {verifiedBuyer,json,approved} from './access.mjs';
@@ -17,30 +18,39 @@ export function resolveOffer(env,user){
 }
 const ledger=(env,kind)=>kind==='subscription'?env.MONTHLY.getByName('monthly-v1'):
  env.ACCEPT.getByName(kind==='pro'?'acceptance-pro-v1':'acceptance-pass-v1');
-// An invite routes historical access, not future purchases. Recheck it only
-// for the few legacy accounts. A disputed or pending order never falls through.
+const planById=id=>catalog.find(x=>x.name.toLowerCase()===id);
+// Only a paid monthly grant supersedes the pass. An open checkout may
+// change the order page, but never the plan used for chat.
 async function accountLedger(env,user,planId) {
  const legacy=resolveOffer(env,user);
  if(!legacy)return {};
  const stub=ledger(env,legacy);
  if(legacy==='subscription'||!env.MONTHLY||!env.MONTHLY_CONFIG)return {kind:legacy,stub};
  const status=await stub.request('status',user,{});
- // A later dispute on an expired pass must not hide an independently
- // funded subscription. Continue servicing it, without authorizing new orders.
- if(status.review&&(!status.paid||status.ends<=Date.now())){
-   const current=ledger(env,'subscription');
-   const active=await current.status(user,planId);
-   if(active.paid||active.ready||active.pending||(active.plan&&await current.receipt(user)))
-     return {kind:'subscription',stub:current,status:{...active,eligible:false},servicingOnly:true};
+ const held=status.pending||status.review||status.settling||status.reconciling||status.receiptReview;
+ const expired=Number.isFinite(status.ends)&&status.ends<=Date.now();
+ const subscription={kind:'subscription',stub:ledger(env,'subscription')};
+ if(!held&&(expired||(!status.ready&&!status.paid)))return {...subscription,previous:stub};
+ const active=await subscription.stub.status(user,planId);
+ if(active.paid||active.ready||active.hadPaidPeriod||
+    (status.review&&(active.pending||(active.plan&&await subscription.stub.receipt(user))))){
+   if(status.review||status.pending)
+     return {...subscription,status:{...active,eligible:false},servicingOnly:true};
+   return {...subscription,status:active,previous:stub};
  }
- if(status.pending||status.review||status.settling||status.reconciling||
-    ((status.ready||status.paid)&&!(Number.isFinite(status.ends)&&status.ends<=Date.now())))
-   return {kind:legacy,stub,status};
- return {kind:'subscription',stub:ledger(env,'subscription'),previous:stub};
+ if(!held&&status.ready===true&&status.paid===true&&status.plan===legacy&&status.cents===50&&
+    status.kind===(legacy==='plus'?'pass50':'pro50')&&Number.isSafeInteger(status.ends)&&
+    status.ends>Date.now()&&planById(planId)?.cents>planById(legacy)?.cents){
+   const receipt=await stub.receipt(user);
+   if(receipt?.kind===status.kind&&receipt.plan===legacy&&receipt.amount===50&&receipt.paymentId)
+     return {...subscription,status:active,priorReceipt:receipt,priorPass:{plan:legacy,ends:status.ends}};
+ }
+ return {kind:legacy,stub,status};
 }
-export function routes(env){
+export function routes(env,{passOnly=false}={}){
  async function route(op,user,data){
    const {kind,stub,status}=await accountLedger(env,user);
+   if(passOnly&&kind!=='plus')return null;
    if(!kind)return {ready:false};
    if(op==='status'&&status)return status;
    if(kind==='subscription'){
@@ -113,8 +123,12 @@ export async function customerForAccount(env,action,user,body,again){
  if(!['session','checkout','manage','invoice'].includes(action)||!user?.id||!user.emailVerified||
     typeof user.email!=='string'||!user.email||!body||typeof body!=='object'||Array.isArray(body)||
     (action==='invoice'&&typeof again!=='function'))return json({error:'denied'},403);
- const planId=action==='session'||action==='manage'?body.plan:undefined;
- const {kind,stub,status,previous,servicingOnly}=await accountLedger(env,user,planId);
+ if(Object.hasOwn(body,'credit')){
+   if(body.credit!==true)return json({error:'invalid_credit'},422);
+   return creditCustomer(env,user,await accountLedger(env,user),action,body,waiting);
+ }
+ const planId=action==='invoice'?undefined:body.plan;
+ const {kind,stub,status,previous,servicingOnly,priorPass,priorReceipt}=await accountLedger(env,user,planId);
  if(!kind)return json({error:'closed'},403);
  if(action==='invoice'){
    // Never accept a ledger or a provider ID from the caller. Re-derive the
@@ -124,7 +138,7 @@ export async function customerForAccount(env,action,user,body,again){
    return invoice(env,user,source,again,body.invoiceScope);
  }
  const s=status??await (kind==='subscription'?stub.status(user,planId):stub.request('status',user,{}));
- const selected=catalog.find(x=>x.name.toLowerCase()===body.plan);
+ const selected=planById(body.plan);
  // A separate pass dispute or key review must not disable cancellation.
  // Match the current noncharging selection again on submit, even for a quote
  // obtained before the dispute. The monthly ledger rechecks the owner and scope.
@@ -150,13 +164,14 @@ export async function customerForAccount(env,action,user,body,again){
  const monthly=!restricted&&!(s.retryAfter>0)&&kind==='subscription'&&env.MONTHLY_ENROLL==='open'&&s.eligible===true&&!!selected&&(!s.pending||s.plan===body.plan)&&!s.paid&&!s.ready;
  const cents=monthly?selected.cents:null;
  if(action==='session'){
- const receipt=await stub.receipt(user)??await previous?.receipt(user);
+ const receipt=priorReceipt??await stub.receipt(user)??(!s.paid&&!s.hadPaidPeriod?await previous?.receipt(user):null);
  const management=kind==='subscription'&&s.paid&&env.MONTHLY_PLAN_CHANGES==='enabled'&&(!restricted||serviceAction)?m:undefined;
  // A paused or missing contract also reports false. Only describe renewal
  // for a paid, active subscription, including one whose access is under review.
  const autoRenew=kind==='subscription'&&s.paid===true&&s.status==='active'&&!s.pending&&!m?.waiting&&!s.cancellationPending&&
    typeof s.autoRenew==='boolean'?s.autoRenew:undefined;
- return json({management,autoRenew,invoiceAmounts:invoiceAmounts(receipt),
+ return json({management,autoRenew,priorPass,invoiceAmounts:invoiceAmounts(receipt),
+   ...(kind==='subscription'&&s.paid&&!restricted&&!s.pending&&s.estimate&&{estimate:s.estimate}),
    ...(kind==='subscription'&&s.review&&s.renewalReview&&!s.paid&&{renewalReview:true}),
    retryAfter:s.retryAfter||0,invoiceScope:binding(user,receipt),invoicePlan:receipt?.plan,pass:kind!=='subscription'&&s.paid&&s.cents===50?s.kind:null,email:user.email,plan:s.plan,ready:s.ready===true,paid:s.paid===true,pending:!!s.pending,review:!!s.review,ends:s.ends,canPay:monthly,cents,monthly,revision:managedTermsRevision});
  }

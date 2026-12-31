@@ -1,5 +1,7 @@
 import { SandboxInvitations } from "./enrollment.mjs";
 import { rememberExcess } from "./cost-risk.mjs";
+import { creditOnKey, settleInference } from "./credit-usage.mjs";
+import { consumeCreditLimit } from "./provider-credit-limit.mjs";
 import { periodKeys } from "./period-keys.mjs";
 import { keyLimit, sandboxKeyLimit, sandboxTotalLimit, spendable } from "./allowance.mjs";
 import { planFiles } from "./plan-files.mjs";
@@ -51,7 +53,8 @@ function permittedOperation(path, method, key, body) {
     );
   return (
     (method === "POST" && path === "keys") ||
-    (method === "PATCH" && /^keys\/[a-f0-9]{64}$/.test(path) && body?.disabled === true) ||
+    (method === "PATCH" && /^keys\/[a-f0-9]{64}$/.test(path) &&
+      ((body?.disabled === true && Object.keys(body).length === 1) || consumeCreditLimit(path, body))) ||
     (method === "PUT" && /^guardrails\/policies\/assignments\/api-keys\/[a-f0-9]{64}$/.test(path))
   );
 }
@@ -355,7 +358,7 @@ export function inference(s, config, api = openRouter()) {
         detail.include_byok_in_limit === true &&
         Date.parse(detail.expires_at) === g.end &&
         micros(detail.limit) === cap &&
-        micros(detail.usage) <= g.spent,
+        micros(detail.usage) <= g.spent + creditOnKey(s, g),
       "key_review",
     );
     check(
@@ -513,13 +516,12 @@ export function inference(s, config, api = openRouter()) {
     s.ledger.tx(() => {
       if(intent || (auto && s.prepaidPass && s.deferReceipt && s.defaultRouter))
         held=s.get("SELECT created FROM requests WHERE owner=? AND id=? AND state='held'",owner,request);
-      s.ledger.settleInTransaction(
+      settleInference(s,
         owner,
         request,
         data.id,
         actual,
         { input: data.native_tokens_prompt, output: data.native_tokens_completion },
-        false,
       );
       s.run(
         "UPDATE ai_evidence SET provider=?,cache=? WHERE owner=? AND request=?",
@@ -614,7 +616,7 @@ export function inference(s, config, api = openRouter()) {
           },
         ],
       },
-      authorize,undefined,onDelta,false,clock,false,context,attachments,
+      authorize,undefined,onDelta,false,clock,false,context,attachments,task === "ask",
     );
   }
   function recordStreamAndDeferRecovery(owner, id, generation) {
@@ -642,7 +644,7 @@ export function inference(s, config, api = openRouter()) {
       provisioning.delete(g.id);
     }
   }
-  async function generate(owner, { id, model, ...content }, authorize, record, onDelta, scheduled = false, clock, refreshed=false, history=[], attachments) {
+  async function generate(owner, { id, model, ...content }, authorize, record, onDelta, scheduled = false, clock, refreshed=false, history=[], attachments, ask=false) {
     // Shared provider boundary for the browser, linked devices and scheduled jobs.
     requireTerms(s, owner);
     check(routeId(model) && (!approved || approved.includes(model)), "model_unavailable");
@@ -657,7 +659,8 @@ export function inference(s, config, api = openRouter()) {
     const pass=s.prepaidPass&&!approved&&s.ledger.inFlight&&onDelta?await takePass(g,model,clock):null;
     if(clock && pass)clock.reads=pass.times;
     const [{ data: rows, autoRows }, { data: policy }] = pass?[pass.sheet,pass.policy]:await Promise.all([api("models"), api(guard, management)]);
-    const remaining = auto || history.length ? spendable(s, g, [model]) : 0;
+    const credits = (ask && !record && !scheduled && !approved && s.monthlyChat && !s.prepaidPass) ? s.creditSpend : undefined;
+    const remaining = auto || history.length ? spendable(s, g, [model]) + (credits?.available(g) ?? 0) : 0;
     const media=planFiles(attachments);
     if(media.tokens){
       check(chatEnabled() && !scheduled && !record && !approved &&
@@ -764,7 +767,8 @@ export function inference(s, config, api = openRouter()) {
       last.content=[{type:"text",text:last.content},...media.images.map(url=>({type:"image_url",image_url:{url}}))];
     }
     await authorize();
-    s.requireAllowance(owner, g.id, amount, g.credits);
+    const priorKey = credits && keyRow(g.id);
+    s.requireAllowance(owner, g.id, amount, priorKey?.cap ?? g.credits, Date.now(), priorKey);
     const funds = s.funding ?? funding;
     const k = await readyKey(g, funds);
     // The paid pass already has its key. Both live checks must pass before any spend.
@@ -775,7 +779,10 @@ export function inference(s, config, api = openRouter()) {
     const newer = funds.pending?.();
     if (newer) await newer;
     await authorize();
-    check(keyRow(g.id)?.state === "ready");
+    const currentKey = keyRow(g.id);
+    check(currentKey?.state === "ready");
+    if (credits) check(currentKey.hash === k.hash && currentKey.cap === k.cap &&
+      credits.capMatches(g, currentKey), "key_review");
     if(pass){
       const fresh=s.active(owner),latest=keyRow(fresh.id);
       check(latest?.state==='ready'&&fresh.id===g.id&&keyRow(g.id).hash===k.hash,'key_review');
@@ -783,7 +790,7 @@ export function inference(s, config, api = openRouter()) {
       s.catalog.permitted(fresh,model);
       if(fresh.spent!==g.spent||Date.now()-pass.at>=stageLifetime){
         check(!refreshed&&fresh.spent<=g.spent,'key_review');
-        return generate(owner,{id,model,...content},authorize,record,onDelta,scheduled,clock,true,history,attachments);
+        return generate(owner,{id,model,...content},authorize,record,onDelta,scheduled,clock,true,history,attachments,ask);
       }
       check(passIdentity(fresh,latest,model)===pass.identity,'key_review');
     }
@@ -809,6 +816,7 @@ export function inference(s, config, api = openRouter()) {
         reservation?.(held);
       },
       funds,
+      credits ? k : undefined,
     );
     const verifyRoute = auto ? autoProof(selected.candidates) : undefined;
     let response, actualRoute, finalUsage;
@@ -856,7 +864,7 @@ export function inference(s, config, api = openRouter()) {
     } catch (error) {
       if (error instanceof RejectedCompletion) {
         s.ledger.tx(() => {
-          s.ledger.settleInTransaction(owner, id, "rejected-" + randomUUID(), 0, {}, false);
+          settleInference(s, owner, id, "rejected-" + randomUUID(), 0, {});
           s.run(
             "INSERT INTO ai_rejected_steps SELECT * FROM ai_steps WHERE owner=? AND request=?",
             owner,

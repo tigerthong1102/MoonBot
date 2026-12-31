@@ -210,6 +210,23 @@ it("discards an unverified source preference on a change of account", async () =
   expect(bridge.start).not.toHaveBeenCalled();
 });
 
+it("keeps the paid route available on verified extra credit after the weekly limit", async () => {
+  const grant = {...period, ready:true, accountId:"user-a", models:["openrouter/auto"], remaining:0, creditAvailable:true};
+  let plan!: ReturnType<typeof usePaidPlanChat>;
+  function Harness() { plan = usePaidPlanChat("credit-balance"); return null; }
+  const held = {...grant, settling:true, receiptReview:true};
+  bridge.status.mockResolvedValueOnce(grant).mockResolvedValueOnce(held);
+  flushSync(() => root.render(createElement(Harness)));
+  await settle();
+  expect(plan.enabled).toBe(true);
+  expect(plan.exhausted).toBe(false);
+  expect(plan.unavailable).toBe(false);
+  plan.refresh();
+  await settle();
+  expect(plan.unavailable).toBe(true);
+  expect(bridge.start).not.toHaveBeenCalled();
+});
+
 it("does not label a reserved zero as exhausted, and unlocks only after a fresh allowance", async () => {
   const grant = {...period, ready:true, accountId:"user-a", models:["openrouter/auto"], reconciling:true};
   let plan!: ReturnType<typeof usePaidPlanChat>;

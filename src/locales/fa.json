@@ -2844,7 +2844,7 @@
   "paidChat.planTitle": "Startup AI {plan}",
   "paidChat.plans": "Startup AI Plan",
   "paidChat.billing": "پرداخت‌ها و صورت‌حساب‌ها",
-  "paidChat.credits": "اعتبار StartupBot",
+  "paidChat.buyCredit": "خرید Startup AI Credit",
   "settings.plan.periodEnd": "پایان دورهٔ جاری",
   "settings.plan.autoRenew": "تمدید خودکار",
   "settings.plan.noRenewal": "انقضا بدون تمدید",

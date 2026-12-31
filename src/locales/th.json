@@ -5174,7 +5174,7 @@
   "paidChat.planTitle": "Startup AI {plan}",
   "paidChat.plans": "Startup AI Plan",
   "paidChat.billing": "การเรียกเก็บเงินและใบแจ้งหนี้",
-  "paidChat.credits": "เครดิต StartupBot",
+  "paidChat.buyCredit": "ซื้อ Startup AI Credit",
   "planUsage.title": "การใช้งานแพ็กเกจ",
   "planUsage.subtitle": "สิทธิ์คงเหลือของผู้ให้บริการที่ลงชื่อเข้าใช้แต่ละราย รวมช่วง 5 ชั่วโมงและรายสัปดาห์เมื่อแพ็กเกจนั้นมี",
   "planUsage.fiveHour": "5 ชั่วโมง",

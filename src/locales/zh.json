@@ -5080,7 +5080,7 @@
   "paidChat.planTitle": "Startup AI {plan}",
   "paidChat.plans": "Startup AI Plan",
   "paidChat.billing": "账单和发票",
-  "paidChat.credits": "StartupBot 点数",
+  "paidChat.buyCredit": "购买 Startup AI Credit",
   "planUsage.title": "方案用量",
   "planUsage.subtitle": "每个已登录提供方的剩余额度；若该方案有 5 小时和每周时间窗，也会显示。",
   "planUsage.fiveHour": "5 小时",

@@ -5359,7 +5359,7 @@
   "paidChat.planTitle": "Startup AI {plan}",
   "paidChat.plans": "Startup AI Plan",
   "paidChat.billing": "Billing and invoices",
-  "paidChat.credits": "StartupBot credits",
+  "paidChat.buyCredit": "Buy Startup AI Credit",
   "planUsage.title": "Plan usage",
   "planUsage.subtitle": "Remaining allowance on each signed-in provider. 5-hour and weekly windows, when that plan has them.",
   "planUsage.fiveHour": "5-hour",

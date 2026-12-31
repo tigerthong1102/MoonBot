@@ -1,4 +1,5 @@
 import { heldExposure } from "./cost-risk.mjs";
+import { creditCommitments } from "./credit-usage.mjs";
 import { Fault } from "../ledger.mjs";
 import { settled, usdMicros, fundingHistory, fundingDebit, providerAmounts } from "./funding.mjs";
 
@@ -48,14 +49,15 @@ function commitments(s, now) {
      FROM ai_contracts c JOIN orders o ON o.id=c.orderId
      WHERE c.retired=0 AND c.subscription IS NULL AND c.state='pending'`,
   );
-  const paid = s.get(
+  const credits = creditCommitments(s, now);
+  const paid = credits.paid + s.get(
     `SELECT coalesce(sum(max(0,g.credits-g.spent)),0) n
      FROM grants g JOIN ai_periods p ON p.grantId=g.id WHERE g.end>?`,
     now,
   ).n;
   const held = heldExposure(s);
   const reserves = subscriptionReserves(s);
-  const pending = orders + reserves.pendingUpgrades;
+  const pending = orders + reserves.pendingUpgrades + credits.pending;
   const committed = pending + paid + held;
   // A verified single-use pass has no future collection or renewal.
   const renewals = (s.prepaidPass===true && s.passSku==='pro' ? 0 : recurring) + reserves.renewals;

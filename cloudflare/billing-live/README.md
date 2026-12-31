@@ -26,4 +26,8 @@ Use Node 24 and the locked project dependencies. Run from the repository root.
 
 These tests substitute provider responses. Before enabling sales, verify the matching live products, monthly renewals, funding including outstanding obligations, signed callbacks, return to the app, customer portal and invoice readback. A redirect alone cannot activate a plan. Do not retry a checkout or key creation with an unknown outcome. Reconcile against provider records first.
 
-Legacy one-time passes can still use paid benefits and receipts. Their public order endpoints are retired. Extra credit accounting is isolated and unavailable for live purchase. Keep it closed until separately funded and connected end to end.
+The app at https://app.startupbot.ai/billing serves the plan catalog. Each purchase link opens the selected plan directly. The account service resolves the current buyer again before confirming the price. For a monthly upgrade the catalog price is reduced by the smaller of the remaining time value and unused allowance value. Only the fresh Dodo quote can authorize the final amount including tax.
+
+Existing one-time pass holders can start a higher monthly plan at its published price. Their pass has no recurring subscription to prorate. It remains usable until verified payment or expiry. The first paid monthly grant takes precedence for every client, even if later suspended. Legacy receipts remain bound to their original owner.
+
+Startup AI Credit requires MONTHLY_CREDITS=open, an eligible active subscription, a separately verified one-time Dodo product and sufficient funding. Each purchase starts at USD 10 and expires independently after 12 months. Spending uses the weekly allowance first, then the earliest-expiring enabled credits. A second tab must resume the existing pending purchase or wait for reconciliation.

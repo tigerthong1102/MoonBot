@@ -36,7 +36,7 @@ export function verifyPlanWrite(env,merchant,path,init) {
     /^cus_[\w-]+$/.test(body.customer_ids[0]),'monthly_closed');
 }
 
-export function planManager(s,env,payments,account,wake,verified) {
+export function planManager(s,env,payments,account,wake,verified,creditReady) {
   function selection(owner,target,forSubmit=false) {
     if (env.MONTHLY_PLAN_CHANGES !== 'enabled' || !prices.has(target)) return;
     const c=s.contract(owner), g=s.current(owner);
@@ -69,7 +69,8 @@ export function planManager(s,env,payments,account,wake,verified) {
     if (action==='upgrade') {
       if (env.MONTHLY_ENROLL!=='open' || !account?.config.owners.canCheckout(owner) ||
           g.pending || !acceptedTerms(s,owner) || g.start>=Date.now() || g.end<=Date.now()+60000 ||
-          !s.get("SELECT 1 FROM ai_keys WHERE grantId=? AND state='ready' AND cap=?",g.id,g.credits)) return;
+          !(creditReady ? creditReady(owner) :
+            s.get("SELECT 1 FROM ai_keys WHERE grantId=? AND state='ready' AND cap=?",g.id,g.credits))) return;
       try {
         for (const scope of ['checkout','provision','inference']) s.enabled(scope,owner);
       } catch { return; }

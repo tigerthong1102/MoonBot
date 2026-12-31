@@ -93,7 +93,7 @@ final class AIPlanLinkTests: XCTestCase {
         for language in AppLanguage.companyChoices where language != .english {
             let path = try XCTUnwrap(Bundle.main.path(forResource: language.rawValue, ofType: "lproj"))
             let bundle = try XCTUnwrap(Bundle(path: path))
-            for key in ["See Startup AI Plan", "Billing", "StartupBot credits", "Use the same account in your browser."] {
+            for key in ["See Startup AI Plan", "Billing", "Buy Startup AI Credit", "Use the same account in your browser."] {
                 let value = bundle.localizedString(forKey: key, value: nil, table: "StartupBotMobile")
                 XCTAssertNotEqual(value, key, language.rawValue)
                 XCTAssertFalse(value.isEmpty, language.rawValue)

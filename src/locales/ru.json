@@ -8056,7 +8056,7 @@
   "paidChat.planTitle": "Startup AI {plan}",
   "paidChat.plans": "Startup AI Plan",
   "paidChat.billing": "Оплата и счета",
-  "paidChat.credits": "Кредиты StartupBot",
+  "paidChat.buyCredit": "Купить Startup AI Credit",
   "settings.plan.periodEnd": "Конец текущего периода",
   "settings.plan.autoRenew": "Автопродление",
   "settings.plan.noRenewal": "Окончание без продления",

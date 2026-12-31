@@ -27,6 +27,7 @@ public struct MobilePlusPlan: Sendable, Equatable {
     public let attachments: Bool
     public let images: Bool
     private let exhausted: Bool
+    private let creditAvailable: Bool
     private let imageModels: Set<String>?
 
     public func supportsImages(_ model: String) -> Bool {
@@ -40,11 +41,14 @@ public struct MobilePlusPlan: Sendable, Equatable {
     }
 
     func hasConfirmedExhaustion(at now: Date) -> Bool {
-        ends > now && (next ?? ends) > now && exhausted && remaining == 0 &&
+        ends > now && (next ?? ends) > now && exhausted && !creditAvailable && remaining == 0 &&
             !reconciling && !settling && !receiptReview
     }
 
-    public var canSend: Bool { ends > .now && remaining > 0 && !settling && !receiptReview }
+    public var canSend: Bool {
+        let extra = creditAvailable && chatScope != nil && !exhausted && !reconciling
+        return ends > .now && (remaining > 0 || extra) && !settling && !receiptReview
+    }
 
     /// A saved draft and its transcript may remain in memory while offline,
     /// but only a matching, currently valid grant can make them visible.
@@ -69,7 +73,7 @@ public struct MobilePlusPlan: Sendable, Equatable {
             let ends, next: Int64?
             let autoRenew: Bool?
             let settling, reconciling, receiptReview, attachments, images: Bool?
-            let exhausted, paid, pending, review: Bool?
+            let exhausted, creditAvailable, paid, pending, review: Bool?
         }
         let value = try JSONDecoder().decode(Status.self, from: data)
         guard value.ready else {
@@ -98,6 +102,7 @@ public struct MobilePlusPlan: Sendable, Equatable {
                     receiptReview: value.receiptReview == true,
                     attachments: value.attachments == true, images: value.images == true,
                     exhausted: value.exhausted == true && value.pending != true && value.review != true && (value.next ?? ends) > 0,
+                    creditAvailable: value.creditAvailable == true,
                     imageModels: value.imageModels.map { Set($0) })
     }
 

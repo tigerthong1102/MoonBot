@@ -6841,7 +6841,7 @@
   "paidChat.planTitle": "Startup AI {plan}",
   "paidChat.plans": "Startup AI Plan",
   "paidChat.billing": "Ödemeler ve faturalar",
-  "paidChat.credits": "StartupBot kredileri",
+  "paidChat.buyCredit": "Startup AI Credit satın al",
   "settings.plan.periodEnd": "Geçerli dönemin bitişi",
   "settings.plan.autoRenew": "Otomatik yenileme",
   "settings.plan.noRenewal": "Yenilenmeden sona erme",

@@ -107,7 +107,7 @@ final class AIPlanUITests: XCTestCase {
         assertName("Starter", in: app)
         let button = app.buttons["account-ai-credits"]
         XCTAssertTrue(button.waitForExistence(timeout: 10))
-        XCTAssertEqual(button.label, "Credit StartupBot")
+        XCTAssertEqual(button.label, "Mua thêm Startup AI Credit")
         if !button.isHittable { app.swipeUp() }
         XCTAssertTrue(button.isHittable)
         button.tap()

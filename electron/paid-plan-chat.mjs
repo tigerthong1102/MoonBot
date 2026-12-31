@@ -215,7 +215,8 @@ export function createPaidPlanChat({ account, fetchImpl = fetch }) {
         ...(reconciling ? { reconciling: true } : {}),
         ...(value.receiptReview === true ? { receiptReview: true } : {}),
         ...(blocked ? { settling: true } : {}),
-        ...(value.exhausted === true && !reconciling && !blocked && value.remaining === 0 ? { exhausted: true } : {}),
+        ...(value.creditAvailable === true && value.chatScope && !value.exhausted && !reconciling && !blocked ? { creditAvailable: true } : {}),
+        ...(value.exhausted === true && value.creditAvailable !== true && !reconciling && !blocked && value.remaining === 0 ? { exhausted: true } : {}),
         ...(value.chatScope !== undefined ? { chatScope:value.chatScope } : {}),
         plan: value.plan,
         ...(typeof value.autoRenew === "boolean" ? { autoRenew: value.autoRenew } : {}),
@@ -273,7 +274,7 @@ export function installPaidPlanChat({ ipcMain, guard, session, account = session
         verified.chatScope === chatScope ? verified.scope : crypto.randomUUID();
       if (verified?.scope !== scope || verified.plan !== value.plan || verified.ends !== value.ends) prepared.clear();
       verified = { scope, chatScope, sessionId:owner.sessionId, accountId:owner.userId, plan:value.plan, ends:value.ends,
-        allowedModels:new Set(value.remaining > 0 && !value.settling ? value.models : []),
+        allowedModels:new Set((value.remaining > 0 || value.creditAvailable === true) && !value.settling ? value.models : []),
         attachments:value.attachments === true, images:value.images === true, imageModels:value.imageModels };
       // Only monthly native entitlements carry a chat scope. They do not
       // support speculative preparation. Keep the actual scope in main.

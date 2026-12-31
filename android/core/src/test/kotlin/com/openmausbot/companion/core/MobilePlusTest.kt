@@ -146,6 +146,26 @@ class MobilePlusTest {
         session.disconnect()
     }
 
+    @Test fun verifiedMonthlyCreditAtZeroCannotOverridePendingReceiptsOrTriggerFallback() = runTest {
+        val session = session(backgroundScope)
+        val scope = assertNotNull(session.accountWorkspaceScope)
+        val original = assertNotNull(session.mobilePlus(scope))
+        fun read(body: String) = assertNotNull(MobilePlus.read(original.clientID, scope,
+            CompanionClient.MobileHistoryScope("fixture", 3), CompanionJson.parseToJsonElement(body).jsonObject))
+        val zero = active.replace("41.52", "0").replaceFirst("{", """{"creditAvailable":true,""")
+        val monthly = zero.replaceFirst("{", """{"chatScope":"${"a".repeat(64)}",""")
+        val paid = read(monthly)
+        assertFalse(read(zero).canSend("test/small"))
+        assertTrue(paid.canSend("test/small"))
+        assertFalse(paid.canSend("test/unlisted"))
+        for (flag in listOf("pending", "review", "receiptReview", "reconciling", "exhausted", "settling")) {
+            val held = read(monthly.replaceFirst(""""settling":false,""", "").replaceFirst("{", """{"$flag":true,"""))
+            assertFalse(held.canSend("test/small"))
+            assertFalse(held.hasConfirmedExhaustion(System.currentTimeMillis()))
+        }
+        session.disconnect()
+    }
+
     @Test fun explicitExhaustionRequiresTheSameLiveOwnerAndAnIdleNewRequest() = runTest {
         val session = session(backgroundScope)
         val scope = assertNotNull(session.accountWorkspaceScope)

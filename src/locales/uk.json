@@ -5073,7 +5073,7 @@
   "paidChat.planTitle": "Startup AI {plan}",
   "paidChat.plans": "Startup AI Plan",
   "paidChat.billing": "Оплата й рахунки",
-  "paidChat.credits": "Кредити StartupBot",
+  "paidChat.buyCredit": "Купити Startup AI Credit",
   "settings.plan.periodEnd": "Кінець поточного періоду",
   "settings.plan.autoRenew": "Автоматичне поновлення",
   "settings.plan.noRenewal": "Завершення без поновлення",

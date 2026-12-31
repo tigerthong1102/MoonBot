@@ -118,7 +118,7 @@ internal fun PlusBalance(plan: MobilePlus) {
         Text(stringResource(plan.pendingLabel))
     } else {
         Text(stringResource(R.string.usage_available) + " · " + plusPercentage(plan.remaining, locale))
-        if (plan.remaining == 0.0) Text(stringResource(R.string.usage_full))
+        if (!plan.hasAllowance) Text(stringResource(R.string.usage_full))
     }
     val whenLocal = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale)
     val endLabel = when (plan.autoRenew) {
@@ -196,7 +196,7 @@ internal fun PlusChatEntry(
                     // Keep the draft private until the same account and period are verified again.
                     PlusRetry(access.refresh)
                 } else key(draft) {
-                    if (plan.settling || plan.receiptReview || plan.remaining == 0.0) {
+                    if (plan.settling || plan.receiptReview || !plan.hasAllowance) {
                         Text(stringResource(if (plan.balancePending) plan.pendingLabel else R.string.usage_full))
                     }
                     val consent by session.mobileSharing.choice.collectAsState()

@@ -202,7 +202,7 @@ export function PlanPage() {
     {billing && <SettingsGroup block="ai-billing">
       <SettingsRows>
         <AIPlanRow billing={billing} error={billingError} clearError={() => setBillingError(null)} />
-        <SettingsLinkRow title={t("paidChat.credits")} value={<bdi dir="ltr">{billing.address}</bdi>}
+        <SettingsLinkRow title={t("paidChat.buyCredit")} value={<bdi dir="ltr">{billing.address}</bdi>}
           external data={{ "data-credits-browser": "" }} onClick={() => {
             setBillingError(null);
             billing.openCredits();

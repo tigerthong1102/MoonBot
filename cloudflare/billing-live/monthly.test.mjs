@@ -1093,6 +1093,12 @@ test('monthly management is opt-in and binds each upgrade quote to buyer, usage,
   const {service,selection,requests}=f;
   const manage=(input,who=buyer)=>service.manage(who,input);
   assert.equal((await service.status(buyer,proPlan.id)).management,undefined);
+  const estimate=(await service.status(buyer,proPlan.id)).estimate;
+  assert.equal(estimate?.target,proPlan.id);
+  assert.equal(estimate.list,proPlan.amount);
+  assert.equal(estimate.amount+estimate.credit,estimate.list);
+  assert.ok(estimate.credit>0);
+  assert.equal((await service.status(buyer,estimate.from)).estimate,undefined);
   await assert.rejects(manage({...await selection(proPlan),action:'quote'}));
   assert.equal(requests.length,0);
   f.env.MONTHLY_PLAN_CHANGES='enabled';

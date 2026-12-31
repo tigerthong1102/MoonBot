@@ -10,9 +10,6 @@ const pending = `FROM monthly_pending p JOIN ai_contracts c ON c.orderId=p.order
 const eligible = `FROM grants g JOIN ai_contracts c ON c.orderId=g.orderId
   JOIN ai_periods p ON p.grantId=g.id LEFT JOIN ai_keys k ON k.grantId=g.id
   LEFT JOIN monthly_retry r ON r.grantId=g.id`;
-// Upgrading shortens the previous grant before its provider key expires.
-// Use this same gate for the alarm and the actual provisioning queue so a
-// temporary disable failure waits for its backoff instead of spinning.
 const activate = `k.grantId IS NULL AND c.state='active' AND c.retired=0 AND p.frozen=0
   AND g.end>? AND coalesce(r.attempts,0)<8
   AND NOT EXISTS (SELECT 1 FROM ai_paid_upgrades u
@@ -55,7 +52,6 @@ export function monthlyJobs(s,payments,ai,resumeAt) {
       return;
     }
     if (resumeAt() > now) return;
-    // Claim before yielding. Revalidate the same saved order and session on return.
     const delay = Math.min(6*hour,30000 * 2 ** Math.min(10,row.attempts));
     const expires = row.created + 25*hour + 60000;
     const next = now < expires ? Math.min(expires,now+delay) : now+hour;

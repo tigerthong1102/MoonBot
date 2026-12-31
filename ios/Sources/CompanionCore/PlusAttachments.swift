@@ -7,7 +7,6 @@ public enum PlusAttachments {
     public static let maximumPixels = 1600
     public static let maximumDocumentBytes = 10_000
 
-    // Reserve space for the system message, provider routing options and framing.
     private static let maximumContentUnits = 15_000 - 1_536
 
     private static func imageUnits(_ data: Data) throws -> Int {

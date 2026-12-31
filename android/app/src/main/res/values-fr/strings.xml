@@ -508,7 +508,7 @@
     <string name="twin_profile_review">Enregistrer pour révision</string>
     <string name="phone_twin_sensitive">Retirez les identifiants ou les données de paiement avant d’enregistrer. Le contenu bloqué n’a pas été enregistré.</string>
     <string name="usage_account">Compte</string>
-    <string name="usage_add_ai_credits">Ajouter des crédits IA</string>
+    <string name="usage_add_ai_credits">Crédits StartupBot</string>
     <string name="usage_billing">Facturation</string>
     <string name="usage_plan_period_end">Fin de la période en cours</string>
     <string name="usage_plan_auto_renew">Renouvellement automatique</string>

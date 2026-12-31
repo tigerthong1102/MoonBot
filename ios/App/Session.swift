@@ -112,7 +112,7 @@ final class Session: ObservableObject {
     }
 
     var hasUnsavedPaidChanges: Bool {
-        if mobilePlusDraft != nil { return true }
+        if mobilePlusDraft?.hasUnsentContent == true { return true }
         guard let owner = accountWorkspaceIdentity else { return false }
         return paidEditors.values.contains(owner) || planEditors.contains {
             $0.owner == owner && $0.verification?.editor.hasWork == true
@@ -1114,7 +1114,6 @@ final class Session: ObservableObject {
     func connectOnActivation() {
         guard status != .unauthorized else { return }
 #if DEBUG && AI_PLAN_FIXTURE && targetEnvironment(simulator)
-        // A browser round trip backgrounds this preview without a real event stream to restart.
         if AIPlanPreview.current?.scenario == "allowed", client == nil,
            connection?.id == "preview-current", connection?.host == "mobile.example.invalid",
            !ProcessInfo.processInfo.arguments.contains("-offline-computer-preview") {
@@ -1284,8 +1283,6 @@ final class Session: ObservableObject {
                     try self.requireCurrent(client, generation: generation)
                     guard let current = self.accountWorkspaceIdentity,
                           current.connectionID == owner.connectionID, current.clientRevision == owner.clientRevision else { return }
-                    // A roster refresh can observe the new generation before the erase reply.
-                    // Always remove the erased generation, but never reset newer work twice.
                     self.localDrafts?.removeHistory(account: scope.account, generation: scope.historyGeneration)
                     if let roster = self.rosterGeneration, roster.client == current.clientRevision,
                        roster.generation > scope.historyGeneration { return }

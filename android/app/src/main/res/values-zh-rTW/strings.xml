@@ -508,7 +508,7 @@
     <string name="twin_profile_review">儲存以供審核</string>
     <string name="phone_twin_sensitive">儲存前請移除登入憑證或付款資訊。已封鎖的內容並未儲存。</string>
     <string name="usage_account">帳號</string>
-    <string name="usage_add_ai_credits">加值 AI 點數</string>
+    <string name="usage_add_ai_credits">StartupBot 點數</string>
     <string name="usage_billing">帳單</string>
     <string name="usage_plan_period_end">目前週期結束日期</string>
     <string name="usage_plan_auto_renew">自動續訂日期</string>

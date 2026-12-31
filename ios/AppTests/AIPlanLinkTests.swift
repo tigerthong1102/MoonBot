@@ -56,8 +56,10 @@ final class AIPlanLinkTests: XCTestCase {
         let link = try XCTUnwrap(AIPlanLink("https://billing.startupbot.ai"))
         for (locale, language) in [("vi_VN", "vi"), ("de_DE", "en")] {
             for store in ["USA", "VNM", nil] {
-                let url = await link.destination(locale: .init(identifier: locale), section: .credits) { store }
-                XCTAssertEqual(url?.absoluteString, store == "USA" ? "https://billing.startupbot.ai/?lang=" + language + "#credits" : nil)
+                for section in [AIPlanLink.Section.plans, .billing, .credits] {
+                    let url = await link.destination(locale: .init(identifier: locale), section: section) { store }
+                    XCTAssertEqual(url?.absoluteString, store == "USA" ? "https://app.startupbot.ai/billing?lang=" + language + "#" + section.rawValue : nil)
+                }
             }
         }
     }
@@ -88,7 +90,7 @@ final class AIPlanLinkTests: XCTestCase {
         for language in AppLanguage.companyChoices where language != .english {
             let path = try XCTUnwrap(Bundle.main.path(forResource: language.rawValue, ofType: "lproj"))
             let bundle = try XCTUnwrap(Bundle(path: path))
-            for key in ["See Startup AI Plan", "Billing", "Add AI credits", "Use the same account in your browser."] {
+            for key in ["See Startup AI Plan", "Billing", "StartupBot credits", "Use the same account in your browser."] {
                 let value = bundle.localizedString(forKey: key, value: nil, table: "StartupBotMobile")
                 XCTAssertNotEqual(value, key, language.rawValue)
                 XCTAssertFalse(value.isEmpty, language.rawValue)

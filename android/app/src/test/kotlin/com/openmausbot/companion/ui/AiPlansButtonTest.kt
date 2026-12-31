@@ -57,11 +57,13 @@ class AiPlansButtonTest {
         for (type in listOf("play", "release", "debug")) assertNull(aiPlansIntent(type, portal, "vi", section))
         assertNull(aiPlansIntent("direct", "$portal?account=private", "vi", section))
         for ((locale, language) in listOf("en" to "en", "vi" to "vi", "vi&account=private" to "en")) {
-            val intent = assertNotNull(aiPlansIntent("direct", portal, locale, section))
-            assertEquals("$portal/?lang=$language#credits", intent.dataString)
-            assertEquals(Intent.ACTION_VIEW, intent.action)
-            assertNull(intent.extras)
-            assertNull(intent.clipData)
+            for (target in AiAccountSection.entries) {
+                val intent = assertNotNull(aiPlansIntent("direct", portal, locale, target))
+                assertEquals("https://app.startupbot.ai/billing?lang=$language#${target.anchor}", intent.dataString)
+                assertEquals(Intent.ACTION_VIEW, intent.action)
+                assertNull(intent.extras)
+                assertNull(intent.clipData)
+            }
         }
     }
 

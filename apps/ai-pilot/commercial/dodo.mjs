@@ -69,7 +69,6 @@ async function payment(api, id, {verifyPass, retainHeldPeriod = false} = {}) {
   const heldPeriod = retainHeldPeriod && Array.isArray(p.refunds) && Array.isArray(p.disputes) &&
     (p.charge_type !== "plan_change" || p.metadata?.upgrade == null || identified(p.metadata.upgrade)) &&
     (p.charge_type === "renewal" ? !!(p.refund_status || p.refunds.length || p.disputes.length) :
-      // No prior receipt for this product. Wait for explicit adjustment evidence.
       p.refunds.some(row => identified(row?.refund_id)) || p.disputes.some(row => identified(row?.dispute_id)));
   check(p.payment_id === id && p.business_id === api.businessId &&
     typeof subscription === "string" && p.status === "succeeded" && p.currency === "USD" && !p.is_update_payment_method &&

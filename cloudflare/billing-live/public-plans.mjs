@@ -61,7 +61,7 @@ function show(moveFocus = false) {
   dialog.close();
   const credits=location.hash==="#credits";
   if(credits && new URL(location.href).searchParams.get("entry")!=="web"){
-    location.replace("https://startupbot.ai/billing?lang="+(vi?"vi":"en")+"&view=credits");
+    location.replace("https://app.startupbot.ai/billing?lang="+(vi?"vi":"en")+"&view=credits");
     return;
   }
   const account = credits || location.hash === "#billing";
@@ -90,7 +90,7 @@ for (const button of document.querySelectorAll("article button")) {
     compare.selectedIndex=mobile.indexOf(parent)===0?1:mobile.indexOf(parent)-1;
     comparePrices();
     const id=parent.querySelector("h2").textContent.trim().toLowerCase();
-    one("#continue").href="https://startupbot.ai/billing?lang="+(vi?"vi":"en")+"&plan="+id;
+    one("#continue").href="https://app.startupbot.ai/billing?lang="+(vi?"vi":"en")+"&plan="+id;
     dialog.showModal();
   });
 }
@@ -139,7 +139,7 @@ function orbit(count) {
     `<ellipse cx="16" cy="16" rx="6" ry="14" transform="rotate(${i*180/count+30} 16 16)"/>`).join('')}</svg>`;
 }
 
-export function renderPlans(vi,webEntry,nonce,portalURL='') {
+export function renderPlans(vi,webEntry,nonce,portalURL='',inApp=false) {
  const portal = /^https:\/\/customer\.dodopayments\.com\/login\/[\w-]+\/?$/.test(portalURL)
    ? `<a class="btn secondary" href="${escape(portalURL)}" target="_blank" rel="noopener noreferrer">${vi?'Mở cổng Dodo':'Open Dodo portal'} <span aria-hidden="true">↗</span></a>` : '';
   const t=(a,b)=>vi?a:b;
@@ -151,6 +151,7 @@ export function renderPlans(vi,webEntry,nonce,portalURL='') {
     "Your AI allowance resets every 7 days. The last window is prorated to the end of the billing period. Unused allowance does not roll over.");
 
   const external = webEntry ? ' target="_blank" rel="noopener noreferrer"' : '';
+  const billingTarget = inApp ? '' : external;
   const open=webEntry ? `<button type="button" class="btn return-app">${t("Về tab StartupBot","Back to StartupBot")}</button>
     <p hidden>${t("Chuyển về tab StartupBot đã mở hoặc","Switch to your StartupBot tab or")} <a href="${app}"${external}>${t("mở tab mới","open a new tab")}</a>.</p>` : `<a class="btn" href="${app}"${external}>${t("Mở StartupBot","Open StartupBot")} <span aria-hidden="true">↗</span></a>`;
   const tax=t("Giá chưa gồm thuế áp dụng.","Prices exclude applicable taxes.");
@@ -167,7 +168,7 @@ export function renderPlans(vi,webEntry,nonce,portalURL='') {
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Startup AI Plan · StartupBot</title>
 <link rel="icon" href="https://startupbot.ai/startupbot-icon-192.png">
 <style nonce="${nonce}">${styles}</style></head><body><div class="wrap">
-<header><a class="brand"${external} href="${web}"><img src="https://startupbot.ai/startupbot-icon-192.png" width="32" height="32" alt="">StartupBot</a>
+<header><a class="brand"${inApp ? "" : external} href="${inApp ? "/" : web}"><img src="https://startupbot.ai/startupbot-icon-192.png" width="32" height="32" alt="">StartupBot</a>
 <nav aria-label="${title}"><a href="#plans" aria-current="page">Startup AI Plan</a><a href="#billing">${t("Thanh toán","Billing")}</a></nav>
 <a id="language" lang="${t("en","vi")}" href="/billing?lang=${t("en","vi")}${webEntry?'&amp;entry=web':''}">${t("English","Tiếng Việt")}</a></header>
 <main>
@@ -178,26 +179,26 @@ export function renderPlans(vi,webEntry,nonce,portalURL='') {
 <section aria-label="${t("So sánh các gói","Compare plans")}">${cards}</section>
 <p class="note">${tax} ${limits}</p></div>
 <div id="account" hidden>
-<div class="panel"><h2>${t("Đã có Startup AI Plan?","Already have Startup AI Plan?")}</h2>
+<div class="panel"><h2>${t("Đã có Startup AI Plan?","Already have a Startup AI plan?")}</h2>
 <p>${t("Chọn gói đang dùng để kiểm tra trạng thái gia hạn và xem có thể huỷ hay không. Chọn gói khác để xem bạn có thể chuyển sang gói đó không. Đăng nhập bằng tài khoản đã mua gói.",
-"Select your current plan to check renewal and any cancellation options, or another plan to see if you can switch. Sign in with the account you used to subscribe.")}</p>
+"Choose your current plan to manage renewal or cancel. Select another plan to see your upgrade or downgrade options.")}</p>
 <a class="btn secondary" href="#plans">${t("Xem các gói","View plans")}</a>
 <p>${t("Mở StartupBot bằng tài khoản đã mua gói. Từ màn hình chat, chọn tên gói để xem hạn mức, ngày hết hạn và lần đặt lại tiếp theo (nếu có).",
 "Open StartupBot with the account you used to purchase your plan. In chat, select your plan name to see your remaining usage, expiry date and next reset, if any.")}</p>
-${open}<a class="btn secondary" ${external} href="https://startupbot.ai/billing?lang=${lang}&amp;view=credits">${t('Mua thêm credit','Add AI credits')}</a></div>
+${open}<a class="btn secondary" ${billingTarget} href="https://app.startupbot.ai/billing?lang=${lang}&amp;view=credits">${t('Xem credit · Chưa mở bán','View credits · Not yet available')}</a></div>
 <div class="panel"><h2>${t("Hoá đơn và phương thức thanh toán","Invoices and payment methods")}</h2>
 <p>${t("Dùng tài khoản đã mua gói để tải hóa đơn gần nhất. Quản lý thẻ và thuê bao qua Dodo.","Use your StartupBot account for the latest invoice. Manage payment methods and subscriptions on Dodo.")}</p>
-<a class="btn" id="invoiceLink" ${external} href="https://startupbot.ai/billing?lang=${lang}&amp;view=invoices">${t('Tải hóa đơn PDF','Download invoice PDF')}</a>
+<a class="btn" id="invoiceLink" ${billingTarget} href="https://app.startupbot.ai/billing?lang=${lang}&amp;view=invoices">${t('Tải hóa đơn PDF','Download invoice PDF')}</a>
 ${portal}</div>
 <p>${t("Nếu không thấy lựa chọn huỷ gói hoặc không mở được Dodo, hãy gửi email từ tài khoản đã mua gói đến","If you cannot find the cancellation option or open Dodo, email us from your purchase account at")} <a href="mailto:support@startupbot.ai">support@startupbot.ai</a>.</p></div>
 <details><summary>${t("Gia hạn và huỷ gói","Renewal and cancellation")}</summary><p>${subscription} ${t("Gói mua một lần không tự gia hạn.","One-time purchases do not renew.")}</p><a${external} href="${web}refunds/">${t("Chính sách huỷ","Cancellation policy")} ↗</a></details>
-<details id="extraCredit"><summary>${t("Mua thêm lượt dùng AI (credit)","Extra AI credits")}</summary><p>${escape(creditNote(vi))}</p><a ${external} href="https://startupbot.ai/billing?lang=${lang}&amp;view=credits">${t('Xem các mức credit','See credit options')}</a></details>
+<details id="extraCredit"><summary>${t("Credit StartupBot","StartupBot credits")}</summary><p>${escape(creditNote(vi))}</p><a ${billingTarget} href="https://app.startupbot.ai/billing?lang=${lang}&amp;view=credits">${t('Xem các mức credit','See credit options')}</a></details>
 <dialog aria-labelledby="chosen"><div class="row"><h2 id="chosen"></h2><button type="button" autofocus class="close" aria-label="${t("Đóng","Close")}">×</button></div>
 <div id="selection"></div>
 <div class="compare"><label for="compare">${t("So sánh giá niêm yết với","Compare list price with")}</label>
 <select id="compare">${[...plans].sort((a,b)=>a.cents-b.cents).map(p=>'<option>'+escape(p.name)+'</option>').join("")}</select>
 <output id="difference" for="compare"></output></div>
-<p>${limits}</p><p>${tax} ${subscription}</p><a class="btn" id="continue"${external}>${t('Tiếp tục với tài khoản StartupBot','Continue with StartupBot')} →</a>${open}</dialog>
+<p>${limits}</p><p>${tax} ${subscription}</p><a class="btn" id="continue"${billingTarget}>${t('Tiếp tục với tài khoản StartupBot','Continue with StartupBot')} →</a>${open}</dialog>
 </main><footer><a${external} href="${web}">${t("Trang chủ","Home")}</a><a${external} href="${web}terms/">${t("Điều khoản","Terms")}</a><a${external} href="${web}privacy/">${t("Quyền riêng tư","Privacy")}</a><a href="mailto:support@startupbot.ai">support@startupbot.ai</a></footer>
 </div><script nonce="${nonce}">${script}</script></body></html>`;
 }

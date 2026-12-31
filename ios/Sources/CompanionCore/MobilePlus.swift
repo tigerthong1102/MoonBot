@@ -108,8 +108,6 @@ public struct MobilePlusPlan: Sendable, Equatable {
     }
 }
 
-/// An authenticated session gets one opportunity to enter its paid chat.
-/// Returning from the chat or finishing an existing draft must not reopen it.
 public struct MobilePlusHomeChoice {
     private var considered: UUID?
 
@@ -164,10 +162,14 @@ public struct MobilePlusDraft: Sendable {
     private let owner: MobilePlusPlan
     private let contents: Contents
 
+    public var hasUnsentContent: Bool {
+        !contents.text.isEmpty || !contents.files.isEmpty || contents.pending != nil || contents.importFailed
+    }
+
     public init?(owner: MobilePlusPlan, text: String, files: [PendingMessageAttachment], model: String?,
                  pending: UUID?, dispatched: Bool, turns: [MobilePlusTurn], importFailed: Bool,
                  limitNotice: MobilePlusDetails?) {
-        guard !text.isEmpty || !files.isEmpty || pending != nil || importFailed else { return nil }
+        guard !text.isEmpty || !files.isEmpty || pending != nil || importFailed || !turns.isEmpty || model != nil else { return nil }
         self.owner = owner
         contents = Contents(text: text, files: files, model: model, pending: pending, dispatched: dispatched,
                             turns: turns, importFailed: importFailed, limitNotice: limitNotice)

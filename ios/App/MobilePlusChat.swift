@@ -269,7 +269,7 @@ struct MobilePlusChat: View {
     }
 
     private var canSend: Bool {
-        ready && !capturing && !documentPicker && !photoPicker && !importFailed && attachmentStatus == .ready && !needsImageModel &&
+        ready && limitNotice == nil && !capturing && !documentPicker && !photoPicker && !importFailed && attachmentStatus == .ready && !needsImageModel &&
             draft.utf16.count <= 1000 && (!files.isEmpty || !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
 
@@ -326,7 +326,9 @@ struct MobilePlusChat: View {
         }
         .onReceive(speech.$transcript.dropFirst()) { value in
             guard speech.isListening, !value.isEmpty, editable, session.allowsAI, !settings else { return }
-            draft = Dictation.draft(base: speech.base, transcript: value)
+            let dictated = Dictation.draft(base: speech.base, transcript: value)
+            if dictated != draft { limitNotice = nil }
+            draft = dictated
         }
         .onChange(of: hasPaidEdits, initial: true) { _, dirty in
             session.setPaidEditor(editorID, owner: entry.scope.identity, dirty: dirty)
@@ -540,7 +542,7 @@ struct MobilePlusChat: View {
                 PlanModelPicker(models: plan.models, selected: selected, enabled: editable && !capturing,
                                 canClear: false) { model in
                     guard active == nil, plan.models.contains(model) else { return }
-                    limitNotice = nil
+                    if selected != model { limitNotice = nil }
                     manualChoice = model
                 }
             }
@@ -577,7 +579,10 @@ struct MobilePlusChat: View {
             if failed { Text("Couldn't send this message. Try again.").foregroundStyle(.red) }
             if let error = speech.error { Text(error).font(CompanionType.detail) }
             PhoneComposerBar(
-                draft: $draft, focused: $composing, prefix: "plus-chat", sending: active != nil,
+                draft: Binding(get: { draft }, set: { value in
+                    if value != draft { limitNotice = nil }
+                    draft = value
+                }), focused: $composing, prefix: "plus-chat", sending: active != nil,
                 capturing: capturing, editable: editable, canSend: canSend,
                 canDictate: editable && session.allowsAI && plan != nil, cancel: interrupt,
                 dictate: {
@@ -594,7 +599,6 @@ struct MobilePlusChat: View {
             .onChange(of: draft) { _, value in
                 rejectedForSize = false
                 failed = false
-                limitNotice = nil
                 guard ready, !value.isEmpty else { return }
                 lastEdit = .now
                 if Date.now.timeIntervalSince(warmAt) >= 8 { warmRequest = UUID() }
@@ -728,8 +732,6 @@ struct MobilePlusChat: View {
         }
     }
 
-    /// Called only from a successful foreground status poll, never from a
-    /// send, timeout or stream error. The API owns a separate empty composer.
     private func openFallbackIfNeeded(_ choice: PlusAPIChoice, status: MobilePlusEntry) async {
         let owner = choice.scope
         func eligible(_ current: MobilePlusEntry) -> Bool {

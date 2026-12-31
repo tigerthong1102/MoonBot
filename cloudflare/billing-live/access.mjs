@@ -25,7 +25,7 @@ export async function limited(req,max){
  if(reader)while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>max){await reader.cancel();throw Error('too_large')}chunks.push(value)}
  return Buffer.concat(chunks);
 }
-function admitted(env,email,action){
+export function admitted(env,email,action){
  if(typeof email!=='string'||email.length>320||!/^[^\s@]+@[^\s@]+$/.test(email.trim()))return false;
  const {invite}=JSON.parse(env.PRIVATE_CONFIG);
  const old=[invite,env.PRO_INVITE].includes(sha(email.trim().toLowerCase()));

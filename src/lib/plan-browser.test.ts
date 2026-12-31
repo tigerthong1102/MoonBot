@@ -61,7 +61,7 @@ describe("the personal AI plan shortcut", () => {
       await loadLocale(locale);
       const portal = planBrowser({}, true, onFailure, "private-session")!;
       portal.openCredits();
-      expect(openExternal).toHaveBeenCalledExactlyOnceWith("https://billing.startupbot.ai/?lang=" + language + "#credits");
+      expect(openExternal).toHaveBeenCalledExactlyOnceWith("https://app.startupbot.ai/billing?lang=" + language + "#credits");
       expect(portal.billingUrl.hash).toBe("#billing");
       expect(portal.url.hash).toBe("#plans");
       openExternal.mockClear();

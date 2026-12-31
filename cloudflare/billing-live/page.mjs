@@ -15,13 +15,13 @@ function vietnamese(lang,header) {
 export default {async fetch(req,env={}) {
  const url=new URL(req.url);
  const stop=(status,msg)=>new Response(msg,{status,headers});
- if(!["startupbot.ai","billing.startupbot.ai"].includes(url.hostname)||url.protocol!=="https:")return stop(404,"Not found");
+ if(!["startupbot.ai","billing.startupbot.ai","app.startupbot.ai"].includes(url.hostname)||url.protocol!=="https:")return stop(404,"Not found");
  if(url.pathname==="/webhooks/dodo"&&req.method==="POST")return stop(503,"Temporarily unavailable");
  if(!["GET","HEAD"].includes(req.method))return stop(405,"Method not allowed");
  if(!["/","/plans","/billing","/billing/"].includes(url.pathname))return stop(404,"Not found");
  const vi=vietnamese(url.searchParams.get("lang"),req.headers.get("accept-language"));
  const nonce=crypto.randomUUID(), lang=vi?"vi":"en";
  const csp=headers["Content-Security-Policy"]+"; style-src 'nonce-"+nonce+"'; script-src 'nonce-"+nonce+"'";
- return new Response(req.method==="HEAD"?null:renderPlans(vi,url.searchParams.get("entry")==="web",nonce,env.CUSTOMER_PORTAL),
+ return new Response(req.method==="HEAD"?null:renderPlans(vi,url.searchParams.get("entry")==="web",nonce,env.CUSTOMER_PORTAL,url.origin==="https://app.startupbot.ai"),
    {headers:{...headers,"Content-Language":lang,"Content-Type":"text/html; charset=utf-8","Content-Security-Policy":csp}});
 }};

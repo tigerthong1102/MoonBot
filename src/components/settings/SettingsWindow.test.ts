@@ -1,7 +1,7 @@
 // Modified for StartupBot.
 import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "@/lib/i18n";
 import type { AppSettingsSection } from "@/state/store";
 import type { Switch } from "../SettingsPrimitives";
@@ -33,7 +33,7 @@ import { SettingsModal } from "../SettingsModal";
 import { preloadSettingsPages } from "./pages/SettingsPageBody";
 import { profileMenuItems } from "../SidebarProfileMenu";
 
-beforeAll(() => preloadSettingsPages());
+await preloadSettingsPages();
 
 const COMPANION = { state: () => new Promise(() => {}) };
 const desktopHere = (extra: Record<string, unknown> = {}) => ({ ogb: { platform: "darwin", companion: COMPANION, environments: { state: () => new Promise(() => {}) }, ...extra } });
@@ -83,13 +83,29 @@ describe("AI plan access in Account settings", () => {
     }
   });
 
-  it("offers credit top-up in local Plan & billing without Cloud pairing", () => {
+  it("shows the public app address and keeps both billing actions in the app", () => {
+    vi.stubEnv(flag, "https://billing.startupbot.ai");
+    vi.stubGlobal("window", desktopHere({ paidPlanChat: { status: vi.fn() } }));
+    const html = render("plan");
+    expect(html).toContain(">app.startupbot.ai/billing<");
+    expect(html).toContain("Billing and invoices");
+    expect(html).toContain('href="https://app.startupbot.ai/billing?lang=en#billing"');
+    expect(html).toContain('href="https://app.startupbot.ai/billing?lang=en#plans"');
+    expect(html).not.toContain("billing.startupbot.ai");
+  });
+
+  it("opens AI billing, comparison and credit information without Cloud pairing", () => {
     vi.stubEnv(flag, origin);
     vi.stubGlobal("window", desktopHere({ paidPlanChat: { status: vi.fn() } }));
     const html = render("plan");
     expect(html).toContain('data-settings-page-open="plan"');
     expect(html.match(/data-credits-browser=""/g)).toHaveLength(1);
-    expect(html).toContain("Add AI credits");
+    expect(html).toContain("StartupBot credits");
+    expect(html).not.toContain("Add AI credits");
+    expect(html.match(/data-billing-browser=""/g)).toHaveLength(1);
+    expect(html.match(/data-plan-browser=""/g)).toHaveLength(1);
+    expect(html).toContain('href="' + origin + '/?lang=en#billing"');
+    expect(html).toContain('href="' + origin + '/?lang=en#plans"');
     expect(render("account")).not.toContain('data-credits-browser=""');
     fixture.admin = false;
     expect(render("plan")).not.toContain('data-credits-browser=""');

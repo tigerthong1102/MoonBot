@@ -3,13 +3,22 @@ import { relayLink, serverFetch } from "./relay-server";
 import { readSessionState, type SessionState } from "./session";
 
 export const webApp = "https://app.startupbot.ai";
+export const billingPage = webApp + "/billing";
 
 let active: { origin: string; session: string; tab: Window } | undefined;
+function catalogOpen(tab: Window, origin: string) {
+  if (origin !== webApp) return true;
+  try {
+    const current = new URL(tab.location.href);
+    return current.origin === webApp && current.pathname === "/billing" && current.searchParams.get("entry") === "web" &&
+      !current.searchParams.has("view") && !current.searchParams.has("plan");
+  } catch { return false; }
+}
+
 export function openBillingTab(url: URL, session: string) {
   const lang = url.searchParams.get("lang") === "vi" ? "vi" : "en";
-  if (active && !active.tab.closed && active.origin === url.origin && active.session === session) {
+  if (active && !active.tab.closed && active.origin === url.origin && active.session === session && catalogOpen(active.tab, url.origin)) {
     active.tab.focus();
-    // A checkout in progress can decline a previous message. Send the desired locale on every visit.
     active.tab.postMessage({ type: "startupbot-billing-section", section: url.hash, lang }, url.origin);
     return;
   }

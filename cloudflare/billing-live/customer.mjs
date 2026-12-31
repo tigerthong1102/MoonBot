@@ -62,6 +62,12 @@ export function routes(env){
   }};
 }
 const binding=(user,r)=>r?.paymentId?createHash('sha256').update(JSON.stringify(['invoice-v1',user.id,r.paymentId])).digest('hex'):null;
+function invoiceAmounts(r){
+ if(!r?.paymentId||!Number.isSafeInteger(r.tax)||r.tax<0)return;
+ const subtotal=r.subscriptionId?r.cents:r.kind==='pro50'?r.amount:r.kind==='pass50'?r.amount-r.tax:undefined;
+ if(!Number.isSafeInteger(subtotal)||subtotal<=0||!Number.isSafeInteger(subtotal+r.tax))return;
+ return {currency:'USD',subtotal,tax:r.tax,total:subtotal+r.tax};
+}
 const waiting=n=>Response.json({error:'wait'},{status:429,headers:{'Retry-After':String(n),'Cache-Control':'private, no-store'}});
 const safeHeaders={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Type':'application/pdf',
  'Content-Disposition':'attachment; filename="StartupBot-invoice.pdf"','Content-Security-Policy':"default-src 'none'; sandbox",'Referrer-Policy':'no-referrer'};
@@ -100,7 +106,13 @@ export async function customerAction(req,env,action){
  if(req.method!=='POST'||req.headers.get('origin')!==approved||req.headers.get('content-type')!=='application/json'||!['same-origin',null].includes(req.headers.get('sec-fetch-site')))return json({error:'denied'},403);
  const buyer=await verifiedBuyer(req,env,action);
  if(!buyer)return json({error:'login'},401);
- const {user,body}=buyer;
+ return customerForAccount(env,action,buyer.user,buyer.body,async()=>
+   (await verifiedBuyer(new Request(req.url,{headers:req.headers,method:'POST',body:'{}'}),env,action))?.user);
+}
+export async function customerForAccount(env,action,user,body,again){
+ if(!['session','checkout','manage','invoice'].includes(action)||!user?.id||!user.emailVerified||
+    typeof user.email!=='string'||!user.email||!body||typeof body!=='object'||Array.isArray(body)||
+    (action==='invoice'&&typeof again!=='function'))return json({error:'denied'},403);
  const planId=action==='session'||action==='manage'?body.plan:undefined;
  const {kind,stub,status,previous,servicingOnly}=await accountLedger(env,user,planId);
  if(!kind)return json({error:'closed'},403);
@@ -109,7 +121,7 @@ export async function customerAction(req,env,action){
    // binding from the authenticated user's own records after any transition.
    const old=previous&&await previous.receipt(user);
    const source=old&&binding(user,old)===body.invoiceScope ? previous : stub;
-   return invoice(env,user,source,async()=>(await verifiedBuyer(new Request(req.url,{headers:req.headers,method:'POST',body:'{}'}),env,action))?.user,body.invoiceScope);
+   return invoice(env,user,source,again,body.invoiceScope);
  }
  const s=status??await (kind==='subscription'?stub.status(user,planId):stub.request('status',user,{}));
  const selected=catalog.find(x=>x.name.toLowerCase()===body.plan);
@@ -142,10 +154,9 @@ export async function customerAction(req,env,action){
  const management=kind==='subscription'&&s.paid&&env.MONTHLY_PLAN_CHANGES==='enabled'&&(!restricted||serviceAction)?m:undefined;
  // A paused or missing contract also reports false. Only describe renewal
  // for a paid, active subscription, including one whose access is under review.
- // Recovery can offer a fresh cancel action before the original write is confirmed.
  const autoRenew=kind==='subscription'&&s.paid===true&&s.status==='active'&&!s.pending&&!m?.waiting&&!s.cancellationPending&&
    typeof s.autoRenew==='boolean'?s.autoRenew:undefined;
- return json({management,autoRenew,
+ return json({management,autoRenew,invoiceAmounts:invoiceAmounts(receipt),
    ...(kind==='subscription'&&s.review&&s.renewalReview&&!s.paid&&{renewalReview:true}),
    retryAfter:s.retryAfter||0,invoiceScope:binding(user,receipt),invoicePlan:receipt?.plan,pass:kind!=='subscription'&&s.paid&&s.cents===50?s.kind:null,email:user.email,plan:s.plan,ready:s.ready===true,paid:s.paid===true,pending:!!s.pending,review:!!s.review,ends:s.ends,canPay:monthly,cents,monthly,revision:managedTermsRevision});
  }

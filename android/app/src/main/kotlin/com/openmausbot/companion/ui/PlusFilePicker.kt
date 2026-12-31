@@ -111,10 +111,10 @@ internal fun rememberPlusFiles(session: Session, connectionId: String): PlusFile
             page = if (target != null && uri?.scheme == ContentResolver.SCHEME_CONTENT) target to uri else null
             picker.owner = null
         },
-        append = { text ->
+        append = { text, pageNumber ->
             page?.let { (target, uri) ->
                 attach(target) {
-                    listOf(PendingMessageAttachment(name = AttachmentImport.pickedName(resolver, uri), mime = "text/plain",
+                    listOf(PendingMessageAttachment(name = AttachmentImport.pickedName(resolver, uri) + " · $pageNumber", mime = "text/plain",
                         data = text.toByteArray(), kind = PendingMessageAttachment.Kind.FILE))
                 }
             }

@@ -168,7 +168,6 @@ export function StartupBotPlan({detail=false,home=false,verifyOnSignIn=false,onM
     const missed=()=>{if(warm.current===attempt)warm.current={key,at:at-6000}};
     void task.then(async r=>{if(!r.ok||(await r.json()).prepared!==true)missed()}).catch(missed);
   }
-  // One bounded refresh per edit while visible. Never poll an idle draft or send its text.
   const prime=useRef(prepare);prime.current=prepare;
   useEffect(()=>{
     if(home&&plan?.ready&&model===autoRoute&&!document.hidden&&!unverified&&!concealed)prime.current(model);

@@ -1,6 +1,6 @@
 <resources>
     <string name="usage_account">Tài khoản</string>
-    <string name="usage_add_ai_credits">Nạp thêm tín dụng AI</string>
+    <string name="usage_add_ai_credits">Credit StartupBot</string>
     <string name="usage_billing">Thanh toán</string>
     <string name="usage_plan_period_end">Kết thúc kỳ hiện tại</string>
     <string name="usage_plan_auto_renew">Tự động gia hạn</string>

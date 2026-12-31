@@ -4,7 +4,7 @@ import { useModalDialog } from "@/hooks/use-modal-dialog";
 import { ArrowLeftRight, Check, ChevronDown, Loader2, Search, Sparkles } from "lucide-react";
 import { activeLocale, t } from "@/lib/i18n";
 import { rememberPlanModel, useStartupBotPlan } from "./StartupBotPlanStatus";
-import { hasPaidDraft, paidDraftFor, usePaidDraft } from "./paid-draft";
+import { hasPaidDraft, paidDraftFor, soleDraftMembership, usePaidDraft } from "./paid-draft";
 import { usePaidFiles } from "./paid-files";
 import type { PaidRecoveryOption } from "./paid-recovery";
 import { cn } from "@/lib/cn";
@@ -12,6 +12,10 @@ import { cn } from "@/lib/cn";
 type StreamHandlers = { delta(text: string): void; done(model?: string, historyTruncated?: boolean, truncated?: boolean): void; error(reason: string): void };
 type ActiveStream = { streamId: string; threadId: string; accountId: string; membership: string; accountRevision: number; seq: number; handlers: StreamHandlers };
 const routes = new Map<string, string | null>();
+function savedDraftRoute(scope: string) {
+  const membership = soleDraftMembership(scope);
+  return membership && JSON.stringify([scope, membership]);
+}
 
 function groups(models: string[]) {
   const grouped = new Map<string, string[]>();
@@ -29,7 +33,11 @@ export function usePaidPlanChat(threadId: string, eligible = true, scope = threa
   const bridge = window.ogb?.remoteClient?.active ? undefined : window.ogb?.paidPlanChat;
   const localPlan = useStartupBotPlan(eligible && !sharedPlan);
   const {snapshot:status,membership,failed,refresh,busy:checking,accountRevision} = sharedPlan ?? localPlan;
-  const [selected, setEnabled] = useState(() => !!bridge && eligible && hasPaidDraft(scope));
+  const [selected, setEnabled] = useState(() => {
+    if (!bridge || !eligible || !hasPaidDraft(scope)) return false;
+    const savedRoute = savedDraftRoute(scope);
+    return !savedRoute || routes.get(savedRoute) !== null;
+  });
   const enabled = eligible && selected;
   const [model, setModel] = useState("");
   const [busy, setBusy] = useState(false);
@@ -38,6 +46,8 @@ export function usePaidPlanChat(threadId: string, eligible = true, scope = threa
   const owner = status?.accountId;
   const route = membership && JSON.stringify([scope, membership]);
   const [selectedRoute, setSelectedRoute] = useState<string>();
+  const pendingPersonal = useRef<string | undefined>(undefined);
+  const sourceScope = JSON.stringify([scope, accountRevision, newChatRevision]);
   const draft = usePaidDraft(scope, enabled && route === selectedRoute ? membership : undefined, model);
   const images = status?.images === true && (status.imageModels === undefined ||
     (Array.isArray(status.imageModels) && status.imageModels.includes(model)));
@@ -108,6 +118,7 @@ export function usePaidPlanChat(threadId: string, eligible = true, scope = threa
   }, [accountRevision, cancel, checking, membership, failed]);
   const chooseModel = useCallback((value: string) => {
     if (!owner || !route || failed || exhausted || status?.settling || !status?.models?.includes(value) || active.current) return false;
+    pendingPersonal.current = undefined;
     routes.set(route, value);
     setSelectedRoute(route);
     setModel(value);
@@ -117,6 +128,14 @@ export function usePaidPlanChat(threadId: string, eligible = true, scope = threa
   }, [prepare, status, owner, route, failed, exhausted]);
 
   useEffect(() => {
+    if (pendingPersonal.current !== sourceScope || !eligible) pendingPersonal.current = undefined;
+    if (pendingPersonal.current && route && status?.ready) {
+      pendingPersonal.current = undefined;
+      routes.set(route, null);
+      setSelectedRoute(route);
+      setEnabled(false);
+      return;
+    }
     if (awaitingSource || active.current || busy || files.pending) return;
     if (selectedRoute && (selectedRoute === route || (hasPaidDraft(scope) && !(membership && paidDraftFor(scope, membership))))) return;
     if (eligible && owner && membership && route && status?.ready) {
@@ -134,7 +153,7 @@ export function usePaidPlanChat(threadId: string, eligible = true, scope = threa
       setEnabled(true);
       prepare(choice);
     }
-  }, [eligible, selectedRoute, owner, membership, status, prepare, scope, ordinaryDraft, route, awaitingSource, busy, files.pending]);
+  }, [eligible, selectedRoute, owner, membership, status, prepare, scope, sourceScope, ordinaryDraft, route, awaitingSource, busy, files.pending]);
 
   useEffect(() => () => cancel("thread_changed"), [threadId, scope, newChatRevision, eligible, cancel]);
   const leaveEmptyPlan = useCallback(() => {
@@ -168,7 +187,9 @@ export function usePaidPlanChat(threadId: string, eligible = true, scope = threa
     locked: !!(failed || exhausted || status?.settling || !owner),
     chooseModel, enabled, leaveEmptyPlan, setEnabled: (value:boolean) => {
       if (active.current) return;
-      if (!value && route) routes.set(route, null);
+      const target = route || savedDraftRoute(scope);
+      pendingPersonal.current = !value && !target ? sourceScope : undefined;
+      if (!value && target) routes.set(target, null);
       setEnabled(value);
     }, busy, isBusy: () => active.current !== null, start, cancel, refresh };
 }
@@ -214,7 +235,9 @@ export function PaidPlanModelPicker({ available, models, model, enabled, busy, l
         rows[e.key === "ArrowDown" ? (i+1)%rows.length : i<=0 ? rows.length-1 : i-1].focus();
       }
     }}>
-    <button type="button" ref={trigger} aria-haspopup="dialog" aria-label={enabled && model === autoRoute ? "Smart Auto, OpenRouter Auto Router" :
+    <button type="button" ref={trigger} aria-haspopup="dialog"
+      title={enabled && model ? model === autoRoute ? "Smart Auto" : popularModels.get(model) ?? model : undefined}
+      aria-label={enabled && model === autoRoute ? "Smart Auto, OpenRouter Auto Router" :
         [t("paidChat.chooseModel"),t("paidChat.plans"),enabled && model && (popularModels.get(model) ?? model)].filter(Boolean).join(", ")} aria-expanded={open} disabled={busy} onClick={() => {setQuery("");setOpen((value) => !value)}}
       className={cn("flex max-w-full min-h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium hover:bg-raised-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus",
         enabled ? "bg-accent/10 text-accent-text" : "text-ink-secondary")}>

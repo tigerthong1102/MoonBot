@@ -1,4 +1,3 @@
-// One entry per published offer version. Purchase terms are copied onto each order.
 export const creditPolicy=Object.freeze({
   version:'extra-v1',months:12,aiShareBps:8000,autoReload:false,
   amounts:Object.freeze([500,1000,2000]),currency:'USD',

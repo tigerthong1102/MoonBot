@@ -82,8 +82,6 @@ function connectAI(s, env, router, http) {
     liveFunding:router.liveFunding, managedModels:router.managedModels,
     management:manager, master, readCapacity:() => 1,
   };
-  // Fixed workspaces retain their existing explicit allowlist. For a workspace
-  // driven by its verified OpenRouter policy, use the same inventory as the pass.
   const enabled = ids => enabledModels(s,ids,ids);
   let inventory = router.managedModels === undefined ? routeInventory(router,enabled) : null;
   let source = inventory ? inventory.limitAPI(api) : api;
@@ -148,8 +146,6 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
     STARTUPBOT_LIVE_ORIGIN:origin, DODO_LIVE_API_KEY:env.DODO_RUNTIME, DODO_LIVE_WEBHOOK_SECRET:env.DODO_SIGNING,
   };
   const s = initialize(ledger,env,merchant,router);
-  // A completed stream must not wait for another network timeout. The
-  // durable reservation and recovery alarm remain authoritative on restart.
   if (deferReceipt) s.deferReceipt = deferReceipt;
   const resumeAt = () => s.get('SELECT untilMs FROM monthly_dodo_wait WHERE id=1')?.untilMs ?? 0;
   const retryAfter = () => Math.max(0, Math.ceil((resumeAt()-Date.now())/1000));
@@ -390,8 +386,6 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
       if (prior && !s.restartable(prior) && !resuming) return false;
       const offer = s.catalog.read().plans.find(p=>p.id===planId && p.available);
       if (!offer) return false;
-      // The order screen can reuse a current balance and model list. Checkout
-      // independently verifies prices, capacity and every Dodo product again.
       await payments.refreshOffers();
       if (!resuming && offer.allowance > payments.newOrderLimit()) return false;
       const routes = await refreshRoutes();
@@ -489,8 +483,6 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
       const result = await ai.work(owner,{kind:'chat',operation:'step',period:grant.id,
         task:input.id,step:0,model:input.model,text},authorize,onDelta,{
           reserve() {
-            // Dynamic chat uses the UUID directly. Check both namespaces
-            // inside the reservation transaction before changing policy.
             check(!s.get("SELECT 1 FROM requests WHERE owner=? AND id=? COLLATE NOCASE",owner,input.id),'duplicate_request');
           },
         });

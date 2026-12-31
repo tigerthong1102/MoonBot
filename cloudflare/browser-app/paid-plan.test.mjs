@@ -1,7 +1,9 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {randomBytes} from "node:crypto";
+import {appBilling} from "./billing.mjs";
 import {authorize,vault} from "./auth.mjs";
+import {customerForAccount} from "../billing-live/customer.mjs";
 import {digest} from "./notes.mjs";
 import {fixtureBindings} from "./session-fixture.mjs";
 
@@ -31,6 +33,8 @@ async function usageFixture(temporary = false) {
     authorize(new Request(origin+path+query, {
       method, signal, headers:{cookie,origin,"x-startupbot-session":sid,...headers},
     }),env,()=>assert.fail("unexpected workspace dispatch"));
+  state.env = env;
+  state.cookie = cookie;
   state.base = {account:await digest("startupbot-web-v1/"+user.id),sessionId:sid};
   return state;
 }
@@ -42,7 +46,7 @@ test("the authenticated usage route reads only status without a provider and ret
   assert.equal(response.headers.get("cache-control"),"private, no-store");
   assert.equal(response.headers.get("set-cookie"),null);
   assert.deepEqual(await response.json(),{
-    ...f.base, commercial:{name:"StartupBot Plus",active:true,end:f.plan.ends},
+    ...f.base, commercial:{name:"Startup AI Plus",active:true,end:f.plan.ends},
   });
   assert.equal(f.reads,2);
   assert.deepEqual(f.calls,[[f.user,"status",{}]]);
@@ -182,4 +186,64 @@ test("verified web plan binds the account, streams long mixed-model context and 
   upload.close();
   assert.equal((await pending).status,401);
   assert.equal(calls.length,3,"an invalidated upload must never reach billing");
+});
+
+test("app billing keeps the catalog, orders, credits, and invoices on the chat origin", async () => {
+  const root = "https://app.startupbot.ai/billing";
+  for (const suffix of ["?lang=en&entry=web","?plan=pro","?view=invoices","?view=credits"]) {
+    const response = await appBilling(new Request(root + suffix), {});
+    assert.equal(response.status,200);
+    assert.match(response.headers.get("cache-control"),/no-store/);
+    const html = await response.text();
+    assert.doesNotMatch(html,/https:\/\/startupbot.ai\/billing\?|href="\/en\/(pricing|privacy)|name="password"/);
+    const js = html.match(/<script nonce="[^"]+">([\s\S]*?)<\/script>/)[1];
+    assert.doesNotThrow(()=>new Function(js));
+    if (suffix.includes("entry")) {
+      assert.equal(html.split("<article>").length,7);
+      assert.match(html,/https:\/\/app.startupbot.ai\/billing\?lang=en&amp;view=invoices/);
+      assert.doesNotMatch(html, /id="(continue|invoiceLink)"[^>]+target="_blank"/);
+    } else if (!suffix.includes("credits")) {
+      assert.match(html,/data-hosted="true"/);
+      assert.match(html,/href="\/sign-in\?billing=(pro|invoices)&amp;lang=en"/);
+      assert.doesNotMatch(html,/id="password"/);
+    }
+  }
+  for (const suffix of ["?plan=unknown","?view=invoices&plan=pro","/customer/unknown","/admin"])
+    assert.equal((await appBilling(new Request(root+suffix),{})).status,404);
+  const returned = await appBilling(new Request(root+"/return?plan=ultra"),{});
+  assert.equal(returned.headers.get("location"),"https://app.startupbot.ai/#plan-updated");
+});
+
+test("billing uses the verified browser owner, confirms the quoted amount and rejects a changed session", async () => {
+  const f = await usageFixture();
+  const origin = "https://app.startupbot.ai";
+  const request = (action,body,headers={}) => appBilling(new Request(origin+"/billing/customer/"+action,{
+    method:"POST",headers:{origin,cookie:f.cookie,"content-type":"application/json","x-startupbot-session":f.base.sessionId,...headers},
+    body:JSON.stringify(body),
+  }),f.env);
+  const orders = [];
+  const ledger = {
+    status:async()=>({eligible:true}), receipt:async()=>null,
+    checkout:async(user,plan,body)=>{
+      orders.push([user,plan,body.cents]);
+      return {url:"https://checkout.dodopayments.com/session/cks_mock"};
+    },
+  };
+  const config = {PRIVATE_CONFIG:"{}",MONTHLY:{getByName:()=>ledger},MONTHLY_CONFIG:"{}",MONTHLY_ENROLL:"open"};
+  f.env.ACCOUNT_PLANS.customer = (user,action,body,again) => customerForAccount(config,action,user,body,again);
+  const response = await request("session",{plan:"pro"});
+  assert.equal(response.status,200);
+  const s = await response.json();
+  assert.equal(s.cents,5000);
+  assert.equal(s.email,f.user.email);
+  assert.equal(s.canPay,true);
+  const input = {plan:"pro",email:s.email,cents:s.cents,monthly:true,agree:true,revision:s.revision};
+  assert.equal((await request("checkout",input,{"x-startupbot-session":"old"})).status,401);
+  assert.equal((await request("checkout",input,{origin:"https://startupbot.ai"})).status,403);
+  assert.equal((await request("checkout",{...input,cents:50})).status,409);
+  assert.equal((await request("checkout",{...input,email:"other@example.test"})).status,409);
+  assert.equal((await request("checkout",{...input,agree:false})).status,409);
+  assert.deepEqual(orders,[]);
+  assert.equal((await request("checkout",input)).status,200);
+  assert.deepEqual(orders,[[f.user,"pro",5000]]);
 });

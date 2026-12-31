@@ -103,8 +103,6 @@ test("paid worker from private checkout through verified Auto stream and settlem
   input.history[0].answer+="a".repeat(65536-Buffer.byteLength(JSON.stringify(input)));
   const nativeRequest=()=>new Request("https://billing.startupbot.ai/v1/plan/draft",{method:"POST",body:JSON.stringify(input),
     headers:{authorization:"Bearer synthetic-only","content-type":"application/json"}});
-  // This file fits its upload envelope but not the serialized model prompt.
-  // The client must be able to edit it without an uncertain delivery warning.
   input.attachments={documents:['"'.repeat(4700)]};
   const tooLarge=await worker.fetch(nativeRequest(),env);
   assert.deepEqual(JSON.parse(await tooLarge.text()),{error:"too_large"});

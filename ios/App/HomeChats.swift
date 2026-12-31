@@ -24,7 +24,7 @@ struct HomeChats: View {
         canSwitch() && !enteringKey && !showingComputers && scenePhase == .active
     }
 
-    private var allowsComputerSwitch: Bool { allowsSwitch && session.mobilePlusDraft == nil }
+    private var allowsComputerSwitch: Bool { allowsSwitch && session.mobilePlusDraft?.hasUnsentContent != true }
 
     private struct Lookup: Hashable {
         let owner: PhoneTwinScope

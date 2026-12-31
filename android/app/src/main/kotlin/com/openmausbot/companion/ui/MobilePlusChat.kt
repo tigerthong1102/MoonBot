@@ -288,7 +288,6 @@ internal fun PlusComposer(
             fallback = null
             return@LaunchedEffect
         }
-        // A catalog lookup may take seconds. Confirm a fresh live plan again before navigating.
         val confirmed = session.mobilePlus(plan.scope) ?: return@LaunchedEffect
         currentCoroutineContext().ensureActive()
         if (eligible(confirmed)) {
@@ -323,6 +322,7 @@ internal fun PlusComposer(
                                 checked = fallback != null, enabled = fallback != null || allowed && idle,
                                 onCheckedChange = {
                                     fallbackFailed = false
+                                    if (it) sendFailed = false
                                     fallback = target.takeIf { _ -> it && current() && allowed && idle && !draft.dispatched.get() }
                                 },
                                 modifier = Modifier.semantics { contentDescription = fallbackLabel },
@@ -347,7 +347,7 @@ internal fun PlusComposer(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { settings = false }) { Text(stringResource(R.string.ui_cancel)) } },
+        confirmButton = { TextButton(onClick = { settings = false }) { Text(stringResource(R.string.ui_done)) } },
     )
     LaunchedEffect(models) {
         if (draft.model.isNotEmpty() && draft.model !in models) {
@@ -402,12 +402,12 @@ internal fun PlusComposer(
     if (draft.importing) Text(stringResource(R.string.ui_preparing_attachments))
     if (draft.importFailed) TextButton(onClick = { draft.importFailed = false }) { Text(stringResource(R.string.ui_dismiss)) }
     if (fallbackFailed) Text(stringResource(R.string.phone_provider_invalid), color = MaterialTheme.colorScheme.error)
-    if (sendFailed) Text(stringResource(R.string.usage_failed))
+    if (sendFailed) Text(stringResource(R.string.ui_send_failure))
     mic.error?.let { Text(dictationErrorText(it), color = MaterialTheme.colorScheme.error) }
     val ready = allowed && plan.canSend(draft.model) && editable && valid && !needsImageModel && !draft.importFailed &&
         (draft.text.isNotBlank() || draft.files.isNotEmpty()) && draft.text.length <= 1000
     PhoneComposerBar(
-        draft.text, { draft.text = it }, mic, { canRecord && current() }, editable, ready,
+        draft.text, { draft.text = it; sendFailed = false }, mic, { canRecord && current() }, editable, ready,
         leading = {
             if (plan.attachments || plan.images) PlusAttachButton(draft, plan, picker, editable && !mic.active)
         },

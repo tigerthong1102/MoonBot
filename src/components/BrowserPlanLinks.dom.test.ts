@@ -23,7 +23,7 @@ afterEach(async () => {
 });
 
 const expected = (lang:string) => ["plans", "billing", "credits"].map(
-  anchor => "https://billing.startupbot.ai/?lang=" + lang + "&entry=web#" + anchor);
+  anchor => "https://app.startupbot.ai/billing?lang=" + lang + "&entry=web#" + anchor);
 
 it.each(["vi", "en"] as const)("opens the three %s menu links with no customer identifiers", async lang => {
   await loadLocale(lang);

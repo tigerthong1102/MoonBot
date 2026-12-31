@@ -1,3 +1,4 @@
+import { planNames } from "./paid-models";
 import { StartupBotPlan } from "./StartupBotPlan";
 import type { BrowserPlanEntry } from "./BrowserPlanLinks";
 import { AccountIconsProvider, useAccountIcons } from "@/lib/account-icons";
@@ -139,7 +140,19 @@ export function GuestChat({ account, offline = false }: { account?: WebAccount; 
       location.reload();
       return;
     }
-    if (location.pathname === "/sign-in") history.replaceState(null, "", "/" + location.hash);
+    if (location.pathname === "/sign-in") {
+      const query = new URLSearchParams(location.search);
+      const section = query.get("billing");
+      if (session.email && section && (section === "invoices" || Object.hasOwn(planNames, section))) {
+        keepGuestDraft(session.id, text);
+        const target = new URL("/billing", location.origin);
+        target.searchParams.set("lang", query.get("lang") === "vi" ? "vi" : "en");
+        target.searchParams.set(section === "invoices" ? "view" : "plan", section);
+        location.replace(target.href);
+        return;
+      }
+      history.replaceState(null, "", "/" + location.hash);
+    }
     if (location.pathname !== "/connect") {
       if (session.webConnected) {
         keepGuestDraft(session.id, text);

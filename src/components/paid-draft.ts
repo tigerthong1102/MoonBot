@@ -15,6 +15,10 @@ const subscribe = (listener: () => void) => {
 };
 
 export const hasPaidDraft = (scope: string) => drafts.has(scope);
+export function soleDraftMembership(scope: string) {
+  const entries = drafts.get(scope);
+  return entries?.size === 1 ? entries.keys().next().value : undefined;
+}
 export const paidDraftFor = (scope: string, membership: string) => drafts.get(scope)?.get(membership);
 const hasContent = (draft: Saved) => !!(draft.text || draft.files.documents.length || draft.files.photos?.images.length);
 

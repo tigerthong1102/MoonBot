@@ -53,7 +53,6 @@ const policy=async (cfg,env,api,workspaceKeys,path,k,...args)=>{
  requireOK(Number.isSafeInteger(used+remaining),'balances');
  return {data:{total_credits:(remaining+used)/1e6,total_usage:used/1e6}};
 };
-// An expired grant can still be under review. current() only sees active grants.
 function passOnHold(s,owner){
   return !!s.get(`SELECT 1 FROM private_pass v JOIN orders o ON o.id=v.orderId
     JOIN grants g ON g.orderId=o.id AND g.owner=o.owner AND g.payment='dodo:'||v.payment
@@ -177,8 +176,6 @@ export class Acceptance extends DurableObject {
       s.currentAutoPolicy=inventory.currentPolicy;
     }
     const source=inventory?inventory.limitAPI(api):api;
-    // Workspace balance and pass metadata request the same signed-in workspace list.
-    // Coalesce only synchronous readers. Drop the slot before any I/O completes.
     let sameTurn;
     const workspaceKeys=()=>{
       if(!sameTurn){
@@ -202,7 +199,6 @@ export class Acceptance extends DurableObject {
       this.ctx.waitUntil(this.earlier(Date.now()+60000));
     s.funding=ai.fundingGuard;
     s.availableModels=()=>inventory?inventory.available():router.managedModels;
-    // An additive entitlement on the paid pass. Preserve the signed price and weekly limits.
     if(inventory)s.passEntitled=(g,plan)=>g.plan===sku&&plan?.price===trial.price&&
       plan.amount===price&&plan.allowance===limit&&
       !!s.get("SELECT 1 FROM private_pass p JOIN sb_acceptance a ON a.owner=? WHERE p.orderId=? AND p.paidAt=? AND 'dodo:'||p.payment=?",g.owner,g.orderId,g.start,g.payment);
@@ -298,7 +294,6 @@ export class Acceptance extends DurableObject {
     if(!k){
       await ai.funding();await ai.refreshRoutes();
       try{await ai.activate(g.id)}catch(error){
-        // The first cleanup GET can fail before disable() records its intent.
         s.run("UPDATE ai_keys SET state='disabling' WHERE grantId=? AND state='assigning' AND hash IS NOT NULL",g.id);
         throw error;
       }
@@ -402,9 +397,6 @@ export class Acceptance extends DurableObject {
         return {url};
       }finally{this.buying=false}
     }
-    // The web app asks for status as soon as the last token arrives. If
-    // settlement is about to land, avoid locking Send until the next poll.
-    // Never delay delivery, block on warm-up, or infer success from a timer.
     if(action==="status" && this.finalizing?.owner===id && s.current(id)?.pending>0){
       let timer;
       try {
@@ -430,8 +422,6 @@ export class Acceptance extends DurableObject {
         await ai.drain();
         if(s.current(id)?.pending>0&&(s.ledger.inFlight?.(id)??1)>0)return {settling:true};
       }
-      // generate() rechecks the active policy, route caps, key and funding before reserving.
-      // Legacy fixed routes have no live inventory to prime.
       if(!s.ledger.inFlight){await ai.funding();await ai.refreshRoutes()}
       await this.earlier(Date.now()+60000);
       try{

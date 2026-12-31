@@ -498,6 +498,7 @@ final class MobilePlusTests: XCTestCase {
         let held = try XCTUnwrap(MobilePlusDraft(owner: original, text: "Draft", files: [file], model: model,
             pending: pending, dispatched: true, turns: [], importFailed: false, limitNotice: nil))
         let anotherSession = try await grant(makeClient())
+        XCTAssertTrue(held.hasUnsentContent)
         XCTAssertNil(held.verified(for: anotherSession))
         XCTAssertNil(held.verified(for: nil))
         XCTAssertNil(original.verifiedForDisplay(nil))
@@ -596,6 +597,12 @@ final class MobilePlusTests: XCTestCase {
                                                        history: [], beforeDispatch: {}, onText: { _ in })
         let turn = try answered(response)
         XCTAssertEqual(turn.answer, "Partial")
+        let parked = try XCTUnwrap(MobilePlusDraft(owner: plan, text: "", files: [], model: model,
+            pending: nil, dispatched: true, turns: [turn], importFailed: false, limitNotice: nil))
+        XCTAssertFalse(parked.hasUnsentContent)
+        XCTAssertEqual(parked.verified(for: plan)?.turns, [turn])
+        XCTAssertEqual(parked.verified(for: plan)?.model, model)
+        XCTAssertNil(parked.verified(for: nil))
         XCTAssertEqual(turn.details.model, "deepseek/deepseek-v4.1-flash-1214")
         XCTAssertTrue(turn.details.routedByAuto)
         XCTAssertTrue(turn.details.truncated)

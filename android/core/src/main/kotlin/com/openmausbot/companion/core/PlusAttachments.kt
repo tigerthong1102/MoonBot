@@ -11,7 +11,6 @@ object PlusAttachments {
     const val MAX_IMAGE_BYTES = 637_482
     const val MAX_PIXELS = 1_600
     const val MAX_DOCUMENT_BYTES = 10_000
-    // Reserve space for the system message, provider routing options and framing.
     private const val MAX_CONTENT_UNITS = 15_000 - 1_536
 
     enum class Status { READY, TOO_LARGE, INVALID }

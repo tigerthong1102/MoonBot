@@ -264,7 +264,6 @@ test('workerd isolates prepaid Pro (USD 0.50 plus tax) and legacy Plus (USD 0.50
       flags.previewDrift=0;
     }
     assert.equal((await inspect(p)).orders,0);
-    // Seed historical purchases by internal fixture RPC only. Public orders are closed.
     const {url}=await buy(p);
     assert.equal(url,'https://checkout.dodopayments.com/session/cks_'+p.kind);
     assert.equal((await buy(p)).url,url);
@@ -351,6 +350,7 @@ test('workerd isolates prepaid Pro (USD 0.50 plus tax) and legacy Plus (USD 0.50
     assert.equal((await post('customer/checkout',proOrder,cookie)).status,409);
     assert.equal(completed.pass,'pro50');
     assert.equal(completed.invoicePlan,'pro');
+    assert.deepEqual(completed.invoiceAmounts,{currency:'USD',subtotal:50,tax:5,total:55});
     const {invoiceScope}=completed;
     assert.match(invoiceScope,/^[a-f0-9]{64}$/);
     assert.equal((await post('customer/invoice',{invoiceScope:'stale'},cookie)).status,409);

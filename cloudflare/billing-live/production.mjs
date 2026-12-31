@@ -1,8 +1,8 @@
-import {routes,customerAction,returnToApp} from './customer.mjs';
+import {routes,customerAction,customerForAccount,returnToApp} from './customer.mjs';
 import {nativePlan} from './native-plan.mjs';
 import {WorkerEntrypoint} from 'cloudflare:workers';
 import {planForUser,purchasePlan} from './app-plan.mjs';
-import {verifiedBuyer} from './access.mjs';
+import {admitted,verifiedBuyer} from './access.mjs';
 import {Acceptance} from './adapter.mjs';
 import page from './page.mjs';
 import {handle,handleWebhook,json} from './access.mjs';
@@ -13,6 +13,10 @@ const ledger=env=>env.ACCEPT.getByName('acceptance-pass-v1');
 // A private service binding on the web app calls this only after verifying the issuer identity.
 // No HTTP handler accepts a caller-provided account, owner ID or entitlement.
 export class AccountPlans extends WorkerEntrypoint {
+ async customer(user,action,input,again){
+   if(user?.emailVerified!==true||!user.id||typeof user.email!=='string'||!admitted(this.env,user.email))return refused();
+   return customerForAccount(this.env,action,user,input,again);
+ }
  async lookup(user,action,input){
    if(!user?.id||user.emailVerified!==true||typeof user.email!=='string'||!['status','draft'].includes(action))return {ready:false};
    return planForUser(routes(this.env),user,action,input,'app');

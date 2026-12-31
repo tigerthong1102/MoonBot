@@ -28,7 +28,7 @@ import com.openmausbot.companion.pdf.PdfPreviewClient
 @Composable
 internal fun rememberPdfImport(
     guard: () -> (() -> Boolean)?,
-    append: (String) -> Unit,
+    append: (String, Int) -> Unit,
     onPicked: (android.net.Uri?) -> Unit = {},
 ): () -> Unit {
     val context = LocalContext.current.applicationContext
@@ -120,7 +120,7 @@ internal fun rememberPdfImport(
             confirmButton = {
                 if (page != null && !page.text.isNullOrBlank()) TextButton(onClick={
                     if (valid?.invoke()!=true) { clear(); return@TextButton }
-                    try { currentAppend(page.text);clear() }
+                    try { currentAppend(page.text, page.index + 1);clear() }
                     catch (_: MobileTextImport.Rejected) { problem=R.string.mobile_import_text_limit }
                 }) { Text(stringResource(R.string.pdf_add)) }
             },

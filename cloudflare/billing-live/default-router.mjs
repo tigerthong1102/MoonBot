@@ -45,9 +45,6 @@ export function defaultRouter(ids, catalog, config, requestFor, remaining) {
   };
   const full=fits(receipts);
   if (full) return full;
-  // Find a safe unit price from the remaining allowance. No task classification,
-  // preferred models, provider order, paid probe, or retry. A smaller price
-  // can fit extra history, so check the actual serialized request each time.
   const prices=[...new Set(receipts.map(row=>Math.max(row.prompt,row.completion)))].sort((a,b)=>a-b);
   let best, low=0, high=prices.length-1;
   while(low<=high){
@@ -56,8 +53,6 @@ export function defaultRouter(ids, catalog, config, requestFor, remaining) {
     if(result){best=result;low=mid+1;}
     else high=mid-1;
   }
-  // Only a context that cannot fit even at the minimum admitted ceiling
-  // may lose older turns. Recompute and reserve against the actual payload.
   if(!best)best=fits(receipts.filter(r=>Math.max(r.prompt,r.completion)<=prices[0]),true);
   if(!best) throw new Fault(409,"allowance_exhausted");
   return best;

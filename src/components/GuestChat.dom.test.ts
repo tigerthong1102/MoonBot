@@ -165,6 +165,15 @@ it("keeps an unsent draft across a signed-in shop link without sending it", asyn
   expect(host.querySelector("textarea")!.value).toBe("");
 });
 
+it.each(["pro", "invoices"])("returns to the selected billing screen after sign-in for %s", async section => {
+  const replace = vi.spyOn(location, "replace").mockImplementation(() => {});
+  const {signIn} = await startSignIn(() => Response.json({...session, email:address, webConnected:false}), false,
+    {ok:true,sessionId:session.id}, false, session.id, "/sign-in?billing=" + section + "&lang=en");
+  await signIn();
+  expect(replace).toHaveBeenCalledExactlyOnceWith(location.origin + "/billing?lang=en&" +
+    (section === "invoices" ? "view=invoices" : "plan=pro"));
+});
+
 it.each([false, true])("keeps the draft and chosen app across sign-in with webConnected=%s", async webConnected => {
   const reload = vi.spyOn(location, "reload").mockImplementation(() => {});
   const {host, signIn, paths} = await startSignIn(() => Response.json({...session,email:address,webConnected}), false,

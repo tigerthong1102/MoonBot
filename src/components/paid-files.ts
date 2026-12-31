@@ -6,8 +6,6 @@ const imageTypes = "image/jpeg,image/png,image/webp,image/bmp,image/avif,image/g
 const documentTypes = "text/*,.txt,.csv,.tsv,.md,.markdown,.json,.jsonl,.xml,.log,.yaml,.yml,.pdf,.xls,.xlsx,.xlsb,.xlsm,.ods,.docx,.odt,.pptx,.sql,.srt,.vtt,.py,.js,.ts,.css,.html,.java,.cpp,.c,.go,.rs,.toml,.ini";
 const photo = (file: File) => file.type.startsWith("image/") || /\.(jpe?g|png|gif|webp|bmp|avif)$/i.test(file.name);
 
-// Use the same image size bands as the paid gateway. Only inspect the
-// locally re-encoded JPEG header, never pixels or the original file.
 export function planImageUnits(data:string) {
   try {
     const header=atob(data.slice(23, 23 + 8192));
@@ -63,8 +61,6 @@ export function usePaidFiles(draft:Pick<ReturnType<typeof usePaidDraft>, "key" |
   const request = draft.text.trim() || prompt;
   const oversized = useMemo(() => {
     if (!payload) return false;
-    // Inference embeds the file JSON inside a provider message. Reserve space for
-    // the system prompt, route options and message framing. The gateway checks the final route.
     const content = payload.documents.length ? JSON.stringify({request, files:payload.documents}) : request;
     return new TextEncoder().encode(JSON.stringify(content)).length + imageUnits > 15_000 - 1_536;
   }, [payload, request, imageUnits]);

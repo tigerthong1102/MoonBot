@@ -508,7 +508,7 @@
     <string name="twin_profile_review">保存以供审核</string>
     <string name="phone_twin_sensitive">保存前请移除登录凭据或付款信息。被拦截的内容未保存。</string>
     <string name="usage_account">账号</string>
-    <string name="usage_add_ai_credits">充值 AI 点数</string>
+    <string name="usage_add_ai_credits">StartupBot 点数</string>
     <string name="usage_billing">账单</string>
     <string name="usage_plan_period_end">当前周期结束日期</string>
     <string name="usage_plan_auto_renew">自动续订日期</string>

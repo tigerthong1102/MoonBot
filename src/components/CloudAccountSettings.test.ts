@@ -50,6 +50,10 @@ it("a free account starts in the Add a Cloud dialog, but only a verified native 
   expect(onAddCloud).toHaveBeenCalledOnce(); expect(bridge.openDashboard).not.toHaveBeenCalled();
   expect(render().html).not.toContain(">Pro<");
   push({ ...free, entitlement: { plan: "pro", status: "active", expiresAt: null, version: 1 } }); expect(render().html).toContain(">Pro<");
+  const combined = render({ hasAIPlan: true }).html;
+  expect(combined).toContain("StartupBot Cloud · Pro");
+  expect(combined).toContain("View Cloud plans");
+  expect(combined).not.toContain(">Pro<");
   push({ status: "unavailable" }); expect(render().html).not.toContain(">Pro<");
   push({ status: "reauth-required" }); expect(render().html).not.toContain(">Pro<");
 });

@@ -331,10 +331,10 @@ export function CloudAccountSettings({ hasAIPlan = false, linkRequest = 0, cloud
   const title = !account || view.kind === "unknown" ? t("cloudAccount.loading")
     : hasAIPlan && (view.kind === "free" || signedOut) ? "StartupBot Cloud"
     : view.kind === "signed-out" ? t("cloudAccount.free")
-    : view.kind === "paid" && account.status === "connected" ? planTitle(view.label, account.renewal, trialRunning(account.trial))
+    : view.kind === "paid" && account.status === "connected" ? (hasAIPlan ? "StartupBot Cloud · " : "") + planTitle(view.label, account.renewal, trialRunning(account.trial))
     : line ?? t("settings.simple.billing.plan");
   return <>
-    {planLayout({ title, primary: primary || undefined, usage, upgrade, extra, footnote: moneyBack,
+    {planLayout({ alongsideAI: hasAIPlan, title, primary: primary || undefined, usage, upgrade, extra, footnote: moneyBack,
       subtitle: view.kind === "signed-out" ? t("settings.plan.offer") : cancelled && account?.status === "connected" && account.renewal ? endedLine(account.renewal)
         : view.kind === "paid" && view.checking ? t("cloudAccount.checking") : message ?? (account?.status === "connected" ? renewalLine(account.renewal) : undefined),
       // Only a trial or a staging account has a line here; an empty node would add height to the row.

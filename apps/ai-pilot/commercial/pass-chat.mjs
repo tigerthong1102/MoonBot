@@ -39,7 +39,6 @@ export async function readAutoEndpoints(api, ids) {
   })));
 }
 
-// One Auto Router dispatch, no model fallback array or local substitution.
 // Bound the pool before sending any user text. A provider filter applies to
 // every model in the pool, so also exclude unreviewed cross-pairs and variants.
 export async function autoRoute(ids, endpoints, catalog, prices, policy, requestFor, remaining) {
@@ -63,8 +62,6 @@ export async function autoRoute(ids, endpoints, catalog, prices, policy, request
     }
   }
   check(routes.length, "model_unavailable");
-  // For small remaining balances narrow the pool before submission. Prefer
-  // retaining low-cost models over silently retrying an expensive request.
   routes.sort((a,b) => a.input + a.output - b.input - b.output);
   while (routes.length) {
     const max = field => Math.max(...routes.map(r => r[field]));
@@ -84,9 +81,6 @@ export async function autoRoute(ids, endpoints, catalog, prices, policy, request
   throw new Fault(409, "allowance_exhausted");
 }
 
-// The gateway prices the byte upper bound plus framing, including the provider
-// constraints and the system prompt. Keep the newest contiguous complete pairs.
-// The 15k ceiling is where live-routes stops validating longer-context prices.
 export function fitHistory(body, pairs, candidate, remaining, mediaTokens=0) {
   const ceiling = Math.min(15000, candidate.maxInput ?? 15000,
     (candidate.context ?? Infinity) - body.max_tokens, candidate.maxPrompt ?? Infinity);

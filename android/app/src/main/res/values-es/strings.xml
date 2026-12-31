@@ -508,7 +508,7 @@
     <string name="twin_profile_review">Guardar para revisión</string>
     <string name="phone_twin_sensitive">Quita las credenciales o los datos de pago antes de guardar. No se guardó el contenido bloqueado.</string>
     <string name="usage_account">Cuenta</string>
-    <string name="usage_add_ai_credits">Añadir créditos de IA</string>
+    <string name="usage_add_ai_credits">Créditos de StartupBot</string>
     <string name="usage_billing">Facturación</string>
     <string name="usage_plan_period_end">Fin del período actual</string>
     <string name="usage_plan_auto_renew">Renovación automática</string>

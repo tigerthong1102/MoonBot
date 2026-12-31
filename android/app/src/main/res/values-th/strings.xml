@@ -508,7 +508,7 @@
     <string name="twin_profile_review">บันทึกเพื่อตรวจสอบ</string>
     <string name="phone_twin_sensitive">นำข้อมูลยืนยันตัวตนหรือข้อมูลการชำระเงินออกก่อนบันทึก ระบบไม่ได้บันทึกเนื้อหาที่ถูกบล็อก</string>
     <string name="usage_account">บัญชี</string>
-    <string name="usage_add_ai_credits">เติมเครดิต AI</string>
+    <string name="usage_add_ai_credits">เครดิต StartupBot</string>
     <string name="usage_billing">การเรียกเก็บเงิน</string>
     <string name="usage_plan_period_end">สิ้นสุดรอบปัจจุบัน</string>
     <string name="usage_plan_auto_renew">ต่ออายุอัตโนมัติ</string>

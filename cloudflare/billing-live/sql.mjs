@@ -1,4 +1,3 @@
-// The Worker owns a SQLite-backed Durable Object, never a local database file.
 export class DatabaseSync {
   constructor(storage) {
     this.storage=storage;

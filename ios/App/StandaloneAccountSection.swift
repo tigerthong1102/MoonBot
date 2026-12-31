@@ -23,7 +23,8 @@ struct AIPlanLink {
     func destination(locale: Locale, section: Section = .plans, storefront: () async -> String? = { await Storefront.current?.countryCode }) async -> URL? {
         guard await storefront() == "USA", !Task.isCancelled else { return nil }
         let language = locale.language.languageCode?.identifier == "vi" ? "vi" : "en"
-        return URL(string: origin + "/?lang=" + language + "#" + section.rawValue)
+        let page = origin == "https://billing.startupbot.ai" ? "https://app.startupbot.ai/billing" : origin + "/"
+        return URL(string: page + "?lang=" + language + "#" + section.rawValue)
     }
 }
 
@@ -77,7 +78,7 @@ struct StandaloneAccountSection<Profile: View>: View {
                         plan = .loading
                     }
                 accountLink(.billing, label: "Billing")
-                accountLink(.credits, label: "Add AI credits")
+                accountLink(.credits, label: "StartupBot credits")
             }
         } header: {
             Text("Standalone account", tableName: "StartupBotMobile")

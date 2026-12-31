@@ -8,7 +8,7 @@ import {connectProvider,flowCookie,startOpenRouter} from "./openrouter.mjs";
 import {provider as getProvider} from "./providers.mjs";
 const issuer = "https://startupbot-accounts.startupbot-pilot-038904.workers.dev";
 const login = "__Host-sb-login", session = "__Host-sb-web", provider = "__Host-sb-key";
-const planTitles = new Map(["Starter","Plus","Pro","Super","Max","Ultra"].map(name => [name.toLowerCase(), "StartupBot " + name]));
+const planTitles = new Map(["Starter","Plus","Pro","Super","Max","Ultra"].map(name => [name.toLowerCase(), "Startup AI " + name]));
 const encoder = new TextEncoder();
 export const json = (data, status = 200, extra = {}) => Response.json(data, {
   status, headers: { "cache-control": "private, no-store", "x-content-type-options": "nosniff", ...extra }
@@ -180,6 +180,25 @@ export async function authorize(request, env, dispatch) {
   if (write && !(await env.MUTATE.limit({key:auth.userId})).success) return fail(429,"Try again later");
   const user = auth.temporary ? {id:auth.userId,name:"Temporary workspace"} : await identity(auth.token);
   if (user?.id !== auth.userId) return ended();
+  if (path.startsWith("/billing/customer/")) {
+    const action = path.slice("/billing/customer/".length);
+    if (!post || url.search || !["session","checkout","manage","invoice"].includes(action)) return fail(404,"Not found");
+    if (!sid || auth.temporary || !user.emailVerified || request.headers.get("content-type")!=="application/json" ||
+        ![null,"same-origin"].includes(request.headers.get("sec-fetch-site"))) return fail(403,"Verified account required");
+    const input = await readBody(request,8192);
+    if (!input) return fail(400,"Invalid request");
+    const subject = {id:user.id,email:user.email,emailVerified:true};
+    const verify = async () => {
+      if (request.signal.aborted || auth.exp <= Date.now()) return null;
+      const current = await identity(auth.token);
+      return current?.id === user.id && current.email === user.email &&
+        await browserBinding(env,auth) && !request.signal.aborted ? subject : null;
+    };
+    if (!await verify()) return ended();
+    const result = await env.ACCOUNT_PLANS.customer(subject,action,input,action==="invoice" ? verify : null);
+    if (request.signal.aborted || !await browserBinding(env,auth)) return ended();
+    return result;
+  }
   const lookupPlan = (action, input) => env.ACCOUNT_PLANS.lookup(
     {id:user.id, email:user.email, emailVerified:user.emailVerified}, action, input,
   );

@@ -508,7 +508,7 @@
     <string name="twin_profile_review">समीक्षा के लिए सहेजें</string>
     <string name="phone_twin_sensitive">सेव करने से पहले लॉगिन या भुगतान की जानकारी हटाएँ। रोकी गई सामग्री सेव नहीं की गई।</string>
     <string name="usage_account">खाता</string>
-    <string name="usage_add_ai_credits">AI क्रेडिट जोड़ें</string>
+    <string name="usage_add_ai_credits">StartupBot क्रेडिट</string>
     <string name="usage_billing">बिलिंग</string>
     <string name="usage_plan_period_end">मौजूदा अवधि की समाप्ति</string>
     <string name="usage_plan_auto_renew">अपने आप नवीनीकरण</string>

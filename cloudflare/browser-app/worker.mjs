@@ -1,3 +1,4 @@
+import { appBilling } from "./billing.mjs";
 import {reviewTransaction} from "./workspace-review.mjs";
 import {guestArtwork} from "./ken.mjs";
 import {catalogEfforts} from "./routes.mjs";
@@ -178,6 +179,7 @@ const publicPriceGuide=createGuidancePriceStore();
 const trackerPriceGuide=createTrackerPriceStore({publicKey:TRACKER_PRODUCTION_KEY});
 async function route(request,env,ctx) {
   const url = new URL(request.url), path = url.pathname;
+  if (path === "/billing" || path.startsWith("/billing/")) return appBilling(request,env);
   if (path==="/referrals" || path==="/referrals/" || path==="/admin/ref" || path.startsWith("/admin/ref/") ||
       path==="/admin/referrals" || path.startsWith("/admin/referrals/")) {
     if (["/admin/ref","/referrals"].includes(path) && ["start","finish"].includes(url.searchParams.get("connect")) &&

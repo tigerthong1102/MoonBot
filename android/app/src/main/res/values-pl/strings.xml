@@ -508,7 +508,7 @@
     <string name="twin_profile_review">Zapisz do sprawdzenia</string>
     <string name="phone_twin_sensitive">Przed zapisaniem usuń dane logowania lub płatności. Zablokowanej treści nie zapisano.</string>
     <string name="usage_account">Konto</string>
-    <string name="usage_add_ai_credits">Doładuj kredyty AI</string>
+    <string name="usage_add_ai_credits">Kredyty StartupBot</string>
     <string name="usage_billing">Rozliczenia</string>
     <string name="usage_plan_period_end">Koniec bieżącego okresu</string>
     <string name="usage_plan_auto_renew">Automatyczne odnowienie</string>

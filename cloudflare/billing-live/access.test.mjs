@@ -129,7 +129,7 @@ test('retired invites can sign in, keep access until expiry, then purchase month
  const cookie=second.headers.get('set-cookie').split(';')[0];
  const who={email,emailVerified:true,id};
  const pass={ready:true,paid:true,kind:'pass50',plan:'plus',ends:Date.now()+86400000,cents:50};
- const old={request:async()=>pass,receipt:async()=>({plan:'plus',paymentId:'pay_legacy'})};
+ const old={request:async()=>pass,receipt:async()=>({plan:'plus',paymentId:'pay_legacy',kind:'pass50',amount:50,tax:5})};
  const monthly={status:async()=>({kind:'subscription',eligible:true,ready:false,paid:false}),receipt:async()=>null};
  Object.assign(env,{MONTHLY_CONFIG:'{}',MONTHLY_ENROLL:'open',ACCEPT:{getByName:()=>old},MONTHLY:{getByName:()=>monthly}});
  const session=async()=> (await customerAction(new Request(approved+'/billing/customer/session',{
@@ -139,6 +139,7 @@ test('retired invites can sign in, keep access until expiry, then purchase month
  assert.equal(active.ready,true);
  assert.equal(active.canPay,false);
  assert.ok(active.invoiceScope);
+ assert.deepEqual(active.invoiceAmounts,{currency:'USD',subtotal:45,tax:5,total:50});
  assert.equal((await routes(env).request('status',who,{})).kind,'pass50');
  pass.ready=false;
  pass.ends=Date.now()-100;
@@ -155,11 +156,12 @@ test('retired invites can sign in, keep access until expiry, then purchase month
  pass.review=true;
  assert.equal((await session()).canPay,false);
  monthly.status=async()=>({kind:'subscription',plan:'pro',paid:true,ready:true,eligible:false});
- monthly.receipt=async()=>({plan:'pro',paymentId:'pay_monthly'});
+ monthly.receipt=async()=>({plan:'pro',paymentId:'pay_monthly',subscriptionId:'sub_fixture',cents:5000,tax:1000});
  monthly.draft=async()=>({reply:'monthly'});
  const current=await session();
  assert.equal(current.ready,true);
  assert.equal(current.invoicePlan,'pro');
+ assert.deepEqual(current.invoiceAmounts,{currency:'USD',subtotal:5000,tax:1000,total:6000});
  assert.notEqual(current.invoiceScope,active.invoiceScope);
  assert.equal(current.canPay,false);
  assert.equal((await routes(env).request('status',who,{})).kind,'subscription');

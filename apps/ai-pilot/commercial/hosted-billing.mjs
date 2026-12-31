@@ -331,7 +331,6 @@ export function hostedBilling(s, adapter) {
       if (g.frozen) check(confirmation?.confirmedFrozenGrant === g.id, "subscription_changed");
       if (abandoned) check(confirmation?.confirmedChange === abandoned, "subscription_changed");
       if (before.scheduled) {
-        // The original downgrade arrived late. Show Keep first and require fresh consent.
         tx(() => {
           validate(c);
           check(before.renews && pendingChange(c)?.request === abandoned, "subscription_changed");
@@ -408,8 +407,6 @@ export function hostedBilling(s, adapter) {
     if (change.request) run("UPDATE hosted_events SET state='processed' WHERE id=?", "change:" + change.request);
   }
   function retireChange(change) {
-    // Keep evidence for terminal events and a payment racing cancellation,
-    // separate from the actionable schedule used by management and funding.
     run(`INSERT OR REPLACE INTO hosted_ending_products(orderId,grantId,plan,product,changeId,request)
       VALUES(?,?,?,?,?,?)`, change.orderId, change.grantId, change.plan, change.product, change.changeId, change.request);
     clearChange(change);
@@ -563,7 +560,6 @@ export function hostedBilling(s, adapter) {
     const p = await adapter.payment(id);
     if (p.oneTime) {
       // A verified receipt for another ledger can clear only its own unbound notice.
-      // Recheck local correlations after all provider reads, including the offer.
       tx(() => {
         check(p.id === id && p.order && p.session &&
           !get("SELECT 1 FROM hosted_orders WHERE orderId=? OR session=?", p.order, p.session) &&
@@ -600,7 +596,6 @@ export function hostedBilling(s, adapter) {
         check(prior && prior.end === p.start && c.customer === ref(sub.customer), "renewal_review");
         if (sub.product !== c.product) {
           // Only a verified, contiguous payment can recover a retired downgrade.
-          // Restore nextPlan inside the grant transaction, never in the customer UI.
           const retired = !change && c.nextPlan === null && c.state !== "canceled" &&
             endingProduct(c, prior);
           if (retired?.changeId || retired?.request) change = retired;

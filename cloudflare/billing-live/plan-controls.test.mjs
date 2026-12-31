@@ -295,7 +295,7 @@ for(const lang of ['vi','en'])test('billing links to the current plan without pr
   assert.equal(d.getElementById('catalog').hidden,false);
   assert.equal(d.activeElement.tagName,'H1');
   d.querySelector('article button[aria-label$="Pro"]').click();
-  assert.equal(d.getElementById('continue').href,'https://startupbot.ai/billing?lang='+lang+'&plan=pro');
+  assert.equal(d.getElementById('continue').href,'https://app.startupbot.ai/billing?lang='+lang+'&plan=pro');
   const p=await fixture(t,{lang,m:{...upgrade,from:'pro',action:'cancel'}});
   assert.equal(p.el('reviewPlan').hidden,false);
   p.session.management=undefined;

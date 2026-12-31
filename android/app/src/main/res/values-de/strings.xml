@@ -508,7 +508,7 @@
     <string name="twin_profile_review">Zur Prüfung speichern</string>
     <string name="phone_twin_sensitive">Entferne vor dem Speichern Anmeldedaten oder Zahlungsinformationen. Der blockierte Inhalt wurde nicht gespeichert.</string>
     <string name="usage_account">Konto</string>
-    <string name="usage_add_ai_credits">KI-Guthaben aufladen</string>
+    <string name="usage_add_ai_credits">StartupBot-Guthaben</string>
     <string name="usage_billing">Abrechnung</string>
     <string name="usage_plan_period_end">Ende des aktuellen Zeitraums</string>
     <string name="usage_plan_auto_renew">Automatische Verlängerung</string>

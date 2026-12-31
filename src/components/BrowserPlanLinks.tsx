@@ -1,4 +1,5 @@
 import { Coins, CreditCard, Sparkles } from "lucide-react";
+import { billingPage } from "@/lib/web-billing";
 import { activeLocale, t } from "@/lib/i18n";
 import type { SidebarMenuItem } from "./SidebarPopoverMenu";
 
@@ -9,7 +10,7 @@ export interface BrowserPlanEntry {
 
 function planLinks() {
   const vi = activeLocale() === "vi";
-  const portal = "https://billing.startupbot.ai/?lang=" + (vi ? "vi" : "en") + "&entry=web#";
+  const portal = billingPage + "?lang=" + (vi ? "vi" : "en") + "&entry=web#";
   return [
     { section:"plans", label:t("paidChat.plans"), Icon:Sparkles },
     { section:"billing", label:t("paidChat.billing"), Icon:CreditCard },

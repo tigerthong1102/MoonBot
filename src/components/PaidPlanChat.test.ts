@@ -137,6 +137,79 @@ it("keeps paid mode locked on network loss, exhaustion and account changes until
   expect(bridge.start).not.toHaveBeenCalled();
 });
 
+it.each([false, true])("honors a personal source selected before account verification (remount=%s)", async (remount) => {
+  const account = { ...period, ready: true, accountId: "user-a", models: ["openrouter/auto"] };
+  let plan!: ReturnType<typeof usePaidPlanChat>;
+  function Harness({ ordinary = false }: { ordinary?: boolean }) {
+    const scope = "pending-personal-" + remount;
+    plan = usePaidPlanChat(scope, true, scope, ordinary);
+    return createElement(PaidPlanModelPicker, { ...plan, onDisable: () => plan.setEnabled(false), onChoose: plan.chooseModel });
+  }
+  const mount = (ordinary = false) => flushSync(() => root.render(createElement(Harness, { ordinary })));
+  bridge.status.mockResolvedValueOnce(account);
+  mount();
+  await settle();
+  flushSync(() => plan.draft.setText("paid draft A"));
+  expect(plan.draft.text).toBe("paid draft A");
+  flushSync(() => root.render(null));
+  const pending = Promise.withResolvers<typeof account>();
+  bridge.status.mockReturnValueOnce(pending.promise);
+  bridge.prepare.mockClear();
+  mount();
+  flushSync(() => host.querySelector<HTMLButtonElement>("[data-paid-plan-picker] button")!.click());
+  flushSync(() => host.querySelector<HTMLButtonElement>("[data-paid-use-own]")!.click());
+  expect(plan.enabled).toBe(false);
+  if (remount) {
+    flushSync(() => root.render(null));
+    bridge.status.mockReturnValueOnce(pending.promise);
+  }
+  mount(true);
+  expect(plan.enabled).toBe(false);
+  pending.resolve(account);
+  await settle();
+  expect(plan.accountId).toBe(account.accountId);
+  expect(plan.enabled).toBe(false);
+  expect(plan.draft.text).toBe("");
+  expect(bridge.prepare).not.toHaveBeenCalled();
+  flushSync(() => root.render(null));
+  bridge.status.mockResolvedValueOnce(account);
+  mount(true);
+  await settle();
+  expect(plan.enabled).toBe(false);
+  flushSync(() => { plan.chooseModel("openrouter/auto"); });
+  expect(plan.draft.text).toBe("paid draft A");
+  expect(bridge.start).not.toHaveBeenCalled();
+});
+
+it("discards an unverified source preference on a change of account", async () => {
+  const first = { ...period, ready: true, accountId: "user-a", models: ["openrouter/auto"] };
+  const second = { ...first, accountId: "user-b", sessionScope: "session-b" };
+  let plan!: ReturnType<typeof usePaidPlanChat>;
+  let accountChanged!: () => void;
+  const personalAccount = { onChange(fn: () => void) { accountChanged = fn; return () => {}; } };
+  Object.defineProperty(window, "ogb", { configurable: true, value: { paidPlanChat: bridge, personalAccount } });
+  function Harness() { plan = usePaidPlanChat("pending-switch"); return null; }
+  const mount = () => flushSync(() => root.render(createElement(Harness)));
+  bridge.status.mockResolvedValueOnce(first);
+  mount();
+  await settle();
+  flushSync(() => plan.draft.setText("private to A"));
+  flushSync(() => root.render(null));
+  const delayed = Promise.withResolvers<typeof first>();
+  bridge.status.mockReturnValueOnce(delayed.promise).mockResolvedValueOnce(second);
+  mount();
+  expect(plan.enabled).toBe(true);
+  flushSync(() => plan.setEnabled(false));
+  flushSync(() => accountChanged());
+  await settle();
+  delayed.resolve(first);
+  await settle();
+  expect(plan.accountId).toBe("user-b");
+  expect(plan.enabled).toBe(true);
+  expect(plan.draft.text).toBe("");
+  expect(bridge.start).not.toHaveBeenCalled();
+});
+
 it("does not label a reserved zero as exhausted, and unlocks only after a fresh allowance", async () => {
   const grant = {...period, ready:true, accountId:"user-a", models:["openrouter/auto"], reconciling:true};
   let plan!: ReturnType<typeof usePaidPlanChat>;

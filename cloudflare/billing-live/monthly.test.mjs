@@ -2390,8 +2390,6 @@ for (const first of ['active', 'cancelled']) {
     f.sub.cancel_at_next_billing_date = true;
     if (first === 'active') await f.event('subscription.updated', {subscription_id});
     f.advance(month);
-    // Same order, buyer and subscription. The terminal record identifies
-    // the scheduled product. There is no new payment or paid period.
     Object.assign(f.sub, {
       status:'cancelled', product_id:'pdt_' + starter.id, recurring_pre_tax_amount:starter.amount,
     });

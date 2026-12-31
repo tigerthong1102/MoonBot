@@ -363,7 +363,6 @@ export function inference(s, config, api = openRouter()) {
       "guardrail_review",
     );
   }
-  // Private prepaid chat only. Stage the same remote reads used by a cold send in parallel.
   // At most one consumable result per account. No authorization, unsealed key, text, or
   // reservation is cached. Never reuse a failed check or carry a result to the next request.
   let staged=null, lastStage=-Infinity;
@@ -449,7 +448,6 @@ export function inference(s, config, api = openRouter()) {
       await entry.task;
       if(entry.value && Date.now()-entry.at<stageLifetime) return {...entry.value,identity,at:entry.at};
     }
-    // If an in-flight preparation expired while we waited, age the new proof from its own read.
     const readAt=Date.now();
     return {...await readPass(g,k,model),identity,at:readAt};
   }
@@ -513,8 +511,6 @@ export function inference(s, config, api = openRouter()) {
     check((!auto || actual <= r.held) && (r.reported === null || actual === r.reported), "pending_reconciliation");
     const intent = s.prepaidPass && staged && s.ledger.inFlight && s.deferReceipt ? staged : null;
     const before = intent && s.current(owner);
-    // A late receipt may be confirmed by the alarm while the next draft
-    // is being typed. Only the first transition from held can prime a turn.
     let held;
     s.ledger.tx(() => {
       if(intent || (auto && s.prepaidPass && s.deferReceipt && s.defaultRouter))
@@ -536,9 +532,6 @@ export function inference(s, config, api = openRouter()) {
       );
       if (actual > r.held) s.run("UPDATE ai_controls SET paused=1 WHERE scope='inference'");
     });
-    // If a previous streamed turn settled while the next one was being typed, its
-    // reservation changed the spend identity. Replace the invalid proof once, without
-    // retaining its checks, touching a draft, authorizing a call, or retrying generation.
     if (held && intent && intent===staged && actual<r.held && actual===r.reported &&
         before?.id===r.id && Date.now()-intent.at<stageLifetime &&
         intent.identity===passIdentity(before,k,intent.model)) {
@@ -563,9 +556,6 @@ export function inference(s, config, api = openRouter()) {
     }
     return actual;
   }
-  // After a verified Auto receipt, overlap one short-lived metadata check
-  // with reading/typing the next turn. No message, generation, recurring timer
-  // or authority is carried over. A newer intent always takes precedence.
   function prepareFollowUp(owner,grant) {
     if ((staged && Date.now()-staged.at<stageLifetime) || !s.defaultRouter || !s.ledger.inFlight || s.ledger.inFlight(owner)!==0) return;
     const active=s.active(owner);
@@ -725,7 +715,6 @@ export function inference(s, config, api = openRouter()) {
       const catalog=liveCatalog(s.defaultRouter ? autoRows : rows,allowed);
       if (s.defaultRouter) {
         // A stale picker cannot authorize a text-only model for an image.
-        // Use the same set for the outbound routing policy and receipt proof.
         const vision = media.tokens ? new Set(rows.filter(row =>
           row.architecture?.input_modalities?.includes("image")).map(row=>row.id)) : null;
         selected=s.defaultRouter(vision ? ids.filter(id=>vision.has(id)) : ids,catalog,policy.config,requestFor,remaining);
@@ -912,7 +901,6 @@ export function inference(s, config, api = openRouter()) {
     } finally {
       // A failed delivery write must never prevent reconciliation.
       if(clock)clock.finished=Date.now();
-      // The streaming service keeps the full reservation and receipt alarm in SQLite.
       if (onDelta && s.deferReceipt) {
         const receipt=reconcile(owner,id,auto,!!reply && !exhausted);
         if (auto) s.observeReceipt?.(owner,receipt);

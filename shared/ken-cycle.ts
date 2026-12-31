@@ -22,18 +22,23 @@ export function hasReviewTable(table: Report["analysis"], structured = false) {
 
 // A pick is positional. A shortened table can still have a valid pick 0 while
 // its projection belongs to a different order. Validate before rendering or reuse.
-export function hasReviewPicks(r: Pick<Report, "analysis" | "evidence" | "decision" | "operations" | "advice" | "delay" | "change">, full = false) {
+export function hasReviewPicks(
+  r: Pick<Report, "analysis" | "evidence" | "decision" | "operations" | "advice" | "delay" | "change">,
+  full = false, legacyTotalsOnly = false,
+) {
   const plans = r.analysis.options;
   const valid = (i: number | undefined) => typeof i === "number" && Number.isInteger(i) && i >= 0 && i < plans.length;
   const optional = (i: number | undefined) => !full && i === undefined || valid(i);
   const rows = r.evidence?.options;
-  if (rows !== undefined || full) {
+  if (rows !== undefined || full || r.delay !== undefined) {
     if (!Array.isArray(rows) || rows.length !== plans.length || !rows.every((row, index) => {
       if (row?.pick !== index || !Number.isFinite(row.spareCash)) return false;
-      // Older cash projections have no order identity. New ones also detect a reorder.
+      // Legacy projections are usable for aggregate history only. Do not display
+      // plan-specific cash or carry a positional recommendation into a new period.
+      if (row.plan === undefined) return legacyTotalsOnly;
       const plan = plans[index]!;
-      return row.plan === undefined || (row.plan?.cover === plan.cover && Array.isArray(row.plan.jobs) &&
-        row.plan.jobs.length === plan.jobs.length && row.plan.jobs.every((id, i) => id === plan.jobs[i]));
+      return row.plan?.cover === plan.cover && Array.isArray(row.plan.jobs) &&
+        row.plan.jobs.length === plan.jobs.length && row.plan.jobs.every((id, i) => id === plan.jobs[i]);
     })) return false;
   }
   const aligned = (rows?: { byPick: number[] }[]) => rows === undefined || Array.isArray(rows) &&

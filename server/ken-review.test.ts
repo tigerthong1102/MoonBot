@@ -1439,6 +1439,8 @@ it.each(["legacy", "incomplete"])("limits prose with an unknown %s order invento
   delete earlier.reviewRows;
   if (kind === "legacy") {
     delete earlier.structured;
+    for (const row of earlier.evidence.options) Reflect.deleteProperty(row, "plan");
+    earlier.analysis.options.reverse();
     earlier.assignment.instructions = "RETIRED_DUTY_B";
     earlier.decision.next = "RETIRED_ORDER_B";
   }
@@ -1455,6 +1457,10 @@ it.each(["legacy", "incomplete"])("limits prose with an unknown %s order invento
     expect(calls.some(c => c.stage === "assign")).toBe(false);
     const packet = JSON.parse(calls.find(c => c.stage === "decision")!.prompt.split("\n").at(-1)!);
     expect(packet.context.last.cashAboveFloor).toBe(earlier.headroom);
+    if (kind === "legacy" && period === 1) {
+      expect(packet.context.last.plan).toBeNull();
+      expect(packet.data.priorPlanScenarios).toBeUndefined();
+    }
     expect(report.reviewRows?.offers).toEqual(["A", "C"]);
   }
 });

@@ -99,7 +99,7 @@ function reassessPriorStudies(previous: Result | undefined, evidence: Result["ev
 // A truncated report can retain a control only in the sensitivity checks. It cannot
 // establish clearance or be the basis of the next assignment.
 function usableHistory(r: Result) {
-  if (!hasReviewTable(r.analysis, true) || !hasReviewPicks(r, true)) return false;
+  if (!hasReviewTable(r.analysis, true) || !hasReviewPicks(r, true, !r.structured && r.reviewRows === undefined)) return false;
   const ids = new Set(r.analysis.risks.map(risk => risk.id));
   if (!r.evidence.checks.every(c => ids.has(c?.id) && Array.isArray(c.cases) && c.cases.every(v => !!v))) return false;
   for (const group of [r.evidence.single, r.evidence.combined]) {
@@ -156,7 +156,8 @@ export async function reviewPeriod(m: Mandate, b: Books, history: Result[], disp
     r.analysis.options.some(p => !allowed(p)) || r.analysis.risks.some(risk => !b.reviewScope?.covers.includes(risk.id)));
   const evidence = evidenceReview(b, analysis, m.twin);
   const { withdrawn, omitPriorText } = reassessPriorStudies(previous, evidence, b, m.twin);
-  const priorIndex = previous?.decision.pick;
+  // Old reports did not bind projections to the order and protection IDs.
+  const priorIndex = previous?.evidence.options.every(row => row.plan) ? previous.decision.pick : undefined;
   const priorPlan = priorIndex == null ? undefined : previous?.analysis.options[priorIndex];
   const plan = priorPlan && allowed(priorPlan) ? priorPlan : undefined;
   const priorPick = plan && priorIndex;

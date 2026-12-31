@@ -338,8 +338,10 @@ it("counts distinct adviser models against the chosen panel size and shows the p
           { pick: 1, days: [90, 365], spareCash: 40, netDelta: -7, opportunity: { pick: 2, cost: 6 } },
           { pick: 2, days: [30], spareCash: 50, netDelta: -1 },
         ] },
-        evidence: { checks: [], options: [{ pick: 0, spareCash: 10, fundingGap: 60 },
-          { pick: 1, spareCash: 40 }, { pick: 2, spareCash: 50 }] },
+        evidence: { checks: [], options: [
+          { pick: 0, spareCash: 10, fundingGap: 60, plan: { jobs: ["A"], cover: null } },
+          { pick: 1, spareCash: 40, plan: { jobs: ["SAFE"], cover: null } },
+          { pick: 2, spareCash: 50, plan: { jobs: [], cover: "A" } }] },
         analysis: { options: [{ jobs: ["A"], cover: null, expected: [1, 2, 3] }, { jobs: ["SAFE"], cover: null, expected: [-6, -5, -4] },
           { jobs: [], cover: "A", expected: [0, 1, 2] }], risks: [], costsOfInaction: [0, 0, 0] } },
     } });
@@ -757,7 +759,7 @@ it.each(["confirm", "cancel", "reject", "switch", "refresh"])("keeps statement c
 });
 
 it.each(["valid", "missing", "signal", "source", "orphan", "excluded", "shifted", "duplicated", "decision",
-  "operations", "critique", "without cash evidence", "switch", "opportunity", "scenario"])("renders limited recommendations only from an intact cleared table (%s)", async variant => {
+  "operations", "critique", "without cash evidence", "switch", "opportunity", "scenario", "unbound", "legacy cash"])("renders limited recommendations only from an intact cleared table (%s)", async variant => {
   const node = document.body.appendChild(document.createElement("div"));
   const root = createRoot(node);
   try {
@@ -766,9 +768,12 @@ it.each(["valid", "missing", "signal", "source", "orphan", "excluded", "shifted"
     save.mockResolvedValue({ seats: [], schedule: {
       state: "waiting", key: "limited", revision: 4, due: Date.now(), count: 1, ratings: [], members: [],
       config: { warning: 1, unit: "USD" }, last: {
-        asOf: Date.now(), structured: true, source: "Test ledger", headroom: 25, forecasts: [],
+        asOf: Date.now(), structured: variant !== "legacy cash", source: "Test ledger", headroom: 25, forecasts: [],
         evidence: { checks: [], options: variant === "without cash evidence" ? undefined :
-          [{ pick: 0, spareCash: 10 }, { pick: variant === "duplicated" ? 0 : 1, spareCash: 12 }, { pick: 2, spareCash: 25 }],
+          [{ pick: 0, spareCash: 10, plan: variant === "unbound" || variant === "legacy cash" ? undefined :
+              { jobs: ["SAFE"], cover: "G" } },
+            { pick: variant === "duplicated" ? 0 : 1, spareCash: 12, plan: { jobs: [], cover: "G" } },
+            { pick: 2, spareCash: 25, plan: { jobs: [], cover: null } }],
           combined: variant === "scenario" ? [{ ids: ["G"], days: 30, byPick: [4, 6] }] : undefined },
         delay: variant === "switch" || variant === "opportunity" ? { spareCash: 5, warning: 2,
           switches: [{ days: [30], pick: variant === "switch" ? 3 : 1, spareCash: 3, netDelta: 1,

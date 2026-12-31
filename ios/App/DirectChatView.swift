@@ -50,6 +50,25 @@ struct DirectChatLabel: View {
     }
 }
 
+struct DirectChatNotice: View {
+    let text: Text
+
+    var body: some View {
+        ScrollView {
+            text.font(CompanionType.content)
+                .foregroundStyle(.red)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(maxHeight: 112)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, CompanionSpacing.row)
+        .padding(.vertical, CompanionSpacing.small)
+        .background(.regularMaterial)
+    }
+}
+
 struct DirectChatView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
@@ -296,15 +315,7 @@ struct DirectChatView: View {
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 0) {
                     if let failure = error ?? catalogError {
-                        let message = errorText(failure).font(CompanionType.content).foregroundStyle(.red)
-                        ViewThatFits(in: .vertical) {
-                            message.fixedSize(horizontal: false, vertical: true)
-                            ScrollView { message }.frame(maxHeight: 112)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, CompanionSpacing.row)
-                        .padding(.vertical, CompanionSpacing.small)
-                        .background(.regularMaterial)
+                        DirectChatNotice(text: errorText(failure))
                     }
                     if !editing && inHome != nil { composer }
                 }

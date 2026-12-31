@@ -2,22 +2,37 @@ import XCTest
 
 @MainActor
 extension XCUIApplication {
-    // UIKit may publish an element while its activation point is still moving.
-    func hasStableVisibleFrame(_ target: XCUIElement) -> Bool {
-        let deadline = ProcessInfo.processInfo.systemUptime + 5
-        func visibleFrame() -> CGRect {
-            guard state == .runningForeground, target.exists else { return .null }
-            let current = target.frame
-            return !current.isEmpty && frame.contains(current) ? current : .null
+    // A predicate waiter can interrupt an in-flight snapshot and invalidate the frame or hit point.
+    private func waitForReadiness(within timeout: Duration, _ ready: () -> Bool) async throws -> Bool {
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: timeout)
+        while clock.now < deadline {
+            try Task.checkCancellation()
+            if ready() { return clock.now <= deadline }
+            try await clock.sleep(until: min(deadline, clock.now.advanced(by: .milliseconds(200))))
         }
-        var previous = visibleFrame()
-        let remaining = deadline - ProcessInfo.processInfo.systemUptime
-        guard remaining > 0 else { return false }
-        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            let current = visibleFrame()
+        return false
+    }
+
+    func waitForHitTarget(_ element: XCUIElement, within timeout: Duration = .seconds(5)) async throws -> Bool {
+        try await waitForReadiness(within: timeout) { element.exists && element.isHittable }
+    }
+
+    // UIKit may publish an element while its activation point is still moving.
+    func hasStableVisibleFrame(_ target: XCUIElement) async throws -> Bool {
+        var previous: CGRect?
+        return try await waitForReadiness(within: .seconds(5)) {
+            guard state == .runningForeground, target.exists else {
+                previous = nil
+                return false
+            }
+            let current = target.frame
+            guard !current.isEmpty, frame.contains(current) else {
+                previous = nil
+                return false
+            }
             defer { previous = current }
-            return !current.isNull && previous == current
-        }, object: nil)
-        return XCTWaiter.wait(for: [ready], timeout: remaining) == .completed
+            return previous == current
+        }
     }
 }

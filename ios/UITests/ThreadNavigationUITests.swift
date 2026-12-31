@@ -1049,7 +1049,7 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertFalse(send.isEnabled)
         XCTAssertFalse(app.buttons["home-chat-attach"].isEnabled)
         XCTAssertFalse(app.buttons["home-chat-mic"].isEnabled)
-        guard app.hasStableVisibleFrame(input), input.isEnabled else {
+        guard try await app.hasStableVisibleFrame(input), input.isEnabled else {
             return XCTFail("The unassigned Chief composer must be visible and enabled")
         }
         let draft = "Offline QA draft 42"

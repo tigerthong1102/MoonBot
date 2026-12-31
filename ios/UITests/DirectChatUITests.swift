@@ -232,7 +232,7 @@ final class DirectChatUITests: XCTestCase {
     }
 
     @MainActor
-    func testCloseProviderSetupReturnsToWelcome() {
+    func testCloseProviderSetupReturnsToWelcome() async throws {
         let app = XCUIApplication()
         app.launchArguments = ["-startupbot.ga4.optIn", "NO", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
                                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL",
@@ -240,7 +240,7 @@ final class DirectChatUITests: XCTestCase {
         app.launch()
         defer { app.terminate() }
         guard app.wait(for: .runningForeground, timeout: 5),
-              app.hasStableVisibleFrame(app.windows.firstMatch) else {
+              try await app.hasStableVisibleFrame(app.windows.firstMatch) else {
             return XCTFail("Welcome window did not settle in the foreground")
         }
         let provider = app.buttons["mobile-provider-OpenAI"]

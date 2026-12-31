@@ -27,7 +27,6 @@ function destination(selection:ModelSelection, instances:InstanceInfo[], config:
   const metered = engine.access === "api" || state.billing === "metered" || state.account?.method === "api-key";
   let suffix: string | undefined;
   if (metered) {
-    // A CLI key with no identifiable saved key slot is available only by hand.
     if (!Object.hasOwn(apiSlots, selection.instanceId)) return;
     const saved = config[apiSlots[selection.instanceId as keyof typeof apiSlots]];
     if (!saved?.configured || !saved.last4 || saved.last4.length !== 4) return;
@@ -49,7 +48,6 @@ export function recoveryRoute(bot:Bot, instances:InstanceInfo[], config:ConfigSt
   const backups = bot.fallback?.length ? bot.fallback : recovery?.enabled && recovery.backup ? [recovery.backup] : [];
   const chain = backups.map(item => destination(item, instances, config, account));
   if (chain.some(item => !item)) return;
-  // The normal composer retains its bot-specific chain, or its configured ACP backup.
   // Consent to one chain cannot silently authorize another chargeable destination.
   return { label:main.label, id:JSON.stringify([account, main.identity, !!bot.fallback?.length, chain.map(item=>item?.identity)]) };
 }
@@ -68,8 +66,6 @@ function setChoice(bot:string, value?:string) {
   for (const listener of listeners) listener();
 }
 
-// Only change the source selector of an empty chat. There is deliberately no send,
-// prompt, attachment, draft, settings write or provider inference in this path.
 export function usePaidRecovery({bot, instances, config, transcript, empty, leave}: {
   bot?:Bot; instances:InstanceInfo[]; config:ConfigStatus | null; transcript?:PaidTranscript;
   empty:boolean; leave():void;
@@ -95,7 +91,6 @@ export function usePaidRecovery({bot, instances, config, transcript, empty, leav
   }, [id, saved, binding, plan, status, revision]);
   useLayoutEffect(() => {
     if (!attempt || !bot || !id || !scope || !binding || document.hidden || choices.get(id) !== binding) return;
-    // ChatView can retain a snapshot while the person opens another conversation.
     if (!status?.checkedAt || Date.now() - status.checkedAt > 5000) { refresh?.(); return; }
     const ctl = new AbortController();
     const init = {signal:ctl.signal, cache:"no-store" as const, timeoutMs:15_000};

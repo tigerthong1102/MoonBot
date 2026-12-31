@@ -56,8 +56,6 @@ export function usePaidDraft(scope: string, membership: string | undefined, mode
     const {held, ...sent} = saved;
     savePaidDraft(scope, membership, held);
     return (reason?: "too_large") => {
-      // A new draft can already be in the editor when an earlier reply is interrupted.
-      // Keep the two sets of text and attachments separate until the author chooses.
       const current = paidDraftFor(scope, membership);
       // A rejection of an explicit retry says nothing about delivery of the earlier attempt.
       const rejectedForSize = reason === "too_large";

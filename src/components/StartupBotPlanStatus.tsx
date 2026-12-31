@@ -16,7 +16,6 @@ export function rememberPlanModel(membership:string, model:string) {
   for (const changed of listeners) changed();
 }
 
-// The local StartupBot account owns the plan. No Cloud sign-in or personal provider is involved.
 export function useStartupBotPlan(local = true) {
   const bridge = local && !window.ogb?.remoteClient?.active ? window.ogb?.paidPlanChat : undefined;
   const personal = bridge ? window.ogb?.personalAccount : undefined;

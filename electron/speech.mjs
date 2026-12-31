@@ -116,7 +116,7 @@ const windowsPowerShell = () =>
   path.win32.join(process.env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
 
 // The script is read from the app (inside the asar archive when packaged) and run from a session folder PowerShell can open.
-function startWindowsSpeech(sink, endpointMs, fallbackLanguage) {
+function startWindowsSpeech(sink, endpointMs, fallbackLanguage, explicitLanguage) {
   let sessionDir;
   let script;
   try {
@@ -156,7 +156,8 @@ function startWindowsSpeech(sink, endpointMs, fallbackLanguage) {
     proc = spawn(
       windowsPowerShell(),
       ["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script, "-EndpointMs", String(endpointMs),
-        ...(fallbackLanguage ? ["-FallbackLanguage", fallbackLanguage] : [])],
+        ...(fallbackLanguage ? ["-FallbackLanguage", fallbackLanguage] : []),
+        ...(explicitLanguage ? ["-ExplicitLanguage"] : [])],
       { stdio: ["pipe", "pipe", "ignore"], windowsHide: true },
     );
   } catch {
@@ -204,12 +205,14 @@ export function startSpeech(target, options = {}) {
     : 0;
   const fallbackLanguage = typeof options?.fallbackLanguage === "string" &&
     /^[a-z]{2,3}(?:-[a-z]{4})?(?:-[a-z]{2}|-\d{3})?$/i.test(options.fallbackLanguage) ? options.fallbackLanguage : "";
+  const explicitLanguage = options?.explicitLanguage === true && !!fallbackLanguage;
   if (process.platform === "win32") {
-    startWindowsSpeech(sink, endpointMs, fallbackLanguage);
+    startWindowsSpeech(sink, endpointMs, fallbackLanguage, explicitLanguage);
     return;
   }
   const args = endpointMs ? ["--endpoint-ms", String(endpointMs)] : [];
   if (fallbackLanguage) args.push("--fallback-language", fallbackLanguage);
+  if (explicitLanguage) args.push("--explicit-language");
   const release = [...new Set(Array.isArray(options?.finishOnRelease) ? options.finishOnRelease : [])]
     .filter((name) => RELEASE_MODIFIERS.includes(name));
   if (release.length) args.push("--finish-on-release", release.join(","));

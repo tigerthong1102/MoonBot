@@ -149,3 +149,8 @@ shared/settings-places.ts text eol=lf
 /scripts/upstream-sync/policy/main-6a7f040fa2c626398be6cb426085b1830d1a05e2.json text eol=lf
 /docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/*.json text eol=lf
 /docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/*.tsv text eol=lf
+/public/tinyasr/*.txt text eol=lf
+/public/tinyasr/*.json text eol=lf
+/public/tinyasr/*.js text eol=lf
+/public/tinyasr/*.wasm binary
+/public/tinyasr/*.bin binary

@@ -58,8 +58,16 @@ class MicPermissionController(
             onResult(true)
             return
         }
+        if (pending != null) {
+            onResult(false)
+            return
+        }
         pending = onResult
-        request()
+        try {
+            request()
+        } catch (_: IllegalStateException) {
+            this.onResult(false)
+        }
     }
 
     fun onResult(granted: Boolean) {
@@ -92,7 +100,7 @@ class CompanionEnvironment(
     val voicePreview: VoicePreviewPlayer,
     val voiceNotes: VoiceNotePlayer,
     val dictation: SpeechDictation,
-    val chatDrafts: ChatDraftHolder,
+    val pairedDrafts: PairedChatDrafts,
     val requestPermissions: (Array<String>) -> Unit,
     /** Opens the OS app-settings page, for a permission the user denied. */
     val openAppSettings: () -> Unit,
@@ -101,7 +109,9 @@ class CompanionEnvironment(
     val shareInbox: ShareInbox,
     val alwaysOnEnabled: StateFlow<Boolean>,
     val onToggleAlwaysOn: () -> Unit,
-)
+) {
+    val chatDrafts: ChatDraftHolder get() = pairedDrafts.holder
+}
 
 val LocalCompanion = staticCompositionLocalOf<CompanionEnvironment> {
     error("CompanionEnvironment was not provided")

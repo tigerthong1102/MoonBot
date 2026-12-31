@@ -1,4 +1,4 @@
-import type { Adviser } from "../shared/ken-cycle.ts";
+import type { Adviser, ReviewScope } from "../shared/ken-cycle.ts";
 import { z } from "zod";
 import { containsTwinCredential } from "../shared/ai-twin-sensitive.ts";
 import { redactSecretsInText } from "./redact.ts";
@@ -35,7 +35,28 @@ export const books = z.strictObject({
 }).refine(x => x.offers.every(o => o.requires.length === x.capacity.length) &&
   x.risks.every(r => !r.local || (r.local.asOf <= x.asOf && x.asOf - r.local.asOf <= 365 * DAY)) &&
   [x.offers, x.risks].every(rows => new Set(rows.map(r => r.id)).size === rows.length));
-export type Books = z.infer<typeof books>;
+// A statement describes opportunities. Only a separate owner action may clear them for review.
+export type Books = z.infer<typeof books> & { reviewScope?: ReviewScope };
+const selected = (max: number) => z.array(code).max(max).refine(ids => new Set(ids).size === ids.length);
+export const reviewScope = z.strictObject({
+  source: books.shape.source, asOf: timestamp, offers: selected(12), covers: selected(5),
+});
+
+export function clearedForReview(b: Books) {
+  const actionable = b.offers.some(o => o.eligible) || b.risks.length > 0;
+  if (b.reviewScope === undefined) return !actionable;
+  const { data: scope } = reviewScope.safeParse(b.reviewScope);
+  return !!scope && scope.source === b.source && scope.asOf === b.asOf &&
+    (!actionable || scope.offers.length + scope.covers.length > 0) &&
+    scope.offers.every(id => b.offers.some(o => o.id === id && o.eligible)) &&
+    scope.covers.every(id => b.risks.some(r => r.id === id));
+}
+
+export function reviewOffers(b: Books) {
+  const scope = b.reviewScope;
+  return b.offers.filter(o => !scope || scope.offers.includes(o.id));
+}
+
 export type Plan = { jobs: string[]; cover: string | null; cash: number; margin: number; expected: number[] };
 export function reconcile(b: Books) {
   const variance = b.statement - (b.opening + b.receipts - b.payments);
@@ -76,15 +97,16 @@ export function reviewOpportunities(b: Books, warning?: number, goal = "", owner
   const risks = b.risks.map(r => {
     const loss = r.exposure.map((x, i) => x * (r.probabilityBps[i]! / 10000));
     const avoided = loss.map(x => x * (r.avoidedBps / 10000));
-    return { ...r, loss, avoided, net: avoided.map(x => x - r.cost) };
+    const reviewExcluded = b.reviewScope && !b.reviewScope.covers.includes(r.id);
+    return { ...r, reviewExcluded: reviewExcluded || undefined, loss, avoided, net: avoided.map(x => x - r.cost) };
   });
   const baseline = horizons.map((_, i) => risks.reduce((sum, r) => sum + r.loss[i]!, 0));
   const choices: Plan[] = [];
-  const ordered = [...b.offers].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  const ordered = reviewOffers(b).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   const timed = ordered.some(o => o.eligible && (o.revenueAfterDays ?? 0) > horizons[0]);
   const prepaid = ordered.some(o => o.eligible && (o.advance || o.credit));
   const funding = new Map<string[], number>();
-  const interventions = [null, ...risks];
+  const interventions = [null, ...risks.filter(r => !r.reviewExcluded)];
   function enumerateFeasiblePlans(start: number, jobs: string[], left: number[], cash: number, margin: number, advances: number) {
     if (prepaid) funding.set(jobs, advances);
     const earned = horizons.map(days => timed ? marginAt(b, { jobs, margin }, days) : margin);
@@ -116,7 +138,7 @@ export function reviewOpportunities(b: Books, warning?: number, goal = "", owner
       (y.expected[i] === x.expected[i] && available(y) > available(x)) ? y : x)) : [];
   const best = horizonWinners(ranked);
   const reserve = ranked.reduce((x, y) => y.cash > x.cash ? y : x);
-  const covers = [null, ...risks.map(r => r.id)];
+  const covers = interventions.map(r => r?.id ?? null);
   const shortlist = new Set([ranked[0]!, idle, ...best, reserve, ...covers
     .map(id => ranked.find(p => p.cover === id)).filter((x): x is Plan => !!x), ...ranked.slice(0, 6)]);
   for (const cover of covers) {
@@ -200,7 +222,7 @@ export function reviewOpportunities(b: Books, warning?: number, goal = "", owner
   }
   const analysis = { baseline, costsOfInaction: idle.expected.map((v, i) => Number((best[i]!.expected[i]! - v).toFixed(6))),
     risks, options: [...shortlist], feasible: ranked.length };
-  return { analysis, publicCount };
+  return { analysis, publicCount, ranked };
 }
 
 export type { Adviser };

@@ -163,13 +163,23 @@ internal fun PlusChatEntry(
     val epoch by session.clientEpoch.collectAsState()
     val picker = key(session, connectionId, generation, epoch) { rememberPlusFiles(session, connectionId) }
     var open by remember(session, connectionId, generation, epoch) { mutableStateOf(false) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val consent by session.mobileSharing.choice.collectAsState()
+    val permission = rememberPhoneMicPermission(session, connectionId, generation, epoch, open, consent, session.accountWorkspaceScope)
+    if (open) DisposableEffect(lifecycle, permission) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (picker.owner == null && (event == Lifecycle.Event.ON_STOP ||
+                    event == Lifecycle.Event.ON_PAUSE && !permission.waiting)) open = false
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
     if (access.status == null || access.status == MobilePlusCheck.Inactive) return
     if (!open && access.status == MobilePlusCheck.Unavailable) {
         PlusRetry(access.refresh)
         return
     }
     val plan = access.plan
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val draft = plan?.let { drafts.forPlus(generation, session, it) }
     LaunchedEffect(draft, preferPaid != null) {
         if (plan != null && plan.ends > System.currentTimeMillis() && draft != null && preferPaid != null &&
@@ -181,11 +191,6 @@ internal fun PlusChatEntry(
     if (!open) return
     key(session, connectionId, generation) {
         fun current() = open && plan != null && lifecycle.currentState == Lifecycle.State.RESUMED && session.accountWorkspaceScope == plan.scope
-        DisposableEffect(lifecycle) {
-            val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_PAUSE && picker.owner == null) open = false }
-            lifecycle.addObserver(observer)
-            onDispose { lifecycle.removeObserver(observer) }
-        }
         ModalBottomSheet(onDismissRequest = { open = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             Column(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
@@ -199,12 +204,11 @@ internal fun PlusChatEntry(
                     if (plan.settling || plan.receiptReview || !plan.hasAllowance) {
                         Text(stringResource(if (plan.balancePending) plan.pendingLabel else R.string.usage_full))
                     }
-                    val consent by session.mobileSharing.choice.collectAsState()
                     val captured = consent
                     var privacy by remember { mutableStateOf(false) }
                     if (privacy) PrivacyDialog(fromComposer = true, canChangeSharing = ::current) { privacy = false }
                     PlusComposer(
-                        draft, plan, picker, session.mobileSharing.permitsStep(connectionId, captured),
+                        draft, plan, picker, session.mobileSharing.permitsStep(connectionId, captured), permission,
                         current = ::current, sources = sources, changeSource = { action ->
                             if (current() && !draft.unconfirmed && !draft.importing && !drafts.hasUnsentContent()) {
                                 open = false
@@ -237,7 +241,7 @@ internal fun PlusChatEntry(
 
 @Composable
 internal fun PlusComposer(
-    draft: PlusDraft, plan: MobilePlus, picker: PlusFilePicker, allowed: Boolean,
+    draft: PlusDraft, plan: MobilePlus, picker: PlusFilePicker, allowed: Boolean, permission: PhoneMicPermission,
     current: () -> Boolean, sources: PlusSources?, changeSource: (() -> Unit) -> Unit,
     privacy: () -> Unit, refresh: () -> Unit,
     send: suspend (String, String, List<PlusTurn>, List<PendingMessageAttachment>, AtomicBoolean, () -> Unit, (String) -> Unit) -> PlusTurn?,
@@ -404,9 +408,10 @@ internal fun PlusComposer(
     val ready = allowed && plan.canSend(draft.model) && editable && valid && !needsImageModel && !draft.importFailed &&
         (draft.text.isNotBlank() || draft.files.isNotEmpty()) && draft.text.length <= 1000
     PhoneComposerBar(
-        draft.text, { draft.text = it; sendFailed = false }, mic, { canRecord && current() }, editable, ready,
+        draft.text, { draft.text = it; sendFailed = false }, mic,
+        { canRecord && current() && plan.ends > System.currentTimeMillis() }, permission, editable, ready,
         leading = {
-            if (plan.attachments || plan.images) PlusAttachButton(draft, plan, picker, editable && !mic.active)
+            if (plan.attachments || plan.images) PlusAttachButton(draft, plan, picker, editable && !mic.active && !permission.waiting)
         },
     ) {
         if (!ready || sending || draft.unconfirmed || !current()) return@PhoneComposerBar

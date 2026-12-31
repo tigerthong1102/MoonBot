@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Bot } from "@/state/store";
 import { restoreComposerDraft } from "@/lib/drafts";
 import { t } from "@/lib/i18n";
+import { tinyLanguageKey } from "@/lib/tiny-dictation";
+import { composerListening, stopListening } from "@/lib/speech";
 import { isMacPlatform } from "@/lib/keyboard-shortcuts";
 
 const fixture = vi.hoisted(() => ({ dispatch: vi.fn() }));
@@ -81,6 +83,7 @@ describe("native dictation in the real composer", () => {
     container.remove();
     restoreComposerDraft(draftId, { text: "", attachments: [] });
     restoreComposerDraft(`bot:${bot.id}:other-thread`, { text: "", attachments: [] });
+    localStorage.removeItem(tinyLanguageKey);
     delete window.ogb;
     vi.clearAllMocks();
     vi.restoreAllMocks();
@@ -118,6 +121,104 @@ describe("native dictation in the real composer", () => {
     expect(input().value).toBe("");
     expect(speechStop).toHaveBeenCalledBefore(start);
     expect(fixture.dispatch).not.toHaveBeenCalledWith(expect.objectContaining({type:"send"}));
+  });
+
+  it.each(["darwin", "win32"])("tries TinyASR first on %s and keeps the draft on fallback", platform => {
+    hear("Draft");
+    flushSync(() => end({ code: 0 }));
+    Object.assign(window.ogb!, { platform });
+    localStorage.setItem(tinyLanguageKey, "vi");
+    const workers: { onmessage: (message: { data: unknown }) => void }[] = [];
+    vi.stubGlobal("Worker", class {
+      onmessage!: (message: { data: unknown }) => void;
+      constructor() { workers.push(this); }
+      postMessage() {}
+      terminate() {}
+    });
+    click(t("composer.dictation.start"));
+    expect(workers).toHaveLength(1);
+    expect(speechStart).toHaveBeenCalledOnce();
+    flushSync(() => workers[0].onmessage({ data: { failed: true } }));
+    expect(speechStart).toHaveBeenLastCalledWith({ fallbackLanguage: "vi-VN", explicitLanguage: true });
+    expect(speechStart).toHaveBeenCalledTimes(2);
+    hear("xin chào");
+    expect(input().value).toBe("Draft xin chào");
+    flushSync(() => workers[0].onmessage({ data: { text: "late", final: true } }));
+    expect(input().value).toBe("Draft xin chào");
+    flushSync(() => end({ code: 1, reason: "speech-language-missing" }));
+    expect(container.textContent).toContain(t("browserVoice.unavailable"));
+    expect(container.textContent).not.toContain(t("composer.dictation.languageMissing"));
+    expect(input().value).toBe("Draft xin chào");
+  });
+
+  it.each([true, false])("gates a paired desktop voice attachment on the local renderer (ownPage %s)", ownPage => {
+    flushSync(() => end({ code: 0 }));
+    const getUserMedia = vi.fn();
+    vi.stubGlobal("navigator", { ...navigator, mediaDevices: { getUserMedia } });
+    vi.stubGlobal("MediaRecorder", class { static isTypeSupported() { return true; } });
+    Object.assign(window.ogb!, { remoteClient: { active: true }, app: { ownPage } });
+    flushSync(() => root.render(createElement(Composer, { bot: { ...bot } })));
+    const mic = container.querySelector('[data-composer-end="mic"]');
+    expect(mic).toBeTruthy();
+    expect(mic?.getAttribute("aria-keyshortcuts")).toBe(ownPage ? "Shift+Enter" : null);
+    expect(getUserMedia).not.toHaveBeenCalled();
+  });
+
+  it("keeps the draft when a call takes over without an end event from the helper", () => {
+    hear("Draft");
+    const staleTranscript = transcript;
+    const staleEnd = end;
+    expect(composerListening()).toBe(true);
+    flushSync(() => stopListening());
+    expect(composerListening()).toBe(false);
+    expect(speechStop).toHaveBeenCalledOnce();
+    expect(button(t("composer.dictation.start"))).toBeTruthy();
+    click(t("composer.dictation.start"));
+    flushSync(() => {
+      staleTranscript({ text: "Late", partial: false });
+      staleEnd({ code: 1 });
+    });
+    expect(composerListening()).toBe(true);
+    expect(input().value).toBe("Draft");
+    hear("continued");
+    expect(input().value).toBe("Draft continued");
+  });
+
+  it("cancels an initializing mic on hide without starting a fallback", () => {
+    flushSync(() => end({ code: 0 }));
+    Object.assign(window.ogb!, { platform: "win32" });
+    const terminate = vi.fn();
+    let late!: () => void;
+    vi.stubGlobal("Worker", class {
+      onmessage!: (message: { data: unknown }) => void;
+      postMessage() { late = () => this.onmessage({ data: { failed: true } }); }
+      terminate = terminate;
+    });
+    click(t("composer.dictation.start"));
+    vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    flushSync(() => { document.dispatchEvent(new Event("visibilitychange")); });
+    expect(terminate).toHaveBeenCalledOnce();
+    flushSync(late);
+    expect(speechStart).toHaveBeenCalledOnce();
+    expect(container.textContent).not.toContain("TinyASR");
+  });
+
+  it("places TinyASR corrections in the draft and never sends them automatically", () => {
+    flushSync(() => end({ code: 0 }));
+    Object.assign(window.ogb!, { platform: "darwin" });
+    let deliver!: (data: { text: string; final?: boolean }) => void;
+    vi.stubGlobal("Worker", class {
+      onmessage!: (message: { data: unknown }) => void;
+      postMessage() { deliver = data => this.onmessage({ data }); }
+      terminate() {}
+    });
+    click(t("composer.dictation.start"));
+    flushSync(() => deliver({ text: "Mở" }));
+    expect(input().value).toBe("Mở");
+    flushSync(() => deliver({ text: "Mở GitHub", final: true }));
+    expect(input().value).toBe("Mở GitHub");
+    expect(fixture.dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: "send" }));
+    expect(speechStart).toHaveBeenCalledOnce();
   });
 
   it("finishes once on mic stop, accepts the final correction, and waits for explicit Send", () => {
@@ -287,6 +388,7 @@ describe("native dictation in the real composer", () => {
   });
 
   it("says Windows has no recognizer for the language instead of asking to try again", () => {
+    Object.assign(window.ogb!, { platform: "win32" });
     flushSync(() => end({ code: 1, reason: "speech-language-missing" }));
     expect(container.textContent).toContain(t("composer.dictation.languageMissing"));
     expect(container.textContent).not.toContain(t("composer.dictation.failed"));

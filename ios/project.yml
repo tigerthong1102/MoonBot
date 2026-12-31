@@ -58,6 +58,9 @@ targets:
       - path: ../shared/animal-library
         type: folder
         buildPhase: resources
+      - path: ../public/tinyasr
+        type: folder
+        buildPhase: resources
       - path: ../public/animals
         type: folder
         buildPhase: resources

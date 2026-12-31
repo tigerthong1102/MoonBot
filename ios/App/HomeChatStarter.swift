@@ -304,6 +304,8 @@ struct HomeChatStarter: View {
                 if !focused.wrappedValue || capturing {
                     Button(action: toggleDictation) {
                         Image(systemName: capturing ? "stop.fill" : "mic")
+                            .opacity(dictation.isStarting ? 0 : 1)
+                            .overlay { if dictation.isStarting { ProgressView().controlSize(.small) } }
                             .foregroundStyle(capturing ? Color.red : Color.primary)
                             .frame(width: CompanionSpacing.tapTarget, height: CompanionSpacing.tapTarget)
                             .contentShape(Rectangle())
@@ -401,7 +403,13 @@ struct HomeChatStarter: View {
         guard ready, !requiresReview, let context = session.homeLaunchContext else { return }
         focused.wrappedValue = false
         speechContext = context
-        dictation.toggle(capturing: draft)
+        let original = draft
+        dictation.toggle(capturing: original) {
+            guard speechContext == context, session.homeLaunchContext == context, session.status == .live,
+                  !launching, importing == nil, draft == original, !requiresReview,
+                  !(session.isMobileAccount && session.homeChief?.currentTaskBusy == true) else { return .cancelled }
+            return .ready
+        }
     }
 
     private func addAttachment(_ source: HomeChatLaunch.FileSource) {

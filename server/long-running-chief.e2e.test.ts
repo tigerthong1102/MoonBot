@@ -32,6 +32,7 @@ async function chiefJob(test: (f: any) => Promise<void>) {
   const requests: ModelRequest[] = [];
   let answer: (request: ModelRequest) => ModelAnswer = () => ({ say: "OK" });
   let callSerial = 0;
+  let listBotsCalls = 0;
   const model = createServer(async (req, res) => {
     if (req.url?.endsWith("/models")) { res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ data: [{ id: "loop-model" }] })); return; }
     let body = "";
@@ -50,6 +51,7 @@ async function chiefJob(test: (f: any) => Promise<void>) {
     const frame = (delta: unknown, finish: string | null) => `data: ${JSON.stringify({ choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`;
     const reply = async (out: ServerResponse, given: ModelAnswer): Promise<void> => {
       if ("hold" in given) { await given.hold; return reply(out, given.after); }
+      if ("call" in given && tool !== "missing_tool") listBotsCalls++;
       out.writeHead(200, { "content-type": "text/event-stream" });
       out.end("say" in given ? frame({ content: given.say }, "stop") + "data: [DONE]\n\n"
         // Each call carries its own round: a local model that repeats one identical call is stopped after ten (chat-repeat-guard.ts),
@@ -59,7 +61,7 @@ async function chiefJob(test: (f: any) => Promise<void>) {
     await reply(res, answer(request)).catch(() => {});
   });
   const session = await launchVerificationServer(
-    parentEnv, undefined, undefined, undefined, undefined, { scripted: true }, [], undefined, undefined,
+    parentEnv, undefined, undefined, undefined, undefined, { scripted: true, emptySkillCatalog: true }, [], undefined, undefined,
     (config) => { config.features = { ...config.features, skillsLibrary: false }; },
   );
   const url = session.info.url;
@@ -67,20 +69,10 @@ async function chiefJob(test: (f: any) => Promise<void>) {
   let server: ChildProcess = session.child;
   let restarted = false;
   let events: SseRecorder | undefined;
-  const notifications: Array<{ kind?: string; title?: string; body?: string }> = [];
-  const listen = async () => {
-    events = await openSse(`${url}/api/events`, { origin: url });
-    const recorder = events;
-    const seen = new Set<unknown>();
-    const pump = setInterval(() => {
-      for (const frame of recorder.frames) {
-        if (seen.has(frame)) continue;
-        seen.add(frame);
-        if (frame.kind === "notify") notifications.push({ kind: frame.notification?.kind, title: frame.notification?.title, body: frame.notification?.body });
-      }
-    }, 50);
-    pump.unref();
-  };
+  const listen = async () => { events = await openSse(`${url}/api/events`, { origin: url }); };
+  const notifications = () => (events?.frames ?? []).filter(frame => frame.kind === "notify")
+    .map(({ notification }) => ({ kind: notification?.kind, title: notification?.title, body: notification?.body }));
+  const done = (timeout: number) => events!.until(frame => frame.kind === "notify" && frame.notification?.kind === "done", timeout);
   try {
     model.listen(0, "127.0.0.1");
     await once(model, "listening");
@@ -163,7 +155,7 @@ async function chiefJob(test: (f: any) => Promise<void>) {
     const restart = async (signal: NodeJS.Signals, extraEnv: NodeJS.ProcessEnv = {}) => {
       events?.close();
       await waitForExit(server, { signal });
-      const env = { ...verificationServerEnvironment(parentEnv, dataDir, Number(new URL(url).port)), ...extraEnv };
+      const env = { ...verificationServerEnvironment(parentEnv, dataDir, Number(new URL(url).port)), OMB_SKILLS_DIR: join(dataDir, "empty-skills"), ...extraEnv };
       const log = openSync(session.info.logPath, "a", 0o600);
       server = spawn(process.execPath, verificationServerArgs(env), { cwd: ROOT, env, stdio: ["ignore", log, log] });
       restarted = true;
@@ -174,8 +166,9 @@ async function chiefJob(test: (f: any) => Promise<void>) {
       await listen();
     };
     await test({ api, bot, dataDir, clive, mira, eli, compat, script, newJob, say, tree, root, child, eventsOf, turns, turn, prompt,
-      messages, rows, final, cards, openCard, respond, tasks, gate, open, expireApprovals, stallSilentTurns, restart, notifications,
-      model: { requests, answer: (next: typeof answer) => { answer = next; } } });
+      messages, rows, final, cards, openCard, respond, tasks, gate, open, expireApprovals, stallSilentTurns, restart, said, done,
+      get notifications() { return notifications(); },
+      model: { requests, callCounts: () => ({ listBots: listBotsCalls, missingTool: callSerial - listBotsCalls }), answer: (next: typeof answer) => { answer = next; } } });
     expect(turns().filter((record) => record.unplanned).map((record) => prompt(record).slice(0, 300))).toEqual([]);
   } finally {
     try {
@@ -214,8 +207,21 @@ it("carries a consult-and-implement job over several teammate turns, through a s
       : lastUser.includes("IMPLEMENT-CAP") ? { call: true } : { say: "OK" });
   const job = await f.newJob("CSV export");
   await f.say(job, request);
-  await f.final(job, "A-FINAL", 90_000);
+  try {
+    const completion = await f.done(hostTimeout(90_000));
+    expect(completion.notification.threadId).toBe(job);
+    expect(completion.notification.body).toContain("A-FINAL");
+  } catch (error) {
+    const calls = f.model.requests as ModelRequest[];
+    console.error("Chief progress", {
+      implementation: calls.filter(r => r.lastUser.includes("IMPLEMENT-CAP") && !r.lastUser.includes(STEP_CAP_CONTINUES)).length,
+      continuations: calls.filter(r => r.lastUser.includes(STEP_CAP_CONTINUES)).length,
+      notifications: f.notifications.length, ...f.model.callCounts(),
+    });
+    throw error;
+  }
   await expect.poll(() => f.root(job).status, { timeout: 15_000 }).toBe("completed");
+  expect(await f.said(job, "A-FINAL")).toBe(1);
 
   expect(f.turns(f.clive.id).map((record: any) => record.planKey)).toEqual(["A0", "A1", "A2"]);
   expect(f.turns(f.mira.id).map((record: any) => record.planKey)).toEqual(["M1", "M2"]);
@@ -346,7 +352,6 @@ it.each(["SIGTERM", "SIGKILL"] as const)("wakes the Chief after a restart cuts i
   await expect.poll(() => migrations, { timeout: 20_000 }).toBe(1);
   const work = { mira: f.child(job, f.mira.id, "CONSULT-SCHEMA").threadId, eli: f.child(job, f.eli.id, "MIGRATE").threadId };
   await expect.poll(async () => (await f.messages(work.mira)).some((message: any) => message.text?.includes("MIRA-WORKING")), { timeout: 20_000 }).toBe(true);
-  const before = f.notifications.length;
 
   await f.restart(signal);
   f.open("mira");
@@ -373,7 +378,7 @@ it.each(["SIGTERM", "SIGKILL"] as const)("wakes the Chief after a restart cuts i
     expect(teammateRows.filter((name: string) => name === "Resuming after a restart"), JSON.stringify(teammateRows)).toHaveLength(1);
     expect(teammateRows.filter((name: string) => name.startsWith("error:"))).toEqual([]);
   }
-  expect(f.notifications.slice(before).map((notification: any) => [notification.kind, notification.body])).toEqual([["delegation-settled", "Results in from Mira, Eli"]]);
+  expect(f.notifications.map((notification: any) => [notification.kind, notification.body])).toEqual([["delegation-settled", "Results in from Mira, Eli"]]);
 }), hostTimeout(120_000));
 
 it("keeps a job running through a provider settings save that changes nothing", () => chiefJob(async (f) => {

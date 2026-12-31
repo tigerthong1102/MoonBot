@@ -34,7 +34,8 @@ import com.openmausbot.companion.sharing.TranscriptSharing
 import com.openmausbot.companion.storage.ChatPreferences
 import android.os.PowerManager
 import com.openmausbot.companion.ui.CameraPermissionController
-import com.openmausbot.companion.ui.ChatDraftHolder
+import androidx.lifecycle.ViewModelProvider
+import com.openmausbot.companion.ui.PairedChatDrafts
 import com.openmausbot.companion.ui.CompanionEnvironment
 import com.openmausbot.companion.ui.CompanionRoot
 import com.openmausbot.companion.ui.ResumeInboxTransfers
@@ -61,7 +62,6 @@ class MainActivity : ComponentActivity() {
     private lateinit var camera: CameraPermissionController
     private lateinit var mic: MicPermissionController
     private lateinit var dictation: SpeechDictation
-    private lateinit var chatDrafts: ChatDraftHolder
     private lateinit var notifications: NotificationPermissionController
     private lateinit var permissionRequests: PermissionRequests
 
@@ -163,7 +163,6 @@ class MainActivity : ComponentActivity() {
             preferredLanguages = ::preferredLanguageTags,
             currentLocale = { resources.configuration.locales[0] },
         )
-        chatDrafts = ChatDraftHolder()
 
         val sharing = TranscriptSharing(this)
         val browser = CloudDesktopBrowser(this)
@@ -181,7 +180,7 @@ class MainActivity : ComponentActivity() {
             voicePreview = app.voicePreview,
             voiceNotes = app.voiceNotes,
             dictation = dictation,
-            chatDrafts = chatDrafts,
+            pairedDrafts = ViewModelProvider(this)[PairedChatDrafts::class.java],
             requestPermissions = { permissions -> permissionRequests.request(permissions) },
             openAppSettings = ::openAppSettings,
             shareTranscript = sharing::share,

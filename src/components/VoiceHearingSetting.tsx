@@ -1,8 +1,10 @@
-import { useContext, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { chineseScript } from "../../shared/localization/languages";
 import { api, type ConfigStatus } from "@/state/store";
 import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { intlLocale, t } from "@/lib/i18n";
+import { serverFetch } from "@/lib/relay-server";
+import { tinyEnabled, tinyLanguage, tinyLanguageKey, tinyPlatform, tinyPreference } from "@/lib/tiny-dictation";
 import { ownElevenLabsKey, scribeChosen } from "@/lib/speech";
 import { Select } from "./Select";
 import { SettingRow, SettingsLook, Switch } from "./SettingsPrimitives";
@@ -100,4 +102,58 @@ export function VoiceHearingSetting() {
       )}
     </div>
   );
+}
+
+function TinyLanguagePicker() {
+  const [selected, setSelected] = useState(tinyLanguage);
+  const [options, setOptions] = useState<Array<[string, string]>>([]);
+  useEffect(() => {
+    const controller = new AbortController();
+    void serverFetch("/tinyasr/tinyasr-catalog.json", { signal: controller.signal })
+      .then(response => response.json())
+      .then(({ routes, system }: { routes: Record<string, { label: string }>; system: Record<string, string> }) => {
+        if (controller.signal.aborted) return;
+        const provider = window.ogb?.platform === "darwin" ? "Apple Speech" : "Windows";
+        const local: Array<[string, string]> = Object.entries(routes).map(([id, route]) => [id, route.label]);
+        for (const [id, name] of Object.entries(system)) local.push([id, name + " · " + provider]);
+        setOptions(local);
+      }).catch(() => {});
+    return () => controller.abort();
+  }, []);
+  if (!options.length) return null;
+  const title = t("voice.hearLanguage");
+  const select = (
+    <Select size="sm" aria-label={title} value={selected} onChange={event => {
+      localStorage.setItem(tinyLanguageKey, event.target.value);
+      setSelected(event.target.value);
+    }}>
+      <option value="">{t("settings.language.aria")}</option>
+      {options.map(([id, name]) => <option key={id} value={id} dir="auto">{name}</option>)}
+    </Select>
+  );
+  return <SettingRow title={title} leading={<span aria-hidden="true" />}>{select}</SettingRow>;
+}
+
+export function TinyDictationSetting() {
+  const [enabled, setEnabled] = useState(tinyEnabled);
+  const scribe = useStoreSelector(s => scribeChosen(s.config));
+  const settings = useContext(SettingsLook);
+  if (!tinyPlatform()) return null;
+  const label = "TinyASR · " + t("composer.dictation.start");
+  const reason = scribe ? t("voice.hearWithEleven") + " · " + t("botPanel.on") : undefined;
+  const toggle = <Switch checked={!scribe && enabled} disabled={scribe} aria-label={label} aria-description={reason} onClick={() => {
+    localStorage.setItem(tinyPreference, enabled ? "off" : "on");
+    setEnabled(!enabled);
+  }} />;
+  return <div data-voice-hearing="" className="contents">
+    {settings ? <SettingRow title={label} subtitle={reason} leading={<span aria-hidden="true" />}>{toggle}</SettingRow> :
+      <div className="flex items-center justify-between gap-3 px-3 py-2.5">
+        <div className="min-w-0">
+          <div className="text-[14px] font-medium text-ink">{label}</div>
+          {reason && <div className="mt-0.5 text-[12px] leading-4 text-ink-secondary">{reason}</div>}
+        </div>
+        {toggle}
+      </div>}
+    {enabled && !scribe && <TinyLanguagePicker />}
+  </div>;
 }

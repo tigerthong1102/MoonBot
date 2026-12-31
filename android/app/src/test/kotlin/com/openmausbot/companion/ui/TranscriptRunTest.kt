@@ -88,12 +88,13 @@ class ChatActionsTest {
 
 
     @Test
-    fun `the sheet offers a bot everything, in the Swift's order`() {
+    fun `paired bot has voice messages next to file attachments`() {
         val actions = sheet(Chat.BotChat(bot(name = "Scout")))
         assertEquals(
             listOf(
                 ChatActionId.PHOTOS,
                 ChatActionId.FILES,
+                ChatActionId.VOICE_NOTE,
                 ChatActionId.NEW_TASK,
                 ChatActionId.TASKS,
                 ChatActionId.SETTINGS,
@@ -107,18 +108,21 @@ class ChatActionsTest {
         assertEquals("Add a photo to this message", label(actions[0].subtitle, actions[0].subject))
         assertEquals("Choose file", label(actions[1].title))
         assertEquals("Add a document from Files", label(actions[1].subtitle, actions[1].subject))
-        assertEquals("New thread", label(actions[2].title))
-        assertEquals("Start a fresh thread with Scout", label(actions[2].subtitle, actions[2].subject))
-        assertEquals("Threads", label(actions[3].title))
-        assertEquals("Switch, rename or remove one", label(actions[3].subtitle, actions[3].subject))
-        assertEquals("Bot settings", label(actions[4].title))
-        assertEquals("Model, profile, voice and notifications", label(actions[4].subtitle, actions[4].subject))
-        assertEquals("Watch computer", label(actions[5].title))
-        assertEquals("Live view of what Scout is doing", label(actions[5].subtitle, actions[5].subject))
-        assertEquals("Share transcript", label(actions[6].title))
-        assertEquals("This thread as Markdown", label(actions[6].subtitle, actions[6].subject))
-        assertEquals("Share as JSON", label(actions[7].title))
-        assertEquals("Structured transcript data", label(actions[7].subtitle, actions[7].subject))
+        assertEquals("Voice", label(actions[2].title))
+        assertEquals("Message", label(actions[2].subtitle))
+        assertTrue(actions[2].enabled)
+        assertEquals("New thread", label(actions[3].title))
+        assertEquals("Start a fresh thread with Scout", label(actions[3].subtitle, actions[3].subject))
+        assertEquals("Threads", label(actions[4].title))
+        assertEquals("Switch, rename or remove one", label(actions[4].subtitle, actions[4].subject))
+        assertEquals("Bot settings", label(actions[5].title))
+        assertEquals("Model, profile, voice and notifications", label(actions[5].subtitle, actions[5].subject))
+        assertEquals("Watch computer", label(actions[6].title))
+        assertEquals("Live view of what Scout is doing", label(actions[6].subtitle, actions[6].subject))
+        assertEquals("Share transcript", label(actions[7].title))
+        assertEquals("This thread as Markdown", label(actions[7].subtitle, actions[7].subject))
+        assertEquals("Share as JSON", label(actions[8].title))
+        assertEquals("Structured transcript data", label(actions[8].subtitle, actions[8].subject))
     }
 
     @Test
@@ -150,6 +154,7 @@ class ChatActionsTest {
     fun `PDF preview is available only on supported standalone chats`() {
         val mobile = ChatActions.sheet(Chat.BotChat(bot()), hasPendingApproval = false, canAddAttachment = false,
             desktopControls = false, canImportText = true)
+        assertTrue(mobile.none { it.id == ChatActionId.VOICE_NOTE })
         assertTrue(mobile.single { it.id == ChatActionId.PDF }.enabled)
         val desktop = ChatActions.sheet(Chat.BotChat(bot()), hasPendingApproval = false, canAddAttachment = true)
         assertTrue(desktop.none { it.id == ChatActionId.PDF })

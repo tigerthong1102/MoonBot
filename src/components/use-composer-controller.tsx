@@ -32,7 +32,7 @@ import { useAdvancedMode } from "@/lib/interface-mode";
 import { sendKeyLabel, useSendKey } from "@/lib/send-key";
 import { useFollowUpDefault } from "@/lib/follow-up";
 import { resolveFollowUp, type FollowUp } from "../../shared/follow-up";
-import { draftRevision, appendDraftAttachments, changeDraftAttachmentPending, isDraftAttachmentPending, forgetFailedComposerSend, markDraftEdited, prependComposerDraft, recoverFailedComposerSend, rememberFailedComposerSend, retryPhotos, restoredSendId, restoredSendIdFor, restoredRequestText, restoredSendData, useComposerDraft, useComposerChannelMode, useDraftAttachmentPending, useSendOnRequest, keepReadingPlaceFor, useFailedComposerSends, type FailedComposerSend } from "@/lib/drafts";
+import { draftRevision, appendComposerDraft, appendDraftAttachments, changeDraftAttachmentPending, isDraftAttachmentPending, forgetFailedComposerSend, markDraftEdited, prependComposerDraft, recoverFailedComposerSend, rememberFailedComposerSend, retryPhotos, restoredSendId, restoredSendIdFor, restoredRequestText, restoredSendData, useComposerDraft, useComposerChannelMode, useDraftAttachmentPending, useSendOnRequest, keepReadingPlaceFor, useFailedComposerSends, type FailedComposerSend } from "@/lib/drafts";
 import { inMentionSections, teammateChoices, unmatchedMention, type MentionChoice } from "./MentionMenu";
 import { useMentionApps } from "./use-mention-apps";
 import { appsField } from "@/lib/app-mentions";
@@ -595,7 +595,7 @@ export function useComposerController({
       changeDraftAttachmentPending(draftId,false);
     }
   };
-  const pickFiles = async (picked: FileList | readonly File[] | null, keep?: (attachment: Attachment) => boolean): Promise<Attachment[]> => {
+  const pickFiles = async (picked: FileList | readonly File[] | null, keep?: (attachment: Attachment) => boolean, fileSignal?: AbortSignal): Promise<Attachment[]> => {
     if (paidOnly) {
       if (!keep && !locked && !paidPlan.isBusy()) paidPlan.files.pick(picked);
       return [];
@@ -608,16 +608,32 @@ export function useComposerController({
     try {
       const { attachments: taken, notice } = await intakeFilesWithNotice(Array.from(picked), {
         allowImages: engineSupportsImages, getPath: pathForFile, localPath: localPathForFile, uploadImage,
-        portable,
+        portable, fileSignal,
         imageSlots: imageSlotsLeft(attachments), imageBytes: imageBytesLeft(attachments),
       });
       added = keep ? taken.filter(keep) : taken; discardUnplacedAttachments(taken.filter((each) => !added.includes(each)));
-      if (added.length) addAttachments(added); if (notice) setAttachmentNotice(notice);
+      if (added.length) addAttachments(added);
+      if (notice && !fileSignal?.aborted) setAttachmentNotice(notice);
     } finally { changeDraftAttachmentPending(draftId, false); }
-    refocusInput(escapesBefore);
+    if (!fileSignal?.aborted) refocusInput(escapesBefore);
     return added;
   };
 
+  const [voiceUpload, setVoiceUpload] = useState<string>();
+  const attachVoice = async (file: File, caption: string, signal: AbortSignal) => {
+    const current = () => !signal.aborted && mounted.current && imageOwner.current === draftId;
+    if (!current() || isDraftAttachmentPending(draftId)) return false;
+    setVoiceUpload(draftId);
+    try {
+      const added = await pickFiles([file], current, signal);
+      if (!added.length || !current()) return false;
+      if (caption) appendComposerDraft(draftId, caption);
+      setAttachmentNotice(null);
+      return true;
+    } finally {
+      setVoiceUpload(owner => owner === draftId ? undefined : owner);
+    }
+  };
   usePickPictureIntake(draftId, threadId, pickFiles);
   const hasContent = paidOnly ? Boolean(text.trim() || paidPlan.files.payload) : Boolean(pendingImage || effectiveText.trim()) || attachments.length > 0;
   const commentsQueued = useFileComments(threadId).some((comment) => comment.status === "queued") && !group && effectiveChannelMode !== "goal";
@@ -628,7 +644,8 @@ export function useComposerController({
   const suggestion = useSuggestedReply({ historyAtEnd, localSendId:web ? browserSendId.current : undefined, botId: group || paidOnly ? undefined : bot?.id, threadId, messages: !paidOnly && !group && bot ? visibleMessages(bot) : [], working: busy || Boolean(bot?.waitingForTeammates), held: paidOnly || locked || blocking || pendingCount > 0 || Boolean(replyTo) || recording, draft: paidOnly ? "" : text, attached: !!pendingImage || attachments.length > 0, inputRef, fill: (value) => { editText(value); setCaret(value.length); } });
   const onCall = useOnCall();
   const media = useLiveMedia();
-  const allowVoiceMessage = !paidOnly && !web && !guest && !placed && !remoteClient && !attachmentPending &&
+  const allowVoiceMessage = !paidOnly && !web && !guest && !placed && (!attachmentPending || voiceUpload === draftId) &&
+    (!remoteClient || window.ogb?.app?.ownPage === true) &&
     onCall === null && !isLiveCallRunning(media.phase) && Boolean(voiceMessageFormat());
   const micShown = !locked && !busy && (micReady || allowVoiceMessage || (web && !guest));
   const callTarget = group?.id ?? bot?.id;
@@ -967,7 +984,7 @@ export function useComposerController({
     profile, composerTask, suggestion, composerFocus, members, bots,
     appChoices, teammates, recording, stopDictation, spaceAfterPick, setDismissedAt,
     setDismissedSlashAt, handlePaste, sendKey, threadCommand, commandPickerOpen, slash,
-    mentionPickerOpen, mention, micShown, micClick, allowVoiceMessage, hasContent, onEditLast,
+    mentionPickerOpen, mention, micShown, micClick, allowVoiceMessage, attachVoice, hasContent, onEditLast,
     quickSteer, steerAgainUntilRef, pendingCount, sendable, followUpFor, caret,
     escapeBlurs, advanced, steersNow, busyName, sendLabel, onSendGroup,
     callShown, pinPlace, composerLayout, stoppable, mayStop, stopInSlot,

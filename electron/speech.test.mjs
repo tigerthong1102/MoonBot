@@ -264,6 +264,11 @@ describe("Windows speech helper", () => {
     expect(session.args.slice(-2)).toEqual(["-EndpointMs", "900"]);
     expect(session.args).not.toContain("--finish-on-release");
   });
+  it("preserves an explicit script when looking for a Windows recognizer", async () => {
+    await start({ transcript() {}, end() {}, replaced() {} }, { fallbackLanguage: "zh-TW", explicitLanguage: true });
+    expect(fixture.launches.at(-1).args.slice(-3)).toEqual(["-FallbackLanguage", "zh-TW", "-ExplicitLanguage"]);
+  });
+
   it("passes a fallback language as a dedicated PowerShell parameter", async () => {
     await start({ transcript() {}, end() {}, replaced() {} }, { fallbackLanguage: "zh-TW" });
     expect(fixture.launches.at(-1).args.slice(-2)).toEqual(["-FallbackLanguage", "zh-TW"]);

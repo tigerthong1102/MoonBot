@@ -7,6 +7,9 @@ import androidx.lifecycle.LifecycleRegistry
 import com.openmausbot.companion.core.Dictation
 import com.openmausbot.companion.ui.ChatComposerDraft
 import com.openmausbot.companion.ui.ChatDraftHolder
+import androidx.compose.runtime.mutableStateOf
+import com.openmausbot.companion.ui.MicPermissionController
+import com.openmausbot.companion.ui.PhoneMicPermission
 import com.openmausbot.companion.ui.PhoneDraftDictation
 import com.openmausbot.companion.ui.PhoneDraftModel
 import java.util.Locale
@@ -344,6 +347,121 @@ class SpeechDictationTest {
     }
 
     @Test
+    fun cancelBeforeMainDispatchDoesNotShowOrReplaceAPermissionRequest() {
+        val posted = mutableListOf<() -> Unit>()
+        val requests = mutableListOf<(Boolean) -> Unit>()
+        val fake = FakeEngineFactory()
+        val dictation = SpeechDictation(
+            engineFactory = fake, hasRecordAudio = { false }, requestRecordAudio = { requests.add(it) },
+            focus = FakeFocus(true), preferredLanguages = { listOf("vi-VN") }, currentLocale = { Locale.US },
+            postMain = { posted.add(it) },
+        )
+        val inbox = MutableStateFlow("")
+        assertTrue(dictation.startIsolated(inbox))
+        dictation.cancelIsolated(inbox)
+        dictation.toggle("new")
+        posted.forEach { it() }
+        requests.single()(true)
+        assertEquals(1, fake.created)
+        assertTrue(dictation.isListening.value)
+        assertEquals("new", dictation.base)
+        dictation.stop()
+    }
+
+    @Test
+    fun focusLossFromRejectedLocalEngineCannotStopItsReplacement() {
+        val system = FakeEngineFactory()
+        val local = FakeEngine(true)
+        val focus = FakeFocus(true)
+        val dictation = newDictation(system, true, streaming = local, focus = focus)
+        dictation.toggle("keep")
+        val lost = focus.interrupt!!
+        local.listener!!.onError(SpeechEngine.ErrorKind.FAILED)
+        lost()
+        assertTrue(dictation.isListening.value)
+        assertEquals(0, system.engine!!.cancels)
+        focus.interrupt!!()
+        assertFalse(dictation.isListening.value)
+        assertEquals(1, system.engine!!.cancels)
+    }
+
+    @Test
+    fun leavingChatDoesNotCancelTheInboxOwnerButBackgroundingDoes() {
+        val dictation = newDictation(FakeEngineFactory(), true)
+        val chat = TestOwner().apply { registry.currentState = Lifecycle.State.RESUMED }
+        val next = TestOwner().apply { registry.currentState = Lifecycle.State.RESUMED }
+        val inbox = MutableStateFlow("")
+        dictation.bind(chat)
+        assertTrue(dictation.startIsolated(inbox))
+        dictation.unbind(chat)
+        assertTrue(dictation.ownsCapture(inbox))
+        dictation.bind(chat)
+        dictation.bind(next)
+        assertTrue(dictation.ownsCapture(inbox))
+        next.registry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
+        next.registry.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
+        assertFalse(dictation.ownsCapture(inbox))
+    }
+
+    @Test
+    fun failedMicrophoneStartReleasesBeforeFallbackAndSuccessTransfersOwnership() {
+        for (mode in listOf("throws", "idle", "recording")) {
+            val events = mutableListOf<String>()
+            try {
+                val mic = startMicrophone("mic", {
+                    if (mode == "throws") error("start failed")
+                    mode == "recording"
+                }, { events.add("release $it") })
+                events.add("read $mic")
+            } catch (_: IllegalStateException) {
+                events.add("fallback")
+            }
+            assertEquals(if (mode == "recording") listOf("read mic") else listOf("release mic", "fallback"), events)
+        }
+    }
+
+    @Test
+    fun permissionResultIsConsumedOnlyForTheOriginalVisibleDraft() {
+        for (case in listOf("granted", "denied", "background", "edited", "revoked", "replaced", "consent")) {
+            val fake = FakeEngineFactory()
+            val dictation = newDictation(fake, true)
+            val draft = mutableStateOf("keep")
+            fun composer() = PhoneDraftDictation(dictation, draft) { true }
+            val request = PhoneMicPermission()
+            val permission = MicPermissionController({ false }) {}
+            request.ask(composer(), permission)
+            assertTrue(request.waiting)
+            assertFalse(dictation.locksComposer())
+            if (case == "background") request.cancel()
+            if (case == "edited") draft.value = "changed"
+            permission.onResult(case != "denied")
+            assertEquals(0, fake.created)
+            val resumed = if (case == "replaced") PhoneDraftDictation(dictation, mutableStateOf("keep")) { true } else composer()
+            request.resume(resumed, { case != "revoked" }) { case != "consent" }
+            assertFalse(request.waiting)
+            assertEquals(case == "granted", resumed.active, case)
+            if (case == "denied" || case == "revoked") assertEquals(SpeechDictation.MIC_DENIED_MESSAGE, resumed.error)
+            resumed.cancel()
+            request.resume(resumed, { true }) { true }
+            assertEquals(if (case == "granted") 1 else 0, fake.created, case)
+            assertEquals(if (case == "edited") "changed" else "keep", draft.value)
+        }
+    }
+
+    @Test
+    fun overlappingPermissionRequestsDoNotDisplaceTheFirstCallback() {
+        var launches = 0
+        val permission = MicPermissionController({ false }) { launches++ }
+        val callbacks = mutableListOf<String>()
+        permission.ensure { callbacks.add("first $it") }
+        permission.ensure { callbacks.add("second $it") }
+        permission.onResult(true)
+        permission.onResult(false)
+        assertEquals(1, launches)
+        assertEquals(listOf("second false", "first true"), callbacks)
+    }
+
+    @Test
     fun permissionResultAfterCancelIsDiscarded() {
         val fake = FakeEngineFactory()
         val pending = CopyOnWriteArrayList<(Boolean) -> Unit>()
@@ -524,20 +642,109 @@ class SpeechDictationTest {
         assertNull(dictation.error.value)
     }
 
+    @Test
+    fun closingDrainsAShortReadAndAcceptsTheRecorderStopSignal() {
+        val data = byteArrayOf(4, 2, 1, 0)
+        assertTrue(microphoneFrame(data, 2, true)!!.contentEquals(byteArrayOf(4, 2)))
+        assertNull(microphoneFrame(data, 0, true))
+        assertNull(microphoneFrame(data, -3, true))
+        assertTrue(runCatching { microphoneFrame(data, -3, false) }.isFailure)
+    }
+
+    @Test
+    fun tinyReplacesHypothesesAndFinishesWithoutStartingTheSystemRecognizer() {
+        val system = FakeEngineFactory()
+        val capture = FakeEngine(true)
+        val dictation = newDictation(system, true, streaming = capture)
+        dictation.toggle("keep")
+        assertTrue(dictation.isStarting.value)
+        capture.listener!!.onReady()
+        assertTrue(dictation.isListening.value)
+        capture.listener!!.onPartial("mở sai")
+        capture.listener!!.onPartial("mở GitHub")
+        assertEquals("mở GitHub", dictation.transcript.value)
+        dictation.toggle("")
+        assertEquals(1, capture.finishes)
+        capture.listener!!.onFinal("Mở GitHub.")
+        assertEquals("Mở GitHub.", dictation.transcript.value)
+        assertEquals(0, system.created)
+    }
+
+    @Test
+    fun unavailablePackKeepsTheFirstLocaleAndIgnoresLateTinyEvents() {
+        val system = FakeEngineFactory()
+        val capture = FakeEngine(true)
+        val dictation = newDictation(system, true, streaming = capture)
+        dictation.toggle("draft")
+        val late = capture.listener!!
+        late.onError(SpeechEngine.ErrorKind.FAILED)
+        assertEquals("en-US", system.engine!!.lastRequest!!.languageTag)
+        late.onPartial("stale")
+        assertEquals("", dictation.transcript.value)
+        system.engine!!.listener!!.onFinal("fresh")
+        assertEquals("fresh", dictation.transcript.value)
+    }
+
+    @Test
+    fun leavingInboxCancelsOnlyItsOwnPendingOrActiveCapture() {
+        for (ready in listOf(false, true)) {
+            val system = FakeEngineFactory()
+            val capture = FakeEngine(true)
+            val mic = newDictation(system, true, streaming = capture, language = "vi")
+            val inbox = MutableStateFlow("")
+            assertTrue(mic.startIsolated(inbox))
+            val late = capture.listener!!
+            if (ready) late.onReady()
+            assertTrue(mic.ownsCapture(inbox))
+            mic.cancelIsolated(inbox)
+            assertFalse(mic.locksComposer())
+            assertEquals(1, capture.cancels)
+            mic.toggle("home")
+            mic.cancelIsolated(inbox)
+            late.onReady()
+            late.onPartial("stale")
+            late.onError(SpeechEngine.ErrorKind.FAILED)
+            assertTrue(mic.isStarting.value)
+            assertEquals("", inbox.value)
+            assertEquals("", mic.transcript.value)
+            assertEquals(0, system.created)
+            mic.stop()
+        }
+    }
+
+    @Test
+    fun explicitTinyLanguageIsRetainedOnSystemFallback() {
+        val system = FakeEngineFactory()
+        val capture = FakeEngine(true)
+        val dictation = newDictation(system, true, streaming = capture, language = "sr-latn")
+        dictation.toggle("draft")
+        assertEquals("sr-Latn", capture.lastRequest!!.languageTag)
+        capture.listener!!.onError(SpeechEngine.ErrorKind.FAILED)
+        assertEquals("sr-Latn", system.engine!!.lastRequest!!.languageTag)
+        dictation.stop()
+    }
+
     private fun newDictation(
         fake: FakeEngineFactory,
         granted: Boolean,
         timeouts: MutableList<() -> Unit> = mutableListOf(),
+        streaming: FakeEngine? = null,
+        language: String? = null,
+        focus: FakeFocus = FakeFocus(true),
     ): SpeechDictation = SpeechDictation(
+        localLanguage = { language },
+        localOpener = { streaming?.let { active ->
+            EngineOpener(true) { object : StreamingDictation, SpeechEngine by active {} }
+        } },
         engineFactory = fake,
         hasRecordAudio = { granted },
         requestRecordAudio = { it(granted) },
-        focus = FakeFocus(grant = true),
+        focus = focus,
         preferredLanguages = { listOf("en-US") },
         currentLocale = { Locale.US },
         postMain = { it() },
         postDelayed = { delay, block ->
-            assertTrue(delay in 1L..5_000L)
+            assertTrue(delay in 1L..8_000L)
             timeouts.add(block)
         },
     )

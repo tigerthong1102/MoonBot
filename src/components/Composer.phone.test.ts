@@ -553,13 +553,16 @@ it("starts an empty paid chat for a new verified account without inheriting the 
       start,prepare,onStream:()=>()=>{},cancel:vi.fn()},
   });
   flushSync(()=>root.render(createElement(Chat)));
-  await vi.waitFor(()=>expect(prepare).toHaveBeenCalledWith("openrouter/auto"));
+  const expectReady = () => vi.waitFor(() => {
+    expect(prepare).toHaveBeenCalledWith("openrouter/auto");
+    expect(container.querySelector("textarea")?.disabled).toBe(false);
+    expect(container.querySelector("textarea")?.value).toBe("");
+  });
+  await expectReady();
   prepare.mockClear();
   accountId="second";
   flushSync(()=>notify());
-  await vi.waitFor(()=>expect(prepare).toHaveBeenCalledWith("openrouter/auto"));
-  expect(container.querySelector("textarea")?.disabled).toBe(false);
-  expect(container.querySelector("textarea")?.value).toBe("");
+  await expectReady();
   expect(start).not.toHaveBeenCalled();
 });
 

@@ -14,7 +14,7 @@ import { acceptTerms, acceptedTerms, managedTermsRevision } from '../../apps/ai-
 import { defaultRouter } from './default-router.mjs';
 import { manualCeiling, routeInventory } from './pass-routes.mjs';
 import { checkHistory, smartAuto, paidDefault, replyInfo } from '../../apps/ai-pilot/commercial/pass-chat.mjs';
-import { monthlyJobs } from './monthly-jobs.mjs';
+import { checkoutReview, monthlyJobs } from './monthly-jobs.mjs';
 import { verifyPassOffer } from './pass.mjs';
 
 const origin = 'https://billing.startupbot.ai';
@@ -45,7 +45,7 @@ function initialize(ledger, env, merchant, router) {
     s.db.exec(`CREATE TABLE IF NOT EXISTS monthly_identity(id INTEGER PRIMARY KEY CHECK(id=1),binding TEXT NOT NULL,keyId TEXT);
       CREATE TABLE IF NOT EXISTS monthly_dodo_wait(id INTEGER PRIMARY KEY CHECK(id=1),untilMs INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS monthly_pending(orderId TEXT PRIMARY KEY REFERENCES orders(id),
-        nextAt INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, review INTEGER NOT NULL DEFAULT 0);
+        nextAt INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, review INTEGER NOT NULL DEFAULT ${checkoutReview.automatic});
       CREATE TABLE IF NOT EXISTS monthly_buyers(orderId TEXT PRIMARY KEY REFERENCES orders(id),
         emailHash TEXT NOT NULL);
       CREATE INDEX IF NOT EXISTS monthly_pending_due ON monthly_pending(review,nextAt);
@@ -147,7 +147,7 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
   if (deferReceipt) s.deferReceipt = deferReceipt;
   const resumeAt = () => s.get('SELECT untilMs FROM monthly_dodo_wait WHERE id=1')?.untilMs ?? 0;
   const retryAfter = () => Math.max(0, Math.ceil((resumeAt()-Date.now())/1000));
-  const inReview = order => !!s.get('SELECT 1 FROM monthly_pending WHERE orderId=? AND review<>0',order);
+  const inReview = order => !!s.get('SELECT 1 FROM monthly_pending WHERE orderId=? AND review<>?',order,checkoutReview.automatic);
   const http = async (url, init) => {
     const u = new URL(url);
     check(!u.username && !u.password && [dodo,'https://openrouter.ai'].includes(u.origin), 'provider');
@@ -216,7 +216,7 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
           DO UPDATE SET untilMs=max(untilMs,excluded.untilMs)`,until);
         if (u.pathname === '/checkouts' && init.method === 'POST') {
           const id = init.headers['Idempotency-Key'];
-          s.run('UPDATE monthly_pending SET review=1 WHERE orderId=?',id);
+          s.run('UPDATE monthly_pending SET review=? WHERE orderId=?',checkoutReview.manual,id);
           s.audit('checkout_review',id,{reason:'rate_limited'});
         }
       });

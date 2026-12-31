@@ -2110,6 +2110,10 @@ test('a verified late pass wakes only expired checkouts held solely by its unbou
   }
   assert.equal(await f.service.tick(),null);
   assert.equal(f.query('SELECT count(*) n FROM monthly_pending WHERE attempts=24').n,3);
+  assert.equal(f.query('SELECT review FROM monthly_pending WHERE orderId=?',expired.data.metadata.order).review,2);
+  for (const blocked of [processing,boundOrder]) {
+    assert.equal(f.query('SELECT review FROM monthly_pending WHERE orderId=?',blocked.data.metadata.order).review,1);
+  }
   assert.equal((await f.service.status(buyer,starter.id)).review,true);
   assert.equal(f.query("SELECT count(*) n FROM orders WHERE state='expired'").n,0);
   const service=await f.init();

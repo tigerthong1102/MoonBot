@@ -1,12 +1,13 @@
 // An alarm is a wake-up, never payment evidence. Retry GETs, never checkout,
 // key creation of unknown outcome or inference. Backlog continues in later alarms.
 const hour = 3600000;
-// Review 1 is manual. Review 2 permits a new checkout GET only after every
-// notice that blocked an otherwise confirmed expiry has been resolved.
+export const checkoutReview = Object.freeze({ automatic: 0, manual: 1, awaitingNotice: 2 });
+const unresolvedNotice = `EXISTS (SELECT 1 FROM hosted_payment_notices n
+  WHERE n.orderId=p.orderId OR (n.orderId IS NULL AND n.observed>=o.created))`;
 const pending = `FROM monthly_pending p JOIN ai_contracts c ON c.orderId=p.orderId
   JOIN orders o ON o.id=p.orderId WHERE c.state='pending' AND c.retired=0 AND
-  (p.review=0 OR (p.review=2 AND NOT EXISTS (SELECT 1 FROM hosted_payment_notices n
-    WHERE n.orderId=p.orderId OR (n.orderId IS NULL AND n.observed>=o.created))))`;
+  (p.review=${checkoutReview.automatic} OR
+    (p.review=${checkoutReview.awaitingNotice} AND NOT ${unresolvedNotice}))`;
 const eligible = `FROM grants g JOIN ai_contracts c ON c.orderId=g.orderId
   JOIN ai_periods p ON p.grantId=g.id LEFT JOIN ai_keys k ON k.grantId=g.id
   LEFT JOIN monthly_retry r ON r.grantId=g.id`;
@@ -46,7 +47,7 @@ export function monthlyJobs(s,payments,ai,resumeAt) {
     const c = s.contract(row.owner);
     if (!c?.url || !c.session) {
       if (now - row.created > 60000) {
-        s.run('UPDATE monthly_pending SET review=1 WHERE orderId=?',id);
+        s.run('UPDATE monthly_pending SET review=? WHERE orderId=?',checkoutReview.manual,id);
         s.audit('checkout_review',id,{reason:'missing_session'});
       } else s.run('UPDATE monthly_pending SET nextAt=? WHERE orderId=?',now+60000,id);
       return;
@@ -72,7 +73,7 @@ export function monthlyJobs(s,payments,ai,resumeAt) {
     }
     if (row.attempts >= 23 && now >= expires && s.contract(row.owner)?.state === 'pending') {
       if (s.run(`UPDATE monthly_pending SET review=? WHERE orderId=? AND attempts=? AND review=?`,
-        waiting?2:1,id,row.attempts+1,row.review).changes)
+        waiting ? checkoutReview.awaitingNotice : checkoutReview.manual,id,row.attempts+1,row.review).changes)
         s.audit('checkout_review',id,{reason:waiting?'unbound_notice':'pending_readback'});
     }
   }

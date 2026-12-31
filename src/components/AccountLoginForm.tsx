@@ -146,7 +146,7 @@ export function AccountLoginForm({ direct, complete, inline = false, invitation 
   }
 
   const code = stage === "email", password = stage === "address";
-  return <form className="grid w-full min-w-0 gap-3 text-sm" onSubmit={event => {
+  return <form className="grid w-full min-w-0 gap-3 text-sm [&_input:not(:focus-visible)]:border-ink-secondary" onSubmit={event => {
     event.preventDefault();
     void submit(password ? "password" : undefined);
   }}>

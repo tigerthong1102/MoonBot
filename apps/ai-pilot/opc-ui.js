@@ -296,58 +296,57 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
         throw Object.assign(Error(),{code:"opc_disabled",status:403});
       return latest;
     };
-    const save=registration=>{
-      const reconcile=(conflict=false)=>request("registrationRead",async send=>{
-        const fresh=await send({action:"registrationRead",id});
-        if (fresh.id!==id || !Number.isSafeInteger(fresh.revision) ||
-          fresh.revision<details.revision || (conflict && fresh.revision===details.revision)) throw Error();
-        if (fresh.registration!==null && typeof fresh.registration?.legalName!=="string") throw Error();
-        if (fresh.revision===details.revision) return {fresh,latest:await currentCompany(send),draft:values()};
-        const matches=registration===null ? fresh.registration===null :
-          Object.entries(registration).every(([name,value])=>fresh.registration?.[name]===value);
-        if ((!conflict && matches && fresh.revision===details.revision+1) || !changed())
-          return {fresh,latest:await currentCompany(send)};
-        return {fresh};
-      },({fresh,latest,draft})=>{
-        if (latest) {
-          registrationForm(latest,fresh,draft);
-          if (latest.paused) notice.replaceChildren(node("span",t("opc_locked")),button("retry",()=>reconcile(conflict)));
-          return;
+    const reconcile=(registration,conflict=false)=>request("registrationRead",async send=>{
+      const fresh=await send({action:"registrationRead",id});
+      if (fresh.id!==id || !Number.isSafeInteger(fresh.revision) ||
+        fresh.revision<details.revision || (conflict && fresh.revision===details.revision)) throw Error();
+      if (fresh.registration!==null && typeof fresh.registration?.legalName!=="string") throw Error();
+      if (fresh.revision===details.revision) return {fresh,latest:await currentCompany(send),draft:values()};
+      const matches=registration===null ? fresh.registration===null :
+        Object.entries(registration).every(([name,value])=>fresh.registration?.[name]===value);
+      if ((!conflict && matches && fresh.revision===details.revision+1) || !changed())
+        return {fresh,latest:await currentCompany(send)};
+      return {fresh};
+    },({fresh,latest,draft})=>{
+      if (latest) {
+        registrationForm(latest,fresh,draft);
+        return;
+      }
+      let firstEdit;
+      for (const [name,field] of Object.entries(fields)) {
+        const saved=fresh.registration?.[name] ?? "";
+        if (field.value===(current?.[name] ?? "")) {
+          field.value=saved;
+          continue;
         }
-        let firstEdit;
-        for (const [name,field] of Object.entries(fields)) {
-          const saved=fresh.registration?.[name] ?? "";
-          if (field.value===(current?.[name] ?? "")) {
-            field.value=saved;
-            continue;
+        firstEdit??=name;
+        const label=field.parentElement;
+        label.firstChild.textContent+=" · "+t("registrationDraft");
+        const comparison=node("span",t("registrationSaved")+" · ");
+        comparison.dataset.registrationSaved=name;
+        const value=node("bdi",saved || "—");
+        comparison.append(value);
+        label.append(comparison);
+      }
+      baseline=fresh.registration;
+      for (const control of form.querySelectorAll("button")) control.hidden=true;
+      const resume=button("edit",async()=>{
+        if (pending || !content.contains(form) || activeOwner!==owner()) return;
+        let focus;
+        await request("read",currentCompany,company=>{
+          if (company.paused) {
+            notice.textContent=t("opc_locked");
+            return;
           }
-          firstEdit??=name;
-          const label=field.parentElement;
-          label.firstChild.textContent+=" · "+t("registrationDraft");
-          const comparison=node("span",t("registrationSaved")+" · ");
-          comparison.dataset.registrationSaved=name;
-          const value=node("bdi",saved || "—");
-          comparison.append(value);
-          label.append(comparison);
-        }
-        baseline=fresh.registration;
-        for (const control of form.querySelectorAll("button")) control.hidden=true;
-        const resume=button("edit",async()=>{
-          if (pending || !content.contains(form) || activeOwner!==owner()) return;
-          let focus;
-          await request("read",currentCompany,company=>{
-            if (company.paused) {
-              notice.textContent=t("opc_locked");
-              return;
-            }
-            focus=registrationForm(company,fresh,values(),firstEdit);
-          });
-          if (focus && content.contains(focus) && !pending && activeOwner===owner()) focus.focus();
+          focus=registrationForm(company,fresh,values(),firstEdit);
         });
-        resume.classList.add("ui-button-primary");
-        resume.dataset.registrationEdit="";
-        returnButton.after(resume);
-      },()=>reconcile(conflict));
+        if (focus && content.contains(focus) && !pending && activeOwner===owner()) focus.focus();
+      });
+      resume.classList.add("ui-button-primary");
+      resume.dataset.registrationEdit="";
+      returnButton.after(resume);
+    },()=>reconcile(registration,conflict));
+    const save=registration=>{
       return request("registrationSave",async (send,confirmWrite)=>{
         const saved=await send({action:"registrationSave",id,revision:details.revision,registration});
         if (saved.id!==id || saved.revision!==details.revision+1) throw Error();
@@ -356,7 +355,7 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
         const fresh=await send({action:"read",id});
         if (fresh.id!==id || !fresh.profile?.name || !Number.isSafeInteger(fresh.revision) || fresh.revision<record.revision) throw Error();
         return fresh;
-      },show,reconcile);
+      },show,conflict=>reconcile(registration,conflict));
     };
     form.onsubmit=event=>{
       event.preventDefault();
@@ -396,6 +395,9 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
         remove.disabled=changed();
         form.append(remove);
       }
+    } else {
+      const retry=button("retry",()=>reconcile(values()));
+      notice.replaceChildren(node("span",t("opc_locked")),retry);
     }
     content.replaceChildren(returnButton,form);
     return fields[focusField];

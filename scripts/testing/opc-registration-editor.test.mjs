@@ -351,3 +351,31 @@ it.each([false,true])("reloads a conflicting removal without a replay using the 
   expect(writes).toHaveLength(1);
   expect(writes[0].registration).toBeNull();
 });
+
+it.each([true, false])("compares on the visible form after a paused retry and a newer revision, desktop=%s", async desktop => {
+  let paused = true;
+  const { edit, content, notice, writes } = await open({
+    desktop,
+    save: () => { throw Object.assign(Error(), { status: 503 }); },
+    reread: () => ({ id: "studio", revision: paused ? 2 : 3,
+      registration: { legalName: paused ? "Studio LLC" : "New legal name", number: paused ? "100" : "200" } }),
+    refresh: record => ({ ...record, revision: paused ? 5 : 6, registrationRevision: paused ? 2 : 3, paused }),
+  });
+  const initial = await edit();
+  initial.requestSubmit();
+  await vi.waitFor(() => expect(notice.querySelector("button")).toBeTruthy());
+  notice.querySelector("button").click();
+  await vi.waitFor(() => expect(initial.isConnected).toBe(false));
+  const draft = () => content.querySelector("[name=legalName]");
+  expect(draft().readOnly).toBe(true);
+  expect(draft().value).toBe("Alice draft");
+  paused = false;
+  notice.querySelector("button").click();
+  await vi.waitFor(() => expect(content.querySelector("[data-registration-saved] bdi")?.textContent).toBe("New legal name"));
+  expect(draft().value).toBe("Alice draft");
+  expect(content.querySelector("[name=number]").value).toBe("200");
+  content.querySelector("[data-registration-edit]").click();
+  await vi.waitFor(() => expect(draft().readOnly).toBe(false));
+  expect(draft().value).toBe("Alice draft");
+  expect(writes).toHaveLength(1);
+});

@@ -22,7 +22,11 @@ it.each([false,true])("signs in by password directly, with second factor %s", as
   };
   const form = accountSignIn({el,call,run,translate:k=>k,status:vi.fn(),signedIn});
   form.controls(false);
+  input("email","previous@example.test");
+  input("password","previous password");
   input("email","alice@example.test");
+  expect(el("password").value).toBe("");
+  expect(el("loginButton").disabled).toBe(true);
   input("password","fixture password");
   expect(call).not.toHaveBeenCalled();
   expect(el("factor").hidden).toBe(true);

@@ -80,7 +80,7 @@ private struct LoginFieldSurface: ViewModifier {
             .padding(.horizontal, CompanionSpacing.row)
             .frame(minHeight: CompanionSpacing.primaryControl)
             .background(Color(uiColor: .secondarySystemBackground), in: shape)
-            .overlay(shape.strokeBorder(focused ? Color.accentColor : .primary.opacity(0.1), lineWidth: focused ? 2 : 1))
+            .overlay(shape.strokeBorder(focused ? Color.accentColor : Color(uiColor: .secondaryLabel), lineWidth: focused ? 2 : 1))
     }
 }
 

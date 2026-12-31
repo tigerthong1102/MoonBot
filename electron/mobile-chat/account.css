@@ -123,6 +123,9 @@ button:disabled {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
+#login input:not(:focus-visible) {
+  border-color: var(--color-ink-secondary);
+}
 #login label, #login button {
   font-size: 15px;
 }

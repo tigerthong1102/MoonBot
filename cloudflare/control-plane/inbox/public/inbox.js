@@ -520,11 +520,13 @@ function signedOut() {
 }
 localizeCodeField(el("verify").elements.otp);
 el("send-code").elements.email.oninput = () => {
-  if (sendingCode || !loginEmail || el("send-code").elements.email.value.trim() === loginEmail) return;
-  loginEmail = "";
-  el("verify").reset();
-  el("verify").hidden = true;
-  status("");
+  if (sendingCode || !loginEmail) return;
+  const matches = el("send-code").elements.email.value.trim() === loginEmail;
+  const verify = el("verify");
+  if (matches === !verify.hidden) return;
+  verify.reset();
+  verify.hidden = !matches;
+  status(matches ? t("personalInbox.checkMail", { email: loginEmail }) : "");
 };
 el("send-code").onsubmit = run(async () => {
   const form = el("send-code"),

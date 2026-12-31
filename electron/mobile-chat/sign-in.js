@@ -24,6 +24,7 @@ function localizeCodeField(field) {
 export function accountSignIn({el,call,run,translate:t,status,signedIn}) {
   const email = el("email"), password = el("password"), otp = el("otp"), factor = el("factor");
   let step = "address", busy = false, sending = false, usePassword = false;
+  let lastEmail = email.value.trim();
   const sendCode = el("methodChoice");
   email.autocomplete = "username";
   el("loginButton").setAttribute("aria-live", "polite");
@@ -91,6 +92,10 @@ export function accountSignIn({el,call,run,translate:t,status,signedIn}) {
     await call("cancelLogin");
   }, true);
   for (const field of [email,password,otp,factor]) field.oninput = () => {
+    if (field === email) {
+      if (lastEmail && lastEmail !== email.value.trim()) password.value = "";
+      lastEmail = email.value.trim();
+    }
     if (!busy) status();
     controls(busy);
   };

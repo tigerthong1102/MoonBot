@@ -64,4 +64,15 @@ it("shows the code immediately, recovers a declined request and verifies only af
   address.elements.email.dispatchEvent(new Event("input"));
   expect(verify.hidden).toBe(true);
   expect(code.value).toBe("");
+  verify.requestSubmit();
+  expect(confirmations).toHaveLength(1);
+  address.elements.email.value=email;
+  address.elements.email.dispatchEvent(new Event("input"));
+  expect(verify.hidden).toBe(false);
+  expect(code.value).toBe("");
+  code.value="12345678";
+  verify.requestSubmit();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(confirmations.at(-1)).toEqual({email,otp:"12345678"});
+  expect(requests).toHaveLength(2);
 });

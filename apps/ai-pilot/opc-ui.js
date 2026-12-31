@@ -17,12 +17,12 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
     const top=settings.getBoundingClientRect().top+settings.clientTop;
     settings.scrollTop+=target.getBoundingClientRect().top-top;
   }
-  const copy = companyText(locale);
+  const copy = companyText(profileLocale);
   const label = key => mobileMessages?.["company."+key] || (localOnly && key!=="confirm" && goalText?.(locale,"kenGoal.company."+key)) || copy(key);
   const t = key => translate?.(key) || (localOnly && goalText?.(locale,key)) || (privateProfile && label(key+"Private")) || (localOnly && label(key+"Local")) || label(key);
   el("opcTitle").textContent = t("title");
-  let generation = 0, access, pending = false;
-  let activeOwner, restricted=false;
+  const errorText = code => (typeof code==="string" && (code.startsWith("opc_") || code==="request_too_large") && t(code)) || t("error");
+  let generation = 0, access, pending = false, activeOwner, restricted = false;
   let suffixes=new Map();
   const exitGuards=new WeakMap();
   const currentEditor=()=>exitGuards.get(content.querySelector("[data-profile-editor]"));
@@ -125,7 +125,7 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
         }
         return;
       }
-      notice.textContent = confirmed && !denied ? copy("memoryUpdated") : t(error.code) || t("error");
+      notice.textContent = confirmed && !denied ? copy("memoryUpdated") : errorText(error.code);
       if (savingSource && !confirmed && !denied && (!error.status || error.status===408 || error.status>=500)) {
         const editor=content.querySelector("form[data-memory-editor]");
         if (editor && !editor.hasAttribute("data-committed")) {
@@ -170,7 +170,7 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
       if (current()) await request("read",{id});
     } catch (error) {
       if (!current()) return;
-      progress.textContent = t(error.code) || t("error");
+      progress.textContent = errorText(error.code);
       content.append(button("retry",()=>request("read",{id})));
     }
   }

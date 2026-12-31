@@ -106,7 +106,7 @@ it("replaces a saved image with a document and restores the image kind when the 
 });
 
 it("rejects a mismatched manual image kind before upload and accepts a corrected document kind",async()=>{
-  const {form,field,choose,write,saves,parts}=await editor();
+  const {form,choose,write,saves,parts}=await editor();
   await choose("terms.txt","Terms");
   write("kind","image");
   form.requestSubmit();

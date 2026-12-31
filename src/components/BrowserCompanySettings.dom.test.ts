@@ -9,6 +9,7 @@ import { TOUCH_SCREEN } from "@/lib/use-media-query";
 import { locales } from "@/locales";
 import { pickOption, selectBehind, selectTrigger } from "@/testing/select";
 import languageNames from "../../shared/app-language-names.json";
+import { companyText } from "../../apps/ai-pilot/opc-copy.js";
 import { AccountCompanySettings } from "./BrowserCompanySettings";
 
 vi.mock("@/lib/relay-server", () => ({
@@ -168,6 +169,23 @@ it("edits, previews and saves profile choices through the desktop menus in Germa
     locale: "fa", stage: "new", template: "custom", businessLabel: "Atelier",
   }));
 });
+
+it.each([["pt-PT", "pt-br"], ["zh-HK", "zh-tw"], ["zh-MO", "zh-tw"], ["in-ID", "id"]])(
+  "uses the browser language pack for %s after a confirmed deletion and failed refresh",
+  async (locale, pack) => {
+    await open(locale);
+    await click(t("browserCompany.memoryLibrary"));
+    host.querySelector("section[data-memory-library] details")!.setAttribute("open", "");
+    await click(t("common.delete"));
+    vi.mocked(serverFetch)
+      .mockResolvedValueOnce(Response.json({ id: company.id, key: source.key, deleted: true }))
+      .mockResolvedValueOnce(Response.json({ error: "opc_unavailable" }, { status: 503 }));
+    await click(t("common.delete"));
+    const status = host.querySelector("[data-field=opcStatus]")!;
+    expect(status.textContent).toContain(companyText(pack)("memoryUpdated"));
+    expect(status.querySelector("button")?.textContent).toBe(locales[pack]!["kenGoal.company.retry"]);
+  },
+);
 
 it("localizes memory deletion, focuses Cancel and clears approval when changing the source type", async () => {
   await open("de");

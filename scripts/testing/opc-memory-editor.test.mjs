@@ -101,7 +101,7 @@ it.each([false, true])("preserves native line endings on save and withdrawal, lo
   })]);
 });
 
-it.each(["confirmed","mismatched","unavailable"])("removes only a confirmed source when the list cannot refresh, receipt=%s",async receipt=>{
+it.each(["confirmed","mismatched","unavailable","success label"])("removes only a confirmed source when the list cannot refresh, receipt=%s",async receipt=>{
   vi.stubGlobal("document",new Window().document);
   document.body.innerHTML='<details id="opc"><summary id="opcTitle"></summary><div id="opcStatus"></div><div id="opcContent"></div></details>';
   const el=id=>document.getElementById(id),panel=el("opc"),t=companyText("en"),id="studio";
@@ -115,6 +115,7 @@ it.each(["confirmed","mismatched","unavailable"])("removes only a confirmed sour
     if (body.action==="memoryList" && !deletes.length) return Response.json({id,companies,items});
     if (body.action==="memoryDelete") {
       deletes.push(body);
+      if (receipt==="success label") throw Object.assign(Error(),{status:503,code:"memoryUpdated"});
       if (receipt!=="unavailable") return Response.json({id,key:receipt==="confirmed" ? body.key : "sibling",deleted:true});
     }
     throw Object.assign(Error("Unavailable"),{status:503,code:"opc_unavailable"});
@@ -140,6 +141,7 @@ it.each(["confirmed","mismatched","unavailable"])("removes only a confirmed sour
   expect(sibling.isConnected).toBe(true);
   const status=el("opcStatus");
   expect(status.textContent.includes(t("memoryUpdated"))).toBe(receipt==="confirmed");
+  if (receipt==="success label") expect(status.textContent).toContain(t("error"));
   if (receipt==="confirmed") {
     expect(document.activeElement).toBe(status.querySelector("button"));
     expect(status.textContent).not.toContain(t("error"));
@@ -208,6 +210,21 @@ it.each([503,200])("accepts reordered work and leaves the next settings field in
   expect(el("tools").scrollTop).toBe(60);
   expect(document.activeElement).toBe(other);
   expect(form.isConnected).toBe(false);
+});
+
+it("keeps the draft if a failed save returns a success label as its error code",async()=>{
+  const {el,form,saves,t}=await editSource(false,false,"Before",undefined,()=>{
+    throw Object.assign(Error(),{status:503,code:"memoryUpdated"});
+  });
+  form.querySelector('[name="noteText"]').value="After";
+  form.requestSubmit();
+  const notice=el("opcStatus");
+  await vi.waitFor(()=>expect(notice.querySelector("button")).toBeTruthy());
+  expect(notice.textContent).not.toContain(t("memoryUpdated"));
+  expect(notice.textContent).toContain(t("error"));
+  expect(form.isConnected).toBe(true);
+  expect(form.querySelector('button[type="submit"]').disabled).toBe(true);
+  expect(saves).toHaveLength(1);
 });
 
 it("keeps refresh feedback separate from unconfirmed changes in every shipping language",async()=>{

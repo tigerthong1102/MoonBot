@@ -21,7 +21,7 @@ const ledger=(env,kind)=>kind==='subscription'?env.MONTHLY.getByName('monthly-v1
 const planById=id=>catalog.find(x=>x.name.toLowerCase()===id);
 // Only a paid monthly grant supersedes the pass. An open checkout may
 // change the order page, but never the plan used for chat.
-async function accountLedger(env,user,planId) {
+async function accountLedger(env,user,planId,showResume=false) {
  const legacy=resolveOffer(env,user);
  if(!legacy)return {};
  const stub=ledger(env,legacy);
@@ -38,18 +38,27 @@ async function accountLedger(env,user,planId) {
      return {...subscription,status:{...active,eligible:false},servicingOnly:true};
    return {...subscription,status:active,previous:stub};
  }
+ // The pass still authorizes chat. Only advertise a pending upgrade if
+ // checkout would recognize the same receipt. Never wait on it for a draft.
+ const resume=showResume&&active.pending&&active.eligible&&!active.review&&!active.retryAfter&&
+   !!active.resumePlan&&active.resumePlan===active.plan;
+ const target=resume?active.plan:planId;
  if(!held&&status.ready===true&&status.paid===true&&status.plan===legacy&&status.cents===50&&
     status.kind===(legacy==='plus'?'pass50':'pro50')&&Number.isSafeInteger(status.ends)&&
-    status.ends>Date.now()&&planById(planId)?.cents>planById(legacy)?.cents){
-   const receipt=await stub.receipt(user);
-   if(receipt?.kind===status.kind&&receipt.plan===legacy&&receipt.amount===50&&receipt.paymentId)
+    status.ends>Date.now()&&planById(target)?.cents>planById(legacy)?.cents){
+   let receipt;
+   try { receipt=await stub.receipt(user) }
+   catch(error) { if(!resume)throw error }
+   if(receipt?.kind===status.kind&&receipt.plan===legacy&&receipt.amount===50&&receipt.paymentId){
+     if(resume)return {kind:legacy,stub,status:{...status,pendingUpgrade:active.plan}};
      return {...subscription,status:active,priorReceipt:receipt,priorPass:{plan:legacy,ends:status.ends}};
+   }
  }
  return {kind:legacy,stub,status};
 }
 export function routes(env,{passOnly=false}={}){
  async function route(op,user,data){
-   const {kind,stub,status}=await accountLedger(env,user);
+   const {kind,stub,status}=await accountLedger(env,user,undefined,op==='status');
    if(passOnly&&kind!=='plus')return null;
    if(!kind)return {ready:false};
    if(op==='status'&&status)return status;

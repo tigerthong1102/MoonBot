@@ -8,6 +8,7 @@
     <string name="billing_choose">Вибрати %1$s</string>
     <string name="billing_upgrade">Підвищити тариф до %1$s</string>
     <string name="billing_downgrade">Знизити тариф до %1$s</string>
+    <string name="billing_resume">Продовжити оплату</string>
     <string name="billing_manage_plan">Керувати тарифом</string>
     <string name="billing_manage">Переглянути рахунки</string>
     <string name="billing_loading">Перевіряємо поточний тариф…</string>

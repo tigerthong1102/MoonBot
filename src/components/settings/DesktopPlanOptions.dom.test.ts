@@ -119,3 +119,35 @@ it("does not retry, expose a failure or keep purchase access after logout", asyn
   expect(f.openBilling).toHaveBeenCalledOnce();
   expect(f.openExternal).not.toHaveBeenCalled();
 });
+
+it("keeps all prices but continues only the buyer's open checkout, with no implicit launch", async () => {
+  await loadLocale("vi");
+  const f = await mount({...free, resumePlan:"pro"});
+  expect([...host.querySelectorAll("strong")]).toHaveLength(6);
+  expect(buy("pro")?.textContent).toContain("Tiếp tục thanh toán");
+  expect(buy("pro")?.getAttribute("aria-label")).toContain("Pro");
+  for (const id of ["starter", "plus", "super", "max", "ultra", "credits"]) expect(buy(id)).toBeNull();
+  expect(buy("billing")?.disabled).toBe(false);
+  expect(f.openBilling).not.toHaveBeenCalled();
+  await click("pro");
+  expect(f.openBilling).toHaveBeenCalledExactlyOnceWith("pro", "vi", free.billingScope);
+  f.status.mockResolvedValue({...free, email:"new@example.test", billingScope:"new"});
+  await act(async () => f.change());
+  expect(host.textContent).not.toContain(free.email);
+  expect(host.textContent).not.toContain("Tiếp tục thanh toán");
+  await click("plus");
+  expect(f.openBilling).toHaveBeenLastCalledWith("plus", "vi", "new");
+});
+
+it("keeps Plus marked current while a partially completed Super upgrade can be resumed", async () => {
+  const f = await mount({...paid, autoRenew:false, resumePlan:"super"});
+  expect(host.querySelector('[aria-current="true"]')?.getAttribute("data-ai-tier")).toBe("plus");
+  expect(buy("super")?.getAttribute("aria-label")).toBe("Continue checkout · Super");
+  expect(buy("super")?.classList.contains("ui-button-primary")).toBe(true);
+  expect(buy("billing")?.classList.contains("ui-button-primary")).toBe(false);
+  expect(buy("super")?.getAttribute("aria-describedby")).toBe("ai-price-super");
+  for (const id of ["starter", "plus", "pro", "max", "ultra", "credits"]) expect(buy(id)).toBeNull();
+  expect(f.openBilling).not.toHaveBeenCalled();
+  await click("super");
+  expect(f.openBilling).toHaveBeenCalledExactlyOnceWith("super", "en", free.billingScope);
+});

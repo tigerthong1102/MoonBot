@@ -145,13 +145,15 @@ private fun PlanChoices(
 ) {
     val active = billing?.current
     val plan = billing?.plan
+    val pending = billing?.resumePlan
+    val pendingNotice = pending?.let { stringResource(R.string.ui_pending) + " · " + it.name }
     val notice = when {
         busy -> stringResource(R.string.billing_opening)
         failed -> stringResource(R.string.billing_failed)
         loading -> stringResource(R.string.billing_loading)
         billing == null -> stringResource(R.string.billing_unavailable)
-        plan == null -> stringResource(R.string.billing_inactive)
-        else -> stringResource(R.string.billing_current, plan.name)
+        plan != null -> stringResource(R.string.billing_current, plan.name)
+        else -> pendingNotice ?: stringResource(R.string.billing_inactive)
     }
     val retryable = failed || (!loading && billing == null)
     val ready = !busy && !retryable && billing != null
@@ -162,16 +164,19 @@ private fun PlanChoices(
         Text(PlanModels.TOP, style = MaterialTheme.typography.titleMedium)
         Text(notice, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             color = if (retryable) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+        if (plan != null && pendingNotice != null) Text(pendingNotice, color = secondaryTint)
         if (retryable) TextButton(onClick = retry) { Text(stringResource(R.string.ui_retry)) }
         Text(stringResource(R.string.billing_terms), style = MaterialTheme.typography.bodySmall, color = secondaryTint)
         for (tier in BillingTarget.plans) {
             val selected = active == tier
+            val highlighted = selected || pending == tier
             val price = requireNotNull(tier.monthlyUsd)
             val allowed = billing?.permits(tier) == true
             val action = when {
                 selected && allowed -> stringResource(R.string.billing_manage_plan)
                 selected -> stringResource(R.string.billing_active)
                 !allowed -> null
+                pending == tier -> stringResource(R.string.billing_resume)
                 active == null -> stringResource(R.string.billing_choose, tier.name)
                 price > requireNotNull(active.monthlyUsd) -> stringResource(R.string.billing_upgrade, tier.name)
                 else -> stringResource(R.string.billing_downgrade, tier.name)
@@ -180,7 +185,7 @@ private fun PlanChoices(
                 onClick = { select(tier) }, enabled = ready && allowed,
                 modifier = Modifier.fillMaxWidth().heightIn(min = MIN_TOUCH_TARGET),
                 shape = MaterialTheme.shapes.medium,
-                color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                color = if (highlighted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
             ) {
                 Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -190,14 +195,15 @@ private fun PlanChoices(
                         Text(tier.name, style = MaterialTheme.typography.titleMedium)
                         if (stacked) Text(monthly, style = MaterialTheme.typography.bodyMedium)
                         if (action != null) Text(action, style = MaterialTheme.typography.labelLarge,
-                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary)
+                            color = if (highlighted) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary)
                     }
                     if (!stacked) Text(monthly, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
         for ((target, label) in listOf(BillingTarget.Billing to R.string.billing_manage, BillingTarget.Credits to R.string.usage_add_ai_credits)) {
-            TextButton(onClick = { select(target) }, enabled = ready && billing?.permits(target) == true,
+            if (pending != null && target == BillingTarget.Credits) continue
+            TextButton(onClick = { select(target) }, enabled = ready && billing.permits(target),
                 modifier = Modifier.fillMaxWidth().heightIn(min = MIN_TOUCH_TARGET)) {
                 Text(stringResource(label))
             }

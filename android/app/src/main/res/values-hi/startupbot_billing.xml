@@ -8,6 +8,7 @@
     <string name="billing_choose">%1$s चुनें</string>
     <string name="billing_upgrade">%1$s पर अपग्रेड करें</string>
     <string name="billing_downgrade">%1$s पर डाउनग्रेड करें</string>
+    <string name="billing_resume">भुगतान जारी रखें</string>
     <string name="billing_manage_plan">प्लान मैनेज करें</string>
     <string name="billing_manage">इनवॉइस देखें</string>
     <string name="billing_loading">मौजूदा प्लान की जाँच हो रही है…</string>

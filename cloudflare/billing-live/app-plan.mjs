@@ -19,7 +19,8 @@ export async function planForUser(stub,user,action,input,via){
  const fast=action==='draft'&&(input?.stream===true||input?.prepare===true);
  const s=fast?null:await stub.request('status',user,{});
  if(action==='status'&&s?.kind==='subscription'&&!s.ready&&(s.pending||s.review||s.paid)){
-   if(via==='native' && s.paid===false && s.pending===true && !s.review && !s.hadPaidPeriod &&
+   if(via==='native' && s.paid===false && s.pending===true && !s.review && !s.retryAfter &&
+      !s.settling && !s.reconciling && !s.receiptReview && !s.renewalReview &&
       s.eligible===true && s.resumePlan && s.resumePlan===s.plan)
      return {ready:false,resumePlan:s.plan};
    return {ready:false,paid:s.paid===true,pending:s.pending===true,review:s.review===true};
@@ -50,6 +51,7 @@ export async function planForUser(stub,user,action,input,via){
    !s.reconciling && !s.settling && !s.receiptReview && !s.pending;
  return {via,...(via!=='native'?{canPrepare:!recurring}:{}),...(via!=='native'||recurring?{chatScope}:{}),ready:true,...(typeof autoRenew==='boolean'?{autoRenew}:{}),attachments:s.attachments===true,images:!!s.imageModels?.length,imageModels:s.imageModels??[],plan:s.kind==='pro50'?'pro':s.kind==='subscription'?s.plan:'plus',email:s.email,ends:s.ends,next:s.next,remaining:s.remaining,
     // Never infer depletion from a rounded percentage or an outstanding hold.
+    ...(via==='native' && !recurring && s.pendingUpgrade && {pendingUpgrade:s.pendingUpgrade}),
     ...(creditAvailable && {creditAvailable:true}),
     exhausted:s.exhausted===true && s.creditAvailable!==true && s.remaining===0 && !s.reconciling && !s.settling && !s.receiptReview && !s.pending,
     reconciling:s.reconciling===true,settling:s.settling===true,receiptReview:s.receiptReview===true,models:s.models,directory:s.directory,defaultModel:s.defaultModel??paidDefault(s.models)};

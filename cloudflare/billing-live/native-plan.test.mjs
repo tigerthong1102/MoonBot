@@ -98,7 +98,7 @@ test('a link created during monthly reconciliation keeps its cleanup and earlier
  assert.equal(alarm,null);
 });
 
-test('native only allows a return to a verified unpaid first checkout',async()=>{
+test('native only allows a return to the current verified unpaid checkout',async()=>{
  const req=()=>new Request('https://billing.startupbot.ai/v1/plan/status',{method:'POST',body:'{}',headers:{'content-type':'application/json','authorization':'Bearer fixture12345'}});
  const env={ACCOUNTS:{fetch:async()=>Response.json({user:{id:'owner',emailVerified:true,email:'qa@example.test'}})}};
  const state={kind:'subscription',plan:'starter',eligible:true,paid:false,ready:false,review:false,pending:true,resumePlan:'starter'};
@@ -106,6 +106,9 @@ test('native only allows a return to a verified unpaid first checkout',async()=>
  const response=await status({});
  assert.equal(response.status,200);
  assert.deepEqual(await response.json(),{ready:false,resumePlan:'starter'});
- for(const patch of [{resumePlan:null},{resumePlan:'plus'},{paid:true},{review:true},{eligible:false},{hadPaidPeriod:true}])
+ assert.deepEqual(await (await status({hadPaidPeriod:true})).json(),{ready:false,resumePlan:'starter'});
+ for(const patch of [{resumePlan:null},{resumePlan:'plus'},{paid:true},{review:true},{eligible:false},
+     {retryAfter:60},{settling:true},{reconciling:true},{receiptReview:true},{renewalReview:true},
+     {hadPaidPeriod:true,paid:true},{hadPaidPeriod:true,review:true}])
    assert.equal((await status(patch)).status,503);
 });

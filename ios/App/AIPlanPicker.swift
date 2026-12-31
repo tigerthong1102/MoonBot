@@ -23,7 +23,7 @@ struct AIPlanPicker: View {
                                 switch plan {
                                 case .loading: ProgressView()
                                 case .unavailable: Text("Data unavailable", tableName: "StartupBotMobile")
-                                case .available(nil): Text("No active plan", tableName: "StartupBotMobile")
+                                case .available(nil), .resume: Text("No active plan", tableName: "StartupBotMobile")
                                 case .available(let name?), .managed(let name, _, _): Text(verbatim: name)
                                 }
                             }
@@ -38,21 +38,24 @@ struct AIPlanPicker: View {
                         .buttonStyle(.borderless)
                         .disabled(plan == .loading)
                     }
+                    if canPurchase {
+                        if plan.permits(.credits) {
+                            action(.credits, label: "Buy Startup AI Credit", icon: "plus.circle")
+                        }
+                        action(.billing, label: "View invoices", icon: "creditcard")
+                    }
                 }
                 Section {
                     ForEach(StartupBotPlanTier.allCases, id: \.self) { tier in
                         offer(tier)
+                            .listRowInsets(EdgeInsets(top: 2, leading: 16, bottom: 2, trailing: 16))
                     }
                 } header: {
                     Text("Monthly plans (USD)", tableName: "StartupBotMobile")
                 }
-                if canPurchase {
-                    Section {
-                        action(.billing, label: "View invoices", icon: "creditcard")
-                        action(.credits, label: "Buy Startup AI Credit", icon: "plus.circle")
-                    }
-                }
             }
+            .contentMargins(.top, 12, for: .scrollContent)
+            .listSectionSpacing(.compact)
             .disabled(pending != nil)
             .navigationTitle(Text("Plan & billing", tableName: "StartupBotMobile"))
             .navigationBarTitleDisplayMode(.inline)
@@ -77,7 +80,7 @@ struct AIPlanPicker: View {
                         .accessibilityLabel(Text("Current plan", tableName: "StartupBotMobile"))
                 }
                 Spacer()
-                Text(verbatim: "$\(tier.monthlyUSD)").monospacedDigit()
+                Text(verbatim: "$\(tier.monthlyUSD)").monospacedDigit().fixedSize()
             }
             if canPurchase && plan.permits(target) {
                 Button { open(target) } label: {
@@ -85,7 +88,9 @@ struct AIPlanPicker: View {
                         if pending == target {
                             ProgressView().controlSize(.small)
                         } else {
-                            if current {
+                            if plan.resumeTier == tier {
+                                Text("Continue")
+                            } else if current {
                                 Text("Manage", tableName: "StartupBotMobile")
                             } else if plan.name == nil || plan.isLower(target) {
                                 Text("Choose", tableName: "StartupBotMobile")
@@ -105,7 +110,6 @@ struct AIPlanPicker: View {
             }
         }
         .frame(minHeight: 44)
-        .padding(.vertical, 2)
     }
 
     private func action(_ target: MobileBillingTarget, label: LocalizedStringKey, icon: String) -> some View {
@@ -119,6 +123,7 @@ struct AIPlanPicker: View {
             .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
+        .listRowInsets(EdgeInsets(top: 2, leading: 16, bottom: 2, trailing: 16))
         .accessibilityIdentifier("account-ai-" + target.identifier)
     }
 }

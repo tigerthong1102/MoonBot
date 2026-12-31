@@ -8,6 +8,7 @@
     <string name="billing_choose">เลือก %1$s</string>
     <string name="billing_upgrade">อัปเกรดเป็น %1$s</string>
     <string name="billing_downgrade">ดาวน์เกรดเป็น %1$s</string>
+    <string name="billing_resume">ชำระเงินต่อ</string>
     <string name="billing_manage_plan">จัดการแพ็กเกจ</string>
     <string name="billing_manage">ดูใบแจ้งหนี้</string>
     <string name="billing_loading">กำลังตรวจสอบแพ็กเกจปัจจุบัน…</string>

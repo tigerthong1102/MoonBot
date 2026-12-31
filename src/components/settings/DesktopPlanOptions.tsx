@@ -24,6 +24,9 @@ export function DesktopPlanOptions({ state, comparePlans, openAccount }: {
   const openBilling = window.ogb?.paidPlanChat?.openBilling;
   const unavailable = !openBilling || !billingAccount || busy || failed || requiresSignIn || !!pending;
   const current = offers.findIndex(offer => offer.id === snapshot?.plan);
+  const resume = billingAccount?.resumePlan;
+  const promoted = (target: Target) => resume ? target === resume
+    : current >= 0 && offers.findIndex(offer => offer.id === target) > current;
   const locale = intlLocale();
 
   async function open(target: Target) {
@@ -47,7 +50,8 @@ export function DesktopPlanOptions({ state, comparePlans, openAccount }: {
   }
 
   const action = (target: Target, label: string, price?: string, shortLabel = label) =>
-    <button type="button" className="ui-button ui-button-pill min-w-0 max-w-full h-auto! py-[3px]! whitespace-normal touch:min-h-11!"
+    <button type="button" className={"ui-button ui-button-pill min-w-0 max-w-full h-auto! py-[3px]! whitespace-normal touch:min-h-11!" +
+        (promoted(target) ? " ui-button-primary" : "")}
       data-ai-purchase={target} disabled={unavailable} aria-busy={pending === target}
       aria-label={label} title={t("native.accountChat.browserOpen")} aria-describedby={price} onClick={() => void open(target)}>
       {shortLabel}
@@ -80,7 +84,7 @@ export function DesktopPlanOptions({ state, comparePlans, openAccount }: {
           currencyDisplay: activeLocale() === "vi" ? "code" : "symbol", minimumFractionDigits: 0 }).format(cents / 100);
         const selected = current === index;
         const upgrade = current >= 0 && index > current;
-        const choose = t(upgrade ? "usageMeter.upgrade" : "widget.choose");
+        const choose = t(resume === id ? "cloudHome.continue" : upgrade ? "usageMeter.upgrade" : "widget.choose");
         const priceId = "ai-price-" + id;
         return <article key={id} data-ai-tier={id} aria-current={selected || undefined}
           title={t("cloudBuy.pay.planPaid", {plan: name, price})}
@@ -96,15 +100,15 @@ export function DesktopPlanOptions({ state, comparePlans, openAccount }: {
             {snapshot?.autoRenew === true
               ? action(id, t("cloudAccount.manage") + " · " + name, priceId, t("settings.simple.account.manage"))
               : t("cloudBuy.card.current")}
-          </div> : (index > current || snapshot?.autoRenew === true) && <div className="mt-auto">
-            {action(id, upgrade ? t("usageMeter.upgradeToShort", {plan: name}) : choose + " " + name, priceId, choose)}
+          </div> : (resume ? id === resume : index > current || snapshot?.autoRenew === true) && <div className="mt-auto">
+            {action(id, resume ? choose + " · " + name : upgrade ? t("usageMeter.upgradeToShort", {plan: name}) : choose + " " + name, priceId, choose)}
           </div>}
         </article>;
       })}
     </div>
     {message && !requiresSignIn && <div className="px-4 text-[13px] text-ink-secondary">{message}</div>}
     <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-      {action("credits", t("paidChat.buyCredit"))}
+      {!resume && action("credits", t("paidChat.buyCredit"))}
       {action("billing", t("paidChat.billing"))}
     </div>
   </SettingsGroup>;

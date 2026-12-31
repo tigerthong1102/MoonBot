@@ -422,10 +422,10 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
     if (!g) {
       // A suspended or expired subscription must never resurrect a converted pass.
       if (s.get('SELECT 1 FROM grants WHERE owner=? LIMIT 1',owner)) state.hadPaidPeriod=true;
-      // A first uncompleted purchase has no paid chat to recover. Only expose
-      // a return path when a hosted session actually exists and remains open.
-      if(!state.hadPaidPeriod&&state.pending&&state.eligible&&!state.review&&!state.retryAfter&&
-          c.url&&c.phase!=='paid'&&!c.subscription)state.resumePlan=c.sku;
+      // A past grant blocks legacy pass fallback, but does not belong to the
+      // new unpaid order. Only resume that order's verified hosted session.
+      if(state.pending&&state.eligible&&!state.review&&!state.retryAfter&&
+          plans.has(c.sku)&&checkoutURL.test(c.url)&&c.phase!=='paid'&&!c.subscription)state.resumePlan=c.sku;
       if (c?.subscription && c.phase==='paid' && c.state==='active' && c.renew===1) {
         const last=s.get(`SELECT p.plan,g.end FROM grants g JOIN ai_periods p ON p.grantId=g.id
           WHERE g.owner=? AND g.orderId=? ORDER BY g.start DESC LIMIT 1`,owner,c.orderId);

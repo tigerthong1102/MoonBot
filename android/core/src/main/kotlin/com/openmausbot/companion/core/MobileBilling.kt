@@ -1,6 +1,7 @@
 package com.openmausbot.companion.core
 
 import java.util.UUID
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import okhttp3.MediaType.Companion.toMediaType
@@ -22,6 +23,7 @@ class MobileBilling internal constructor(
     internal val clientID: UUID,
     private val owner: CompanionClient.MobileHistoryScope,
     val plan: MobilePlus?,
+    val resumePlan: BillingTarget?,
 ) {
     val current = BillingTarget.plans.firstOrNull { it.id == plan?.tier }
     internal val generation get() = owner.historyGeneration
@@ -30,14 +32,15 @@ class MobileBilling internal constructor(
         owner.account == other.account && generation == other.historyGeneration
 
     internal fun unchanged(other: MobileBilling) =
-        clientID == other.clientID && matches(other.owner) && scope == other.scope &&
+        clientID == other.clientID && matches(other.owner) && scope == other.scope && resumePlan == other.resumePlan &&
             (if (plan == null) other.plan == null else other.plan != null &&
                 plan.sharesHistory(other.plan) && plan.autoRenew == other.plan.autoRenew)
 
     fun permits(target: BillingTarget): Boolean {
-        if (plan == null) return true
-        if (plan.ends <= System.currentTimeMillis()) return false
+        if (plan != null && plan.ends <= System.currentTimeMillis()) return false
         if (target == BillingTarget.Billing) return true
+        if (resumePlan != null) return target == resumePlan
+        if (plan == null) return true
         if (target == current) return plan.autoRenew == true
         if (plan.settling || plan.receiptReview || plan.reconciling) return false
         if (target == BillingTarget.Credits) return true
@@ -54,7 +57,28 @@ internal suspend fun CompanionClient.readMobileBilling(
     require(owner.account.isNotBlank() && owner.historyGeneration >= 0)
     val status = plusStatus(owner.historyGeneration, confirm) ?: return null
     val plan = MobilePlus.read(plusSessionID, scope, owner, status)
-    val snapshot = MobileBilling(scope, plusSessionID, owner, plan)
+    fun pendingTier(field: String): BillingTarget {
+        val id = status.getValue(field)
+        require(id is JsonPrimitive && id.isString)
+        return BillingTarget.plans.single { it.id == id.content }
+    }
+    val resumePlan = when {
+        "resumePlan" in status -> {
+            require(plan == null && status.keys == setOf("ready", "resumePlan"))
+            pendingTier("resumePlan")
+        }
+        "pendingUpgrade" in status -> {
+            require(plan != null && plan.autoRenew == false && "chatScope" !in status)
+            require(!plan.settling && !plan.receiptReview && !plan.reconciling)
+            val pass = BillingTarget.plans.single { it.id == plan.tier }
+            val upgrade = pendingTier("pendingUpgrade")
+            require(pass == BillingTarget.Plus || pass == BillingTarget.Pro)
+            require(requireNotNull(upgrade.monthlyUsd) > requireNotNull(pass.monthlyUsd))
+            upgrade
+        }
+        else -> null
+    }
+    val snapshot = MobileBilling(scope, plusSessionID, owner, plan, resumePlan)
     return snapshot.takeIf { it.matches(mobileHistoryScope(confirm)) }
 }
 

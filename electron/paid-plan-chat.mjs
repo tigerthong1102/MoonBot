@@ -197,6 +197,13 @@ export function createPaidPlanChat({ account, fetchImpl = fetch }) {
         if (value.ready === false && (value.paid === true || value.pending === true || value.review === true)) {
           throw new Error("Paid plan temporarily unavailable.");
         }
+        if (value.ready === false && value.resumePlan !== undefined) {
+          if (!TIERS.includes(value.resumePlan) || value.settling || value.reconciling ||
+              value.receiptReview || value.renewalReview || value.retryAfter) {
+            throw new Error("Paid plan temporarily unavailable.");
+          }
+          return { ready: false, resumePlan: value.resumePlan };
+        }
         return value.ready === false ? inactivePlan : { ready: false };
       }
       const email = normalizeAccountEmail(value.email);
@@ -220,6 +227,9 @@ export function createPaidPlanChat({ account, fetchImpl = fetch }) {
         (reconciling && (value.settling !== false || value.receiptReview !== false || value.remaining === 0));
       return {
         ready: true,
+        ...(!blocked && !reconciling && value.autoRenew === false && value.chatScope === undefined &&
+          ["plus","pro"].includes(value.plan) && TIERS.indexOf(value.pendingUpgrade) > TIERS.indexOf(value.plan)
+          ? { resumePlan:value.pendingUpgrade } : {}),
         ...(value.attachments === true ? { attachments: true } : {}),
         ...(value.images === true ? { images: true, ...(imageModels !== undefined ? { imageModels } : {}) } : {}),
         ...(reconciling ? { reconciling: true } : {}),
@@ -289,6 +299,7 @@ export function installPaidPlanChat({ ipcMain, guard, session, openExternal, acc
       return { ...display, ...(chatScope && {canPrepare:false}), sessionScope:scope };
     }).catch(error => {
       if (request === revision) {
+        billingScopes.delete(owner);
         // Preserve ownership of any in-flight reply, but fence new sends from every window.
         verified?.allowedModels.clear();
         prepared.clear();
@@ -306,21 +317,26 @@ export function installPaidPlanChat({ ipcMain, guard, session, openExternal, acc
     await session?.restore();
     const owner = account();
     const result = await status(owner);
-    if (!result.ready && result !== inactivePlan) {
+    if (!result.ready && result !== inactivePlan && !result.resumePlan) {
       billingScopes.delete(owner);
       return result;
     }
+    const prior = billingScopes.get(owner);
+    if (prior && prior.resumePlan !== result.resumePlan) billingScopes.delete(owner);
     if (billing !== true || !owner?.accountToken || !owner.sessionId ||
         !owner.userId || !owner.email || owner.cleanupPending || account() !== owner) return result;
-    if (!billingScopes.has(owner)) billingScopes.set(owner, crypto.randomUUID());
-    return { ...result, billingScope: billingScopes.get(owner), email: owner.email };
+    const permit = billingScopes.get(owner) ?? { scope: crypto.randomUUID(), resumePlan: result.resumePlan };
+    billingScopes.set(owner, permit);
+    return { ...result, billingScope: permit.scope, email: owner.email };
   }));
   let opening = false;
   ipcMain.handle("paid-plan:billing", guard("paid-plan:billing", async (_event, input) => {
     if (opening || !openExternal || ![...TIERS, "credits", "billing"].includes(input?.target) ||
         !["vi", "en"].includes(input.lang)) return "failed";
     const owner = account();
-    if (!owner?.accountToken || owner.cleanupPending || !input.scope || billingScopes.get(owner) !== input.scope) return "sign-in";
+    const permit = billingScopes.get(owner);
+    if (!owner?.accountToken || owner.cleanupPending || !input.scope || permit?.scope !== input.scope) return "sign-in";
+    if (permit.resumePlan && input.target !== "billing" && input.target !== permit.resumePlan) return "failed";
     opening = true;
     try {
       return await chat.openBilling(owner, input.target, input.lang, openExternal);

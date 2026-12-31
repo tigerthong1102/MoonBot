@@ -8,6 +8,7 @@
     <string name="billing_choose">%1$s wählen</string>
     <string name="billing_upgrade">Upgrade auf %1$s</string>
     <string name="billing_downgrade">Downgrade auf %1$s</string>
+    <string name="billing_resume">Zahlung fortsetzen</string>
     <string name="billing_manage_plan">Tarif verwalten</string>
     <string name="billing_manage">Rechnungen ansehen</string>
     <string name="billing_loading">Aktueller Tarif wird geprüft…</string>

@@ -162,6 +162,51 @@ final class AIPlanUITests: XCTestCase {
         assertName("Starter", in: app)
     }
 
+    func testPendingSuperUpgradeKeepsPlusWhileCheckoutIsUnpaid() throws {
+        let server = try PlanServer(language: "en", updatedPlan: "Super", section: .superPlan, initialPlan: "plus-pending-super")
+        defer { server.listener.cancel() }
+        let app = openSettings("allowed", port: try server.start())
+        compare(app, language: "en", current: "Startup AI Plus")
+        let resume = app.buttons["account-ai-super"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 8))
+        XCTAssertTrue(resume.label.contains("Continue"))
+        XCTAssertTrue((resume.value as? String)?.contains("$100") == true)
+        for target in ["starter", "plus", "pro", "max", "ultra", "credits"] {
+            XCTAssertFalse(app.buttons["account-ai-" + target].exists)
+        }
+        if !resume.isHittable { app.swipeUp() }
+        XCTAssertTrue(resume.isHittable)
+        resume.tap()
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 15))
+        XCTAssertEqual(XCTWaiter.wait(for: [server.visited], timeout: 45), .completed)
+        app.activate()
+        XCTAssertEqual(XCTWaiter.wait(for: [server.refreshed], timeout: 12), .completed)
+        assertName("Super", in: app)
+    }
+
+    func testResumeCheckoutOnlyOpensThePreviouslySelectedPlan() throws {
+        let server = try PlanServer(language: "en", updatedPlan: "Starter", section: .starter, initialPlan: "resume:starter")
+        defer { server.listener.cancel() }
+        let app = openSettings("allowed", port: try server.start())
+        compare(app, language: "en", current: "No active plan")
+        let resume = app.buttons["account-ai-starter"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 8))
+        XCTAssertTrue(resume.label.contains("Continue"))
+        XCTAssertTrue((resume.value as? String)?.contains("$10") == true)
+        for target in ["plus", "pro", "super", "max", "ultra", "credits"] {
+            XCTAssertFalse(app.buttons["account-ai-" + target].exists)
+        }
+        XCTAssertTrue(app.buttons["account-ai-billing"].exists)
+        resume.tap()
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 15))
+        XCTAssertEqual(XCTWaiter.wait(for: [server.visited], timeout: 45), .completed)
+        app.activate()
+        XCTAssertEqual(XCTWaiter.wait(for: [server.refreshed], timeout: 12), .completed)
+        assertName("Starter", in: app)
+    }
+
     func testRenewingPlusUsesTheCurrentTierForManagementAndOffersLowerPrices() throws {
         let server = try PlanServer(language: "en", updatedPlan: "Plus", section: .plus, initialPlan: "Plus")
         defer { server.listener.cancel() }
@@ -210,7 +255,7 @@ final class AIPlanUITests: XCTestCase {
 }
 
 private final class PlanServer {
-    enum Section: String { case starter, plus, billing, credits }
+    enum Section: String { case starter, plus, superPlan = "super", billing, credits }
     private let section: Section
     let listener: NWListener
     let visited = XCTestExpectation(description: "Safari loaded the expected account section")
@@ -238,17 +283,30 @@ private final class PlanServer {
         listener.newConnectionHandler = { [weak self] connection in
             guard let self else { return }
             connection.start(queue: queue)
-            connection.receive(minimumIncompleteLength: 1, maximumLength: 8192) { data, _, _, _ in
-                let request = String(decoding: data ?? Data(), as: UTF8.self)
-                let path = request.split(separator: " ").dropFirst().first.map(String.init)
-                let (status, body) = self.response(to: path)
-                let response = "HTTP/1.1 \(status)\r\nContent-Type: text/html\r\nCache-Control: no-store\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n\(body)"
-                connection.send(content: Data(response.utf8), completion: .contentProcessed { _ in connection.cancel() })
-            }
+            receiveRequest(on: connection)
         }
         listener.start(queue: queue)
         XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed)
         return try XCTUnwrap(listener.port?.rawValue)
+    }
+
+    private func receiveRequest(on connection: NWConnection, buffer: Data = Data()) {
+        let remaining = 16_384 - buffer.count
+        guard remaining > 0 else { connection.cancel(); return }
+        connection.receive(minimumIncompleteLength: 1, maximumLength: remaining) { [weak self] data, _, complete, error in
+            guard let self, let data, !data.isEmpty, error == nil else { connection.cancel(); return }
+            let bytes = buffer + data
+            guard let headers = bytes.range(of: Data([13, 10, 13, 10])) else {
+                if complete { connection.cancel() }
+                else { self.receiveRequest(on: connection, buffer: bytes) }
+                return
+            }
+            let request = String(decoding: bytes[..<headers.lowerBound], as: UTF8.self)
+            let path = request.split(separator: " ").dropFirst().first.map(String.init)
+            let (status, body) = self.response(to: path)
+            let response = "HTTP/1.1 \(status)\r\nContent-Type: text/html\r\nCache-Control: no-store\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n\(body)"
+            connection.send(content: Data(response.utf8), completion: .contentProcessed { _ in connection.cancel() })
+        }
     }
 
     private func response(to path: String?) -> (String, String) {

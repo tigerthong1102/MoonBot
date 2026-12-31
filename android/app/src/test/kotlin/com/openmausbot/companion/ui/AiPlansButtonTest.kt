@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.openmausbot.companion.BuildConfig
+import com.openmausbot.companion.R
 import com.openmausbot.companion.core.BillingTarget
 import com.openmausbot.companion.core.Connection
 import com.openmausbot.companion.core.Frame
@@ -85,6 +86,73 @@ class AiPlansButtonTest {
     fun directAccountCanCompareSixPlansBeforeChoosingAnUpgradeOnSmallScreens() {
         assertEquals(listOf("starter", "plus", "pro", "super", "max", "ultra"), BillingTarget.plans.map { it.id })
         assertEquals(listOf(10, 20, 50, 100, 200, 500), BillingTarget.plans.map { it.monthlyUsd })
+        val ends = System.currentTimeMillis() + 600000
+        withPlanSheet("""{"ready":true,"plan":"plus","ends":$ends,"remaining":20,"autoRenew":true,"models":["example/small"]}""") { handoffs ->
+            val activity = compose.activity
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithText("Current plan · Startup AI Plus").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithText("Manage plan").assertIsEnabled()
+            compose.onNodeWithText("Upgrade to Plus").assertDoesNotExist()
+            compose.onNodeWithText("View invoices").assertIsEnabled()
+            compose.onNodeWithText("Downgrade to Starter").assertIsEnabled()
+            for (price in listOf(10, 20, 50, 100, 200, 500)) {
+                compose.onNodeWithText("$$price / month").performScrollTo().assertIsDisplayed()
+            }
+            assertTrue(handoffs.isEmpty())
+            assertNull(shadowOf(activity).nextStartedActivity)
+            compose.onNodeWithText("Upgrade to Max").performScrollTo().assertIsEnabled().performClick()
+            compose.waitUntil(10_000) { compose.runOnIdle { shadowOf(activity).peekNextStartedActivity() != null } }
+            assertEquals(listOf("""{"target":"max","lang":"en"}"""), handoffs.toList())
+            assertEquals("https://app.startupbot.ai/billing/handoff#$code", shadowOf(activity).nextStartedActivity.dataString)
+            compose.onNodeWithText(code, substring = true).assertDoesNotExist()
+            assertNull(shadowOf(activity).nextStartedActivity)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "vi-w390dp-h800dp")
+    fun pendingOrderKeepsAllPricesButOnlyResumesTheSelectedTier() {
+        verifyPendingOrder("""{"ready":false,"resumePlan":"starter"}""", BillingTarget.Starter)
+    }
+
+    @Test
+    @Config(qualifiers = "vi-w390dp-h800dp")
+    fun pendingUpgradeStillShowsTheCurrentPassAndOnlyResumesPro() {
+        val ends = System.currentTimeMillis() + 600000
+        verifyPendingOrder(
+            """{"ready":true,"plan":"plus","ends":$ends,"remaining":20,"autoRenew":false,"models":["example/small"],"pendingUpgrade":"pro"}""",
+            BillingTarget.Pro, "Startup AI Plus",
+        )
+    }
+
+    private fun verifyPendingOrder(status: String, pending: BillingTarget, current: String? = null) {
+        withPlanSheet(status) { handoffs ->
+            val activity = compose.activity
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithText("Đang chờ · ${pending.name}").fetchSemanticsNodes().isNotEmpty()
+            }
+            if (current != null) compose.onNodeWithText("Gói hiện tại · $current").assertIsDisplayed()
+            for (tier in BillingTarget.plans) {
+                val row = compose.onNodeWithText(tier.name).performScrollTo().assertIsDisplayed()
+                compose.onNodeWithText("${tier.monthlyUsd} USD / tháng").assertIsDisplayed()
+                if (tier == pending) row.assertIsEnabled() else row.assertIsNotEnabled()
+            }
+            compose.onNodeWithText("Xem hóa đơn").assertIsEnabled()
+            compose.onNodeWithText("Mua thêm Startup AI Credit").assertDoesNotExist()
+            compose.onNodeWithText("Chọn ", substring = true).assertDoesNotExist()
+            compose.onNodeWithText("Nâng lên ", substring = true).assertDoesNotExist()
+            assertTrue(handoffs.isEmpty())
+            assertNull(shadowOf(activity).nextStartedActivity)
+            compose.onNodeWithText("Tiếp tục thanh toán").performScrollTo().assertIsEnabled().performClick()
+            compose.waitUntil(10_000) { compose.runOnIdle { shadowOf(activity).peekNextStartedActivity() != null } }
+            assertEquals(listOf("""{"target":"${pending.id}","lang":"vi"}"""), handoffs.toList())
+            assertEquals("https://app.startupbot.ai/billing/handoff#$code", shadowOf(activity).nextStartedActivity.dataString)
+            assertNull(shadowOf(activity).nextStartedActivity)
+        }
+    }
+
+    private fun withPlanSheet(status: String, verify: (ConcurrentLinkedQueue<String>) -> Unit) {
         val activity = compose.activity
         shadowOf(activity.packageManager).setInstallSourceInfo(activity.packageName, "installer", null, null, "installer", null, 0)
         val base = "https://mobile.example.invalid"
@@ -92,14 +160,13 @@ class AiPlansButtonTest {
             id = "mobile-" + "b".repeat(64), serverEnvironmentId = "startupbot-mobile:$base",
         )
         val handoffs = ConcurrentLinkedQueue<String>()
-        val ends = System.currentTimeMillis() + 600000
         val http = OkHttpClient.Builder().addInterceptor { chain ->
             val req = chain.request()
             val data = when (req.url.encodedPath) {
                 "/.well-known/openmausbot/environment" -> """{"environmentId":"startupbot-mobile:$base","label":"Fixture"}"""
                 "/api/mobile-history" -> """{"account":"fixture","historyGeneration":5}"""
                 "/api/instances" -> """{"instances":[]}"""
-                "/api/mobile-plan/status" -> """{"ready":true,"plan":"plus","ends":$ends,"remaining":20,"autoRenew":true,"models":["example/small"]}"""
+                "/api/mobile-plan/status" -> status
                 "/api/mobile-plan/handoff" -> {
                     handoffs.add(Buffer().also { requireNotNull(req.body).writeTo(it) }.readUtf8())
                     """{"code":"$code"}"""
@@ -119,30 +186,13 @@ class AiPlansButtonTest {
             compose.setContent { CompanionTheme(darkTheme = true) { AiPlansButton(scene.session, account.id, base) } }
             compose.runOnIdle { scene.session.connect() }
             compose.waitUntil(10_000) { compose.runOnIdle { scene.session.accountWorkspaceScope != null } }
-            val link = compose.onNodeWithText("Plan and billing")
+            val link = compose.onNodeWithText(activity.getString(R.string.billing_title))
             if (BuildConfig.BUILD_TYPE != "direct") {
                 link.assertDoesNotExist()
                 return
             }
             link.performClick()
-            compose.waitUntil(10_000) {
-                compose.onAllNodesWithText("Current plan · Startup AI Plus").fetchSemanticsNodes().isNotEmpty()
-            }
-            compose.onNodeWithText("Manage plan").assertIsEnabled()
-            compose.onNodeWithText("Upgrade to Plus").assertDoesNotExist()
-            compose.onNodeWithText("View invoices").assertIsEnabled()
-            compose.onNodeWithText("Downgrade to Starter").assertIsEnabled()
-            for (price in listOf(10, 20, 50, 100, 200, 500)) {
-                compose.onNodeWithText("$$price / month").performScrollTo().assertIsDisplayed()
-            }
-            assertTrue(handoffs.isEmpty())
-            assertNull(shadowOf(activity).nextStartedActivity)
-            compose.onNodeWithText("Upgrade to Max").performScrollTo().assertIsEnabled().performClick()
-            compose.waitUntil(10_000) { compose.runOnIdle { shadowOf(activity).peekNextStartedActivity() != null } }
-            assertEquals(listOf("""{"target":"max","lang":"en"}"""), handoffs.toList())
-            assertEquals("https://app.startupbot.ai/billing/handoff#$code", shadowOf(activity).nextStartedActivity.dataString)
-            compose.onNodeWithText(code, substring = true).assertDoesNotExist()
-            assertNull(shadowOf(activity).nextStartedActivity)
+            verify(handoffs)
         } finally {
             compose.runOnIdle { scene.session.disconnect() }
         }

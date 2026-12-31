@@ -8,6 +8,7 @@
     <string name="billing_choose">Pilih %1$s</string>
     <string name="billing_upgrade">Naik ke paket %1$s</string>
     <string name="billing_downgrade">Turun ke paket %1$s</string>
+    <string name="billing_resume">Lanjutkan pembayaran</string>
     <string name="billing_manage_plan">Kelola paket</string>
     <string name="billing_manage">Lihat faktur</string>
     <string name="billing_loading">Memeriksa paket saat ini…</string>

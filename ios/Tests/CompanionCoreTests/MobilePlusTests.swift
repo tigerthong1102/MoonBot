@@ -127,6 +127,100 @@ final class MobilePlusTests: XCTestCase {
         return try XCTUnwrap(status)
     }
 
+    func testPendingUpgradeKeepsOneTimePlusGrantUntilTheServerConfirmsPro() async throws {
+        let client = try makeClient()
+        let active = #"{"ready":true,"plan":"plus","autoRenew":false,"models":["openrouter/auto"],"remaining":75,"ends":4102444800000}"#
+        PlusRequestStub.state = active
+        let original = try await grant(client)
+        PlusRequestStub.state = String(active.dropLast()) + #","pendingUpgrade":"pro"}"#
+        guard case let .active(billing) = try await client.mobileBillingStatus(beforeDispatch: {}) else {
+            return XCTFail("A pending purchase displaced the active plan")
+        }
+        XCTAssertEqual(billing.pendingUpgrade, .pro)
+        XCTAssertEqual(billing.displayName, "Startup AI Plus")
+        XCTAssertEqual(billing.remaining, 75)
+        XCTAssertTrue(billing.canSend)
+        XCTAssertTrue(billing.canPrepare)
+        XCTAssertTrue(billing.sharesHistory(with: original))
+        let chat = try await grant(client)
+        XCTAssertEqual(chat, original)
+        XCTAssertNil(chat.pendingUpgrade)
+        XCTAssertTrue(chat.canSend)
+        XCTAssertEqual(chat.models, original.models)
+        let prepared = try await client.prepareMobilePlus(chat, model: "openrouter/auto", beforeDispatch: {})
+        XCTAssertTrue(prepared)
+        PlusRequestStub.state = active.replacingOccurrences(of: "plus", with: "pro")
+        let paid = try await grant(client)
+        XCTAssertEqual(paid.displayName, "Startup AI Pro")
+        XCTAssertNil(paid.pendingUpgrade)
+        XCTAssertFalse(paid.sharesHistory(with: original))
+    }
+
+    func testOnlyHigherValidTiersOnOneTimeGrantsCanResumeAnUpgrade() async throws {
+        let client = try makeClient()
+        let base = #"{"ready":true,"plan":"plus","models":["openrouter/auto"],"remaining":75,"ends":4102444800000"#
+        for tier in ["starter", "plus", "billing", "credits", "PRO", "invalid"] {
+            PlusRequestStub.state = base + #","autoRenew":false,"pendingUpgrade":"\#(tier)"}"#
+            guard case let .active(plan) = try await client.mobileBillingStatus(beforeDispatch: {}) else {
+                return XCTFail("An invalid upgrade displaced Plus")
+            }
+            XCTAssertNil(plan.pendingUpgrade)
+            XCTAssertTrue(plan.canSend)
+        }
+        let scope = String(repeating: "a", count: 64)
+        for extra in ["", #","autoRenew":true"#, #","autoRenew":false,"chatScope":"\#(scope)""#] {
+            PlusRequestStub.state = base + extra + #","pendingUpgrade":"pro"}"#
+            guard case let .active(plan) = try await client.mobileBillingStatus(beforeDispatch: {}) else {
+                return XCTFail("An invalid upgrade displaced the existing grant")
+            }
+            XCTAssertNil(plan.pendingUpgrade)
+            XCTAssertTrue(plan.canSend)
+        }
+        for flag in ["settling", "reconciling", "receiptReview", "pending", "review"] {
+            PlusRequestStub.state = base + #","autoRenew":false,"pendingUpgrade":"pro","\#(flag)":true}"#
+            guard case let .active(plan) = try await client.mobileBillingStatus(beforeDispatch: {}) else {
+                return XCTFail("An unverified upgrade displaced Plus")
+            }
+            XCTAssertNil(plan.pendingUpgrade)
+        }
+        PlusRequestStub.state = base.replacingOccurrences(of: "plus", with: "starter") + #","autoRenew":false,"pendingUpgrade":"pro"}"#
+        guard case let .active(starter) = try await client.mobileBillingStatus(beforeDispatch: {}) else {
+            return XCTFail("An invalid pass conversion displaced Starter")
+        }
+        XCTAssertNil(starter.pendingUpgrade)
+    }
+
+    func testResumableCheckoutUsesOneStatusRequestWithoutGrantingChat() async throws {
+        let client = try makeClient()
+        for tier in StartupBotPlanTier.allCases {
+            PlusRequestStub.state = #"{"ready":false,"resumePlan":"\#(tier.rawValue)"}"#
+            let count = PlusRequestStub.requests.count
+            let billing = try await client.mobileBillingStatus(beforeDispatch: {})
+            XCTAssertEqual(billing, .resume(tier))
+            XCTAssertEqual(PlusRequestStub.requests.count, count + 1)
+            let chat = try await client.mobilePlusStatus(beforeDispatch: {})
+            XCTAssertNil(chat)
+        }
+        XCTAssertTrue(PlusRequestStub.requests.allSatisfy { $0.url?.path == "/api/mobile-plan/status" })
+    }
+
+    func testResumableCheckoutRejectsUnknownOrConflictingState() async throws {
+        let client = try makeClient()
+        for invalid in [
+            #"{"ready":false,"resumePlan":"Starter"}"#, #"{"ready":false,"resumePlan":"billing"}"#,
+            #"{"ready":false,"resumePlan":"credits"}"#, #"{"ready":false,"resumePlan":"plus","review":true}"#,
+            #"{"ready":false,"resumePlan":"plus","paid":true}"#,
+            String(available.dropLast()) + #","resumePlan":"plus"}"#
+        ] {
+            PlusRequestStub.state = invalid
+            do { _ = try await client.mobileBillingStatus(beforeDispatch: {}); XCTFail("Unexpected checkout") }
+            catch let error as URLError { XCTAssertEqual(error.code, .cannotParseResponse) }
+        }
+        PlusRequestStub.state = #"{"ready":false}"#
+        let inactive = try await client.mobileBillingStatus(beforeDispatch: {})
+        XCTAssertEqual(inactive, .inactive)
+    }
+
     func testBillingHandoffOnlyUsesSignedInMobileSessionAndApprovedTargets() async throws {
         let client = try makeClient()
         let code = String(repeating: "0123456789abcdef", count: 4)

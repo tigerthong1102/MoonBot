@@ -8,6 +8,7 @@
     <string name="billing_choose">%1$sを選択</string>
     <string name="billing_upgrade">%1$sにアップグレード</string>
     <string name="billing_downgrade">%1$sにダウングレード</string>
+    <string name="billing_resume">支払いを再開</string>
     <string name="billing_manage_plan">プランを管理</string>
     <string name="billing_manage">請求書を表示</string>
     <string name="billing_loading">現在のプランを確認中…</string>

@@ -8,6 +8,7 @@
     <string name="billing_choose">انتخاب %1$s</string>
     <string name="billing_upgrade">ارتقا به %1$s</string>
     <string name="billing_downgrade">تنزل به %1$s</string>
+    <string name="billing_resume">ادامهٔ پرداخت</string>
     <string name="billing_manage_plan">مدیریت طرح</string>
     <string name="billing_manage">مشاهدهٔ صورت‌حساب‌ها</string>
     <string name="billing_loading">در حال بررسی طرح فعلی…</string>

@@ -30,10 +30,22 @@ extension Session {
 }
 
 enum AIPlanStatus: Equatable {
+    enum Terms: Equatable {
+        case fixed, renewing, pendingUpgrade(StartupBotPlanTier)
+    }
+
     case loading, available(String?), unavailable
-    case managed(String, ends: Date, autoRenew: Bool)
+    case resume(StartupBotPlanTier)
+    case managed(String, ends: Date, terms: Terms)
+
+    static func managed(_ name: String, ends: Date, autoRenew: Bool) -> Self {
+        .managed(name, ends: ends, terms: autoRenew ? .renewing : .fixed)
+    }
 
     static func verified(_ plan: MobilePlusPlan) -> Self {
+        if let tier = plan.pendingUpgrade {
+            return .managed(plan.displayName, ends: plan.ends, terms: .pendingUpgrade(tier))
+        }
         let renewing = !plan.canPrepare && plan.autoRenew == true &&
             !plan.settling && !plan.reconciling && !plan.receiptReview
         return .managed(plan.displayName, ends: plan.ends, autoRenew: renewing)
@@ -49,18 +61,30 @@ enum AIPlanStatus: Equatable {
 
     var tier: StartupBotPlanTier? { name.flatMap(StartupBotPlanTier.init(name:)) }
 
+    var resumeTier: StartupBotPlanTier? {
+        switch self {
+        case .resume(let tier), .managed(_, _, .pendingUpgrade(let tier)): tier
+        default: nil
+        }
+    }
+
     func isLower(_ target: MobileBillingTarget) -> Bool {
         guard case let .plan(choice) = target, let tier else { return false }
         return choice.monthlyUSD < tier.monthlyUSD
     }
 
     func permits(_ target: MobileBillingTarget, now: Date = .now) -> Bool {
+        if let resumeTier {
+            if target == .billing { return true }
+            if case let .managed(_, ends, _) = self, ends <= now { return false }
+            return target == .plan(resumeTier)
+        }
         guard case let .plan(choice) = target else { return true }
         if case .available(nil) = self { return true }
         guard let tier else { return false }
         let upgrade = choice.monthlyUSD > tier.monthlyUSD
-        if case let .managed(_, ends, renews) = self {
-            return ends > now && (renews || upgrade)
+        if case let .managed(_, ends, terms) = self {
+            return ends > now && (terms == .renewing || upgrade)
         }
         return upgrade
     }
@@ -99,6 +123,21 @@ struct StandaloneAccountSection<Profile: View>: View {
     var body: some View {
         Section {
             profile
+                // A Form fans Section modifiers out to its children. Present once
+                // from the stable account row, even when returning from Safari.
+                .sheet(isPresented: $showingPlans, onDismiss: cancelOpening) {
+                    if current && link != nil {
+                        AIPlanPicker(plan: displayedPlan, canPurchase: eligible, pending: pending, failed: $failed,
+                                     refresh: { refresh = UUID() }, open: open)
+                    } else {
+                        ProgressView()
+                    }
+                }
+                .onChange(of: session.accountWorkspaceScope) { _, _ in
+                    cancelOpening()
+                    showingPlans = false
+                    billingFrom = nil
+                }
                 .task(id: current) {
                     eligible = false
                     guard current, let link else { return }
@@ -137,19 +176,6 @@ struct StandaloneAccountSection<Profile: View>: View {
         } header: {
             Text("Standalone account", tableName: "StartupBotMobile")
         }
-        .sheet(isPresented: $showingPlans, onDismiss: cancelOpening) {
-            if current && link != nil {
-                AIPlanPicker(plan: displayedPlan, canPurchase: eligible, pending: pending, failed: $failed,
-                             refresh: { refresh = UUID() }, open: open)
-            } else {
-                ProgressView()
-            }
-        }
-        .onChange(of: session.accountWorkspaceScope) { _, _ in
-            cancelOpening()
-            showingPlans = false
-            billingFrom = nil
-        }
     }
 
     private var displayedPlan: AIPlanStatus {
@@ -175,6 +201,7 @@ struct StandaloneAccountSection<Profile: View>: View {
             catch { return .unavailable }
         }, needsRetry: { result in
             plan = result
+            if case .resume = result { return billingFrom != nil }
             if let name = result.name { return name == billingFrom }
             if case .available(nil) = result { checkUsage = false }
             return true
@@ -186,24 +213,34 @@ struct StandaloneAccountSection<Profile: View>: View {
         #if DEBUG && AI_PLAN_FIXTURE && targetEnvironment(simulator)
         guard let preview = AIPlanPreview.current else { throw CancellationError() }
         let name = try await preview.activePlan()
+        if let name, name.hasPrefix("resume:") {
+            guard let tier = StartupBotPlanTier(rawValue: String(name.dropFirst("resume:".count))) else { return .unavailable }
+            return .resume(tier)
+        }
+        if name == "plus-pending-super" {
+            return .managed("Startup AI Plus", ends: Date(timeIntervalSince1970: 4_102_444_800), terms: .pendingUpgrade(.super))
+        }
         if preview.scenario == "renewing", let name {
             return .managed(name, ends: Date(timeIntervalSince1970: 4_102_444_800), autoRenew: true)
         }
         return .available(name)
         #else
-        guard let scope = session.accountWorkspaceScope, scope.identity.connectionID == connectionID,
+        guard current, let scope = session.accountWorkspaceScope, scope.identity.connectionID == connectionID,
               scope.identity.clientRevision == revision else { throw CancellationError() }
-        let status = await session.readMobilePlus(scope)
-        if case let .active(entry) = status { return .verified(entry.plan) }
-        if !checkUsage {
-            if case .unavailable = status { return .unavailable }
-            return .available(nil)
+        let status = try? await session.accountWorkspaceRequest(scope) { client in
+            try await client.mobileBillingStatus(beforeDispatch: session.workspaceDispatch(scope))
         }
+        switch status {
+        case .active(let grant): return .verified(grant)
+        case .resume(let tier): return .resume(tier)
+        case .inactive, nil: break
+        }
+        if !checkUsage { return status == nil ? .unavailable : .available(nil) }
         try Task.checkCancellation()
         guard current, scope == session.accountWorkspaceScope else { throw CancellationError() }
         let snapshot = try await session.accountUsage(connectionID: connectionID, revision: revision)
         if let commercial = snapshot.usage.commercial, commercial.active { return .available(commercial.name) }
-        if case .unavailable = status { return .unavailable }
+        if status == nil { return .unavailable }
         return .available(nil)
         #endif
     }
@@ -260,7 +297,7 @@ struct StandaloneAccountSection<Profile: View>: View {
                 let url = try await destination(target, scope: scope)
                 await updateEligibility(link, onTap: true)
                 guard allowed() else { return }
-                billingFrom = plan.name
+                billingFrom = plan.name ?? "" // A first purchase may still be settling on return.
                 if !(await UIApplication.shared.open(url)), allowed() {
                     failed = true
                     billingFrom = nil

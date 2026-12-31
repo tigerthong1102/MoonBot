@@ -126,3 +126,52 @@ test("only an active user gesture in the packaged local preload can request bill
   assert.equal(calls[0][0], "paid-plan:billing");
   assert.deepEqual({...calls[0][1]}, {target:"pro",lang:"vi",scope:"scope"});
 });
+
+test("a pending checkout rotates the purchase scope and authorizes only that tier and invoices", async () => {
+  let state = {ready:false};
+  const f = fixture({status: () => Response.json(state)});
+  const first = await f.status();
+  for (const target of ["starter", "plus", "pro", "super", "max", "ultra"]) {
+    state = {ready:false, resumePlan:target};
+    const shown = await f.status();
+    assert.equal(shown.resumePlan, target);
+    assert.equal(shown.ready, false);
+    assert.equal(shown.sessionScope, undefined);
+    assert.notEqual(first.billingScope, shown.billingScope);
+    assert.equal(await f.launch(first.billingScope, target), "sign-in");
+    const count = f.calls.length;
+    assert.equal(await f.launch(shown.billingScope, target === "starter" ? "plus" : "starter"), "failed");
+    assert.equal(await f.launch(shown.billingScope, "credits"), "failed");
+    assert.equal(f.calls.length, count);
+    assert.equal(await f.launch(shown.billingScope, "billing"), "opened");
+    assert.equal(await f.launch(shown.billingScope, target), "opened");
+    assert.equal(JSON.parse(f.calls.at(-1).options.body).target, target);
+  }
+  for (const invalid of [{resumePlan:"bogus"}, {review:true}, {paid:true}, {retryAfter:10}, {reconciling:true}]) {
+    state = {ready:false, resumePlan:"pro"};
+    const {billingScope} = await f.status();
+    Object.assign(state, invalid);
+    await assert.rejects(f.status());
+    assert.equal(await f.launch(billingScope, "pro"), "sign-in");
+  }
+});
+
+test("continuing an upgrade preserves the one-time Plus entitlement and does not expose a second upgrade", async () => {
+  const pass = {ready:true, plan:"plus", email:user().email, autoRenew:false, ends:Date.now()+60000,
+    remaining:72, models:["openrouter/auto"], pendingUpgrade:"super"};
+  const f = fixture({status:pass});
+  const shown = await f.status();
+  assert.equal(shown.plan, "plus");
+  assert.equal(shown.resumePlan, "super");
+  assert.ok(shown.sessionScope);
+  assert.equal(await f.launch(shown.billingScope, "pro"), "failed");
+  assert.equal(f.calls.length, 0);
+  assert.equal(await f.launch(shown.billingScope, "super"), "opened");
+  assert.equal(f.calls.length, 1);
+  for (const patch of [{autoRenew:true}, {chatScope:"a".repeat(64)}, {pendingUpgrade:"starter"},
+                       {pendingUpgrade:"plus"}, {pendingUpgrade:"wrong"}, {settling:true}]) {
+    const other = await fixture({status:{...pass,...patch}}).status();
+    assert.equal(other.plan, "plus");
+    assert.equal(other.resumePlan, undefined);
+  }
+});

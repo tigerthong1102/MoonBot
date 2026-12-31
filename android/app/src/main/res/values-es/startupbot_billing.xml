@@ -8,6 +8,7 @@
     <string name="billing_choose">Elegir %1$s</string>
     <string name="billing_upgrade">Subir a %1$s</string>
     <string name="billing_downgrade">Bajar a %1$s</string>
+    <string name="billing_resume">Continuar con el pago</string>
     <string name="billing_manage_plan">Gestionar plan</string>
     <string name="billing_manage">Ver facturas</string>
     <string name="billing_loading">Comprobando tu plan actual…</string>

@@ -8,6 +8,7 @@
     <string name="billing_choose">Chọn %1$s</string>
     <string name="billing_upgrade">Nâng lên %1$s</string>
     <string name="billing_downgrade">Hạ xuống %1$s</string>
+    <string name="billing_resume">Tiếp tục thanh toán</string>
     <string name="billing_manage_plan">Quản lý gói</string>
     <string name="billing_manage">Xem hóa đơn</string>
     <string name="billing_loading">Đang kiểm tra gói hiện tại…</string>

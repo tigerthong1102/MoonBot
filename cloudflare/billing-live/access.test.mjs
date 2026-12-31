@@ -1,4 +1,5 @@
 import {test} from 'node:test';
+import {planForUser} from './app-plan.mjs';
 import assert from 'node:assert/strict';
 import {randomBytes,createHash} from 'node:crypto';
 import {handle,approved,verifiedBuyer} from './access.mjs';
@@ -495,4 +496,38 @@ test('customer sessions report verified auto-renewal separately from checkout an
    monthly.status=async()=>({...verified,...change});
    assert.equal((await session()).autoRenew,undefined);
  }
+});
+
+test('a paused upgrade keeps the paid pass in chat and only suggests the unpaid higher tier in native billing',async()=>{
+ const f=passBridge();
+ const route=routes(f.env);
+ Object.assign(f.pass,{email,remaining:45,models:['openrouter/auto']});
+ Object.assign(f.status,{pending:true,plan:'super',resumePlan:'super',review:false,retryAfter:0});
+ const view=via=>planForUser(route,f.user,'status',{},via);
+ const native=await view('native');
+ assert.equal(native.pendingUpgrade,'super');
+ assert.equal(native.plan,'plus');
+ assert.equal(native.ready,true);
+ assert.equal(native.autoRenew,false);
+ assert.equal(native.chatScope,undefined);
+ assert.equal((await view('app')).pendingUpgrade,undefined);
+ assert.equal((await route.request('draft',f.user,{})).reply,'pass');
+ for(const patch of [{review:true},{retryAfter:3},{pending:false},{eligible:false},
+                     {resumePlan:'max'},{plan:'starter',resumePlan:'starter'}]){
+   const saved={...f.status};
+   Object.assign(f.status,patch);
+   assert.equal((await view('native')).pendingUpgrade,undefined);
+   Object.assign(f.status,saved);
+ }
+ let lookups=0;
+ for(const receipt of [null,{...f.payment,paymentId:null},{...f.payment,amount:4999},'unavailable']){
+   f.prior.receipt=async()=>{lookups++;if(receipt==='unavailable')throw Error('unavailable');return receipt};
+   const snapshot=await view('native');
+   assert.equal(snapshot.pendingUpgrade,undefined);
+   assert.equal(snapshot.plan,'plus');
+   assert.equal(snapshot.ready,true);
+   assert.equal((await route.request('draft',f.user,{})).reply,'pass');
+ }
+ assert.equal(lookups,4);
+ assert.deepEqual(f.orders,[]);
 });

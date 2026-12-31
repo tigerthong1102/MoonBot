@@ -8,6 +8,7 @@
     <string name="billing_choose">Choisir %1$s</string>
     <string name="billing_upgrade">Passer au forfait supérieur %1$s</string>
     <string name="billing_downgrade">Passer au forfait inférieur %1$s</string>
+    <string name="billing_resume">Reprendre le paiement</string>
     <string name="billing_manage_plan">Gérer le forfait</string>
     <string name="billing_manage">Voir les factures</string>
     <string name="billing_loading">Vérification du forfait actuel…</string>

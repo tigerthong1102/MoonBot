@@ -8,6 +8,7 @@
     <string name="billing_choose">選擇 %1$s</string>
     <string name="billing_upgrade">升級至 %1$s</string>
     <string name="billing_downgrade">降級至 %1$s</string>
+    <string name="billing_resume">繼續付款</string>
     <string name="billing_manage_plan">管理方案</string>
     <string name="billing_manage">查看發票</string>
     <string name="billing_loading">正在確認目前方案…</string>

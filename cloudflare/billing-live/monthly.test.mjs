@@ -2419,7 +2419,18 @@ for (const first of ['active', 'cancelled']) {
       status:'canceled', eligible:true, ready:false, autoRenew:false, pending:0,
       grants:1, writes:['POST'],
     });
-    assert.ok((await f.purchase(buyer, proPlan)).id);
+    const newSession = await f.purchase(buyer, proPlan);
+    const count = f.sessions.size;
+    const resumed = await f.service.status(buyer);
+    assert.equal(resumed.hadPaidPeriod, true);
+    assert.equal(resumed.paid, false);
+    assert.equal(resumed.ready, false);
+    assert.equal(resumed.resumePlan, proPlan.id);
+    assert.deepEqual(await planForUser({request:async()=>resumed},buyer,'status',{},'native'),
+      {ready:false,resumePlan:proPlan.id});
+    assert.equal((await f.service.status(buyer, starter.id)).eligible, false);
+    assert.equal((await f.purchase(buyer, proPlan)).id, newSession.id);
+    assert.equal(f.sessions.size, count);
   });
 }
 

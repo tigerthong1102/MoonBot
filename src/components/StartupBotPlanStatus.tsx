@@ -20,7 +20,7 @@ export function useStartupBotPlan(local = true, billing = false) {
   const bridge = local && !window.ogb?.remoteClient?.active ? window.ogb?.paidPlanChat : undefined;
   const personal = bridge ? window.ogb?.personalAccount : undefined;
   const [snapshot, setSnapshot] = useState<Snapshot>();
-  const [billingAccount, setBillingAccount] = useState<{scope: string; email: string} | null>();
+  const [billingAccount, setBillingAccount] = useState<{scope: string; email: string; resumePlan?: keyof typeof planNames} | null>();
   const [requiresSignIn, setRequiresSignIn] = useState(false);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -35,7 +35,7 @@ export function useStartupBotPlan(local = true, billing = false) {
     void bridge.status(billing).then(value => {
       if (request !== revision.current) return;
       if (billing) setBillingAccount(value.billingScope && value.email && !value.requiresSignIn
-        ? {scope: value.billingScope, email: value.email} : null);
+        ? {scope: value.billingScope, email: value.email, resumePlan: value.resumePlan} : null);
       setRequiresSignIn("requiresSignIn" in value && value.requiresSignIn === true);
       setFailed(false);
       setSnapshot(value.ready && value.accountId && value.sessionScope && value.plan && value.ends && value.ends > Date.now()

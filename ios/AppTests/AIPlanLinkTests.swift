@@ -55,6 +55,38 @@ final class AIPlanLinkTests: XCTestCase {
         }
     }
 
+    func testResumableCheckoutOnlyOffersTheExactPlanAndInvoices() {
+        for tier in StartupBotPlanTier.allCases {
+            let status = AIPlanStatus.resume(tier)
+            XCTAssertNil(status.name)
+            XCTAssertNil(status.tier)
+            XCTAssertEqual(status.resumeTier, tier)
+            XCTAssertTrue(status.permits(.billing))
+            XCTAssertFalse(status.permits(.credits))
+            for candidate in StartupBotPlanTier.allCases {
+                XCTAssertEqual(status.permits(.plan(candidate)), candidate == tier)
+            }
+        }
+    }
+
+    func testPendingUpgradeRetainsCurrentPlusAndOnlyResumesPro() {
+        let now = Date()
+        let end = now.addingTimeInterval(60)
+        let status = AIPlanStatus.managed("Startup AI Plus", ends: end, terms: .pendingUpgrade(.pro))
+        XCTAssertEqual(status.name, "Startup AI Plus")
+        XCTAssertEqual(status.tier, .plus)
+        XCTAssertEqual(status.resumeTier, .pro)
+        XCTAssertTrue(status.permits(.billing, now: now))
+        XCTAssertFalse(status.permits(.credits, now: now))
+        for tier in StartupBotPlanTier.allCases {
+            XCTAssertEqual(status.permits(.plan(tier), now: now), tier == .pro)
+        }
+        XCTAssertFalse(status.permits(.plan(.pro), now: end))
+        let confirmed = AIPlanStatus.managed("Startup AI Pro", ends: end, autoRenew: true)
+        XCTAssertNil(confirmed.resumeTier)
+        XCTAssertEqual(confirmed.tier, .pro)
+    }
+
     func testOnlyVerifiedActiveAutoRenewalOffersLowerPlans() {
         let now = Date()
         let end = now.addingTimeInterval(60)

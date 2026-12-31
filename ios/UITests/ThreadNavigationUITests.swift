@@ -1532,6 +1532,7 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertFalse(note.exists)
     }
 
+    @MainActor
     func testCompanyKenQuestionSurvivesMemoryChangeAndOversizedRequest() async throws {
         let app = launchPreview(standalone: true, home: true, companyCount: 1, companyAccess: "-company-memory-limit")
         app.buttons["Settings"].firstMatch.tap()

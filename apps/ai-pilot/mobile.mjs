@@ -12,7 +12,7 @@ import { historyQuery } from "../../shared/account-transcript.mjs";
 import { MOBILE_ASSISTANT, MOBILE_TITLE, createPromptThread } from "./mobile-identity.mjs";
 import {workAdmission,requireFresh as requireCompanySource} from "./opc-work.mjs";
 import { opcEntitled } from "./opc-commercial.mjs";
-import {planDelivery} from "./opc-delivery.mjs";
+import {pendingMemoryWork,planDelivery} from "./opc-delivery.mjs";
 import {includeKenOffer,kenSource,kenTurn,matchesKenTurn} from "./opc-ken-turn.mjs";
 import {nativeCompany} from "./opc-native.mjs";
 import { expireCompanyUploads, kenMemory, memoryActions } from "./opc-memory.mjs";
@@ -138,7 +138,8 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       return sessions.issue(res,owner,...args);
     });
   }
-  const company = companyStore(db,{pendingCompany:(owner,id)=>pendingKen(owner,id)});
+  const company = companyStore(db,{pendingCompany:(owner,id)=>pendingKen(owner,id),
+    pendingMemory:pendingMemoryWork(db,(owner,id)=>pendingKen(owner,id),()=>settings.commercial?.ken)});
   const admitWork = workAdmission();
   const canUseCompany = (owner,current) => {
     if (settings.commercial?.usage?.(owner)?.active) return true;

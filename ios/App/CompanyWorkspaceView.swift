@@ -171,7 +171,6 @@ private struct LiveCompanyWorkspace: View {
     private var setup: CompanySetup { draft.setup }
     @State private var editing = false
     @State private var renaming = false
-    @State private var confirmingDuplicate = false
     @State private var confirmingCreationDiscard = false
     private var canResumeRename: Bool {
         guard let owner, let record, let rename else { return false }
@@ -233,7 +232,7 @@ private struct LiveCompanyWorkspace: View {
                     } else if editing {
                         SheetBackButton {
                             if preview { preview = false }
-                            else { editing = false; draft.resumeEditing = false }
+                            else { returnToDirectory() }
                         }.disabled(busy)
                     } else if record != nil {
                         SheetBackButton { run(nil) }.disabled(busy)
@@ -285,7 +284,6 @@ private struct LiveCompanyWorkspace: View {
             } else {
                 kenLimited = false
                 kenTooLong = false
-                confirmingDuplicate = false
                 confirmingCreationDiscard = false
                 if busy && confirmingChange { failed = true }
                 cancelRequest()
@@ -392,6 +390,47 @@ private struct LiveCompanyWorkspace: View {
         editing = true
     }
 
+    private func returnToDirectory() {
+        guard current, phase == .active, !busy else { return }
+        preview = false
+        editing = false
+        draft.resumeEditing = false
+    }
+
+    @ViewBuilder private func creationActions(_ index: CompanyIndex) -> some View {
+        if draft.possibleDuplicate(in: index) {
+            let warning = Text("A new profile with this name appeared. Check it in the list before creating another.")
+            Section {
+                warning.fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("company-duplicate-warning")
+                Button {
+                    companyQuery = ""
+                    returnToDirectory()
+                } label: {
+                    Label("Business profiles", systemImage: "list.bullet")
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                }
+                .accessibilityIdentifier("company-duplicate-review")
+                Button { createCompany(index, confirmedDuplicate: true) } label: {
+                    Label {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("Create")
+                            Text(verbatim: setup.name).font(.subheadline).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    } icon: { Image(systemName: "plus") }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                }
+                .accessibilityLabel(Text("Create"))
+                .accessibilityValue(Text(verbatim: setup.name))
+                .accessibilityHint(warning)
+                .accessibilityIdentifier("company-duplicate-create")
+            }
+        } else {
+            Button("Save") { createCompany(index) }
+        }
+    }
+
     @ViewBuilder private func companySetup(_ index: CompanyIndex) -> some View {
         if !profilesOnly { Text("Only save information you may store on this pilot server.") }
         if preview {
@@ -405,15 +444,7 @@ private struct LiveCompanyWorkspace: View {
                 KenReference(title: "Target customers", value: setup.audience)
                 KenReference(title: "Source", value: setup.source)
             }
-            Button("Save") {
-                if draft.possibleDuplicate(in: index) { confirmingDuplicate = true }
-                else { createCompany(index) }
-            }
-            .alert("A new profile with this name appeared. Check it in the list before creating another.",
-                   isPresented: $confirmingDuplicate) {
-                Button("Cancel", role: .cancel) {}
-                Button("Create") { createCompany(index, confirmedDuplicate: true) }
-            }
+            creationActions(index)
         } else {
             Section {
                 TextField("Company name", text: $draft.setup.name)
@@ -442,9 +473,9 @@ private struct LiveCompanyWorkspace: View {
     }
 
     private func createCompany(_ index: CompanyIndex, confirmedDuplicate: Bool = false) {
-        guard current, phase == .active, !busy, editing, preview, self.index?.version == index.version,
-              draft.prepareCreation(in: index, confirmedDuplicate: confirmedDuplicate) else { return }
-        run(.create(setup, version: index.version, language: draft.language.companyCode))
+        guard current, phase == .active, !busy, editing, preview, let latest = self.index, latest.version == index.version,
+              draft.prepareCreation(in: latest, confirmedDuplicate: confirmedDuplicate) else { return }
+        run(.create(setup, version: latest.version, language: draft.language.companyCode))
     }
 
     private func displayedName(_ value: CompanyRecord) -> String {

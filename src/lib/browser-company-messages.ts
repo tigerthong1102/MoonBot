@@ -48,6 +48,7 @@ export const profileMessageKeys: ReadonlyMap<string, LocaleKey> = new Map<string
   ["updatedAt", "chat.preview.updated"],
   ["registrationSaved", "common.saved"],
   ["registrationDraft", "kenGoal.draft"],
+  ["chooseFile", "browser.page.chooseFile"],
   ["search", "settings.search"],
   ["paused", "settings.aiTwin.paused"],
   ["chief", "chat.chiefOfStaff"],

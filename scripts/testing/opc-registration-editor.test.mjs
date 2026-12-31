@@ -227,6 +227,8 @@ it.each([true, false])("compares the edited field after a registration conflict 
   await vi.waitFor(() => expect(form.querySelector("[data-registration-saved] bdi")?.textContent).toBe("New <name>"));
   expect(form.querySelector("[name=legalName]").value).toBe("Alice draft");
   expect(form.querySelector("[name=number]").value).toBe("200");
+  expect(notice.textContent).toBe("");
+  expect(content.querySelector("button").textContent).toBe(companyText("en")("memoryBack"));
   expect(form.querySelectorAll("[data-registration-saved]")).toHaveLength(1);
   form.requestSubmit();
   const leave = vi.fn();
@@ -248,4 +250,23 @@ it("never compares unrelated registration data after losing access", async () =>
   await vi.waitFor(() => expect(content.children).toHaveLength(0));
   expect(notice.textContent).toContain(companyText("en")("opc_disabled"));
   expect(writes).toHaveLength(1);
+});
+
+it("refreshes a conflicting removal without claiming it was saved or replaying it", async () => {
+  const { edit, content, button, notice, writes } = await open({
+    save: () => { throw Object.assign(Error(), { code: "opc_changed", status: 409 }); },
+    reread: () => ({ id: "studio", revision: 3, registration: { legalName: "Retained LLC" } }),
+  });
+  await edit(false);
+  const t = companyText("en");
+  button(t("registrationClear")).click();
+  button(t("registrationClear")).click();
+  await vi.waitFor(() => expect(notice.querySelector("button")).toBeTruthy());
+  notice.querySelector("button").click();
+  await vi.waitFor(() => expect(content.querySelector("[name=legalName]")?.value).toBe("Retained LLC"));
+  expect(notice.textContent).toBe("");
+  expect(content.querySelector("[data-registration-saved]")).toBeNull();
+  expect(content.querySelector("[name=legalName]").readOnly).toBe(false);
+  expect(writes).toHaveLength(1);
+  expect(writes[0].registration).toBeNull();
 });

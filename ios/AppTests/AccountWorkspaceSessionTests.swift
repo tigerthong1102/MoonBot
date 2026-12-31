@@ -1543,18 +1543,29 @@ final class AccountWorkspaceSessionTests: XCTestCase {
         let after = try JSONDecoder().decode(CompanyIndex.self, from: Data("""
         {"version":2,"companies":[{"id":"one","name":"Aster Lab"},{"id":"two","name":"ASTER LAB"}]}
         """.utf8))
+        XCTAssertFalse(draft.prepareCreation(in: first, confirmedDuplicate: true))
         XCTAssertTrue(draft.prepareCreation(in: first))
         XCTAssertFalse(draft.possibleDuplicate(in: first))
         draft.bind(to: .init(identity: identity, liveRevision: UUID()), owner: owner, canCreate: true)
         XCTAssertTrue(draft.possibleDuplicate(in: after))
         XCTAssertFalse(draft.prepareCreation(in: after))
+        draft.begin(in: Locale(identifier: "en_US"))
+        draft.resumeEditing = false
+        XCTAssertTrue(draft.needsDiscardConfirmation)
+        draft.begin(in: Locale(identifier: "en_US"))
+        XCTAssertEqual(draft.setup.name, " Aster Lab ")
+        XCTAssertEqual(draft.setup.source, "Notes")
+        XCTAssertTrue(draft.possibleDuplicate(in: after))
+        XCTAssertFalse(draft.prepareCreation(in: after))
         draft.setup.name = "Aster Films"
         XCTAssertFalse(draft.possibleDuplicate(in: after))
+        XCTAssertFalse(draft.prepareCreation(in: after, confirmedDuplicate: true))
         draft.setup.name = "aster lab"
         XCTAssertFalse(draft.prepareCreation(in: after))
         var authorized = draft
         XCTAssertTrue(authorized.prepareCreation(in: after, confirmedDuplicate: true))
         XCTAssertFalse(authorized.possibleDuplicate(in: after))
+        XCTAssertFalse(authorized.prepareCreation(in: after, confirmedDuplicate: true))
         draft.bind(to: scope, owner: .init(account: "owner", historyGeneration: 2), canCreate: true)
         draft.setup.name = "aster lab"
         XCTAssertFalse(draft.possibleDuplicate(in: after))

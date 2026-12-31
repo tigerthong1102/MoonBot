@@ -1,9 +1,24 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { Card, SettingRow, Switch } from "./SettingsPrimitives";
+import { Card, SettingRow, SettingsFoldRow, Switch } from "./SettingsPrimitives";
 
 describe("settings primitives", () => {
+  it("mirrors only the closed disclosure chevron and aligns titles to the reading direction", () => {
+    const fold = (open: boolean) => renderToStaticMarkup(createElement(SettingsFoldRow, {
+      id: "business-profiles",
+      title: "Business profiles",
+      open,
+      onToggle: () => {},
+    }));
+    const closed = fold(false);
+    const expanded = fold(true);
+    expect(closed).toContain("text-start");
+    expect(closed).toContain("rtl:-scale-x-100");
+    expect(expanded).toContain("rotate-90");
+    expect(expanded).not.toContain("rtl:-scale-x-100");
+  });
+
   it("lays out a labeled setting and keeps its status outside the control column", () => {
     const html = renderToStaticMarkup(createElement(SettingRow, {
       title: "Language",

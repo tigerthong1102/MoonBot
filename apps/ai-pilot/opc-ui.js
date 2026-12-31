@@ -270,7 +270,7 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
     let baseline=current;
     const changed=()=>Object.entries(fields).some(([name,field])=>field.value!==(baseline?.[name] ?? ""));
     const leave=guardEditor(form,changed);
-    const returnButton=button("back",()=>leave(()=>request("read",{id})));
+    const returnButton=button("memoryBack",()=>leave(()=>request("read",{id})));
     const save=registration=>{
       const reconcile=(conflict=false)=>request("registrationRead",{id},fresh=>{
         if (fresh.id!==id || !Number.isSafeInteger(fresh.revision) ||
@@ -283,7 +283,7 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
         const matches=registration===null ? fresh.registration===null :
           Object.entries(registration).every(([name,value])=>fresh.registration?.[name]===value);
         if (!conflict && matches && fresh.revision===details.revision+1) return registrationForm(record,fresh);
-        notice.textContent=t("registrationReload");
+        if (!changed()) return registrationForm(record,fresh);
         for (const [name,field] of Object.entries(fields)) {
           const saved=fresh.registration?.[name] ?? "";
           if (field.value===(current?.[name] ?? "")) {

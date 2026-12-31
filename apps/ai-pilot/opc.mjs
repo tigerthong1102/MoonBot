@@ -118,7 +118,7 @@ function indexPage(rows, version) {
   return {version,companies};
 }
 
-export function companyStore(db, {localOnly = false, privateProfile = false, pendingCompany} = {}) {
+export function companyStore(db, {localOnly = false, privateProfile = false, pendingCompany, pendingMemory = pendingCompany} = {}) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS opc_companies(
       owner TEXT NOT NULL, id TEXT NOT NULL, revision INTEGER NOT NULL, state TEXT NOT NULL,
@@ -141,7 +141,7 @@ export function companyStore(db, {localOnly = false, privateProfile = false, pen
     END;
   `);
   const registration = !localOnly || privateProfile ? companyRegistrations(db) : null;
-  const memory = registration && companyMemory(db,pendingCompany);
+  const memory = registration && companyMemory(db,pendingMemory);
   const protectedRecord = registration && db.prepare("SELECT revision FROM opc_registrations WHERE owner=? AND id=? AND data IS NOT NULL");
   const history = outcomeHistory(db);
   const list = db.prepare("SELECT id,revision,json_extract(state,'$.profile.name') AS name FROM opc_companies WHERE owner=? AND id>? ORDER BY id");

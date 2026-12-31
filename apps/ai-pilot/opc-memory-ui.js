@@ -195,6 +195,11 @@ export function memoryLibrary({id,content,node,t,button,request,guardEditor,pick
       title.required=true;
       const file=field("file");
       file.type="file";
+      const pick=node("span");
+      pick.dataset.memoryFile=t("chooseFile");
+      file.setAttribute("aria-label",t("chooseFile"));
+      file.replaceWith(pick);
+      pick.append(file);
       form.append(node("small",t("memoryUpload")));
       file.accept=Object.keys(mime).map(ext=>"."+ext).join(",");
       if (prior?.file) form.append(node("p",prior.file.name));
@@ -295,6 +300,7 @@ export function memoryLibrary({id,content,node,t,button,request,guardEditor,pick
       file.onchange=async()=>{
         if (extracting) return;
         const source=file.files[0];
+        pick.dataset.memoryFile=t("chooseFile");
         approved.checked=false;
         dirty=true;
         if (title.value===generatedTitle) title.value="";
@@ -309,6 +315,7 @@ export function memoryLibrary({id,content,node,t,button,request,guardEditor,pick
           message.textContent=t("memoryUpload");
           return;
         }
+        pick.dataset.memoryFile=source.name;
         if (!title.value) {
           title.value=source.name.slice(0,120).replace(/[\ud800-\udbff]$/,"");
           generatedTitle=title.value;

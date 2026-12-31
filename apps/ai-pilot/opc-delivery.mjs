@@ -3,6 +3,25 @@ import {approvedRevision} from "./opc-memory.mjs";
 import {managedPlan} from "./opc.mjs";
 import {Fault} from "./ledger.mjs";
 
+function retireInvalidated(db,owner,id,ken) {
+  if (!db.isTransaction || !ken?.receipt ||
+      !db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='opc_delivery_invalidations'").get()) return;
+  const row=db.prepare(
+    "SELECT i.task,i.request,i.revision FROM opc_delivery_invalidations i "+
+    "JOIN opc_deliveries d USING(owner,company,task,request) WHERE i.owner=? AND i.company=? AND d.expires>?")
+    .get(owner,id,Date.now());
+  if (!row || !ken.receipt(owner,id,row.task,row.request)) return;
+  db.prepare("UPDATE opc_companies SET revision=revision+1 WHERE owner=? AND id=? AND revision=?")
+    .run(owner,id,row.revision);
+  db.prepare("DELETE FROM opc_deliveries WHERE owner=? AND company=? AND task=? AND request=?")
+    .run(owner,id,row.task,row.request);
+  return true;
+}
+
+export function pendingMemoryWork(db,pending,getKen) {
+  return (owner,id)=>pending(owner,id) && (!retireInvalidated(db,owner,id,getKen()) || pending(owner,id));
+}
+
 // Keep an undelivered completion local to the originating mobile session.
 // A new receipt can arrive after a restart. Never issue another provider call here.
 export function planDelivery(db,company) {
@@ -13,6 +32,10 @@ export function planDelivery(db,company) {
     FOREIGN KEY(owner,company) REFERENCES opc_companies(owner,id) ON DELETE CASCADE,
     FOREIGN KEY(session) REFERENCES mobile_sessions(handle) ON DELETE CASCADE);
     CREATE INDEX IF NOT EXISTS opc_delivery_expiry ON opc_deliveries(expires);
+    CREATE TABLE IF NOT EXISTS opc_delivery_invalidations(
+      owner TEXT NOT NULL, company TEXT NOT NULL, task TEXT NOT NULL, request TEXT NOT NULL, revision INTEGER NOT NULL,
+      PRIMARY KEY(owner,company),
+      FOREIGN KEY(owner,company) REFERENCES opc_deliveries(owner,company) ON DELETE CASCADE);
     CREATE TRIGGER IF NOT EXISTS opc_drop_changed_delivery AFTER UPDATE OF state ON opc_companies
       WHEN json_extract(NEW.state,'$.profile') IS NOT json_extract(OLD.state,'$.profile')
       BEGIN DELETE FROM opc_deliveries WHERE owner=OLD.owner AND company=OLD.id; END;
@@ -40,14 +63,16 @@ export function planDelivery(db,company) {
       db.prepare("SELECT expires FROM mobile_sessions WHERE handle=?").get(session.hash).expires);
     const sealed=session.seal(scope({company:id,task,request,expires}),JSON.stringify(payload));
     db.prepare("INSERT INTO opc_deliveries VALUES(?,?,?,?,?,?,?)").run(owner,id,session.hash,task,request,expires,sealed);
+    if (invalidated) db.prepare("INSERT INTO opc_delivery_invalidations VALUES(?,?,?,?,?)")
+      .run(owner,id,task,request,quotedRevision);
     return !invalidated;
   }
   function restore(session,record,ken) {
     const {owner}=session;
     const {id,revision}=record;
     const row=pending(owner,id);
-    if (!row || row.session!==session.hash || record.paused || record.stale || record.profile.revoked ||
-        record.plan) return;
+    if (!row || record.paused || record.stale || record.profile.revoked || record.plan) return;
+    if (row.session!==session.hash) return retireInvalidated(db,owner,id,ken);
     const receipt=ken.receipt(owner,id,row.task,row.request);
     if (!receipt) return;
     let delivery;

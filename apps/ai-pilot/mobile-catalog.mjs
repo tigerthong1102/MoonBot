@@ -7,6 +7,8 @@ export const sharedKeys = {
   "company.opc_disabled": "browserCompany.unavailable",
   "company.registrationSaved": "common.saved",
   "company.registrationDraft": "kenGoal.draft",
+  "company.chooseFile": "browser.page.chooseFile",
+  "company.export": "browserCompany.export",
   "company.search": "settings.search",
   "company.paused": "settings.aiTwin.paused",
   "company.title": "kenGoal.company.title",

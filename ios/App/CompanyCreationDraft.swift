@@ -88,8 +88,9 @@ struct CompanyCreationDraft {
     }
 
     mutating func prepareCreation(in index: CompanyIndex, confirmedDuplicate: Bool = false) -> Bool {
+        // A stale action from the previous preview must not submit a different choice.
         guard index.canManageProfiles, setup.complete,
-              confirmedDuplicate || !possibleDuplicate(in: index) else { return false }
+              confirmedDuplicate == possibleDuplicate(in: index) else { return false }
         submitted = (normalizedName, Set(index.companies.map(\.id)))
         resumeEditing = false
         return true

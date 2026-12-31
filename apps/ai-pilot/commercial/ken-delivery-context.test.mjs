@@ -4,7 +4,7 @@ import test from "node:test";
 import {Fault} from "../fault.mjs";
 import {mobileSessions} from "../mobile-sessions.mjs";
 import {companyStore,managedPlan,managedSource} from "../opc.mjs";
-import {planDelivery} from "../opc-delivery.mjs";
+import {pendingMemoryWork,planDelivery} from "../opc-delivery.mjs";
 import {includeKenOffer,kenSource,kenTurn} from "../opc-ken-turn.mjs";
 import {kenMemory} from "../opc-memory.mjs";
 import {consumption} from "./consumption.mjs";
@@ -17,9 +17,13 @@ function fixture(t,sourceKind) {
   const {ken}=consumption(s,ai,["a"]);
   db.exec("CREATE TABLE mobile_history_generations(owner TEXT PRIMARY KEY,generation INTEGER)");
   const sessions=mobileSessions(db);
-  const token=sessions.issue(null,"a","fixture",true);
-  const session=sessions.read({headers:{authorization:"Bearer "+token}},true);
-  const company=companyStore(db);
+  const login=owner=>{
+    const token=sessions.issue(null,owner,"fixture",true);
+    return sessions.read({headers:{authorization:"Bearer "+token}},true);
+  };
+  const session=login("a");
+  const pendingCompany=(owner,id)=>deliveries.pending(owner,id) || ken.held(owner,id);
+  const company=companyStore(db,{pendingCompany,pendingMemory:pendingMemoryWork(db,pendingCompany,()=>ken)});
   const deliveries=planDelivery(db,company);
   const tx=work=>db.isTransaction ? work() : s.ledger.tx(work);
   const run=body=>tx(()=>company("a",body));
@@ -51,13 +55,77 @@ function fixture(t,sourceKind) {
     if (!staged) throw new Fault(409,"opc_changed");
   };
   const submit=()=>ken.plan("a",body,async()=>{},source,stage,turn);
-  const recover=()=>tx(()=>deliveries.restore(session,read(),ken));
+  const recover=(client=session)=>tx(()=>deliveries.restore(client,read(),ken));
   const pending=()=>deliveries.pending("a",id);
   const reject=()=>update("reject",{task:first});
   options.pending=true;
   options.reply="Follow-up answer";
-  return {s,ai,calls,options,ken,session,id,revision,body,source,submit,recover,pending,read,reject,update};
+  return {s,ai,calls,options,ken,session,id,revision,body,source,submit,recover,pending,read,reject,update,login,run};
 }
+
+function note(id,other) {
+  return {action:"memorySave",id,item:{key:"",revision:0,title:"Details",kind:"note",note:"Original source",
+    location:"",approved:true,companyIds:other?[id,other]:[id],workIds:[]}};
+}
+
+for (const via of ["recovery","linked memory write"]) {
+  test("a second session retires only a paid invalidation through "+via,async t=>{
+    const {s,ai,calls,options,ken,id,revision,body,submit,recover,pending,read,login,run}=fixture(t,"order");
+    const other=login("a"),foreign=login("b");
+    const profile={...read().profile,approved:true};
+    const revoked=run({action:"create",version:1,profile:{...profile,name:"Removed"}});
+    const sibling=run({action:"create",version:2,profile:{...profile,name:"Other"}});
+    run(note(id,revoked.id));
+    const prior=read().tasks;
+    options.dispatch=async()=>{
+      const {memoryRevision}=run({action:"read",id:revoked.id});
+      run({action:"revoke",id:revoked.id,revision:revoked.revision,confirm:revoked.id,memoryRevision});
+      return {id:calls[0].id,model:body.model,usage:{cost:0.0000033,is_byok:false},
+        choices:[{finish_reason:"stop",message:{content:"Obsolete answer"}}]};
+    };
+    await assert.rejects(submit(),{message:"opc_changed"});
+    const {task,request}=pending();
+    const write=()=>run(note(sibling.id,id));
+    assert.equal(recover(other),undefined);
+    assert.throws(write,{message:"opc_busy"});
+    assert.equal(read().revision,revision);
+    options.pending=false;
+    await ai.reconcile("a",request);
+    const paid=ken.receipt("a",id,task,request);
+    assert.equal(paid.providerCostMicros,4);
+    assert.equal(recover(foreign),undefined);
+    run(note(sibling.id));
+    assert.equal(pending().request,request);
+    assert.equal(read().revision,revision);
+    if (via==="recovery") assert.equal(recover(other),true);
+    assert.equal(write().revision,1);
+    assert.equal(pending(),undefined);
+    assert.equal(recover(other),undefined);
+    assert.equal(recover(),undefined);
+    assert.equal(read().revision,revision+1);
+    assert.equal(run({action:"read",id:sibling.id}).revision,sibling.revision);
+    assert.deepEqual(read().tasks,prior);
+    assert.deepEqual(ken.receipt("a",id,task,request),paid);
+    assert.equal(calls.length,1);
+    assert.equal(s.active("a").spent,4);
+  });
+}
+
+test("a second session cannot restore or discard a paid answer by writing memory",async t=>{
+  const {ai,calls,options,id,submit,recover,pending,read,login,run}=fixture(t,"order");
+  const other=login("a");
+  await assert.rejects(submit(),{message:"pending_reconciliation"});
+  const {request,task}=pending();
+  options.pending=false;
+  await ai.reconcile("a",request);
+  assert.equal(recover(other),undefined);
+  assert.throws(()=>run(note(id)),{message:"opc_busy"});
+  assert.equal(pending().request,request);
+  assert.equal(recover(),true);
+  assert.equal(read().tasks[0].id,task);
+  assert.equal(read().tasks[0].output,options.reply);
+  assert.equal(calls.length,1);
+});
 
 for (const kind of ["draft","outcome"]) for (const timing of ["during inference","after staging"]) {
   test("rejecting the source of a Ken "+kind+" "+timing+" keeps only its paid receipt",async t=>{

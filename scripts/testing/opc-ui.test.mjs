@@ -513,7 +513,11 @@ it.each(["unsaved","committed","conflict"])("reconciles a lost registration rece
   await vi.waitFor(()=>expect(field().readOnly).toBe(true));
   expect(field().value).toBe("Draft");
   await press("#opcStatus button");
-  await vi.waitFor(()=>expect(el("opcStatus").textContent).toBe(outcome==="conflict"?t("registrationReload"):""));
+  await vi.waitFor(()=>expect(el("opcStatus").textContent).toBe(""));
+  if (outcome==="conflict") {
+    expect(panel.querySelector("[data-registration-saved] bdi").textContent).toBe("Elsewhere");
+    expect(field().closest("label").textContent).toContain(t("registrationDraft"));
+  }
   expect(field().value).toBe("Draft");
   expect(field().readOnly).toBe(outcome==="conflict");
   leaveBusinessProfile(panel,exit);
@@ -770,10 +774,12 @@ it.each([false,true])("retries an interrupted file from the current draft withou
   }
   const form=panel.querySelector("[data-memory-editor]");
   const file=form.querySelector('[name="file"]');
+  expect(file.parentElement.dataset.memoryFile).toBe(t("chooseFile"));
   const choose=async(name,note)=>{
     Object.defineProperty(file,"files",{configurable:true,value:[new File([note.padEnd(13000)],name)]});
     file.dispatchEvent(new window.Event("change",{bubbles:true}));
     await vi.waitFor(()=>expect(form.querySelector('[name="noteText"]').value).toBe(note));
+    expect(file.parentElement.dataset.memoryFile).toBe(name);
     expect(file.disabled).toBe(false);
   };
   await choose("one.txt","First source");

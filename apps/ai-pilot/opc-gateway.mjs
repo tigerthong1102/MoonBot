@@ -1,6 +1,7 @@
 import { expireCompanyUploads, memoryActions } from "./opc-memory.mjs";
 import { browserProfileManagement, companyProfiles, pendingCompanyWork, profileActions, profileManagement } from "./opc-profiles.mjs";
 import { companyStore } from "./opc.mjs";
+import { pendingMemoryWork } from "./opc-delivery.mjs";
 import { nativeCompany } from "./opc-native.mjs";
 import { opcEntitled } from "./opc-commercial.mjs";
 import { workAdmission } from "./opc-work.mjs";
@@ -64,7 +65,9 @@ export function createCompanyGateway(ledger, settings, GatewayFault, accounts) {
   const {db} = ledger;
   const pending = pendingCompanyWork(db);
   const heldKen = (owner,id)=>settings.commercial?.ken?.held?.(owner,id);
-  const company = ledger.tx(() => companyStore(db,{pendingCompany:(owner,id)=>pending(owner,id) || heldKen(owner,id)}));
+  const pendingCompany = (owner,id)=>pending(owner,id) || heldKen(owner,id);
+  const company = ledger.tx(() => companyStore(db,{pendingCompany,
+    pendingMemory:pendingMemoryWork(db,pendingCompany,()=>settings.commercial?.ken)}));
   const sweep = () => ledger.tx(()=>expireCompanyUploads(db));
   const hasData = db.prepare("SELECT 1 FROM opc_companies WHERE owner=? LIMIT 1");
   const enabled = !settings.reviewAccounts && settings.accountOrigin === issuer;

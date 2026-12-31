@@ -5,7 +5,7 @@ import { installCompany } from "../../apps/ai-pilot/opc-ui.js";
 
 afterEach(()=>vi.unstubAllGlobals());
 
-async function editor(prior) {
+async function editor(prior,receipt=item=>item) {
   const window=new Window();
   vi.stubGlobal("document",window.document);
   document.body.innerHTML='<details open><details id="opc"><summary id="opcTitle"></summary><div id="opcStatus"></div><div id="opcContent"></div></details></details>';
@@ -23,7 +23,8 @@ async function editor(prior) {
     }
     if (body.action==="memorySave") {
       saves.push(body);
-      return Response.json({key:body.item.key || "added",revision:body.item.revision+1});
+      return Response.json(receipt({...body.item,key:body.item.key || "added",revision:body.item.revision+1,
+        file:body.file ?? prior?.file}));
     }
     throw Error(body.action);
   };
@@ -66,6 +67,7 @@ it("replaces the generated title and text together with the file, and requires f
   expect(field("approved").checked).toBe(false);
   form.requestSubmit();
   await vi.waitFor(()=>expect(saves).toHaveLength(1));
+  await vi.waitFor(()=>expect(form.isConnected).toBe(false));
   expect(saves[0]).toMatchObject({item:{title:"B.txt",note:"second",approved:false},file:{name:"B.txt"}});
 });
 
@@ -131,4 +133,17 @@ it("keeps a document draft editable until a required file is present",async()=>{
   form.requestSubmit();
   await vi.waitFor(()=>expect(saves).toHaveLength(1));
   expect(saves[0]).toMatchObject({item:{title:"Terms",kind:"file",note:"Review"},file:{name:"terms.txt"}});
+});
+
+it("keeps the replacement available for review when the receipt still describes the old file",async()=>{
+  const prior={key:"contract",revision:3,title:"Contract",note:"Owner review",approved:true,kind:"file",
+    location:"",companyIds:["studio"],workIds:[],file:{name:"old.txt",type:"text/plain",size:90}};
+  const {form,choose,saves,field}=await editor(prior,item=>({...item,file:prior.file}));
+  await choose("new.txt","Updated");
+  form.requestSubmit();
+  await vi.waitFor(()=>expect(document.querySelector("#opcStatus button")).toBeTruthy());
+  expect(form.isConnected).toBe(true);
+  expect(field("file").files[0].name).toBe("new.txt");
+  expect(form.querySelector('button[type="submit"]').disabled).toBe(true);
+  expect(saves).toHaveLength(1);
 });

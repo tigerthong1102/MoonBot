@@ -602,7 +602,7 @@ it("requires a deliberate work scope and renewed approval when sharing a company
       case "memoryList":
         if (saves.length) throw Object.assign(Error(),{code:"opc_changed",status:409});
         return Response.json({id,companies,items:[]});
-      case "memorySave": saves.push(body.item);return Response.json({key:"added",revision:1});
+      case "memorySave": saves.push(body.item);return Response.json({...body.item,key:"added",revision:1,workIds:["west","east"]});
       default: throw Error(body.action);
     }
   };
@@ -645,6 +645,7 @@ it("requires a deliberate work scope and renewed approval when sharing a company
   input("approved").click();
   save.click();
   await vi.waitFor(()=>expect(save.disabled).toBe(true));
+  await vi.waitFor(()=>expect(el("opcStatus").textContent).toContain(t("memoryUpdated")));
   expect(saves).toEqual([expect.objectContaining({companyIds:[id,"second"],workIds:["east","west"],approved:true})]);
   form.requestSubmit();
   expect(saves).toHaveLength(1);

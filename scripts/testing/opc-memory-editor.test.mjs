@@ -5,7 +5,7 @@ import { companyText } from "../../apps/ai-pilot/opc-copy.js";
 
 afterEach(() => vi.unstubAllGlobals());
 
-async function editSource(localOnly, retired = false, note = "Approved facts", reloadStatus) {
+async function editSource(localOnly, retired = false, note = "Approved facts", reloadStatus, receipt = item=>item) {
   vi.stubGlobal("document", new Window().document);
   document.body.innerHTML = '<details id="tools" open><summary>Settings</summary><details id="opc"><summary id="opcTitle"></summary><div id="opcStatus"></div><div id="opcContent"></div></details></details>';
   const el = id => document.getElementById(id);
@@ -24,7 +24,7 @@ async function editSource(localOnly, retired = false, note = "Approved facts", r
     if (body.action==="memorySave") {
       saves.push(body.item);
       if (source.note!==body.item.note || source.approved!==body.item.approved) Object.assign(source,body.item,{revision:source.revision+1});
-      return Response.json(source);
+      return Response.json(receipt(source));
     }
     throw Error(body.action);
   };
@@ -149,15 +149,20 @@ it.each(["confirmed","mismatched","unavailable"])("removes only a confirmed sour
   expect(deletes).toEqual([{action:"memoryDelete",id,key:"target",revision:2}]);
 });
 
-it.each([503,403])("retires a confirmed edit before a failed refresh (%i) and never prompts to discard it",async status=>{
+it.each([[503,false],[503,true],[403,false]])("retires a confirmed edit after refresh error %i, discard prompt open=%s",async (status,prompt)=>{
   const {el,panel,t,form,saves}=await editSource(false,false,"Before",status);
   const note=form.querySelector('[name="noteText"]');
   note.value="New facts";
   note.dispatchEvent(new document.defaultView.Event("input",{bubbles:true}));
+  if (prompt) {
+    form.querySelector('button[type="button"]').click();
+    expect(panel.querySelector("[data-discard]")).not.toBeNull();
+  }
   form.requestSubmit();
   const notice=el("opcStatus");
   await vi.waitFor(()=>expect(notice.querySelector("button")).toBeTruthy());
   expect(form.isConnected).toBe(false);
+  expect(panel.querySelector("[data-discard]")).toBeNull();
   expect(notice.textContent.includes(t("memoryUpdated"))).toBe(status===503);
   if (status===503) expect(document.activeElement).toBe(notice.querySelector("button"));
   else expect(el("opcContent").childElementCount).toBe(0);
@@ -165,6 +170,38 @@ it.each([503,403])("retires a confirmed edit before a failed refresh (%i) and ne
   expect(panel.querySelector("[data-discard]")).toBeNull();
   await vi.waitFor(()=>expect(el("opcContent").querySelector("button")?.textContent).toBe("Film"));
   expect(saves).toHaveLength(1);
+});
+
+it.each([
+  {companyIds:["elsewhere"]},{workIds:["one","one"]},{approved:true},{note:"Other"},
+  {key:"other"},{revision:4},{file:{name:"extra.txt",type:"text/plain",size:7}}
+])("does not report a mismatched edit as saved for %o",async mismatch=>{
+  const {el,t,form,saves}=await editSource(false,false,"Before",503,item=>({...item,...mismatch}));
+  const note=form.querySelector('[name="noteText"]');
+  note.value="After";
+  note.dispatchEvent(new document.defaultView.Event("input",{bubbles:true}));
+  form.querySelector('[name="approved"]').checked=false;
+  form.requestSubmit();
+  const notice=el("opcStatus");
+  await vi.waitFor(()=>expect(notice.querySelector("button")).toBeTruthy());
+  expect(notice.textContent).not.toContain(t("memoryUpdated"));
+  expect(form.isConnected).toBe(true);
+  expect(note.value).toBe("After");
+  expect(form.querySelector('button[type="submit"]').disabled).toBe(true);
+  form.requestSubmit();
+  expect(saves).toHaveLength(1);
+});
+
+it("accepts reordered work and leaves focus on the next settings field during refresh",async()=>{
+  const {el,t,form}=await editSource(false,false,"Before",503,item=>({...item,workIds:[...item.workIds].reverse()}));
+  const other=document.createElement("input");
+  el("tools").append(other);
+  form.querySelector('[name="noteText"]').value="After";
+  form.requestSubmit();
+  other.focus();
+  await vi.waitFor(()=>expect(el("opcStatus").textContent).toContain(t("memoryUpdated")));
+  expect(document.activeElement).toBe(other);
+  expect(form.isConnected).toBe(false);
 });
 
 it("keeps refresh feedback separate from unconfirmed changes in every shipping language",async()=>{

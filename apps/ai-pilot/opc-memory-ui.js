@@ -10,6 +10,21 @@ function check(ok) {
   if (!ok) throw Object.assign(Error(),{code:"opc_invalid",status:400});
 }
 
+function sameIds(actual,expected) {
+  if (!Array.isArray(actual) || actual.length!==expected.length) return false;
+  const ids=new Set(actual);
+  return ids.size===expected.length && expected.every(id=>ids.has(id));
+}
+
+function checkSavedSource(result,item,file,items) {
+  check(result && result.revision===item.revision+1);
+  check(item.key ? result.key===item.key :
+    typeof result.key==="string" && result.key.trim() && !items.some(row=>row.key===result.key));
+  check(["kind","title","location","note","approved"].every(key=>result[key]===item[key]));
+  check(sameIds(result.companyIds,item.companyIds) && sameIds(result.workIds,item.workIds));
+  check(file ? ["name","type","size"].every(key=>result.file?.[key]===file[key]) : result.file===undefined);
+}
+
 export async function memoryPages(send,id,action="memoryList") {
   const items=[],keys=new Set(),cursors=new Set();
   let first,cursor;
@@ -359,9 +374,9 @@ export function memoryLibrary({id,content,node,t,button,request,guardEditor,pick
         }
         void request("memorySave",async (send,confirmWrite)=>{
           const upload=source && crypto.randomUUID();
-          let result;
+          let result,attachment;
           try {
-            const attachment=source ? await attach(send,id,source,upload) : {};
+            attachment=source ? await attach(send,id,source,upload) : {};
             result=await send({action:"memorySave",id,item,...attachment});
           } catch (error) {
             if (upload) await send({action:"memoryPart",id,upload,discard:true}).catch(()=>{});
@@ -369,9 +384,9 @@ export function memoryLibrary({id,content,node,t,button,request,guardEditor,pick
           }
           form.dataset.committed="";
           save.disabled=true;
-          check(result.revision===item.revision+1 && (item.key ? item.key===result.key : !!result.key));
+          checkSavedSource(result,item,attachment.file ?? prior?.file,items);
           confirmWrite();
-          form.remove();
+          if (form.parentNode===content) content.replaceChildren();
           return memoryPages(send,id);
         },show);
       };

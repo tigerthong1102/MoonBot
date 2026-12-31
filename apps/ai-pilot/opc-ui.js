@@ -26,6 +26,7 @@ export function installCompany({el,api,owner,locale,profileLocale=locale,languag
   let suffixes=new Map();
   const exitGuards=new WeakMap();
   const currentEditor=()=>exitGuards.get(content.querySelector("[data-profile-editor]"));
+  function setPending(value) { pending=value; content.inert=value; }
   function reset(mode) {
     const nextOwner=owner();
     const basic=mode==="profiles";
@@ -41,9 +42,8 @@ export function installCompany({el,api,owner,locale,profileLocale=locale,languag
     activeOwner=nextOwner;
     suffixes.clear();
     generation++;
-    pending = false;
+    setPending(false);
     access = mode;
-    content.inert = false;
     panel.open = false;
     panel.hidden = !mode;
     content.replaceChildren();
@@ -82,10 +82,9 @@ export function installCompany({el,api,owner,locale,profileLocale=locale,languag
   async function request(action,fields={},render=show,reconcile) {
     if (activeOwner!==owner()) return reset();
     if (pending || !access || !activeOwner) return;
-    pending = true;
     const version = ++generation, account = owner(), previous=content.firstChild;
-    let savingSource=false, confirmed=false;
-    content.inert = true;
+    let savingSource=false, confirmed=false, keepPosition=false;
+    setPending(true);
     notice.textContent = t("loading");
     try {
       const send=async command=>{
@@ -141,13 +140,14 @@ export function installCompany({el,api,owner,locale,profileLocale=locale,languag
         return editor ? editor.leave(reload) : reload();
       });
       notice.append(retry);
-      if (confirmed && !denied) retry.focus();
+      const active=document.activeElement;
+      keepPosition=confirmed && active && active!==document.body && !content.contains(active);
+      if (confirmed && !denied && !keepPosition) retry.focus();
     } finally {
       if (version === generation) {
-        pending = false;
-        content.inert = false;
-        if (notice.hasChildNodes()) revealStart(notice);
-        else if (content.firstChild!==previous) revealStart(content);
+        setPending(false);
+        if (!keepPosition && notice.hasChildNodes()) revealStart(notice);
+        else if (!keepPosition && content.firstChild!==previous) revealStart(content);
       }
     }
   }
@@ -155,8 +155,7 @@ export function installCompany({el,api,owner,locale,profileLocale=locale,languag
     if (!panel.open) return;
     const version = ++generation, account = owner(), id = data.id;
     const current = () => panel.open && version===generation && owner()===account && access==="pilot";
-    pending = false;
-    content.inert = false;
+    setPending(false);
     const progress = node("p");
     progress.setAttribute("role","status");
     content.replaceChildren(node("h3",data.profile.name),progress,node("p",t("workCost")),
@@ -794,7 +793,7 @@ export function installCompany({el,api,owner,locale,profileLocale=locale,languag
     if (editor && (pending || editor.changed())) return;
     if (content.querySelector("[data-setup],[data-preview]")) return;
     if (panel.open) void list();
-    else { generation++; pending = false; content.inert = false; content.replaceChildren(); notice.replaceChildren(); }
+    else { generation++; setPending(false); content.replaceChildren(); notice.replaceChildren(); }
   };
   return reset;
 }

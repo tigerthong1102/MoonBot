@@ -48,7 +48,6 @@ export function parseMenu(page) {
       if (typeof language !== "string") throw Error("Expected a decoder ID");
       const [key, label] = choice(language);
       if (Object.hasOwn(routes, key)) {
-        // Bengali also occurs in a shared pack. Prefer its dedicated recognizer.
         if (key !== "bn" || routes[key].language !== "bn" || ![model, routes[key].model].includes("bn")) {
           throw Error("Ambiguous decoder " + key);
         }

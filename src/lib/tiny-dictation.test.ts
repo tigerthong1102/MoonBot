@@ -109,3 +109,45 @@ describe("offline composer dictation", () => {
     expect(callbacks.end).toHaveBeenCalledWith(true);
   });
 });
+
+describe("recorded Inbox audio", () => {
+  it("limits clip size, never opens a second microphone, and cancels before a late result", async () => {
+    const { captionInboxSamples } = await import("./voice-caption");
+    vi.stubGlobal("ogb", {platform:"win32"});
+    const controller = new AbortController();
+    expect(() => captionInboxSamples("AA==", controller.signal)).toThrow();
+    expect(() => captionInboxSamples("AAAA".repeat(661335), controller.signal)).toThrow();
+    const terminate = vi.fn();
+    const post = vi.fn();
+    let reply!: (message: object) => void;
+    vi.stubGlobal("Worker", class {
+      onmessage!: (event: { data: object }) => void;
+      terminate = terminate;
+      postMessage = post;
+      constructor() { reply = data => this.onmessage({ data }); }
+    });
+    const getUserMedia = vi.fn();
+    vi.stubGlobal("navigator", {mediaDevices:{getUserMedia}});
+    localStorage.setItem(tinyLanguageKey, "vi");
+    try {
+      const result = captionInboxSamples("AEAAwA==", controller.signal);
+      expect(post.mock.calls[0][0]).toEqual({tag:"vi"});
+      reply({ready:true});
+      expect(Array.from(post.mock.calls[1][0] as Float32Array)).toEqual([0.5, -0.5]);
+      controller.abort();
+      reply({final:true, text:"late"});
+      await expect(result).rejects.toThrow();
+      expect(post).toHaveBeenCalledTimes(2);
+      expect(terminate).toHaveBeenCalledOnce();
+      const second = captionInboxSamples("AEAAwA==", new AbortController().signal);
+      reply({ ready: true });
+      reply({ text: "Mở GitHub" });
+      reply({ final: true, text: "" });
+      await expect(second).resolves.toBe("Mở GitHub");
+      expect(getUserMedia).not.toHaveBeenCalled();
+    } finally {
+      localStorage.removeItem(tinyLanguageKey);
+      vi.unstubAllGlobals();
+    }
+  });
+});

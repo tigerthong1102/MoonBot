@@ -26,6 +26,15 @@ struct ChatView: View {
         let active: Bool
         let retry: Int
         var key: TemporaryChatText.Key { .init(store: store, revision: revision, thread: thread) }
+
+        func microphone(current: DraftRequest, verified: DraftRequest?, phase: ScenePhase,
+                        unavailable: Bool, editable: Bool) -> SpeechDictation.Readiness {
+            guard active, key == current.key, retry == current.retry, editable, phase != .background else { return .cancelled }
+            guard phase == .active, current.active else { return .waiting }
+            guard store != nil else { return .ready }
+            if unavailable { return .cancelled }
+            return verified == self ? .ready : .waiting
+        }
     }
     private var draftRequest: DraftRequest {
         DraftRequest(store: session.localDrafts.flatMap { $0.enabled ? $0 : nil },
@@ -70,6 +79,8 @@ struct ChatView: View {
             guard !Task.isCancelled, draftRequest == request else { return }
             verifiedDraft = nil
             draftUnavailable = true
+            cancelDictation()
+            discardVoice()
         }
     }
 
@@ -171,7 +182,33 @@ struct ChatView: View {
     @State private var steering = false
     @FocusState private var composerFocused: Bool
     @StateObject private var dictation = SpeechDictation()
+    @State private var voiceMessage: VoiceMessage?
     @State private var dictationRequest: DraftRequest?
+    @State private var dictationPhase = ScenePhase.inactive
+
+    private var dictating: Bool { dictation.isStarting || dictation.isListening }
+
+    private func cancelDictation() {
+        dictationRequest = nil
+        dictation.stop()
+    }
+
+    private func toggleDictation() {
+        composerFocused = false
+        if dictating { dictation.finish(); return }
+        let request = draftRequest
+        let original = draft
+        guard request.active, !current.shopReadOnly, request.store == nil || verifiedDraft == request else { return }
+        dictationRequest = request
+        dictation.toggle(capturing: original) {
+            guard dictationRequest == request, draft == original else { return .cancelled }
+            return request.microphone(
+                current: draftRequest, verified: verifiedDraft, phase: dictationPhase,
+                unavailable: draftUnavailable || temporaryText.blocked.contains(request.key),
+                editable: !current.shopReadOnly && !sendingMessage && !preparingAttachments && !selectedThreadWasRemoved
+            )
+        }
+    }
     @State private var islandExpanded = false
     @State private var islandVisible = false
     @State private var facePhase: CGFloat = 0
@@ -259,7 +296,7 @@ struct ChatView: View {
         !showingPlus && !showingProfile && !showingTasks && !showingConnectedApps && !showingComputer &&
         !showingPhotoPicker && !showingFileImporter && !oversizedPaste && !showCommandHUD &&
         selecting == nil && session.actionError == nil && textImport == nil && shareFile == nil &&
-        filePreview == nil && permissionRequest == nil && personalApproval == nil
+        voiceMessage == nil && filePreview == nil && permissionRequest == nil && personalApproval == nil
     }
 
     struct PairedReceipt: Hashable {
@@ -431,6 +468,10 @@ struct ChatView: View {
                 if !draft.isEmpty { Text(verbatim: draft).textSelection(.enabled).lineLimit(4) }
             } else if draftRequest.store != nil && verifiedDraft != draftRequest {
                 if draftRequest.active {
+                    if dictating {
+                        Button("Stop dictation", action: cancelDictation)
+                            .frame(minHeight: CompanionSpacing.tapTarget)
+                    }
                     temporaryComposer
                     if draftUnavailable || temporaryText.blocked.contains(draftRequest.key) {
                         draftWarning
@@ -471,7 +512,14 @@ struct ChatView: View {
 
     private var threadContent: some View {
         chatContent
-        .onChange(of: draftRequest.key) { _, key in temporaryText.retainSession(of: key) }
+        .onChange(of: draftRequest.key) { _, key in
+            if dictationRequest?.key != key { cancelDictation() }
+            discardVoice()
+            temporaryText.retainSession(of: key)
+        }
+        .onChange(of: current.shopReadOnly) { _, readOnly in
+            if readOnly { cancelDictation() }
+        }
         .task(id: draftRequest) { [request = draftRequest] in
             await restoreDraft(request)
             finishHomeLaunch(request)
@@ -530,6 +578,7 @@ struct ChatView: View {
             cancelThreadOpen()
         }
         .onDisappear {
+            discardVoice()
             resetBatchReview()
             permissionRequest = nil
             textImport = nil
@@ -541,9 +590,18 @@ struct ChatView: View {
 
     private var conversation: some View {
         threadContent
-        .onChange(of: scenePhase) { _, phase in
-            if phase != .active { batchReview = nil }
-            if phase == .background || (phase != .active && dictation.isListening) { dictation.stop() }
+        .sheet(item: $voiceMessage, content: voiceSheet)
+        .onChange(of: voiceMessage == nil ? nil : voiceOwner) { _, owner in
+            if let voiceMessage, voiceMessage.owner != owner { discardVoice() }
+        }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            dictationPhase = phase
+            if phase == .background || (phase == .inactive && voiceMessage?.requestingPermission == false) { discardVoice() }
+            if phase != .active {
+                batchReview = nil
+                verifiedDraft = nil
+            }
+            if phase == .background || (phase != .active && dictation.isListening) { cancelDictation() }
             if phase == .background { permissionRequest = nil; personalApproval = nil; textImport = nil }
         }
         .onChange(of: showingComputer) { _, shown in
@@ -562,11 +620,12 @@ struct ChatView: View {
             let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey]
             let value = (raw as? NSNumber)?.uintValue ?? (raw as? UInt)
             if value == AVAudioSession.InterruptionType.began.rawValue {
+                discardVoice()
                 dictation.stop()
             }
         }
         .onReceive(dictation.$transcript.dropFirst()) { spoken in
-            guard !spoken.isEmpty, let request = dictationRequest,
+            guard !spoken.isEmpty, !current.shopReadOnly, let request = dictationRequest,
                   request == draftRequest, request.active,
                   request.store == nil || request == verifiedDraft else { return }
             replaceComposerText(Dictation.draft(base: dictation.base, transcript: spoken))
@@ -908,6 +967,45 @@ struct ChatView: View {
             && !preparingAttachments && !sendingMessage && !session.isMobileAccount
     }
 
+    private var voiceOwner: VoiceMessage.Owner? {
+        guard canAddAttachment, current.isBot, !current.shopReadOnly, !selectedThreadWasRemoved, !dictating,
+              session.status != .unauthorized, session.status != .unpaired, let connection = session.connection else { return nil }
+        return .init(connection: connection.id, revision: session.clientRevision, conversation: current.conversationID,
+                     thread: threadId, draft: Data(draft.utf8), attachments: attachments.map(\.id))
+    }
+
+    private func discardVoice() {
+        voiceMessage?.close()
+        voiceMessage = nil
+    }
+
+    private var voiceReadiness: SpeechDictation.Readiness {
+        guard dictationPhase != .background else { return .cancelled }
+        guard dictationPhase == .active else { return .waiting }
+        let request = draftRequest
+        guard request.store != nil else { return .ready }
+        if temporaryText.blocked.contains(request.key) || draftUnavailable { return .cancelled }
+        return verifiedDraft == request ? .ready : .waiting
+    }
+
+    private func voiceSheet(_ message: VoiceMessage) -> some View {
+        VoiceMessageSheet(message: message, readiness: {
+            guard voiceMessage === message, message.owner == voiceOwner else { return .cancelled }
+            return voiceReadiness
+        }, add: {
+            guard voiceMessage === message, message.owner == voiceOwner, voiceReadiness == .ready,
+                  message.phase == .review, !message.transcribing, let audio = message.attachment else { return }
+            do { try AttachmentPolicy.validate(attachments + [audio]) }
+            catch { message.exceedsLimit = true; return }
+            guard replaceComposerText(VoiceClip.draft(draft, adding: message.transcript)) else { return }
+            attachments.append(audio)
+            attachmentError = nil
+            discardVoice()
+        }, discard: {
+            if voiceMessage === message { discardVoice() }
+        })
+    }
+
     private var plusActions: [PlusAction] {
         var out: [PlusAction] = [
             PlusAction(id: "connect", systemImage: "link", title: "Connect Apps", subtitle: "Connect") {
@@ -929,6 +1027,14 @@ struct ChatView: View {
             ) { showingFileImporter = true },
         ]
         if case let .bot(bot) = current {
+            if !session.isMobileAccount {
+                out.append(PlusAction(id: "voice", systemImage: "waveform", title: "Voice",
+                                      subtitle: "Add to draft", disabled: voiceOwner == nil || voiceReadiness != .ready) {
+                    guard let owner = voiceOwner, voiceReadiness == .ready, voiceMessage == nil else { return }
+                    cancelDictation()
+                    voiceMessage = VoiceMessage(owner: owner)
+                })
+            }
             out.append(PlusAction(
                 id: "task", systemImage: "plus.square.on.square", title: "New thread",
                 subtitle: "Start a fresh thread with \(bot.name)"
@@ -1039,7 +1145,7 @@ struct ChatView: View {
         let scope = draftScope
         return Self.composerBinding(text: $draft, lineBreak: $acceptsNextHardwareLineBreak,
                                     isCurrent: {
-                                        request == draftRequest && scope == draftScope &&
+                                        !dictating && request == draftRequest && scope == draftScope &&
                                         (request.store == nil || verifiedDraft == request)
                                     },
                                     byteLimit: request.store == nil ? nil : LocalChatDrafts.maxBytes,
@@ -1253,7 +1359,7 @@ struct ChatView: View {
     }
 
     private func submit(_ explicitText: String? = nil, commandQuery: String? = nil, approving revision: UUID? = nil, personalApproved: Bool = false) {
-        guard !current.shopReadOnly else { return }
+        guard voiceMessage == nil, !current.shopReadOnly else { return }
         // This also cancels an in-flight permission prompt before it can
         // open the microphone after the message has already been sent.
         dictation.stop()
@@ -1630,9 +1736,9 @@ struct ChatView: View {
             .textFieldStyle(.roundedBorder)
             .lineLimit(1...4)
             .id(request.key)
-            if temporaryText.canUse(key: request.key, verified: scope, composer: draft) {
+            if !dictating && temporaryText.canUse(key: request.key, verified: scope, composer: draft) {
                 Button {
-                    guard request == draftRequest, verifiedDraft == request, scope == draftScope,
+                    guard !dictating, request == draftRequest, verifiedDraft == request, scope == draftScope,
                           let text = temporaryText.take(key: request.key, verified: scope, composer: draft) else { return }
                     replaceComposerText(text)
                 } label: {
@@ -1925,12 +2031,7 @@ struct ChatView: View {
                             }
                             .onSubmit { submit() }
 
-                        Button {
-                            composerFocused = false
-                            dictationRequest = draftRequest
-                            if dictation.isListening { dictation.finish() }
-                            else { dictation.toggle(capturing: draft) }
-                        } label: {
+                        Button(action: toggleDictation) {
                             Image(systemName: dictation.isListening ? "mic.fill" : "mic")
                                 .opacity(dictation.isStarting ? 0 : 1)
                                 .overlay { if dictation.isStarting { ProgressView().controlSize(.small) } }

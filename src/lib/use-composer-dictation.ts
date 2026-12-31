@@ -26,7 +26,7 @@ export function useComposerDictation({ draftId, text, onText, onPhase }: {
   const [speechError, setSpeechError] = useState<ReactNode>(null);
   const draft = useRef({ id: draftId, text });
   draft.current = { id: draftId, text };
-  const session = useRef({ draftId: "", base: "", browser: false });
+  const session = useRef({ draftId: "", base: "", browser: false, config });
   const cancel = useRef<(() => void) | null>(null);
   const finish = useRef<(() => void) | null>(null);
   const stop = useCallback(() => {
@@ -80,12 +80,14 @@ export function useComposerDictation({ draftId, text, onText, onPhase }: {
         document.removeEventListener("visibilitychange", hide);
       };
     }
-    const useTiny = tinyEnabled() && !scribeChosen(configNow.current);
+    const initialConfig = session.current.config;
+    const useTiny = tinyEnabled() && !scribeChosen(initialConfig);
     if (useTiny && document.hidden) {
       setRecording(false);
       return;
     }
     const spoken = useTiny ? tinyLanguage() : "";
+    const initialBridge = spoken ? window.ogb : speechBridge(initialConfig);
     let cleanup: (() => void) | undefined;
     function fallback() {
       if (!active) return;
@@ -93,12 +95,15 @@ export function useComposerDictation({ draftId, text, onText, onPhase }: {
       cleanup = previous();
     }
     function previous() {
-      // Clip providers use their own settings and cannot take this per-session language.
-      const bridge = spoken ? window.ogb : speechBridge(configNow.current);
+      const bridge = initialBridge;
+      // Loading a pack can outlive a settings change. Require a new tap before
+      // switching helpers or starting a clip under a different server config.
+      const routeChanged = !spoken && (bridge !== speechBridge(configNow.current) ||
+        (recordsClips(bridge) && initialConfig !== configNow.current));
       const available = spoken
         ? capabilities.dictation.available && ["apple-speech", "windows-speech"].includes(capabilities.dictation.engine)
         : listensHere(capabilities, configNow.current);
-      if (!bridge || !available) {
+      if (!bridge || !available || routeChanged) {
         setSpeechError(t("composer.dictation.unavailable"));
         setRecording(false);
         return;
@@ -183,9 +188,12 @@ export function useComposerDictation({ draftId, text, onText, onPhase }: {
         });
         finish.current = task.finish;
         cancel.current = () => { active = false; task?.cancel(); setSpeechError(null); };
-      } catch { /* The system recognizer can still be available when workers are disabled. */ }
+      } catch {
+        fallback();
+      }
+    } else {
+      fallback();
     }
-    if (!task) fallback();
     return () => {
       unregister();
       if (useTiny) {
@@ -206,13 +214,13 @@ export function useComposerDictation({ draftId, text, onText, onPhase }: {
     } else if (!ready || (document.hidden && tinyEnabled() && !scribeChosen(configNow.current))) {
       setSpeechError(t("composer.dictation.unavailable"));
     } else {
-      session.current = { draftId, base: text, browser: false };
+      session.current = { draftId, base: text, browser: false, config };
       setRecording(true);
     }
   };
   const startBrowser = () => {
     if (recording || onCall !== null) return;
-    session.current = { draftId, base: text, browser: true };
+    session.current = { draftId, base: text, browser: true, config };
     setRecording(true);
   };
   return { recording, ready, speechError, dismissSpeechError: () => setSpeechError(null), toggle, stop, startBrowser };

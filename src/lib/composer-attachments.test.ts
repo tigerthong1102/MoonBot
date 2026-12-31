@@ -16,6 +16,7 @@ import {
   handoffAttachmentImagePreview,
   imageAttachmentFromFile,
   instanceTakesImages,
+  intakeFiles,
   isImageFile,
   optimisticImageAttachment,
   PREVIEW_MAX_BYTES,
@@ -629,6 +630,26 @@ describe("private document intake", () => {
         ),
         expect.objectContaining({ method: "POST", body: file }),
       );
+    } finally {
+      fetch.mockRestore();
+    }
+  });
+
+  it.each(["network", "busy"])("does not retry a cancelled voice upload after a %s error", async failure => {
+    const controller = new AbortController();
+    const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
+      controller.abort();
+      if (failure === "network") throw new TypeError("offline");
+      return new Response("busy", { status: 503 });
+    });
+    try {
+      const clip = new File(["audio"], "startupbot-voice.weba", { type: "audio/webm" });
+      const result = await intakeFiles([clip], {
+        getPath: () => "", allowImages: false, uploadImage: async () => null, fileSignal: controller.signal,
+      });
+      expect(fetch).toHaveBeenCalledOnce();
+      expect(fetch.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+      expect(result.attachments).toEqual([]);
     } finally {
       fetch.mockRestore();
     }

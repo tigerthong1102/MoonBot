@@ -35,13 +35,13 @@ final class SpeechDictation: ObservableObject {
     /// Bumped on every start/stop so an authorization that finishes after
     /// the user already cancelled cannot open the mic.
     private var generation = 0
-    private var startTask: Task<Void, Never>?
+    private(set) var startTask: Task<Void, Never>?
     private var finalResultTimeout: Task<Void, Never>?
     private let deactivateAudio: () -> Void
-    private let requestMicrophone: () async -> Bool
+    private let requestMicrophone: @MainActor () async -> Bool
     private var audioSessionActive = false
 
-    init(requestMicrophone: @escaping () async -> Bool = { await AVAudioApplication.requestRecordPermission() },
+    init(requestMicrophone: @escaping @MainActor () async -> Bool = { await AVAudioApplication.requestRecordPermission() },
          deactivateAudio: @escaping () -> Void = {
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }) {
@@ -49,15 +49,21 @@ final class SpeechDictation: ObservableObject {
         self.deactivateAudio = deactivateAudio
     }
 
-    func toggle(capturing base: String, validate: (@MainActor () -> Bool)? = nil) {
+    enum Readiness {
+        case ready, waiting, cancelled
+    }
+
+    typealias Check = @MainActor () -> Readiness
+
+    func toggle(capturing base: String, readiness: @escaping Check = { .ready }) {
         if isListening || isStarting {
             stop()
         } else {
-            start(base: base, validate: validate)
+            start(base: base, readiness: readiness)
         }
     }
 
-    private func start(base: String, validate: (@MainActor () -> Bool)?) {
+    private func start(base: String, readiness: @escaping Check) {
         guard !isListening, !isStarting else { return }
         error = nil
         self.base = base.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -65,7 +71,7 @@ final class SpeechDictation: ObservableObject {
         isStarting = true
         generation += 1
         let gen = generation
-        startTask = Task { await actuallyStart(generation: gen, validate: validate) }
+        startTask = Task { await actuallyStart(generation: gen, readiness: readiness) }
     }
 
     func finish() {
@@ -104,21 +110,28 @@ final class SpeechDictation: ObservableObject {
 
     static func permissionReturnedToForeground(
         state: () -> UIApplication.State,
+        readiness: Check = { .ready },
         pause: () async throws -> Void = { try await Task.sleep(for: .milliseconds(50)) }
     ) async -> Bool {
-        for _ in 0..<30 {
+        for attempt in 0...30 {
             guard !Task.isCancelled else { return false }
             switch state() {
-            case .active: return true
-            case .inactive:
-                do { try await pause() } catch { return false }
+            case .active:
+                switch readiness() {
+                case .ready: return true
+                case .cancelled: return false
+                case .waiting: break
+                }
+            case .inactive: break
             default: return false
             }
+            guard attempt < 30 else { return false }
+            do { try await pause() } catch { return false }
         }
-        return !Task.isCancelled && state() == .active
+        return false
     }
 
-    private func actuallyStart(generation gen: Int, validate: (@MainActor () -> Bool)?) async {
+    private func actuallyStart(generation gen: Int, readiness: Check) async {
         guard gen == generation, !Task.isCancelled else { return }
         requestingPermission = AVAudioApplication.shared.recordPermission == .undetermined
         let mic = await requestMicrophone()
@@ -130,18 +143,18 @@ final class SpeechDictation: ObservableObject {
             return
         }
 
-        guard await mayBegin(generation: gen, validate: validate) else { return }
+        guard await mayBegin(generation: gen, readiness: readiness) else { return }
         selectedLocale = nil
         if UserDefaults.standard.object(forKey: TinyDictation.preference) as? Bool != false {
             let choice = UserDefaults.standard.string(forKey: TinyDictation.languagePreference)
             let tag = TinyDictation.selectedTag(
-                device: Locale.preferredLanguages.first ?? AppLanguage.currentLocale.identifier,
+                device: TinyDictation.deviceLanguage,
                 choice: choice
             )
             if tag == choice { selectedLocale = Locale(identifier: TinyDictation.systemTag(tag)) }
             let prepared = try? await TinyDictation.prepare(tag: tag)
             guard gen == generation, !Task.isCancelled else { return }
-            guard UIApplication.shared.applicationState == .active, validate?() != false else { stop(); return }
+            guard await mayBegin(generation: gen, readiness: readiness) else { return }
             tiny = prepared
         }
         if tiny != nil {
@@ -152,7 +165,7 @@ final class SpeechDictation: ObservableObject {
             } catch {
                 teardown()
                 guard gen == generation, !Task.isCancelled else { return }
-                guard UIApplication.shared.applicationState == .active, validate?() != false else { stop(); return }
+                guard await mayBegin(generation: gen, readiness: readiness) else { return }
             }
         }
         requestingPermission = SFSpeechRecognizer.authorizationStatus() == .notDetermined
@@ -162,7 +175,7 @@ final class SpeechDictation: ObservableObject {
             startFailed(Self.speechDeniedMessage)
             return
         }
-        guard await mayBegin(generation: gen, validate: validate) else { return }
+        guard await mayBegin(generation: gen, readiness: readiness) else { return }
         do {
             try beginCapture(generation: gen)
             isStarting = false
@@ -173,11 +186,13 @@ final class SpeechDictation: ObservableObject {
         }
     }
 
-    private func mayBegin(generation gen: Int, validate: (@MainActor () -> Bool)?) async -> Bool {
-        let foreground = await Self.permissionReturnedToForeground(state: { UIApplication.shared.applicationState })
+    private func mayBegin(generation gen: Int, readiness: Check) async -> Bool {
+        let foreground = await Self.permissionReturnedToForeground(
+            state: { UIApplication.shared.applicationState }, readiness: readiness
+        )
         guard gen == generation, !Task.isCancelled else { return false }
         requestingPermission = false
-        guard foreground, validate?() != false else { stop(); return false }
+        guard foreground else { stop(); return false }
         return true
     }
 

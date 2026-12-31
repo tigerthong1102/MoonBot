@@ -54,7 +54,6 @@ export function speechBridge(config: ConfigStatus | null | undefined): SpeechBri
 /** The page's recorder hears a clip only at its end, so stopping the mic must finish it. */
 export const recordsClips = (bridge: SpeechBridge | Window["ogb"]) => bridge === fishSpeech || bridge === deepseekSpeech;
 
-// A call can take over the same speech helper without a speech:end event.
 const composers = new Set<() => void>();
 const observers = new Set<() => void>();
 export const composerListening = () => composers.size > 0;

@@ -7,6 +7,7 @@ import type { Bot } from "@/state/store";
 import { restoreComposerDraft } from "@/lib/drafts";
 import { t } from "@/lib/i18n";
 import { tinyLanguageKey } from "@/lib/tiny-dictation";
+import { composerListening, stopListening } from "@/lib/speech";
 import { isMacPlatform } from "@/lib/keyboard-shortcuts";
 
 const fixture = vi.hoisted(() => ({ dispatch: vi.fn() }));
@@ -148,6 +149,39 @@ describe("native dictation in the real composer", () => {
     expect(container.textContent).toContain(t("browserVoice.unavailable"));
     expect(container.textContent).not.toContain(t("composer.dictation.languageMissing"));
     expect(input().value).toBe("Draft xin chào");
+  });
+
+  it.each([true, false])("gates a paired desktop voice attachment on the local renderer (ownPage %s)", ownPage => {
+    flushSync(() => end({ code: 0 }));
+    const getUserMedia = vi.fn();
+    vi.stubGlobal("navigator", { ...navigator, mediaDevices: { getUserMedia } });
+    vi.stubGlobal("MediaRecorder", class { static isTypeSupported() { return true; } });
+    Object.assign(window.ogb!, { remoteClient: { active: true }, app: { ownPage } });
+    flushSync(() => root.render(createElement(Composer, { bot: { ...bot } })));
+    const mic = container.querySelector('[data-composer-end="mic"]');
+    expect(mic).toBeTruthy();
+    expect(mic?.getAttribute("aria-keyshortcuts")).toBe(ownPage ? "Shift+Enter" : null);
+    expect(getUserMedia).not.toHaveBeenCalled();
+  });
+
+  it("keeps the draft when a call takes over without an end event from the helper", () => {
+    hear("Draft");
+    const staleTranscript = transcript;
+    const staleEnd = end;
+    expect(composerListening()).toBe(true);
+    flushSync(() => stopListening());
+    expect(composerListening()).toBe(false);
+    expect(speechStop).toHaveBeenCalledOnce();
+    expect(button(t("composer.dictation.start"))).toBeTruthy();
+    click(t("composer.dictation.start"));
+    flushSync(() => {
+      staleTranscript({ text: "Late", partial: false });
+      staleEnd({ code: 1 });
+    });
+    expect(composerListening()).toBe(true);
+    expect(input().value).toBe("Draft");
+    hear("continued");
+    expect(input().value).toBe("Draft continued");
   });
 
   it("cancels an initializing mic on hide without starting a fallback", () => {

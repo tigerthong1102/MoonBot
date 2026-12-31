@@ -2,6 +2,7 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react"
 import { fishSpeech, fishSpeechBusy } from "@/lib/fish-speech";
 import { useStoreSelector } from "@/state/store-select";
 import { speechBridge } from "@/lib/speech";
+import { captionInboxSamples } from "@/lib/voice-caption";
 import { useComposerDictation } from "@/lib/use-composer-dictation";
 
 type Bridge = NonNullable<NonNullable<Window["ogb"]>["inboxDictation"]>;
@@ -34,11 +35,30 @@ function Session({ bridge, id, finish, clear }: { bridge: Bridge; id: string; fi
   return null;
 }
 
+function Caption({ bridge, id, pcm, clear }: { bridge: Bridge; id: string; pcm: string; clear(id: string): void }) {
+  useEffect(() => {
+    const controller = new AbortController();
+    const run = async () => {
+      let text = "";
+      try { text = await captionInboxSamples(pcm, controller.signal); }
+      catch { if (controller.signal.aborted) return; }
+      if (controller.signal.aborted) return;
+      clear(id);
+      void bridge.report(id, text ? { text } : { status: "failed" }).catch(() => {});
+    };
+    void run();
+    return () => controller.abort();
+  }, [bridge, id, pcm, clear]);
+  return null;
+}
+
 export function InboxDictation() {
   const bridge = window.ogb?.inboxDictation;
-  const [request, setRequest] = useState<{ id: string; finish: boolean } | null>(null);
-  useEffect(() => bridge?.subscribe(({ id, action }) => {
+  const [request, setRequest] = useState<{ id: string; finish: boolean; pcm?: string } | null>(null);
+  useEffect(() => bridge?.subscribe(command => {
+    const { id, action } = command;
     setRequest(current => {
+      if (command.action === "caption") return { id, finish: false, pcm: command.pcm };
       if (action === "start") return { id, finish: false };
       if (current?.id !== id) return current;
       return action === "finish" ? { id, finish: true } : null;
@@ -47,5 +67,8 @@ export function InboxDictation() {
   const clear = useCallback((id: string) => {
     setRequest(current => current?.id === id ? null : current);
   }, []);
-  return bridge && request ? <Session key={request.id} bridge={bridge} clear={clear} {...request} /> : null;
+  if (!bridge || !request) return null;
+  return request.pcm !== undefined
+    ? <Caption key={request.id} id={request.id} pcm={request.pcm} bridge={bridge} clear={clear} />
+    : <Session key={request.id} bridge={bridge} clear={clear} {...request} />;
 }

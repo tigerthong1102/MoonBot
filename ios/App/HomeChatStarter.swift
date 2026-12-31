@@ -403,7 +403,13 @@ struct HomeChatStarter: View {
         guard ready, !requiresReview, let context = session.homeLaunchContext else { return }
         focused.wrappedValue = false
         speechContext = context
-        dictation.toggle(capturing: draft)
+        let original = draft
+        dictation.toggle(capturing: original) {
+            guard speechContext == context, session.homeLaunchContext == context, session.status == .live,
+                  !launching, importing == nil, draft == original, !requiresReview,
+                  !(session.isMobileAccount && session.homeChief?.currentTaskBusy == true) else { return .cancelled }
+            return .ready
+        }
     }
 
     private func addAttachment(_ source: HomeChatLaunch.FileSource) {

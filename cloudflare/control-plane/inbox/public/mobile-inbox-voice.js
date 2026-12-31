@@ -1,4 +1,4 @@
-async function captionSamples(file) {
+export async function captionSamples(file) {
   const decoder = new OfflineAudioContext(1, 1, 16000);
   const audio = await decoder.decodeAudioData(await file.arrayBuffer());
   if (audio.sampleRate !== 16000 || !audio.length || audio.duration > 62) throw Error("dictation_failed");
@@ -41,8 +41,15 @@ export function registerMobileInbox(user, push = false) {
 
 export function connectMobileVoice(receive, available) {
   const platform = new URLSearchParams(location.search).get("mobile");
-  function bind(send) {
+  function bind(send, sendCaption) {
     return {
+      ...(sendCaption && { async caption(file, id, current) {
+        // Compatibility hint for older bridges. Current apps resolve their
+        // own spoken language independently of the Inbox display locale.
+        const language = navigator.language || navigator.languages?.[0] || "";
+        const pcm = await captionSamples(file);
+        if (current()) sendCaption({ action: "caption", id, language, pcm });
+      }}),
       requestMicrophone: () => navigator.userActivation?.isActive === true,
       requestHeldMicrophone: event => {
         // A touch can still be down before the WebView reports click activation.
@@ -61,14 +68,15 @@ export function connectMobileVoice(receive, available) {
   }
   if (platform === "ios" && window.webkit?.messageHandlers?.startupbotVoice) {
     window.addEventListener("startupbot-mobile-dictation", event => receive(event.detail));
-    const bridge = bind(message => window.webkit.messageHandlers.startupbotVoice.postMessage(message));
     const caption = window.webkit.messageHandlers.startupbotVoiceCaption;
-    if (caption) bridge.caption = async (file, id, current) => {
-      const language = document.documentElement.lang;
-      const pcm = await captionSamples(file);
-      if (current()) caption.postMessage({ action: "caption", id, language, pcm });
+    const send = message => window.webkit.messageHandlers.startupbotVoice.postMessage(message);
+    return {
+      ...bind(send, caption && (message => caption.postMessage(message))),
+      recordingPrompt(id) {
+        send({ action: "recordPrompt", id });
+        return () => send({ action: "recordPromptEnded", id });
+      },
     };
-    return bridge;
   }
   if (platform !== "android") return null;
   window.addEventListener("message", function connect(event) {
@@ -78,13 +86,18 @@ export function connectMobileVoice(receive, available) {
     port.onmessage = response => {
       try {
         const message=JSON.parse(response.data);
-        if (message.action==="readPrivate") void sendSlice(port,message).catch(()=>downloads.delete(message.id));
+        if (message.action === "voiceCapabilities" && message.caption === true && port === mobilePort) available(bind(send, send));
+        else if (message.action==="readPrivate") void sendSlice(port,message).catch(()=>downloads.delete(message.id));
         else receive(message);
       } catch {}
     };
     mobilePort = port;
     registerMobileInbox(readyUser, pushEnabled);
-    available(bind(message => port.postMessage(JSON.stringify(message))));
+    const send = message => {
+      if (port !== mobilePort) throw Error("dictation_unavailable");
+      port.postMessage(JSON.stringify(message));
+    };
+    available(bind(send));
   });
   return null;
 }

@@ -855,7 +855,10 @@ final class ThreadNavigationUITests: XCTestCase {
         let app = launchPreview(standalone: true, computerHelp: true, home: true, chiefEmpty: true)
         let mic = app.buttons["home-chat-mic"]
         let add = app.buttons["home-chat-attach"]
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
+        XCTAssertTrue(app.primaryTab("Home").wait(for: \.isSelected, toEqual: true, timeout: 5))
         for control in [mic, add] {
+            XCTAssertTrue(control.wait(for: \.isEnabled, toEqual: true, timeout: 6))
             XCTAssertTrue(control.wait(for: \.isHittable, toEqual: true, timeout: 6))
             XCTAssertTrue(control.isEnabled)
             XCTAssertGreaterThanOrEqual(control.frame.width, 44)
@@ -869,7 +872,10 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Import text"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Connect Apps"].exists)
         recordScreenshot("Paperclip actions on Home", in: app)
-        app.buttons["Import text"].tap()
+        let importText = app.buttons["Import text"]
+        XCTAssertTrue(importText.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        XCTAssertTrue(importText.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        importText.tap()
         XCTAssertTrue(app.buttons["Choose text file or PDF"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Photo Library"].exists)
     }
@@ -1074,8 +1080,14 @@ final class ThreadNavigationUITests: XCTestCase {
         let app = launchPreview(home: true)
         XCTAssertFalse(app.buttons["updates-button"].exists, "Home no longer duplicates the activity control")
         let hub = app.primaryTab("utility-hub-tab")
-        (hub.exists ? hub : app.primaryTab("Connect")).tap()
-        app.buttons["hub-utilities"].tap()
+        let connect = hub.exists ? hub : app.primaryTab("Connect")
+        XCTAssertTrue(connect.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertTrue(connect.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        connect.tap()
+        let utilities = app.buttons["hub-utilities"]
+        XCTAssertTrue(utilities.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertTrue(utilities.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        utilities.tap()
         let updates = app.buttons["updates-button"]
         XCTAssertTrue(updates.waitForExistence(timeout: 5))
         XCTAssertGreaterThanOrEqual(updates.frame.height, 44)

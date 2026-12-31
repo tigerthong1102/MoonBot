@@ -114,6 +114,7 @@ import com.openmausbot.companion.core.RoomCouncilMode
 import com.openmausbot.companion.core.ChatTarget
 import com.openmausbot.companion.core.CompanionState
 import com.openmausbot.companion.core.Dictation
+import com.openmausbot.companion.dictation.VoiceMessage
 import com.openmausbot.companion.core.DisplayedMessageAttachment
 import com.openmausbot.companion.core.DownloadedFile
 import com.openmausbot.companion.core.LocalMessageLink
@@ -165,7 +166,9 @@ fun ChatScreen(
         is ThreadResolution.Result.Open -> {
             val resolved = (destination as? Destination.Thread)?.let { resolution.chat.target }
             LaunchedEffect(resolved) { if (resolved != null) onResolved(resolved) }
-            LoadedChat(resolution.chat, state, onBack, onOpenComputer, onOpenOverview, retainsDraft, onResolved, onOpenChat)
+            key(state.clearRevisions[resolution.chat.threadId]) {
+                LoadedChat(resolution.chat, state, onBack, onOpenComputer, onOpenOverview, retainsDraft, onResolved, onOpenChat)
+            }
         }
     }
 }
@@ -535,6 +538,18 @@ internal fun LoadedChat(
     }
     val canImportText = textImportDestination != null && requestedTextImport == null &&
         !preparingAttachments && !sendingMessage && !dictationLocked
+    val sharing = session.mobileSharing.choice.collectAsState().value
+    val liveEpoch = session.workspaceLiveEpoch.collectAsState().value
+    val ownerId = connection?.id
+    val cleared = state.clearRevisions[threadId]
+    val revision = composer.editRevision
+    val selectedModel = chat.consentModel()
+    val attachmentIds = attachments.map { it.id }
+    val voiceDestination = VoiceDestination(chatId, threadId, ownerId, cleared, selectedModel,
+        attachmentIds, revision, steerEpoch, sharing)
+    var voiceReview by remember(attachmentDraft, voiceDestination) {
+        mutableStateOf(attachmentDraft.resume(voiceDestination))
+    }
 
     DisposableEffect(lifecycleOwner, threadId) {
         dictation.bind(lifecycleOwner)
@@ -582,7 +597,7 @@ internal fun LoadedChat(
             ChatReadReceipt(chat, state, listState, steerEpoch, desktopControls,
                 roomTail = rawTranscript.lastOrNull()?.id,
                 roomRowKey = transcript.lastOrNull()?.id,
-                covered = positioningSearch || showingPlus || showingTasks || showingProfile || showingCall ||
+                covered = voiceReview != null || positioningSearch || showingPlus || showingTasks || showingProfile || showingCall ||
                     reviewingFile || filePreview != null || pendingShare != null || actionError != null)
         }
         LaunchedEffect(threadId, state.hasLoadedPage(threadId)) {
@@ -644,8 +659,9 @@ internal fun LoadedChat(
             )
         }
     } else null
-    val onAction: (ChatActionId) -> Unit = { action ->
+    fun onAction(action: ChatActionId, addVoice: () -> Unit) {
         when (action) {
+            ChatActionId.VOICE_NOTE -> addVoice()
             ChatActionId.DICTATE -> if (home?.current?.invoke() == true && !preparingAttachments && !sendingMessage && !dictationLocked) {
                 focusManager.clearFocus()
                 dictation.toggle(capturing = composer.text)
@@ -704,15 +720,8 @@ internal fun LoadedChat(
             ChatActionId.SHARE_JSON -> share(scope, environment, threadId, ShareFormat.JSON)
             ChatActionId.INTERRUPT -> if (bot != null) scope.launch { session.interrupt(bot, state.liveTurns[threadId]) }
         }
-        Unit
     }
 
-    val sharing = session.mobileSharing.choice.collectAsState().value
-    val liveEpoch = session.workspaceLiveEpoch.collectAsState().value
-    val ownerId = connection?.id
-    val cleared = state.clearRevisions[threadId]
-    val revision = composer.editRevision
-    val selectedModel = chat.consentModel()
     val recipients by session.providerRecipients.collectAsState()
     fun currentRecipient(labels: Map<Pair<String, String>, String>) =
         if (desktopControls) selectedModel?.let { labels[it.instanceId to it.model] }
@@ -722,7 +731,6 @@ internal fun LoadedChat(
         !desktopControls && bot?.chiefOfStaff == true && AgentBatchCommand.attempted(draft)
     }
     val needsSharing = !batchDraft && ownerId != null && (sharing?.connectionId != ownerId || !sharing.allowed)
-    val attachmentIds = attachments.map { it.id }
     val hasContent = draft.isNotBlank() || (desktopControls && attachmentIds.isNotEmpty())
     var sharingDeferred by remember(composer, chatId, threadId, sharing, hasContent) {
         mutableStateOf(false)
@@ -740,6 +748,45 @@ internal fun LoadedChat(
             composer.text == draft && composer.editRevision == revision && attachments.map { it.id } == attachmentIds
 
     fun consentCurrent() = hasContent && currentComposer()
+
+    fun canRecordVoice() = bot != null && ownerId != null && desktopControls && currentComposer() &&
+        session.state.value.chat(chat.target)?.shopReadOnly == false && (home == null || home.current()) &&
+        !preparingAttachments && !sendingMessage && !showingTasks && !showingProfile &&
+        session.mobileSharing.choice.value === sharing && canAddAttachment
+
+    voiceReview?.let { review ->
+        val live = session.status.collectAsState().value == Session.Status.Live
+        fun discardReview() {
+            attachmentDraft.discard(review)
+            if (voiceReview === review) voiceReview = null
+        }
+        LaunchedEffect(live, recipient, review) {
+            if (live && recipient != null && recipient != review.recipient) discardReview()
+        }
+        fun canAttach() = voiceReview === review && recipient == review.recipient && canRecordVoice()
+        key(review) {
+            VoiceMessageDialog(
+                review = review,
+                onRecorded = { attachmentDraft.retain(review) },
+                connected = live && recipient == review.recipient,
+                current = ::canAttach,
+                captureCurrent = { review.epoch == session.workspaceLiveEpoch.value && canAttach() },
+                dismiss = ::discardReview,
+                attach = { file, words ->
+                    if (canAttach()) {
+                        AttachmentPolicy.validate(attachments + file)
+                        attachments.add(file)
+                        attachmentError = null
+                        if (words.isNotBlank()) {
+                            composer.onDictation(VoiceMessage.draft(composer.text, words))
+                            publishFrom(composer)
+                        }
+                        discardReview()
+                    }
+                },
+            )
+        }
+    }
 
     var showingBatch by remember(presentation, revision, liveEpoch) { mutableStateOf(false) }
     if (showingBatch && batchDraft && bot != null) {
@@ -1173,18 +1220,27 @@ internal fun LoadedChat(
 
         val canInterrupt = queuedSends.isEmpty() || state.liveTurns[threadId] != null ||
             steerTarget?.tasks?.firstOrNull { it.threadId == threadId }?.mobileTurnId != null
+        val voiceEnabled = showingPlus && session.status.collectAsState().value == Session.Status.Live &&
+            !dictationLocked && canRecordVoice()
         PlusSheet(
             open = showingPlus,
-            actions = if (home != null) {
+            actions = (if (home != null) {
                 ChatActions.homeTools(desktopControls, canAddAttachment, canImportText,
                     !preparingAttachments && !sendingMessage && !dictationLocked)
             } else remember(chat, pendingApproval, canAddAttachment, desktopControls, canImportText, canInterrupt) {
                 ChatActions.sheet(chat, pendingApproval, canAddAttachment, desktopControls, canImportText, canInterrupt)
+            }).map { action ->
+                if (action.id == ChatActionId.VOICE_NOTE) action.copy(enabled = action.enabled && voiceEnabled) else action
             },
             onDismiss = { showingPlus = false },
             onAction = {
                 showingPlus = false
-                onAction(it)
+                onAction(it) {
+                    if (canRecordVoice() && !dictation.locksComposer()) {
+                        focusManager.clearFocus()
+                        voiceReview = VoiceReview(voiceDestination, liveEpoch, recipient)
+                    }
+                }
             },
         )
     }
@@ -1529,6 +1585,7 @@ private fun BoxScope.PlusSheet(
                         )
                         Text(
                             text = when {
+                                action.id == ChatActionId.VOICE_NOTE -> stringResource(action.subtitle) + " · WAV · 01:00"
                                 action.title == R.string.chat_choose_file -> stringResource(action.subtitle) + " · MP3 · M4A · WAV"
                                 action.subject != null -> stringResource(action.subtitle, action.subject)
                                 else -> stringResource(action.subtitle)
@@ -1567,7 +1624,7 @@ private fun ComposerStatusLine(text: String) {
 private fun ChatActionIcon(id: ChatActionId, tint: Color) {
     val modifier = Modifier.size(22.dp)
     when (id) {
-        ChatActionId.DICTATE ->
+        ChatActionId.DICTATE, ChatActionId.VOICE_NOTE ->
             Icon(painterResource(R.drawable.ic_mic), null, tint = tint, modifier = modifier)
         ChatActionId.CONNECT_APPS ->
             ConnectMark()

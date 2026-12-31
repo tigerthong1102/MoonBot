@@ -1,6 +1,6 @@
 # Composer dictation with TinyASR
 
-The chat and Inbox microphone uses a local TinyASR session on macOS, Windows, iOS and Android. A paired desktop companion uses TinyASR when the interface is served locally. Turn-taking calls, voice messages, meeting transcription, speech synthesis, workspaces served from a remote origin, the public browser client and Linux keep their existing paths. A saved explicit ElevenLabs Scribe listening choice takes precedence on desktop. The TinyASR switch is in desktop voice services, iOS settings and the Chat section of Android settings for both paired and mobile-only accounts. Turning it off selects the previous path for the next session.
+The chat and Inbox microphone uses a local TinyASR session on macOS, Windows, iOS and Android. A paired desktop companion uses TinyASR when the interface is served locally. Turn-taking calls, meeting transcription, speech synthesis, workspaces served from a remote origin, the public browser client and Linux keep their existing paths. A saved explicit ElevenLabs Scribe listening choice takes precedence on desktop. The TinyASR switch is in desktop voice services, iOS settings and the Chat section of Android settings for both paired and mobile-only accounts. Turning it off selects the previous path for the next session.
 
 ## Spoken language
 
@@ -19,6 +19,20 @@ The first use downloads the language pack directly from the pinned TinyASR repos
 A worker handles PCM on desktop. Mobile capture uses AVAudioEngine or AudioRecord and passes 16 kHz mono samples to a dedicated WebKit or Android WebView instance with only bundled JavaScript and WebAssembly. No external page is loaded. Vietnamese uses a short fixed vocabulary hint for product names. A session uses one model and one language. Code switching, names and numbers can still be inaccurate.
 
 If a pack is missing or the runtime fails to initialize, the same request can use the previous recognizer. That recognizer can use the network according to the device and user settings. The TinyASR preference is therefore not an offline-only guarantee. Once capture starts there is no automatic replay to a provider. Finish drains the local recognizer. Cancelling, editing or leaving a draft discards late results.
+
+## Voice messages
+
+Tap the microphone to dictate. To attach the recording itself, use the voice action in a paired bot chat on iOS or Android. In a desktop bot chat, including a paired connection in the local app window, hold the mic button or focus it and press Shift+Enter. Record for up to one minute. Review the clip, optionally request a transcript, edit or clear the text, and add the recording to the draft. Attaching in the desktop app stores the clip on the computer serving the chat. On a paired desktop connection, the upload button explicitly transfers the clip to the paired computer. Only Send posts it to the conversation. The native mobile bot composer keeps the attachment on the phone until Send. A bot receives the audio as a file. Include the transcript for models that take text input. Text-only providers retain dictation.
+
+On Android, finish recording and edit the caption. Rotate the phone both before and after adding the clip. Verify the preview and edits stay in the same draft and the microphone stays off. Interrupt the connection while reviewing, then reconnect and check the destination before adding. Cancel, clear the chat or switch accounts and confirm the old recording cannot reappear in another draft. Process death may restore typed text only.
+
+In Inbox, switch senders while waiting for microphone permission, during capture and while a caption is pending. Switching back must not accept late results. Selecting the same sender should keep the session. With a Vietnamese phone and English Inbox, verify the default spoken language follows the phone. An explicit spoken language takes priority.
+
+On desktop, switch to a configured remote recognizer during local model preparation. If preparation fails, verify the new recognizer requires a new microphone tap.
+
+In Inbox, record a voice message and play it from the attachment. Use the caption action on one newly recorded clip with an empty draft. Deleting the attachment, editing the draft or leaving the conversation cancels pending transcription. An unavailable recognizer leaves the clip available. For audio attachments, transcription uses the local model or the existing on-device iOS speech path. The updated Inbox client and a compatible native bridge must both be present.
+
+Verify these paths with empty and nonempty drafts, cancelled permission, an interrupted recording, a stale result after changing chats, and an unsupported language. Check the audio bytes before and after requesting text. Confirm that playback and transcription never request a second capture or send a message.
 
 ## Provenance and review
 

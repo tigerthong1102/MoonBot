@@ -24,7 +24,7 @@ import com.openmausbot.companion.sharing.ShareInbox
 import com.openmausbot.companion.storage.ChatPreferences
 import com.openmausbot.companion.storage.OnboardingPreferences
 import com.openmausbot.companion.ui.CameraPermissionController
-import com.openmausbot.companion.ui.ChatDraftHolder
+import com.openmausbot.companion.ui.PairedChatDrafts
 import com.openmausbot.companion.ui.CompanionEnvironment
 import com.openmausbot.companion.ui.MicPermissionController
 import com.openmausbot.companion.ui.NotificationPermissionController
@@ -144,7 +144,7 @@ class OnboardingScene(
             requestRecordAudio = { it(false) },
             preferredLanguages = { listOf("en-US") },
         ),
-        chatDrafts = ChatDraftHolder(),
+        pairedDrafts = PairedChatDrafts(),
         requestPermissions = { permissions -> record(permissions.toList()) },
         openAppSettings = { record(listOf("settings:app")) },
         shareTranscript = { _, _ -> null },

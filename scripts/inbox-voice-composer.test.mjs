@@ -14,11 +14,12 @@ it("keeps Inbox recognition compatible with the 19 live and 50 future language t
   }
 });
 
-it("prepares an editable AI Twin caption only for a new recording, without overwriting drafts or accepting late results", async () => {
+it("prepares an optional editable caption only for a new recording, without overwriting drafts or accepting late results", async () => {
   let receive, request, staged;
   let allowed = true;
   const cancel = vi.fn(async () => true);
   const caption = vi.fn(async (file, id, current) => { request = { file, id, current }; });
+  vi.stubGlobal("OfflineAudioContext", class {});
   vi.stubGlobal("startupbotInboxVoice", {
     onDictation: fn => { receive = fn; }, requestMicrophone: async () => true, dictate: cancel, caption,
   });
@@ -46,9 +47,16 @@ it("prepares an editable AI Twin caption only for a new recording, without overw
     recordButton.click();
     await vi.waitFor(() => expect(acquired).toHaveBeenCalledOnce());
     acquired.mockClear();
+    const calls = caption.mock.calls.length;
     recordButton.click();
+    expect(caption).toHaveBeenCalledTimes(calls);
+    expect(voice.active).toBe(false);
+    expect(voice.canCaption(staged)).toBe(true);
+    await voice.caption(staged);
   };
   try {
+    await voice.caption(new File(["unrelated"], "startupbot-voice.m4a"));
+    expect(caption).not.toHaveBeenCalled();
     await record();
     expect(request.file).toBe(staged);
     expect(voice.active).toBe(true);
@@ -89,6 +97,16 @@ it("prepares an editable AI Twin caption only for a new recording, without overw
     expect(error).toHaveBeenLastCalledWith("dictation_unavailable");
     expect(voice.active).toBe(false);
     expect(staged.size).toBeGreaterThan(0);
+    await record();
+    voice.changingSender(undefined, undefined);
+    expect(request.current()).toBe(true);
+    voice.changingSender(undefined, { id: "bot" });
+    voice.changingSender({ id: "bot" }, undefined);
+    expect(request.current()).toBe(false);
+    expect(cancel).toHaveBeenCalledWith("cancel", request.id);
+    receive({ id: request.id, text: "late after switching back" });
+    expect(draft.value).toBe("");
+    expect(voice.canCaption(staged)).toBe(true);
   } finally {
     voice.discard();
   }
@@ -380,4 +398,44 @@ it("a hold stages exactly one bounded recording without turning the release into
     voice.discard();
     vi.useRealTimers();
   }
+});
+
+it.each(["visible", "cancelled", "detached"])("waits for the iOS recording prompt and the owning page (%s)", async outcome => {
+  const start = vi.fn(), end = vi.fn(), stop = vi.fn();
+  if (outcome === "detached") end.mockImplementation(() => { throw Error("no handler"); });
+  const prompt = Promise.withResolvers();
+  const track = { enabled: true, stop };
+  const acquired = vi.fn(() => prompt.promise);
+  vi.stubGlobal("startupbotInboxVoice", {
+    onDictation: vi.fn(), requestMicrophone: () => true, recordingPrompt: () => end,
+  });
+  vi.stubGlobal("startupbotInboxCovered", false);
+  vi.stubGlobal("navigator", { mediaDevices: { getUserMedia: acquired } });
+  vi.stubGlobal("MediaRecorder", class {
+    static isTypeSupported() { return true; }
+    start() { start(); this.state = "recording"; }
+    stop() { this.state = "inactive"; }
+  });
+  const recordButton = document.createElement("button"), stage = vi.fn();
+  const voice = voiceComposer({
+    recordButton, cancelButton: document.createElement("button"), draft: document.createElement("textarea"),
+    dictateButton: document.createElement("button"), status: document.createElement("span"),
+    desktop: false, eligible: () => !window.startupbotInboxCovered, maxBytes: () => 1024, stage,
+    changed: () => {}, error: vi.fn(), t: key => key,
+  });
+  try {
+    recordButton.click();
+    await vi.waitFor(() => expect(acquired).toHaveBeenCalledOnce());
+    window.startupbotInboxCovered = true;
+    prompt.resolve({ getTracks: () => [track] });
+    await vi.waitFor(() => expect(track.enabled).toBe(false));
+    expect(start).not.toHaveBeenCalled();
+    if (outcome === "cancelled") voice.discard();
+    window.startupbotInboxCovered = false;
+    window.dispatchEvent(new Event("startupbot-inbox-visibility"));
+    await vi.waitFor(() => expect(end).toHaveBeenCalledOnce());
+    expect(start).toHaveBeenCalledTimes(outcome === "visible" ? 1 : 0);
+    expect(stage).not.toHaveBeenCalled();
+  } finally { voice.discard(); }
+  expect(stop).toHaveBeenCalledOnce();
 });

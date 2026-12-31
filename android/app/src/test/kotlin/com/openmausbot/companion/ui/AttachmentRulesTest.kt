@@ -141,6 +141,7 @@ class AttachmentRulesTest {
         val actions = ChatActions.sheet(com.openmausbot.companion.core.Chat.BotChat(bot()), hasPendingApproval = false, canAddAttachment = false)
         assertFalse(actions.single { it.id == ChatActionId.PHOTOS }.enabled)
         assertFalse(actions.single { it.id == ChatActionId.FILES }.enabled)
+        assertFalse(actions.single { it.id == ChatActionId.VOICE_NOTE }.enabled)
         assertTrue(actions.single { it.id == ChatActionId.TASKS }.enabled)
     }
 }

@@ -158,7 +158,7 @@ const __APP_VERSION__: string;
       /** This app's own version, and whether this page is this app's own: false on a server added in the Server menu,
        * whose page carries that server's version. Absent in desktop builds before it. */
       inboxDictation?: {
-        subscribe(listener: (command: { id: string; action: "start" | "finish" | "cancel" }) => void): () => void;
+        subscribe(listener: (command: { id: string; action: "start" | "finish" | "cancel" } | { id: string; action: "caption"; pcm: string }) => void): () => void;
         report(id: string, result: { text: string } | { phase: "preparing" | "listening" } | { status: "done" | "failed" | "unavailable" }): Promise<void>;
       };
       personalAccount?: {

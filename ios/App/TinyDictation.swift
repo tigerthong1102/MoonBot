@@ -60,6 +60,9 @@ private enum TinyFiles {
 final class TinyDictation {
     static let preference = "startupbot.dictation.tiny"
     static let languagePreference = preference + ".language"
+    static var deviceLanguage: String {
+        Locale.preferredLanguages.first ?? AppLanguage.currentLocale.identifier
+    }
     static let languages: [(key: String, label: String)] = {
         guard let bytes = try? TinyFiles.asset("tinyasr-catalog.json"),
               let catalog = try? JSONDecoder().decode(TinyCatalog.self, from: bytes) else { return [] }
@@ -128,12 +131,24 @@ final class TinyDictation {
         return value
     }
 
-    func capture(_ node: AVAudioInputNode, format: AVAudioFormat,
-                 receive: @escaping @MainActor (String?, Bool) -> Void) throws {
+    static func caption(tag: String, pcm: Data) async throws -> String {
+        let tiny = try await prepare(tag: tag)
+        defer { tiny.cancel() }
+        var partial = ""
+        for index in stride(from: pcm.startIndex, to: pcm.endIndex, by: 32_768) {
+            let frame = pcm[index..<min(index + 32_768, pcm.endIndex)]
+            let text = try await tiny.evaluate("TinyASR.audio('\(frame.base64EncodedString())')")
+            if !text.isEmpty { partial = text }
+        }
+        let final = try await tiny.evaluate("TinyASR.finish()")
+        return final.isEmpty ? partial : final
+    }
+
+    nonisolated static func installTap(on node: AVAudioInputNode, format: AVAudioFormat,
+                                       queue: AsyncThrowingStream<Data, Error>.Continuation) throws {
         guard let output = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 16000,
                                          channels: 1, interleaved: false),
               let converter = AVAudioConverter(from: format, to: output) else { throw TinyFailure.unavailable }
-        let queue = frames.continuation
         node.installTap(onBus: 0, bufferSize: 2048, format: format) { input, _ in
             guard let buffer = AVAudioPCMBuffer(pcmFormat: output, frameCapacity: 16384) else {
                 queue.finish(throwing: TinyFailure.unavailable)
@@ -155,6 +170,11 @@ final class TinyDictation {
                 queue.finish(throwing: TinyFailure.overloaded)
             }
         }
+    }
+
+    func capture(_ node: AVAudioInputNode, format: AVAudioFormat,
+                 receive: @escaping @MainActor (String?, Bool) -> Void) throws {
+        try Self.installTap(on: node, format: format, queue: frames.continuation)
         consumer = Task { [weak self, stream = frames.stream] in
             do {
                 for try await frame in stream {

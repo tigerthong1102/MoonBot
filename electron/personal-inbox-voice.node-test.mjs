@@ -67,3 +67,27 @@ test("only the originating Inbox gets the active dictation result and closing ca
   another.remote();
   assert.equal(another.invoke("dictate", another.source, "start", stale), false);
 });
+
+test("a recorded Inbox clip yields one caption for its owner without arming the microphone", async () => {
+  const f = fixture(), id = randomUUID(), pcm = "AQACAA==";
+  const ask = (value) => f.invoke("dictate", f.source, "caption", id, value);
+  for (const value of [null, "", "....", "AA==", "AQ AC", "AAAA".repeat(661335)]) assert.equal(ask(value), false);
+  assert.equal(f.invoke("dictate", { ...f.source, senderFrame: {} }, "caption", id, pcm), false);
+  assert.equal(ask(pcm), true);
+  assert.equal(f.invoke("dictate", f.source, "finish", id), false);
+  assert.equal(await f.invoke("request-microphone", f.source), false);
+  assert.equal(ask(pcm), false);
+  f.invoke("dictation-result", { sender: f.workspace }, id, { text: "Xin chào" });
+  f.invoke("dictation-result", { sender: f.workspace }, id, { text: "late" });
+  assert.deepEqual(f.calls, [
+    ["workspace", "personal-inbox:dictation-command", { id, action: "caption", pcm }],
+    ["page", "personal-inbox:dictation", { id, text: "Xin chào" }],
+  ]);
+  assert.equal(ask(pcm), true);
+  f.dispose.reset();
+  f.invoke("dictation-result", { sender: f.workspace }, id, { text: "discarded" });
+  assert.deepEqual(f.calls.at(-1), ["workspace", "personal-inbox:dictation-command", { id, action: "cancel" }]);
+  f.remote();
+  assert.equal(ask(pcm), false);
+  f.dispose.close();
+});

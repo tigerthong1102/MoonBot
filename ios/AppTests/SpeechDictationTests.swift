@@ -78,6 +78,91 @@ final class SpeechDictationTests: XCTestCase {
     }
 
     @MainActor
+    func testInboxWaitsForWindowAndPageInEitherOrder() async {
+        typealias Step = (InboxVoiceVisibility, UIScene.ActivationState, Bool)
+        let ready: Step = (.active, .foregroundActive, true)
+        let paths: [[Step]] = [
+            [(.permission, .foregroundActive, false), (.active, .foregroundActive, false), ready],
+            [(.active, .foregroundInactive, false), (.active, .foregroundInactive, true), ready]
+        ]
+        for path in paths {
+            var step = 0
+            let allowed = await SpeechDictation.permissionReturnedToForeground(state: { .active }, readiness: {
+                let (visibility, scene, page) = path[step]
+                return visibility.microphone(scene: scene, pageReady: page)
+            }, pause: { step += 1 })
+            XCTAssertTrue(allowed)
+            XCTAssertEqual(step, path.count - 1)
+        }
+        XCTAssertEqual(InboxVoiceVisibility.covered.microphone(scene: .foregroundActive, pageReady: true), .cancelled)
+        for scene: UIScene.ActivationState? in [nil, .background, .unattached] {
+            XCTAssertEqual(InboxVoiceVisibility.active.microphone(scene: scene, pageReady: true), .cancelled)
+        }
+        let expired = await SpeechDictation.permissionReturnedToForeground(
+            state: { .active }, readiness: { .waiting }, pause: {}
+        )
+        XCTAssertFalse(expired)
+    }
+
+    @MainActor
+    func testChatWaitsForTheSameVerifiedWritableDraft() async {
+        let store = LocalChatDrafts(connection: "qa", origin: "fixture", session: "isolated", root: .temporaryDirectory)
+        let request = ChatView.DraftRequest(store: store, revision: UUID(), thread: "A", active: true, retry: 0)
+        var verified: ChatView.DraftRequest?
+        var checks = 0
+        let allowed = await SpeechDictation.permissionReturnedToForeground(state: { .active }, readiness: {
+            checks += 1
+            return request.microphone(current: request, verified: verified, phase: .active, unavailable: false, editable: true)
+        }, pause: { verified = request })
+        XCTAssertTrue(allowed)
+        XCTAssertEqual(checks, 2)
+        let replaced = ChatView.DraftRequest(store: store, revision: UUID(), thread: "A", active: true, retry: 0)
+        let switched = ChatView.DraftRequest(store: store, revision: request.revision, thread: "B", active: true, retry: 0)
+        for current in [replaced, switched] {
+            XCTAssertEqual(request.microphone(current: current, verified: current, phase: .active, unavailable: false, editable: true), .cancelled)
+        }
+        XCTAssertEqual(request.microphone(current: request, verified: nil, phase: .active, unavailable: true, editable: true), .cancelled)
+        XCTAssertEqual(request.microphone(current: request, verified: verified, phase: .active, unavailable: false, editable: false), .cancelled)
+        XCTAssertEqual(request.microphone(current: request, verified: verified, phase: .background, unavailable: false, editable: true), .cancelled)
+    }
+
+    @MainActor
+    func testLateMicrophoneGrantDoesNotStartOrEndReplacementDraft() async throws {
+        let prompt = expectation(description: "First microphone request suspended")
+        let replacement = expectation(description: "Replacement request suspended")
+        var replies: [CheckedContinuation<Bool, Never>] = []
+        let recorder = SpeechDictation(requestMicrophone: {
+            await withCheckedContinuation { reply in
+                replies.append(reply)
+                (replies.count == 1 ? prompt : replacement).fulfill()
+            }
+        })
+        recorder.toggle(capturing: "original") {
+            XCTFail("A cancelled callback must not reach capture readiness")
+            return .cancelled
+        }
+        await fulfillment(of: [prompt], timeout: 5)
+        let first = try XCTUnwrap(replies.first)
+        let original = try XCTUnwrap(recorder.startTask)
+        recorder.stop()
+        recorder.toggle(capturing: "replacement")
+        await fulfillment(of: [replacement], timeout: 5)
+        let next = try XCTUnwrap(replies.dropFirst().first)
+        let current = try XCTUnwrap(recorder.startTask)
+        first.resume(returning: true)
+        await original.value
+        XCTAssertTrue(recorder.isStarting)
+        XCTAssertNil(recorder.error)
+        next.resume(returning: false)
+        await current.value
+        XCTAssertNotNil(recorder.error)
+        XCTAssertEqual(recorder.base, "replacement")
+        XCTAssertFalse(recorder.isStarting)
+        XCTAssertFalse(recorder.isListening)
+        XCTAssertTrue(recorder.transcript.isEmpty)
+    }
+
+    @MainActor
     func testDeniedMicrophonePublishesFailureBeforeInboxFinishes() async {
         let recorder = SpeechDictation(requestMicrophone: { false })
         let ended = expectation(description: "Inbox received a terminal snapshot")

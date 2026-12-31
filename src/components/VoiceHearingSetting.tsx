@@ -3,6 +3,7 @@ import { chineseScript } from "../../shared/localization/languages";
 import { api, type ConfigStatus } from "@/state/store";
 import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { intlLocale, t } from "@/lib/i18n";
+import { serverFetch } from "@/lib/relay-server";
 import { tinyEnabled, tinyLanguage, tinyLanguageKey, tinyPlatform, tinyPreference } from "@/lib/tiny-dictation";
 import { ownElevenLabsKey, scribeChosen } from "@/lib/speech";
 import { Select } from "./Select";
@@ -108,7 +109,7 @@ function TinyLanguagePicker() {
   const [options, setOptions] = useState<Array<[string, string]>>([]);
   useEffect(() => {
     const controller = new AbortController();
-    void fetch("/tinyasr/tinyasr-catalog.json", { signal: controller.signal })
+    void serverFetch("/tinyasr/tinyasr-catalog.json", { signal: controller.signal })
       .then(response => response.json())
       .then(({ routes, system }: { routes: Record<string, { label: string }>; system: Record<string, string> }) => {
         if (controller.signal.aborted) return;

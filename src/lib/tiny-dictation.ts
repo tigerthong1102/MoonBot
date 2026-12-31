@@ -6,7 +6,6 @@ export function tinyLanguage() {
   catch { return ""; }
 }
 
-/** System recognizers use regional locales instead of decoder-specific modes. */
 export function tinySystemTag(tag: string) {
   if (tag === "ar-x-gulf") return "ar-AE";
   if (tag === "ar-x-levant") return "ar-LB";

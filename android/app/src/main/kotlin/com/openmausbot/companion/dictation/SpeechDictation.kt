@@ -19,6 +19,7 @@ import androidx.lifecycle.LifecycleOwner
 import com.openmausbot.companion.core.Dictation
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -65,6 +66,7 @@ class SpeechDictation internal constructor(
     )
 
     private val lock = Any()
+    private val voiceNote = AtomicReference<Job?>(null)
     private val screenLifecycle = AtomicReference<Lifecycle?>(null)
 
     private var engine: SpeechEngine? = null
@@ -94,6 +96,7 @@ class SpeechDictation internal constructor(
 
     fun toggle(capturing: String) {
         synchronized(lock) {
+            if (voiceNote.get() != null) return
             if (_isListening.value && engine is StreamingDictation) {
                 finishIsolated(activeTranscript)
             } else if (_isListening.value || _isStarting.value) {
@@ -154,7 +157,7 @@ class SpeechDictation internal constructor(
 
     fun listenForTurn(endpointGapMillis: Long, onTurn: (String) -> Unit) {
         synchronized(lock) {
-            if (_isListening.value || _isStarting.value) return
+            if (locksComposer()) return
             turnGapMillis = endpointGapMillis
             onTurnEnded = onTurn
             startLocked("")
@@ -181,7 +184,14 @@ class SpeechDictation internal constructor(
         postMain { callback(heard) }
     }
 
-    fun locksComposer(): Boolean = _isListening.value || _isStarting.value
+    fun locksComposer(): Boolean = _isListening.value || _isStarting.value || voiceNote.get() != null
+
+    internal fun reserveVoiceNote(recording: Job): Boolean = synchronized(lock) {
+        if (locksComposer() || !recording.isActive) return@synchronized false
+        voiceNote.set(recording)
+        recording.invokeOnCompletion { voiceNote.compareAndSet(recording, null) }
+        true
+    }
 
     fun bind(owner: LifecycleOwner) {
         val next = owner.lifecycle
@@ -265,6 +275,10 @@ class SpeechDictation internal constructor(
         }
     }
 
+    private fun deviceLocales() = Dictation.localeCandidates(preferredLanguages(), currentLocale())
+
+    internal fun deviceLanguage(): String = deviceLocales().first().toLanguageTag()
+
     private fun beginCaptureLocked(gen: Int) {
         if (gen != generation || stopping) {
             _isStarting.value = false
@@ -278,10 +292,7 @@ class SpeechDictation internal constructor(
             return
         }
         val choice = if (local != null) localLanguage()?.takeIf { it.isNotBlank() } else null
-        val locales = choice?.let { listOf(Dictation.localeFromTag(it)) } ?: Dictation.localeCandidates(
-            preferredLanguages = preferredLanguages(),
-            current = currentLocale(),
-        )
+        val locales = choice?.let { listOf(Dictation.localeFromTag(it)) } ?: deviceLocales()
         attemptLocked(openers, locales, openerIndex = 0, localeIndex = 0, gen = gen)
     }
 
@@ -362,6 +373,7 @@ class SpeechDictation internal constructor(
     }
 
     private fun stopLocked() {
+        voiceNote.get()?.cancel()
         generation += 1
         finishing = false
         activeTranscript = _transcript

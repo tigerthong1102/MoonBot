@@ -590,8 +590,9 @@ struct MobilePlusChat: View {
                     guard editable, session.allowsAI, let owner = scope, let grant = plan else { return }
                     if capturing { speech.finish(); return }
                     speech.toggle(capturing: draft) {
-                        session.accountWorkspaceScope == owner && session.allowsAI && !settings &&
-                            editable && grant.verifiedForDisplay(self.plan) != nil
+                        guard session.accountWorkspaceScope == owner, session.allowsAI, !settings,
+                              editable, grant.verifiedForDisplay(self.plan) != nil else { return .cancelled }
+                        return .ready
                     }
                 }, send: send
             ) { attachmentButton }

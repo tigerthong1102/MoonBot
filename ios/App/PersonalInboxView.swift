@@ -145,6 +145,11 @@ private struct InboxAttempt: View {
 enum InboxVoiceVisibility {
     case active, permission, covered
 
+    func microphone(scene: UIScene.ActivationState?, pageReady: Bool) -> SpeechDictation.Readiness {
+        guard self != .covered, scene == .foregroundActive || scene == .foregroundInactive else { return .cancelled }
+        return self == .active && scene == .foregroundActive && pageReady ? .ready : .waiting
+    }
+
     static func resolve(visible: Bool, phase: ScenePhase, requestingPermission: Bool) -> Self {
         guard visible else { return .covered }
         if phase == .active { return .active }
@@ -224,6 +229,7 @@ struct InboxWebPage: UIViewRepresentable {
         private let caption = InboxVoiceCaption()
         private var subscription: AnyCancellable?
         private var token: String?
+        private var recordingPrompt: String?
         private var started = false
         private var listeningReported = false
         private var last = ""
@@ -233,11 +239,14 @@ struct InboxWebPage: UIViewRepresentable {
         var readinessCheck: UUID?
         private var skin: String?
         private var visibility = InboxVoiceVisibility.covered
+        private var visibilityUpdate = UUID()
+        private var pageReady = false
         private var visible: Bool { visibility == .active }
 
         func setVisible(_ showing: Bool, phase: ScenePhase) {
             let next = InboxVoiceVisibility.resolve(
-                visible: showing, phase: phase, requestingPermission: dictation.requestingPermission
+                visible: showing, phase: phase,
+                requestingPermission: dictation.requestingPermission || caption.requestingPermission || recordingPrompt != nil
             )
             guard visibility != next else { return }
             visibility = next
@@ -260,13 +269,19 @@ struct InboxWebPage: UIViewRepresentable {
         }
 
         private func applyVisibility() {
+            let update = UUID()
+            visibilityUpdate = update
+            pageReady = false
             guard let view, trusted(view.url) else { return }
             if visibility == .permission {
                 view.evaluateJavaScript("window.startupbotInboxCovered = true")
                 return
             }
             let covered = visible ? "false" : "true"
-            view.evaluateJavaScript("window.startupbotInboxCovered = \(covered); window.dispatchEvent(new Event('startupbot-inbox-visibility'))")
+            view.evaluateJavaScript("window.startupbotInboxCovered = \(covered); window.dispatchEvent(new Event('startupbot-inbox-visibility'))") { [weak self] _, error in
+                guard let self, visibilityUpdate == update, visible else { return }
+                pageReady = error == nil
+            }
         }
 
         func setSkin(_ value: String) {
@@ -311,12 +326,20 @@ struct InboxWebPage: UIViewRepresentable {
             }
             guard message.frameInfo.isMainFrame, trusted(message.frameInfo.request.url), trusted(view?.url), view?.window != nil,
                   let command = message.body as? [String: String], let id = command["id"], UUID(uuidString: id) != nil else { return }
+            if message.name == "startupbotVoice", command["action"] == "recordPrompt" {
+                if visible && token == nil { recordingPrompt = id }
+                return
+            }
+            if message.name == "startupbotVoice", command["action"] == "recordPromptEnded" {
+                if recordingPrompt == id { recordingPrompt = nil }
+                return
+            }
             let ending = token == id && (command["action"] == "cancel" || command["action"] == "finish")
             guard visible || (visibility == .permission && ending) else { return }
             switch command["action"] {
             case "caption" where token == nil && message.name == "startupbotVoiceCaption":
                 token = id
-                let accepted = caption.start(language: command["language"] ?? "", pcm: command["pcm"] ?? "") { [weak self] text in
+                let accepted = caption.start(language: TinyDictation.deviceLanguage, pcm: command["pcm"] ?? "") { [weak self] text in
                     guard let self, token == id else { return }
                     caption.stop()
                     token = nil
@@ -334,8 +357,8 @@ struct InboxWebPage: UIViewRepresentable {
                 last = ""
                 send(["phaseFor": id, "phase": "preparing"])
                 dictation.toggle(capturing: "") { [weak self] in
-                    guard let self, token == id, visibility != .covered, trusted(view?.url) else { return false }
-                    return view?.window?.windowScene?.activationState == .foregroundActive
+                    guard let self, token == id, trusted(view?.url) else { return .cancelled }
+                    return visibility.microphone(scene: view?.window?.windowScene?.activationState, pageReady: pageReady)
                 }
                 subscription = dictation.$transcript.combineLatest(dictation.$isStarting, dictation.$isListening, dictation.$error)
                     .receive(on: RunLoop.main)
@@ -468,6 +491,7 @@ struct InboxWebPage: UIViewRepresentable {
         }
 
         func stop() {
+            recordingPrompt = nil
             token = nil
             caption.stop()
             subscription?.cancel()

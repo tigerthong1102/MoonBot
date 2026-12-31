@@ -30,6 +30,10 @@ if (process.isMainFrame && origin && location.origin === origin) {
       if (action === "start" && !navigator.userActivation.isActive) return Promise.resolve(false);
       return ipcRenderer.invoke("personal-inbox:dictate", action, id);
     },
+    captionPCM: (id, pcm) => {
+      if (!navigator.userActivation.isActive || typeof pcm !== "string" || !pcm || pcm.length > 2645336) return Promise.resolve(false);
+      return ipcRenderer.invoke("personal-inbox:dictate", "caption", id, pcm);
+    },
     onDictation: (listener) => {
       const receive = (_event, message) => listener(message);
       ipcRenderer.on("personal-inbox:dictation", receive);

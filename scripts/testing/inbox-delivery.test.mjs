@@ -68,6 +68,39 @@ it("saves an Android attachment without push and clears pending downloads on sig
   expect(messages.slice(3)).toEqual([{ action: "inboxReady", user: "bob" }]);
 });
 
+it("only offers Android clip captions after the current native port confirms support", async () => {
+  vi.stubGlobal("location", new URL("https://inbox.example.test/?mobile=android"));
+  vi.stubGlobal("navigator", { language: "vi-VN" });
+  const connect = () => {
+    const port = { postMessage: vi.fn() };
+    const available = vi.fn();
+    connectMobileVoice(vi.fn(), available);
+    window.dispatchEvent(new MessageEvent("message", { data: "startupbot-mobile-voice", ports: [port] }));
+    expect(available.mock.calls[0][0].caption).toBeUndefined();
+    return { port, available };
+  };
+  const stale = connect(), active = connect();
+  const response = { data: JSON.stringify({ action: "voiceCapabilities", caption: true }) };
+  stale.port.onmessage(response);
+  expect(stale.available).toHaveBeenCalledOnce();
+  expect(active.available).toHaveBeenCalledOnce();
+  active.port.onmessage(response);
+  const bridge = active.available.mock.calls[1][0];
+  vi.stubGlobal("OfflineAudioContext", class {
+    async decodeAudioData() {
+      return { length: 2, duration: 2 / 16000, sampleRate: 16000, getChannelData: () => Float32Array.of(1, -1) };
+    }
+  });
+  active.port.postMessage.mockClear();
+  await bridge.caption(new Blob(["clip"]), "old", () => false);
+  expect(active.port.postMessage).not.toHaveBeenCalled();
+  await bridge.caption(new Blob(["clip"]), "current", () => true);
+  expect(active.port.postMessage).toHaveBeenCalledOnce();
+  expect(JSON.parse(active.port.postMessage.mock.calls[0][0])).toMatchObject({
+    action: "caption", id: "current", language: "vi-VN", pcm: "/38BgA==",
+  });
+});
+
 it("requires an active, trusted captured touch before granting a mobile hold", () => {
   vi.stubGlobal("location", new URL("https://inbox.example.test/?mobile=ios"));
   vi.stubGlobal("webkit", {messageHandlers:{startupbotVoice:{postMessage: vi.fn()}}});

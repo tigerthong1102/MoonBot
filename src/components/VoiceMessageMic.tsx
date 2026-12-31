@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Mic, Square } from "lucide-react";
 import { useModalDialog } from "@/hooks/use-modal-dialog";
 import { t } from "@/lib/i18n";
+import { tinyEnabled } from "@/lib/tiny-dictation";
+import { captionVoiceFile } from "@/lib/voice-caption";
 import { isMacPlatform } from "@/lib/keyboard-shortcuts";
 
 const LIMIT = 4 * 1024 * 1024;
@@ -23,31 +25,99 @@ function release(capture: Capture) {
   finally { capture.stream?.getTracks().forEach(track => track.stop()); }
 }
 
-function Preview({ file, attach, close }: { file: File; attach(file: File): void; close(): void }) {
+type Attach = (file: File, caption: string, signal: AbortSignal) => Promise<boolean>;
+
+function Preview({ file, attach, close }: { file: File; attach: Attach; close(): void }) {
+  const [caption, setCaption] = useState<string>();
+  const attachLabel = window.ogb?.remoteClient?.active
+    ? t("teamFiles.upload") + " → " + t("personalInbox.twinDesktop")
+    : t("personalInbox.attach");
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [uploadFailed, setUploadFailed] = useState(false);
+  const current = useRef<AbortController | null>(null);
+  async function add() {
+    if (current.current) return;
+    const request = new AbortController();
+    current.current = request;
+    setAdding(true);
+    setUploadFailed(false);
+    try {
+      if (await attach(file, caption?.trim() || "", request.signal)) {
+        if (!request.signal.aborted) dismiss();
+        return;
+      }
+    } catch {
+      if (request.signal.aborted) return;
+    } finally {
+      if (current.current === request) {
+        current.current = null;
+        setAdding(false);
+      }
+    }
+    if (!request.signal.aborted) setUploadFailed(true);
+  }
+  async function transcribe() {
+    if (current.current || caption) return;
+    const request = new AbortController();
+    current.current = request;
+    setBusy(true);
+    setFailed(false);
+    try {
+      const words = await captionVoiceFile(file, request.signal);
+      if (!request.signal.aborted) setCaption(words);
+    } catch {
+      if (!request.signal.aborted) setFailed(true);
+    } finally {
+      if (current.current === request) {
+        current.current = null;
+        setBusy(false);
+      }
+    }
+  }
   const ref = useRef<HTMLDialogElement>(null);
   const player = useRef<HTMLAudioElement>(null);
-  useModalDialog(ref, close);
-  useEffect(() => {
+  function dismiss() {
+    current.current?.abort();
+    ref.current?.close();
+    close();
+  }
+  useModalDialog(ref, dismiss);
+  useLayoutEffect(() => {
     const dialog = ref.current!;
     const audio = player.current!;
     const url = URL.createObjectURL(file);
     audio.src = url;
-    dialog.showModal();
     return () => {
+      current.current?.abort();
+      current.current = null;
       audio.pause();
       URL.revokeObjectURL(url);
-      dialog.close();
+      if (dialog.open) dialog.close();
     };
   }, [file]);
+  useEffect(() => { ref.current?.showModal(); }, [file]);
   return createPortal(
-    <dialog ref={ref} aria-label={t("personalInbox.voiceMessage")} onCancel={close}
+    <dialog ref={ref} aria-label={t("personalInbox.voiceMessage")} onCancel={dismiss}
       className="pointer-events-auto m-auto max-w-[95vw] rounded-2xl bg-app p-4 text-ink shadow-xl backdrop:bg-black/40">
       <div className="space-y-3">
         <p className="font-medium">{t("personalInbox.voiceMessage")}</p>
         <audio controls tabIndex={0} ref={player} className="max-w-full" aria-label={t("personalInbox.voiceMessage")} />
+        {tinyEnabled() && <div className="space-y-2">
+          {caption !== undefined ? <textarea value={caption} disabled={adding} rows={3} className="w-full rounded-lg border border-hairline bg-app p-2 text-sm"
+            aria-label={t("chat.voiceNote.transcript")} onChange={event => setCaption(event.currentTarget.value)} /> :
+            <button type="button" className="ui-button" aria-busy={busy} disabled={busy || adding} onClick={() => void transcribe()}>
+              TinyASR · {busy ? t("settings.customThemes.loading") : t("chat.voiceNote.transcript")}
+            </button>}
+          {failed && <p role="alert" className="text-sm">{t("composer.dictation.failed")}</p>}
+        </div>}
+        {uploadFailed && <p role="alert" className="text-sm">{t("attach.saveFailed")}</p>}
         <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" className="ui-button" onClick={close}>{t("common.cancel")}</button>
-          <button type="button" className="ui-button" onClick={() => { close(); attach(file); }}>{t("personalInbox.attach")}</button>
+          <button type="button" className="ui-button" onClick={dismiss}>{t("common.cancel")}</button>
+          <button type="button" className="ui-button" aria-busy={adding} disabled={adding || busy} onClick={() => void add()}>
+            {adding ? t("settings.customThemes.loading") : attachLabel}
+          </button>
         </div>
       </div>
     </dialog>, document.body);
@@ -55,9 +125,10 @@ function Preview({ file, attach, close }: { file: File; attach(file: File): void
 
 export function VoiceMessageMic({ className, dictating, toggle, attach, error }: {
   className: string; dictating: boolean; toggle?: () => void;
-  attach?: (file: File) => void; error(message: string): void;
+  attach?: Attach; error(message: string): void;
 }) {
   const [preview, setPreview] = useState<File>();
+  const microphone = useRef<HTMLButtonElement>(null);
   const [capturing, setCapturing] = useState(false);
   const active = useRef<Capture | null>(null);
   const press = useRef<{ id: number; timer: number } | null>(null);
@@ -138,7 +209,7 @@ export function VoiceMessageMic({ className, dictating, toggle, attach, error }:
     t("composer.dictation.hintKey", { keys: isMacPlatform() ? "⌘D" : "Ctrl+D" });
   const recordHint = t("personalInbox.recordVoice") + " (Shift+Enter)";
   return <>
-    <button type="button" data-composer-end="mic"
+    <button ref={microphone} type="button" data-composer-end="mic"
       aria-label={label}
       aria-keyshortcuts={enabled ? "Shift+Enter" : undefined}
       title={capturing ? label : !enabled ? hint : toggle ? hint + " · " + recordHint : recordHint}
@@ -176,6 +247,9 @@ export function VoiceMessageMic({ className, dictating, toggle, attach, error }:
     >
       {capturing ? <Square size={15} className="animate-pulse fill-current text-danger" /> : <Mic size={16} className="[&_rect]:fill-current" />}
     </button>
-    {preview && attach && <Preview file={preview} attach={attach} close={() => setPreview(undefined)} />}
+    {preview && attach && <Preview file={preview} attach={attach} close={() => {
+      setPreview(undefined);
+      if (!document.hidden) microphone.current?.focus({ preventScroll: true });
+    }} />}
   </>;
 }

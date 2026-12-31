@@ -25,6 +25,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -261,6 +262,33 @@ internal class TinySpeechEngine(private val context: Context) : StreamingDictati
 
     companion object {
         const val LANGUAGE = "tinyasr.language"
+
+        suspend fun caption(context: Context, pcm: ByteArray, deviceLanguage: String): String? {
+            if (pcm.size !in 2..VoiceMessage.MAX_CAPTION || pcm.size % 2 != 0 || !enabled(context)) return null
+            val tag = preferences(context).getString(LANGUAGE, null)?.takeIf { it.isNotBlank() }
+                ?: deviceLanguage
+            if (!tag.matches(Regex("[A-Za-z0-9_-]{1,64}"))) return null
+            val engine = TinySpeechEngine(context.applicationContext)
+            return try {
+                withTimeoutOrNull(120_000) {
+                    val job = coroutineContext.job
+                    engine.prepare(tag) { job.cancel() }
+                    var partial = ""
+                    for (start in pcm.indices step 4096) {
+                        ensureActive()
+                        val part = Base64.encodeToString(pcm, start, minOf(4096, pcm.size - start), Base64.NO_WRAP)
+                        val text = engine.evaluate("TinyASR.audio('$part')").trim()
+                        if (text.isNotEmpty()) partial = text
+                    }
+                    engine.evaluate("TinyASR.finish()").trim().ifEmpty { partial }
+                }
+            } catch (_: Exception) {
+                currentCoroutineContext().ensureActive()
+                null
+            } finally {
+                engine.destroy()
+            }
+        }
 
         private fun catalog(context: Context) = context.assets.open("tinyasr-catalog.json").bufferedReader().use {
             JSONObject(it.readText())

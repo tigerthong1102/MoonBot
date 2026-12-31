@@ -127,6 +127,42 @@ describe("composer dictation through Fish Audio", () => {
     expect(fish.speechStart).not.toHaveBeenCalled();
   });
 
+  it.each(["win32", "darwin"])("requires a new tap when %s changes to a server provider during preparation", platform => {
+    const engine = platform === "win32" ? "windows-speech" : "apple-speech";
+    fixture.engine = engine;
+    cacheDesktopCapabilities({ ...initialDesktopCapabilities(), dictation: { available: true, engine, onDevice: true } });
+    fixture.config = null;
+    const speechStart = vi.fn();
+    window.ogb = { platform, speechStart } as unknown as NonNullable<Window["ogb"]>;
+    let fail!: () => void;
+    vi.stubGlobal("Worker", class {
+      onerror!: () => void;
+      postMessage() { fail = () => this.onerror(); }
+      terminate() {}
+    });
+    const onText = vi.fn();
+    function Probe() {
+      dictation = useComposerDictation({ draftId: "d", text: "", onText });
+      return null;
+    }
+    flushSync(() => root.render(createElement(Probe)));
+    toggle();
+    fixture.config = { tts: { provider: "deepseek" }, deepseek: { configured: true } };
+    flushSync(() => root.render(createElement(Probe)));
+    flushSync(fail);
+    expect(dictation.recording).toBe(false);
+    expect(dictation.speechError).toBe(t("composer.dictation.unavailable"));
+    expect(speechStart).not.toHaveBeenCalled();
+    expect(fish.speechStart).not.toHaveBeenCalled();
+
+    // The same provider is available when selected before a fresh tap.
+    toggle();
+    flushSync(fail);
+    expect(fish.speechStart).toHaveBeenCalledOnce();
+    expect(speechStart).not.toHaveBeenCalled();
+    flushSync(() => dictation.stop());
+  });
+
   it.each(["win32", "darwin"])("keeps a manual language on the %s system helper despite provider settings", platform => {
     const engine = platform === "win32" ? "windows-speech" : "apple-speech";
     fixture.engine = engine;

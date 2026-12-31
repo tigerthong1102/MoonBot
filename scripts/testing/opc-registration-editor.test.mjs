@@ -9,7 +9,7 @@ import { leaveBusinessProfile } from "../../src/lib/leave-business-profile.ts";
 
 afterEach(() => document.body.replaceChildren());
 
-async function open({ desktop = false, locale = "en", refresh, save, onList, reread } = {}) {
+async function open({ desktop = false, locale = "en", refresh, save, onList, reread, sibling } = {}) {
   document.body.innerHTML = '<details id="opc"><summary id="opcTitle"></summary><div id="opcStatus"></div><div id="opcContent"></div></details>';
   const el = id => document.getElementById(id);
   const panel = el("opc"), content = el("opcContent"), notice = el("opcStatus");
@@ -22,13 +22,15 @@ async function open({ desktop = false, locale = "en", refresh, save, onList, rer
     calls.push(body.action);
     if (body.action === "list") {
       onList?.(writes.length);
-      return Response.json({ companies: [{ id: "studio", name: owner }] });
+      return Response.json({ companies: [{ id: "studio", name: owner }, ...(sibling ? [sibling] : [])] });
     }
     if (body.id !== "studio") throw Error("Unexpected company");
     if (body.action === "read") {
       if (writes.length && owner === "Alice") return Response.json(await refresh(record("Renamed")));
+      if (sibling) return Response.json({ ...record(owner), renameAvailable: true, editAvailable: true });
       return Response.json(record(owner));
     }
+    if (body.action === "rename" && sibling) return Response.json({ ...record(body.name), revision: body.revision + 1 });
     if (body.action === "registrationRead") return Response.json(writes.length && reread ? await reread() : { id: body.id, revision: 2, registration: original });
     if (body.action === "registrationSave") {
       writes.push(body);
@@ -64,6 +66,17 @@ async function open({ desktop = false, locale = "en", refresh, save, onList, rer
   await select(owner);
   return { content, notice, calls, writes, button, select, edit };
 }
+
+it("distinguishes a newly duplicated name in the profile and deletion confirmation", async () => {
+  const { content, button } = await open({ sibling: { id: "studio22", name: "Kite" } });
+  const t = companyText("en");
+  button(t("rename")).click();
+  content.querySelector("form input").value = "Kite";
+  content.querySelector("form").requestSubmit();
+  await vi.waitFor(() => expect(content.querySelector("h3")?.textContent).toBe("Kite · studio"));
+  button(t("delete")).click();
+  expect(content.querySelector("p").textContent).toContain("Kite · studio · ");
+});
 
 it.each(["de", "fa"])("uses localized desktop actions for company deletion and draft cancellation in %s", async locale => {
   const catalog = JSON.parse(readFileSync(new URL("../../src/locales/" + locale + ".json", import.meta.url), "utf8"));
@@ -237,6 +250,40 @@ it.each([true, false])("compares the edited field after a registration conflict 
   expect(leave).not.toHaveBeenCalled();
   expect(writes).toHaveLength(1);
   expect(calls.at(-1)).toBe("registrationRead");
+});
+
+it.each([true, false])("continues a compared draft on the new revision only on explicit save, desktop=%s", async desktop => {
+  const { edit, content, notice, writes } = await open({
+    desktop,
+    save: result => {
+      if (writes.length === 1) throw Object.assign(Error(), { code: "opc_changed", status: 409 });
+      return { ...result, revision: 4 };
+    },
+    reread: () => ({ id: "studio", revision: 3, registration: { legalName: "Other", number: "204" } }),
+    refresh: record => ({ ...record, revision: 5, registrationRevision: 4 }),
+  });
+  const old = await edit();
+  old.requestSubmit();
+  await vi.waitFor(() => expect(notice.querySelector("button")).toBeTruthy());
+  notice.querySelector("button").click();
+  await vi.waitFor(() => expect(content.querySelector("[data-registration-edit]")).toBeTruthy());
+  const resume = content.querySelector("[data-registration-edit]");
+  resume.click();
+  const form = content.querySelector("[data-registration]");
+  const name = form.querySelector("[name=legalName]");
+  expect(document.activeElement).toBe(name);
+  expect(name.readOnly).toBe(false);
+  expect(name.value).toBe("Alice draft");
+  expect(form.querySelector("[name=number]").value).toBe("204");
+  expect(old.isConnected).toBe(false);
+  expect(writes).toHaveLength(1);
+  name.value = "Combined";
+  resume.click();
+  expect(form.isConnected).toBe(true);
+  form.requestSubmit();
+  await vi.waitFor(() => expect(form.isConnected).toBe(false));
+  expect(writes).toHaveLength(2);
+  expect(writes[1]).toMatchObject({ revision: 3, registration: { legalName: "Combined", number: "204" } });
 });
 
 it("never compares unrelated registration data after losing access", async () => {

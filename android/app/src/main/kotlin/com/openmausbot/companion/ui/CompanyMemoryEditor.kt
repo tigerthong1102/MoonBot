@@ -3,6 +3,8 @@ package com.openmausbot.companion.ui
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -13,6 +15,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.APIError
+import com.openmausbot.companion.core.CompanyIndex
 import com.openmausbot.companion.core.CompanyMemory
 import com.openmausbot.companion.core.CompanyMemoryAccess
 import com.openmausbot.companion.core.CompanyRecord
@@ -32,7 +35,15 @@ internal data class MemoryDraft(
     private val generatedTitle: Boolean = false,
     private val generatedNote: Boolean = false,
     private val generatedKind: Boolean = false,
+    private val original: MemoryItem = item,
 ) {
+    val editedTitle get() = item.title.takeIf { !generatedTitle && it != original.title }
+    val editedNote get() = item.note.takeIf { !generatedNote && it != original.note }
+    val editedLocation get() = item.location.takeIf { it != original.location }
+
+    fun sourceChanged(saved: MemoryItem?): Boolean =
+        item.key.isNotEmpty() && (saved == null || !original.equivalent(saved))
+
     fun edit(next: MemoryItem, limited: Boolean = scoped): MemoryDraft {
         val changed = next.note != item.note || next.location != item.location || next.kind != item.kind ||
             next.companyIds != item.companyIds || next.workIds != item.workIds || limited != scoped
@@ -44,12 +55,12 @@ internal data class MemoryDraft(
 
     fun removeAttachment(): MemoryDraft {
         if (replacement == null) return this
-        return MemoryDraft(item.copy(
+        return copy(item = item.copy(
             title = if (generatedTitle) "" else item.title,
             note = if (generatedNote) "" else item.note,
             kind = if (generatedKind) "note" else item.kind,
             approved = false,
-        ), scoped = scoped)
+        ), replacement = null, attempted = null, generatedTitle = false, generatedNote = false, generatedKind = false)
     }
 
     fun attach(attachment: MemoryAttachment): MemoryDraft {
@@ -153,7 +164,8 @@ internal fun CompanyMemoryEditor(
         val item = if (request.key.isEmpty()) MemoryItem.new(id) else page.items.find { it.key == request.key }
         val existing = draft.memories[id]
         if (item == null || item.revision != request.revision ||
-            existing != null && (existing.item.key != item.key || existing.item.revision != item.revision)) {
+            existing != null && (existing.item.key != item.key || existing.item.revision != item.revision ||
+                existing.sourceChanged(item))) {
             message = R.string.company_registration_changed
             return
         }
@@ -267,6 +279,9 @@ internal fun CompanyMemoryEditor(
         return
     }
     val page = snapshot
+    val sourceLabels = remember(page) {
+        NewGroupRules.companyLabels(page?.items.orEmpty().map { CompanyIndex.Entry(it.key, it.title) })
+    }
     val edit = draft.memories[id]
     if (discarding) DiscardEditsDialog(onCancel = { discarding = false }, onDiscard = {
         draft.memories.remove(id)
@@ -277,14 +292,27 @@ internal fun CompanyMemoryEditor(
     val key = editing
     if (page != null && key != null) {
         val saved = if (key.isEmpty()) MemoryItem.new(id) else page.items.find { it.key == key }
+        if (edit != null && edit.sourceChanged(saved)) {
+            MemoryDraftReview(edit, record.name, saved == null, back, discard = { discarding = true })
+            return
+        }
         val input = edit ?: saved?.let { MemoryDraft(it) }
         if (input != null) {
             val conflict = input.conflictingItem(page)
             val editable = saved != null && !record.paused && conflict == null && page.active(saved.companyIds)
             if (deleting && editable && saved != null && edit == null) {
+                val companies = remember(page) {
+                    NewGroupRules.companyLabels(page.companies.map { CompanyIndex.Entry(it.id, it.name) })
+                }
                 AlertDialog(onDismissRequest = { deleting = false },
                     title = { Text(stringResource(R.string.company_memory_delete)) },
-                    text = { Text(saved.title) },
+                    text = {
+                        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(sourceLabels.getValue(saved.key))
+                            Text(stringResource(R.string.company_memory_companies), style = MaterialTheme.typography.titleSmall)
+                            saved.companyIds.forEach { Text(companies.getValue(it)) }
+                        }
+                    },
                     dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(R.string.ui_cancel)) } },
                     confirmButton = { TextButton(modifier = Modifier.testTag("memory-delete-confirm"), onClick = {
                         deleting = false
@@ -330,7 +358,7 @@ internal fun CompanyMemoryEditor(
             items(page.items, key = { it.key }) { item ->
                 OutlinedButton(onClick = { editing = item.key; message = 0 }, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.fillMaxWidth()) {
-                        Text(item.title)
+                        Text(sourceLabels.getValue(item.key))
                         val permission = if (item.approved) R.string.settings_allowed else R.string.settings_only_open
                         Text(stringResource(memoryKindLabel(item.kind)) + " · Ken · " + stringResource(permission),
                             style = MaterialTheme.typography.bodySmall)

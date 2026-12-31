@@ -2,6 +2,19 @@ import CompanionCore
 import SwiftUI
 import UniformTypeIdentifiers
 
+extension CompanyMemoryIndex {
+    func memoryRows(matching query: String) -> [AgentDirectory.NamedRow<CompanyMemoryItem>] {
+        AgentDirectory.namedRows(items, name: \.title, matching: query)
+    }
+
+    func deletionSummary(for item: CompanyMemoryItem) -> String? {
+        guard writable(item), let selected = memoryRows(matching: "").first(where: { $0.item == item }) else { return nil }
+        let affected = AgentDirectory.namedRows(companies, name: \.name, matching: "")
+            .filter { item.companyIds.contains($0.id) }.map(\.title)
+        return ([selected.title] + affected).joined(separator: "\n")
+    }
+}
+
 struct CompanyMemoryView: View {
     @EnvironmentObject private var session: Session
     @EnvironmentObject private var home: ProviderHome
@@ -106,10 +119,8 @@ struct CompanyMemoryView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            if active, let pending, let index {
-                let rows = AgentDirectory.namedRows(index.companies, name: \.name, matching: "")
-                Text(verbatim: ([pending.original.title] + rows.filter { pending.original.companyIds.contains($0.id) }
-                    .map(\.title)).joined(separator: "\n"))
+            if active, let pending, let index, let summary = index.deletionSummary(for: pending.original) {
+                Text(verbatim: summary)
             }
         }
         .alert(Text("Remove credentials or payment details before saving. The blocked content was not saved.", tableName: "PhoneTwin"),
@@ -168,7 +179,7 @@ struct CompanyMemoryView: View {
         if index.items.isEmpty {
             ContentUnavailableView("Nothing to show yet", systemImage: "books.vertical")
         }
-        let rows = AgentDirectory.namedRows(index.items, name: \.title, matching: query)
+        let rows = index.memoryRows(matching: query)
         if rows.isEmpty && !query.isEmpty { ContentUnavailableView.search(text: query) }
         ForEach(rows) { row in
             Button {

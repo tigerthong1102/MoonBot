@@ -5,7 +5,7 @@ import { companyText } from "../../apps/ai-pilot/opc-copy.js";
 
 afterEach(() => vi.unstubAllGlobals());
 
-async function editSource(localOnly, retired = false, note = "Approved facts", reloadStatus, receipt = item=>item) {
+async function editSource(localOnly, retired = false, note = "Approved facts", reloadStatus, receipt = item=>item, duplicate = false) {
   vi.stubGlobal("document", new Window().document);
   document.body.innerHTML = '<details id="tools" open><summary>Settings</summary><details id="opc"><summary id="opcTitle"></summary><div id="opcStatus"></div><div id="opcContent"></div></details></details>';
   const el = id => document.getElementById(id);
@@ -14,13 +14,18 @@ async function editSource(localOnly, retired = false, note = "Approved facts", r
   const source = {key:"storyboard",revision:2,kind:"note",title:"Storyboard",location:"",note,
     companyIds:[id],workIds:retired ? ["retired"] : ["one","two"],approved:true};
   const saves = [];
+  const items = [source];
+  if (duplicate) {
+    companies.push({ id: "other", name: "Other studio", work: [] });
+    items.push({ ...source, key: "storyboard2", companyIds: [id, "other"] });
+  }
   const api = async (_,body) => {
     if (body.action==="list") return Response.json({companies});
     if (body.action==="read") return Response.json({id,revision:1,profile:{name:"Film",goal:"Test",source:"File"},
       history:[],tasks:[],registrationAvailable:true});
     if (body.action==="memoryList" && saves.length && reloadStatus)
       throw Object.assign(Error(),{status:reloadStatus,code:reloadStatus===403 ? "opc_locked" : "opc_unavailable"});
-    if (body.action==="memoryList") return Response.json({id,companies,items:[source]});
+    if (body.action==="memoryList") return Response.json({id,companies,items});
     if (body.action==="memorySave") {
       saves.push(body.item);
       if (source.note!==body.item.note || source.approved!==body.item.approved) Object.assign(source,body.item,{revision:source.revision+1});
@@ -41,10 +46,29 @@ async function editSource(localOnly, retired = false, note = "Approved facts", r
   };
   await click("Film");
   await click(t("memoryLibrary"));
+  if (duplicate) {
+    await vi.waitFor(()=>expect(panel.querySelectorAll("[data-memory-library] summary")).toHaveLength(2));
+    return {panel,t,saves};
+  }
   await click(t("edit"));
   const form = panel.querySelector("[data-memory-editor]");
   return {el,panel,t,form,click,saves};
 }
+
+it.each([false, true])("identifies same-name sources and every affected company before deletion, localOnly=%s", async localOnly => {
+  const {panel,t,saves} = await editSource(localOnly, false, "Notes", undefined, undefined, true);
+  const rows = [...panel.querySelectorAll("[data-memory-library] details")];
+  expect(rows.map(row=>row.querySelector("summary").textContent)).toEqual(["Storyboard · storyboard","Storyboard · storyboard2"]);
+  const selected=rows[1];
+  selected.open=true;
+  [...selected.querySelectorAll("button")].find(button=>button.textContent===t("memoryRemove")).click();
+  const confirm=selected.querySelector("div");
+  expect(confirm.textContent).toContain("Storyboard · storyboard2");
+  expect(confirm.textContent).toContain("Film · Other studio");
+  confirm.querySelector("button").click();
+  expect(confirm.isConnected).toBe(false);
+  expect(saves).toHaveLength(0);
+});
 
 it.each([false, true])("reopens unchanged company sources without a write, localOnly=%s", async localOnly => {
   const {el,panel,t,form,click,saves} = await editSource(localOnly);

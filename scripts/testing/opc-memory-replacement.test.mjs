@@ -105,6 +105,27 @@ it("replaces a saved image with a document and restores the image kind when the 
     note:"Owner review",approved:false},file:{name:"brand.md",type:"text/markdown"}});
 });
 
+it("undoes just the selected file and returns to the saved name without discarding typed notes",async()=>{
+  const prior={key:"brand",revision:3,title:"Logo",note:"Owner review",approved:true,kind:"image",
+    location:"",companyIds:["studio"],workIds:[],file:{name:"logo.png",type:"image/png",size:90}};
+  const {form,field,choose,write,saves,parts}=await editor(prior);
+  const pick=form.querySelector("[data-memory-file]");
+  expect(pick.dataset.memoryFile).toBe("logo.png");
+  await choose("brand.md","Updated brand");
+  expect(pick.dataset.memoryFile).toBe("brand.md");
+  expect(field("file").hasAttribute("aria-description")).toBe(false);
+  write("noteText","Keep my notes");
+  form.querySelector("[data-memory-undo-file]").click();
+  expect(form.querySelector("[data-memory-undo-file]")).toBeNull();
+  expect(pick.dataset.memoryFile).toBe("logo.png");
+  expect(field("file").getAttribute("aria-description")).toBe("logo.png");
+  expect(field("kind").value).toBe("image");
+  expect(field("noteText").value).toBe("Keep my notes");
+  expect(field("approved").checked).toBe(false);
+  expect(saves).toEqual([]);
+  expect(parts).toEqual([]);
+});
+
 it("rejects a mismatched manual image kind before upload and accepts a corrected document kind",async()=>{
   const {form,choose,write,saves,parts}=await editor();
   await choose("terms.txt","Terms");

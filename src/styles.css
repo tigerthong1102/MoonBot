@@ -2146,7 +2146,7 @@ body {
   display: block;
   padding: 9px 12px;
   border: 1px solid color-mix(in srgb, var(--color-ink) 55%, transparent);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   background: var(--color-control);
   color: var(--color-ink);
   font-weight: 500;
@@ -2154,7 +2154,7 @@ body {
   unicode-bidi: plaintext;
 }
 [data-memory-editor] [data-memory-file]:focus-within {
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   outline: 2px solid var(--color-focus);
 }
 [data-memory-editor] [data-memory-file]:has(input:disabled) {

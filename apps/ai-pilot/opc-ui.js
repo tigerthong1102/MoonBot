@@ -29,7 +29,12 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
   el("opcTitle").textContent = t("title");
   const errorText = code => (typeof code==="string" && (code.startsWith("opc_") || code==="request_too_large") && t(code)) || t("error");
   let generation = 0, access, pending = false, activeOwner, restricted = false;
+  const listedNames=new Map();
   let suffixes=new Map();
+  function clearNames() {
+    listedNames.clear();
+    suffixes.clear();
+  }
   const exitGuards=new WeakMap();
   const currentEditor=()=>exitGuards.get(content.querySelector("[data-profile-editor]"));
   function setPending(value) { pending=value; content.inert=value; }
@@ -46,7 +51,7 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
     }
     restricted=basic;
     activeOwner=nextOwner;
-    suffixes.clear();
+    clearNames();
     generation++;
     setPending(false);
     access = mode;
@@ -111,7 +116,10 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
         ["opc_missing","account_changed","history_changed"].includes(error.code) ||
         (error.code==="opc_locked" && (error.status!==409 || localOnly || privateProfile)) ||
         (error.code==="opc_disabled" && !(error.status>=500));
-      if (denied) content.replaceChildren();
+      if (denied) {
+        clearNames();
+        content.replaceChildren();
+      }
       const uncertain=!denied && !confirmed && reconcile && (!error.status || error.status===408 || error.status>=500);
       if (uncertain || (!confirmed && !denied && action==="registrationSave" && error.code==="opc_changed")) {
         const editor=content.querySelector("form[data-registration]");
@@ -133,8 +141,8 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
         const editor=content.querySelector("form[data-memory-editor]");
         if (editor && !editor.hasAttribute("data-committed")) {
           editor.dataset.saveUncertain="";
-          const submit=editor.querySelector("button[type=submit]");
-          if (submit) submit.disabled=true;
+          for (const control of editor.querySelectorAll("button[type=submit],[data-memory-undo-file]"))
+            control.disabled=true;
         }
       }
       const reload=confirmed && !denied ? ()=>loadDirectory(true) :
@@ -182,6 +190,8 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
   function loadDirectory(confirmed) {
     return request("list",{},({companies,version}) => {
       content.replaceChildren();
+      listedNames.clear();
+      for (const {id,name} of companies) listedNames.set(id,name);
       suffixes=companySuffixes(companies);
       const rows=companies.map(company=>{
         const item=button("edit",()=>request("read",{id:company.id}));
@@ -240,7 +250,7 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
     });
     return leave;
   }
-  function registrationForm(record,details,draft) {
+  function registrationForm(record,details,draft,focusField) {
     const {id,profile,paused}=record;
     if (details.id!==id || !Number.isSafeInteger(details.revision) || details.revision<0) {
       notice.textContent=t("error");
@@ -253,6 +263,7 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
     form.spellcheck=false;
     form.append(node("h3",t("registration")),node("p",companyCaption(profile.name,id)));
     const fields={};
+    const values=()=>Object.fromEntries(Object.entries(fields).map(([name,field])=>[name,field.value]));
     for (const [name,limit] of Object.entries({legalName:160,number:80,authority:160,issuedOn:10})) {
       const field=fields[name]=node("input");
       field.name=name;
@@ -276,20 +287,19 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
         if (fresh.id!==id || !Number.isSafeInteger(fresh.revision) ||
           fresh.revision<details.revision || (conflict && fresh.revision===details.revision)) throw Error();
         if (fresh.registration!==null && typeof fresh.registration?.legalName!=="string") throw Error();
-        if (fresh.revision===details.revision) {
-          const draft=Object.fromEntries(Object.entries(fields).map(([name,field])=>[name,field.value]));
-          return registrationForm(record,fresh,draft);
-        }
+        if (fresh.revision===details.revision) return registrationForm(record,fresh,values());
         const matches=registration===null ? fresh.registration===null :
           Object.entries(registration).every(([name,value])=>fresh.registration?.[name]===value);
         if (!conflict && matches && fresh.revision===details.revision+1) return registrationForm(record,fresh);
         if (!changed()) return registrationForm(record,fresh);
+        let firstEdit;
         for (const [name,field] of Object.entries(fields)) {
           const saved=fresh.registration?.[name] ?? "";
           if (field.value===(current?.[name] ?? "")) {
             field.value=saved;
             continue;
           }
+          firstEdit??=name;
           const label=field.parentElement;
           label.firstChild.textContent+=" · "+t("registrationDraft");
           const comparison=node("span",t("registrationSaved")+" · ");
@@ -300,6 +310,13 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
         }
         baseline=fresh.registration;
         for (const control of form.querySelectorAll("button")) control.hidden=true;
+        const resume=button("edit",()=>{
+          if (pending || !content.contains(form) || activeOwner!==owner()) return;
+          registrationForm(record,fresh,values(),firstEdit);
+        });
+        resume.classList.add("ui-button-primary");
+        resume.dataset.registrationEdit="";
+        returnButton.after(resume);
       },()=>reconcile(conflict));
       return request("registrationSave",async (send,confirmWrite)=>{
         const saved=await send({action:"registrationSave",id,revision:details.revision,registration});
@@ -323,6 +340,7 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
     };
     if (!paused) {
       const submit=button("registrationSave",null);
+      submit.classList.add("ui-button-primary");
       submit.type="submit";
       form.append(submit);
       if (current) {
@@ -350,6 +368,7 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
       }
     }
     content.replaceChildren(returnButton,form);
+    fields[focusField]?.focus();
   }
   function roles() {
     const box=node("details");
@@ -587,6 +606,10 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
   function show(data,goalDraft) {
     const {id,revision,profile,tasks,paused,history} = data;
     const scope = {id,revision};
+    if (listedNames.get(id)!==profile.name) {
+      listedNames.set(id,profile.name);
+      suffixes=companySuffixes(Array.from(listedNames,([id,name])=>({id,name})));
+    }
     content.replaceChildren(button("back",list),node("h3",suffixes.has(id) ? companyCaption(profile.name,id) : profile.name));
     const settingsOnly=profilesOnly || restricted || data.profilesOnly;
     const allowed=key=>settingsOnly ? data[key]===true : data[key]!==false;
@@ -601,6 +624,7 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
         guardEditor(form,()=>field.value!==profile.name);
         label.append(field);
         const submit=button("rename",null);
+        submit.classList.add("ui-button-primary");
         submit.type="submit";
         form.onsubmit=event=>{
           event.preventDefault();
@@ -839,6 +863,7 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
     }
   }
   function listAfterDelete() {
+    clearNames();
     content.replaceChildren(button("back",list));
   }
   settings?.addEventListener("toggle",()=>{
@@ -852,7 +877,7 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
     if (editor && (pending || editor.changed())) return;
     if (content.querySelector("[data-setup],[data-preview]")) return;
     if (panel.open) void list();
-    else { generation++; setPending(false); content.replaceChildren(); notice.replaceChildren(); }
+    else { generation++; clearNames(); setPending(false); content.replaceChildren(); notice.replaceChildren(); }
   };
   return reset;
 }

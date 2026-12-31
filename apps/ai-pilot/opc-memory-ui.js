@@ -117,6 +117,8 @@ export function memoryLibrary({id,content,node,t,button,request,guardEditor,pick
   function show({companies,items,id:company}) {
     check(id===company && companies.some(row=>row.id===id));
     const suffixes=companySuffixes(companies);
+    const sourceSuffixes=companySuffixes(items.map(item=>({id:item.key,name:item.title})));
+    const sourceTitle=item=>sourceSuffixes.has(item.key) ? item.title+" · "+sourceSuffixes.get(item.key) : item.title;
     const names=new Map(companies.map(c=>[c.id,c.name+(suffixes.has(c.id) ? " · "+suffixes.get(c.id) : "")]));
     const enabled=new Set(companies.filter(c=>!c.paused).map(c=>c.id));
     const labels=new Map(companies.flatMap(c=>c.work.map(w=>{
@@ -132,9 +134,10 @@ export function memoryLibrary({id,content,node,t,button,request,guardEditor,pick
     if (enabled.has(id)) library.append(button("memoryAdd",()=>edit()));
     else library.append(node("p",t("paused")));
     for (const item of items) {
-      const row=node("details"),summary=node("summary",item.title);
+      const row=node("details"),summary=node("summary",sourceTitle(item));
+      const linkedNames=item.companyIds.map(key=>names.get(key)).join(" · ");
       row.append(summary,node("p",t("memory_"+item.kind)+" · "+t(item.approved?"memoryApproved":"memoryPrivate")),
-        node("p",item.companyIds.map(key=>names.get(key)).join(" · ")));
+        node("p",linkedNames));
       if (!item.workIds.length) row.append(node("p",t("memoryAllWork")));
       for (const key of item.workIds) {
         const label=labels.get(key);
@@ -150,7 +153,7 @@ export function memoryLibrary({id,content,node,t,button,request,guardEditor,pick
       if (item.companyIds.every(key=>enabled.has(key))) {
         const remove=button("memoryRemove",()=>{
           const confirm=node("div");
-          confirm.append(node("p",t("memoryConfirm")+" "+item.title),
+          confirm.append(node("p",t("memoryConfirm")+" "+sourceTitle(item)),node("p",linkedNames),
             button("cancel",()=>{confirm.replaceWith(remove);remove.focus();}),
             button("memoryRemove",()=>request("memoryDelete",async (send,confirmWrite)=>{
               const receipt=await send({action:"memoryDelete",id,key:item.key,revision:item.revision});
@@ -174,6 +177,7 @@ export function memoryLibrary({id,content,node,t,button,request,guardEditor,pick
       form.spellcheck=false;
       form.dataset.memoryEditor="";
       form.append(header());
+      if (prior && sourceSuffixes.has(prior.key)) form.append(node("p",sourceTitle(prior)));
       let dirty=false, extracting=false;
       const leave=guardEditor(form,()=>dirty);
       function field(key,tag="input",limit) {
@@ -196,13 +200,14 @@ export function memoryLibrary({id,content,node,t,button,request,guardEditor,pick
       const file=field("file");
       file.type="file";
       const pick=node("span");
-      pick.dataset.memoryFile=t("chooseFile");
+      const initialFile=prior?.file?.name || t("chooseFile");
+      pick.dataset.memoryFile=initialFile;
       file.setAttribute("aria-label",t("chooseFile"));
+      if (prior?.file) file.setAttribute("aria-description",initialFile);
       file.replaceWith(pick);
       pick.append(file);
       form.append(node("small",t("memoryUpload")));
       file.accept=Object.keys(mime).map(ext=>"."+ext).join(",");
-      if (prior?.file) form.append(node("p",prior.file.name));
       const location=field("location","input",180);
       const note=field("noteText","textarea",3000);
       const originalNote=prior?.note ?? "";
@@ -279,6 +284,7 @@ export function memoryLibrary({id,content,node,t,button,request,guardEditor,pick
       const message=node("p");
       message.setAttribute("role","status");
       const save=button("memorySave",null);
+      save.classList.add("ui-button-primary");
       const saveLocked=()=>form.hasAttribute("data-committed") || form.hasAttribute("data-save-uncertain");
       save.type="submit";
       form.append(message,button("cancel",()=>leave(open)),save);
@@ -297,10 +303,18 @@ export function memoryLibrary({id,content,node,t,button,request,guardEditor,pick
         dirty=true;
         if (kind.contains(event.target)) kindBeforeFile=undefined;
       };
-      file.onchange=async()=>{
-        if (extracting) return;
-        const source=file.files[0];
-        pick.dataset.memoryFile=t("chooseFile");
+      const undoFile=button("cancel",()=>{
+        if (extracting || saveLocked() || !form.isConnected) return;
+        file.value="";
+        resetSelection();
+        file.focus();
+      });
+      undoFile.dataset.memoryUndoFile="";
+      undoFile.textContent=t("memory_file")+" · "+t("cancel");
+      function resetSelection() {
+        undoFile.remove();
+        pick.dataset.memoryFile=initialFile;
+        if (prior?.file) file.setAttribute("aria-description",initialFile);
         approved.checked=false;
         dirty=true;
         if (title.value===generatedTitle) title.value="";
@@ -308,6 +322,11 @@ export function memoryLibrary({id,content,node,t,button,request,guardEditor,pick
         if (kindBeforeFile!==undefined) setKind(kindBeforeFile);
         generatedTitle=generatedNote=kindBeforeFile=undefined;
         message.textContent="";
+      }
+      file.onchange=async()=>{
+        if (extracting) return;
+        const source=file.files[0];
+        resetSelection();
         if (!source) return;
         const type=fileType(source);
         if (typeof type!=="string" || !source.size || source.size>4194304) {
@@ -316,6 +335,10 @@ export function memoryLibrary({id,content,node,t,button,request,guardEditor,pick
           return;
         }
         pick.dataset.memoryFile=source.name;
+        file.removeAttribute("aria-description");
+        undoFile.disabled=saveLocked();
+        undoFile.setAttribute("aria-label",undoFile.textContent+" · "+source.name);
+        pick.parentElement.after(undoFile);
         if (!title.value) {
           title.value=source.name.slice(0,120).replace(/[\ud800-\udbff]$/,"");
           generatedTitle=title.value;
@@ -327,7 +350,7 @@ export function memoryLibrary({id,content,node,t,button,request,guardEditor,pick
         }
         if (note.value || (!type.startsWith("text/") && !(pdfText && type==="application/pdf"))) return;
         extracting=true;
-        file.disabled=save.disabled=true;
+        file.disabled=save.disabled=undoFile.disabled=true;
         message.textContent=t("loading");
         try {
           const bytes=await source.arrayBuffer();
@@ -342,7 +365,7 @@ export function memoryLibrary({id,content,node,t,button,request,guardEditor,pick
         finally {
           extracting=false;
           file.disabled=false;
-          save.disabled=saveLocked();
+          save.disabled=undoFile.disabled=saveLocked();
         }
       };
       form.onsubmit=event=>{
@@ -392,6 +415,7 @@ export function memoryLibrary({id,content,node,t,button,request,guardEditor,pick
             throw error;
           }
           form.dataset.committed="";
+          undoFile.disabled=true;
           save.disabled=true;
           checkSavedSource(result,item,attachment.file ?? prior?.file,items);
           confirmWrite();

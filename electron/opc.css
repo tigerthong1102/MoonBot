@@ -161,7 +161,7 @@ pre { white-space:pre-wrap; font:inherit; background:var(--color-raised); paddin
 [data-memory-editor] label:has(input[type=checkbox]:enabled):hover { background:var(--color-raised); }
 [data-memory-editor] label:has(input:checked) { background:color-mix(in srgb,var(--color-accent) 9%,transparent); }
 [data-memory-editor] [role=status]:empty { display:none; }
-[data-memory-editor] > button:first-of-type { margin-inline-start:auto; }
+[data-memory-editor] > button:has(+ button[type=submit]) { margin-inline-start:auto; }
 :is([data-memory-editor],[data-memory-library]) > button.ui-button { margin-block:0; margin-inline-end:0; }
 [data-memory-editor] > button[type=submit], [data-memory-library] > h3 + button {
   background:var(--color-ink); color:var(--color-app); border-color:transparent;

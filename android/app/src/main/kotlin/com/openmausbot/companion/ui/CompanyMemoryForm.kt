@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -136,6 +137,30 @@ private fun MemoryField(label: Int, value: String, max: Int, tag: String, editab
         maxLines = if (note) 7 else 1, isError = !valid, keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
         modifier = Modifier.fillMaxWidth().testTag(tag), label = { Text(stringResource(label)) })
     if (!valid) Text("${value.length}/$max", color = MaterialTheme.colorScheme.error)
+}
+
+@Composable
+internal fun MemoryDraftReview(input: MemoryDraft, name: String, missing: Boolean, back: () -> Unit, discard: () -> Unit) {
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        TextButton(onClick = back, modifier = Modifier.testTag("memory-back")) { Text(stringResource(R.string.ui_back)) }
+        Text(name, style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(if (missing) R.string.usage_missing else R.string.company_index_review_only))
+        Text(stringResource(R.string.draft_block_title), style = MaterialTheme.typography.titleMedium)
+        @Composable fun field(label: Int, value: String?, tag: String) {
+            if (value == null) return
+            Text(stringResource(label), style = MaterialTheme.typography.labelMedium)
+            SelectionContainer {
+                Text(value.ifBlank { "—" }, modifier = Modifier.testTag(tag))
+            }
+        }
+        field(R.string.ui_title, input.editedTitle, "memory-title")
+        field(R.string.company_memory_notes, input.editedNote, "memory-note")
+        field(R.string.company_memory_location, input.editedLocation, "memory-location")
+        TextButton(onClick = discard, modifier = Modifier.testTag("memory-cancel")) {
+            Text(stringResource(R.string.ui_discard_edits))
+        }
+    }
 }
 
 @Composable

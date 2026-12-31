@@ -13,6 +13,37 @@ final class CompanyMemoryDraftTests: XCTestCase {
                                   companyID: "one", item: item)
     }
 
+    func testDuplicateFilesUseTheSameOrdinalInSearchAndDeletionWithOnlyAffectedCompanies() throws {
+        let index = try JSONDecoder().decode(CompanyMemoryIndex.self, from: Data("""
+        {"id":"one","companies":[
+          {"id":"one","name":"Shop","paused":false,"work":[]},
+          {"id":"two","name":"Shop","paused":false,"work":[]},
+          {"id":"other","name":"Unrelated","paused":false,"work":[]}],
+         "items":[
+          {"key":"22222222-2222-4222-8222-222222222222","revision":1,"kind":"file","title":"Manual",
+           "note":"","location":"","approved":false,"companyIds":["one"],"workIds":[],
+           "file":{"name":"manual.pdf","type":"application/pdf","size":42}},
+          {"key":"11111111-1111-4111-8111-111111111111","revision":1,"kind":"file","title":"Manual",
+           "note":"","location":"","approved":false,"companyIds":["one","two"],"workIds":[],
+           "file":{"name":"manual.pdf","type":"application/pdf","size":42}},
+          {"key":"33333333-3333-4333-8333-333333333333","revision":1,"kind":"note","title":"Manual · #1",
+           "note":"Separate item","location":"","approved":false,"companyIds":["one"],"workIds":[]}]}
+        """.utf8))
+        let rows = index.memoryRows(matching: "")
+        XCTAssertEqual(rows.map(\.title), ["Manual · #3", "Manual · #2", "Manual · #1"])
+        let matches = index.memoryRows(matching: "#2")
+        XCTAssertEqual(matches.count, 1)
+        let chosen = try XCTUnwrap(matches.first)
+        XCTAssertEqual(chosen.item, index.items[1])
+        XCTAssertEqual(chosen.title, "Manual · #2")
+        XCTAssertEqual(index.deletionSummary(for: chosen.item), "Manual · #2\nShop · #1\nShop · #2")
+        XCTAssertEqual(index.deletionSummary(for: index.items[0]), "Manual · #3\nShop · #1")
+        XCTAssertEqual(index.deletionSummary(for: index.items[2]), "Manual · #1\nShop · #1")
+        var stale = chosen.item
+        stale.companyIds.append("other")
+        XCTAssertNil(index.deletionSummary(for: stale))
+    }
+
     func testOnlyConfirmedSizeRejectionUnlocksTheSubmittedDraftForCorrection() throws {
         let index = try JSONDecoder().decode(CompanyMemoryIndex.self, from: Data("""
         {"id":"one","companies":[{"id":"one","name":"Shop","paused":false,"work":[{"id":"hours","title":"Hours"}]}],"items":[]}

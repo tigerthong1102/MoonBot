@@ -167,6 +167,51 @@ class CompanyMemoryUiTest {
         assertTrue(current.items.isEmpty())
     }
 
+    @Test fun duplicateSourcesKeepTheirNumberInDeleteConfirmationWithOnlyAffectedCompanies() {
+        val first = MemoryItem.new(hq.id).copy(key = "10000000-0000-4000-8000-000000000001", revision = 1,
+            title = "Hours", note = "Weekdays")
+        val second = first.copy(key = "10000000-0000-4000-8000-000000000002", note = "Weekends",
+            companyIds = listOf(hq.id, shop.id))
+        val unique = first.copy(key = "10000000-0000-4000-8000-000000000003", title = "Contact")
+        val unrelated = hq.copy(id = "branch", work = emptyList())
+        var current = page.copy(companies = listOf(hq, shop, unrelated), items = listOf(second, first, unique))
+        val deleted = mutableListOf<MemoryItem>()
+        mount { _, request ->
+            when (request) {
+                MemoryRequest.Load -> current
+                is MemoryRequest.Delete -> {
+                    deleted.add(request.item)
+                    current = current.copy(items = current.items - request.item)
+                    MemoryResult.Deleted
+                }
+                else -> error("Unexpected operation")
+            }
+        }
+        fun dialogText(text: String) = compose.onNode(hasText(text) and hasAnyAncestor(isDialog()))
+        node("list").performScrollToNode(hasText("Contact"))
+        compose.onNodeWithText("Contact").assertIsDisplayed()
+        node("list").performScrollToNode(hasText("#1 · Hours"))
+        compose.onNodeWithText("#1 · Hours").assertIsDisplayed()
+        node("list").performScrollToNode(hasText("#2 · Hours"))
+        compose.onNodeWithText("#2 · Hours").performClick()
+        node("title").assertTextContains("Hours")
+        node("note").assertTextContains("Weekends")
+        click("delete")
+        dialogText("#2 · Hours").assertIsDisplayed()
+        dialogText("#1 · Hours").assertDoesNotExist()
+        dialogText("#2 · Orchard").assertIsDisplayed()
+        dialogText("Shop").assertIsDisplayed()
+        dialogText("#1 · Orchard").assertDoesNotExist()
+        compose.onNodeWithText(second.key, substring = true).assertDoesNotExist()
+        dialogText(compose.activity.getString(R.string.ui_cancel)).performClick()
+        assertTrue(deleted.isEmpty())
+        click("delete")
+        node("delete-confirm").performClick()
+        compose.onNodeWithText("Hours").performScrollTo().assertIsDisplayed()
+        assertEquals(listOf(second), deleted)
+        assertEquals(listOf(first, unique), current.items)
+    }
+
     @Test fun confirmedAttachmentCanCloseDuringSlowRefreshWithoutResubmitting() {
         val bytes = "Weekdays".encodeToByteArray()
         val file = MemoryAttachment(MemoryFile("Hours.txt", "text/plain", bytes.size), bytes)
@@ -574,6 +619,89 @@ class CompanyMemoryUiTest {
         node("note").assertDoesNotExist()
         assertFalse(drafts.edited)
         assertEquals(1, writes)
+    }
+
+    @Test fun removedSourceShowsOnlyTheManuallyEditedTitleUntilDiscarded() {
+        reviewPrivateChanges(removed = true)
+    }
+
+    @Test fun changedSourceShowsOnlyTheManuallyEditedTitleUntilDiscarded() {
+        reviewPrivateChanges(removed = false)
+    }
+
+    private fun reviewPrivateChanges(removed: Boolean) {
+        val previous = MemoryItem.new(hq.id).copy(key = "saved", revision = 1, title = "Former title",
+            note = "Former notes", location = "Former office", file = MemoryFile("Former.txt", "text/plain", 4),
+            companyIds = listOf(hq.id, shop.id), approved = true)
+        val fresh = previous.copy(revision = 2, title = "Changed remotely", note = "", location = "New office",
+            file = null, approved = false, companyIds = listOf(hq.id))
+        var current = page.copy(items = listOf(previous))
+        mount { _, request ->
+            assertEquals(MemoryRequest.Load, request)
+            current
+        }
+        compose.onNodeWithText(previous.title).performScrollTo().performClick()
+        node("title").performScrollTo().performTextReplacement("My unsaved title")
+        node("approve").assertIsOn()
+        compose.runOnIdle {
+            owner.lifecycle.currentState = Lifecycle.State.STARTED
+            current = if (removed) page else page.copy(items = listOf(fresh))
+        }
+        compose.onNodeWithTag("companySummary").assertDoesNotExist()
+        compose.runOnIdle { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+        open()
+        fun checkPrivateDraft() {
+            node("title").assertTextEquals("My unsaved title")
+            for (tag in listOf("note", "location", "approve", "kind", "companies", "work", "export", "attach", "save", "delete")) {
+                node(tag).assertDoesNotExist()
+            }
+            for (value in listOf(previous.title, previous.note, previous.location, "Former.txt", fresh.title, fresh.location,
+                compose.activity.getString(R.string.company_registration_changed))) {
+                compose.onNodeWithText(value, substring = true).assertDoesNotExist()
+            }
+            assertTrue(drafts.edited)
+        }
+        checkPrivateDraft()
+        click("cancel")
+        compose.onNodeWithTag("discard-edits-cancel").performClick()
+        checkPrivateDraft()
+        click("back")
+        compose.onNodeWithTag("company-memory").performScrollTo().performClick()
+        checkPrivateDraft()
+        click("cancel")
+        compose.onNodeWithTag("discard-edits-confirm").performClick()
+        val result = if (removed) compose.activity.getString(R.string.company_memory_empty) else fresh.title
+        compose.onNodeWithText(result).performScrollTo().assertIsDisplayed()
+        assertFalse(drafts.edited)
+    }
+
+    @Test fun lostSourcePreservesManualNotesAndLocationButNotARevertedTitle() {
+        val previous = MemoryItem.new(hq.id).copy(key = "saved", revision = 1, title = "Original", note = "Prior note",
+            location = "Prior address", approved = true)
+        var current = page.copy(items = listOf(previous))
+        mount { _, request ->
+            assertEquals(MemoryRequest.Load, request)
+            current
+        }
+        compose.onNodeWithText(previous.title).performScrollTo().performClick()
+        node("title").performScrollTo().performTextReplacement("Temporary")
+        node("note").performScrollTo().performTextReplacement("My new note")
+        node("location").performScrollTo().performTextReplacement("My new address")
+        node("title").performScrollTo().performTextReplacement(previous.title)
+        compose.runOnIdle {
+            owner.lifecycle.currentState = Lifecycle.State.STARTED
+            current = page
+        }
+        compose.onNodeWithTag("companySummary").assertDoesNotExist()
+        compose.runOnIdle { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+        open()
+        node("title").assertDoesNotExist()
+        node("note").assertTextEquals("My new note")
+        node("location").assertTextEquals("My new address")
+        node("save").assertDoesNotExist()
+        node("approve").assertDoesNotExist()
+        compose.onNodeWithText(previous.note, substring = true).assertDoesNotExist()
+        compose.onNodeWithText(previous.location, substring = true).assertDoesNotExist()
     }
 
     @Test fun lostCreateReceiptAndNewMatchingKeyBlockDuplicateEvenAfterRefresh() {

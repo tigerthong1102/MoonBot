@@ -2,6 +2,7 @@
 package com.openmausbot.companion.ui
 
 import com.openmausbot.companion.ProductAnalytics
+import com.openmausbot.companion.dictation.TinySpeechEngine
 
 import android.content.ActivityNotFoundException
 import android.content.ClipData
@@ -389,6 +390,7 @@ internal fun SettingsScreen(
                 MessageAlertSettings(environment.chatPreferences) {
                     com.openmausbot.companion.InboxDelivery.refresh(context)
                 }
+                TinyDictationPreference()
                 SettingsRow(stringResource(R.string.ui_activity), activityDetail.label)
                 SettingsButton(stringResource(R.string.ui_change_activity_detail)) { choosingActivity = true }
                 SettingsButton(stringResource(R.string.phone_twin_title)+" · "+stringResource(R.string.workspace_resource_memory)) { showingLocalTwin = true }
@@ -823,6 +825,71 @@ internal fun shortenedAddress(address: String): String {
     return address.take(leading) + "…" + address.takeLast(6)
 }
 
+
+@Composable
+private fun TinyDictationPreference() {
+    val context = LocalContext.current
+    var enabled by remember(context) { mutableStateOf(TinySpeechEngine.enabled(context)) }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = MIN_TOUCH_TARGET).toggleable(enabled, role = Role.Switch) { value ->
+            TinySpeechEngine.preferences(context).edit().putBoolean("tinyasr", value).apply()
+            enabled = value
+        },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("TinyASR", modifier = Modifier.weight(1f))
+        androidx.compose.material3.Switch(checked = enabled, onCheckedChange = null)
+    }
+    if (enabled) TinyLanguagePicker()
+}
+
+@Composable
+private fun TinyLanguagePicker() {
+    val context = LocalContext.current
+    val prefs = remember(context) { TinySpeechEngine.preferences(context) }
+    var selected by remember(prefs) { mutableStateOf(prefs.getString(TinySpeechEngine.LANGUAGE, "").orEmpty()) }
+    var languages by remember(context) { mutableStateOf(emptyMap<String, String>()) }
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(context) {
+        languages = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { TinySpeechEngine.languages(context) }.getOrDefault(emptyMap())
+        }
+    }
+    if (languages.isEmpty()) return
+    val system = stringResource(R.string.appearance_system)
+    val title = "TinyASR · " + stringResource(R.string.ui_language)
+    SettingsButton(title, trailing = { Text(languages[selected] ?: system) }) { expanded = true }
+    if (expanded) {
+        AlertDialog(
+            onDismissRequest = { expanded = false },
+            title = { Text(title) },
+            text = {
+                val choices = listOf("" to system) + languages.toList()
+                androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                    items(choices.size, key = { choices[it].first }) { index ->
+                        val (code, name) = choices[index]
+                        val current = selected == code
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = MIN_TOUCH_TARGET)
+                                .selectable(current, role = Role.RadioButton) {
+                                    prefs.edit().putString(TinySpeechEngine.LANGUAGE, code).apply()
+                                    selected = code
+                                    expanded = false
+                                },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = current, onClick = null)
+                            Text(name, Modifier.padding(start = 12.dp))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { expanded = false }) { Text(stringResource(R.string.ui_ken_status_close)) }
+            },
+        )
+    }
+}
 
 @Composable
 private fun DraftPromptPreference(session: Session, id: String) {

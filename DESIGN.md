@@ -82,6 +82,12 @@ where they belong instead of adding new places.
   photo on the device. Messages may override the chat defaults and list
   previews for direct chats, groups or one conversation. These choices affect
   only the viewer and never change another member's view.
+  Composer dictation is an exception on macOS, Windows, iOS and Android.
+  People may speak a different language from the interface or prefer their
+  existing recognizer to downloading a language pack. Keep the TinyASR switch
+  and spoken language together in Settings on each device. Default to TinyASR
+  and automatic language selection. Respect an explicit Scribe choice on
+  desktop and keep the previous recognizer available as a fallback.
   A desktop-only Zalo Bot authentication pilot may use an internal release
   gate while its owner identity, secure local execution and real-provider
   acceptance remain unverified. The gate does not represent a user setting.

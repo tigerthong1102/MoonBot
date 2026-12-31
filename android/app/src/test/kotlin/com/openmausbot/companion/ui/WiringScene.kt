@@ -99,7 +99,7 @@ internal class WiringScene(
             requestRecordAudio = { it(false) },
             preferredLanguages = { listOf("en-US") },
         ),
-        chatDrafts = ChatDraftHolder(),
+        pairedDrafts = PairedChatDrafts(),
         requestPermissions = {},
         openAppSettings = {},
         shareTranscript = { _, _ -> null },

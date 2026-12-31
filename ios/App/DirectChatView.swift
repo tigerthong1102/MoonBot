@@ -544,11 +544,18 @@ struct DirectChatView: View {
             }
             PhoneComposerBar(
                 draft: Binding(get: { draft }, set: { draft = $0 }), focused: $composing,
-                prefix: "direct-chat", sending: operation != nil, capturing: capturing,
+                prefix: "direct-chat", sending: operation != nil, capturing: capturing, starting: speech.isStarting,
                 editable: true, canSend: canSend, canDictate: true, cancel: cancelSend,
                 dictate: {
                     guard composerVisible, phase == .active else { return }
-                    if capturing { speech.finish() } else { speech.toggle(capturing: draft) }
+                    if capturing { speech.finish(); return }
+                    guard let inHome, inHome == home.active, inHome.scope == session.providerHomeScope else { return }
+                    let original = draft
+                    speech.toggle(capturing: original) {
+                        guard composerVisible, inHome == home.active, inHome.scope == session.providerHomeScope,
+                              operation == nil, draft == original else { return .cancelled }
+                        return .ready
+                    }
                 },
                 send: {
                     if agentCommand != .ordinary { reviewAgents() }

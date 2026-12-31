@@ -7,6 +7,7 @@ struct PhoneComposerBar<Leading: View>: View {
     let prefix: String
     let sending: Bool
     let capturing: Bool
+    let starting: Bool
     let editable: Bool
     let canSend: Bool
     let canDictate: Bool
@@ -42,6 +43,8 @@ struct PhoneComposerBar<Leading: View>: View {
                     dictate()
                 } label: {
                     Image(systemName: capturing ? "stop.fill" : "mic")
+                        .opacity(starting ? 0 : 1)
+                        .overlay { if starting { ProgressView().controlSize(.small) } }
                         .frame(width: CompanionSpacing.tapTarget, height: CompanionSpacing.tapTarget)
                         .contentShape(Rectangle())
                 }

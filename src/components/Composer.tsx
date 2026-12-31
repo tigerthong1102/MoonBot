@@ -95,7 +95,7 @@ export function Composer(props: ComposerProps) {
     profile, composerTask, suggestion, composerFocus, members, bots,
     appChoices, teammates, recording, stopDictation, spaceAfterPick, setDismissedAt,
     setDismissedSlashAt, handlePaste, sendKey, threadCommand, commandPickerOpen, slash,
-    mentionPickerOpen, mention, micShown, micClick, allowVoiceMessage, hasContent, onEditLast,
+    mentionPickerOpen, mention, micShown, micClick, allowVoiceMessage, attachVoice, hasContent, onEditLast,
     quickSteer, steerAgainUntilRef, pendingCount, sendable, followUpFor, caret,
     escapeBlurs, advanced, steersNow, busyName, sendLabel, onSendGroup,
     callShown, pinPlace, composerLayout, stoppable: normalStoppable, mayStop: normalMayStop, stopInSlot,
@@ -546,7 +546,7 @@ export function Composer(props: ComposerProps) {
         {!paid && !locked && <ComposerContextMenu bot={bot} group={group} members={members} handle={contextMenu} className={cn(simpleDock ? "size-7" : "size-8", advanced || singleRow ? "text-ink-secondary hover:bg-raised hover:text-ink" : SIMPLE_CONTROL)} />}
         {micShown && !nextText.pending && (
           <VoiceMessageMic key={draftId} dictating={recording} toggle={micClick}
-            attach={allowVoiceMessage ? file => void pickFiles([file]) : undefined} error={setAttachmentNotice}
+            attach={allowVoiceMessage ? attachVoice : undefined} error={setAttachmentNotice}
             className={cn(
               "flex shrink-0 items-center justify-center rounded-full",
               simpleDock ? "size-7" : "size-8",

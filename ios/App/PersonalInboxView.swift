@@ -64,12 +64,11 @@ struct PersonalInboxView: View {
 
     let origin: URL
     var isVisible = true
-    @Environment(\.scenePhase) private var scenePhase
     @State private var attempt = 0
     @State private var canRetryAutomatically = true
 
     var body: some View {
-        InboxAttempt(origin: origin, isVisible: isVisible && scenePhase == .active, canRetryAutomatically: canRetryAutomatically) { automatic in
+        InboxAttempt(origin: origin, isVisible: isVisible, canRetryAutomatically: canRetryAutomatically) { automatic in
             canRetryAutomatically = !automatic
             attempt += 1
         }.id(attempt)
@@ -143,7 +142,23 @@ private struct InboxAttempt: View {
     }
 }
 
+enum InboxVoiceVisibility {
+    case active, permission, covered
+
+    func microphone(scene: UIScene.ActivationState?, pageReady: Bool) -> SpeechDictation.Readiness {
+        guard self != .covered, scene == .foregroundActive || scene == .foregroundInactive else { return .cancelled }
+        return self == .active && scene == .foregroundActive && pageReady ? .ready : .waiting
+    }
+
+    static func resolve(visible: Bool, phase: ScenePhase, requestingPermission: Bool) -> Self {
+        guard visible else { return .covered }
+        if phase == .active { return .active }
+        return phase == .inactive && requestingPermission ? .permission : .covered
+    }
+}
+
 struct InboxWebPage: UIViewRepresentable {
+    @Environment(\.scenePhase) private var scenePhase
     let origin: URL
     let isVisible: Bool
     let completion: (Bool) -> Void
@@ -189,7 +204,7 @@ struct InboxWebPage: UIViewRepresentable {
     }
 
     func updateUIView(_ view: WKWebView, context: Context) {
-        context.coordinator.setVisible(isVisible)
+        context.coordinator.setVisible(isVisible, phase: scenePhase)
         view.overrideUserInterfaceStyle = colorScheme == .dark ? .dark : .light
         context.coordinator.setSkin(CompanionAppearance.inboxSkin(for: colorScheme))
     }
@@ -214,20 +229,29 @@ struct InboxWebPage: UIViewRepresentable {
         private let caption = InboxVoiceCaption()
         private var subscription: AnyCancellable?
         private var token: String?
+        private var recordingPrompt: String?
         private var started = false
+        private var listeningReported = false
         private var last = ""
         private var downloads: [ObjectIdentifier: URL] = [:]
         private var pendingDownloads: [ObjectIdentifier: WKDownload] = [:]
 
         var readinessCheck: UUID?
         private var skin: String?
-        private var visible = false
+        private var visibility = InboxVoiceVisibility.covered
+        private var visibilityUpdate = UUID()
+        private var pageReady = false
+        private var visible: Bool { visibility == .active }
 
-        func setVisible(_ next: Bool) {
-            guard visible != next else { return }
-            visible = next
-            if !next {
-                stop()
+        func setVisible(_ showing: Bool, phase: ScenePhase) {
+            let next = InboxVoiceVisibility.resolve(
+                visible: showing, phase: phase,
+                requestingPermission: dictation.requestingPermission || caption.requestingPermission || recordingPrompt != nil
+            )
+            guard visibility != next else { return }
+            visibility = next
+            if !visible {
+                if next == .covered { stop() }
                 cancelDownloads()
             }
             applyVisibility()
@@ -245,9 +269,19 @@ struct InboxWebPage: UIViewRepresentable {
         }
 
         private func applyVisibility() {
+            let update = UUID()
+            visibilityUpdate = update
+            pageReady = false
             guard let view, trusted(view.url) else { return }
+            if visibility == .permission {
+                view.evaluateJavaScript("window.startupbotInboxCovered = true")
+                return
+            }
             let covered = visible ? "false" : "true"
-            view.evaluateJavaScript("window.startupbotInboxCovered = \(covered); window.dispatchEvent(new Event('startupbot-inbox-visibility'))")
+            view.evaluateJavaScript("window.startupbotInboxCovered = \(covered); window.dispatchEvent(new Event('startupbot-inbox-visibility'))") { [weak self] _, error in
+                guard let self, visibilityUpdate == update, visible else { return }
+                pageReady = error == nil
+            }
         }
 
         func setSkin(_ value: String) {
@@ -290,12 +324,22 @@ struct InboxWebPage: UIViewRepresentable {
                 InboxDelivery.shared.refresh(account: user)
                 return
             }
-            guard visible, message.frameInfo.isMainFrame, trusted(message.frameInfo.request.url), trusted(view?.url), view?.window != nil,
+            guard message.frameInfo.isMainFrame, trusted(message.frameInfo.request.url), trusted(view?.url), view?.window != nil,
                   let command = message.body as? [String: String], let id = command["id"], UUID(uuidString: id) != nil else { return }
+            if message.name == "startupbotVoice", command["action"] == "recordPrompt" {
+                if visible && token == nil { recordingPrompt = id }
+                return
+            }
+            if message.name == "startupbotVoice", command["action"] == "recordPromptEnded" {
+                if recordingPrompt == id { recordingPrompt = nil }
+                return
+            }
+            let ending = token == id && (command["action"] == "cancel" || command["action"] == "finish")
+            guard visible || (visibility == .permission && ending) else { return }
             switch command["action"] {
             case "caption" where token == nil && message.name == "startupbotVoiceCaption":
                 token = id
-                let accepted = caption.start(language: command["language"] ?? "", pcm: command["pcm"] ?? "") { [weak self] text in
+                let accepted = caption.start(language: TinyDictation.deviceLanguage, pcm: command["pcm"] ?? "") { [weak self] text in
                     guard let self, token == id else { return }
                     caption.stop()
                     token = nil
@@ -309,12 +353,17 @@ struct InboxWebPage: UIViewRepresentable {
             case "start" where token == nil:
                 token = id
                 started = false
+                listeningReported = false
                 last = ""
-                dictation.toggle(capturing: "")
+                send(["phaseFor": id, "phase": "preparing"])
+                dictation.toggle(capturing: "") { [weak self] in
+                    guard let self, token == id, trusted(view?.url) else { return .cancelled }
+                    return visibility.microphone(scene: view?.window?.windowScene?.activationState, pageReady: pageReady)
+                }
                 subscription = dictation.$transcript.combineLatest(dictation.$isStarting, dictation.$isListening, dictation.$error)
                     .receive(on: RunLoop.main)
                     .sink { [weak self] text, starting, listening, error in
-                        self?.update(id: id, text: text, active: starting || listening, failed: error != nil)
+                        self?.update(id: id, text: text, starting: starting, listening: listening, failed: error != nil)
                     }
             case "finish" where token == id:
                 if dictation.isListening { dictation.finish() }
@@ -442,6 +491,7 @@ struct InboxWebPage: UIViewRepresentable {
         }
 
         func stop() {
+            recordingPrompt = nil
             token = nil
             caption.stop()
             subscription?.cancel()
@@ -449,8 +499,13 @@ struct InboxWebPage: UIViewRepresentable {
             dictation.stop()
         }
 
-        private func update(id: String, text: String, active: Bool, failed: Bool) {
+        private func update(id: String, text: String, starting: Bool, listening: Bool, failed: Bool) {
             guard token == id else { return }
+            let active = starting || listening
+            if listening && !listeningReported {
+                listeningReported = true
+                send(["phaseFor": id, "phase": "listening"])
+            }
             if active { started = true }
             if started && text != last && !text.isEmpty {
                 last = text

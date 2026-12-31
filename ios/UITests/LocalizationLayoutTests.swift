@@ -237,11 +237,22 @@ final class LocalizationLayoutTests: XCTestCase {
         XCTAssertLessThanOrEqual(ContinuousClock.now, deadline, context, file: file, line: line)
     }
 
+    // A predicate wait can interrupt XCTest's screenshot and invalidate the hit point mid-query.
+    @MainActor
+    private func waitForHitTarget(_ element: XCUIElement) async throws -> Bool {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(5))
+        while ContinuousClock.now < deadline {
+            if element.exists && element.isHittable { return ContinuousClock.now <= deadline }
+            try await Task.sleep(for: .milliseconds(200))
+        }
+        return false
+    }
+
     @MainActor
     private func focusEmptyField(_ field: XCUIElement, in app: XCUIApplication) async throws -> Bool {
         guard app.wait(for: .runningForeground, timeout: 5),
               app.hasStableVisibleFrame(field),
-              field.wait(for: \.isHittable, toEqual: true, timeout: 5) else { return false }
+              try await waitForHitTarget(field) else { return false }
         let screen = app.frame
         let keyboard = app.keyboards.firstMatch
         // During activation iOS can expose only a miniature keyboard preview overlapping the
@@ -287,7 +298,7 @@ final class LocalizationLayoutTests: XCTestCase {
         let action = app.buttons["mobile-login-send"]
         let keyboard = app.keyboards.firstMatch
         let usesScreenKeyboard = keyboard.exists
-        XCTAssertTrue(action.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        guard try await waitForHitTarget(action) else { return XCTFail("Email action is not ready") }
         action.tap()
         let code = app.buttons["login-use-email-code"]
         let password = app.buttons["login-use-password"]
@@ -307,7 +318,7 @@ final class LocalizationLayoutTests: XCTestCase {
         XCTAssertTrue(password.isSelected)
         XCTAssertFalse(action.isEnabled)
         // At large type the label and input share a frame. Tap inside the input.
-        guard field.wait(for: \.isHittable, toEqual: true, timeout: 5) else {
+        guard try await waitForHitTarget(field) else {
             return XCTFail("Password field is not ready")
         }
         field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)).tap()
@@ -341,18 +352,21 @@ final class LocalizationLayoutTests: XCTestCase {
         guard try await focusEmptyField(email, in: app) else { return XCTFail("Email field is not ready") }
         try await typeEmail("layout@example.invalid", into: email)
         let action = app.buttons["mobile-login-send"]
-        XCTAssertTrue(action.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        guard try await waitForHitTarget(action) else { return XCTFail("Email action is not ready") }
         action.tap()
         let code = app.buttons["login-use-email-code"]
         let password = app.buttons["login-use-password"]
-        let terms = app.descendants(matching: .any)["mobile-login-terms"].firstMatch
         let keyboard = app.keyboards.firstMatch
         XCTAssertTrue(code.waitForExistence(timeout: 5))
         XCTAssertTrue(keyboard.waitForNonExistence(timeout: 10), "Email keyboard stayed open")
         XCTAssertTrue(code.isSelected)
+        let terms = app.descendants(matching: .any)["mobile-login-terms"]
+        guard app.hasStableVisibleFrame(terms) else { return XCTFail("Terms are not stable on screen") }
         let controls = [code, password, action, terms]
         for control in controls {
-            XCTAssertTrue(control.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            guard try await waitForHitTarget(control) else {
+                return XCTFail("Login control is not hittable: \(control.identifier) at \(control.frame)")
+            }
         }
         XCTAssertTrue(action.isEnabled)
         let before = controls.map { $0.frame }
@@ -393,7 +407,7 @@ final class LocalizationLayoutTests: XCTestCase {
         guard try await focusEmptyField(email, in: app) else { return XCTFail("Email field is not ready") }
         try await typeEmail("layout@example.invalid", into: email)
         let signIn = app.buttons["mobile-login-send"]
-        XCTAssertTrue(signIn.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        guard try await waitForHitTarget(signIn) else { return XCTFail("Sign-in action is not ready") }
         signIn.tap()
         let code = app.secureTextFields["mobile-login-code"]
         XCTAssertTrue(code.waitForExistence(timeout: 5))

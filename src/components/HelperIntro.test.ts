@@ -151,6 +151,20 @@ describe("in the chat (Simple mode)", () => {
     expect(f.followups).toEqual([]);
   });
 
+  it("keeps team setup with the owner when the member list is unavailable", async () => {
+    f.state = { ...f.state, config: { team: { id: "one", name: "Acme" } }, instances: [] };
+    setTeamPeople(null);
+    await show();
+    expect(lines()[2]).toBe(t("helperIntro.followup.noAiTeamOwner"));
+    expect(chips()).toEqual([]);
+    await show(false, saved({ ai: "none", apps: [], bots: 0, routines: 0, connects: "Olive" }));
+    expect(lines()[2]).toBe(t("helperIntro.followup.noAiOwner", { name: "Olive" }));
+    setTeamPeople({ people: [], me: null, admin: true, needsYou: [] });
+    await show(false, saved({ ai: "none", apps: [], bots: 0, routines: 0, connects: "Olive" }));
+    expect(lines()[2]).toBe(t("helperIntro.followup.noAi"));
+    setTeamPeople(null);
+  });
+
   it("tells a User the team's owner connects the AI, even under a follow-up written before it knew to", async () => {
     const dana = { email: "dana@acme.test", name: "Dana", role: "member", you: true as const };
     const olive = { email: "olive@acme.test", name: "Olive", role: "owner" };

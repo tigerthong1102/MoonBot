@@ -57,6 +57,14 @@ describe("sidebar previews", () => {
 
   const step = (name: string) => message({ kind: "activity", tool: { name, ok: true } } as Partial<Message>);
 
+  it.each(["none", "backup"] as const)("never quotes old team setup text for %s", ai => {
+    const report = message({ text: "Old guidance", helperFollowup: { ai, apps: [], bots: 0, routines: 0, connects: "Olive" } });
+    const visible = [message({ text: "Team update" }), report];
+    expect(botPreview(bot, visible, [], false)).toBe("Team update");
+    expect(botPreview(bot, visible, [], true)).toBe("Team update");
+    expect(botPreview(bot, [...visible, step("Read")], [], false)).toBe("Team update");
+  });
+
   it("quotes the bot in Simple mode when its newest line is a step that went fine, and keeps the step in Advanced", () => {
     const visible = [message({ role: "user", text: "Tidy my inbox" }), message({ text: "Archived 31 newsletters." }), step("Bash")];
     expect(botPreview(bot, visible, [], false)).toBe("Archived 31 newsletters.");

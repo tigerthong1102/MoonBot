@@ -22,7 +22,7 @@ import { isSavedToThreadLine } from "@/lib/activity-text";
 
 /** The newest message a preview can show. A receipt or a screen frame says nothing about the conversation on its own. */
 export function lastPreviewable<T extends { kind: string; helperFollowup?: Message["helperFollowup"] }>(messages: readonly T[] | undefined): T | undefined {
-  return messages?.findLast((message) => message.helperFollowup?.ai !== "own" && !isReceipt(message) && message.kind !== "screen" && !isSavedToThreadLine(message as { tool?: { nameCode?: string } }));
+  return messages?.findLast((message) => !message.helperFollowup && !isReceipt(message) && message.kind !== "screen" && !isSavedToThreadLine(message as { tool?: { nameCode?: string } }));
 }
 
 export function botPreview(bot: Bot, visible: Message[], instances: InstanceInfo[], advanced: boolean): string {
@@ -57,7 +57,7 @@ function quotedLine(messages: readonly Message[], last: Message, advanced: boole
   for (let index = messages.length - 1; index >= 0; index--) {
     const message = messages[index]!;
     if (message.role === "user") return automationNote(message, knownWaits(messages)) ? message : last;
-    if (message.helperFollowup?.ai !== "own" && message.kind !== "activity" && !isReceipt(message) && message.kind !== "screen") return message;
+    if (!message.helperFollowup && message.kind !== "activity" && !isReceipt(message) && message.kind !== "screen") return message;
   }
   return last;
 }

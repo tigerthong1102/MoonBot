@@ -105,7 +105,8 @@ export function SimpleHelperIntro({ botId, message, answered, followup }: {
   const setup = useSetupStatus(!answered);
   const ai = thinksWith(bot, state.instances);
   const people = useTeamPeople();
-  const connects = people ? whoConnectsAi(people) : team ? followup?.helperFollowup?.connects : undefined;
+  const teamWorkspace = Boolean(state.config?.team || bot?.defaultBot?.person);
+  const connects = people ? whoConnectsAi(people) : teamWorkspace ? followup?.helperFollowup?.connects ?? "" : undefined;
 
   const [first, setFirst] = useState(false);
   const due = !hidden && introStaged(botId);
@@ -130,7 +131,7 @@ export function SimpleHelperIntro({ botId, message, answered, followup }: {
     aiReady: ai === "own",
     ownBots: state.bots.filter((candidate) => !candidate.hidden && !candidate.defaultBot).length,
     onCloud: state.config?.cloudHome === true,
-    team: Boolean(state.config?.team),
+    team: teamWorkspace,
     remote: typeof window !== "undefined" && window.ogb?.remoteClient?.active === true,
     appsConnected: setup.appsConnected,
     phonePaired: setup.phonePaired,

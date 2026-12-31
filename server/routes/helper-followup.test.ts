@@ -65,6 +65,15 @@ describe("StartupBot's follow-up", () => {
     expect(store.messagesFor(maus.threadId)).toHaveLength(1);
   });
 
+  it("keeps an old report in storage without returning it to a new setup request", async () => {
+    const { store, maus, post } = await fixture();
+    store.appendMessage(maus.threadId, { role: "bot", kind: "text", text: "Old report",
+      helperFollowup: { ai: "own", apps: [], bots: 0, routines: 0 } });
+    const previous = [...store.messagesFor(maus.threadId)];
+    expect(await post({ ai: "own" })).toEqual({ status: 200, body: { skipped: true } });
+    expect(store.messagesFor(maus.threadId)).toEqual(previous);
+  });
+
   it("is written once under the intro, as a bot message the model reads, with the server's own counts", async () => {
     const { store, maus, post } = await fixture();
     store.createBot({ name: "Scout" });

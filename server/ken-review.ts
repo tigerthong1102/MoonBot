@@ -141,7 +141,6 @@ export async function reviewPeriod(m: Mandate, b: Books, history: Result[], disp
   if (m.advisers.length && panel.length !== m.seats) throw new Error("Independent board unavailable");
   const last = history.at(-1);
   const previous = !dispatch.reassign && last && usableHistory(last) ? last : undefined;
-  // A prior choice may still be financially attractive after its authority is withdrawn.
   const allowed = (p: Result["analysis"]["options"][number]) =>
     p.jobs.every(id => b.reviewScope?.offers.includes(id)) && (!p.cover || b.reviewScope?.covers.includes(p.cover));
   const reviewRows = { offers: b.offers.map(o => o.id), covers: b.risks.map(r => r.id) };

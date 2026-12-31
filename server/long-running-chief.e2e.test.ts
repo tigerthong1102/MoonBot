@@ -207,8 +207,6 @@ it("carries a consult-and-implement job over several teammate turns, through a s
       : lastUser.includes("IMPLEMENT-CAP") ? { call: true } : { say: "OK" });
   const job = await f.newJob("CSV export");
   await f.say(job, request);
-  // Wait on the same live completion the desktop receives, without reading a growing
-  // transcript during 201 model requests. Then check the persisted answer.
   try {
     const completion = await f.done(hostTimeout(90_000));
     expect(completion.notification.threadId).toBe(job);

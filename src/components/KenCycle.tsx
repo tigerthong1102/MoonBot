@@ -194,7 +194,6 @@ function ReportBody({ data }: ReportProps) {
     const control = option.cover && t("room.review.control") + " · " + option.cover;
     return [...option.jobs, control].filter(Boolean).join(" + ") || t("room.review.noAction");
   };
-  // Maximum modeled gains can include orders that have not cleared approval.
   const waiting = r.analysis.options.filter(p => p.jobs.length === 0);
   const idle = waiting.find(p => !p.cover);
   const complete = r.analysis.risks.every(risk => risk.reviewExcluded || waiting.some(p => p.cover === risk.id) ||

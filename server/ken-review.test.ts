@@ -1316,7 +1316,7 @@ it("requires a separate, current choice before metering a legacy or corrected st
   }
   expect(() => ingestStatement(s, { ...b, reviewScope: scope }, first)).toThrow();
   expect(s.latest).toBeUndefined();
-  s.latest = b; // Pending before the introduction of scope confirmation.
+  s.latest = b;
   await processDue(s, first, host);
   expect(s).toMatchObject({ state: "blocked", failure: "approval", due: first });
   expect(calls).toHaveLength(0);

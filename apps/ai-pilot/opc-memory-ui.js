@@ -135,9 +135,10 @@ export function memoryLibrary({id,content,node,t,button,request,guardEditor,pick
           const confirm=node("div");
           confirm.append(node("p",t("memoryConfirm")+" "+item.title),
             button("cancel",()=>{confirm.replaceWith(remove);remove.focus();}),
-            button("memoryRemove",()=>request("memoryDelete",async send=>{
+            button("memoryRemove",()=>request("memoryDelete",async (send,confirmWrite)=>{
               const receipt=await send({action:"memoryDelete",id,key:item.key,revision:item.revision});
               check(receipt.id===id && receipt.key===item.key && receipt.deleted===true);
+              confirmWrite();
               row.remove();
               return memoryPages(send,id);
             },show)));
@@ -356,7 +357,7 @@ export function memoryLibrary({id,content,node,t,button,request,guardEditor,pick
           message.textContent=t("memoryManual");
           return;
         }
-        void request("memorySave",async send=>{
+        void request("memorySave",async (send,confirmWrite)=>{
           const upload=source && crypto.randomUUID();
           let result;
           try {
@@ -369,6 +370,8 @@ export function memoryLibrary({id,content,node,t,button,request,guardEditor,pick
           form.dataset.committed="";
           save.disabled=true;
           check(result.revision===item.revision+1 && (item.key ? item.key===result.key : !!result.key));
+          confirmWrite();
+          form.remove();
           return memoryPages(send,id);
         },show);
       };

@@ -169,7 +169,7 @@ const labels = {
   delete:["Delete company and all its data","Xóa công ty và mọi dữ liệu của công ty"],confirm:["Confirm","Xác nhận"],cancel:["Cancel","Hủy"],
   revoked:["Source revoked.","Đã thu hồi nguồn."],
   paused:["New work paused","Đã tạm dừng việc mới"],limited:["Pilot ended. You can still export or delete your data.","Đã hết hạn thử nghiệm. Bạn vẫn có thể xuất hoặc xóa dữ liệu."],
-  loading:["Loading…","Đang tải…"],retry:["Reload saved data","Tải lại dữ liệu đã lưu"],
+  loading:["Loading…","Đang tải…"],
   error:["Could not confirm this change. Reload before trying again.","Chưa xác nhận được thay đổi. Hãy tải lại trước khi thử tiếp."],
   opc_changed:["Another change was saved. Reload to review it.","Đã có thay đổi khác. Tải lại để xem."],
   opc_input_required:["Add a customer name, question and consent first.","Hãy nhập tên, câu hỏi và xác nhận sự đồng ý của khách."],
@@ -232,12 +232,35 @@ const memoryLabels = {
   "th": ["ย้อนกลับ", "บันทึก", "เพิ่มลงในหน่วยความจำ", "ลบ", "งาน", "ประเภท", "ชื่อเรื่อง", "บันทึก", "หน่วยความจำของบริษัท", "บริษัท", "บันทึกสำหรับ Ken", "สถานที่", "อนุญาตให้ Ken ใช้บันทึกและสถานที่นี้", "ทักษะ", "ไฟล์", "รูปภาพ", "ใบอนุญาต", "งานทั้งหมด", "ไฟล์ยังคงเป็นส่วนตัว Ken สามารถอ้างอิงบันทึกและสถานที่ที่อนุมัติสำหรับงานที่เลือกได้", "เลือกอย่างน้อยหนึ่งงานต่อบริษัท หรือเลือกงานทั้งหมด", "ลบรายการนี้ออกจากทุกบริษัทไหม", "มีบริษัทที่หยุดชั่วคราวหรือมีงานอยู่ระหว่างดำเนินการ โปรดรีเฟรชก่อนแก้ไข", "พื้นที่จัดเก็บหรือข้อมูลอ้างอิงเต็มแล้ว โปรดย่อบันทึกหรือลบรายการ", "นำข้อมูลเข้าสู่ระบบหรือข้อมูลการชำระเงินออกก่อนแชร์กับ Ken", "JPG, PNG, WebP, PDF, TXT, MD · ไม่เกิน 4 MiB", "ดาวน์โหลด", "Ken ใช้ได้", "ส่วนตัว", "งานนี้ไม่พร้อมใช้งานแล้ว", "แสดงเฉพาะ 3,000 อักขระแรก โปรดตรวจสอบข้อความก่อนแชร์", "เพิ่มชื่อและข้อมูลสำคัญที่ Ken ควรทราบ", "ยืนยัน", "ข้อมูลการจดทะเบียน ฉบับร่าง ประวัติ และแหล่งข้อมูลส่วนตัวของบริษัทนี้จะถูกลบ บริษัทอื่นยังเก็บแหล่งข้อมูลที่ใช้ร่วมกันไว้ได้"],
   "fa": ["بازگشت", "ذخیره", "افزودن به حافظه", "حذف", "کار", "نوع", "عنوان", "یادداشت‌ها", "حافظهٔ شرکت", "شرکت‌ها", "یادداشت‌ها برای Ken", "مکان", "اجازه به Ken برای استفاده از این یادداشت‌ها و مکان", "مهارت", "فایل", "عکس", "مجوز", "همهٔ کارها", "فایل‌ها خصوصی می‌مانند. Ken می‌تواند برای کارهای انتخابی به یادداشت‌ها و مکان‌های تأییدشده مراجعه کند.", "برای هر شرکت دست‌کم یک کار انتخاب کنید یا «همهٔ کارها» را بزنید.", "این مورد از همهٔ شرکت‌ها حذف شود؟", "یک شرکت متوقف شده یا کاری در دست اجرا دارد. پیش از ویرایش فهرست را تازه کنید.", "سقف فضای ذخیره‌سازی یا منابع پر شده است. یادداشت را کوتاه کنید یا یک مورد را حذف کنید.", "پیش از اشتراک‌گذاری با Ken اطلاعات ورود یا پرداخت را حذف کنید.", "JPG، PNG، WebP، PDF، TXT، MD · حداکثر ۴ MiB", "دانلود", "در دسترس Ken", "خصوصی", "این کار دیگر در دسترس نیست", "فقط ۳٬۰۰۰ نویسهٔ اول نمایش داده می‌شود. پیش از اشتراک‌گذاری متن را بررسی کنید.", "عنوان و نکات مهم برای Ken را وارد کنید.", "تأیید", "اطلاعات ثبت، پیش‌نویس‌ها، سابقه و منابع خصوصی این شرکت حذف می‌شوند. منابع مشترک برای شرکت‌های دیگر باقی می‌مانند."],
 };
+const refreshLabels = {
+  __proto__:null,
+  en:["Changes saved. Couldn’t refresh the list.", "Reload saved data"],
+  vi:["Đã lưu thay đổi. Chưa tải lại được danh sách.", "Tải lại dữ liệu đã lưu"],
+  de:["Änderungen gespeichert. Die Liste konnte nicht aktualisiert werden.", "Erneut versuchen"],
+  es:["Cambios guardados. No se pudo actualizar la lista.", "Reintentar"],
+  fr:["Modifications enregistrées. Impossible d’actualiser la liste.", "Réessayer"],
+  hi:["बदलाव सेव हो गए हैं। सूची रीफ़्रेश नहीं हो सकी।", "फिर कोशिश करें"],
+  ja:["変更を保存しました。一覧を再読み込みできませんでした。", "再試行"],
+  "pt-br":["Alterações salvas. Não foi possível atualizar a lista.", "Tentar de novo"],
+  zh:["更改已保存。无法刷新列表。", "重试"],
+  "zh-tw":["變更已儲存。無法重新整理清單。", "重試"],
+  uk:["Зміни збережено. Не вдалося оновити список.", "Повторити"],
+  tr:["Değişiklikler kaydedildi. Liste yenilenemedi.", "Tekrar dene"],
+  pl:["Zmiany zapisane. Nie udało się odświeżyć listy.", "Ponów"],
+  ru:["Изменения сохранены. Не удалось обновить список.", "Повторить"],
+  it:["Modifiche salvate. Impossibile aggiornare l’elenco.", "Riprova"],
+  ko:["변경 사항을 저장했습니다. 목록을 새로 고칠 수 없습니다.", "다시 시도"],
+  id:["Perubahan disimpan. Daftar gagal dimuat ulang.", "Coba lagi"],
+  th:["บันทึกการเปลี่ยนแปลงแล้ว แต่รีเฟรชรายการไม่ได้", "ลองอีกครั้ง"],
+  fa:["تغییرات ذخیره شد. به‌روزرسانی فهرست ممکن نشد.", "تلاش دوباره"],
+};
 export const companyText = locale => {
   const tag = (locale || "en").toLowerCase();
   const normalized = tag==="zh-hant" ? "zh-tw" : tag.startsWith("vi-") ? "vi" : tag;
   const memory = memoryLabels[normalized] ?? memoryLabels[normalized.split("-")[0]];
   const values = Object.fromEntries(companyFields.map((key,index) =>
     [key,(registrationLabels[normalized] ?? registrationLabels[normalized.split("-")[0]] ?? registrationLabels.en)[index]]));
+  [values.memoryUpdated,values.retry]=refreshLabels[normalized] ?? refreshLabels[normalized.split("-")[0]] ?? refreshLabels.en;
   if (Array.isArray(memory)) memoryFields.forEach((key,i)=>{values[key]=memory[i];});
   return key => (normalized==="en" || normalized==="vi" ? labels[key]?.[normalized==="vi" ? 1 : 0] : undefined) ??
     (Object.hasOwn(values,key) ? values[key] : labels[key]?.[normalized==="vi" ? 1 : 0]);

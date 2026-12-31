@@ -5,7 +5,7 @@ import { companyText } from "../../apps/ai-pilot/opc-copy.js";
 
 afterEach(() => vi.unstubAllGlobals());
 
-async function editSource(localOnly, retired = false, note = "Approved facts") {
+async function editSource(localOnly, retired = false, note = "Approved facts", reloadStatus) {
   vi.stubGlobal("document", new Window().document);
   document.body.innerHTML = '<details id="tools" open><summary>Settings</summary><details id="opc"><summary id="opcTitle"></summary><div id="opcStatus"></div><div id="opcContent"></div></details></details>';
   const el = id => document.getElementById(id);
@@ -18,6 +18,8 @@ async function editSource(localOnly, retired = false, note = "Approved facts") {
     if (body.action==="list") return Response.json({companies});
     if (body.action==="read") return Response.json({id,revision:1,profile:{name:"Film",goal:"Test",source:"File"},
       history:[],tasks:[],registrationAvailable:true});
+    if (body.action==="memoryList" && saves.length && reloadStatus)
+      throw Object.assign(Error(),{status:reloadStatus,code:reloadStatus===403 ? "opc_locked" : "opc_unavailable"});
     if (body.action==="memoryList") return Response.json({id,companies,items:[source]});
     if (body.action==="memorySave") {
       saves.push(body.item);
@@ -136,7 +138,47 @@ it.each(["confirmed","mismatched","unavailable"])("removes only a confirmed sour
   await vi.waitFor(()=>expect(el("opcStatus").textContent).toContain(t("retry")));
   expect(target.isConnected).toBe(receipt!=="confirmed");
   expect(sibling.isConnected).toBe(true);
+  const status=el("opcStatus");
+  expect(status.textContent.includes(t("memoryUpdated"))).toBe(receipt==="confirmed");
+  if (receipt==="confirmed") {
+    expect(document.activeElement).toBe(status.querySelector("button"));
+    expect(status.textContent).not.toContain(t("error"));
+  }
   await click(t("retry"),el("opcStatus"));
   await vi.waitFor(()=>expect(el("opcContent").querySelector("button")?.textContent).toBe("Studio"));
   expect(deletes).toEqual([{action:"memoryDelete",id,key:"target",revision:2}]);
+});
+
+it.each([503,403])("retires a confirmed edit before a failed refresh (%i) and never prompts to discard it",async status=>{
+  const {el,panel,t,form,saves}=await editSource(false,false,"Before",status);
+  const note=form.querySelector('[name="noteText"]');
+  note.value="New facts";
+  note.dispatchEvent(new document.defaultView.Event("input",{bubbles:true}));
+  form.requestSubmit();
+  const notice=el("opcStatus");
+  await vi.waitFor(()=>expect(notice.querySelector("button")).toBeTruthy());
+  expect(form.isConnected).toBe(false);
+  expect(notice.textContent.includes(t("memoryUpdated"))).toBe(status===503);
+  if (status===503) expect(document.activeElement).toBe(notice.querySelector("button"));
+  else expect(el("opcContent").childElementCount).toBe(0);
+  notice.querySelector("button").click();
+  expect(panel.querySelector("[data-discard]")).toBeNull();
+  await vi.waitFor(()=>expect(el("opcContent").querySelector("button")?.textContent).toBe("Film"));
+  expect(saves).toHaveLength(1);
+});
+
+it("keeps refresh feedback separate from unconfirmed changes in every shipping language",async()=>{
+  const {default:languages}=await import("../../shared/localization/registry.json");
+  const english=companyText("en");
+  for (const {id,tag} of languages.filter(row=>row.shipping)) {
+    const t=companyText(tag);
+    expect(t("memoryUpdated")).toBeTruthy();
+    expect(t("memoryUpdated")).not.toBe(t("error"));
+    expect(t("memoryUpdated")).toBe(companyText(id)("memoryUpdated"));
+    expect(t("retry")).toBeTruthy();
+    if (id!=="en") {
+      expect(t("memoryUpdated")).not.toBe(english("memoryUpdated"));
+      expect(t("retry")).not.toBe(english("retry"));
+    }
+  }
 });

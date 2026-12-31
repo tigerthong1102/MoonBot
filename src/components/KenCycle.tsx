@@ -381,7 +381,7 @@ function TaskCycle({ group, threadId, closed }: CycleProps) {
   const retry = s?.pending && (s.retryConsent || s.failure === "budget" || s.failure === "interrupted" || s.failure === "review");
   const untilDue = (s?.due ?? 0) - Date.now();
   const correct = s?.state === "paused" && !s.pending && !s.superseded && s.last?.decision.pick != null && untilDue > 0;
-  const needsStatement = s?.state === "blocked" && ["malformed", "approval", "expired", "reconcile", "liquidity"].includes(s.failure ?? "");
+  const needsStatement = s?.selectionRequired || s?.state === "blocked" && ["malformed", "approval", "expired", "reconcile", "liquidity"].includes(s.failure ?? "");
   useLayoutEffect(() => {
     returnFocus.current = undefined;
     removing(undefined);
@@ -460,6 +460,8 @@ function TaskCycle({ group, threadId, closed }: CycleProps) {
           {!archived && s.state === "blocked" && <p role="alert" className="text-sm text-warning">
             {s.invalidDecision ? [t("kenGoal.answer"), t("kenGoal.rejected"), t("kenGoal.review")].join(" · ") : blockedReason(s.failure)}
           </p>}
+          {!archived && s.selectionRequired && (s.state !== "blocked" || s.failure !== "approval") &&
+            <p role="alert" className="text-sm text-warning">{t("room.review.scope")}</p>}
           {!archived && s.pendingStatement && <p id={pendingId} className="text-sm [overflow-wrap:anywhere]">
             {t("room.review.ledger")} · <bdi>{s.pendingStatement.source}</bdi> · <bdi>{new Date(s.pendingStatement.asOf).toLocaleString(intlLocale())}</bdi>
           </p>}

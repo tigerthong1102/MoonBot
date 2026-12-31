@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { reviewOpportunities, cashWithoutFunding, DAY, fundingGap, opportunities, performance, rankAdvisers, type Adviser, type Books } from "./ken-economics.ts";
 import { cashReviewOptions, cashSteps, decisionPivots, evidenceReview, fundingDelay } from "./ken-challenge.ts";
-import { ingest as ingestStatement, nextReviewAt, processDue, recordClose, records, startSchedule, type ScheduleHost } from "./ken-schedule.ts";
+import { ingest as ingestStatement, nextReviewAt, pendingReview, processDue, recordClose, records, startSchedule, type ScheduleHost } from "./ken-schedule.ts";
 import { councilSeat } from "./room-council.ts";
 
 const first = Date.UTC(2025, 0, 1);
@@ -1346,7 +1346,7 @@ it("keeps excluded losses in every scenario without proposing excluded protectio
   for (const covers of [["G"], [], ["F", "G"]]) {
     const { s } = fixture();
     ingestStatement(s, b, first, false, { source: b.source, asOf: first, offers: ["C"], covers });
-    const current = s.latest!;
+    const current = pendingReview(s.latest!)!;
     const { analysis, ranked } = reviewOpportunities(current, 2, "G", "Use F and G");
     expect(ranked.every(p => !p.jobs.includes("G") && (!p.cover || covers.includes(p.cover)))).toBe(true);
     expect(analysis.baseline).toEqual([147, 147, 147]);

@@ -510,6 +510,31 @@ it.each([false, true])("keeps prior advice historical after a block or a new goa
   }
 });
 
+it("keeps the statement picker available and prevents a paid retry until selection is renewed", async () => {
+  const node = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(node);
+  try {
+    vi.stubGlobal("ogb", { platform: "darwin" });
+    save.mockResolvedValue({ seats: [], schedule: { key: "restored", revision: 5, state: "paused",
+      pending: true, failure: "interrupted", retryConsent: true, selectionRequired: true,
+      config: { goal: "Review orders", unit: "CAD" } } });
+    flushSync(() => root.render(createElement(KenCycle, { group: { id: "team" } as Group, threadId: "orders", closed: false })));
+    const review = node.querySelector("details")!;
+    flushSync(() => { review.open = true; review.dispatchEvent(new Event("toggle")); });
+    await vi.waitFor(() => expect(node.textContent).toContain("Select only verified items"));
+    const retry = [...node.querySelectorAll("button")].find(b => b.textContent === "Retry review")!;
+    expect(retry.disabled).toBe(true);
+    expect(node.querySelector<HTMLInputElement>('[data-review-file="statement"]')?.disabled).toBe(false);
+    retry.click();
+    expect(save.mock.calls.filter(call => call[1]?.method === "POST")).toHaveLength(0);
+  } finally {
+    flushSync(() => root.unmount());
+    node.remove();
+    vi.unstubAllGlobals();
+    save.mockReset();
+  }
+});
+
 it.each(["budget", "interrupted", "review"])("requires separate consent for the cost of retrying a review after %s", async failure => {
   const node = document.body.appendChild(document.createElement("div"));
   const root = createRoot(node);
@@ -679,7 +704,7 @@ it("traces independent proposals to Ken without carrying the statement across ta
   }
 });
 
-it.each(["confirm", "cancel", "reject", "switch", "refresh"])("keeps statement clearance local to the selected file and task on %s", async action => {
+it.each(["confirm", "cancel", "reject", "switch", "refresh", "restart"])("keeps statement clearance local to the selected file and task on %s", async action => {
   const node = document.body.appendChild(document.createElement("div"));
   const root = createRoot(node);
   const timers = vi.spyOn(globalThis, "setInterval");
@@ -716,7 +741,15 @@ it.each(["confirm", "cancel", "reject", "switch", "refresh"])("keeps statement c
     expect(button("Confirm").disabled).toBe(false);
     if (action === "switch") render("other");
     else if (action === "cancel") flushSync(() => button("Cancel").click());
-    else if (action === "refresh") {
+    else if (action === "restart") {
+      const refresh = timers.mock.calls.findLast(([, ms]) => ms === 15000)?.[0];
+      if (typeof refresh !== "function") throw new Error("No refresh interval");
+      save.mockResolvedValueOnce({ seats: [], schedule: { key: "owner", revision: 8, state: "paused",
+        pending: true, selectionRequired: true, config: { goal: "Liquidity", unit: "USD" } } });
+      await refresh();
+      await vi.waitFor(() => expect(boxes[1]!.isConnected).toBe(false));
+      expect(node.querySelector('[data-review-file="statement"]')).not.toBeNull();
+    } else if (action === "refresh") {
       boxes[1]!.focus();
       const refresh = timers.mock.calls.findLast(([, ms]) => ms === 15000)?.[0];
       save.mockRejectedValueOnce(new Error("Background read failed"));

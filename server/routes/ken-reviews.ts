@@ -8,7 +8,7 @@ import { CAP_FIELDS, effectiveCaps } from "../usage-caps.ts";
 import type { UsageCapsConfig } from "../usage-caps-config.ts";
 import { DAY, performance, type Adviser } from "../ken-economics.ts";
 import { mandate } from "../ken-review.ts";
-import { ingest, needsRetryConsent, nextReviewAt, processDue, recordClose, records, startSchedule, statementWindow, type Schedule } from "../ken-schedule.ts";
+import { ingest, needsRetryConsent, needsSelection, nextReviewAt, processDue, recordClose, records, startSchedule, statementWindow, type Schedule } from "../ken-schedule.ts";
 import { configIdentity } from "../tested-ai.ts";
 import { kenRoomCheckpoint } from "../ken-room-status.ts";
 import { meteredCouncil, type Meter } from "../host/room-council.ts";
@@ -76,12 +76,17 @@ export function kenReviews(input: Host) {
   // archived tasks still own their reports.
   retire(s => !input.store.groupTaskByThread(s.groupId, s.threadId));
   for (const s of list) {
-    if (s.state === "running") {
-      s.state = "blocked";
-      s.failure = "interrupted";
-      s.revision++;
+    if (s.latest && Object.hasOwn(s.latest, "reviewScope")) {
+      delete s.latest.reviewScope;
       cleanupPending = true;
     }
+    if (s.state !== "running" && !needsSelection(s)) continue;
+    if (s.state === "running" || s.state === "waiting") {
+      s.failure = s.state === "running" ? "interrupted" : "approval";
+      s.state = "blocked";
+    }
+    s.revision++;
+    cleanupPending = true;
   }
   if (cleanupPending) save();
   input.store.onChange(event => {
@@ -192,7 +197,7 @@ export function kenReviews(input: Host) {
           pending: !!s.latest, members: s.people, count: s.results.length, last: s.results.at(-1),
           statementOpensAt: earliest !== undefined && earliest > time ? earliest : undefined,
           pendingStatement: !closed && s.latest && typeof s.latest.source === "string" && Number.isSafeInteger(s.latest.asOf) ? { source: s.latest.source, asOf: s.latest.asOf } : undefined,
-          invalidDecision: s.invalidDecision,
+          invalidDecision: s.invalidDecision, selectionRequired: (!closed && needsSelection(s)) || undefined,
           superseded: s.reassign || undefined, retryConsent: needsRetryConsent(s) || undefined,
           ratings: s.people.filter(p => s.config.advisers.includes(p.id)).map(p => ({
             id: p.id, scores: performance(records(s), p, s.config.warning),
@@ -239,6 +244,7 @@ export function kenReviews(input: Host) {
           copy.revision++;
         }
         if (type === "resume") {
+          if (needsSelection(copy)) throw new Error("Select the statement scope again");
           if (needsRetryConsent(copy) && !z.strictObject({ retry: z.literal(true) }).safeParse(data).success)
             throw new Error("Confirm a new metered attempt");
           validate(copy);

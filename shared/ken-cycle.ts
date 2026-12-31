@@ -118,7 +118,7 @@ export type Snapshot = {
   schedule?: {
     key: string; revision: number; state: "waiting" | "running" | "paused" | "blocked"; due: number;
     config: Mandate; members: Adviser[]; last?: Report; count: number; pending: boolean; failure?: string;
-    superseded?: boolean; retryConsent?: boolean;
+    superseded?: boolean; retryConsent?: boolean; selectionRequired?: boolean;
     statementOpensAt?: number;
     invalidDecision?: boolean;
     pendingStatement?: { source: string; asOf: number };

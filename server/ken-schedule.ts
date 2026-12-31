@@ -48,7 +48,21 @@ export function recordClose(s: Schedule, input: unknown, now: number) {
   s.revision++;
 }
 
-const pendingBooks = books.safeExtend({ reviewScope: reviewScope.optional() });
+// A selection belongs to this exact imported statement and never travels with the journal.
+const choices = new WeakMap<Books, NonNullable<Books["reviewScope"]>>();
+
+export function pendingReview(statement: Books): Books | undefined {
+  const parsed = books.safeParse(statement);
+  if (!parsed.success) return;
+  const scope = choices.get(statement);
+  return scope ? { ...parsed.data, reviewScope: scope } : parsed.data;
+}
+
+export function needsSelection(s: Schedule) {
+  const b = s.latest && pendingReview(s.latest);
+  return !!b && !clearedForReview(b);
+}
+
 function matchesSchedule(s: Schedule, b: Books) {
   const prior = records(s);
   return b.unit === s.config.unit && b.asOf > (prior.at(-1)?.asOf ?? 0) &&
@@ -81,8 +95,8 @@ export function statementWindow(s: Schedule, now: number, correction = false) {
 
 export function ingest(s: Schedule, input: unknown, now: number, correction = false, scope?: unknown) {
   if (s.state === "running") throw new Error("Review running");
-  const b: Books = books.parse(input);
-  if (scope !== undefined) b.reviewScope = reviewScope.parse(scope);
+  const statement = books.parse(input);
+  const b: Books = scope === undefined ? statement : { ...statement, reviewScope: reviewScope.parse(scope) };
   if (!clearedForReview(b)) throw new Error("Confirm the scope of this statement");
   const lastPick = s.results.at(-1)?.decision.pick;
   if (correction && (s.state !== "paused" || s.reassign || lastPick == null || s.latest || now >= s.due))
@@ -101,7 +115,8 @@ export function ingest(s: Schedule, input: unknown, now: number, correction = fa
     s.failure = statementFailure(b, now);
     if (!s.failure) s.state = "paused";
   }
-  s.latest = b;
+  if (b.reviewScope) choices.set(statement, b.reviewScope);
+  s.latest = statement;
   s.followUp = followUp;
   s.revision++;
 }
@@ -120,9 +135,8 @@ export async function processDue(s: Schedule, now: number, host: ScheduleHost) {
     s.revision++;
     host.save();
   };
-  const parsed = pendingBooks.safeParse(s.latest);
-  if (!parsed.success || !matchesSchedule(s, parsed.data)) return block("malformed");
-  const b = parsed.data;
+  const b = pendingReview(s.latest);
+  if (!b || !matchesSchedule(s, b)) return block("malformed");
   const problem = statementFailure(b, now);
   if (problem) return block(problem);
   s.state = "running";

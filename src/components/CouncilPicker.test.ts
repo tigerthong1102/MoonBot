@@ -812,7 +812,7 @@ it.each(["positional", "no projections"])("keeps historical totals and scores in
 });
 
 it.each(["valid", "missing", "signal", "source", "orphan", "excluded", "shifted", "duplicated", "decision",
-  "operations", "critique", "without cash evidence", "switch", "opportunity", "scenario", "unbound", "legacy cash"])("renders limited recommendations only from an intact cleared table (%s)", async variant => {
+  "operations", "critique", "without cash evidence", "switch", "opportunity", "scenario", "unbound", "legacy cash", "orphaned delay"])("renders limited recommendations only from an intact cleared table (%s)", async variant => {
   const node = document.body.appendChild(document.createElement("div"));
   const root = createRoot(node);
   try {
@@ -821,14 +821,14 @@ it.each(["valid", "missing", "signal", "source", "orphan", "excluded", "shifted"
     save.mockResolvedValue({ seats: [], schedule: {
       state: "waiting", key: "limited", revision: 4, due: Date.now(), count: 1, ratings: [], members: [],
       config: { warning: 1, unit: "USD" }, last: {
-        asOf: Date.now(), structured: variant !== "legacy cash", source: "Test ledger", headroom: 25, forecasts: [],
-        evidence: { checks: [], options: variant === "without cash evidence" ? undefined :
+        asOf: Date.now(), structured: variant === "orphaned delay" ? undefined : variant !== "legacy cash", source: "Test ledger", headroom: 25, forecasts: [],
+        evidence: { checks: [], options: variant === "without cash evidence" || variant === "orphaned delay" ? undefined :
           [{ pick: 0, spareCash: 10, plan: variant === "unbound" || variant === "legacy cash" ? undefined :
               { jobs: ["SAFE"], cover: "G" } },
             { pick: variant === "duplicated" ? 0 : 1, spareCash: 12, plan: { jobs: [], cover: "G" } },
             { pick: 2, spareCash: 25, plan: { jobs: [], cover: null } }],
           combined: variant === "scenario" ? [{ ids: ["G"], days: 30, byPick: [4, 6] }] : undefined },
-        delay: variant === "switch" || variant === "opportunity" ? { spareCash: 5, warning: 2,
+        delay: variant === "switch" || variant === "opportunity" || variant === "orphaned delay" ? { spareCash: 5, warning: 2,
           switches: [{ days: [30], pick: variant === "switch" ? 3 : 1, spareCash: 3, netDelta: 1,
             opportunity: { pick: variant === "opportunity" ? -1 : 0, cost: 2 } }] } : undefined,
         operations: { pick: variant === "operations" ? 0.5 : 0, constraint: bypass }, accounts: { warning: bypass },

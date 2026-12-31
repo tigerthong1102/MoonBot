@@ -196,11 +196,20 @@ it("a bot's turn wakes the desktop, and its new work comes down to Documents/Sta
 }, 60_000);
 
 it("a desktop's open long poll does not block a backup or a restore on My Cloud", async () => {
-  const headers = ownerEdge();
-  const { cursor } = await (await fetch(`${base}/api/sync/changes?cursor=0&waitMs=0`, { headers })).json() as { cursor: number };
-  const poll = fetch(`${base}/api/sync/changes?cursor=${cursor}&waitMs=5000`, { headers }).then((response) => response.json());
-  await new Promise((resolve) => setTimeout(resolve, 200));
-  const backup = await api("POST", "/api/workspace-backup/export", { body: { password: "correct horse battery staple" } });
-  expect(backup.status, JSON.stringify(backup.body)).not.toBe(409);
-  await poll;
-}, 30_000);
+  const initial = await api("GET", "/api/sync/changes?cursor=0&waitMs=0");
+  expect(initial.status).toBe(200);
+  const cursor = initial.body.cursor;
+  expect(Number.isSafeInteger(cursor)).toBe(true);
+
+  let settled = false;
+  const poll = api("GET", `/api/sync/changes?cursor=${cursor}&waitMs=5000`).finally(() => { settled = true; });
+  const exportDuringPoll = async () => {
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(settled, "the change poll must still be open when export starts").toBe(false);
+    return api("POST", "/api/workspace-backup/export", { body: { password: "correct horse battery staple" } });
+  };
+  const [changes, backup] = await Promise.all([poll, exportDuringPoll()]);
+  expect(changes.status).toBe(200);
+  expect(backup.status).toBe(200);
+  expect(backup.body.bytes).toBeGreaterThan(0);
+}, hostTimeout(30_000));

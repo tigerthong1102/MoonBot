@@ -15,6 +15,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -163,6 +165,57 @@ class CompanyMemoryUiTest {
         assertEquals(1, actions.count { it is MemoryRequest.Delete })
         assertEquals(4, actions.count { it == MemoryRequest.Load })
         assertTrue(current.items.isEmpty())
+    }
+
+    @Test fun confirmedAttachmentCanCloseDuringSlowRefreshWithoutResubmitting() {
+        val bytes = "Weekdays".encodeToByteArray()
+        val file = MemoryAttachment(MemoryFile("Hours.txt", "text/plain", bytes.size), bytes)
+        val receipt = CompletableDeferred<Unit>()
+        var current = page
+        var writes = 0
+        var loads = 0
+        var cancelled = false
+        mount { _, request ->
+            when (request) {
+                MemoryRequest.Load -> {
+                    loads++
+                    if (loads == 2) {
+                        try { awaitCancellation() } finally { cancelled = true }
+                    }
+                    current
+                }
+                is MemoryRequest.Save -> {
+                    writes++
+                    assertEquals(file, request.replacement)
+                    receipt.await()
+                    val saved = request.item.copy(key = "saved", revision = 1, file = file.file)
+                    current = page.copy(items = listOf(saved))
+                    saved
+                }
+                else -> error("Unexpected operation")
+            }
+        }
+        click("add")
+        compose.runOnIdle { drafts.memories[hq.id] = MemoryDraft(MemoryItem.new(hq.id)).attach(file) }
+        node("save").performScrollTo().assertIsEnabled().performClick()
+        val close = compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_close))
+        close.assertIsNotEnabled()
+        node("stop").assertIsEnabled()
+        compose.runOnIdle { receipt.complete(Unit) }
+        compose.onNodeWithText(compose.activity.getString(R.string.ui_ken_status_updated)).assertIsDisplayed()
+        compose.onNodeWithText(compose.activity.getString(R.string.company_write_uncertain)).assertDoesNotExist()
+        node("stop").assertDoesNotExist()
+        node("save").assertDoesNotExist()
+        assertFalse(drafts.edited)
+        assertEquals(2, loads)
+        assertFalse(cancelled)
+        close.assertIsEnabled().performClick()
+        compose.onNodeWithTag("companySummary").assertDoesNotExist()
+        compose.runOnIdle { assertTrue(cancelled) }
+        open()
+        compose.onNodeWithText("Hours").performScrollTo().assertIsDisplayed()
+        assertEquals(3, loads)
+        assertEquals(1, writes)
     }
 
     @Test fun confirmedSaveSurvivesChangedPageAndOfflineRefreshWithoutResubmission() {

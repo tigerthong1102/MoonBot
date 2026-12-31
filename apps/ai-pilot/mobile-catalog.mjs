@@ -4,6 +4,11 @@ import languageNames from "../../shared/app-language-names.json" with { type: "j
 import animals from "../../shared/animal-library/words.json" with { type: "json" };
 
 export const sharedKeys = {
+  "company.opc_disabled": "browserCompany.unavailable",
+  "company.registrationSaved": "common.saved",
+  "company.registrationDraft": "kenGoal.draft",
+  "company.search": "settings.search",
+  "company.paused": "settings.aiTwin.paused",
   "company.title": "kenGoal.company.title",
   "company.edit": "kenGoal.company.edit",
   "company.goalField": "kenGoal.company.goalField",

@@ -325,6 +325,29 @@ final class CompanyMemoryDraftTests: XCTestCase {
         XCTAssertFalse(form.dirty)
     }
 
+    func testReplacingAnImageWithAPDFDoesNotStrandTheDraftOrChangeTheSavedKind() throws {
+        let index = try JSONDecoder().decode(CompanyMemoryIndex.self, from: Data("""
+        {"id":"one","companies":[{"id":"one","name":"Studio","paused":false,"work":[] }],
+         "items":[{"key":"11111111-1111-4111-8111-111111111111","revision":1,"kind":"image",
+           "title":"Certificate","note":"Original","location":"","approved":false,"companyIds":["one"],
+           "workIds":[],"file":{"name":"Original.jpg","type":"image/jpeg","size":3}}]}
+        """.utf8))
+        let saved = try XCTUnwrap(index.items.first)
+        var form = draft(saved)
+        form.value.approved = true
+        form.attach(try CompanyMemoryAttachment(name: "New.pdf", bytes: Data("%PDF-1.7\n".utf8)))
+        XCTAssertEqual(form.value.kind, .file)
+        XCTAssertFalse(form.value.approved)
+        XCTAssertTrue(form.ready(in: index))
+        form.removeAttachment()
+        XCTAssertEqual(form.value, saved)
+        XCTAssertFalse(form.dirty)
+        form.attach(try CompanyMemoryAttachment(name: "Second.pdf", bytes: Data("%PDF-1.7\n".utf8)))
+        form.value.kind = .license
+        form.removeAttachment()
+        XCTAssertEqual(form.value.kind, .license)
+    }
+
     func testManualChangesSurviveReplacementAndRemovalIndependently() throws {
         var form = draft()
         form.attach(try CompanyMemoryAttachment(name: "A.txt", bytes: Data("First".utf8)))

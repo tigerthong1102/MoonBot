@@ -19,6 +19,7 @@ struct CompanyMemoryDraft {
     var allWork: Bool
     private(set) var attachment: CompanyMemoryAttachment?
     private var generated = (title: false, note: false, kind: false)
+    private var kindBeforeAttachment: CompanyMemoryItem.Kind = .note
     private var keysBeforeCreate: Set<String>?
 
     enum Recovery: Equatable { case editable, saved, conflict }
@@ -154,15 +155,18 @@ struct CompanyMemoryDraft {
         value.approved = false
         if generated.title { value.title = "" }
         if generated.note { value.note = "" }
-        if generated.kind { value.kind = .note }
+        if generated.kind { value.kind = kindBeforeAttachment }
         generated = (false, false, false)
     }
 
     mutating func attach(_ picked: CompanyMemoryAttachment) {
-        let fill = attachment == nil
+        var fill = attachment == nil
             ? (title: value.title.isEmpty, note: value.note.isEmpty, kind: value.kind == .note)
             : generated
         removeAttachment()
+        let isImage = picked.file.type.hasPrefix("image/")
+        if value.kind == .image && !isImage { fill.kind = true }
+        kindBeforeAttachment = value.kind
         attachment = picked
         value.approved = false
         if fill.title {
@@ -170,7 +174,7 @@ struct CompanyMemoryDraft {
             if title.utf16.count <= 120 { value.title = title }
         }
         if fill.kind {
-            value.kind = picked.file.type.hasPrefix("image/") ? .image : .file
+            value.kind = isImage ? .image : .file
         }
         if fill.note, picked.file.type.hasPrefix("text/"),
            let text = String(data: picked.bytes, encoding: .utf8), text.utf16.count <= 3000 {

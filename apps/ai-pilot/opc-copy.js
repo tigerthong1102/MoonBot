@@ -1,4 +1,8 @@
 const labels = {
+  opc_disabled:["Business profiles aren’t available for this account.","Tài khoản này chưa hỗ trợ hồ sơ kinh doanh."],
+  registrationSaved:["Saved","Đã lưu"],
+  registrationDraft:["Draft","Bản nháp"],
+  search:["Search","Tìm kiếm"],
   memoryLibrary:["Company memory","Bộ nhớ công ty"],
   clearScope:["Registration, drafts, history and private sources for this company will be erased. Shared sources stay with their other companies.","Thông tin đăng ký, bản nháp, lịch sử và nguồn riêng của công ty này sẽ bị xóa. Các công ty khác vẫn giữ nguồn dùng chung."],
   memoryBack:["Back to profile","Quay lại hồ sơ"],

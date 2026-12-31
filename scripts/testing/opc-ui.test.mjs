@@ -274,8 +274,19 @@ it.each(["vi","en"])("keeps creation available after twelve companies only for p
     return Array.from(el("opcContent").querySelectorAll("button"),b=>b.textContent);
   };
   const names=companies.map(c=>c.name);
-  expect(await open("pilot","add")).toEqual([...names,t("add")]);
-  el("opcContent").querySelectorAll("button")[names.length].click();
+  expect(await open("pilot","add")).toEqual([t("add"),...names]);
+  const search=el("opcContent").querySelector('input[type="search"]');
+  expect(search.getAttribute("aria-label")).toBe(t("search"));
+  const filter=query=>{
+    search.value=query;
+    search.oninput();
+    return Array.from(el("opcContent").querySelectorAll("button"),b=>b.textContent);
+  };
+  expect(filter("  sTUDio 12 ")).toEqual([t("add"),names.at(-1)]);
+  expect(filter("No match")).toEqual([t("add")]);
+  expect(el("opcContent").querySelector("output").textContent).toBe("0 / 12");
+  expect(filter("")).toEqual([t("add"),...names]);
+  el("opcContent").querySelector("button").click();
   expect(el("opcContent").querySelector("form[data-setup]")).not.toBeNull();
   expect(await open("export","limited")).toEqual(names);
   expect(el("opcContent").querySelector("form[data-setup]")).toBeNull();

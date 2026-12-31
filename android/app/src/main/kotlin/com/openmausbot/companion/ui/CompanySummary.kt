@@ -118,6 +118,7 @@ internal class CompanyDraftBuffer {
         private set
     var input by mutableStateOf<CompanyProfileInput?>(null)
     val registrations = mutableStateMapOf<String, CompanyRegistration>()
+    val registrationFields = mutableStateMapOf<String, List<RegistrationField>>()
     val renames = mutableStateMapOf<String, CompanyOperation.Rename>()
     val memories = mutableStateMapOf<String, MemoryDraft>()
     val files = CompanyFilePicker()
@@ -131,7 +132,7 @@ internal class CompanyDraftBuffer {
         scopeKey = key
         if (registrations.isNotEmpty() || renames.isNotEmpty() || memories.isNotEmpty()) {
             val ids = index.companies.mapTo(mutableSetOf()) { it.id }
-            registrations.keys.filterNot { it in ids }.forEach { registrations.remove(it) }
+            registrations.keys.filterNot { it in ids }.forEach { clearRegistration(it) }
             renames.keys.filterNot { it in ids }.forEach { renames.remove(it) }
             memories.keys.filterNot { it in ids }.forEach { memories.remove(it) }
         }
@@ -153,9 +154,15 @@ internal class CompanyDraftBuffer {
         attempt = null
     }
 
+    fun clearRegistration(id: String) {
+        registrations.remove(id)
+        registrationFields.remove(id)
+    }
+
     fun discard() {
         clearCreation()
         registrations.clear()
+        registrationFields.clear()
         renames.clear()
         memories.clear()
         files.clear()
@@ -351,7 +358,7 @@ internal fun CompanySummaryPanel(
             index = null
         } else {
             if (!result.registrationAvailable || result.revoked) {
-                draft.registrations.remove(result.id)
+                draft.clearRegistration(result.id)
                 draft.memories.remove(result.id)
             }
             memoryOpen = transfer?.company == result.id && result.registrationAvailable && !result.revoked

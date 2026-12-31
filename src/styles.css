@@ -2136,6 +2136,43 @@ body {
   line-height: 20px;
   font-weight: 500;
 }
+[data-settings-look] [data-settings-block="business-profiles"] opc-picker [data-select-trigger] {
+  margin: 0;
+}
+[data-settings-look] [data-settings-block="business-profiles"] :is(input:not([type="checkbox"]), textarea, select, opc-picker [data-select-trigger]):not(:focus) {
+  border-color: color-mix(in srgb, var(--color-ink) 55%, transparent);
+}
+[data-settings-look] [data-settings-block="business-profiles"] input[type="date"] {
+  color-scheme: var(--code-color-scheme);
+}
+[data-settings-look] [data-settings-block="business-profiles"] input[type="search"]:placeholder-shown {
+  direction: inherit;
+}
+[data-settings-look] [data-settings-block="business-profiles"] input[type="search"]::placeholder {
+  color: var(--color-ink-secondary);
+  opacity: 1;
+}
+[data-settings-look] [data-settings-block="business-profiles"] [data-registration-saved] {
+  display: block;
+  overflow-wrap: anywhere;
+  margin-block-start: 4px;
+  color: var(--color-ink-secondary);
+}
+[data-settings-look] [data-settings-block="business-profiles"] .ui-button {
+  height: auto;
+  min-height: 44px;
+  max-width: calc(100% - 0.5rem);
+  padding-block: 6px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (pointer: coarse), (width < 640px) {
+  [data-settings-look] [data-settings-block="business-profiles"] :is(input:not([type="checkbox"]), textarea, select) {
+    min-width: 0;
+    max-width: 100%;
+    font-size: max(1rem, 16px);
+  }
+}
 [data-settings-look] [data-settings-page-open="devices"] .ui-button {
   height: auto;
   max-width: 100%;

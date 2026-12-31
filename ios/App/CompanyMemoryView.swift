@@ -187,13 +187,21 @@ struct CompanyMemoryView: View {
                         }.font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                    Image(systemName: "chevron.forward").font(.caption).foregroundStyle(.tertiary)
                 }
             }
             .accessibilityLabel(Text(verbatim: row.title))
+            .accessibilityValue(memoryDescription(row.item))
             .disabled(dirty)
         }
         Button("Refresh") { run(.list) }
+    }
+
+    private func memoryDescription(_ item: CompanyMemoryItem) -> Text {
+        let permission = item.approved ? AppLanguage.message("Enabled") : AppLanguage.message("Disabled")
+        let sharing = AppLanguage.message("Let Ken use these notes and location") + " · " + permission
+        let file = item.file == nil || item.kind == .file ? "" : " · " + AppLanguage.message("Files")
+        return Text(item.kind.label) + Text(verbatim: file + " · " + sharing)
     }
 
     @ViewBuilder private func failure(_ failure: Failure) -> some View {

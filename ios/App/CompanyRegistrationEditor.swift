@@ -12,6 +12,45 @@ struct CompanyInputPrivacy: ViewModifier {
     }
 }
 
+struct CompanyRegistrationConflict {
+    struct Field {
+        let local: String
+        let saved: String
+    }
+
+    private let scope: AccountWorkspaceScope
+    private let owner: CompanyOwner
+    private let companyID: String
+    let legalName, number, authority, issuedOn: Field?
+
+    init?(draft: CompanyRegistrationDraft, refreshed: CompanyRegistrationSnapshot,
+          in scope: AccountWorkspaceScope, owner: CompanyOwner, companyID: String, paused: Bool) {
+        let original = draft.snapshot.registration ?? .init()
+        guard draft.belongs(to: scope, owner: owner, companyID: companyID), refreshed.id == companyID,
+              refreshed.revision > draft.snapshot.revision || (paused && refreshed == draft.snapshot),
+              draft.value != original else { return nil }
+        self.scope = scope
+        self.owner = owner
+        self.companyID = companyID
+        let latest = refreshed.registration ?? .init()
+        // An unchanged field could be private information the owner has since removed.
+        func change(_ key: KeyPath<CompanyRegistration, String>) -> Field? {
+            let local = draft.value[keyPath: key]
+            guard local != original[keyPath: key] else { return nil }
+            return Field(local: local, saved: latest[keyPath: key])
+        }
+        legalName = change(\.legalName)
+        number = change(\.number)
+        authority = change(\.authority)
+        issuedOn = change(\.issuedOn)
+    }
+
+    func canReview(in scope: AccountWorkspaceScope, owner: CompanyOwner, company: CompanyRecord) -> Bool {
+        self.scope == scope && self.owner == owner && companyID == company.id &&
+            company.registrationAvailable == true && !company.revoked
+    }
+}
+
 struct CompanyRegistrationEditor: View {
     @EnvironmentObject private var session: Session
     @EnvironmentObject private var home: ProviderHome
@@ -27,6 +66,7 @@ struct CompanyRegistrationEditor: View {
 
     private enum Failure { case load, changed, uncertain, unavailable }
     @State private var snapshot: CompanyRegistrationSnapshot?
+    @State private var conflict: CompanyRegistrationConflict?
     @State private var draft = CompanyRegistration()
     @State private var verified = false
     @State private var saved = false
@@ -125,7 +165,7 @@ struct CompanyRegistrationEditor: View {
         }
         .onChange(of: phase, initial: true) { _, next in
             if next == .active {
-                if failure == nil { run(.read) }
+                if failure == nil || failure == .changed { run(.read) }
             } else {
                 if saving { failure = .uncertain }
                 verified = false
@@ -191,12 +231,38 @@ struct CompanyRegistrationEditor: View {
     @ViewBuilder private func errorSection(_ error: Failure) -> some View {
         switch error {
         case .load: Text("Couldn't load")
-        case .changed: Text("Registration details changed. Refresh to review them.")
+        case .changed:
+            Text("Registration details changed. Refresh to review them.")
+            if let conflict, conflict.canReview(in: scope, owner: owner, company: company) {
+                if paused { Label("Paused", systemImage: "pause.circle") }
+                Section {
+                    comparison("Legal name (required)", conflict.legalName, id: "name")
+                    comparison("Registration or license number", conflict.number, id: "number")
+                    comparison("Issuing authority", conflict.authority, id: "authority")
+                    comparison("Issue date (YYYY-MM-DD)", conflict.issuedOn, id: "date")
+                }
+                .modifier(CompanyInputPrivacy())
+            }
         case .uncertain: Text("Could not confirm this action. Refresh and check the source before trying again.")
         case .unavailable: Text("Business profiles aren’t available for this account.")
         }
         Button("Refresh") { leave(reload: true) }.disabled(busy)
             .accessibilityIdentifier("registration-refresh")
+    }
+
+    @ViewBuilder private func comparison(_ label: LocalizedStringKey, _ field: CompanyRegistrationConflict.Field?, id: String) -> some View {
+        if let field {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(label).font(.subheadline.weight(.medium))
+                Text("Private draft").font(.caption).foregroundStyle(.secondary)
+                Text(verbatim: field.local.isEmpty ? "—" : field.local).textSelection(.enabled)
+                    .accessibilityIdentifier("registration-draft-\(id)")
+                Text("Updated").font(.caption).foregroundStyle(.secondary)
+                Text(verbatim: field.saved.isEmpty ? "—" : field.saved).textSelection(.enabled)
+                    .accessibilityIdentifier("registration-latest-\(id)")
+            }
+            .accessibilityElement(children: .contain)
+        }
     }
 
     private func dismissKeyboard() {
@@ -207,7 +273,7 @@ struct CompanyRegistrationEditor: View {
     private func leave(reload: Bool) {
         guard !saving else { return }
         dismissKeyboard()
-        if reload && (failure == .load || failure == .uncertain) {
+        if reload && (failure == .load || failure == .uncertain || (failure == .changed && conflict == nil)) {
             run(.read)
         } else if dirty {
             reloadOnDiscard = reload
@@ -222,6 +288,7 @@ struct CompanyRegistrationEditor: View {
 
     private func reset() {
         verified = false
+        conflict = nil
         snapshot = nil
         draft = CompanyRegistration()
         saved = false
@@ -229,6 +296,7 @@ struct CompanyRegistrationEditor: View {
 
     private func cancel() {
         ticket = UUID()
+        conflict = nil
         request?.cancel()
         request = nil
         saving = false
@@ -244,6 +312,7 @@ struct CompanyRegistrationEditor: View {
         }
         let nonce = UUID()
         ticket = nonce
+        conflict = nil
         failure = nil
         let presented: @MainActor @Sendable () -> Bool = { ticket == nonce && current }
         request = Task { @MainActor in
@@ -251,11 +320,32 @@ struct CompanyRegistrationEditor: View {
                 if ticket == nonce { request = nil; saving = false }
             }
             do {
-                let result = try await session.performCompanyRegistration(action, company: company, in: scope,
+                let result: CompanyRegistrationSnapshot
+                var rejected = false
+                do {
+                    result = try await session.performCompanyRegistration(action, company: company, in: scope,
                                                                           owner: owner, whilePresented: presented)
+                } catch APIError.status(code: 409, message: let reason) where saving && dirty &&
+                        (reason == "opc_changed" || reason == "opc_paused") {
+                    guard presented() else { return }
+                    // A rejected write does not authorize showing private fields. Verify again by reading only.
+                    rejected = true
+                    saving = false
+                    verified = false
+                    paused = reason == "opc_paused"
+                    if paused { refreshDirectory = true }
+                    result = try await session.performCompanyRegistration(.read, company: company, in: scope,
+                                                                          owner: owner, whilePresented: presented)
+                }
                 guard presented() else { return }
-                if !saving, dirty {
-                    guard result == snapshot else { failure = .changed; return }
+                if !saving, dirty, let snapshot {
+                    guard !rejected, !paused, result == snapshot else {
+                        let local = CompanyRegistrationDraft(identity: scope.identity, owner: owner, snapshot: snapshot, value: draft)
+                        conflict = CompanyRegistrationConflict(draft: local, refreshed: result, in: scope,
+                                                               owner: owner, companyID: company.id, paused: paused)
+                        failure = .changed
+                        return
+                    }
                 } else {
                     snapshot = result
                     draft = result.registration ?? .init()

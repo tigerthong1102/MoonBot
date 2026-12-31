@@ -130,6 +130,7 @@ export function memoryLibrary({id,content,node,t,button,request,guardEditor,pick
     const header=()=>node("h3",t("memoryLibrary")+" · "+names.get(id));
     library.append(button("memoryBack",back),header());
     if (enabled.has(id)) library.append(button("memoryAdd",()=>edit()));
+    else library.append(node("p",t("paused")));
     for (const item of items) {
       const row=node("details"),summary=node("summary",item.title);
       row.append(summary,node("p",t("memory_"+item.kind)+" · "+t(item.approved?"memoryApproved":"memoryPrivate")),

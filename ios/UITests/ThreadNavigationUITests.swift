@@ -1383,12 +1383,26 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertTrue(refresh.wait(for: \.isHittable, toEqual: true, timeout: 5))
         XCTAssertTrue(app.staticTexts["Registration details changed. Refresh to review them."].exists)
         XCTAssertFalse(app.buttons["registration-save"].exists)
+        let local = app.descendants(matching: .any)["registration-draft-name"]
+        let latest = app.descendants(matching: .any)["registration-latest-name"]
+        XCTAssertEqual(local.label, "Local edit")
+        XCTAssertEqual(latest.label, "Other edit")
+        XCTAssertFalse(name.exists)
+        XCTAssertFalse(app.buttons["registration-clear"].exists)
+        app.buttons["registration-done"].tap()
+        let cancel = app.alerts.firstMatch.buttons["Cancel"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+        cancel.tap()
+        XCTAssertTrue(refresh.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertEqual(local.label, "Local edit")
         refresh.tap()
         let discard = app.alerts.firstMatch.buttons["Discard changes"]
         XCTAssertTrue(discard.waitForExistence(timeout: 5))
         discard.tap()
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         try await waitForDraft("Other edit", in: name)
+        XCTAssertFalse(local.exists)
+        XCTAssertFalse(latest.exists)
         XCTAssertFalse(app.buttons["registration-save"].isEnabled)
     }
 

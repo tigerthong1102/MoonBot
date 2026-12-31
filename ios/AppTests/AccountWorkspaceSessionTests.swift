@@ -1825,5 +1825,78 @@ final class AccountWorkspaceSessionTests: XCTestCase {
             }
         }
     }
+
+    func testRegistrationConflictComparesOnlyEditedFieldsWithVerifiedNewValues() throws {
+        let identity = AccountWorkspaceIdentity(connectionID: "one", clientRevision: UUID(), historyRevision: UUID())
+        let scope = AccountWorkspaceScope(identity: identity, liveRevision: UUID())
+        let owner = CompanyOwner(account: "owner", historyGeneration: 4)
+        let prior = try JSONDecoder().decode(CompanyRegistrationSnapshot.self, from: Data("""
+        {"id":"one","revision":2,"registration":{"legalName":"Old","number":"Private","authority":"Issuer","issuedOn":""}}
+        """.utf8))
+        let refreshed = try JSONDecoder().decode(CompanyRegistrationSnapshot.self, from: Data("""
+        {"id":"one","revision":3,"registration":{"legalName":"New","number":"","authority":"New issuer","issuedOn":"2026-04-30"}}
+        """.utf8))
+        let value = CompanyRegistration(legalName: " Local ", number: "Private", authority: "", issuedOn: "2026-")
+        let draft = CompanyRegistrationDraft(identity: identity, owner: owner, snapshot: prior, value: value)
+        func review(_ latest: CompanyRegistrationSnapshot, paused: Bool = false) -> CompanyRegistrationConflict? {
+            CompanyRegistrationConflict(draft: draft, refreshed: latest, in: scope, owner: owner, companyID: "one", paused: paused)
+        }
+        let conflict = try XCTUnwrap(review(refreshed))
+        XCTAssertEqual(conflict.legalName?.local, " Local ")
+        XCTAssertEqual(conflict.legalName?.saved, "New")
+        XCTAssertNil(conflict.number, "Never redisplay a private field removed remotely and untouched locally")
+        XCTAssertEqual(conflict.authority?.local, "")
+        XCTAssertEqual(conflict.authority?.saved, "New issuer")
+        XCTAssertEqual(conflict.issuedOn?.local, "2026-")
+        XCTAssertEqual(conflict.issuedOn?.saved, "2026-04-30")
+        XCTAssertNil(review(prior))
+        XCTAssertEqual(review(prior, paused: true)?.legalName?.local, " Local ")
+        let cleared = try JSONDecoder().decode(CompanyRegistrationSnapshot.self, from:
+            Data(#"{"id":"one","revision":4,"registration":null}"#.utf8))
+        XCTAssertEqual(review(cleared)?.legalName?.saved, "")
+        XCTAssertNil(review(cleared)?.number)
+        XCTAssertEqual(draft.snapshot, prior)
+        XCTAssertEqual(draft.value, value)
+    }
+
+    func testRegistrationConflictCannotCrossOwnerHistoryCompanyOrLiveScope() throws {
+        let identity = AccountWorkspaceIdentity(connectionID: "one", clientRevision: UUID(), historyRevision: UUID())
+        let scope = AccountWorkspaceScope(identity: identity, liveRevision: UUID())
+        let owner = CompanyOwner(account: "owner", historyGeneration: 4)
+        let company = try companyWithRegistration()
+        func record(_ id: String, _ revision: Int) throws -> CompanyRegistrationSnapshot {
+            try JSONDecoder().decode(CompanyRegistrationSnapshot.self, from:
+                Data(#"{"id":"\#(id)","revision":\#(revision),"registration":null}"#.utf8))
+        }
+        let prior = try record(company.id, 2)
+        let draft = CompanyRegistrationDraft(identity: identity, owner: owner, snapshot: prior,
+                                             value: CompanyRegistration(legalName: "Local"))
+        let refreshed = try record(company.id, 3)
+        func review(_ result: CompanyRegistrationSnapshot, _ scope: AccountWorkspaceScope,
+                    _ owner: CompanyOwner) -> CompanyRegistrationConflict? {
+            CompanyRegistrationConflict(draft: draft, refreshed: result, in: scope, owner: owner,
+                                        companyID: company.id, paused: false)
+        }
+        let conflict = try XCTUnwrap(review(refreshed, scope, owner))
+        XCTAssertTrue(conflict.canReview(in: scope, owner: owner, company: company))
+        XCTAssertNil(review(try record("other", 3), scope, owner))
+        XCTAssertNil(review(try record(company.id, 1), scope, owner))
+        for (id, revoked, allowed) in [("other", false, true), ("one", true, true), ("one", false, false)] {
+            let unavailable = try JSONDecoder().decode(CompanyRecord.self, from: Data("""
+            {"id":"\(id)","revision":8,"name":"Studio","paused":false,"revoked":\(revoked),
+             "stale":false,"available":[],"tasks":[],"registrationAvailable":\(allowed)}
+            """.utf8))
+            XCTAssertFalse(conflict.canReview(in: scope, owner: owner, company: unavailable))
+        }
+        for other in [CompanyOwner(account: "other", historyGeneration: 4), .init(account: "owner", historyGeneration: 5)] {
+            XCTAssertNil(review(refreshed, scope, other))
+            XCTAssertFalse(conflict.canReview(in: scope, owner: other, company: company))
+        }
+        let otherIdentity = AccountWorkspaceIdentity(connectionID: "one", clientRevision: UUID(), historyRevision: identity.historyRevision)
+        XCTAssertNil(review(refreshed, .init(identity: otherIdentity, liveRevision: UUID()), owner))
+        let reconnected = AccountWorkspaceScope(identity: identity, liveRevision: UUID())
+        XCTAssertFalse(conflict.canReview(in: reconnected, owner: owner, company: company))
+        XCTAssertNotNil(review(try record(company.id, 4), reconnected, owner))
+    }
 }
 #endif

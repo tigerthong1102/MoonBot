@@ -11,6 +11,12 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
   function revealStart(target) {
     if (!settings) {
       panel.scrollTop=0;
+      const viewport=panel.closest("[data-settings-scroll]");
+      if (viewport && panel.open && !panel.hidden) {
+        const top=viewport.getBoundingClientRect().top+viewport.clientTop;
+        const offset=target.getBoundingClientRect().top-top;
+        if (offset<0 || offset+44>viewport.clientHeight) viewport.scrollTop+=offset;
+      }
       return;
     }
     if (!settings.open || !panel.open) return;
@@ -51,6 +57,7 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
   }
   const node = (tag,text) => {
     const element = document.createElement(tag);
+    if (tag==="input" || tag==="textarea") element.dir="auto";
     if (text) element.textContent = text;
     return element;
   };
@@ -79,11 +86,11 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
     select.value=current;
     return select;
   }
-  async function request(action,fields={},render=show,reconcile) {
+  async function request(action,fields={},render=show,reconcile,confirmed=false) {
     if (activeOwner!==owner()) return reset();
     if (pending || !access || !activeOwner) return;
     const version = ++generation, account = owner(), previous=content.firstChild;
-    let savingSource=false, confirmed=false, retryFocus;
+    let savingSource=false, retryFocus;
     setPending(true);
     notice.textContent = t("loading");
     try {
@@ -114,12 +121,11 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
           for (const field of editor.querySelectorAll("input")) field.readOnly=true;
         }
         if (uncertain) {
-          notice.replaceChildren(node("span",t("error")),button("retry",reconcile));
+          notice.replaceChildren(node("span",t("error")),button("retry",()=>reconcile()));
           return;
         }
-        notice.replaceChildren(node("span",t("registrationReload")));
-        const reload=content.querySelector("[data-reload-registration]");
-        if (reload) { reload.textContent=t("retry"); retryFocus=reload; }
+        retryFocus=button("retry",()=>reconcile(true));
+        notice.replaceChildren(node("span",t("registrationReload")),retryFocus);
         return;
       }
       notice.textContent = confirmed && !denied ? copy("memoryUpdated") : errorText(error.code);
@@ -131,7 +137,8 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
           if (submit) submit.disabled=true;
         }
       }
-      const reload=error.code === "opc_stale" && fields.id ? ()=>request("read",{id:fields.id}) : list;
+      const reload=confirmed && !denied ? ()=>loadDirectory(true) :
+        error.code === "opc_stale" && fields.id ? ()=>request("read",{id:fields.id}) : list;
       const retry=button("retry",()=>{
         const editor=currentEditor();
         return editor ? editor.leave(reload) : reload();
@@ -171,18 +178,39 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
       content.append(button("retry",()=>request("read",{id})));
     }
   }
-  function list() {
+  function list() { return loadDirectory(false); }
+  function loadDirectory(confirmed) {
     return request("list",{},({companies,version}) => {
       content.replaceChildren();
       suffixes=companySuffixes(companies);
-      for (const company of companies) {
-        const item = button("edit",()=>request("read",{id:company.id}));
-        item.textContent = suffixes.has(company.id) ? companyCaption(company.name,company.id) : company.name;
-        content.append(item);
+      const rows=companies.map(company=>{
+        const item=button("edit",()=>request("read",{id:company.id}));
+        item.textContent=suffixes.has(company.id) ? companyCaption(company.name,company.id) : company.name;
+        item.dir="auto";
+        return item;
+      });
+      const create=access==="pilot" ? button("add",()=>edit({version},{})) : node("p",t("limited"));
+      if (rows.length<4) {
+        content.append(...rows,create);
+        return;
       }
-      if (access !== "pilot") content.append(node("p",t("limited")));
-      else content.append(button("add",()=>edit({version},{})));
-    });
+      const search=node("input"),directory=node("div"),total=node("output");
+      search.type="search";
+      search.autocomplete="off";
+      search.placeholder=t("search");
+      search.setAttribute("aria-label",t("search"));
+      total.setAttribute("aria-live","polite");
+      const normalize=value=>value.trim().normalize("NFC").toLowerCase();
+      const labels=rows.map(item=>normalize(item.textContent));
+      search.oninput=()=>{
+        const query=normalize(search.value);
+        const matches=rows.filter((_,i)=>labels[i].includes(query));
+        directory.replaceChildren(...matches);
+        total.textContent=query ? matches.length+" / "+rows.length : "";
+      };
+      directory.append(...rows);
+      content.append(create,search,total,directory);
+    },undefined,confirmed);
   }
   const companyCaption=(name,id)=>name+" · "+(suffixes.get(id)??id.slice(0,8));
   function guardEditor(editor,changed) {
@@ -226,10 +254,10 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
     form.append(node("h3",t("registration")),node("p",companyCaption(profile.name,id)));
     const fields={};
     for (const [name,limit] of Object.entries({legalName:160,number:80,authority:160,issuedOn:10})) {
-      const label=node("label",t(name));
       const field=fields[name]=node("input");
       field.name=name;
       field.type=name==="issuedOn" ? "date" : "text";
+      const label=node("label",field.type==="date" ? t(name).replace(/\s*[(（][^()（）]+[)）]$/u,"") : t(name));
       field.maxLength=limit;
       field.required=name==="legalName";
       field.readOnly=paused;
@@ -239,22 +267,40 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
       form.append(label);
     }
     form.append(node("p",t("registrationNote")));
-    const leave=guardEditor(form,()=>Object.entries(fields).some(([name,field])=>field.value!==(current?.[name] ?? "")));
+    let baseline=current;
+    const changed=()=>Object.entries(fields).some(([name,field])=>field.value!==(baseline?.[name] ?? ""));
+    const leave=guardEditor(form,changed);
     const returnButton=button("back",()=>leave(()=>request("read",{id})));
-    returnButton.dataset.reloadRegistration="";
     const save=registration=>{
-      const reconcile=()=>request("registrationRead",{id},fresh=>{
-        if (fresh.id!==id) throw Error();
+      const reconcile=(conflict=false)=>request("registrationRead",{id},fresh=>{
+        if (fresh.id!==id || !Number.isSafeInteger(fresh.revision) ||
+          fresh.revision<details.revision || (conflict && fresh.revision===details.revision)) throw Error();
+        if (fresh.registration!==null && typeof fresh.registration?.legalName!=="string") throw Error();
         if (fresh.revision===details.revision) {
           const draft=Object.fromEntries(Object.entries(fields).map(([name,field])=>[name,field.value]));
           return registrationForm(record,fresh,draft);
         }
         const matches=registration===null ? fresh.registration===null :
           Object.entries(registration).every(([name,value])=>fresh.registration?.[name]===value);
-        if (matches && fresh.revision===details.revision+1) return registrationForm(record,fresh);
+        if (!conflict && matches && fresh.revision===details.revision+1) return registrationForm(record,fresh);
         notice.textContent=t("registrationReload");
-        returnButton.textContent=t("retry");
-      },reconcile);
+        for (const [name,field] of Object.entries(fields)) {
+          const saved=fresh.registration?.[name] ?? "";
+          if (field.value===(current?.[name] ?? "")) {
+            field.value=saved;
+            continue;
+          }
+          const label=field.parentElement;
+          label.firstChild.textContent+=" · "+t("registrationDraft");
+          const comparison=node("span",t("registrationSaved")+" · ");
+          comparison.dataset.registrationSaved=name;
+          const value=node("bdi",saved || "—");
+          comparison.append(value);
+          label.append(comparison);
+        }
+        baseline=fresh.registration;
+        for (const control of form.querySelectorAll("button")) control.hidden=true;
+      },()=>reconcile(conflict));
       return request("registrationSave",async (send,confirmWrite)=>{
         const saved=await send({action:"registrationSave",id,revision:details.revision,registration});
         if (saved.id!==id || saved.revision!==details.revision+1) throw Error();
@@ -280,14 +326,26 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
       submit.type="submit";
       form.append(submit);
       if (current) {
+        let confirmation;
         const remove=button("registrationClear",()=>{
-          const confirm=node("div");
-          const cancel=button("cancel",()=>{confirm.replaceWith(remove);remove.focus();});
-          confirm.append(node("p",t("registrationConfirm")+" "+companyCaption(profile.name,id)),
-            cancel,button("registrationClear",()=>save(null)));
-          remove.replaceWith(confirm);
+          if (changed()) return;
+          confirmation=node("div");
+          const cancel=button("cancel",()=>{stopRemoval();remove.focus();});
+          confirmation.append(node("p",t("registrationConfirm")+" "+companyCaption(profile.name,id)),
+            cancel,button("registrationClear",()=>{
+              if (changed() || !confirmation?.isConnected) return;
+              void save(null);
+            }));
+          remove.replaceWith(confirmation);
           cancel.focus();
         });
+        function stopRemoval() {
+          confirmation?.replaceWith(remove);
+          confirmation=undefined;
+          remove.disabled=changed();
+        }
+        form.addEventListener("input",stopRemoval);
+        remove.disabled=changed();
         form.append(remove);
       }
     }

@@ -9,7 +9,7 @@ import { leaveBusinessProfile } from "../../src/lib/leave-business-profile.ts";
 
 afterEach(() => document.body.replaceChildren());
 
-async function open({ desktop = false, locale = "en", refresh, save } = {}) {
+async function open({ desktop = false, locale = "en", refresh, save, onList, reread } = {}) {
   document.body.innerHTML = '<details id="opc"><summary id="opcTitle"></summary><div id="opcStatus"></div><div id="opcContent"></div></details>';
   const el = id => document.getElementById(id);
   const panel = el("opc"), content = el("opcContent"), notice = el("opcStatus");
@@ -20,13 +20,16 @@ async function open({ desktop = false, locale = "en", refresh, save } = {}) {
   const calls = [], writes = [];
   const api = async (_, body) => {
     calls.push(body.action);
-    if (body.action === "list") return Response.json({ companies: [{ id: "studio", name: owner }] });
+    if (body.action === "list") {
+      onList?.(writes.length);
+      return Response.json({ companies: [{ id: "studio", name: owner }] });
+    }
     if (body.id !== "studio") throw Error("Unexpected company");
     if (body.action === "read") {
       if (writes.length && owner === "Alice") return Response.json(await refresh(record("Renamed")));
       return Response.json(record(owner));
     }
-    if (body.action === "registrationRead") return Response.json({ id: body.id, revision: 2, registration: original });
+    if (body.action === "registrationRead") return Response.json(writes.length && reread ? await reread() : { id: body.id, revision: 2, registration: original });
     if (body.action === "registrationSave") {
       writes.push(body);
       const result = { id: body.id, revision: 3, registration: body.registration };
@@ -47,11 +50,15 @@ async function open({ desktop = false, locale = "en", refresh, save } = {}) {
     button(account).click();
     await vi.waitFor(() => expect(content.querySelector("[data-registration-open]")).toBeTruthy());
   };
-  const edit = async () => {
+  const edit = async (dirty = true) => {
     content.querySelector("[data-registration-open]").click();
     await vi.waitFor(() => expect(content.querySelector("[name=legalName]")?.value).toBe(original.legalName));
     const form = content.querySelector("[data-registration]");
-    form.querySelector("[name=legalName]").value = owner + " draft";
+    const name = form.querySelector("[name=legalName]");
+    if (dirty) {
+      name.value = owner + " draft";
+      name.dispatchEvent(new Event("input", { bubbles: true }));
+    }
     return form;
   };
   await select(owner);
@@ -74,12 +81,49 @@ it.each(["de", "fa"])("uses localized desktop actions for company deletion and d
   expect(leave).not.toHaveBeenCalled();
 });
 
+it.each([true, false])("protects unsaved license fields during delete confirmation, desktop=%s", async desktop => {
+  const { edit, button, writes } = await open({ desktop });
+  const form = await edit(false);
+  const remove = companyText("en")("registrationClear");
+  const number = form.querySelector("[name=number]");
+  expect(number.dir).toBe("auto");
+  button(remove).click();
+  const pending = button(remove);
+  number.value = "جدید";
+  number.dispatchEvent(new Event("input", { bubbles: true }));
+  expect(pending.isConnected).toBe(false);
+  expect(button(remove).disabled).toBe(true);
+  pending.click();
+  expect(writes).toEqual([]);
+  expect(number.value).toBe("جدید");
+  number.value = "100";
+  number.dispatchEvent(new Event("input", { bubbles: true }));
+  expect(button(remove).disabled).toBe(false);
+});
+
+it("brings the refreshed profile into the actual Settings scroll area", async () => {
+  const { content, edit } = await open({ refresh: record => record });
+  const viewport = document.createElement("div");
+  viewport.dataset.settingsScroll = "";
+  document.body.append(viewport);
+  const panel = content.closest("details");
+  viewport.append(panel);
+  Object.defineProperty(viewport, "clientHeight", { value: 500 });
+  viewport.getBoundingClientRect = () => ({ top: 120 });
+  const form = await edit();
+  viewport.scrollTop = 800;
+  content.getBoundingClientRect = () => ({ top: -480 });
+  form.requestSubmit();
+  await vi.waitFor(() => expect(content.querySelector("h3")?.textContent).toBe("Renamed"));
+  expect(viewport.scrollTop).toBe(200);
+});
+
 it.each(["save", "remove"])("reads current company data after a confirmed registration %s", async operation => {
   const { content, edit, calls, writes, button } = await open({
     refresh: record => ({ ...record, revision: 5, paused: true, pauseAvailable: true,
       registrationRevision: operation === "remove" ? undefined : 3 }),
   });
-  const form = await edit();
+  const form = await edit(operation !== "remove");
   if (operation === "remove") {
     button(companyText("en")("registrationClear")).click();
     button(companyText("en")("registrationClear")).click();
@@ -132,5 +176,76 @@ it.each(["save", "refresh"])("keeps the new account's draft after a late registr
   expect(field.value).toBe("Bob draft");
   expect(notice.textContent).toBe("");
   expect(calls).toEqual(before);
+  expect(writes).toHaveLength(1);
+});
+
+it.each([false, true])("keeps an acknowledged write through repeated list errors, desktop=%s", async desktop => {
+  const failed = () => { throw Object.assign(Error(), { status: 503 }); };
+  let remaining = 2;
+  const { edit, notice, content, calls, writes } = await open({
+    desktop, refresh: failed, onList: count => { if (count && remaining-- > 0) failed(); },
+  });
+  (await edit()).requestSubmit();
+  for (let retries = 0; retries < 3; retries++) {
+    await vi.waitFor(() => expect(notice.textContent).toContain(companyText("en")("memoryUpdated")));
+    expect(content.children).toHaveLength(0);
+    expect(calls.filter(name => name === "list")).toHaveLength(retries + 1);
+    notice.querySelector("button").click();
+  }
+  await vi.waitFor(() => expect(content.textContent).toContain("Alice"));
+  expect(notice.textContent).toBe("");
+  expect(writes).toHaveLength(1);
+});
+
+it("drops confirmation if authorization expires during reload", async () => {
+  const { edit, notice, content, calls, writes } = await open({
+    refresh: () => { throw Object.assign(Error(), { status: 503 }); },
+    onList: count => { if (count) throw Object.assign(Error(), { status: 403, code: "opc_disabled" }); },
+  });
+  (await edit()).requestSubmit();
+  const message = companyText("en")("memoryUpdated");
+  await vi.waitFor(() => expect(notice.textContent).toContain(message));
+  notice.querySelector("button").click();
+  await vi.waitFor(() => expect(notice.textContent).toContain(companyText("en")("opc_disabled")));
+  expect(notice.textContent).not.toContain(message);
+  expect(content.children).toHaveLength(0);
+  expect(calls.at(-1)).toBe("list");
+  expect(writes).toHaveLength(1);
+});
+
+it.each([true, false])("compares the edited field after a registration conflict without replay, desktop=%s", async desktop => {
+  const { edit, content, notice, writes, calls } = await open({
+    desktop,
+    save: () => { throw Object.assign(Error(), { code: "opc_changed", status: 409 }); },
+    reread: () => ({ id: "studio", revision: 3, registration: { legalName: "New <name>", number: "200" } }),
+  });
+  const form = await edit();
+  form.requestSubmit();
+  await vi.waitFor(() => expect(notice.querySelector("button")).toBeTruthy());
+  expect(form.querySelector("[name=legalName]").readOnly).toBe(true);
+  notice.querySelector("button").click();
+  await vi.waitFor(() => expect(form.querySelector("[data-registration-saved] bdi")?.textContent).toBe("New <name>"));
+  expect(form.querySelector("[name=legalName]").value).toBe("Alice draft");
+  expect(form.querySelector("[name=number]").value).toBe("200");
+  expect(form.querySelectorAll("[data-registration-saved]")).toHaveLength(1);
+  form.requestSubmit();
+  const leave = vi.fn();
+  leaveBusinessProfile(content, leave);
+  expect(content.querySelector("[data-discard]")).toBeTruthy();
+  expect(leave).not.toHaveBeenCalled();
+  expect(writes).toHaveLength(1);
+  expect(calls.at(-1)).toBe("registrationRead");
+});
+
+it("never compares unrelated registration data after losing access", async () => {
+  const { edit, content, notice, writes } = await open({
+    save: () => { throw Object.assign(Error(), { code: "opc_changed", status: 409 }); },
+    reread: () => { throw Object.assign(Error(), { status: 403, code: "opc_disabled" }); },
+  });
+  (await edit()).requestSubmit();
+  await vi.waitFor(() => expect(notice.querySelector("button")).toBeTruthy());
+  notice.querySelector("button").click();
+  await vi.waitFor(() => expect(content.children).toHaveLength(0));
+  expect(notice.textContent).toContain(companyText("en")("opc_disabled"));
   expect(writes).toHaveLength(1);
 });

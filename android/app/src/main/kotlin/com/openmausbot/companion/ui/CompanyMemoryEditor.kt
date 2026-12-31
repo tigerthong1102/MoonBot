@@ -196,6 +196,8 @@ internal fun CompanyMemoryEditor(
                 editing = null
                 snapshot = null
                 awaitingRefresh = true
+                transferring = false
+                setBusy(false)
                 pending = MemoryRequest.Load
                 return@LaunchedEffect
             }
@@ -250,9 +252,11 @@ internal fun CompanyMemoryEditor(
     }
 
     if (pending != null) {
+        if (awaitingRefresh) Text(stringResource(R.string.ui_ken_status_updated))
         CircularProgressIndicator()
         if (transferring || (pending as? MemoryRequest.Save)?.replacement != null) {
             TextButton(onClick = {
+                if (awaitingRefresh) return@TextButton
                 message = if (pending is MemoryRequest.Save) R.string.company_write_uncertain else R.string.usage_missing
                 pending = null
                 snapshot = null

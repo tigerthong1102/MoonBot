@@ -3,6 +3,7 @@ package com.openmausbot.companion.ui
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -19,6 +20,13 @@ import com.openmausbot.companion.core.CompanyRegistration
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
+internal enum class RegistrationField(val title: Int, val tag: String, val value: (BusinessRegistration) -> String) {
+    Name(R.string.company_legal_name, "name", BusinessRegistration::legalName),
+    Number(R.string.company_number, "number", BusinessRegistration::number),
+    Authority(R.string.company_authority, "authority", BusinessRegistration::authority),
+    Date(R.string.company_issued_on, "date", BusinessRegistration::issuedOn),
+}
+
 @Composable
 internal fun RegistrationEditor(
     record: CompanyRecord,
@@ -28,6 +36,8 @@ internal fun RegistrationEditor(
     invalidate: (changedOwner: Boolean) -> Unit,
     back: () -> Unit,
 ) {
+    val scope = remember(record.id) { draft.scopeKey }
+    if (scope == null || scope != draft.scopeKey || record.revoked || !record.registrationAvailable) return
     var snapshot by remember(record.id) { mutableStateOf<CompanyRegistration?>(null) }
     var pending by remember(record.id) { mutableStateOf<CompanyRegistration?>(null) }
     var loading by remember(record.id) { mutableStateOf(true) }
@@ -38,25 +48,28 @@ internal fun RegistrationEditor(
     var leaving by remember { mutableStateOf(false) }
     var discarding by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
-    val edits = draft.registrations[record.id]
+    val edits = draft.registrations[record.id]?.takeIf { it.id == record.id }
     fun request(change: CompanyRegistration?) {
-        if (loading || change != null && paused) return
+        if (scope != draft.scopeKey || loading || change != null && paused) return
         focus.clearFocus()
         pending = change
         loading = true
         setBusy(change != null)
     }
-    LaunchedEffect(loading) {
-        if (!loading) return@LaunchedEffect
+    LaunchedEffect(loading, record.id, scope) {
+        if (!loading || scope != draft.scopeKey) return@LaunchedEffect
         val change = pending
         val result = try {
-            access(record.id, change)
+            access(record.id, change).also {
+                require(it.id == record.id && (edits == null || it.revision >= edits.revision))
+            }
         } catch (error: Exception) {
             currentCoroutineContext().ensureActive()
+            if (scope != draft.scopeKey) return@LaunchedEffect
             val status = error as? APIError.Status
             val denied = status?.code == 401 || status?.code == 403 || status?.code == 404
             if (denied || error.invalidatesCompanyScope || error is IllegalArgumentException) {
-                if (denied) draft.registrations.remove(record.id)
+                if (denied) draft.clearRegistration(record.id)
                 invalidate(error.invalidatesCompanyScope)
                 return@LaunchedEffect
             }
@@ -72,17 +85,18 @@ internal fun RegistrationEditor(
             null
         }
         currentCoroutineContext().ensureActive()
+        if (scope != draft.scopeKey) return@LaunchedEffect
         snapshot = result
         saved = result != null && change != null
-        if (result != null && (change != null || result.registration == edits?.registration?.normalized)) {
-            draft.registrations.remove(record.id)
+        if (result != null && (change != null || edits != null && result.registration == edits.registration?.normalized)) {
+            draft.clearRegistration(record.id)
         }
         pending = null
         loading = false
         setBusy(false)
     }
     if (discarding) DiscardEditsDialog(onCancel = { discarding = false }, onDiscard = {
-        draft.registrations.remove(record.id)
+        if (scope == draft.scopeKey) draft.clearRegistration(record.id)
         discarding = false
         if (leaving) back()
     })
@@ -127,10 +141,14 @@ internal fun RegistrationEditor(
         if (changed) Text(stringResource(R.string.company_registration_changed))
         if (saved) Text(stringResource(R.string.ui_ken_status_updated), modifier = Modifier.testTag("registration-updated"))
         fun update(next: BusinessRegistration) {
-            if (readOnly || loading) return
+            if (scope != draft.scopeKey || readOnly || loading) return
             saved = false
-            if (next == original) draft.registrations.remove(record.id)
-            else draft.registrations[record.id] = current.copy(registration = next)
+            if (next == original) draft.clearRegistration(record.id)
+            else {
+                // Compare with the verified baseline, never with a later read that may have erased private fields.
+                draft.registrationFields[record.id] = RegistrationField.entries.filter { it.value(next) != it.value(original) }
+                draft.registrations[record.id] = current.copy(registration = next)
+            }
         }
         @Composable fun field(title: Int, tag: String, value: String, max: Int,
                               invalid: Boolean = false, edit: (String) -> Unit) {
@@ -142,7 +160,7 @@ internal fun RegistrationEditor(
                 singleLine = true, readOnly = readOnly, label = { Text(stringResource(title)) })
             if (value.length > max) Text("${value.length}/$max", color = MaterialTheme.colorScheme.error)
         }
-        field(R.string.company_legal_name, "registration-name", form.legalName, 160, edits != null && form.legalName.isBlank()) {
+        field(R.string.company_legal_name, "registration-name", form.legalName, 160, !readOnly && edits != null && form.legalName.isBlank()) {
             update(form.copy(legalName = it))
         }
         field(R.string.company_number, "registration-number", form.number, 80) { update(form.copy(number = it)) }
@@ -150,8 +168,17 @@ internal fun RegistrationEditor(
         field(R.string.company_issued_on, "registration-date", form.issuedOn, 10, !form.validDate) { update(form.copy(issuedOn = it)) }
         if (changed && edits.registration != null) {
             val old = requireNotNull(edits.registration)
-            Text(stringResource(R.string.draft_block_title), style = MaterialTheme.typography.titleMedium)
-            Text(listOf(old.legalName, old.number, old.authority, old.issuedOn).filter { it.isNotBlank() }.joinToString("\n"))
+            val fields = draft.registrationFields[record.id].orEmpty()
+            if (fields.isNotEmpty()) Text(stringResource(R.string.draft_block_title), style = MaterialTheme.typography.titleMedium)
+            for (field in fields) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(stringResource(field.title), style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.testTag("registration-draft-label-${field.tag}"))
+                    SelectionContainer {
+                        Text(field.value(old).ifBlank { "—" }, modifier = Modifier.testTag("registration-draft-${field.tag}"))
+                    }
+                }
+            }
             TextButton(onClick = { leaving = false; discarding = true }, modifier = Modifier.testTag("registration-discard")) {
                 Text(stringResource(R.string.ui_discard_edits))
             }

@@ -25,12 +25,20 @@ final class DirectChatUITests: XCTestCase {
         intro.tap()
         XCTAssertTrue(key.waitForExistence(timeout: 6))
         key.tap()
-        key.typeText("fixture-local-only")
+        key.typeText("fixture-local-only\n")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
         let selector = app.buttons["direct-chat-choose-provider"]
+        let save = app.buttons["direct-chat-save"]
         XCTAssertTrue(selector.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertFalse(save.isEnabled)
         selector.tap()
-        app.buttons["OpenAI"].tap()
-        app.buttons["direct-chat-save"].tap()
+        let provider = app.buttons["OpenAI"]
+        XCTAssertTrue(provider.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        provider.tap()
+        XCTAssertTrue(app.buttons["direct-chat-model-picker"].waitForExistence(timeout: 6))
+        XCTAssertTrue(save.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        XCTAssertTrue(save.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        save.tap()
         XCTAssertTrue(draft.waitForExistence(timeout: 8))
         XCTAssertTrue(app.staticTexts["home-api-recipient"].exists)
         return app

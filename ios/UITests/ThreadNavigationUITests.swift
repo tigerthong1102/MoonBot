@@ -1001,13 +1001,26 @@ final class ThreadNavigationUITests: XCTestCase {
         let dog = try tabSignature(tab)
         let different = iconDistance(cat, dog)
         XCTAssertGreaterThan(different, 4, "Two chosen mascots should be visibly distinct on the actual AI Agents tab: " + String(different))
-        app.terminate(); app.launch()
-        XCTAssertTrue(avatar.waitForExistence(timeout: 8))
-        XCTAssertTrue(tab.wait(for: \.isHittable, toEqual: true, timeout: 5))
-        var repeated = try tabSignature(tab)
+        app.terminate()
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
+        app.launch()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 8))
+        XCTAssertTrue(app.buttons["home-chief-avatar-edit"].waitForExistence(timeout: 8))
+        let restoredTab = app.primaryTab("AI Agents")
+        // UIKit can publish the tab before it has an on-screen activation point.
+        var previousFrame = CGRect.null
+        let laidOut = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            guard restoredTab.exists else { previousFrame = .null; return false }
+            let frame = restoredTab.frame
+            defer { previousFrame = frame }
+            return !frame.isEmpty && frame == previousFrame && app.frame.contains(frame)
+        }, object: nil)
+        wait(for: [laidOut], timeout: 5)
+        XCTAssertTrue(restoredTab.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        var repeated = try tabSignature(restoredTab)
         if iconDistance(repeated, dog) >= different * 0.5 {
             let loaded = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-                if let next = try? tabSignature(tab) { repeated = next }
+                if let next = try? tabSignature(restoredTab) { repeated = next }
                 return iconDistance(repeated, dog) < different * 0.5
             }, object: nil)
             _ = XCTWaiter.wait(for: [loaded], timeout: 5)

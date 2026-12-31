@@ -84,12 +84,13 @@ it("discloses invitation sharing, clears it on address change and keeps the emai
   expect(host.textContent).not.toContain("masked email");
 });
 
-async function startSignIn(read: () => Response | Promise<Response>, firstPending = false, receipt: object = {ok:true, sessionId: session.id}, lost = false, expectedId?: string, path = "/sign-in", pendingDraft?: string) {
+async function startSignIn(read: () => Response | Promise<Response>, firstPending = false, receipt: object = {ok:true, sessionId: session.id}, lost = false, expectedId?: string, path = "/sign-in", pendingDraft?: string, conflictAt?: string) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const paths: string[] = [];
   vi.stubGlobal("fetch", async (path: string) => {
     if (path === "/api/web/featured-model") return Response.json({});
     paths.push(path);
+    if (path === conflictAt) return Response.json({error:"Workspace changed"}, {status:409, headers:{"x-startupbot-workspace-changed":"1"}});
     if (path === start) return Response.json({code: "ABCDE00000", sessionId: expectedId});
     if (path === approve) {
       if (lost) throw Error("lost response");
@@ -125,7 +126,7 @@ async function startSignIn(read: () => Response | Promise<Response>, firstPendin
   expect(host.textContent).not.toContain(t("native.accountChat.deviceMatch"));
   const password = Array.from(host.querySelectorAll("button")).find(b => b.textContent === t("native.accountChat.passwordLabel"))!;
   await act(async () => password.click());
-  host.querySelector<HTMLInputElement>('input[name="password"]')!.value = "test only";
+  if (conflictAt !== start) host.querySelector<HTMLInputElement>('input[name="password"]')!.value = "test only";
   const signIn = () => act(async () => { host.querySelector("form")!.requestSubmit(); });
   return { host, signIn, paths };
 }
@@ -163,6 +164,16 @@ it("keeps an unsent draft across a signed-in shop link without sending it", asyn
   expect(host.querySelector("textarea")!.value).toBe("Pending shop question");
   await renderGuest("second");
   expect(host.querySelector("textarea")!.value).toBe("");
+});
+
+it.each([start, approve, poll])("preserves the billing choice when a temporary session appears at %s", async step => {
+  const replace = vi.spyOn(location, "replace").mockImplementation(() => {});
+  const {signIn, paths} = await startSignIn(() => Response.json(session), false, {}, false, session.id,
+    "/sign-in?billing=pro&lang=vi&entry=web", undefined, step);
+  if (step !== start) await signIn();
+  const stages = [start, approve, poll];
+  expect(paths).toEqual(stages.slice(0, stages.indexOf(step) + 1));
+  expect(replace).toHaveBeenCalledExactlyOnceWith(location.origin + "/billing?lang=vi&plan=pro&entry=web");
 });
 
 it.each(["pro", "invoices"])("returns to the selected billing screen after sign-in for %s", async section => {

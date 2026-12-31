@@ -100,7 +100,9 @@ async function act(work){
  const buttons=[...document.querySelectorAll('button')];buttons.forEach(b=>b.disabled=true);
  try{await work()}catch(e){
   const code=e.message;
-  msg(code==='changed'?t('Tài khoản hoặc giá đã thay đổi. Vui lòng kiểm tra lại.','Your account or price changed. Please check again.'):code==='login'?t('Đăng nhập bằng tài khoản StartupBot.','Sign in with your StartupBot account.'):
+  if(temporaryId)visible('refreshWorkspace',true);
+  msg(temporaryId?t('Không thể xác nhận đăng xuất. Tải lại trang để kiểm tra phiên.','Could not confirm sign-out. Refresh the page to check your session.'):
+  code==='changed'?t('Tài khoản hoặc giá đã thay đổi. Vui lòng kiểm tra lại.','Your account or price changed. Please check again.'):code==='login'?t('Đăng nhập bằng tài khoản StartupBot.','Sign in with your StartupBot account.'):
   code.startsWith('wait ')?waitText(code.slice(5)):
   code==='check_plan'?t('Hãy cập nhật trạng thái gói trước khi xác nhận lại.','Refresh your plan before confirming again.'):
   code==='missing'?t('Chưa có hóa đơn đã xác minh.','No verified invoice yet.'):
@@ -260,6 +262,7 @@ export function orderPage(req){
  <label class="consent"><input id="leaveSession" type="checkbox" required>
  <span>${t('Tôi hiểu rằng đăng xuất sẽ xóa khóa đã lưu trong trình duyệt và mất quyền truy cập các cuộc trò chuyện tạm.','I understand that signing out removes my saved key from this browser and ends access to my temporary chats.')}</span></label>
  <button type="submit">${t('Đăng xuất và tiếp tục','Sign out and continue')}</button>
+ <a hidden id="refreshWorkspace" href="">${t('Tải lại trang','Refresh page')}</a>
  <a href="/">${t('Giữ phiên và quay lại trò chuyện','Keep this session and return to chat')}</a></form>
  <div id="emailLogin"><p>${t('Đăng nhập bằng tài khoản StartupBot để tiếp tục.','Sign in with your StartupBot account to continue.')}</p>
  <a id="emailSignIn" class="btn" href="/sign-in?billing=${invoices?'invoices':sel}&amp;lang=${lang}${entry}">${t('Đăng nhập','Sign in to StartupBot')}</a>

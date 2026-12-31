@@ -39,6 +39,22 @@ async function usageFixture(temporary = false) {
   return state;
 }
 
+test("a stale email sign-in cannot overwrite a temporary workspace opened in another tab", async () => {
+  const f = await usageFixture(true);
+  f.env.LOGIN = {limit:()=>({success:true})};
+  const origin="https://app.startupbot.ai";
+  for (const step of ["start", "approve", "poll"]) {
+    const request = new Request(origin+"/api/web/"+step, {method:"POST",
+      headers:{origin,cookie:f.cookie,"content-type":"application/json"},body:JSON.stringify({email:f.user.email})});
+    const response=await authorize(request,f.env,()=>assert.fail("unexpected dispatch"));
+    assert.equal(response.status,409);
+    assert.equal(response.headers.get("x-startupbot-workspace-changed"),"1");
+    assert.equal(response.headers.has("set-cookie"),false);
+  }
+  assert.equal(f.reads,0);
+  assert.equal((await f.request({path:"/api/auth/session"})).status,200);
+});
+
 test("the authenticated usage route reads only status without a provider and returns only the approved badge", async () => {
   const f = await usageFixture();
   const response = await f.request();

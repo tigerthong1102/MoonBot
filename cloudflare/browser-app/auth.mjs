@@ -117,6 +117,9 @@ export async function authorize(request, env, dispatch) {
   }
   if (post && (path === "/api/web/start" || path === "/api/web/poll" || path === "/api/web/approve")) {
     if (!(await env.LOGIN.limit({key:ip})).success) return fail(429, "Try again later");
+    const existing = await vaultForRequest.get(session);
+    if (existing?.temporary && request.headers.get("x-startupbot-session") !== existing.id && await browserBinding(env,existing))
+      return json({error:"Workspace changed"},409,{"x-startupbot-workspace-changed":"1"});
     const data = await readBody(request);
     if (path.endsWith("/start")) {
       const email = typeof data?.email === "string" && data.email.trim().toLowerCase();

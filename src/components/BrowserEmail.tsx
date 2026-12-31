@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { activeLocale, t } from "@/lib/i18n";
 import { fetchApprovedBrowserSession, serverFetch } from "@/lib/relay-server";
 import { readSessionState } from "@/lib/session";
+import { billingReturn } from "@/lib/web-billing";
 import { checkHuman } from "@/lib/account-human-check";
 import { AccountLoginForm, type AccountLogin } from "./AccountLoginForm";
 
@@ -40,10 +41,16 @@ export function BrowserEmail({ onSignedIn, confirmSignIn }: { onSignedIn(account
     const flow = current.current;
     if (!flow || flow.attempt !== attempt) return "deviceExpired";
     const { signal } = flow.controller;
-    const post = (path: string, data: object) => serverFetch("/api/web/" + path, {
-      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data),
-      redirect: "error", cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]),
-    });
+    const post = async (path: string, data: object) => {
+      const response = await serverFetch("/api/web/" + path, {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data),
+        redirect: "error", cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]),
+      });
+      if (!signal.aborted && response.status === 409 && response.headers.get("x-startupbot-workspace-changed") === "1") {
+        location.replace(billingReturn(new URL(location.href)) ?? location.href);
+      }
+      return response;
+    };
     if (action !== "confirm" && !resend) {
       const response = await post("start", { email: flow.email, ...(action === "email" && invitation?.value ? {ref: invitation.value} : {}) });
       if (response.status === 429) return "signInLimited";

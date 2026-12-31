@@ -654,6 +654,8 @@ test('a temporary provider workspace requires a deliberate switch for '+section,
   el('leaveSession').checked=true;submit();await tick();
   assert.deepEqual(destinations,[]);
   assert.equal(el('leaveSession').checked,false);
+  assert.equal(el('refreshWorkspace').hidden,false);
+  assert.doesNotMatch(el('note').textContent,/price changed|giá đã thay đổi/);
   changed=false;
   el('leaveSession').checked=true;submit();submit();await tick();
   assert.deepEqual(calls,['/api/auth/session','/api/auth/logout','/api/auth/logout']);

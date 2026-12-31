@@ -52,6 +52,32 @@ it("shows translated account actions on the phone", () => {
   }
 });
 
+it.each([200,429])("allows typing before delivery but waits to verify, HTTP %s", async status => {
+  const delivery = Promise.withResolvers();
+  const fetch = vi.fn(async path => path.endsWith("/code") ? delivery.promise :
+    Response.json({error:{code:"signed_out"}}, {status:401}));
+  vi.stubGlobal("fetch", fetch);
+  await import("../../apps/ai-pilot/mobile-ui.js");
+  await idle();
+  el("email").value = "alice@example.test";
+  el("login").requestSubmit(el("legacyCode"));
+  expect(el("codeBox").hidden).toBe(false);
+  expect(document.activeElement).toBe(el("otp"));
+  expect(el("otp").disabled || el("otp").readOnly).toBe(false);
+  el("otp").value = "01234567";
+  el("otp").dispatchEvent(new Event("input"));
+  expect(el("loginButton").disabled).toBe(true);
+  el("login").requestSubmit();
+  delivery.resolve(Response.json(status === 200 ? {} : {error:{code:"limited"}}, {status}));
+  await idle();
+  expect(fetch.mock.calls.filter(([path]) => path.endsWith("/code"))).toHaveLength(1);
+  expect(fetch.mock.calls.some(([path]) => path.endsWith("/login"))).toBe(false);
+  expect(el("email").value).toBe("alice@example.test");
+  expect(el("codeBox").hidden).toBe(status !== 200);
+  expect(el("otp").value).toBe(status === 200 ? "01234567" : "");
+  expect(el("loginButton").disabled).toBe(false);
+});
+
 it("enables email sign-in only for a complete code and resets on change email", async () => {
   vi.stubGlobal("fetch", vi.fn(async path => path.endsWith("/code")
     ? Response.json({}) : Response.json({error:{code:"signed_out"}}, {status:401})));
@@ -59,7 +85,8 @@ it("enables email sign-in only for a complete code and resets on change email", 
   await vi.waitFor(() => expect(el("login").hidden).toBe(false));
   el("email").value = "alice@example.test";
   el("login").requestSubmit(el("legacyCode"));
-  await vi.waitFor(() => expect(el("otp").required).toBe(true));
+  expect(el("otp").required).toBe(true);
+  await idle();
   expect(el("loginButton").disabled).toBe(true);
   for (const [value, ready] of [["1234567",false], ["12345678",true], ["1234567x",false], ["٠١٢٣٤٥٦٧",true], ["",false]]) {
     el("otp").value = value;

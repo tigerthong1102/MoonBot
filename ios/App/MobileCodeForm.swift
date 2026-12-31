@@ -37,6 +37,14 @@ struct MobileCodeForm {
     private(set) var requestingCode = false
     private(set) var acceptsCode = false
     private(set) var handoffAvailable = false
+    var usingEmailCode: Bool { requestingCode || acceptsCode }
+
+    func canSignIn(passwordLength: Int, needsFactor: Bool, hasFactor: Bool, hasDeviceApproval: Bool) -> Bool {
+        guard !requestingCode else { return false }
+        if hasDeviceApproval { return true }
+        if needsFactor { return hasFactor }
+        return acceptsCode ? canSubmit(hasDeviceApproval: false) : (1...128).contains(passwordLength)
+    }
 
     // Localized number pads may enter non-ASCII decimal digits. Never drop invalid characters.
     var emailCode: String {

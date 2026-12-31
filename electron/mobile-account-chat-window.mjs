@@ -100,6 +100,7 @@ function accountText(language) {
       reportPrior: t("native.accountChat.reportPrior"),
       reportMissing: t("native.accountChat.reportMissing"),
       accountSecurity: t("native.accountChat.accountSecurity"),
+      methodChoice: t("mobileChat.code"),
       passwordLabel: t("native.accountChat.passwordLabel"),
       factorLabel: t("native.accountChat.factorLabel"),
       credentials: t("native.accountChat.credentials"),

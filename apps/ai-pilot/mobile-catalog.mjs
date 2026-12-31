@@ -49,6 +49,7 @@ export const sharedKeys = {
   deviceExpired: "native.accountChat.deviceExpired",
   browserOpen: "native.accountChat.browserOpen",
   legacyCode: "native.accountChat.legacyCode",
+  sendingCode: "personalInbox.sending",
   invalidLoginCode: "personalInbox.invalidCode",
   chooseModel: "model.choose",
   findModel: "model.search",

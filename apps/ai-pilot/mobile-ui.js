@@ -514,6 +514,15 @@ async function openChat() {
   try { await show(thread && newThread === thread ? "" : existing || ""); scheduleSync(); }
   catch (error) { el("retry").hidden = !account; throw error; }
 }
+function showChallenge(email,legacy) {
+  el("email").value = email;
+  el("legacyCode").hidden = el("email").readOnly = true;
+  el("changeEmail").hidden = false;
+  el("codeBox").hidden = !legacy;
+  el("deviceApproval").hidden = el("otp").required = legacy;
+  el("loginButton").textContent = t("login");
+  el(legacy ? "otp" : "browserOpen").focus();
+}
 el("login").onsubmit = event => {
   event.preventDefault();
   action(async () => {
@@ -521,7 +530,17 @@ el("login").onsubmit = event => {
     if (el("codeBox").hidden && !device) {
       const legacy = event.submitter === el("legacyCode");
       if (legacy) {
-        await api("code", { email });
+        showChallenge(email,true);
+        status(t("sendingCode"));
+        try {
+          await api("code", { email });
+          status(t("delivered"));
+        } catch (error) {
+          signedOut();
+          el("email").value = email;
+          el("email").focus();
+          throw error;
+        }
       } else {
         const { issuer, code, secret } = await (await api("device/start", { email })).json();
         if (new URL(issuer).origin !== issuer || !issuer.startsWith("https://") ||
@@ -529,15 +548,8 @@ el("login").onsubmit = event => {
         device = { code, secret };
         el("deviceCode").textContent = code;
         el("browserOpen").href = issuer + "/account#code=" + code;
+        showChallenge(email,false);
       }
-      el("email").value = email;
-      el("legacyCode").hidden = el("email").readOnly = true;
-      el("changeEmail").hidden = false;
-      el("codeBox").hidden = !legacy;
-      el("deviceApproval").hidden = el("otp").required = legacy;
-      el("loginButton").textContent = t("login");
-      el(legacy ? "otp" : "browserOpen").focus();
-      if (legacy) status(t("delivered"));
     } else {
       if (device) {
         const response = await api("device/poll", { email, ...device });

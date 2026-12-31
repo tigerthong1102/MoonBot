@@ -67,12 +67,12 @@ it("discloses invitation sharing, clears it on address change and keeps the emai
   expect(host.textContent).toContain("masked email");
   await act(async()=>host.querySelector("form")!.requestSubmit());
   expect(started).not.toHaveBeenCalled();
-  await click(t("native.accountChat.change"));
+  enter("email","changed@example.test");
   expect(host.querySelector<HTMLInputElement>("input[name=invitation]")!.value).toBe("");
   expect(host.textContent).not.toContain("masked email");
+  enter("email",address);
   enter("invitation","B123456780");
-  await act(async()=>host.querySelector("form")!.requestSubmit());
-  await click(t("native.accountChat.loginButton"));
+  await click(t("mobileChat.code"));
   expect(started).toHaveBeenCalledExactlyOnceWith({email:address,ref:"B123456780"});
   expect(host.querySelector("input[name=otp]")).toBeTruthy();
   enter("otp","12345678");
@@ -120,8 +120,7 @@ async function startSignIn(read: () => Response | Promise<Response>, firstPendin
   await act(async () => host.querySelector("form")!.requestSubmit());
   expect(paths).toEqual([]);
   expect(host.textContent).not.toContain(t("native.accountChat.deviceMatch"));
-  const password = Array.from(host.querySelectorAll("button")).find(b => b.textContent === t("native.accountChat.passwordLabel"))!;
-  await act(async () => password.click());
+  expect(host.querySelector('input[name="password"]')?.getAttribute("type")).toBe("password");
   host.querySelector<HTMLInputElement>('input[name="password"]')!.value = "test only";
   const signIn = () => act(async () => { host.querySelector("form")!.requestSubmit(); });
   return { host, signIn, paths };

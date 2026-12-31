@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import {expect, it, vi} from "vitest";
 import html from "./mobile-chat/index.html?raw";
+import {accountSignIn} from "./mobile-chat/sign-in.js";
 
 const el = id => document.getElementById(id);
 function input(id, value) {
@@ -8,6 +9,37 @@ function input(id, value) {
   el(id).dispatchEvent(new Event("input", {bubbles:true}));
 }
 const wait = assertion => vi.waitFor(assertion,{timeout:5000});
+
+it.each([false,true])("signs in by password directly, with second factor %s", async requireFactor => {
+  document.body.innerHTML = html.split("<body>")[1].split("<script")[0];
+  el("login").hidden = false;
+  const signedIn = vi.fn();
+  const call = vi.fn().mockResolvedValueOnce({step:"password"})
+    .mockResolvedValueOnce(requireFactor ? {step:"factor"} : {ok:true}).mockResolvedValue({ok:true});
+  const run = async work => {
+    form.controls(true);
+    try { await work(); } finally { form.controls(false); }
+  };
+  const form = accountSignIn({el,call,run,translate:k=>k,status:vi.fn(),signedIn});
+  form.controls(false);
+  input("email","alice@example.test");
+  input("password","fixture password");
+  expect(call).not.toHaveBeenCalled();
+  expect(el("factor").hidden).toBe(true);
+  el("loginButton").click();
+  await wait(()=>expect(call).toHaveBeenCalledTimes(2));
+  expect(call).toHaveBeenNthCalledWith(1,"beginLogin",{email:"alice@example.test",method:"password"});
+  expect(call).toHaveBeenNthCalledWith(2,"login",{value:"fixture password",factor:"",save:true});
+  if (requireFactor) {
+    expect(signedIn).not.toHaveBeenCalled();
+    expect(el("factor").disabled).toBe(false);
+    input("factor","123456");
+    el("loginButton").click();
+    await wait(()=>expect(call).toHaveBeenLastCalledWith("login",{value:"fixture password",factor:"123456",save:true}));
+  }
+  await wait(()=>expect(signedIn).toHaveBeenCalledOnce());
+  expect(el("password").value+el("factor").value).toBe("");
+});
 
 it("signs in locally, syncs automatically and grants sharing only for the confirmed conversation", async () => {
   document.body.innerHTML = html.split("<body>")[1].split("<script")[0];
@@ -17,11 +49,12 @@ it("signs in locally, syncs automatically and grants sharing only for the confir
     return node;
   });
   const sent = [];
+  const delivery = Promise.withResolvers();
   let changed, model = "first", history = [];
   const request = vi.fn(async (op,args) => {
-    if (op === "info") return {inApp:true,labels:{deviceLogin:"Continue",sign:"Sign in",chatDisclosure:"Share with AI"},
+    if (op === "info") return {inApp:true,labels:{deviceLogin:"Continue",loading:"Connecting…",methodChoice:"Send code by email",sign:"Sign in",chatDisclosure:"Share with AI"},
       host:"localhost",language:"en",settingsLabel:"Settings",styles:"",toolLabels:{privacy:"Privacy"},maxMessageBytes:8192};
-    if (op === "beginLogin") return {step:args.method};
+    if (op === "beginLogin") return delivery.promise;
     if (op === "login") return args.factor ? {ok:true} : {step:"factor"};
     if (op === "read") {
       const id = args.threadId || "a";
@@ -36,19 +69,30 @@ it("signs in locally, syncs automatically and grants sharing only for the confir
   await import("./mobile-chat/account.js");
   await wait(()=>expect(el("login").hidden).toBe(false));
   input("email","alice@example.test");
-  el("loginButton").click();
+  expect([...el("login").querySelectorAll("input,button")].filter(n=>!n.closest("[hidden]")).map(n=>n.id))
+    .toEqual(["email","methodChoice","password","loginButton"]);
+  expect(el("methodChoice").textContent).toBe("Send code by email");
   expect(el("device").hidden).toBe(true);
   expect(el("legacyCode").hidden).toBe(true);
-  el("passwordChoice").click();
   input("password","fixture password");
   el("methodChoice").click();
   expect(el("password").value).toBe("");
-  el("loginButton").click();
-  await wait(()=>expect(el("otp").disabled).toBe(false));
+  expect(document.activeElement).toBe(el("otp"));
+  expect(el("loginButton").textContent).toBe("Connecting…");
+  expect(el("status").textContent).toBe("");
+  expect(el("otp").disabled).toBe(false);
+  expect(request).toHaveBeenLastCalledWith("beginLogin",{email:"alice@example.test",method:"email"});
   input("otp","0001234");
   expect(el("loginButton").disabled).toBe(true);
   input("otp","٠٠٠١٢٣٤٥");
-  expect(el("loginButton").disabled).toBe(false);
+  expect(el("loginButton").disabled).toBe(true);
+  el("login").requestSubmit();
+  expect(request).toHaveBeenCalledTimes(2);
+  delivery.resolve({step:"email"});
+  await wait(()=>expect(el("loginButton").disabled).toBe(false));
+  expect(document.activeElement).toBe(el("otp"));
+  expect(el("otp").value).toBe("00012345");
+  expect(el("loginButton").textContent).toBe("Sign in");
   el("loginButton").click();
   await wait(()=>expect(el("factor").disabled).toBe(false));
   input("factor","123456");

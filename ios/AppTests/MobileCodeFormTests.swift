@@ -3,6 +3,42 @@ import CompanionCore
 @testable import StartupBot
 
 final class MobileCodeFormTests: XCTestCase {
+    func testDirectPasswordSignInAndEmailDeliveryHaveSeparateReadiness() {
+        var form = MobileCodeForm()
+        func ready(_ length: Int, factor: Bool? = nil, approved: Bool = false) -> Bool {
+            form.canSignIn(passwordLength: length, needsFactor: factor != nil,
+                           hasFactor: factor == true, hasDeviceApproval: approved)
+        }
+        XCTAssertFalse(form.usingEmailCode)
+        XCTAssertFalse(ready(0))
+        XCTAssertTrue(ready(1))
+        XCTAssertTrue(ready(128))
+        XCTAssertFalse(ready(129))
+        XCTAssertFalse(ready(8, factor: false))
+        XCTAssertTrue(ready(8, factor: true))
+        XCTAssertTrue(ready(0, approved: true))
+        form.beginCodeRequest()
+        form.code = "01234567"
+        XCTAssertTrue(form.usingEmailCode)
+        XCTAssertFalse(ready(0))
+        XCTAssertFalse(ready(8))
+        XCTAssertFalse(ready(8, factor: true))
+        XCTAssertFalse(ready(8, approved: true))
+        form.receivedCodeResponse(desktopHandoff: false)
+        XCTAssertTrue(form.usingEmailCode)
+        XCTAssertTrue(ready(0))
+        XCTAssertEqual(form.emailCode, "01234567")
+        XCTAssertFalse(ready(0, factor: false))
+        XCTAssertTrue(ready(0, factor: true))
+        form.code = ""
+        XCTAssertFalse(ready(8))
+        XCTAssertTrue(ready(0, approved: true))
+        form.failedCodeRequest(.codeDenied)
+        XCTAssertFalse(form.usingEmailCode)
+        XCTAssertFalse(ready(0))
+        XCTAssertTrue(ready(8))
+    }
+
     func testCodeEnteredDuringDeliveryIsReadyOnlyAfterResponse() {
         var form = MobileCodeForm()
         form.beginCodeRequest()

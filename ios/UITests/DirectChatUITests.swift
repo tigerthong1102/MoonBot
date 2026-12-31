@@ -314,9 +314,15 @@ final class DirectChatUITests: XCTestCase {
         app.launch()
         let email = app.textFields["mobile-login-email"]
         XCTAssertTrue(email.waitForExistence(timeout: 15))
-        let submit = app.buttons["mobile-login-send"]
+        let submit = app.buttons["mobile-login-request-code"]
+        let signIn = app.buttons["mobile-login-send"]
+        XCTAssertFalse(signIn.isEnabled)
+        let password = app.secureTextFields["mobile-login-password"]
+        XCTAssertTrue(password.exists)
         XCTAssertFalse(submit.isEnabled)
         XCTAssertLessThan(email.frame.midY, submit.frame.midY)
+        XCTAssertLessThan(submit.frame.midY, password.frame.midY)
+        XCTAssertLessThan(password.frame.midY, signIn.frame.midY)
         XCTAssertLessThan(submit.frame.midY, app.buttons["mobile-connect-computer"].frame.midY)
         guard email.wait(for: \.isHittable, toEqual: true, timeout: 5) else {
             return XCTFail("Email field is not ready")
@@ -336,10 +342,12 @@ final class DirectChatUITests: XCTestCase {
         }
         XCTAssertEqual(email.value as? String, "invalid")
         XCTAssertTrue(submit.isEnabled)
+        XCTAssertFalse(signIn.isEnabled)
         XCTAssertTrue(submit.wait(for: \.isHittable, toEqual: true, timeout: 5))
         submit.tap()
         XCTAssertTrue(app.staticTexts["Enter a valid email address."].waitForExistence(timeout: 5))
         XCTAssertFalse(app.textFields["mobile-login-code"].exists)
+        XCTAssertFalse(app.secureTextFields["mobile-login-code"].exists)
         XCTAssertTrue(email.isEnabled)
     }
     #endif

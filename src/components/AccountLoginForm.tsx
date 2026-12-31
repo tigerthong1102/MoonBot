@@ -9,7 +9,7 @@ import { FIELD, LINK, PRIMARY_WIDE } from "./cloud-buy/parts";
 
 type Account = NonNullable<NonNullable<Window["ogb"]>["personalAccount"]>;
 export type AccountLogin = NonNullable<Account["direct"]>;
-type Stage = "address" | "method" | "email" | "password" | "factor" | "pending";
+type Stage = "address" | "email" | "factor" | "pending";
 
 export function AccountLoginForm({ direct, complete, inline = false, invitation }: {
   direct: AccountLogin; complete(): void; inline?: boolean;
@@ -27,6 +27,8 @@ export function AccountLoginForm({ direct, complete, inline = false, invitation 
   const running = useRef(false);
   const credential = useRef("");
   const field = useRef<HTMLInputElement>(null);
+  const emailField = useRef<HTMLInputElement>(null);
+  const invitationField = useRef<HTMLInputElement>(null);
   const email = address.trim();
   const language = localePacks[useActiveLocale()] ?? "en";
   const [edition, disclosure] = terms[language as keyof typeof terms] ?? terms.en;
@@ -48,10 +50,14 @@ export function AccountLoginForm({ direct, complete, inline = false, invitation 
   async function submit(method?: "password" | "email") {
     if (running.current) return;
     setError(null);
+    const passwordLogin = stage === "address" && method === "password";
+    const firstSend = stage === "address" && method === "email";
+    const text = method === "email" ? "" : field.current?.value ?? "";
     if (stage === "address") {
+      if (!emailField.current?.reportValidity() || !email || (firstSend && invitationField.current && !invitationField.current.reportValidity())) return;
+      if (passwordLogin && (!field.current?.reportValidity() || !text)) return;
+      if (firstSend && cooldown) return;
       setAddress(email);
-      setStage("method");
-      return;
     }
     if (method && stage !== "email") {
       verification.current = method;
@@ -60,7 +66,6 @@ export function AccountLoginForm({ direct, complete, inline = false, invitation 
     }
     const attempt = current.current;
     if (!attempt) return;
-    const firstSend = method === "email" && stage === "method";
     let previousCode = method === "email" && stage === "email" ? field.current?.value : undefined;
     codeEdited.current = false;
     if (previousCode && field.current) field.current.value = "";
@@ -69,10 +74,20 @@ export function AccountLoginForm({ direct, complete, inline = false, invitation 
     setSending(method === "email");
     if (firstSend) setStage("email");
     try {
-      const text = field.current?.value ?? "";
       const factor = stage === "factor" ? text.trim() : undefined;
-      if (!method && (stage === "email" || stage === "password")) credential.current = text;
-      const result = await direct(method ? { action: method, attempt, email } : {
+      if (passwordLogin) {
+        const prepared = await direct({ action: "password", attempt, email });
+        if (current.current !== attempt) return;
+        if (prepared !== "password") {
+          reset();
+          setError(prepared === "signInLimited" ? "native.accountChat.signInLimited" :
+            prepared === "deviceExpired" || prepared === "cancelled" ? "native.accountChat.deviceExpired" :
+            prepared === "invalid" ? "native.accountChat.invalid" : "native.accountChat.verification");
+          return;
+        }
+      }
+      if ((stage === "email" && !method) || passwordLogin) credential.current = text;
+      const result = await direct(method === "email" ? { action: method, attempt, email } : {
         action: "confirm", attempt, value: credential.current,
         factor: factor && /^\p{Decimal_Number}{6}$/u.test(factor) ? decimalDigits(factor, 6) : factor,
       });
@@ -84,11 +99,12 @@ export function AccountLoginForm({ direct, complete, inline = false, invitation 
           current.current = null;
           complete();
           break;
-        case "password": case "factor": setStage(result); break;
+        case "factor": setStage(result); break;
+        case "password": reset(); setStage("address"); setError("native.accountChat.credentials"); break;
         case "reenter":
           credential.current = "";
           if (field.current) field.current.value = "";
-          setStage(verification.current);
+          setStage(verification.current === "password" ? "address" : "email");
           setError("settings.account.connectionFailed");
           break;
         case "uncertain": case "email":
@@ -109,13 +125,14 @@ export function AccountLoginForm({ direct, complete, inline = false, invitation 
           setError("native.accountChat.deviceExpired");
           break;
         default:
-          if (firstSend) setStage("method");
-          if (field.current && (result === "code" || result === "credentials")) field.current.value = "";
+          if (firstSend) { reset(); setStage("address"); }
+          if (method !== "email" && field.current && (result === "code" || result === "credentials")) field.current.value = "";
           setError(`native.accountChat.${result}`);
       }
     } catch {
       if (current.current === attempt) {
-        if (firstSend) setStage("method");
+        if (firstSend) { reset(); setStage("address"); }
+        if (stage !== "factor") credential.current = "";
         setError("settings.account.connectionFailed");
       }
     } finally {
@@ -128,61 +145,60 @@ export function AccountLoginForm({ direct, complete, inline = false, invitation 
     }
   }
 
-  const code = stage === "email", password = stage === "password";
+  const code = stage === "email", password = stage === "address";
   return <form className="grid w-full min-w-0 gap-3 text-sm" onSubmit={event => {
     event.preventDefault();
-    if (stage !== "method") void submit();
+    void submit(password ? "password" : undefined);
   }}>
     {stage === "address" ? <label className="grid gap-2">
-      {t(inline ? "onboarding.meet.emailSignup" : "personalInbox.yourEmail")}
-      <input className={FIELD} autoFocus={!inline} type="email" name="email" dir="ltr" maxLength={254}
-        autoComplete="email" required value={address} onChange={event => { setAddress(event.target.value); setError(null); }} />
+      {t("native.accountChat.emailLabel")}
+      <input ref={emailField} className={FIELD} readOnly={busy} autoFocus={!inline} type="email" name="email" dir="ltr" maxLength={254}
+        autoComplete="username" required value={address} onChange={event => {
+          if (email && event.target.value.trim() !== email) {
+            invitation?.change("");
+            if (field.current) field.current.value = "";
+          }
+          setAddress(event.target.value);
+          setError(null);
+        }} />
     </label> : <div className="flex flex-wrap items-center justify-between gap-2">
       <bdi className="min-w-0 [overflow-wrap:anywhere]">{email}</bdi>
       <button type="button" disabled={busy} className={LINK} onClick={() => {
         reset(); invitation?.change(""); setError(null); setStage("address");
       }}>{t("native.accountChat.change")}</button>
     </div>}
+    {password && <button type="button" className="ui-button" data-email-code="" disabled={busy || cooldown || !email}
+      onClick={() => void submit("email")}>{t(cooldown ? "personalInbox.resendWait" : "mobileChat.code")}</button>}
+    {(code || password || stage === "factor") && <label key={stage} className="grid min-w-0 gap-2">
+      {code ? t("native.accountChat.codeLabel")
+        : t(password ? "native.accountChat.passwordLabel" : "native.accountChat.factorLabel")}
+      <input ref={field} className={FIELD} required autoFocus={!password} dir="ltr" readOnly={busy && !sending}
+        name={code ? "otp" : password ? "password" : "factor"} type={code ? "text" : "password"} autoComplete={password ? "current-password" : "one-time-code"}
+        inputMode={code ? "numeric" : undefined} pattern={code ? "[0-9]{8}" : undefined}
+        maxLength={code ? undefined : 128} onInput={event => {
+          if (code) {
+            codeEdited.current = true;
+            event.currentTarget.value = decimalDigits(event.currentTarget.value, 8);
+          }
+          setError(null);
+        }} />
+    </label>}
+    {code && <p className="text-[13px] leading-5 text-ink-secondary">{t("personalInbox.codeHelp")}</p>}
+    <button type="submit" formNoValidate={password} data-primary="" className={PRIMARY_WIDE} disabled={busy || (stage === "address" && !email)}>
+      {sending ? <span role="status">{t("personalInbox.sending")}</span> : t(stage === "pending" ? "common.tryAgain" : "native.accountChat.sign")}
+    </button>
+    {code && <button type="button" className={LINK} disabled={busy || cooldown} onClick={() => void submit("email")}>
+      {t(cooldown ? "personalInbox.resendWait" : "cloudBuy.signIn.resend")}
+    </button>}
     {invitation && stage === "address" && <label className="grid min-w-0 gap-2">
       {invitation.label}
-      <input className={FIELD} name="invitation" dir="ltr" autoComplete="off" spellCheck={false}
+      <input ref={invitationField} readOnly={busy} className={FIELD} name="invitation" dir="ltr" autoComplete="off" spellCheck={false}
         aria-describedby={invitation.value ? noticeId : undefined}
         pattern="[A-Za-z][A-Za-z0-9]{8}[0-9]|[a-fA-F0-9]{24}" value={invitation.value}
         onChange={event => invitation.change(event.target.value.trim())} />
     </label>}
-    {invitation?.value && (stage === "address" || stage === "method") &&
-      <p id={noticeId} className="text-[13px] leading-5 text-ink-secondary">
-        {stage === "method" && <bdi dir="ltr">{invitation.value} · </bdi>}{invitation.notice}
-      </p>}
-    {stage === "method" ? <>
-      <button type="button" className={PRIMARY_WIDE} data-primary="" disabled={busy || cooldown}
-        onClick={() => void submit("email")}>{t(cooldown ? "personalInbox.resendWait" : "native.accountChat.loginButton")}</button>
-      <button type="button" className="ui-button" disabled={busy}
-        onClick={() => void submit("password")}>{t("native.accountChat.passwordLabel")}</button>
-    </> : <>
-      {(code || password || stage === "factor") && <label key={stage} className="grid min-w-0 gap-2">
-        {code ? t("native.accountChat.codeLabel")
-          : t(password ? "native.accountChat.passwordLabel" : "native.accountChat.factorLabel")}
-        <input ref={field} className={FIELD} required autoFocus dir="ltr" readOnly={busy && !sending}
-          name={code ? "otp" : stage} type={code ? "text" : "password"} autoComplete={password ? "current-password" : "one-time-code"}
-          inputMode={code ? "numeric" : undefined} pattern={code ? "[0-9]{8}" : undefined}
-          maxLength={code ? undefined : 128} onInput={event => {
-            if (code) {
-              codeEdited.current = true;
-              event.currentTarget.value = decimalDigits(event.currentTarget.value, 8);
-            }
-            setError(null);
-          }} />
-      </label>}
-      {code && <p className="text-[13px] leading-5 text-ink-secondary">{t("personalInbox.codeHelp")}</p>}
-      <button type="submit" data-primary="" className={PRIMARY_WIDE} disabled={busy || (stage === "address" && !email)}>
-        {sending ? <span role="status">{t("personalInbox.sending")}</span> : t(stage === "address" ? "native.accountChat.deviceLogin" : stage === "pending" ? "common.tryAgain" : "native.accountChat.sign")}
-      </button>
-      {code && <button type="button" className={LINK} disabled={busy || cooldown} onClick={() => void submit("email")}>
-        {t(cooldown ? "personalInbox.resendWait" : "cloudBuy.signIn.resend")}
-      </button>}
-    </>}
-    {(stage === "address" || stage === "method") &&
+    {invitation?.value && password && <p id={noticeId} className="text-[13px] leading-5 text-ink-secondary">{invitation.notice}</p>}
+    {password &&
       <a className={LINK} href={`https://startupbot.ai/${edition}/terms/`} target="_blank" rel="noopener noreferrer">{disclosure}</a>}
     {busy && !sending && <p role="status">{t("native.accountChat.waiting")}</p>}
     {error && <p role="alert" className="text-danger">{t(error)}</p>}

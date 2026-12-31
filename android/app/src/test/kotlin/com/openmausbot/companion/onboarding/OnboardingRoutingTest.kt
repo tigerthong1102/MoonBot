@@ -4,6 +4,7 @@ package com.openmausbot.companion.onboarding
 import androidx.compose.runtime.CompositionLocalProvider
 import com.openmausbot.companion.ui.renderFixture
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -92,7 +93,10 @@ class OnboardingRoutingTest {
         val mobileEntry = compose.onNodeWithText("Đăng ký hoặc đăng nhập")
         if (mobile) {
             mobileEntry.assertIsDisplayed()
-            compose.onNodeWithText("Gửi mã qua email").assertDoesNotExist()
+            compose.onNodeWithText("Mật khẩu").assertIsDisplayed()
+            compose.onNodeWithText("Đăng nhập").assertIsDisplayed().assertIsNotEnabled()
+            compose.onNodeWithText("Gửi mã qua email").assertIsDisplayed().assertIsNotEnabled()
+            compose.onNodeWithText("Mã xác minh qua email").assertDoesNotExist()
             compose.onNodeWithText("API").assertIsDisplayed()
             compose.runOnIdle { compose.activity.renderFixture("welcome-vi") }
             for (provider in listOf("OpenAI", "Claude", "Gemini", "OpenRouter", "Grok", "DeepSeek")) {

@@ -7,11 +7,24 @@ final class VietnameseOnboardingTests: XCTestCase {
     private func checkAccountOptions(_ app: XCUIApplication) {
         let next = app.buttons["mobile-login-send"]
         XCTAssertTrue(next.waitForExistence(timeout: 5))
-        XCTAssertEqual(next.label, "Đăng ký hoặc đăng nhập")
+        XCTAssertEqual(next.label, "Đăng nhập")
         XCTAssertFalse(next.isEnabled)
         XCTAssertTrue(app.textFields["mobile-login-email"].exists)
-        XCTAssertFalse(app.secureTextFields["mobile-login-password"].exists)
-        XCTAssertFalse(app.buttons["Gửi mã qua email"].exists)
+        let password = app.secureTextFields["mobile-login-password"]
+        XCTAssertTrue(password.exists)
+        XCTAssertEqual(password.label, "Mật khẩu")
+        let send = app.buttons["mobile-login-request-code"]
+        XCTAssertEqual(send.label, "Gửi mã qua email")
+        XCTAssertFalse(send.isEnabled)
+        XCTAssertLessThanOrEqual(app.textFields["mobile-login-email"].frame.maxY, send.frame.minY)
+        XCTAssertLessThanOrEqual(send.frame.maxY, password.frame.minY)
+        XCTAssertLessThanOrEqual(password.frame.maxY, next.frame.minY)
+        XCTAssertEqual(app.buttons.matching(identifier: "mobile-login-send").count, 1)
+        XCTAssertEqual(app.buttons.matching(identifier: "mobile-login-request-code").count, 1)
+        XCTAssertFalse(app.secureTextFields["mobile-login-code"].exists)
+        XCTAssertFalse(app.secureTextFields["mobile-login-factor"].exists)
+        XCTAssertFalse(app.buttons["login-use-password"].exists)
+        XCTAssertFalse(app.buttons["login-use-email-code"].exists)
     }
 
     @MainActor

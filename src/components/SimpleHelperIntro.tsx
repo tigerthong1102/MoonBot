@@ -22,22 +22,19 @@ import { IntroChips } from "./HelperSetup";
 import { usePrefersReducedMotion } from "./mascot-clock";
 import { preloadConnectedApps } from "@/lib/connected-apps";
 
-/** How long after the part before each part arrives, when a first run has just landed here: the three lines, the typing
- * row, the follow-up and its chips. With no AI there is no typing row, and the follow-up comes `noAi` after the last line. */
 export const INTRO_TIMING = { first: 300, line: 700, typing: 600, followup: 2_400, chips: 150, noAi: 600 } as const;
 const LOOK_MS = 3_000;
-/** Parts in order: none, L1, L2, L3, typing, follow-up, chips. */
-const ALL = 6;
-const DELAYS = [INTRO_TIMING.first, INTRO_TIMING.line, INTRO_TIMING.line, INTRO_TIMING.typing, INTRO_TIMING.followup, INTRO_TIMING.chips];
+const DELAYS = [INTRO_TIMING.first, INTRO_TIMING.line, INTRO_TIMING.typing, INTRO_TIMING.followup, INTRO_TIMING.chips];
+const TYPING = 3;
+const FOLLOWUP = 4;
+const ALL = DELAYS.length;
 
-/** MausBot's three lines: who it is, what it does here, and that it is looking around. A MausBot that is not the Chief
- * keeps its helper's lines; a Team Cloud member's leaves their day to the team's Chief. */
-export function introLines(input: { name: string; chief: boolean; ceo?: boolean; person?: string; team?: string }): string[] {
+export function introLines(input: { name: string; chief: boolean; ceo?: boolean; person?: string; team?: string }): [string, string] {
   const team = input.team ? t("helperIntro.team", { team: input.team }) : "";
   const lead = input.ceo ? t("helperIntro.ceo") : input.chief ? t("helperIntro.lead.chiefOfStaff") : input.team ? t("helperIntro.lead.member") : t("helperIntro.lead.helper");
   const hello = input.chief ? t("helperIntro.hello", { name: input.name })
     : input.person ? t("helperIntro.hi.helperNamed", { name: input.name, person: input.person }) : t("helperIntro.hi.helper", { name: input.name });
-  return [hello, [lead, team].filter(Boolean).join(" "), t("helperIntro.lookingAround")];
+  return [hello, [lead, team].filter(Boolean).join(" ")];
 }
 
 /** The follow-up in the viewer's language. */
@@ -103,21 +100,18 @@ function useArrival(first: boolean, ai: boolean, ready: boolean): { shown: numbe
   }, [animate]);
   useEffect(() => {
     if (run === null || run >= ALL) return;
-    const next = run === 3 && !ai ? 5 : run + 1;
-    if (next === 5 && late) {
-      if (ready) setRun(5);
+    const next = run + 1 === TYPING && !ai ? FOLLOWUP : run + 1;
+    if (next === FOLLOWUP && late) {
+      if (ready) setRun(FOLLOWUP);
       return;
     }
-    const wait = next === 5 && !ai ? INTRO_TIMING.noAi : DELAYS[next - 1]!;
-    const timer = setTimeout(() => (next === 5 && !readyNow.current ? setLate(true) : setRun(next)), wait);
+    const wait = next === FOLLOWUP && !ai ? INTRO_TIMING.noAi : DELAYS[next - 1]!;
+    const timer = setTimeout(() => (next === FOLLOWUP && !readyNow.current ? setLate(true) : setRun(next)), wait);
     return () => clearTimeout(timer);
   }, [run, ai, ready, late]);
   return { shown: run ?? (animate ? 0 : ALL), staged: run !== null };
 }
 
-/** MausBot's first messages in Simple mode, in the viewer's language: three short bubbles, its follow-up once it has looked
- * around (a real message, helperFollowup, which a first run asks the server for) and chips for what is still missing.
- * The chips go once the person writes anything after it (`answered`). */
 export function SimpleHelperIntro({ botId, threadId, message, answered, followup }: {
   botId: string; threadId: string; message: Message; answered: boolean; followup?: Message;
 }) {
@@ -168,8 +162,8 @@ export function SimpleHelperIntro({ botId, threadId, message, answered, followup
   const notifications = useNotificationStatus().status;
   if (hidden || welcome === null) return null;
 
-  const report = shown >= 5 && facts && (!welcome || (!answered && facts.ai !== "own"));
-  const bubbles = [...lines.slice(0, Math.min(shown, 3)), ...(report && facts ? [followupLine(facts)] : [])];
+  const report = shown >= FOLLOWUP && facts && (!welcome || (!answered && facts.ai !== "own"));
+  const bubbles = [...lines.slice(0, shown), ...(report && facts ? [followupLine(facts)] : [])];
   const chips = answered || shown < ALL || !facts ? [] : introChips({
     aiReady: ai === "own",
     ownBots: state.bots.filter((candidate) => !candidate.hidden && !candidate.defaultBot).length,
@@ -181,7 +175,7 @@ export function SimpleHelperIntro({ botId, threadId, message, answered, followup
     importFound: look.importFound,
     notificationsOff: offersNotificationChip(notifications),
   });
-  const typing = staged && ai !== "none" && shown === 4 && Boolean(bot);
+  const typing = staged && ai !== "none" && shown === TYPING && Boolean(bot);
   return (
     <div data-helper-intro={message.id} className="flex w-full flex-col items-start gap-1">
       {bubbles.map((text, index) => (

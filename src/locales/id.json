@@ -8829,7 +8829,6 @@
   "helperIntro.typing": "Mengetik…",
   "helperIntro.hello": "Halo! Saya {name}. Saya baru di sini.",
   "helperIntro.lead.chiefOfStaff": "Saya di sini sebagai Kepala Staf Anda. Saya dapat mengelola bot Anda yang lain. Beri saya tugas apa pun. Saya akan memastikan tugas itu sampai ke bot yang tepat.",
-  "helperIntro.lookingAround": "Saya sedang melihat-lihat apakah ada yang bisa saya kerjakan untuk Anda. Saya akan segera memberi kabar.",
   "helperIntro.followup.found": "Saya sudah melihat-lihat dan belum ada yang menunggu Anda.",
   "helperIntro.followup.empty": "Tidak ada pekerjaan yang belum selesai, tidak ada bot atau rutinitas lain, dan belum ada aplikasi yang terhubung.",
   "helperIntro.followup.counts": "Anda memiliki {bots} dan {routines}, dan belum ada aplikasi yang terhubung.",

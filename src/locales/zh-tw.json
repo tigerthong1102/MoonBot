@@ -8817,7 +8817,6 @@
   "helperIntro.typing": "正在輸入…",
   "helperIntro.hello": "嘿！我是 {name}，我是新來的。",
   "helperIntro.lead.chiefOfStaff": "我是你的幕僚長，可以管理你的其他機器人。任何事都可以交給我，我會確保它交到合適的機器人手上。",
-  "helperIntro.lookingAround": "我先四處看看有沒有可以幫你接手的事，稍後再回報。",
   "helperIntro.followup.found": "我看過了，目前沒有等你處理的事。",
   "helperIntro.followup.empty": "目前沒有未完成的工作、沒有其他機器人或例行工作，也還沒有連線任何應用程式。",
   "helperIntro.followup.counts": "你有 {bots}、{routines}，目前還沒有連線任何應用程式。",

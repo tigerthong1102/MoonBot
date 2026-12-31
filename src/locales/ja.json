@@ -8666,7 +8666,6 @@
   "helperIntro.typing": "入力中…",
   "helperIntro.hello": "こんにちは！{name} です。ここに来たばかりです。",
   "helperIntro.lead.chiefOfStaff": "チーフ・オブ・スタッフとしてお手伝いします。ほかのボットの管理もできます。何でも任せてください。ふさわしいボットに確実に届けます。",
-  "helperIntro.lookingAround": "引き受けられることがないか、ひと通り確認しています。少ししたらまたお知らせします。",
   "helperIntro.followup.found": "ひと通り確認しましたが、対応を待っているものはまだありません。",
   "helperIntro.followup.empty": "未完了の作業も、ほかのボットやルーティンもありません。アプリもまだ接続されていません。",
   "helperIntro.followup.counts": "{bots}、{routines} です。アプリはまだ接続されていません。",

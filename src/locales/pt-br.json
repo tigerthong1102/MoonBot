@@ -8914,7 +8914,6 @@
   "helperIntro.typing": "Digitando…",
   "helperIntro.hello": "Olá. Sou {name}. Acabei de chegar.",
   "helperIntro.lead.chiefOfStaff": "Estou aqui para ser seu chefe de gabinete. Posso gerenciar os outros bots. Passe qualquer tarefa para mim, e eu garanto que ela chegue ao bot certo.",
-  "helperIntro.lookingAround": "Estou dando uma olhada para ver se há algo em que posso ajudar. Volto em instantes.",
   "helperIntro.followup.found": "Dei uma olhada e ainda não há nenhuma pendência para você.",
   "helperIntro.followup.empty": "Não há trabalho pendente, outros bots ou rotinas, e nenhum app foi conectado ainda.",
   "helperIntro.followup.counts": "Situação atual: {bots} e {routines}. Nenhum app foi conectado ainda.",

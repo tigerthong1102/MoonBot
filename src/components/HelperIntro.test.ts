@@ -1,13 +1,11 @@
 // Modified for StartupBot.
 // @vitest-environment happy-dom
-// MausBot's first messages. Simple mode: three short bubbles, a follow-up once it has looked around (written once by
-// the server, as a real message) and chips for only what is still missing. Advanced mode: the one bubble with asks it
-// always had.
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setWelcomingBot, stageIntro } from "@/lib/default-bot";
-import { setLocale, t } from "@/lib/i18n";
+import { loadLocale, setLocale, t } from "@/lib/i18n";
+import { localeChoices } from "@/locales";
 import type { Bot, InstanceInfo, Message } from "@/state/store";
 import type { HelperFollowupFacts } from "../../shared/helper-followup";
 
@@ -105,16 +103,23 @@ afterEach(async () => {
 });
 
 describe("what Ken says first", () => {
-  it("as the Chief: who it is, what it does here, and that it is looking around, never by the person's name", () => {
+  it("introduces the Chief in two lines without addressing the person by name", () => {
     const said = [
       "Hey! I'm Ken. I'm new here.",
       "I'm here to be your Chief of Staff. I can manage your other bots. Task me with anything. I'll make sure it gets to the right bot.",
-      "I'm taking a look around to see if there's anything I can pick up for you. I'll follow up in a moment.",
     ];
     expect(introLines({ name: "Ken", chief: true, ceo: true })[1]).toBe(t("helperIntro.ceo"));
     expect(introLines({ name: "Ken", chief: true })).toEqual(said);
     expect(introLines({ name: "Ken", chief: true, person: "Ada" })).toEqual(said);
     expect(introLines({ name: "Ken", chief: true, team: "Acme" })[1]).toBe(`${said[1]} On Acme, I'm here for you and look after your own bots.`);
+  });
+
+  it.each(localeChoices.map(({ code }) => code))("limits the introduction to the greeting and role in %s", async code => {
+    expect(await loadLocale(code)).toBe(code);
+    const name = "Ken";
+    expect(introLines({ name, chief: true, ceo: true })).toEqual([t("helperIntro.hello", { name }), t("helperIntro.ceo")]);
+    expect(introLines({ name, chief: false })).toEqual([t("helperIntro.hi.helper", { name }), t("helperIntro.lead.helper")]);
+    expect(introLines({ name, chief: false, team: "Acme" })).toHaveLength(2);
   });
 
   it("keeps a helper's lines for a Ken that is not the Chief", () => {
@@ -143,7 +148,7 @@ describe("in the chat (Simple mode)", () => {
   it("draws its lines and follow-up as the chat's own bubbles, with chips for only what is missing", async () => {
     f.services = { gmail: { connected: false } };
     await show(false, saved({ ai: "own", apps: [], bots: 0, routines: 0 }));
-    expect(lines()).toHaveLength(4);
+    expect(lines()).toHaveLength(3);
     expect(host.querySelector("[data-helper-followup]")?.textContent).toContain("nothing's waiting on you yet");
     const first = host.querySelector<HTMLElement>('[data-helper-line="0"]')!;
     expect(first.dataset.chatBubble, "the chat's own Simple bubble").toBe("simple");
@@ -159,21 +164,21 @@ describe("in the chat (Simple mode)", () => {
     f.state = { ...f.state, instances: [] };
     setTeamPeople({ people: [dana, olive], me: dana, admin: false, needsYou: [] });
     await show(false, saved({ ai: "none", apps: [], bots: 0, routines: 0 }));
-    expect(lines()[3]).toBe(t("helperIntro.followup.noAiOwner", { name: "Olive" }));
-    expect(lines()[3]).not.toMatch(/sign in/i);
+    expect(lines()[2]).toBe(t("helperIntro.followup.noAiOwner", { name: "Olive" }));
+    expect(lines()[2]).not.toMatch(/sign in/i);
     setTeamPeople({ people: [dana], me: dana, admin: false, needsYou: [] });
     await show(false, saved({ ai: "none", apps: [], bots: 0, routines: 0 }));
-    expect(lines()[3]).toBe(t("helperIntro.followup.noAiTeamOwner"));
+    expect(lines()[2]).toBe(t("helperIntro.followup.noAiTeamOwner"));
     setTeamPeople({ people: [{ ...dana, role: "admin" }, olive], me: dana, admin: true, needsYou: [] });
     await show(false, saved({ ai: "none", apps: [], bots: 0, routines: 0 }));
-    expect(lines()[3], "an admin can connect one").toBe(t("helperIntro.followup.noAi"));
+    expect(lines()[2], "an admin can connect one").toBe(t("helperIntro.followup.noAi"));
     setTeamPeople(null);
   });
 
   it("shows three chips at most, AI first, and one tapped makes room for the next", async () => {
     f.state = { ...f.state, instances: [claude(false)] };
     await show();
-    expect(lines()[3]).toBe(t("helperIntro.followup.noAi"));
+    expect(lines()[2]).toBe(t("helperIntro.followup.noAi"));
     expect(chips()).toEqual(["ai", "apps", "phone"]);
     await act(async () => { host.querySelector<HTMLElement>('[data-helper-step="phone"]')!.click(); });
     expect(f.dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "toggleAppSettings", section: "phone" }));
@@ -207,7 +212,7 @@ describe("in the chat (Simple mode)", () => {
     f.state = { ...f.state, instances: [{ instanceId: "opencodeGo", driverKind: "opencodeGo", displayName: "OpenCode",
       snapshot: { state: "available", authenticated: true, freeFallback: true }, models: { default: "m", options: [] } }] };
     await show();
-    expect(lines()[3]).toContain("free backup model");
+    expect(lines()[2]).toContain("free backup model");
     expect(chips()[0]).toBe("ai");
   });
 
@@ -222,7 +227,7 @@ describe("in the chat (Simple mode)", () => {
   it("drops the chips once the person has written, and no longer looks for skills", async () => {
     f.local = true;
     await show(true, saved({ ai: "own", apps: [], bots: 0, routines: 0 }));
-    expect(lines()).toHaveLength(4);
+    expect(lines()).toHaveLength(3);
     expect(chips()).toEqual([]);
     expect(f.detect).not.toHaveBeenCalled();
   });
@@ -248,7 +253,7 @@ describe("in the chat (Simple mode)", () => {
 });
 
 describe("as a first run lands in the chat", () => {
-  it("arrives part by part: three lines, the bot typing, its follow-up (written once by the server), then the chips", async () => {
+  it("arrives part by part: two lines, the bot typing, its follow-up (written once by the server), then the chips", async () => {
     vi.useFakeTimers();
     f.bots = 2;
     stageIntro("maus");
@@ -259,15 +264,13 @@ describe("as a first run lands in the chat", () => {
     expect(lines()).toHaveLength(1);
     await tick(INTRO_TIMING.line);
     expect(lines()).toHaveLength(2);
-    await tick(INTRO_TIMING.line);
-    expect(lines()).toHaveLength(3);
     expect(host.querySelector("[data-helper-typing]")).toBeNull();
     await tick(INTRO_TIMING.typing);
     expect(host.querySelector("[data-helper-typing]")?.textContent).toContain("Typing…");
     await tick(INTRO_TIMING.followup - 1);
-    expect(lines()).toHaveLength(3);
+    expect(lines()).toHaveLength(2);
     await tick(1);
-    expect(lines()[3], "the server's counts").toContain("You have 2 other bots and no routines");
+    expect(lines()[2], "the server's counts").toContain("You have 2 other bots and no routines");
     expect(host.querySelector("[data-helper-typing]")).toBeNull();
     expect(chips()).toEqual([]);
     await tick(INTRO_TIMING.chips);
@@ -279,10 +282,10 @@ describe("as a first run lands in the chat", () => {
   it("keeps lines the person could already see when the first run lands, and still saves its follow-up once", async () => {
     vi.useFakeTimers();
     await show();
-    expect(lines()).toHaveLength(4);
+    expect(lines()).toHaveLength(3);
     stageIntro("maus");
     await show();
-    expect(lines(), "nothing vanishes to arrive again").toHaveLength(4);
+    expect(lines(), "nothing vanishes to arrive again").toHaveLength(3);
     expect(f.followups).toEqual([{ threadId: "t", ai: "own", apps: [] }]);
   });
 
@@ -307,11 +310,10 @@ describe("as a first run lands in the chat", () => {
     await show();
     await tick(INTRO_TIMING.first);
     await tick(INTRO_TIMING.line);
-    await tick(INTRO_TIMING.line);
-    expect(lines()).toHaveLength(3);
+    expect(lines()).toHaveLength(2);
     await tick(INTRO_TIMING.noAi);
     expect(host.querySelector("[data-helper-typing]")).toBeNull();
-    expect(lines()[3]).toBe(t("helperIntro.followup.noAi"));
+    expect(lines()[2]).toBe(t("helperIntro.followup.noAi"));
   });
 
   it("shows everything at once with reduced motion, and says what it saw itself when the server can't save it", async () => {
@@ -320,7 +322,7 @@ describe("as a first run lands in the chat", () => {
     stageIntro("maus");
     await show();
     expect(f.followups).toHaveLength(1);
-    expect(lines()).toHaveLength(4);
+    expect(lines()).toHaveLength(3);
     expect(chips()).toEqual(["apps", "phone", "cloud"]);
   });
 });
@@ -438,7 +440,7 @@ describe("StartupBot CEO greetings", () => {
     await view("old-answered", true);
     expect(lines()).toHaveLength(2);
     await show(true, saved({ ai: "own", apps: [], bots: 0, routines: 0 }));
-    expect(lines()).toHaveLength(4);
+    expect(lines()).toHaveLength(3);
     expect(f.welcome).not.toHaveBeenCalled();
   });
 });

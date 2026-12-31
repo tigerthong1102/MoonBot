@@ -1,9 +1,11 @@
 # Welcome flow and guided tour
 
-The first run lands in the chat. With an AI working, there is no screen at all: MausBot is introduced as the Chief of
-Staff where there is none, and its chat opens with its three lines, its follow-up (written once by the server,
-`POST /api/bots/:id/helper-followup`, from what the app found, never by asking an AI) and chips that offer only what is
-still missing. With no AI working, one screen comes first, "Welcome to OpenMausBot": the sign-ins (Claude, ChatGPT and
+When an AI is ready, a new desktop installation opens directly in Ken's chat. The first two bubbles introduce Ken
+and ask what to prioritize. No inventory report is added to the conversation. Setup chips offer actions that are
+still available. Other built-in helpers introduce themselves and describe their role in two bubbles. A separate
+follow-up can show details about their workspace or AI setup.
+
+With no AI working, one screen comes first, "Welcome to OpenMausBot": the sign-ins (Claude, ChatGPT and
 OpenCode) with "Other ways to connect · Set up later" under them; once an AI answers its one test message, or Set up
 later is pressed, the same chat opens. Someone new (no welcome finished before, no reply yet) has What's new counted as
 seen, so it never covers their first reply; someone upgrading keeps it. The app tour starts only from Settings → Replay
@@ -26,11 +28,11 @@ first-run onboarding through the fixture-only `?onboarding=1` entry. It uses
 the real renderer and fake-engine server. No provider login, real phone
 pairing, native permissions or user workspace is involved.
 
-Assertions cover the chat a first run lands in: no welcome screen with an AI working, MausBot introduced so its old
-first-launch card never comes, its first messages and one saved follow-up, the completion saved with `met-chief-v1` and
-What's new counted as seen; no app tour after the welcome or a reload; automatic starter-model selection and a
-successful first composer message without opening the model picker; every app tour step from Settings, persistence after
-reload, Settings replay, skipping while Next is saving, and replay on legacy installs with a failed-save retry.
+The checks verify that a fresh installation with AI ready shows Ken’s two messages without saving an automatic
+report. Completion records `met-chief-v1` and marks What's new as seen. The tour stays closed on first launch
+and after a reload. The starter gets a model automatically, so the first message can go through without opening
+the model picker. The remaining checks cover tour steps, replay from Settings, skipping while Next is saving
+and retrying a failed save on an older installation.
 Screenshots are retained in `.omb-scratch/verify-evidence/onboarding/` with a
 PASS line for each workflow. Actual provider authentication and native Electron
 permissions remain covered by their separate platform recipes, not this browser
@@ -173,9 +175,8 @@ pnpm exec vitest run src/lib/onboarding.test.ts src/lib/default-bot.test.ts src/
   straight to the chat; What's new counted as seen for someone new only.
 - `src/components/onboarding/ConnectAi.test.ts` covers the recommended sign-in,
   Other ways and the failed check.
-- `src/components/HelperIntro.test.ts` covers MausBot's first messages: the
-  three bubbles, the look around, chips for only what is missing, and the
-  staged arrival.
+- `src/components/HelperIntro.test.ts` covers the two introductory bubbles in each language,
+  setup chips, staged arrival and separate follow-ups for other helpers.
 - `src/lib/corner-popup.test.ts` and `src/components/AppNotices.test.ts` keep
   every corner notice out of the first conversation until a reply;
   `src/components/onboarding/FirstConversationTour.test.ts` keeps its

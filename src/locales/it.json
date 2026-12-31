@@ -8762,7 +8762,6 @@
   "helperIntro.typing": "Sto scrivendo…",
   "helperIntro.hello": "Ehi! Sono {name}. Sono nuovo qui.",
   "helperIntro.lead.chiefOfStaff": "Sono il tuo assistente principale. Coordinerò gli altri bot per te: assegnami un compito e lo passerò a chi deve occuparsene.",
-  "helperIntro.lookingAround": "Sto dando un'occhiata in giro per vedere se c'è qualcosa di cui posso occuparmi per te. Mi rifaccio vivo tra un attimo.",
   "helperIntro.followup.found": "Ho guardato in giro e non c'è ancora nulla che ti aspetta.",
   "helperIntro.followup.empty": "Non c'è lavoro in sospeso, nessun altro bot o routine e nessuna app collegata finora.",
   "helperIntro.followup.counts": "Hai {bots} e {routines}, e nessuna app collegata finora.",

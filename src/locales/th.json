@@ -8570,7 +8570,6 @@
   "helperIntro.typing": "กำลังพิมพ์…",
   "helperIntro.hello": "ไง! ฉันชื่อ {name} เพิ่งมาใหม่ที่นี่",
   "helperIntro.lead.chiefOfStaff": "ฉันมาเป็น หัวหน้าทีม ของคุณ ช่วยจัดการบอทตัวอื่นได้ มอบหมายอะไรก็ได้ แล้วฉันจะส่งงานให้บอทที่เหมาะสม",
-  "helperIntro.lookingAround": "ฉันกำลังดูว่ามีอะไรที่ช่วยจัดการให้คุณได้บ้าง เดี๋ยวจะกลับมาบอก",
   "helperIntro.followup.found": "ฉันตรวจดูแล้ว ตอนนี้ยังไม่มีอะไรที่รอให้คุณจัดการ",
   "helperIntro.followup.empty": "ไม่มีงานค้าง บอทหรือ routine อื่น และยังไม่ได้เชื่อมต่อแอป",
   "helperIntro.followup.counts": "คุณมี {bots} และ {routines} และยังไม่ได้เชื่อมต่อแอป",

@@ -8927,7 +8927,6 @@
   "helperIntro.typing": "Đang nhập…",
   "helperIntro.hello": "Chào bạn! Mình là {name}.",
   "helperIntro.lead.chiefOfStaff": "Mình phụ trách điều phối công việc. Bạn cứ nói việc cần làm, mình sẽ giao cho bot phù hợp.",
-  "helperIntro.lookingAround": "Mình đang xem có việc gì cần hỗ trợ. Mình sẽ báo bạn ngay.",
   "helperIntro.followup.found": "Mình đã kiểm tra. Hiện chưa có việc nào cần bạn xử lý.",
   "helperIntro.followup.empty": "Hiện không có việc dang dở. Bạn chưa thêm bot khác, đặt lịch tác vụ hay kết nối ứng dụng nào.",
   "helperIntro.followup.counts": "Đội ngũ hiện tại có {bots} và {routines}. Bạn chưa kết nối ứng dụng nào.",

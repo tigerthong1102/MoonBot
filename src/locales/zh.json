@@ -8441,7 +8441,6 @@
   "helperIntro.typing": "正在输入…",
   "helperIntro.hello": "嘿！我是 {name}，初来乍到。",
   "helperIntro.lead.chiefOfStaff": "我是你的参谋长。我可以管理你的其他机器人。把任何事交给我，我会确保它送到合适的机器人手上。",
-  "helperIntro.lookingAround": "我先四处看看有没有能帮你接手的事，稍后回复你。",
   "helperIntro.followup.found": "我看了一圈，目前没有事情在等你。",
   "helperIntro.followup.empty": "没有未完成的工作，也没有其他机器人或例行任务，目前还没有连接任何应用。",
   "helperIntro.followup.counts": "你有 {bots} 和 {routines}，目前还没有连接任何应用。",

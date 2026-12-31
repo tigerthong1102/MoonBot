@@ -154,3 +154,47 @@ test("Ken follows the current request without selecting a workflow from company 
   }
   assert.equal(prompts.size,1);
 });
+
+test("Ken compares named inputs without authorizing new totals or losing numeric option IDs",async t=>{
+  const {body,post,calls,options}=await setup(t,"Keep EUR 4000 available for wages.");
+  const question="Order 312 costs EUR 1000 and order 207 costs EUR 2000. Which leaves more cash?";
+  options.reply="Order 312. Headroom equals available cash less wages and order cost. Check capacity before deciding.";
+  const response=await post({...body,action:"kenAsk",question});
+  assert.equal(response.status,200);
+  const [task]=(await response.json()).tasks;
+  assert.equal(task.status,"review");
+  assert.equal(task.output,options.reply);
+  assert.equal(calls.length,1);
+  const [system,user]=calls[0].body.messages;
+  assert.match(system.content,/formulas using field names only/);
+  assert.match(system.content,/Preserve exact option IDs/);
+  assert.equal(system.content.includes("312"),false);
+  assert.equal(JSON.parse(user.content).question,question);
+});
+
+test("Ken cannot approve a model-supplied total even if its arithmetic looks plausible",async t=>{
+  const {body,post,calls,options}=await setup(t,"Keep EUR 4000 available for wages.");
+  options.reply="You have EUR 2000 left.";
+  const response=await post({...body,action:"kenAsk",question:"We have EUR 6000. How much is free?"});
+  assert.equal(response.status,200);
+  const [task]=(await response.json()).tasks;
+  assert.equal(task.status,"rejected");
+  assert.equal(task.incomplete,true);
+  assert.equal(task.providerCostMicros,4);
+  assert.equal(calls.length,1);
+});
+
+test("Ken can return a stated total without replacing it with a formula",async t=>{
+  const {body,post,calls,options}=await setup(t,"Check invoices.");
+  const question="Invoice A totals EUR 1000 and invoice B totals EUR 900. Return only the lower stated total.";
+  options.reply="EUR 900";
+  const response=await post({...body,action:"kenAsk",question});
+  assert.equal(response.status,200);
+  const [task]=(await response.json()).tasks;
+  assert.equal(task.status,"review");
+  assert.equal(task.output,"EUR 900");
+  assert.equal(calls.length,1);
+  const prompt=calls[0].body.messages[0].content;
+  assert.match(prompt,/requested source figures, including units and signs/);
+  assert.match(prompt,/Only for newly calculated amounts/);
+});

@@ -1,6 +1,6 @@
 // Modified for StartupBot.
 import { execFile, execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { promisify } from "node:util";
 import { expect, it } from "vitest";
@@ -50,9 +50,14 @@ it.skipIf(!python)("saves a portable Hermes CLI and probes version and ACP model
     writeFileSync(join(root, ".env.example"), "OPENROUTER_API_KEY=fixture-only\n");
     writeFileSync(join(root, "hermes_cli", "main.py"), `import json, os, sys
 from pathlib import Path
+from uuid import uuid4
 home = Path(os.environ["HERMES_HOME"])
-with (home / "launches.jsonl").open("a", encoding="utf-8") as log:
-    log.write(json.dumps({"args": sys.argv[1:], "root": os.environ["HERMES_ROOT"], "cwd": os.getcwd(), "home": str(home), "python": os.environ["HERMES_PYTHON"], "pip": os.environ["PIP_TARGET"], "terminal": os.environ["TERMINAL_CWD"], "foreign_key": os.environ.get("OPENAI_API_KEY")}) + "\\n")
+pending = home / f"launch-{uuid4().hex}.tmp"
+with pending.open("x", encoding="utf-8") as log:
+    json.dump({"args": sys.argv[1:], "root": os.environ["HERMES_ROOT"], "cwd": os.getcwd(),
+               "home": str(home), "python": os.environ["HERMES_PYTHON"], "pip": os.environ["PIP_TARGET"],
+               "terminal": os.environ["TERMINAL_CWD"], "foreign_key": True if "OPENAI_API_KEY" in os.environ else None}, log)
+pending.rename(pending.with_suffix(".json"))
 if "--version" in sys.argv:
     print("Hermes 1.4.17")
     sys.exit(0)
@@ -95,11 +100,17 @@ for line in sys.stdin:
     await expect.poll(() => api("GET", "/api/instances"), { timeout: 30_000, interval: 250 }).toMatchObject(hermesModels);
     const models = await runControlOmb(["models", "--url", url]);
     expect(models).toMatchObject(hermesModels);
-    const launches = readFileSync(join(home, "launches.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line));
+    // Concurrent probes publish one complete record each, in no particular order.
+    const launches = readdirSync(home).filter((name) => /^launch-[0-9a-f]{32}\.json$/.test(name))
+      .map((name) => JSON.parse(readFileSync(join(home, name), "utf8")));
+    const pip = join(root, "python_embedded", "Lib", "site-packages");
+    for (const launch of launches) {
+      expect(launch).toMatchObject({ root, cwd: root, home, pip, foreign_key: null });
+    }
     expect(launches.some((launch) => launch.args[0] === "--version")).toBe(true);
     expect(launches.some((launch) => launch.args[0] === "acp")).toBe(true);
-    expect(launches[0]).toMatchObject({ root, cwd: root, home, terminal: dataDir, foreign_key: null });
-    expect(launches[0].pip).toBe(join(root, "python_embedded", "Lib", "site-packages"));
+    expect(launches.find((launch) => launch.args[0] === payload[0]))
+      .toMatchObject({ args: payload, terminal: dataDir });
     expect(readFileSync(join(home, ".env"), "utf8")).toBe("OPENROUTER_API_KEY=preserve-fixture-key\n");
     const evidencePath = `${logPath}.portable-hermes.json`;
     writeFileSync(evidencePath, JSON.stringify({ url, logPath, commands: [

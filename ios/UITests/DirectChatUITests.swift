@@ -173,7 +173,9 @@ final class DirectChatUITests: XCTestCase {
             return XCTFail("Save did not close the provider form")
         }
         let draft = app.textFields["direct-chat-draft"]
-        XCTAssertTrue(draft.waitForExistence(timeout: 8))
+        guard draft.waitForExistence(timeout: 8) else {
+            return XCTFail("Home did not expose a draft after saving the key. App state: \(app.state.rawValue)")
+        }
         XCTAssertTrue(app.navigationBars["Home"].exists)
         XCTAssertFalse(app.navigationBars["Chat with your API key"].exists)
         XCTAssertTrue(app.staticTexts["home-api-recipient"].exists)
@@ -230,13 +232,17 @@ final class DirectChatUITests: XCTestCase {
     }
 
     @MainActor
-    func testCloseProviderSetupReturnsToWelcome() {
+    func testCloseProviderSetupReturnsToWelcome() async throws {
         let app = XCUIApplication()
         app.launchArguments = ["-startupbot.ga4.optIn", "NO", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
                                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL",
                                "-companion.prefs.language", "en", "--startupbot-test-fresh-welcome"]
         app.launch()
         defer { app.terminate() }
+        guard app.wait(for: .runningForeground, timeout: 5),
+              try await app.hasStableVisibleFrame(app.windows.firstMatch) else {
+            return XCTFail("Welcome window did not settle in the foreground")
+        }
         let provider = app.buttons["mobile-provider-OpenAI"]
         XCTAssertTrue(provider.waitForExistence(timeout: 12))
         let providers = ["OpenAI", "Claude", "Gemini", "OpenRouter", "Grok", "DeepSeek"]
@@ -427,10 +433,18 @@ final class DirectChatUITests: XCTestCase {
         XCTAssertEqual(model.value as? String, "claude-haiku-4-5")
         XCTAssertTrue(save.isEnabled)
         save.tap()
-        XCTAssertTrue(app.staticTexts["Check your API key and model ID."].waitForExistence(timeout: 5))
+        let warning = app.staticTexts["Check your API key and model ID."]
+        XCTAssertTrue(warning.waitForExistence(timeout: 5))
         XCTAssertTrue(key.wait(for: \.isHittable, toEqual: true, timeout: 5))
         XCTAssertFalse(app.keyboards.firstMatch.exists)
+        XCTAssertTrue(app.frame.contains(warning.frame))
         XCTAssertEqual(model.value as? String, "claude-haiku-4-5")
         XCTAssertTrue(model.exists)
+        key.tap()
+        key.typeText("x")
+        XCTAssertTrue(warning.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
+        XCTAssertTrue(save.exists)
+        XCTAssertEqual(model.value as? String, "claude-haiku-4-5")
     }
 }

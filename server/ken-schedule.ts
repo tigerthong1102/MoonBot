@@ -1,5 +1,5 @@
 import { RunBudgetReached } from "./cap-tokens.ts";
-import { books, DAY, reconcile, type Books, type Review, type Adviser } from "./ken-economics.ts";
+import { books, clearedForReview, DAY, reconcile, reviewScope, type Books, type Review, type Adviser } from "./ken-economics.ts";
 import { mandate, reviewPeriod, UnverifiedDecision, type Dispatch, type Mandate, type Result } from "./ken-review.ts";
 
 export type Schedule = {
@@ -48,15 +48,38 @@ export function recordClose(s: Schedule, input: unknown, now: number) {
   s.revision++;
 }
 
+// A selection belongs to this exact imported statement and never travels with the journal.
+const choices = new WeakMap<Books, NonNullable<Books["reviewScope"]>>();
+
+export function pendingReview(statement: Books): Books | undefined {
+  const parsed = books.safeParse(statement);
+  if (!parsed.success) return;
+  const scope = choices.get(statement);
+  return scope ? { ...parsed.data, reviewScope: scope } : parsed.data;
+}
+
+export function needsSelection(s: Schedule) {
+  const b = s.latest && pendingReview(s.latest);
+  return !!b && !clearedForReview(b);
+}
+
+function matchesSchedule(s: Schedule, b: Books) {
+  const prior = records(s);
+  return b.unit === s.config.unit && b.asOf > (prior.at(-1)?.asOf ?? 0) &&
+    !prior.some(r => r.source === b.source);
+}
 function statementFailure(b: Books, now: number) {
   if (b.asOf > now || now - b.asOf > DAY) return "expired";
   const { variance, headroom } = reconcile(b);
   if (variance || b.restricted > b.statement) return "reconcile";
   if (headroom < 0) return "liquidity";
+  if (!clearedForReview(b)) return "approval";
 }
 
-export function nextReviewAt(s: Schedule) {
-  return s.followUp && s.latest ? Math.min(s.due, s.latest.asOf) : s.due;
+export function nextReviewAt(s: Schedule, now: number) {
+  if (!s.followUp || !s.latest) return s.due;
+  const { asOf } = s.latest;
+  return Number.isSafeInteger(asOf) && asOf > 0 ? Math.min(now, s.due, asOf) : Math.min(now, s.due);
 }
 
 export function needsRetryConsent(s: Schedule) {
@@ -70,20 +93,21 @@ export function statementWindow(s: Schedule, now: number, correction = false) {
   return { followUp, earliest: (followUp ? now : s.due) - DAY };
 }
 
-export function ingest(s: Schedule, input: unknown, now: number, correction = false) {
+export function ingest(s: Schedule, input: unknown, now: number, correction = false, scope?: unknown) {
   if (s.state === "running") throw new Error("Review running");
-  const b = books.parse(input);
+  const statement = books.parse(input);
+  const b: Books = scope === undefined ? statement : { ...statement, reviewScope: reviewScope.parse(scope) };
+  if (!clearedForReview(b)) throw new Error("Confirm the scope of this statement");
   const lastPick = s.results.at(-1)?.decision.pick;
   if (correction && (s.state !== "paused" || s.reassign || lastPick == null || s.latest || now >= s.due))
     throw new Error("Pause a completed review before correcting it");
   const { followUp, earliest } = statementWindow(s, now, correction);
-  const prior = records(s);
-  if (b.asOf > now || b.asOf < earliest || b.asOf <= (prior.at(-1)?.asOf ?? 0) ||
-      b.unit !== s.config.unit || prior.some(r => r.source === b.source)) throw new Error("Stale or duplicate statement");
+  if (b.asOf > now || b.asOf < earliest || !matchesSchedule(s, b)) throw new Error("Stale or duplicate statement");
   if (s.latest && s.state === "waiting") throw new Error("Statement pending");
   if (needsRetryConsent(s)) {
     if (statementFailure(b, now)) throw new Error("Correct the statement before retrying");
-    if (s.failure === "expired" || s.failure === "reconcile" || s.failure === "liquidity") {
+    if (s.failure === "expired" || s.failure === "reconcile" || s.failure === "liquidity" ||
+        s.failure === "approval" || s.failure === "malformed") {
       s.failure = undefined;
       s.state = "paused";
     }
@@ -91,7 +115,8 @@ export function ingest(s: Schedule, input: unknown, now: number, correction = fa
     s.failure = statementFailure(b, now);
     if (!s.failure) s.state = "paused";
   }
-  s.latest = b;
+  if (b.reviewScope) choices.set(statement, b.reviewScope);
+  s.latest = statement;
   s.followUp = followUp;
   s.revision++;
 }
@@ -102,8 +127,7 @@ export interface ScheduleHost {
   publish?(result: Result): void;
 }
 export async function processDue(s: Schedule, now: number, host: ScheduleHost) {
-  if (s.state !== "waiting" || now < nextReviewAt(s) || !s.latest) return;
-  const b = s.latest;
+  if (s.state !== "waiting" || now < nextReviewAt(s, now) || !s.latest) return;
   const block = (message: string, invalidDecision = false) => {
     s.state = "blocked";
     s.failure = message;
@@ -111,6 +135,8 @@ export async function processDue(s: Schedule, now: number, host: ScheduleHost) {
     s.revision++;
     host.save();
   };
+  const b = pendingReview(s.latest);
+  if (!b || !matchesSchedule(s, b)) return block("malformed");
   const problem = statementFailure(b, now);
   if (problem) return block(problem);
   s.state = "running";

@@ -31,3 +31,11 @@ The app at https://app.startupbot.ai/billing serves the plan catalog. Each purch
 Existing one-time pass holders can start a higher monthly plan at its published price. Their pass has no recurring subscription to prorate. It remains usable until verified payment or expiry. The first paid monthly grant takes precedence for every client, even if later suspended. Legacy receipts remain bound to their original owner.
 
 Startup AI Credit requires MONTHLY_CREDITS=open, an eligible active subscription, a separately verified one-time Dodo product and sufficient funding. Each purchase starts at USD 10 and expires independently after 12 months. Spending uses the weekly allowance first, then the earliest-expiring enabled credits. A second tab must resume the existing pending purchase or wait for reconciliation.
+
+## Opening checkout from an app
+
+Keep comparison inside Plan & billing. A signed-in desktop build sends the selected tier, credits or billing and language to the native handoff route. Eligible mobile apps use the same operation on their account gateway. The gateway must support POST /api/mobile-plan/handoff and preserve its authenticated companion and history-generation checks.
+
+The native client opens https://app.startupbot.ai/billing/handoff with a single-use code in the fragment. The landing page removes the fragment and exchanges the code within 60 seconds. A separate HttpOnly cookie authorizes the selected order for up to ten minutes. It cannot sign in to chat. The issuer session is checked again before dispatch. A conflicting browser identity, a stale tab, or expired access requires reopening from the app. Never record the link, credentials or cookie in analytics or logs.
+
+Deploy the billing service, the matching web Worker and the mobile gateway before shipping the new clients. Smoke the selected plan, credit, invoices, stale account and expired links without making a live charge. Run cloudflare/browser-app/billing-handoff.test.mjs and scripts/testing/mobile-plan.test.mjs alongside the billing suite.

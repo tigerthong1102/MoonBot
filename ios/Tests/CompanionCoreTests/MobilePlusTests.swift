@@ -7,6 +7,7 @@ private final class PlusRequestStub: URLProtocol {
     static var state = ""
     static var account = "synthetic"
     static var stream = ""
+    static var replaceAccountOnHandoff = false
     static var grantCode = 200
     static var timeoutNextStatus = false
     static var requests: [URLRequest] = []
@@ -50,6 +51,12 @@ private final class PlusRequestStub: URLProtocol {
             XCTAssertNotNil(body)
             Self.payloads.append(body ?? [:])
             switch url.path {
+            case "/api/mobile-plan/handoff":
+                XCTAssertEqual(request.value(forHTTPHeaderField: "Cache-Control"), "no-store")
+                XCTAssertEqual(request.cachePolicy, .reloadIgnoringLocalCacheData)
+                status = Self.grantCode
+                data = Self.state
+                if Self.replaceAccountOnHandoff { Self.account = "another" }
             case "/api/mobile-plan/status":
                 XCTAssertEqual(payload, Data("{}".utf8))
                 if Self.timeoutNextStatus {
@@ -98,6 +105,7 @@ final class MobilePlusTests: XCTestCase {
     override func setUp() {
         super.setUp()
         PlusRequestStub.state = available
+        PlusRequestStub.replaceAccountOnHandoff = false
         PlusRequestStub.account = "synthetic"
         PlusRequestStub.grantCode = 200
         PlusRequestStub.timeoutNextStatus = false
@@ -117,6 +125,58 @@ final class MobilePlusTests: XCTestCase {
     private func grant(_ client: CompanionClient) async throws -> MobilePlusPlan {
         let status = try await client.mobilePlusStatus(beforeDispatch: {})
         return try XCTUnwrap(status)
+    }
+
+    func testBillingHandoffOnlyUsesSignedInMobileSessionAndApprovedTargets() async throws {
+        let client = try makeClient()
+        let code = String(repeating: "0123456789abcdef", count: 4)
+        PlusRequestStub.state = #"{"code":"\#(code)"}"#
+        let tiers = StartupBotPlanTier.allCases
+        XCTAssertEqual(tiers.map(\.monthlyUSD), [10, 20, 50, 100, 200, 500])
+        XCTAssertEqual(tiers.map(\.rawValue), ["starter", "plus", "pro", "super", "max", "ultra"])
+        for target in tiers.map(MobileBillingTarget.plan) + [.credits, .billing] {
+            for (locale, language) in [("vi_VN", "vi"), ("en_US", "en"), ("de", "en")] {
+                let url = try await client.mobileBillingHandoff(target, locale: Locale(identifier: locale), beforeDispatch: {})
+                XCTAssertEqual(url.absoluteString, "https://app.startupbot.ai/billing/handoff#" + code)
+                XCTAssertEqual(PlusRequestStub.payloads.last as? [String: String], ["target": target.identifier, "lang": language])
+            }
+        }
+        XCTAssertEqual(PlusRequestStub.requests.count, 24)
+        XCTAssertTrue(PlusRequestStub.requests.allSatisfy { $0.url?.path == "/api/mobile-plan/handoff" })
+    }
+
+    func testBillingHandoffRejectsInvalidResponsesAndAccountReplacement() async throws {
+        let client = try makeClient()
+        let code = String(repeating: "a", count: 64)
+        for invalid in ["", String(code.dropFirst()), code + "a", code.uppercased(), code + "?token", String(repeating: "g", count: 64)] {
+            PlusRequestStub.state = #"{"code":"\#(invalid)"}"#
+            do { _ = try await client.mobileBillingHandoff(.billing, locale: .current, beforeDispatch: {}); XCTFail("Invalid code") }
+            catch let error as URLError { XCTAssertEqual(error.code, .cannotParseResponse) }
+        }
+        PlusRequestStub.state = #"{"code":"\#(code)","url":"https://other.invalid/"}"#
+        do { _ = try await client.mobileBillingHandoff(.credits, locale: .current, beforeDispatch: {}); XCTFail("Unexpected fields") }
+        catch let error as URLError { XCTAssertEqual(error.code, .cannotParseResponse) }
+        PlusRequestStub.state = #"{"code":"\#(code)"}"#
+        PlusRequestStub.grantCode = 403
+        do { _ = try await client.mobileBillingHandoff(.credits, locale: .current, beforeDispatch: {}); XCTFail("Rejected account") }
+        catch let error as URLError { XCTAssertEqual(error.code, .badServerResponse) }
+        PlusRequestStub.grantCode = 200
+        PlusRequestStub.replaceAccountOnHandoff = true
+        do { _ = try await client.mobileBillingHandoff(.plan(.plus), locale: .current, beforeDispatch: {}); XCTFail("Stale account") }
+        catch is CancellationError {}
+    }
+
+    func testBillingHandoffDoesNotDispatchWithUnboundOrRevokedSession() async throws {
+        for client in [try makeClient("paired"), try makeClient(bound: false)] {
+            do { _ = try await client.mobileBillingHandoff(.billing, locale: .current, beforeDispatch: {}); XCTFail("Unbound session") }
+            catch APIError.badURL {}
+        }
+        let client = try makeClient()
+        do {
+            _ = try await client.mobileBillingHandoff(.plan(.pro), locale: .current) { throw CancellationError() }
+            XCTFail("Revoked session")
+        } catch is CancellationError {}
+        XCTAssertTrue(PlusRequestStub.requests.isEmpty)
     }
 
     func testScopedCreditAtZeroAllowsSendingOnlyWithoutAHold() async throws {

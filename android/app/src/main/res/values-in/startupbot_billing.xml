@@ -1,0 +1,17 @@
+<resources>
+    <string name="billing_title">Paket dan penagihan</string>
+    <string name="billing_current">Paket saat ini · %1$s</string>
+    <string name="billing_active">Paket saat ini</string>
+    <string name="billing_inactive">Tidak ada paket aktif</string>
+    <string name="billing_monthly">%1$d USD per bulan</string>
+    <string name="billing_terms">Harga dalam USD, belum termasuk pajak. Periksa perubahan di browser sebelum mengonfirmasi.</string>
+    <string name="billing_choose">Pilih %1$s</string>
+    <string name="billing_upgrade">Naik ke paket %1$s</string>
+    <string name="billing_downgrade">Turun ke paket %1$s</string>
+    <string name="billing_manage_plan">Kelola paket</string>
+    <string name="billing_manage">Lihat faktur</string>
+    <string name="billing_loading">Memeriksa paket saat ini…</string>
+    <string name="billing_unavailable">Paket saat ini tidak dapat diverifikasi.</string>
+    <string name="billing_opening">Membuka halaman penagihan…</string>
+    <string name="billing_failed">Halaman penagihan tidak dapat dibuka. Muat ulang detail paket dan coba lagi.</string>
+</resources>

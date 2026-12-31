@@ -1,5 +1,6 @@
 #if DEBUG && AI_PLAN_FIXTURE && targetEnvironment(simulator)
 import Foundation
+import CompanionCore
 
 struct AIPlanPreview {
     let port: UInt16
@@ -15,8 +16,9 @@ struct AIPlanPreview {
         return Self(port: port, scenario: scenario)
     }
 
-    func destination(_ link: AIPlanLink, locale: Locale, section: AIPlanLink.Section, onTap: Bool) async -> URL? {
-        let destination = await link.destination(locale: locale, section: section) {
+    func eligible(_ link: AIPlanLink, onTap: Bool) async -> Bool {
+        guard link.origin == "https://ai-plans.startupbot.ai" else { return false }
+        return await link.eligible {
             switch scenario {
             case "unknown": return nil
             case "abroad": return "VNM"
@@ -24,12 +26,11 @@ struct AIPlanPreview {
             default: return "USA"
             }
         }
-        guard let destination, destination.host == "ai-plans.startupbot.ai",
-              var local = URLComponents(url: destination, resolvingAgainstBaseURL: false) else { return nil }
-        local.scheme = "http"
-        local.host = "127.0.0.1"
-        local.port = Int(port)
-        return local.url
+    }
+
+    func destination(_ target: MobileBillingTarget, locale: Locale) -> URL? {
+        let lang = locale.language.languageCode?.identifier == "vi" ? "vi" : "en"
+        return URL(string: "http://127.0.0.1:\(port)/?lang=\(lang)#\(target.identifier)")
     }
 
     func activePlan() async throws -> String? {

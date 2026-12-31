@@ -1,9 +1,38 @@
 import Foundation
 
-enum StartupBotPlanTier: String, Sendable {
+public enum StartupBotPlanTier: String, Sendable, CaseIterable {
     case starter, plus, pro, `super`, max, ultra
 
-    var displayName: String { "Startup AI " + rawValue.capitalized }
+    public var displayName: String { "Startup AI " + rawValue.capitalized }
+
+    public init?(name: String) {
+        let lower = name.lowercased()
+        let prefix = lower.hasPrefix("startup ai ") ? "startup ai " : "startupbot "
+        self.init(rawValue: String(lower.trimmingPrefix(prefix)))
+    }
+
+    public var monthlyUSD: Int {
+        switch self {
+        case .starter: 10
+        case .plus: 20
+        case .pro: 50
+        case .super: 100
+        case .max: 200
+        case .ultra: 500
+        }
+    }
+}
+
+public enum MobileBillingTarget: Sendable, Equatable {
+    case plan(StartupBotPlanTier), billing, credits
+
+    public var identifier: String {
+        switch self {
+        case .plan(let tier): tier.rawValue
+        case .billing: "billing"
+        case .credits: "credits"
+        }
+    }
 }
 
 /// A private plan grant is measured in percent. It is independent of the pilot wallet.
@@ -194,18 +223,20 @@ struct MobilePlusNotOffered: Error {}
 
 enum MobilePlusOperation {
     case status(Int)
+    case handoff(Int, MobileBillingTarget, Locale)
     case prepare(MobilePlusPlan, String)
     case draft(MobilePlusPlan, String, String, UUID, [MobilePlusTurn], [PendingMessageAttachment])
 
     var generation: Int {
         switch self {
-        case let .status(generation): return generation
+        case let .status(generation), let .handoff(generation, _, _): return generation
         case let .prepare(plan, _), let .draft(plan, _, _, _, _, _): return plan.historyGeneration
         }
     }
 
     var path: String {
         if case .status = self { return "/api/mobile-plan/status" }
+        if case .handoff = self { return "/api/mobile-plan/handoff" }
         return "/api/mobile-plan/draft"
     }
 
@@ -215,11 +246,14 @@ enum MobilePlusOperation {
     }
 
     var contentType: String { stream ? "application/x-ndjson" : "application/json" }
-    var limit: Int { stream ? 4_194_304 : 1_048_576 }
+    var limit: Int {
+        if case .handoff = self { return 1024 }
+        return stream ? 4_194_304 : 1_048_576
+    }
 
     func requireUnexpired(at now: Date = .now) throws {
         switch self {
-        case .status: return
+        case .status, .handoff: return
         case let .prepare(plan, _), let .draft(plan, _, _, _, _, _):
             guard plan.ends > now else { throw MobilePlusDispatchError.expired }
         }
@@ -231,6 +265,9 @@ enum MobilePlusOperation {
         }
         switch self {
         case .status: return (Data("{}".utf8), false)
+        case let .handoff(_, target, locale):
+            let lang = locale.language.languageCode?.identifier == "vi" ? "vi" : "en"
+            return (try JSONEncoder().encode(["target": target.identifier, "lang": lang]), false)
         case let .prepare(plan, model):
             try verify(plan, model)
             return (try JSONSerialization.data(withJSONObject: ["prepare": true, "model": model]), false)
@@ -286,6 +323,27 @@ extension CompanionClient {
         }
         try Task.checkCancellation()
         return data
+    }
+
+    public func mobileBillingHandoff(_ target: MobileBillingTarget, locale: Locale,
+                                     beforeDispatch: @Sendable () async throws -> Void) async throws -> URL {
+        guard hasAccountExportSession else { throw APIError.badURL }
+        try await beforeDispatch()
+        let owner = try await mobileHistoryScope()
+        guard !owner.account.isEmpty, owner.historyGeneration >= 0 else { throw URLError(.cannotParseResponse) }
+        let data = try await plusJSON(.handoff(owner.historyGeneration, target, locale), beforeDispatch: beforeDispatch)
+        guard let reply = try? JSONDecoder().decode([String: String].self, from: data),
+              reply.count == 1, let code = reply["code"], code.utf8.count == 64,
+              code.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }),
+              let url = URL(string: "https://app.startupbot.ai/billing/handoff#" + code)
+        else { throw URLError(.cannotParseResponse) }
+        try await beforeDispatch()
+        let current = try await mobileHistoryScope()
+        guard owner.account == current.account, owner.historyGeneration == current.historyGeneration else {
+            throw CancellationError()
+        }
+        try Task.checkCancellation()
+        return url
     }
 
     public func mobilePlusStatus(beforeDispatch: @Sendable () async throws -> Void) async throws -> MobilePlusPlan? {

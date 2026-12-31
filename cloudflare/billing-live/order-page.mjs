@@ -8,6 +8,7 @@ const el=id=>document.getElementById(id);
 const vi=document.documentElement.lang==='vi',t=(a,b)=>vi?a:b;
 const plan=document.body.dataset.plan,invoice=document.body.dataset.view==='invoices';
 const inApp=document.body.dataset.hosted==='true';
+const flow=inApp&&document.body.dataset.flow;
 let sessionId,temporaryId;
 const visible=(id,v)=>el(id).hidden=!v;
 const renewalUnknown=t('Chưa xác minh được trạng thái tự động gia hạn.','Unable to verify auto-renewal.');
@@ -35,6 +36,11 @@ function auth(next,factor){
  mode=next;state=null;clearTimeout(refreshTimer);visible('login',true);visible('account',false);
  if(inApp){
    sessionId=undefined;
+   if(flow){
+     visible('login',false);
+     msg(t('Hãy mở lại Gói và thanh toán từ ứng dụng để xác nhận tài khoản.','Reopen Plan & billing in the app to confirm your account.'));
+     return;
+   }
    visible('emailLogin',!temporaryId);visible('temporary',!!temporaryId);
    el('leaveSession').checked=false;
    return;
@@ -69,6 +75,7 @@ async function api(action,body={},pdf=false){
  const headers={'Content-Type':'application/json'};
  if(inApp){
    if(path!=='customer')throw Error('denied');
+   if(flow)sessionId=flow;
    if(!sessionId&&action==='session'){
      const check=await fetch('/api/auth/session',{cache:'no-store',credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(15000)});
      if(!check.ok&&check.status!==401)throw Error('unavailable');
@@ -82,7 +89,7 @@ async function api(action,body={},pdf=false){
    }
    headers['x-startupbot-session']=sessionId;
  }
- const res=await fetch('/billing/'+path+'/'+action,{method:'POST',headers,credentials:'same-origin',redirect:'error',cache:'no-store',body:JSON.stringify(path==='acceptance'?{...body,language:vi?'vi':'en'}:body),signal:AbortSignal.timeout(60000)});
+ const res=await fetch('/billing/'+(flow?'native':path)+'/'+action,{method:'POST',headers,credentials:'same-origin',redirect:'error',cache:'no-store',body:JSON.stringify(path==='acceptance'?{...body,language:vi?'vi':'en'}:body),signal:AbortSignal.timeout(60000)});
  if(res.status===401||res.status===409){
    auth('login');
    throw Object.assign(Error(res.status===401?'login':'changed'),{status:res.status});
@@ -151,7 +158,7 @@ async function refresh(){
  visible('login',false);visible('account',true);
  el('who').textContent=s.email;el('agree').checked=false;
  visible('order',!!s.canPay&&!invoice&&!s.pending);visible('retry',!!s.pending&&!!s.canPay&&!invoice);
- visible('download',!!s.invoiceScope&&(invoice||(s.ready&&!s.pending&&!s.review&&s.invoicePlan===plan)));visible('open',!!s.ready);
+ visible('download',(!flow||invoice)&&!!s.invoiceScope&&(invoice||(s.ready&&!s.pending&&!s.review&&s.invoicePlan===plan)));visible('open',!!s.ready);
  if(s.canPay){const price=new Intl.NumberFormat(vi?'vi-VN':'en-US',{minimumFractionDigits:2}).format(s.cents/100);el('pay').textContent=t('Đến Dodo · ','Continue to Dodo · ')+price+' USD'}
  const ownerPlan=s.plan||s.invoicePlan;
  const label=ownerPlan?ownerPlan.charAt(0).toUpperCase()+ownerPlan.slice(1):'';
@@ -263,6 +270,10 @@ export function orderPage(req){
  const nonce=crypto.randomUUID();
  const headers={'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow','X-Content-Type-Options':'nosniff','Content-Security-Policy':`default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; img-src 'self' https://startupbot.ai; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'`};
  if(!(plan&&!view||(invoices||credit)&&!sel)||['plan','view'].some(k=>u.searchParams.getAll(k).length>1))return new Response(null,{status:404,headers});
+ const flow=inApp&&u.searchParams.get('entry')==='native'?u.searchParams.get('flow'):'';
+ if(inApp&&(u.searchParams.has('flow')||u.searchParams.getAll('entry').includes('native'))&&
+    (u.searchParams.getAll('entry').length!==1||u.searchParams.getAll('flow').length!==1||
+     !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(flow)))return new Response(null,{status:400,headers});
  const temporaryForm=`<form id="temporary" hidden>
  <p>${t('Bạn đang dùng phiên tạm với khóa API riêng. Để giữ phiên này, hãy mở trang này trong cửa sổ riêng tư và đăng nhập bằng email.','You are using a temporary session with your own API key. To keep it, open this page in a private window and sign in with email.')}</p>
  <label class="consent"><input id="leaveSession" type="checkbox" required>
@@ -324,7 +335,7 @@ export function orderPage(req){
  @media(max-width:740px){.checkout main{display:block;padding-top:18px}.checkout header{height:54px;align-items:center}.checkout section{padding:17px;margin-top:20px}.checkout p{font-size:14px}.checkout #account,.checkout #who,.checkout #state{margin:0}}
  @media(max-width:340px){.checkout main{padding-top:6px}}
  ${credit?creditStyles:''}
- </style></head><body data-hosted="${inApp}" data-plan="${plan?sel:''}" data-view="${view||'plan'}" data-cents="${plan?.cents??0}"><div class="wrap checkout">
+ </style></head><body data-hosted="${inApp}"${flow?' data-flow="'+flow+'"':''} data-plan="${plan?sel:''}" data-view="${view||'plan'}" data-cents="${plan?.cents??0}"><div class="wrap checkout">
  <header><a href="${inApp?'/':'/'+lang+'/'}" class="brand"><img src="https://startupbot.ai/startupbot-icon-192.png" width="28" height="28" alt="">StartupBot</a><a href="/billing?lang=${lang}${entry}#plans">${t('Xem các gói','View plans')}</a></header>
  <main><div><h1>${title}</h1>
  ${plan?`<div id="summaryRows" hidden></div><div id="cost">${plan.cents/100} USD</div><p id="cycle">${t('Giá mỗi tháng trước thuế','Monthly price before tax')}</p>`:''}

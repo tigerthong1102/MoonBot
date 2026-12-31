@@ -119,13 +119,13 @@ export async function customerAction(req,env,action){
  return customerForAccount(env,action,buyer.user,buyer.body,async()=>
    (await verifiedBuyer(new Request(req.url,{headers:req.headers,method:'POST',body:'{}'}),env,action))?.user);
 }
-export async function customerForAccount(env,action,user,body,again){
+export async function customerForAccount(env,action,user,body,again,beforeMutation){
  if(!['session','checkout','manage','invoice'].includes(action)||!user?.id||!user.emailVerified||
     typeof user.email!=='string'||!user.email||!body||typeof body!=='object'||Array.isArray(body)||
     (action==='invoice'&&typeof again!=='function'))return json({error:'denied'},403);
  if(Object.hasOwn(body,'credit')){
    if(body.credit!==true)return json({error:'invalid_credit'},422);
-   return creditCustomer(env,user,await accountLedger(env,user),action,body,waiting);
+   return creditCustomer(env,user,await accountLedger(env,user),action,body,waiting,beforeMutation);
  }
  const planId=action==='invoice'?undefined:body.plan;
  const {kind,stub,status,previous,servicingOnly,priorPass,priorReceipt}=await accountLedger(env,user,planId);
@@ -152,6 +152,7 @@ export async function customerForAccount(env,action,user,body,again){
    if(restricted&&(!serviceAction||body.action!==m.action||body.scope!==m.scope||body.cents!==m.cents||
      body.agree!==true||body.email!==user.email||body.revision!==managedTermsRevision))return json({error:'changed'},409);
    try{
+     if(beforeMutation&&!await beforeMutation())return json({error:'expired'},401);
      const result=await stub.manage(user,body);
      return result?.retryAfter>0?waiting(result.retryAfter):json(result);
    }
@@ -176,6 +177,7 @@ export async function customerForAccount(env,action,user,body,again){
    retryAfter:s.retryAfter||0,invoiceScope:binding(user,receipt),invoicePlan:receipt?.plan,pass:kind!=='subscription'&&s.paid&&s.cents===50?s.kind:null,email:user.email,plan:s.plan,ready:s.ready===true,paid:s.paid===true,pending:!!s.pending,review:!!s.review,ends:s.ends,canPay:monthly,cents,monthly,revision:managedTermsRevision});
  }
  if(action!=='checkout'||!selected||!monthly||body.cents!==cents||body.agree!==true||body.revision!==managedTermsRevision||body.monthly!==monthly||body.email!==user.email)return json({error:'changed'},409);
+ if(beforeMutation&&!await beforeMutation())return json({error:'expired'},401);
  const result=await stub.checkout(user,body.plan,body);
  if(result?.retryAfter>0)return waiting(result.retryAfter);
  if(!/^https:\/\/checkout\.dodopayments\.com\/session\/cks_[\w-]+$/.test(result?.url))return json({error:'unavailable'},503);

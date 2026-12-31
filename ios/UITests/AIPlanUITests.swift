@@ -33,20 +33,32 @@ final class AIPlanUITests: XCTestCase {
     }
 
     private func assertName(_ name: String, in app: XCUIApplication) {
-        let field = app.staticTexts["account-ai-plan-name"]
-        let updated = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", name), object: field)
+        let field = app.staticTexts["account-ai-current"]
+        let updated = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", name), object: field)
         XCTAssertEqual(XCTWaiter.wait(for: [updated], timeout: 12), .completed)
     }
 
-    private func openPlans(_ app: XCUIApplication, server: PlanServer, language: String) {
+    private func compare(_ app: XCUIApplication, language: String, current: String = "Starter") {
         let button = app.buttons["account-ai-plans"]
         XCTAssertTrue(button.waitForExistence(timeout: 10))
-        XCTAssertEqual(button.label, language == "vi" ? "Xem Startup AI Plan" : "See Startup AI Plan")
+        XCTAssertTrue(button.label.contains(language == "vi" ? "Gói và thanh toán" : "Plan & billing"))
         XCTAssertTrue(button.isHittable)
         XCTAssertGreaterThanOrEqual(button.frame.height, 44)
         XCTAssertLessThanOrEqual(button.frame.maxX, app.frame.maxX)
-        capture(app, name: language + "-plans")
         button.tap()
+        XCTAssertTrue(app.staticTexts["account-ai-current"].waitForExistence(timeout: 8))
+        assertName(current, in: app)
+        XCTAssertEqual(app.state, .runningForeground)
+        capture(app, name: language + "-plans")
+    }
+
+    private func openPlans(_ app: XCUIApplication, server: PlanServer, language: String) {
+        compare(app, language: language)
+        XCTAssertFalse(app.buttons["account-ai-starter"].exists)
+        let plus = app.buttons["account-ai-plus"]
+        XCTAssertTrue(plus.waitForExistence(timeout: 8))
+        XCTAssertTrue(plus.label.contains(language == "vi" ? "Nâng cấp" : "Upgrade"))
+        plus.tap()
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
         XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 15))
         XCTAssertEqual(XCTWaiter.wait(for: [server.visited], timeout: 45), .completed)
@@ -55,12 +67,11 @@ final class AIPlanUITests: XCTestCase {
     }
 
     func testBrowserHandoffAndAccountRefresh() throws {
-        let server = try PlanServer(language: "en", updatedPlan: "Studio")
+        let server = try PlanServer(language: "en", updatedPlan: "Plus")
         defer { server.listener.cancel() }
         let app = openSettings("allowed", port: try server.start())
-        assertName("Starter", in: app)
         openPlans(app, server: server, language: "en")
-        assertName("Studio", in: app)
+        assertName("Plus", in: app)
         capture(app, name: "en-refreshed")
     }
 
@@ -68,10 +79,9 @@ final class AIPlanUITests: XCTestCase {
         let server = try PlanServer(language: "vi", updatedPlan: nil)
         defer { server.listener.cancel() }
         let app = openSettings("allowed", port: try server.start(), language: "vi")
-        assertName("Starter", in: app)
         openPlans(app, server: server, language: "vi")
-        XCTAssertTrue(app.staticTexts["Không xem được dữ liệu"].waitForExistence(timeout: 12))
-        XCTAssertFalse(app.staticTexts["Starter"].exists)
+        assertName("Không xem được dữ liệu", in: app)
+        XCTAssertFalse(app.buttons["account-ai-plus"].exists)
         capture(app, name: "vi-unavailable")
     }
 
@@ -85,10 +95,10 @@ final class AIPlanUITests: XCTestCase {
         let server = try PlanServer(language: "vi", updatedPlan: "Starter", section: .billing)
         defer { server.listener.cancel() }
         let app = openSettings("allowed", port: try server.start(), language: "vi")
-        assertName("Starter", in: app)
+        compare(app, language: "vi")
         let button = app.buttons["account-ai-billing"]
         XCTAssertTrue(button.waitForExistence(timeout: 10))
-        XCTAssertEqual(button.label, "Thanh toán")
+        XCTAssertTrue(button.label.contains("Xem hóa đơn"))
         if !button.isHittable { app.swipeUp() }
         XCTAssertTrue(button.isHittable)
         button.tap()
@@ -104,10 +114,10 @@ final class AIPlanUITests: XCTestCase {
         let server = try PlanServer(language: "vi", updatedPlan: "Starter", section: .credits)
         defer { server.listener.cancel() }
         let app = openSettings("allowed", port: try server.start(), language: "vi")
-        assertName("Starter", in: app)
+        compare(app, language: "vi")
         let button = app.buttons["account-ai-credits"]
         XCTAssertTrue(button.waitForExistence(timeout: 10))
-        XCTAssertEqual(button.label, "Mua thêm Startup AI Credit")
+        XCTAssertTrue(button.label.contains("Mua thêm Startup AI Credit"))
         if !button.isHittable { app.swipeUp() }
         XCTAssertTrue(button.isHittable)
         button.tap()
@@ -123,21 +133,72 @@ final class AIPlanUITests: XCTestCase {
         let server = try PlanServer(language: "en", updatedPlan: nil)
         defer { server.listener.cancel() }
         let app = openSettings("changed", port: try server.start())
+        compare(app, language: "en")
+        app.buttons["account-ai-plus"].tap()
+        XCTAssertTrue(app.buttons["account-ai-plus"].waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["account-ai-credits"].exists)
+        XCTAssertFalse(app.buttons["account-ai-billing"].exists)
         assertName("Starter", in: app)
-        let button = app.buttons["account-ai-plans"]
-        button.tap()
-        XCTAssertTrue(button.waitForNonExistence(timeout: 5))
         XCTAssertEqual(app.state, .runningForeground)
     }
 
-    func testUnknownForeignAndOfflineDoNotOfferPlans() {
-        for scenario in ["unknown", "abroad", "offline"] {
-            let app = openSettings(scenario, port: 1)
-            XCTAssertFalse(app.buttons["account-ai-plans"].waitForExistence(timeout: 2), scenario)
-            XCTAssertFalse(app.buttons["account-ai-billing"].exists)
-            XCTAssertFalse(app.buttons["account-ai-credits"].exists)
+    func testAllSixPricesAreVisibleBeforeChoosingAPlan() throws {
+        let server = try PlanServer(language: "en", updatedPlan: "Starter", section: .starter, initialPlan: "")
+        defer { server.listener.cancel() }
+        let app = openSettings("allowed", port: try server.start())
+        compare(app, language: "en", current: "No active plan")
+        for (tier, price) in [("Starter", 10), ("Plus", 20), ("Pro", 50), ("Super", 100), ("Max", 200), ("Ultra", 500)] {
+            XCTAssertTrue(app.staticTexts[tier].exists)
+            XCTAssertTrue(app.staticTexts["$\(price)"].exists)
+            XCTAssertTrue(app.buttons["account-ai-" + tier.lowercased()].label.contains("Choose"))
+        }
+        XCTAssertEqual(app.state, .runningForeground)
+        app.buttons["account-ai-starter"].tap()
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 15))
+        XCTAssertEqual(XCTWaiter.wait(for: [server.visited], timeout: 45), .completed)
+        app.activate()
+        XCTAssertEqual(XCTWaiter.wait(for: [server.refreshed], timeout: 12), .completed)
+        assertName("Starter", in: app)
+    }
+
+    func testRenewingPlusUsesTheCurrentTierForManagementAndOffersLowerPrices() throws {
+        let server = try PlanServer(language: "en", updatedPlan: "Plus", section: .plus, initialPlan: "Plus")
+        defer { server.listener.cancel() }
+        let app = openSettings("renewing", port: try server.start())
+        compare(app, language: "en", current: "Plus")
+        XCTAssertTrue(app.buttons["account-ai-starter"].label.contains("Choose"))
+        XCTAssertTrue(app.buttons["account-ai-pro"].label.contains("Upgrade"))
+        let manage = app.buttons["account-ai-plus"]
+        XCTAssertTrue(manage.label.contains("Manage"))
+        manage.tap()
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 15))
+        XCTAssertEqual(XCTWaiter.wait(for: [server.visited], timeout: 45), .completed)
+    }
+
+    func testVietnamAndUnknownStorefrontsCanCompareWithoutAnyExternalActions() throws {
+        for scenario in ["abroad", "unknown"] {
+            let server = try PlanServer(language: "vi", updatedPlan: nil)
+            defer { server.listener.cancel() }
+            let app = openSettings(scenario, port: try server.start(), language: "vi")
+            compare(app, language: "vi")
+            for target in ["starter", "plus", "pro", "super", "max", "ultra", "billing", "credits"] {
+                XCTAssertFalse(app.buttons["account-ai-" + target].exists)
+            }
+            for price in ["$10", "$20", "$50", "$100", "$200", "$500"] {
+                XCTAssertTrue(app.staticTexts[price].exists)
+            }
+            XCTAssertEqual(app.state, .runningForeground)
             app.terminate()
         }
+    }
+
+    func testOfflineDoesNotOfferPlans() {
+        let app = openSettings("offline", port: 1)
+        XCTAssertFalse(app.buttons["account-ai-plans"].waitForExistence(timeout: 2))
+        XCTAssertFalse(app.buttons["account-ai-billing"].exists)
+        XCTAssertFalse(app.buttons["account-ai-credits"].exists)
     }
 
     private func capture(_ app: XCUIApplication, name: String) {
@@ -149,18 +210,20 @@ final class AIPlanUITests: XCTestCase {
 }
 
 private final class PlanServer {
-    enum Section: String { case plans, billing, credits }
+    enum Section: String { case starter, plus, billing, credits }
     private let section: Section
     let listener: NWListener
     let visited = XCTestExpectation(description: "Safari loaded the expected account section")
     private let queue = DispatchQueue(label: "ai-plans.local-test")
     private let language: String
     private let updatedPlan: String?
+    private let initialPlan: String
     let refreshed = XCTestExpectation(description: "Account status requested again after Safari")
     private var didVisit = false
     private var didRefresh = false
 
-    init(language: String, updatedPlan: String?, section: Section = .plans) throws {
+    init(language: String, updatedPlan: String?, section: Section = .plus, initialPlan: String = "Starter") throws {
+        self.initialPlan = initialPlan
         self.section = section
         self.language = language
         self.updatedPlan = updatedPlan
@@ -191,7 +254,7 @@ private final class PlanServer {
     private func response(to path: String?) -> (String, String) {
         switch path {
         case "/status":
-            if !didVisit { return ("200 OK", "Starter") }
+            if !didVisit { return ("200 OK", initialPlan) }
             if !didRefresh { didRefresh = true; refreshed.fulfill() }
             if let updatedPlan { return ("200 OK", updatedPlan) }
             return ("503 Unavailable", "")

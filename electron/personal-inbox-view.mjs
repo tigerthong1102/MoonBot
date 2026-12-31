@@ -239,7 +239,7 @@ export function createPersonalInbox({ window, locale, isLocal, showLocal, previo
   const issuer = sharedIssuer(metadata.startupbotAccountOrigin || (!app.isPackaged && process.env.STARTUPBOT_PILOT_ACCOUNT_ORIGIN));
   const shared = issuer && sharedAccount(issuer, () => session.fromPartition("persist:startupbot-account-" + encodeURIComponent(issuer)), planCredentials);
   function installPlanChat(ipcMain, guard) {
-    installPaidPlanChat({ ipcMain, guard, session: shared?.planSession });
+    installPaidPlanChat({ ipcMain, guard, session: shared?.planSession, openExternal: url => shell.openExternal(url) });
   }
   function origin() {
     if (shared) return null;

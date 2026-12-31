@@ -16,10 +16,11 @@ export function rememberPlanModel(membership:string, model:string) {
   for (const changed of listeners) changed();
 }
 
-export function useStartupBotPlan(local = true) {
+export function useStartupBotPlan(local = true, billing = false) {
   const bridge = local && !window.ogb?.remoteClient?.active ? window.ogb?.paidPlanChat : undefined;
   const personal = bridge ? window.ogb?.personalAccount : undefined;
   const [snapshot, setSnapshot] = useState<Snapshot>();
+  const [billingAccount, setBillingAccount] = useState<{scope: string; email: string} | null>();
   const [requiresSignIn, setRequiresSignIn] = useState(false);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -31,18 +32,21 @@ export function useStartupBotPlan(local = true) {
     if (!bridge) return;
     const request = ++revision.current;
     setBusy(true);
-    void bridge.status().then(value => {
+    void bridge.status(billing).then(value => {
       if (request !== revision.current) return;
+      if (billing) setBillingAccount(value.billingScope && value.email && !value.requiresSignIn
+        ? {scope: value.billingScope, email: value.email} : null);
       setRequiresSignIn("requiresSignIn" in value && value.requiresSignIn === true);
       setFailed(false);
       setSnapshot(value.ready && value.accountId && value.sessionScope && value.plan && value.ends && value.ends > Date.now()
         ? {...value, checkedAt:Date.now()} : undefined);
     }).catch(() => {
-      if (request === revision.current) { setSnapshot(undefined); setFailed(true); }
+      if (request === revision.current) { setSnapshot(undefined); setBillingAccount(undefined); setFailed(true); }
     }).finally(() => { if (request === revision.current) setBusy(false); });
-  }, [bridge]);
+  }, [bridge, billing]);
   useEffect(() => {
     setSnapshot(undefined);
+    setBillingAccount(undefined);
     setRequiresSignIn(false);
     setFailed(false);
     setBusy(false);
@@ -54,6 +58,7 @@ export function useStartupBotPlan(local = true) {
       if (document.hidden) return;
       focused = true;
       setSnapshot(undefined);
+      setBillingAccount(undefined);
       setAttempt(0);
       refresh();
     };
@@ -61,6 +66,7 @@ export function useStartupBotPlan(local = true) {
     const off = personal?.onChange?.(() => {
       ++revision.current;
       setAccountRevision(previous => previous + 1);
+      setBillingAccount(undefined);
       setSnapshot(undefined);
       setRequiresSignIn(false);
       setFailed(false);
@@ -129,7 +135,7 @@ export function useStartupBotPlan(local = true) {
     }, delay);
     return () => window.clearTimeout(timer);
   }, [attempt, billingFrom, bridge, busy, membership, pending, refresh, requiresSignIn]);
-  return { requiresSignIn: !!bridge && requiresSignIn && !failed, snapshot: verified, membership, failed: !!bridge && failed, busy, refresh, accountRevision };
+  return { ...(bridge && billing && { billingAccount }), requiresSignIn: !!bridge && requiresSignIn && !failed, snapshot: verified, membership, failed: !!bridge && failed, busy, refresh, accountRevision };
 }
 
 export function PlanSignInAgain({ openAccount }: { openAccount(): void }) {

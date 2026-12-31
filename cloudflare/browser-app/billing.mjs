@@ -1,3 +1,4 @@
+import {billingHandoff} from "./billing-handoff.mjs";
 import { authorize, fail } from "./auth.mjs";
 import { orderPage } from "../billing-live/order-page.mjs";
 import page from "../billing-live/page.mjs";
@@ -5,6 +6,9 @@ import page from "../billing-live/page.mjs";
 export async function appBilling(request, env) {
   const url = new URL(request.url);
   if (url.origin !== "https://app.startupbot.ai" || request.headers.has("upgrade")) return fail(404,"Not found");
+  if (url.pathname === "/billing/handoff") return billingHandoff(request,env,"claim");
+  const linked = /^\/billing\/native\/(session|checkout|manage|invoice)$/.exec(url.pathname);
+  if (linked) return billingHandoff(request,env,linked[1]);
   if (url.pathname === "/billing" || url.pathname === "/billing/") {
     if (!["GET","HEAD"].includes(request.method)) return fail(405,"Method not allowed");
     if (url.searchParams.has("plan") || url.searchParams.has("view")) return orderPage(request);

@@ -4,10 +4,7 @@ object PlanModels {
     const val AUTO = "openrouter/auto"
     const val ATTRIBUTION = "OpenRouter Auto Router"
     const val TOP = "Startup AI Plan"
-    private val tiers = mapOf(
-        "starter" to "Starter", "plus" to "Plus", "pro" to "Pro",
-        "super" to "Super", "max" to "Max", "ultra" to "Ultra",
-    )
+    private val tiers = BillingTarget.plans.associate { it.id to it.name }
 
     fun tierName(id: String): String? = tiers[id]
 

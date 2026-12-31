@@ -1,0 +1,17 @@
+<resources>
+    <string name="billing_title">요금제 및 결제</string>
+    <string name="billing_current">현재 요금제 · %1$s</string>
+    <string name="billing_active">현재 요금제</string>
+    <string name="billing_inactive">이용 중인 요금제 없음</string>
+    <string name="billing_monthly">월 %1$d달러</string>
+    <string name="billing_terms">가격은 미국 달러 기준이며 세금은 별도입니다. 확정하기 전에 브라우저에서 변경 내용을 확인하세요.</string>
+    <string name="billing_choose">%1$s 선택</string>
+    <string name="billing_upgrade">%1$s(으)로 업그레이드</string>
+    <string name="billing_downgrade">%1$s(으)로 다운그레이드</string>
+    <string name="billing_manage_plan">요금제 관리</string>
+    <string name="billing_manage">청구서 보기</string>
+    <string name="billing_loading">현재 요금제 확인 중…</string>
+    <string name="billing_unavailable">현재 요금제를 확인할 수 없습니다.</string>
+    <string name="billing_opening">결제 페이지 여는 중…</string>
+    <string name="billing_failed">결제 페이지를 열 수 없습니다. 요금제 정보를 새로고침한 후 다시 시도하세요.</string>
+</resources>

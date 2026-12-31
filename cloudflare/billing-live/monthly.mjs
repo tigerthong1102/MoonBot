@@ -1,3 +1,4 @@
+import { handoffStore, scheduleMonthly } from './native-handoff.mjs';
 import { replyInfo, streamFailure } from '../../apps/ai-pilot/commercial/pass-chat.mjs';
 import { DurableObject } from 'cloudflare:workers';
 import { Ledger } from '../../apps/ai-pilot/ledger.mjs';
@@ -19,6 +20,18 @@ export class Monthly extends DurableObject {
     return this.#service ??= monthlyService(new DurableLedger(this.ctx.storage),this.env,this.#wake,
       undefined,task=>this.ctx.waitUntil(task));
   }
+  #links() {
+    if (!this.ctx.id.equals(this.env.MONTHLY.idFromName('monthly-v1'))) throw Error('monthly_binding');
+    return handoffStore(this.ctx.storage,this.env.SEAL);
+  }
+  async issueLink(key,grant) {
+    const now = Date.now();
+    const issued = this.#links().issue(key,grant,now);
+    if (issued) await this.#wake(now+60000);
+    return issued;
+  }
+  async swapLink(key,session) { return this.#links().exchange(key,session,Date.now()); }
+  async readLink(key) { return this.#links().read(key,Date.now()); }
   async checkout(user,planId,terms) { return (await this.#load()).checkout(user,planId,terms); }
   async creditStatus(user,cents) { return (await this.#load()).creditStatus(user,cents); }
   async creditCheckout(user,input) { return (await this.#load()).creditCheckout(user,input); }
@@ -64,16 +77,8 @@ export class Monthly extends DurableObject {
       'Cache-Control':'private, no-store, no-transform','X-Content-Type-Options':'nosniff'}});
   }
   async alarm() {
-    const storage = this.ctx.storage;
-    const fallback = Date.now()+60000;
-    await storage.setAlarm(fallback);
-    const next = await (await this.#load()).tick();
-    const planned = await storage.getAlarm();
-    if (planned !== fallback && planned !== null) {
-      if (next !== null && next < planned) await this.#wake(next);
-      return;
-    }
-    if (next === null) await storage.deleteAlarm();
-    else await storage.setAlarm(next);
+    return scheduleMonthly(this.ctx.storage,
+      async () => (await this.#load()).tick(),
+      now => this.#links().clean(now));
   }
 }

@@ -1,78 +1,75 @@
 package com.openmausbot.companion.ui
 
+import android.content.ComponentName
 import android.content.Intent
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.openmausbot.companion.BuildConfig
-import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
+import com.openmausbot.companion.core.BillingTarget
+import com.openmausbot.companion.core.Connection
+import com.openmausbot.companion.core.Frame
+import com.openmausbot.companion.core.StreamFrame
+import java.util.concurrent.ConcurrentLinkedQueue
+import kotlin.test.*
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.flow
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class AiPlansButtonTest {
+    init {
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app.packageManager).addActivityIfNotPresent(ComponentName(app, ComponentActivity::class.java))
+    }
+
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val origin = "https://test-billing.startupbot.ai"
+    private val code = "a03f".repeat(16)
 
     @Test
     fun onlyDirectApksCanContainTheBillingOrigin() {
         if (BuildConfig.BUILD_TYPE == "direct") {
-            assertNotNull(aiPlansIntent(BuildConfig.BUILD_TYPE, BuildConfig.AI_BILLING_ORIGIN, "vi"))
+            assertTrue(directBilling(BuildConfig.BUILD_TYPE, BuildConfig.AI_BILLING_ORIGIN))
         } else {
             assertEquals("", BuildConfig.AI_BILLING_ORIGIN)
         }
         for (type in listOf("release", "debug", "preview", "play", "")) {
-            assertNull(aiPlansIntent(type, origin, "vi"))
+            assertFalse(directBilling(type, origin))
         }
     }
 
     @Test
-    fun opensOnlyThePublicPlansPageWithoutAccountOrSessionData() {
-        for (language in listOf("vi", "en", "fr", "vi&email=test", "")) {
-            val intent = assertNotNull(aiPlansIntent("direct", origin, language))
-            val expected = if (language == "vi") "vi" else "en"
-            assertEquals(Intent.ACTION_VIEW, intent.action)
-            assertEquals(setOf(Intent.CATEGORY_BROWSABLE), intent.categories)
-            assertEquals("$origin/?lang=$expected#plans", intent.dataString)
-            assertNull(intent.extras)
-            assertNull(intent.clipData)
-        }
-    }
-
-    @Test
-    fun billingIsAlsoDirectOnlyAndNeverAcceptsAnUntrustedDestination() {
-        val section = AiAccountSection.Billing
-        assertNull(aiPlansIntent("direct", "$origin?redirect=example.org", "vi", section))
-        assertNull(aiPlansIntent("release", origin, "vi", section))
-        val intent = assertNotNull(aiPlansIntent("direct", origin, "vi&email=test", section))
-        assertEquals("$origin/?lang=en#billing", intent.dataString)
+    fun handoffPinsTheBrowserDestinationAndNeverAcceptsArbitraryCredentials() {
+        val intent = assertNotNull(billingIntent(code))
+        assertEquals(Intent.ACTION_VIEW, intent.action)
+        assertEquals(setOf(Intent.CATEGORY_BROWSABLE), intent.categories)
+        assertEquals("https://app.startupbot.ai/billing/handoff#$code", intent.dataString)
         assertNull(intent.extras)
-    }
-
-    @Test
-    fun topUpUsesTheDirectOnlyBillingPageWithNoPrivateInformation() {
-        val section = AiAccountSection.Credits
-        val portal = "https://billing.startupbot.ai"
-        for (type in listOf("play", "release", "debug")) assertNull(aiPlansIntent(type, portal, "vi", section))
-        assertNull(aiPlansIntent("direct", "$portal?account=private", "vi", section))
-        for ((locale, language) in listOf("en" to "en", "vi" to "vi", "vi&account=private" to "en")) {
-            for (target in AiAccountSection.entries) {
-                val intent = assertNotNull(aiPlansIntent("direct", portal, locale, target))
-                assertEquals("https://app.startupbot.ai/billing?lang=$language#${target.anchor}", intent.dataString)
-                val app = assertNotNull(aiPlansIntent("direct", "https://app.startupbot.ai", locale, target))
-                assertEquals(intent.dataString, app.dataString)
-                assertEquals(Intent.ACTION_VIEW, intent.action)
-                assertNull(intent.extras)
-                assertNull(intent.clipData)
-            }
+        assertNull(intent.data?.query)
+        assertNull(intent.clipData)
+        for (bad in listOf("sb_mobile_test", code.uppercase(), "$code\n", code.dropLast(1), "$code?next=example", "")) {
+            assertNull(billingIntent(bad))
         }
     }
 
     @Test
     fun onlyOneAsciiDnsLabelMayPrecedeStartupBot() {
         for (label in listOf("a", "0", "a-b", "x".repeat(63))) {
-            assertNotNull(aiPlansIntent("direct", "https://$label.startupbot.ai", "vi"))
+            assertTrue(directBilling("direct", "https://$label.startupbot.ai"))
         }
         for (value in listOf(
             "", "https://startupbot.ai", "http://test.startupbot.ai", "https://a.b.startupbot.ai",
@@ -80,6 +77,74 @@ class AiPlansButtonTest {
             "https://-a.startupbot.ai", "https://a-.startupbot.ai", "https://x_y.startupbot.ai",
             "https://xn--abc.startupbot.ai", "https://tên.startupbot.ai", "https://${"x".repeat(64)}.startupbot.ai",
             "$origin:443", "$origin/", "$origin#plans", "$origin?email=test", "$origin\n", " $origin",
-        )) assertNull(aiPlansIntent("direct", value, "en"), value)
+        )) assertFalse(directBilling("direct", value), value)
+    }
+
+    @Test
+    @Config(qualifiers = "en-w320dp-h568dp-night")
+    fun directAccountCanCompareSixPlansBeforeChoosingAnUpgradeOnSmallScreens() {
+        assertEquals(listOf("starter", "plus", "pro", "super", "max", "ultra"), BillingTarget.plans.map { it.id })
+        assertEquals(listOf(10, 20, 50, 100, 200, 500), BillingTarget.plans.map { it.monthlyUsd })
+        val activity = compose.activity
+        shadowOf(activity.packageManager).setInstallSourceInfo(activity.packageName, "installer", null, null, "installer", null, 0)
+        val base = "https://mobile.example.invalid"
+        val account = requireNotNull(Connection.parse(base)).copy(
+            id = "mobile-" + "b".repeat(64), serverEnvironmentId = "startupbot-mobile:$base",
+        )
+        val handoffs = ConcurrentLinkedQueue<String>()
+        val ends = System.currentTimeMillis() + 600000
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val req = chain.request()
+            val data = when (req.url.encodedPath) {
+                "/.well-known/openmausbot/environment" -> """{"environmentId":"startupbot-mobile:$base","label":"Fixture"}"""
+                "/api/mobile-history" -> """{"account":"fixture","historyGeneration":5}"""
+                "/api/instances" -> """{"instances":[]}"""
+                "/api/mobile-plan/status" -> """{"ready":true,"plan":"plus","ends":$ends,"remaining":20,"autoRenew":true,"models":["example/small"]}"""
+                "/api/mobile-plan/handoff" -> {
+                    handoffs.add(Buffer().also { requireNotNull(req.body).writeTo(it) }.readUtf8())
+                    """{"code":"$code"}"""
+                }
+                else -> throw java.io.IOException("Unexpected fixture request")
+            }
+            Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(200).message("Fixture")
+                .header("Content-Type", "application/json").body(data.toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        val scene = WiringScene(account, "sb_mobile_fixture", http = http, events = {
+            flow {
+                emit(StreamFrame(Frame.Hello(cursor = "fixture:1", resumed = false)))
+                awaitCancellation()
+            }
+        })
+        try {
+            compose.setContent { CompanionTheme(darkTheme = true) { AiPlansButton(scene.session, account.id, base) } }
+            compose.runOnIdle { scene.session.connect() }
+            compose.waitUntil(10_000) { compose.runOnIdle { scene.session.accountWorkspaceScope != null } }
+            val link = compose.onNodeWithText("Plan and billing")
+            if (BuildConfig.BUILD_TYPE != "direct") {
+                link.assertDoesNotExist()
+                return
+            }
+            link.performClick()
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithText("Current plan · Startup AI Plus").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithText("Manage plan").assertIsEnabled()
+            compose.onNodeWithText("Upgrade to Plus").assertDoesNotExist()
+            compose.onNodeWithText("View invoices").assertIsEnabled()
+            compose.onNodeWithText("Downgrade to Starter").assertIsEnabled()
+            for (price in listOf(10, 20, 50, 100, 200, 500)) {
+                compose.onNodeWithText("$$price / month").performScrollTo().assertIsDisplayed()
+            }
+            assertTrue(handoffs.isEmpty())
+            assertNull(shadowOf(activity).nextStartedActivity)
+            compose.onNodeWithText("Upgrade to Max").performScrollTo().assertIsEnabled().performClick()
+            compose.waitUntil(10_000) { compose.runOnIdle { shadowOf(activity).peekNextStartedActivity() != null } }
+            assertEquals(listOf("""{"target":"max","lang":"en"}"""), handoffs.toList())
+            assertEquals("https://app.startupbot.ai/billing/handoff#$code", shadowOf(activity).nextStartedActivity.dataString)
+            compose.onNodeWithText(code, substring = true).assertDoesNotExist()
+            assertNull(shadowOf(activity).nextStartedActivity)
+        } finally {
+            compose.runOnIdle { scene.session.disconnect() }
+        }
     }
 }

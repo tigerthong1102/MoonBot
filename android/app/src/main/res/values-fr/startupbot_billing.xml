@@ -1,0 +1,17 @@
+<resources>
+    <string name="billing_title">Forfait et facturation</string>
+    <string name="billing_current">Forfait actuel · %1$s</string>
+    <string name="billing_active">Forfait actuel</string>
+    <string name="billing_inactive">Aucun forfait actif</string>
+    <string name="billing_monthly">%1$d USD / mois</string>
+    <string name="billing_terms">Prix en USD hors taxes. Vérifiez les changements dans votre navigateur avant de confirmer.</string>
+    <string name="billing_choose">Choisir %1$s</string>
+    <string name="billing_upgrade">Passer au forfait supérieur %1$s</string>
+    <string name="billing_downgrade">Passer au forfait inférieur %1$s</string>
+    <string name="billing_manage_plan">Gérer le forfait</string>
+    <string name="billing_manage">Voir les factures</string>
+    <string name="billing_loading">Vérification du forfait actuel…</string>
+    <string name="billing_unavailable">Impossible de vérifier votre forfait actuel.</string>
+    <string name="billing_opening">Ouverture de la page de facturation…</string>
+    <string name="billing_failed">Impossible d’ouvrir la page de facturation. Actualisez votre forfait et réessayez.</string>
+</resources>

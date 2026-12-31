@@ -3,7 +3,7 @@ import { Fault } from "./fault.mjs";
 import { readObject } from "./request-body.mjs";
 import { accountIssuer } from "../../electron/account-sign-in.mjs";
 
-export const mobilePlanRoute = path => /^\/api\/mobile-plan\/(status|draft)$/.exec(path)?.[1];
+export const mobilePlanRoute = path => /^\/api\/mobile-plan\/(status|draft|handoff)$/.exec(path)?.[1];
 
 function validAttachments(files) {
   if (files === undefined) return true;
@@ -30,7 +30,7 @@ function validDraft(body) {
 // already verified grant can be sent to the first-party billing service.
 export async function mobilePlan({ req, res, action, settings, http, session, generation, check }) {
   if (!settings.mobilePlus || settings.accountOrigin !== accountIssuer || settings.reviewAccounts || settings.zaloLive ||
-      !["status", "draft"].includes(action) || req.method !== "POST" || req.url !== "/api/mobile-plan/" + action)
+      !["status", "draft", "handoff"].includes(action) || req.method !== "POST" || req.url !== "/api/mobile-plan/" + action)
     throw new Fault(404,"not_found");
   if (req.headers.origin !== undefined || req.headers.cookie !== undefined ||
       !/^application\/json(?:; *charset=utf-8)?$/i.test(req.headers["content-type"] ?? ""))
@@ -38,7 +38,9 @@ export async function mobilePlan({ req, res, action, settings, http, session, ge
   if (req.headers["x-startupbot-history-generation"] !== String(generation)) throw new Fault(409,"history_changed");
   const maxBytes = action === "draft" ? 9_000_000 : 8192;
   const body = await readObject(req,maxBytes);
-  const fields = action === "status" ? [] : body.prepare === true ? ["prepare","model"] : ["id","model","text","history","stream","attachments","chatScope"];
+  if (action === "handoff" && (!["starter","plus","pro","super","max","ultra","credits","billing"].includes(body.target) ||
+      !["vi","en"].includes(body.lang))) throw new Fault(400,"invalid_selection");
+  const fields = action === "handoff" ? ["target","lang"] : action === "status" ? [] : body.prepare === true ? ["prepare","model"] : ["id","model","text","history","stream","attachments","chatScope"];
   if (Object.keys(body).some(key => !fields.includes(key)) ||
     (action === "draft" && !validDraft(body)))
     throw new Fault(400,"invalid_request");

@@ -36,64 +36,106 @@ final class AIPlanLinkTests: XCTestCase {
         XCTAssertFalse(AIPlanLink.matchesGateway(connection, origin: origin))
     }
 
-    func testDestinationOnlyContainsLanguageAndPlansAnchor() async throws {
-        let link = try XCTUnwrap(AIPlanLink("https://ai-plans.startupbot.ai"))
-        for (locale, language) in [("vi_VN", "vi"), ("vi", "vi"), ("en_US", "en"), ("de", "en")] {
-            let url = await link.destination(locale: .init(identifier: locale)) { "USA" }
-            XCTAssertEqual(url?.absoluteString, "https://ai-plans.startupbot.ai/?lang=" + language + "#plans")
-        }
-    }
-
-    func testBillingHasAnIndependentDestinationAndRequiresTheSameStorefront() async throws {
-        let link = try XCTUnwrap(AIPlanLink("https://ai-plans.startupbot.ai"))
-        for store in ["USA", "VNM", nil] {
-            let url = await link.destination(locale: .init(identifier: "vi"), section: .billing) { store }
-            XCTAssertEqual(url?.absoluteString, store == "USA" ? "https://ai-plans.startupbot.ai/?lang=vi#billing" : nil)
-        }
-    }
-
-    func testAppBillingSectionsRequireTheSameStorefrontAndOnlyPassTheLanguage() async throws {
-        for origin in ["https://billing.startupbot.ai", "https://app.startupbot.ai"] {
-            let link = try XCTUnwrap(AIPlanLink(origin))
-            for (locale, language) in [("vi_VN", "vi"), ("de_DE", "en")] {
-                for store in ["USA", "VNM", nil] {
-                    for section in [AIPlanLink.Section.plans, .billing, .credits] {
-                        let url = await link.destination(locale: .init(identifier: locale), section: section) { store }
-                        let address = "https://app.startupbot.ai/billing?lang=" + language + "#" + section.rawValue
-                        XCTAssertEqual(url?.absoluteString, store == "USA" ? address : nil)
-                    }
+    func testAnUnverifiedRenewalOnlyAllowsAnUpgradeOrANewPlanWithKnownStatus() {
+        for tier in StartupBotPlanTier.allCases {
+            let target = MobileBillingTarget.plan(tier)
+            XCTAssertTrue(AIPlanStatus.available(nil).permits(target))
+            XCTAssertFalse(AIPlanStatus.loading.permits(target))
+            XCTAssertFalse(AIPlanStatus.unavailable.permits(target))
+            XCTAssertFalse(AIPlanStatus.available("Legacy").permits(target))
+            for current in StartupBotPlanTier.allCases {
+                for name in [current.displayName, current.rawValue, "StartupBot " + current.rawValue.capitalized] {
+                    XCTAssertEqual(AIPlanStatus.available(name).permits(target), tier.monthlyUSD > current.monthlyUSD)
                 }
             }
         }
+        for target in [MobileBillingTarget.credits, .billing] {
+            XCTAssertTrue(AIPlanStatus.available("Startup AI Ultra").permits(target))
+            XCTAssertTrue(AIPlanStatus.unavailable.permits(target))
+        }
     }
+
+    func testOnlyVerifiedActiveAutoRenewalOffersLowerPlans() {
+        let now = Date()
+        let end = now.addingTimeInterval(60)
+        let renewing = AIPlanStatus.managed("Startup AI Plus", ends: end, autoRenew: true)
+        let single = AIPlanStatus.managed("Startup AI Plus", ends: end, autoRenew: false)
+        XCTAssertTrue(renewing.permits(.plan(.starter), now: now))
+        XCTAssertTrue(renewing.isLower(.plan(.starter)))
+        XCTAssertTrue(renewing.permits(.plan(.plus), now: now))
+        XCTAssertFalse(renewing.permits(.plan(.plus), now: end))
+        XCTAssertFalse(single.permits(.plan(.plus), now: now))
+        XCTAssertFalse(renewing.permits(.plan(.starter), now: end))
+        XCTAssertFalse(single.permits(.plan(.starter), now: now))
+        XCTAssertTrue(single.permits(.plan(.pro), now: now))
+        XCTAssertFalse(AIPlanStatus.available("Plus").permits(.plan(.starter)))
+    }
+
+    #if DEBUG && targetEnvironment(simulator)
+    @MainActor
+    func testReplacingSessionDuringIssuerCheckCannotDispatchBilling() async throws {
+        AccountWorkspaceFixture.reset()
+        let origin = "https://account-workspace-fixture.example.invalid"
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [AccountWorkspaceFixture.self]
+        let transport = URLSession(configuration: config)
+        var connection = try XCTUnwrap(Connection.parse(origin))
+        let connectionID = UUID().uuidString
+        connection.id = connectionID
+        connection.serverEnvironmentId = "startupbot-mobile:" + origin
+        let client = CompanionClient(connection: connection, token: "sb_mobile_fixture_synthetic", session: transport)
+        let session = Session(fixtureClient: client, fixtureToken: "sb_mobile_fixture_synthetic")
+        addTeardownBlock {
+            await session.disconnectFixtureAndWait()
+            transport.invalidateAndCancel()
+            AccountSharingPreference.forget(connectionID)
+            AccountWorkspaceFixture.reset()
+        }
+        let scope = try XCTUnwrap(session.accountWorkspaceScope)
+        AccountWorkspaceFixture.delayIdentityCheck()
+        let result = Task { try await session.billingHandoff(.plan(.plus), locale: .current, scope: scope) }
+        for _ in 0..<100 where !AccountWorkspaceFixture.identityPending() {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        guard AccountWorkspaceFixture.identityPending() else {
+            result.cancel()
+            return XCTFail("Expected issuer validation")
+        }
+        session.replaceFixtureClient(client, restartRuntime: false)
+        XCTAssertTrue(AccountWorkspaceFixture.releaseIdentityCheck())
+        do { _ = try await result.value; XCTFail("A superseded session produced a handoff") }
+        catch is CancellationError {}
+        XCTAssertFalse(AccountWorkspaceFixture.captures().contains { $0.path == "/api/mobile-plan/handoff" })
+    }
+    #endif
 
     func testUSLocaleDoesNotOverrideUnknownOrChangedStorefront() async throws {
         let link = try XCTUnwrap(AIPlanLink("https://ai-plans.startupbot.ai"))
-        let locale = Locale(identifier: "en_US")
         let storefronts: [String?] = ["USA", "VNM", "CAN", nil, "US", "usa", ""]
         var sequence = storefronts.makeIterator()
         for code in storefronts {
-            let url = await link.destination(locale: locale) { sequence.next() ?? nil }
-            XCTAssertEqual(url != nil, code == "USA")
+            let eligible = await link.eligible { sequence.next() ?? nil }
+            XCTAssertEqual(eligible, code == "USA")
         }
     }
 
     func testCancelledCheckCannotProduceALink() async throws {
         let link = try XCTUnwrap(AIPlanLink("https://ai-plans.startupbot.ai"))
         let result = await Task {
-            await link.destination(locale: Locale(identifier: "en_US")) {
+            await link.eligible {
                 withUnsafeCurrentTask { $0?.cancel() }
                 return "USA"
             }
         }.value
-        XCTAssertNil(result)
+        XCTAssertFalse(result)
     }
 
-    func testPlanLabelAndAccountReminderAreLocalized() throws {
+    func testPlanPickerAndBillingActionsAreLocalized() throws {
         for language in AppLanguage.companyChoices where language != .english {
             let path = try XCTUnwrap(Bundle.main.path(forResource: language.rawValue, ofType: "lproj"))
             let bundle = try XCTUnwrap(Bundle(path: path))
-            for key in ["See Startup AI Plan", "Billing", "Buy Startup AI Credit", "Use the same account in your browser."] {
+            for key in ["Plan & billing", "Current plan", "No active plan", "Monthly plans (USD)",
+                        "View invoices", "Buy Startup AI Credit", "Choose", "Upgrade", "Manage"] {
                 let value = bundle.localizedString(forKey: key, value: nil, table: "StartupBotMobile")
                 XCTAssertNotEqual(value, key, language.rawValue)
                 XCTAssertFalse(value.isEmpty, language.rawValue)

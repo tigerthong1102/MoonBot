@@ -5,7 +5,7 @@ const unavailable = () => json({error:'credit_unavailable'},503);
 const conflict = () => json({error:'changed'},409);
 const isAmount = n => Number.isSafeInteger(n) && n >= 1000 && Number.isSafeInteger(n * 8000);
 
-export async function creditCustomer(env, user, account, action, body, waiting) {
+export async function creditCustomer(env, user, account, action, body, waiting, beforeMutation) {
   if (user.emailVerified !== true || !['session','checkout'].includes(action) ||
       !isAmount(body.cents) || ['plan','monthly','invoiceScope','action'].some(k => Object.hasOwn(body,k))) {
     return json({error:'invalid_credit'},422);
@@ -36,6 +36,7 @@ export async function creditCustomer(env, user, account, action, body, waiting) 
   try {
     // Entitlement, product, money and open orders are checked together inside the owning ledger.
     const {agree,cents,email,request,revision}=body;
+    if(beforeMutation&&!await beforeMutation())return json({error:'expired'},401);
     const result=await stub.creditCheckout(user,{agree,cents,email,request,revision,...(body.resume===true&&{resume:true})});
     if(result?.retryAfter>0)return waiting(result.retryAfter);
     if(typeof result?.url!=='string'||!/^https:\/\/checkout\.dodopayments\.com\/session\/cks_[\w-]+$/.test(result.url))return unavailable();

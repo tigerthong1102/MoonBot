@@ -1,0 +1,17 @@
+<resources>
+    <string name="billing_title">Tarif und Abrechnung</string>
+    <string name="billing_current">Aktueller Tarif · %1$s</string>
+    <string name="billing_active">Aktueller Tarif</string>
+    <string name="billing_inactive">Kein aktiver Tarif</string>
+    <string name="billing_monthly">%1$d USD / Monat</string>
+    <string name="billing_terms">Preise in USD zzgl. Steuern. Überprüfe die Änderungen vor der Bestätigung im Browser.</string>
+    <string name="billing_choose">%1$s wählen</string>
+    <string name="billing_upgrade">Upgrade auf %1$s</string>
+    <string name="billing_downgrade">Downgrade auf %1$s</string>
+    <string name="billing_manage_plan">Tarif verwalten</string>
+    <string name="billing_manage">Rechnungen ansehen</string>
+    <string name="billing_loading">Aktueller Tarif wird geprüft…</string>
+    <string name="billing_unavailable">Der aktuelle Tarif konnte nicht bestätigt werden.</string>
+    <string name="billing_opening">Abrechnung wird geöffnet…</string>
+    <string name="billing_failed">Die Abrechnung konnte nicht geöffnet werden. Lade den Tarif neu und versuche es erneut.</string>
+</resources>

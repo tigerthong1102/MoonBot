@@ -1,9 +1,12 @@
 import { normalizeAccountEmail } from "./control-plane-client.mjs";
 
 const BILLING_ORIGIN = "https://billing.startupbot.ai";
+const TIERS = ["starter", "plus", "pro", "super", "max", "ultra"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const isModel = value => typeof value === "string" && value.length <= 256 && /^~?[\w-][\w.-]*\/[\w-][\w.+~-]*(?::[\w-]+)?$/.test(value);
 const MAX_BODY_BYTES = 65_536;
+// Only a successful, explicit inactive status qualifies for a first purchase.
+const inactivePlan = Object.freeze({ ready: false });
 
 function boundedText(value, max) {
   return typeof value === "string" && value.length <= max ? value : null;
@@ -158,8 +161,8 @@ export function createPaidPlanChat({ account, fetchImpl = fetch }) {
       headers: { Authorization: `Bearer ${current.accountToken}`, "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify(body),
     });
-    if (path === "status" && (response.status === 401 || response.status === 403)) {
-      return response.status === 401 ? { ready: false, requiresSignIn: true } : { ready: false };
+    if ((path === "status" || path === "handoff") && (response.status === 401 || response.status === 403)) {
+      return response.status === 401 ? { ready: false, requiresSignIn: true } : {};
     }
     return jsonResponse(response);
   }
@@ -175,6 +178,13 @@ export function createPaidPlanChat({ account, fetchImpl = fetch }) {
   }
 
   return {
+    async openBilling(owner, target, lang, openExternal) {
+      const value = await request("handoff", { target, lang });
+      if (account() !== owner || owner.cleanupPending || value.requiresSignIn) return "sign-in";
+      if (typeof value.code !== "string" || !/^[0-9a-f]{64}$/.test(value.code)) return "failed";
+      await openExternal("https://app.startupbot.ai/billing/handoff#" + value.code);
+      return "opened";
+    },
     status: async () => {
       const owner = account();
       if (owner?.requiresSignIn) return { ready: false, requiresSignIn: true };
@@ -187,11 +197,11 @@ export function createPaidPlanChat({ account, fetchImpl = fetch }) {
         if (value.ready === false && (value.paid === true || value.pending === true || value.review === true)) {
           throw new Error("Paid plan temporarily unavailable.");
         }
-        return { ready: false };
+        return value.ready === false ? inactivePlan : { ready: false };
       }
       const email = normalizeAccountEmail(value.email);
       if (!email || email !== normalizeAccountEmail(owner.email) || !owner.userId) return { ready: false, requiresSignIn: true };
-      if (!["starter", "plus", "pro", "super", "max", "ultra"].includes(value.plan) || !Number.isSafeInteger(value.ends) || value.ends <= Date.now() || !Number.isFinite(value.remaining) || value.remaining < 0 || value.remaining > 100 || !Array.isArray(value.models) || !value.models.every(isModel)) {
+      if (!TIERS.includes(value.plan) || !Number.isSafeInteger(value.ends) || value.ends <= Date.now() || !Number.isFinite(value.remaining) || value.remaining < 0 || value.remaining > 100 || !Array.isArray(value.models) || !value.models.every(isModel)) {
         throw new Error("Paid chat returned an invalid plan.");
       }
       if (value.chatScope !== undefined && (typeof value.chatScope !== "string" || !/^[0-9a-f]{64}$/.test(value.chatScope))) {
@@ -249,16 +259,14 @@ export function createPaidPlanChat({ account, fetchImpl = fetch }) {
   };
 }
 
-export function installPaidPlanChat({ ipcMain, guard, session, account = session?.current ?? (() => null), fetchImpl = fetch, timeoutMs = 180_000, accountPollMs = 250 }) {
+export function installPaidPlanChat({ ipcMain, guard, session, openExternal, account = session?.current ?? (() => null), fetchImpl = fetch, timeoutMs = 180_000, accountPollMs = 250 }) {
   const chat = createPaidPlanChat({ account, fetchImpl });
   let checking, verified, revision = 0;
   const prepared = new Map();
   const matchesPeriod = (owner, input) => owner.sessionId &&
     verified?.sessionId === owner.sessionId && verified.accountId === owner.userId &&
     verified.scope === input.sessionScope && verified.plan === input.plan && verified.ends === input.ends && verified.ends > Date.now();
-  ipcMain.handle("paid-plan:status", guard("paid-plan:status", async () => {
-    await session?.restore();
-    const owner = account();
+  function status(owner) {
     if (owner?.accountToken && checking?.owner === owner) return checking.promise;
     const request = ++revision;
     const promise = chat.status().then(value => {
@@ -289,6 +297,37 @@ export function installPaidPlanChat({ ipcMain, guard, session, account = session
     }).finally(() => { if (checking?.promise === promise) checking = null; });
     checking = { owner, promise };
     return promise;
+  }
+
+  // Bind even a first purchase to the exact verified session shown in Settings.
+  // The renderer gets a local label, never the issuer session ID, bearer or handoff.
+  const billingScopes = new WeakMap();
+  ipcMain.handle("paid-plan:status", guard("paid-plan:status", async (_event, billing) => {
+    await session?.restore();
+    const owner = account();
+    const result = await status(owner);
+    if (!result.ready && result !== inactivePlan) {
+      billingScopes.delete(owner);
+      return result;
+    }
+    if (billing !== true || !owner?.accountToken || !owner.sessionId ||
+        !owner.userId || !owner.email || owner.cleanupPending || account() !== owner) return result;
+    if (!billingScopes.has(owner)) billingScopes.set(owner, crypto.randomUUID());
+    return { ...result, billingScope: billingScopes.get(owner), email: owner.email };
+  }));
+  let opening = false;
+  ipcMain.handle("paid-plan:billing", guard("paid-plan:billing", async (_event, input) => {
+    if (opening || !openExternal || ![...TIERS, "credits", "billing"].includes(input?.target) ||
+        !["vi", "en"].includes(input.lang)) return "failed";
+    const owner = account();
+    if (!owner?.accountToken || owner.cleanupPending || !input.scope || billingScopes.get(owner) !== input.scope) return "sign-in";
+    opening = true;
+    try {
+      return await chat.openBilling(owner, input.target, input.lang, openExternal);
+    } catch {
+      // The OS browser error may contain the full URL.
+      return "failed";
+    } finally { opening = false; }
   }));
   ipcMain.handle("paid-plan:prepare", guard("paid-plan:prepare", async (_event, input) => {
     const owner = account();

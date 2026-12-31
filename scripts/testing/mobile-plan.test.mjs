@@ -190,3 +190,27 @@ it("forwards actual files on a paid send only and never accepts paths or a prepa
   expect((await post(draft,{...input,history:[{question:"q",answer:"a".repeat(65536)}]})).status).toBe(413);
   expect(billing).toHaveBeenCalledTimes(1);
 });
+
+it("opens the selected checkout with a verified companion and no client-supplied identity", async () => {
+  const route="/api/mobile-plan/handoff", request={target:"super",lang:"vi"};
+  const code="e".repeat(64);
+  billing.mockImplementation(() => Response.json({code}));
+  for(const bad of [{...request,email:"alice@example.test"},{...request,amount:1},
+    {...request,target:"invalid"},{...request,lang:""}])
+    expect((await post(route,bad)).status).toBe(400);
+  expect((await post(route,request,{[generation]:"3"})).status).toBe(409);
+  expect((await post(route,request,{origin:accountGateway})).status).toBe(403);
+  expect(billing).not.toHaveBeenCalled();
+  for(const target of ["starter","plus","pro","super","max","ultra","billing","credits"]){
+    const body={...request,target};
+    const reply=await post(route,body);
+    expect(reply.status).toBe(200);
+    expect(reply.headers.get("cache-control")).toContain("no-store");
+    expect(await reply.json()).toEqual({code});
+    const [url,sent,init]=billing.mock.lastCall;
+    expect(url.href).toBe("https://billing.startupbot.ai/v1/plan/handoff");
+    expect(sent).toEqual(body);
+    expect(fixture.tokens.get(new Headers(init.headers).get("authorization").slice(7))?.id).toBe("alice");
+    expect(JSON.stringify(init)).not.toContain(mobile);
+  }
+});

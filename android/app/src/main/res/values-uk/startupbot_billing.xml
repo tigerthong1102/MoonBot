@@ -1,0 +1,17 @@
+<resources>
+    <string name="billing_title">Тариф і оплата</string>
+    <string name="billing_current">Поточний тариф · %1$s</string>
+    <string name="billing_active">Поточний тариф</string>
+    <string name="billing_inactive">Немає активного тарифу</string>
+    <string name="billing_monthly">%1$d USD на місяць</string>
+    <string name="billing_terms">Ціни в доларах США без податків. Перед підтвердженням перегляньте зміни в браузері.</string>
+    <string name="billing_choose">Вибрати %1$s</string>
+    <string name="billing_upgrade">Підвищити тариф до %1$s</string>
+    <string name="billing_downgrade">Знизити тариф до %1$s</string>
+    <string name="billing_manage_plan">Керувати тарифом</string>
+    <string name="billing_manage">Переглянути рахунки</string>
+    <string name="billing_loading">Перевіряємо поточний тариф…</string>
+    <string name="billing_unavailable">Не вдалося перевірити поточний тариф.</string>
+    <string name="billing_opening">Відкриваємо сторінку оплати…</string>
+    <string name="billing_failed">Не вдалося відкрити сторінку оплати. Оновіть дані тарифу та спробуйте ще раз.</string>
+</resources>

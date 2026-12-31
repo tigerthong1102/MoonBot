@@ -1177,6 +1177,24 @@ class Session(
         }
     }
 
+    suspend fun mobileBilling(scope: AccountWorkspaceScope): MobileBilling? =
+        boundWorkspaceRequest(scope) { origin, confirm -> origin.readMobileBilling(scope, confirm) }
+
+    suspend fun openMobileBilling(
+        snapshot: MobileBilling, target: BillingTarget, language: String, launch: (String) -> Boolean,
+    ): Boolean {
+        if (!snapshot.permits(target)) return false
+        val code = boundWorkspaceRequest(snapshot.scope) { origin, confirm ->
+            if (origin.plusSessionID != snapshot.clientID) return@boundWorkspaceRequest null
+            val fresh = origin.readMobileBilling(snapshot.scope, confirm) ?: return@boundWorkspaceRequest null
+            if (!snapshot.unchanged(fresh) || !fresh.permits(target)) return@boundWorkspaceRequest null
+            val result = origin.billingHandoff(fresh, target, language, confirm)
+            result.takeIf { fresh.matches(origin.mobileHistoryScope(confirm)) }
+        } ?: return false
+        currentCoroutineContext().ensureActive()
+        return snapshot.scope == accountWorkspaceScope && snapshot.permits(target) && launch(code)
+    }
+
     suspend fun checkMobilePlus(scope: AccountWorkspaceScope): MobilePlusCheck =
         boundWorkspaceRequest<MobilePlusCheck>(scope) { origin, confirm ->
             val owner = origin.mobileHistoryScope(confirm)

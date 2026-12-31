@@ -19,6 +19,9 @@ export async function planForUser(stub,user,action,input,via){
  const fast=action==='draft'&&(input?.stream===true||input?.prepare===true);
  const s=fast?null:await stub.request('status',user,{});
  if(action==='status'&&s?.kind==='subscription'&&!s.ready&&(s.pending||s.review||s.paid)){
+   if(via==='native' && s.paid===false && s.pending===true && !s.review && !s.hadPaidPeriod &&
+      s.eligible===true && s.resumePlan && s.resumePlan===s.plan)
+     return {ready:false,resumePlan:s.plan};
    return {ready:false,paid:s.paid===true,pending:s.pending===true,review:s.review===true};
  }
  if(!fast&&(!s.ready||s.review||!s.paid||!['pass50','pro50','subscription'].includes(s.kind)||s.ends<=Date.now()))return inactive();

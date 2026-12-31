@@ -36,6 +36,9 @@ class MobilePlusTest {
     @Volatile private var planCode = 200
     @Volatile private var reply = "{\"text\":\"One\"}\n{\"text\":\" two\"}\n{\"done\":true}\n"
     @Volatile private var beforeResponse = {}
+    private val code = "ab12".repeat(16)
+    @Volatile private var handoff = """{"code":"$code"}"""
+    @Volatile private var handoffStatus = 200
     private val http = OkHttpClient.Builder().addInterceptor { chain ->
         val req = chain.request()
         starts.add(req)
@@ -44,6 +47,10 @@ class MobilePlusTest {
             "/.well-known/openmausbot/environment" -> """{"environmentId":"startupbot-mobile:$base","label":"Fixture"}"""
             "/api/mobile-history" -> """{"account":"fixture","historyGeneration":$generation}"""
             "/api/mobile-plan/status" -> status
+            "/api/mobile-plan/handoff" -> {
+                beforeResponse()
+                handoff
+            }
             "/api/mobile-plan/draft" -> {
                 type = "application/x-ndjson; charset=utf-8"
                 beforeResponse()
@@ -51,7 +58,11 @@ class MobilePlusTest {
             }
             else -> throw java.io.IOException("Unexpected test request")
         }
-        val code = if (req.url.encodedPath.startsWith("/api/mobile-plan/")) planCode else 200
+        val code = when {
+            req.url.encodedPath == "/api/mobile-plan/handoff" -> handoffStatus
+            req.url.encodedPath.startsWith("/api/mobile-plan/") -> planCode
+            else -> 200
+        }
         Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(code).message("Fixture")
             .header("Content-Type", type)
             .body(body.toResponseBody(type.toMediaType())).build()
@@ -88,6 +99,91 @@ class MobilePlusTest {
     }
 
     private fun Request.payload() = Buffer().also { requireNotNull(body).writeTo(it) }.readUtf8()
+
+    @Test fun billingBindsExplicitSelectionsToTheCurrentGatewaySessionAndHistory() = runTest {
+        val session = session(backgroundScope)
+        val scope = assertNotNull(session.accountWorkspaceScope)
+        val view = assertNotNull(session.mobileBilling(scope))
+        assertEquals(BillingTarget.Plus, view.current)
+        assertFalse(view.permits(BillingTarget.Plus))
+        assertFalse(view.permits(BillingTarget.Starter))
+        assertFalse(session.openMobileBilling(view, BillingTarget.Plus, "vi") { fail() })
+        assertTrue(starts.none { it.url.encodedPath.endsWith("/handoff") })
+        val targets = listOf(BillingTarget.Pro, BillingTarget.Billing, BillingTarget.Credits)
+        for (target in targets) {
+            val language = if (target == BillingTarget.Pro) "vi" else "de"
+            assertTrue(session.openMobileBilling(view, target, language) { it == code })
+        }
+        val sent = starts.filter { it.url.encodedPath.endsWith("/handoff") }
+        assertEquals(targets.size, sent.size)
+        for ((target, req) in targets.zip(sent)) {
+            assertEquals("$base/api/mobile-plan/handoff", req.url.toString())
+            assertEquals("POST", req.method)
+            assertEquals("no-store", req.header("Cache-Control"))
+            assertEquals("application/json", req.header("Accept"))
+            assertEquals("3", req.header("X-StartupBot-History-Generation"))
+            assertEquals("Bearer sb_mobile_fixture", req.header("Authorization"))
+            assertTrue(requireNotNull(req.body).isOneShot())
+            val lang = if (target == BillingTarget.Pro) "vi" else "en"
+            assertEquals("""{"target":"${target.id}","lang":"$lang"}""", req.payload())
+        }
+        status = active.replaceFirst("{", """{"autoRenew":true,""")
+        assertFalse(session.openMobileBilling(view, BillingTarget.Pro, "vi") { fail() })
+        val monthly = assertNotNull(session.mobileBilling(scope))
+        assertTrue(session.openMobileBilling(monthly, BillingTarget.Starter, "en") { it == code })
+        assertTrue(session.openMobileBilling(monthly, BillingTarget.Plus, "vi") { it == code })
+        assertEquals("""{"target":"plus","lang":"vi"}""", starts.last { it.url.encodedPath.endsWith("/handoff") }.payload())
+        status = active.replaceFirst("{", """{"autoRenew":false,""")
+        assertFalse(session.openMobileBilling(monthly, BillingTarget.Plus, "vi") { fail() })
+        val nonRenewing = assertNotNull(session.mobileBilling(scope))
+        assertFalse(nonRenewing.permits(BillingTarget.Plus))
+        assertTrue(nonRenewing.permits(BillingTarget.Pro))
+        session.disconnect()
+        assertFalse(session.openMobileBilling(monthly, BillingTarget.Pro, "vi") { fail() })
+    }
+
+    @Test fun billingRejectsStaleFreeAndPaidSnapshotsAndChangedHistoryAfterHandoff() = runTest {
+        val session = session(backgroundScope)
+        val scope = assertNotNull(session.accountWorkspaceScope)
+        val paid = assertNotNull(session.mobileBilling(scope))
+        status = """{"ready":false}"""
+        assertFalse(session.openMobileBilling(paid, BillingTarget.Max, "en") { fail() })
+        val free = assertNotNull(session.mobileBilling(scope))
+        assertNull(free.current)
+        assertTrue(BillingTarget.plans.all(free::permits))
+        generation++
+        assertFalse(session.openMobileBilling(free, BillingTarget.Max, "en") { fail() })
+        assertTrue(starts.none { it.url.encodedPath.endsWith("/handoff") })
+        val fresh = assertNotNull(session.mobileBilling(scope))
+        beforeResponse = { generation++ }
+        assertFalse(session.openMobileBilling(fresh, BillingTarget.Max, "vi") { fail() })
+        assertEquals(1, starts.count { it.url.encodedPath.endsWith("/handoff") })
+        session.disconnect()
+    }
+
+    @Test fun billingNeverLaunchesOnUnverifiedStatusOrUnexpectedHandoffData() = runTest {
+        val session = session(backgroundScope)
+        val scope = assertNotNull(session.accountWorkspaceScope)
+        planCode = 403
+        assertNull(session.mobileBilling(scope))
+        planCode = 200
+        status = """{"ready":false,"pending":true}"""
+        assertNull(session.mobileBilling(scope))
+        status = active
+        val view = assertNotNull(session.mobileBilling(scope))
+        for (body in listOf("""{"code":"${code.uppercase()}"}""", """{"code":"$code","url":"https://example.invalid"}""",
+            """{"code":"$code#"}""", """{"code":null}""", """{"code":"short"}""")) {
+            handoff = body
+            assertFalse(session.openMobileBilling(view, BillingTarget.Ultra, "en") { fail() })
+        }
+        handoff = """{"code":"$code"}"""
+        handoffStatus = 503
+        assertFalse(session.openMobileBilling(view, BillingTarget.Credits, "vi") { fail() })
+        handoffStatus = 401
+        assertFalse(session.openMobileBilling(view, BillingTarget.Billing, "vi") { fail() })
+        assertEquals(Session.Status.Unauthorized, session.status.value)
+        session.disconnect()
+    }
 
     @Test fun signedInSessionUsesOnlyItsGatewayAndExplicitSelectionAndConsent() = runTest {
         val session = session(backgroundScope)

@@ -1,0 +1,17 @@
+<resources>
+    <string name="billing_title">Piano e fatturazione</string>
+    <string name="billing_current">Piano attuale · %1$s</string>
+    <string name="billing_active">Piano attuale</string>
+    <string name="billing_inactive">Nessun piano attivo</string>
+    <string name="billing_monthly">%1$d USD al mese</string>
+    <string name="billing_terms">Prezzi in USD, imposte escluse. Controlla le modifiche nel browser prima di confermare.</string>
+    <string name="billing_choose">Scegli %1$s</string>
+    <string name="billing_upgrade">Passa al piano superiore %1$s</string>
+    <string name="billing_downgrade">Passa al piano inferiore %1$s</string>
+    <string name="billing_manage_plan">Gestisci piano</string>
+    <string name="billing_manage">Vedi fatture</string>
+    <string name="billing_loading">Verifica del piano attuale…</string>
+    <string name="billing_unavailable">Impossibile verificare il piano attuale.</string>
+    <string name="billing_opening">Apertura della pagina di fatturazione…</string>
+    <string name="billing_failed">Impossibile aprire la pagina di fatturazione. Aggiorna i dati del piano e riprova.</string>
+</resources>

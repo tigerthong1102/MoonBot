@@ -59,6 +59,7 @@ const show=(id,yes)=>el(id).hidden=!yes;
 const cents=()=>amountCents(field.value,vi);
 const origin='https://app.startupbot.ai', common={credentials:'same-origin',redirect:'error',cache:'no-store'};
 const payLabel=pay.textContent;
+const flow=document.body?.dataset?.flow;
 const stored='startup-ai-credit-amount-v2';
 let order=null,busy=false,seq=0,timer,delayUntil=0,temporaryId;
 const message=(a,b)=>{status.textContent=t(a,b)};
@@ -69,7 +70,9 @@ function reset(){
  el('creditIdentity').textContent='';el('purchases').replaceChildren();
 }
 function auth(){
- reset();status.textContent='';show('creditLogin',true);
+ reset();
+ if(flow)return message('Hãy mở lại Gói và thanh toán từ ứng dụng.','Reopen Plan & billing in the app.');
+ status.textContent='';show('creditLogin',true);
 }
 function setRetry(){
  show('creditRetry',true);
@@ -78,7 +81,7 @@ function setRetry(){
  if(wait>0)timer=setTimeout(()=>{el('creditRetry').disabled=false},wait+1);
 }
 async function api(action,id,body,token){
- const res=await fetch('/billing/customer/'+action,{...common,method:'POST',headers:{'Content-Type':'application/json','x-startupbot-session':id},
+ const res=await fetch((flow?'/billing/native/':'/billing/customer/')+action,{...common,method:'POST',headers:{'Content-Type':'application/json','x-startupbot-session':id},
   body:JSON.stringify({...body,credit:true}),signal:AbortSignal.timeout(action==='session'?20000:60000)});
  if(token!==seq)throw Error('stale');
  if(!res.ok){
@@ -90,20 +93,23 @@ async function api(action,id,body,token){
 async function check(n,token){
  if(location.origin!==origin){location.replace(origin+'/billing?view=credits&lang='+t('vi','en'));return}
  try{
-  const r=await fetch('/api/auth/session',{...common,signal:AbortSignal.timeout(15000)});
-  if(token!==seq)return;
-  if(r.status===401)return auth();
-  if(!r.ok)throw Error('session');
-  const who=await r.json();
-  if(token!==seq)return;
-  if(who.kind!=='session')return auth();
-  if(who.id&&who.personalBotControls===true&&!who.email){
-   temporaryId=who.id;status.textContent='';show('temporary',true);return;
+  let who={id:flow};
+  if(!flow){
+    const r=await fetch('/api/auth/session',{...common,signal:AbortSignal.timeout(15000)});
+    if(token!==seq)return;
+    if(r.status===401)return auth();
+    if(!r.ok)throw Error('session');
+    who=await r.json();
+    if(token!==seq)return;
+    if(who.kind!=='session')return auth();
+    if(who.id&&who.personalBotControls===true&&!who.email){
+     temporaryId=who.id;status.textContent='';show('temporary',true);return;
+    }
+    if(!who.id||!who.email||!who.scopes?.includes('admin'))throw Error('403');
   }
-  if(!who.id||!who.email||!who.scopes?.includes('admin'))throw Error('403');
   const s=await api('session',who.id,{cents:n},token);
   if(token!==seq||n!==cents())return;
-  if(s.revision!=='extra-v2'||s.cents!==n||s.email!==who.email)throw Error('changed');
+  if(s.revision!=='extra-v2'||s.cents!==n||typeof s.email!=='string'||!s.email||(!flow&&s.email!==who.email))throw Error('changed');
   show('creditIdentity',true);el('creditIdentity').textContent=s.email;
   for(const lot of s.lots||[]){
    const line=document.createElement('div');
@@ -183,13 +189,18 @@ el('creditForm').onsubmit=async e=>{
   if(token!==seq)return;
   if(typeof result.url!=='string'||!/^https:\/\/checkout\.dodopayments\.com\/session\/cks_[\w-]+$/.test(result.url))throw Error('checkout');
   location.assign(result.url);
- }catch{
+ }catch(error){
   if(token!==seq)return;
   busy=false;field.disabled=false;for(const b of picks)b.disabled=false;reset();
+  if(flow&&['401','409'].includes(error.message)){
+   message('Mở lại Gói và thanh toán từ ứng dụng và kiểm tra trạng thái trước khi thử lại để tránh trả hai lần.',
+     'Reopen Plan & billing in the app and check the payment status before trying again to avoid paying twice.');
+   return;
+  }
   message('Kiểm tra trạng thái trước khi thử lại để tránh thanh toán hai lần.','Check payment status before trying again to avoid paying twice.');setRetry();
  }
 };
-try{
+if(!flow)try{
  const [at,value,lang]=JSON.parse(sessionStorage.getItem(stored)||'[]');sessionStorage.removeItem(stored);
  if(lang===vi&&Date.now()-at<900000&&typeof value==='string'&&amountCents(value,vi))field.value=value;
 }catch{}

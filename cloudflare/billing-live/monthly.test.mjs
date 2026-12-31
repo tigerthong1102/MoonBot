@@ -2567,3 +2567,13 @@ test('a retired downgrade cannot be used to deliver a different product', async 
   assert.equal(f.query('SELECT plan FROM hosted_ending_products').plan, starter.id);
   assert.equal((await f.service.status(buyer, ultra.id)).ready, false);
 });
+
+test('first unpaid session remains resumable on the original plan without creating a second order',async t=>{
+ const f=await fixture(t);
+ await f.purchase();
+ assert.equal((await f.service.status(buyer)).resumePlan,'starter');
+ assert.equal((await f.service.status(buyer,'starter')).eligible,true);
+ assert.equal((await f.service.status(buyer,'plus')).eligible,false);
+ await f.service.checkout(buyer,'starter',terms(starter));
+ assert.equal(f.sessions.size,1);
+});

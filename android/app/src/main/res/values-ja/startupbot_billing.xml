@@ -1,0 +1,17 @@
+<resources>
+    <string name="billing_title">プランとお支払い</string>
+    <string name="billing_current">現在のプラン · %1$s</string>
+    <string name="billing_active">現在のプラン</string>
+    <string name="billing_inactive">有効なプランはありません</string>
+    <string name="billing_monthly">月額%1$d米ドル</string>
+    <string name="billing_terms">料金は米ドル表記で税別です。確定する前にブラウザで変更内容をご確認ください。</string>
+    <string name="billing_choose">%1$sを選択</string>
+    <string name="billing_upgrade">%1$sにアップグレード</string>
+    <string name="billing_downgrade">%1$sにダウングレード</string>
+    <string name="billing_manage_plan">プランを管理</string>
+    <string name="billing_manage">請求書を表示</string>
+    <string name="billing_loading">現在のプランを確認中…</string>
+    <string name="billing_unavailable">現在のプランを確認できませんでした。</string>
+    <string name="billing_opening">お支払いページを開いています…</string>
+    <string name="billing_failed">お支払いページを開けませんでした。プラン情報を更新して、もう一度お試しください。</string>
+</resources>

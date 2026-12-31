@@ -85,6 +85,7 @@ targets:
           STARTUPBOT_PUSH_ENV: development
         Release:
           STARTUPBOT_PUSH_ENV: production
+          STARTUPBOT_AI_BILLING_ORIGIN: https://app.startupbot.ai
     entitlements:
       path: App/StartupBot.entitlements
       properties:

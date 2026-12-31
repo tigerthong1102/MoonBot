@@ -38,6 +38,17 @@ internal fun microphoneFrame(buffer: ByteArray, count: Int, closing: Boolean): B
     return if (count == buffer.size) buffer else buffer.copyOf(count)
 }
 
+internal inline fun <T> startMicrophone(mic: T, start: (T) -> Boolean, release: (T) -> Unit): T {
+    var ready = false
+    try {
+        ready = start(mic)
+        check(ready)
+        return mic
+    } finally {
+        if (!ready) release(mic)
+    }
+}
+
 internal class TinySpeechEngine(private val context: Context) : StreamingDictation {
     override val isOnDevice = true
     private val scope = CoroutineScope(Dispatchers.Main)
@@ -184,9 +195,10 @@ internal class TinySpeechEngine(private val context: Context) : StreamingDictati
                 val size = AudioRecord.getMinBufferSize(16000, mono, pcm)
                 check(size > 0)
                 val mic = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, 16000, mono, pcm, maxOf(size, 16384))
-                recorder = mic
-                mic.startRecording()
-                check(mic.recordingState == AudioRecord.RECORDSTATE_RECORDING)
+                recorder = startMicrophone(mic, {
+                    it.startRecording()
+                    it.recordingState == AudioRecord.RECORDSTATE_RECORDING
+                }, AudioRecord::release)
                 started = true
                 listener.onReady()
                 val reader = launch(Dispatchers.IO) {
@@ -200,7 +212,7 @@ internal class TinySpeechEngine(private val context: Context) : StreamingDictati
                         frames.close()
                     } catch (e: Exception) { if (closing) frames.close() else frames.close(e) }
                 }
-                reader.invokeOnCompletion { mic.release() }
+                reader.invokeOnCompletion { releaseRecorder() }
                 releaseOnCompletion = true
                 for (frame in frames) {
                     val audio = Base64.encodeToString(frame, Base64.NO_WRAP)
@@ -215,12 +227,21 @@ internal class TinySpeechEngine(private val context: Context) : StreamingDictati
             } catch (_: Exception) {
                 failed()
             } finally {
-                if (!releaseOnCompletion) recorder?.release()
+                if (!releaseOnCompletion) releaseRecorder()
             }
         }
     }
 
+    @Synchronized
+    private fun releaseRecorder() {
+        val mic = recorder ?: return
+        recorder = null
+        mic.release()
+    }
+
+    @Synchronized
     override fun finish() {
+        if (closing) return
         closing = true
         runCatching { recorder?.stop() }
     }

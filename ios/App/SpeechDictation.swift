@@ -22,6 +22,7 @@ final class SpeechDictation: ObservableObject {
     @Published private(set) var error: LocalizedStringKey?
 
     private(set) var base = ""
+    private(set) var requestingPermission = false
 
     private var tiny: TinyDictation?
     private var selectedLocale: Locale?
@@ -87,15 +88,15 @@ final class SpeechDictation: ObservableObject {
         startTask?.cancel()
         startTask = nil
         generation += 1
+        requestingPermission = false
         isStarting = false
         stopping = true
         isListening = false
         teardown()
     }
 
-
     private func startFailed(_ message: LocalizedStringKey) {
-        // Inbox finishes on the first inactive snapshot, which must already contain the error.
+        requestingPermission = false
         error = message
         isStarting = false
         teardown()
@@ -119,6 +120,7 @@ final class SpeechDictation: ObservableObject {
 
     private func actuallyStart(generation gen: Int, validate: (@MainActor () -> Bool)?) async {
         guard gen == generation, !Task.isCancelled else { return }
+        requestingPermission = AVAudioApplication.shared.recordPermission == .undetermined
         let mic = await requestMicrophone()
         guard gen == generation, !Task.isCancelled else {
             return
@@ -153,6 +155,7 @@ final class SpeechDictation: ObservableObject {
                 guard UIApplication.shared.applicationState == .active, validate?() != false else { stop(); return }
             }
         }
+        requestingPermission = SFSpeechRecognizer.authorizationStatus() == .notDetermined
         let authorization = await Self.requestSpeechAuthorization()
         guard gen == generation, !Task.isCancelled else { return }
         guard authorization == .authorized else {
@@ -173,6 +176,7 @@ final class SpeechDictation: ObservableObject {
     private func mayBegin(generation gen: Int, validate: (@MainActor () -> Bool)?) async -> Bool {
         let foreground = await Self.permissionReturnedToForeground(state: { UIApplication.shared.applicationState })
         guard gen == generation, !Task.isCancelled else { return false }
+        requestingPermission = false
         guard foreground, validate?() != false else { stop(); return false }
         return true
     }

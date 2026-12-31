@@ -188,7 +188,7 @@ class SpeechDictation internal constructor(
         val previous = screenLifecycle.getAndSet(next)
         if (previous !== next) {
             previous?.removeObserver(this)
-            if (previous != null) stop()
+            if (previous != null) leaveComposer()
             next.addObserver(this)
         }
     }
@@ -197,7 +197,14 @@ class SpeechDictation internal constructor(
         val current = owner.lifecycle
         if (screenLifecycle.compareAndSet(current, null)) {
             current.removeObserver(this)
-            stop()
+            leaveComposer()
+        }
+    }
+
+    private fun leaveComposer() {
+        synchronized(lock) {
+            if (activeTranscript !== _transcript) return
+            stopLocked()
             _error.value = null
         }
     }
@@ -214,10 +221,10 @@ class SpeechDictation internal constructor(
         }
     }
 
-    fun onAudioInterrupted(sessionGen: Int) {
+    private fun onAudioInterrupted(sessionGen: Int, owner: Int) {
         postMain {
             synchronized(lock) {
-                if (sessionGen != generation || stopping) return@synchronized
+                if (sessionGen != generation || owner != attempt || stopping) return@synchronized
                 stopLocked()
             }
         }
@@ -237,21 +244,25 @@ class SpeechDictation internal constructor(
 
         if (!hasRecordAudio()) {
             postMain {
-                requestRecordAudio { granted ->
-                    synchronized(lock) {
-                        if (gen != generation || stopping) return@synchronized
-                        if (!granted) {
-                            _isStarting.value = false
-                            _error.value = MIC_DENIED_MESSAGE
-                            return@synchronized
-                        }
-                        beginCaptureLocked(gen)
-                    }
+                synchronized(lock) {
+                    if (gen != generation || stopping) return@synchronized
+                    requestRecordAudio { granted -> permissionResult(gen, granted) }
                 }
             }
             return
         }
         beginCaptureLocked(gen)
+    }
+
+    private fun permissionResult(gen: Int, granted: Boolean) {
+        synchronized(lock) {
+            if (gen != generation || stopping || !_isStarting.value || engine != null) return
+            if (granted) beginCaptureLocked(gen)
+            else {
+                _error.value = MIC_DENIED_MESSAGE
+                _isStarting.value = false
+            }
+        }
     }
 
     private fun beginCaptureLocked(gen: Int) {
@@ -303,15 +314,17 @@ class SpeechDictation internal constructor(
             return
         }
 
-        if (!focus.request(onInterrupted = { onAudioInterrupted(gen) })) {
+        val attemptId = ++attempt
+        if (!focus.request(onInterrupted = { onAudioInterrupted(gen, attemptId) })) {
             next.destroy()
-            _isStarting.value = false
             _error.value = START_FAILED_MESSAGE
+            _isStarting.value = false
             return
         }
-
-        attempt += 1
-        val attemptId = attempt
+        if (gen != generation || attemptId != attempt || stopping) {
+            next.destroy()
+            return
+        }
         engine = next
         val tag = locales[localeIndex].toLanguageTag()
         val language = if (next is StreamingDictation) tag else when (tag.lowercase()) {
@@ -336,16 +349,13 @@ class SpeechDictation internal constructor(
                     localeIndex = localeIndex,
                 ),
             )
-            if (gen != generation || stopping) {
-                teardownLocked(abandonFocus = true)
-                _isStarting.value = false
-                return
-            }
+            if (gen != generation || attemptId != attempt || stopping || engine !== next) return
             if (next !is StreamingDictation) {
                 _isStarting.value = false
                 _isListening.value = true
             }
         } catch (_: Exception) {
+            if (gen != generation || attemptId != attempt || stopping || engine !== next) return
             teardownLocked(abandonFocus = true)
             attemptLocked(openers, locales, openerIndex, localeIndex + 1, gen)
         }
@@ -357,7 +367,6 @@ class SpeechDictation internal constructor(
         activeTranscript = _transcript
         turnGapMillis = null
         onTurnEnded = null
-        attempt += 1
         _isStarting.value = false
         stopping = true
         _isListening.value = false
@@ -366,6 +375,7 @@ class SpeechDictation internal constructor(
 
     private fun teardownLocked(abandonFocus: Boolean) {
         val current = engine
+        attempt += 1
         engine = null
         current?.cancel()
         current?.destroy()
@@ -501,7 +511,6 @@ fun interface SpeechEngineFactory {
     fun openers(): List<EngineOpener>
 }
 
-/** Publishes onReady before capture and sends cumulative revisions until finish. */
 internal interface StreamingDictation : SpeechEngine
 
 interface SpeechEngine {

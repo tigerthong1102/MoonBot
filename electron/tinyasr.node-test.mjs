@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { createHash, webcrypto } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
-import { parseMenu, systemChoices, verifyFile } from "../update-tinyasr.mjs";
+import { parseMenu, systemChoices, verifyFile } from "../scripts/update-tinyasr.mjs";
 import { runInNewContext } from "node:vm";
 
-const root = new URL("../../public/tinyasr/", import.meta.url);
+const root = new URL("../public/tinyasr/", import.meta.url);
 const read = file => readFileSync(new URL(file, root));
 const catalog = JSON.parse(read("tinyasr-catalog.json"));
 const registry = JSON.parse(read("../../shared/localization/registry.json"));

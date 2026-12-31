@@ -139,16 +139,20 @@ export function TinyDictationSetting() {
   const settings = useContext(SettingsLook);
   if (!tinyPlatform()) return null;
   const label = "TinyASR · " + t("composer.dictation.start");
-  const toggle = <Switch checked={!scribe && enabled} disabled={scribe} aria-label={label} onClick={() => {
+  const reason = scribe ? t("voice.hearWithEleven") + " · " + t("botPanel.on") : undefined;
+  const toggle = <Switch checked={!scribe && enabled} disabled={scribe} aria-label={label} aria-description={reason} onClick={() => {
     localStorage.setItem(tinyPreference, enabled ? "off" : "on");
     setEnabled(!enabled);
   }} />;
-  return <>
-    {settings ? <SettingRow title={label} leading={<span aria-hidden="true" />}>{toggle}</SettingRow> :
+  return <div data-voice-hearing="" className="contents">
+    {settings ? <SettingRow title={label} subtitle={reason} leading={<span aria-hidden="true" />}>{toggle}</SettingRow> :
       <div className="flex items-center justify-between gap-3 px-3 py-2.5">
-        <span className="text-[14px] font-medium text-ink">{label}</span>
+        <div className="min-w-0">
+          <div className="text-[14px] font-medium text-ink">{label}</div>
+          {reason && <div className="mt-0.5 text-[12px] leading-4 text-ink-secondary">{reason}</div>}
+        </div>
         {toggle}
       </div>}
     {enabled && !scribe && <TinyLanguagePicker />}
-  </>;
+  </div>;
 }

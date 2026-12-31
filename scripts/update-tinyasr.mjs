@@ -12,7 +12,6 @@ const catalogPath = join(assets, "tinyasr-catalog.json");
 const digest = (data, algo = "sha256") => createHash(algo).update(data).digest("hex");
 const blob = data => digest(Buffer.concat([Buffer.from(`blob ${data.length}\0`), data]), "sha1");
 
-// Keys are stable across model upgrades. Preserve the exact spelling of the decoder ID separately.
 const variants = {
   "zh-Hans": ["zh", "简体中文"], "zh-Hant": ["zh-tw", "繁體中文"],
   "uz-Latn": ["uz", "Oʻzbekcha"], "uz-Cyrl": ["uz-cyrl", "Ўзбекча"],
@@ -80,7 +79,6 @@ export function verifyFile(entry, bytes) {
   }
 }
 
-// Keep manual system-only choices available until a matching TinyASR pack ships.
 export function systemChoices(routes) {
   const registry = JSON.parse(readFileSync(new URL("../shared/localization/registry.json", import.meta.url)));
   return Object.fromEntries(registry.filter(row => !Object.hasOwn(routes, row.id))

@@ -601,7 +601,8 @@ private fun PhoneHome(
             if (oversized) Text(stringResource(R.string.ui_message) + " · " + draft.toByteArray().size + " B > 128 000 B", color = MaterialTheme.colorScheme.error)
             if (!approved) TextButton(onClick = { privacy = true }) { Text(stringResource(R.string.startupbot_sharing)) }
             else PhoneComposerBar(
-                draft, { draft = it }, mic, ::canDictate, editable = !busy,
+                draft, { draft = it }, mic, ::canDictate, rememberPhoneMicPermission(conversation, bound, choice),
+                editable = !busy,
                 canSend = !oversized && !busy && (batchDraft || !refreshing && !unavailableModel) && draft.isNotBlank(),
             ) {
                 if (batchDraft) {
@@ -740,29 +741,40 @@ private fun SourceMenu(label: String, value: String, choices: List<String>, enab
 @Composable
 internal fun PhoneComposerBar(
     draft: String, change: (String) -> Unit, mic: PhoneDraftDictation, canDictate: () -> Boolean,
-    editable: Boolean, canSend: Boolean, leading: @Composable () -> Unit = {}, submit: () -> Unit,
+    permission: PhoneMicPermission, editable: Boolean, canSend: Boolean,
+    leading: @Composable () -> Unit = {}, submit: () -> Unit,
 ) {
     val focus = LocalFocusManager.current
+    val environment = LocalCompanion.current
     val micStarting by mic.starting.collectAsState()
+    val pending = permission.waiting
+    val locked = mic.active || pending
+    val allowed = canDictate()
+    val current by rememberUpdatedState(canDictate)
+    LaunchedEffect(mic, permission, permission.result, allowed) {
+        if (allowed) permission.resume(mic, environment.permissions::recordAudioGranted) { current() }
+    }
     Row(verticalAlignment = Alignment.CenterVertically) {
         leading()
-        OutlinedTextField(draft, { if (editable && !mic.active) change(it) },
-            Modifier.weight(1f), enabled = editable, readOnly = mic.active,
+        OutlinedTextField(draft, { if (editable && !locked) change(it) },
+            Modifier.weight(1f), enabled = editable, readOnly = locked,
             label = { Text(stringResource(R.string.ui_message)) }, maxLines = 5)
         IconButton(onClick = {
-            if (mic.active) mic.finish()
-            else {
+            if (permission.waiting) permission.cancel()
+            else if (mic.active) mic.finish()
+            else if (canDictate() && !environment.dictation.locksComposer()) {
                 focus.clearFocus()
-                mic.start(canDictate)
+                if (environment.permissions.recordAudioGranted()) mic.start { current() }
+                else permission.ask(mic, environment.mic)
             }
-        }, enabled = canDictate() || mic.active, modifier = Modifier.size(48.dp)) {
-            val label = stringResource(if (mic.active) R.string.ui_stop_dictation else R.string.ui_start_dictation)
-            if (mic.active && micStarting) {
+        }, enabled = allowed || locked, modifier = Modifier.size(48.dp)) {
+            val label = stringResource(if (locked) R.string.ui_stop_dictation else R.string.ui_start_dictation)
+            if (pending || mic.active && micStarting) {
                 CircularProgressIndicator(Modifier.size(20.dp).semantics { contentDescription = label }, strokeWidth = 2.dp)
             } else Icon(painterResource(R.drawable.ic_mic), label,
                 tint = if (mic.active) MaterialTheme.colorScheme.error else LocalContentColor.current)
         }
-        TextButton(onClick = { if (!mic.active && canSend) submit() }, enabled = !mic.active && canSend) {
+        TextButton(onClick = { if (!permission.waiting && !mic.active && canSend) submit() }, enabled = !locked && canSend) {
             Text(stringResource(R.string.ui_send))
         }
     }

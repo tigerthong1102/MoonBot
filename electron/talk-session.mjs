@@ -198,7 +198,6 @@ export function createTalkSession({ speech, server, panel, voiceInUse, release, 
     cancelListening() {
       const ask = current;
       if (ask?.state !== "listening") return;
-      // Retire the sink before stopping, even if the helper ends synchronously.
       closeBox(ask);
       speech.stop(ask.sink);
     },

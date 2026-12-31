@@ -93,7 +93,6 @@ export function useComposerDictation({ draftId, text, onText, onPhase }: {
       cleanup = previous();
     }
     function previous() {
-      // A manual language choice requires a native helper that honors the requested locale.
       // Clip providers use their own settings and cannot take this per-session language.
       const bridge = spoken ? window.ogb : speechBridge(configNow.current);
       const available = spoken
@@ -129,10 +128,10 @@ export function useComposerDictation({ draftId, text, onText, onPhase }: {
         if (code === 2) {
           setSpeechError(t("composer.dictation.macOnly"));
         } else if (code === 1) {
-          // A refused permission comes with a way to the pane that grants it.
           setSpeechError(message ?? (reason === "speech-not-authorized" ? withOpenSettings(t("composer.dictation.permission"), "speech")
             : t(reason === "dictation-disabled" ? "composer.dictation.disabled"
-              : reason === "speech-language-missing" ? "composer.dictation.languageMissing" : "composer.dictation.failed")));
+              : reason !== "speech-language-missing" ? "composer.dictation.failed"
+              : !spoken && window.ogb?.platform === "win32" ? "composer.dictation.languageMissing" : "browserVoice.unavailable")));
         }
       });
       const start = recordsClips(bridge) ? bridge.speechStart() : bridge.speechStart({
@@ -157,7 +156,6 @@ export function useComposerDictation({ draftId, text, onText, onPhase }: {
       };
     }
     const unregister = registerComposerListening(() => {
-      // stopListening stops the shared helper itself, before the new call begins.
       active = false;
       setSpeechError(null);
       setRecording(false);

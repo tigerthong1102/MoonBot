@@ -42,7 +42,6 @@ if ($ExplicitLanguage -and $FallbackLanguage) { $languages = @($FallbackLanguage
 elseif ($FallbackLanguage -and $FallbackLanguage -ne $languages[0]) { $languages += $FallbackLanguage }
 foreach ($language in $languages) {
   $recognizer = $installed | Where-Object { $_.Culture.Name -eq $language } | Select-Object -First 1
-  # Never turn an explicit script choice into a different writing system.
   if (-not $recognizer -and -not $ExplicitLanguage) {
     $base = ($language -split '-')[0]
     $recognizer = $installed | Where-Object { $_.Culture.TwoLetterISOLanguageName -eq $base } | Select-Object -First 1

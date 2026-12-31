@@ -2,10 +2,22 @@ import XCTest
 import Combine
 import Speech
 import UIKit
+import SwiftUI
 import CompanionCore
 @testable import StartupBot
 
 final class SpeechDictationTests: XCTestCase {
+    func testInboxOnlyKeepsAPendingPermissionWhenTheSceneTemporarilyLosesFocus() {
+        for pending in [true, false] {
+            for phase in [ScenePhase.active, .inactive, .background] {
+                XCTAssertEqual(InboxVoiceVisibility.resolve(visible: false, phase: phase, requestingPermission: pending), .covered)
+                let expected: InboxVoiceVisibility = phase == .active ? .active :
+                    phase == .inactive && pending ? .permission : .covered
+                XCTAssertEqual(InboxVoiceVisibility.resolve(visible: true, phase: phase, requestingPermission: pending), expected)
+            }
+        }
+    }
+
     func testLocalDictationResourcesAreBundledWithLicensesAndVietnameseRoute() throws {
         func resource(_ name: String) throws -> Data {
             let url = try XCTUnwrap(Bundle.main.url(forResource: name, withExtension: nil, subdirectory: "tinyasr"))

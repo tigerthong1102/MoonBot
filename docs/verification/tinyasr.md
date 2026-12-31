@@ -1,6 +1,6 @@
 # Composer dictation with TinyASR
 
-The chat and Inbox microphone uses a local TinyASR session on macOS, Windows, iOS and Android. Turn-taking calls, voice messages, meeting transcription, speech synthesis, remote desktop workspaces, the public browser client and Linux keep their existing paths. A saved explicit ElevenLabs Scribe listening choice takes precedence on desktop. The TinyASR switch is in desktop voice services, iOS settings and the Chat section of Android settings for both paired and mobile-only accounts. Turning it off selects the previous path for the next session.
+The chat and Inbox microphone uses a local TinyASR session on macOS, Windows, iOS and Android. A paired desktop companion uses TinyASR when the interface is served locally. Turn-taking calls, voice messages, meeting transcription, speech synthesis, workspaces served from a remote origin, the public browser client and Linux keep their existing paths. A saved explicit ElevenLabs Scribe listening choice takes precedence on desktop. The TinyASR switch is in desktop voice services, iOS settings and the Chat section of Android settings for both paired and mobile-only accounts. Turning it off selects the previous path for the next session.
 
 ## Spoken language
 
@@ -39,11 +39,20 @@ Stop for any changed runtime, VAD, license, ambiguous mapping, unrecognized vari
 Run the focused tests in a clean checkout with locked dependencies.
 
 ```sh
-node --test scripts/testing/tinyasr.node-test.mjs electron/speech-transcript.node-test.mjs
+node --test electron/tinyasr.node-test.mjs electron/speech-transcript.node-test.mjs
 pnpm exec vitest run src/lib/tiny-dictation.test.ts src/components/Composer.dictation.test.ts src/lib/use-composer-dictation.fish.test.ts src/lib/speech.test.ts src/components/VoiceHearingSetting.test.ts --maxWorkers=1
 (cd android && ./gradlew :app:testDebugUnitTest --tests '*SpeechDictationTest')
 ```
 
-Use a separate fixture profile on each platform. Exercise first use, a warm offline start, a failed download, a corrupt cache, a missing language, cancelling during download, permission denial, rapid stop and restart, Inbox and switching conversations. Verify that the draft survives, no extra words appear after sending, the microphone stops and no transcript is automatically sent. Check background transitions on phones and capture with a Bluetooth input. Test local file fixtures separately from physical microphone latency.
+Use a separate fixture profile on each platform. Exercise first use, a warm offline start, a failed download, a corrupt cache, a missing language, cancelling during download, permission denial, rapid stop and restart, Inbox and switching conversations. Verify that the draft survives, no extra words appear after sending, the microphone stops and no transcript is automatically sent. On a fresh phone, grant microphone permission in regular chat, paid chat and Inbox. Verify one session starts only after the original draft regains focus. On Android, if a direct or paid chat takes more than three seconds to regain focus or verify access after the permission result, tap the microphone again. Check denial, a changed account or plan, revocation, backgrounding and Bluetooth input. Cancel before permission dispatch and check that no late prompt appears.
+
+Run the repository verification checks before pushing a change to the catalog, adapters or these recipes.
+
+```sh
+pnpm exec vitest run scripts/testing/verification-docs.test.ts
+node scripts/ci-discovery.mjs
+```
+
+Test local file fixtures separately from physical microphone latency.
 
 Use the [Google FLEURS](https://huggingface.co/datasets/google/fleurs) test recordings in their corresponding locales. Test the two Chinese writing systems with the same Mandarin audio. Check script conversions before comparing character error rates. For Sinhala use [OpenSLR 52](https://www.openslr.org/52/). Keep recordings out of the repository. A successful route check alone cannot demonstrate transcription accuracy. Check Vietnamese names embedded in real sentences, including GitHub, StartupBot, Telegram, Zoom, Zalo and ChatGPT. Compare the transcript against the spoken name, amount, date and negation before relying on any instruction.

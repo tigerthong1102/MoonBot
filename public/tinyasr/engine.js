@@ -41,7 +41,6 @@
   }
 
   // Some decoders append a Latin full stop after an existing sentence terminator.
-  // Only touch a single trailing dot. Preserve ellipses and dots inside tokens.
   function formatTranscript(text) {
     return text.replace(/([。।])\.(?=\s|$)/gu, "$1");
   }

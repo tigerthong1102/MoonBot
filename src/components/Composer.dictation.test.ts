@@ -144,6 +144,10 @@ describe("native dictation in the real composer", () => {
     expect(input().value).toBe("Draft xin chào");
     flushSync(() => workers[0].onmessage({ data: { text: "late", final: true } }));
     expect(input().value).toBe("Draft xin chào");
+    flushSync(() => end({ code: 1, reason: "speech-language-missing" }));
+    expect(container.textContent).toContain(t("browserVoice.unavailable"));
+    expect(container.textContent).not.toContain(t("composer.dictation.languageMissing"));
+    expect(input().value).toBe("Draft xin chào");
   });
 
   it("cancels an initializing mic on hide without starting a fallback", () => {
@@ -350,6 +354,7 @@ describe("native dictation in the real composer", () => {
   });
 
   it("says Windows has no recognizer for the language instead of asking to try again", () => {
+    Object.assign(window.ogb!, { platform: "win32" });
     flushSync(() => end({ code: 1, reason: "speech-language-missing" }));
     expect(container.textContent).toContain(t("composer.dictation.languageMissing"));
     expect(container.textContent).not.toContain(t("composer.dictation.failed"));

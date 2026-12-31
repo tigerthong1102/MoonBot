@@ -64,12 +64,11 @@ struct PersonalInboxView: View {
 
     let origin: URL
     var isVisible = true
-    @Environment(\.scenePhase) private var scenePhase
     @State private var attempt = 0
     @State private var canRetryAutomatically = true
 
     var body: some View {
-        InboxAttempt(origin: origin, isVisible: isVisible && scenePhase == .active, canRetryAutomatically: canRetryAutomatically) { automatic in
+        InboxAttempt(origin: origin, isVisible: isVisible, canRetryAutomatically: canRetryAutomatically) { automatic in
             canRetryAutomatically = !automatic
             attempt += 1
         }.id(attempt)
@@ -143,7 +142,18 @@ private struct InboxAttempt: View {
     }
 }
 
+enum InboxVoiceVisibility {
+    case active, permission, covered
+
+    static func resolve(visible: Bool, phase: ScenePhase, requestingPermission: Bool) -> Self {
+        guard visible else { return .covered }
+        if phase == .active { return .active }
+        return phase == .inactive && requestingPermission ? .permission : .covered
+    }
+}
+
 struct InboxWebPage: UIViewRepresentable {
+    @Environment(\.scenePhase) private var scenePhase
     let origin: URL
     let isVisible: Bool
     let completion: (Bool) -> Void
@@ -189,7 +199,7 @@ struct InboxWebPage: UIViewRepresentable {
     }
 
     func updateUIView(_ view: WKWebView, context: Context) {
-        context.coordinator.setVisible(isVisible)
+        context.coordinator.setVisible(isVisible, phase: scenePhase)
         view.overrideUserInterfaceStyle = colorScheme == .dark ? .dark : .light
         context.coordinator.setSkin(CompanionAppearance.inboxSkin(for: colorScheme))
     }
@@ -222,13 +232,17 @@ struct InboxWebPage: UIViewRepresentable {
 
         var readinessCheck: UUID?
         private var skin: String?
-        private var visible = false
+        private var visibility = InboxVoiceVisibility.covered
+        private var visible: Bool { visibility == .active }
 
-        func setVisible(_ next: Bool) {
-            guard visible != next else { return }
-            visible = next
-            if !next {
-                stop()
+        func setVisible(_ showing: Bool, phase: ScenePhase) {
+            let next = InboxVoiceVisibility.resolve(
+                visible: showing, phase: phase, requestingPermission: dictation.requestingPermission
+            )
+            guard visibility != next else { return }
+            visibility = next
+            if !visible {
+                if next == .covered { stop() }
                 cancelDownloads()
             }
             applyVisibility()
@@ -247,6 +261,10 @@ struct InboxWebPage: UIViewRepresentable {
 
         private func applyVisibility() {
             guard let view, trusted(view.url) else { return }
+            if visibility == .permission {
+                view.evaluateJavaScript("window.startupbotInboxCovered = true")
+                return
+            }
             let covered = visible ? "false" : "true"
             view.evaluateJavaScript("window.startupbotInboxCovered = \(covered); window.dispatchEvent(new Event('startupbot-inbox-visibility'))")
         }
@@ -291,8 +309,10 @@ struct InboxWebPage: UIViewRepresentable {
                 InboxDelivery.shared.refresh(account: user)
                 return
             }
-            guard visible, message.frameInfo.isMainFrame, trusted(message.frameInfo.request.url), trusted(view?.url), view?.window != nil,
+            guard message.frameInfo.isMainFrame, trusted(message.frameInfo.request.url), trusted(view?.url), view?.window != nil,
                   let command = message.body as? [String: String], let id = command["id"], UUID(uuidString: id) != nil else { return }
+            let ending = token == id && (command["action"] == "cancel" || command["action"] == "finish")
+            guard visible || (visibility == .permission && ending) else { return }
             switch command["action"] {
             case "caption" where token == nil && message.name == "startupbotVoiceCaption":
                 token = id
@@ -313,7 +333,10 @@ struct InboxWebPage: UIViewRepresentable {
                 listeningReported = false
                 last = ""
                 send(["phaseFor": id, "phase": "preparing"])
-                dictation.toggle(capturing: "")
+                dictation.toggle(capturing: "") { [weak self] in
+                    guard let self, token == id, visibility != .covered, trusted(view?.url) else { return false }
+                    return view?.window?.windowScene?.activationState == .foregroundActive
+                }
                 subscription = dictation.$transcript.combineLatest(dictation.$isStarting, dictation.$isListening, dictation.$error)
                     .receive(on: RunLoop.main)
                     .sink { [weak self] text, starting, listening, error in

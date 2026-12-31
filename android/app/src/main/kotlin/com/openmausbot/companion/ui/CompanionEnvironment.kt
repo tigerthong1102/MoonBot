@@ -58,8 +58,16 @@ class MicPermissionController(
             onResult(true)
             return
         }
+        if (pending != null) {
+            onResult(false)
+            return
+        }
         pending = onResult
-        request()
+        try {
+            request()
+        } catch (_: IllegalStateException) {
+            this.onResult(false)
+        }
     }
 
     fun onResult(granted: Boolean) {

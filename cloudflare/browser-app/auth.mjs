@@ -169,7 +169,7 @@ export async function authorize(request, env, dispatch) {
   // A provider key alone never signs in to an email account. No account or
   // identifier can be supplied by the caller for this isolated browser workspace.
   if (path === "/api/web/temporary" && post) {
-    if (auth) return fail(409,"Reload to use your current session");
+    if (auth) return workspaceChanged();
     if (!(await env.LOGIN.limit({key:ip})).success) return fail(429,"Try again later");
     const pending = await vaultForRequest.get(login);
     const info=await connectProvider(vaultForRequest,null,await readBody(request));

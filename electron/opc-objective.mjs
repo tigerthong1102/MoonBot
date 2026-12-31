@@ -137,7 +137,9 @@ export function localObjectives(http,execute,skillRoot) {
         requireFresh(record,Date.now());
         check(!objective && !record.profile.revoked,"opc_invalid");
         return await skills.handle(body,record,execute,browsing.signal);
-      } catch { return {error:"opc_local_failed"}; }
+      } catch (error) {
+        return {error:error instanceof Fault && error.message==="opc_stale"?"opc_stale":"opc_local_failed"};
+      }
     }
     if (controller) return {error:"opc_busy"};
     const active=new AbortController();

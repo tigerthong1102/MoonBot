@@ -10,9 +10,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs, type ParseArgsOptionsConfig } from "node:util";
 
 import { EXIT, HeadlessError } from "../server/headless/args.ts";
-import { runHeadlessCommand } from "../server/headless/main.ts";
 import type { handleToolCall, request } from "./mcp-server.ts";
-import { launchUi, runControlOmbUi } from "./testing/control-omb-ui.ts";
 import { removeTempDir, waitForExit } from "../server/testing/cleanup.ts";
 import { hostTimeout } from "../server/testing/host-timeout.ts";
 import { freePortBlock } from "../server/testing/ports.ts";
@@ -112,7 +110,11 @@ export async function runControlOmb(
   const [command = "help", ...args] = argv;
   if (command === "help" || command === "--help" || command === "-h") return HELP;
   if (command === "launch") throw new ControlOmbError("launch is available only from the executable CLI");
-  if (command === "ui") return runControlOmbUi(args);
+  if (command === "ui") {
+    const { runControlOmbUi } = await import("./testing/control-omb-ui.ts");
+    return runControlOmbUi(args);
+  }
+  const { runHeadlessCommand } = await import("../server/headless/main.ts");
   return runHeadlessCommand(argv, {
     env: dependencies.env ?? process.env,
     ...(dependencies.callTool ? { callTool: dependencies.callTool } : {}),
@@ -551,6 +553,7 @@ async function main() {
   const command = process.argv[2] ?? "help";
   if (command === "ui" && process.argv[3] === "launch") {
     requireForegroundTerminal("ui launch");
+    const { launchUi } = await import("./testing/control-omb-ui.ts");
     await launchUi(process.argv.slice(4));
     return;
   }

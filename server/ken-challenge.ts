@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { FundingSwitch } from "../shared/ken-cycle.ts";
-import { DAY, fundingGap, horizons, marginAt, note, reconcile, type Books, type opportunities } from "./ken-economics.ts";
+import { cashWithoutFunding, DAY, fundingGap, horizons, marginAt, note, reconcile, reviewOpportunities, type Books, type opportunities } from "./ken-economics.ts";
 
 const signalKey = (text: string) => text.normalize("NFKC").toLowerCase().replace(/\s+/gu, " ").trim();
 
@@ -37,7 +37,7 @@ export function evidenceReview(b: Books, a: ReturnType<typeof opportunities>, ow
       noAction -= loss;
       const gain = loss * (r.avoidedBps / 10000) - r.cost;
       gains.set(r.id, gain);
-      if (r.cost <= cash && gain > withoutOrders.expected) {
+      if (!r.reviewExcluded && r.cost <= cash && gain > withoutOrders.expected) {
         withoutOrders.cover = r.id;
         withoutOrders.expected = gain;
       }
@@ -116,13 +116,55 @@ export function evidenceReview(b: Books, a: ReturnType<typeof opportunities>, ow
   const options = a.options.map((p, pick) => {
     const slacks = b.capacity.map((limit, d) => limit - b.offers.filter(o => p.jobs.includes(o.id))
       .reduce((sum, o) => sum + o.requires[d]!, 0));
-    return { pick, spareCash: p.cash - b.floor, fundingGap: fundingGap(b, p) || undefined, slacks };
+    return { pick, spareCash: p.cash - b.floor, fundingGap: fundingGap(b, p) || undefined, slacks,
+      plan: { jobs: [...p.jobs], cover: p.cover } };
   });
   return { checks, options, combined, single: single.length ? single : undefined };
 }
 
 type ScenarioPlan = { pick: number; cash: number; delayedCash: number; expected: number[]; fundingGap?: number };
 type Condition = { days: number; byPick: number[] };
+
+// A cash-only switch never establishes permission to commit.
+export function cashSteps(table: ScenarioPlan[], conditions: Condition[], warningAt: number) {
+  const rows = table.filter(p => p.delayedCash > warningAt);
+  if (rows.length < 2) return [];
+  return horizons.flatMap((days, i) => {
+    const local = conditions.find(c => c.days === days);
+    const net = (p: ScenarioPlan) => local?.byPick[p.pick] ?? p.expected[i]!;
+    const best = (a: ScenarioPlan, b: ScenarioPlan) =>
+      net(b) > net(a) || (net(b) === net(a) && b.delayedCash > a.delayedCash) ? b : a;
+    const leader = rows.reduce(best);
+    const alternatives = rows.filter(p => p.delayedCash > leader.delayedCash);
+    if (!alternatives.length) return [];
+    const next = alternatives.reduce(best);
+    return [{ days, from: leader.pick, to: next.pick,
+      dropFrom: leader.delayedCash - warningAt, dropBelow: next.delayedCash - warningAt }];
+  });
+}
+
+export function cashReviewOptions(b: Books, warning: number, goal: string, priorities: string,
+  owner?: z.infer<typeof ownerPolicy>) {
+  const { analysis, publicCount, ranked } = reviewOpportunities(b, warning, goal, priorities);
+  if (warning <= 0 || ranked.length === publicCount) return { analysis, publicCount };
+  const full = ranked.map((plan, pick) => ({ ...plan, pick, delayedCash: cashWithoutFunding(b, plan) }));
+  const confirmed = b.risks.some(r => r.local?.condition === "confirmed");
+  const visible = new Set(analysis.options.slice(0, publicCount));
+  function retainSwitches(policy?: z.infer<typeof ownerPolicy>) {
+    const local = confirmed ? evidenceReview(b, { ...analysis, options: ranked }, policy) : undefined;
+    const conditions = [...local?.single ?? [], ...local?.combined ?? []];
+    for (const step of cashSteps(full, conditions, b.floor + warning)) {
+      visible.add(ranked[step.from]!);
+      visible.add(ranked[step.to]!);
+    }
+  }
+  // Staff must get the same choices and IDs with or without private owner history.
+  retainSwitches();
+  const staffCount = visible.size;
+  for (const plan of analysis.options.slice(publicCount)) visible.add(plan);
+  if (confirmed && owner?.precedents?.length) retainSwitches(owner);
+  return { analysis: { ...analysis, options: [...visible] }, publicCount: staffCount };
+}
 
 export function fundingDelay(
   selected: ScenarioPlan | null, table: ScenarioPlan[], conditions: (Condition & { ids: string[] })[], floor: number, warning: number,

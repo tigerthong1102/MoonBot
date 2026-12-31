@@ -1051,7 +1051,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
         .filterNot { exampleHeading.matches(priceLine(it)) || priceEvidence(it) }
         .joinToString("\n").takeIf { it.isNotBlank() }
 
-    private val pairedOffer = Regex("""^([^\r\n\f\u2028\u2029:：,，;；]{1,160}[:：])[ \t]*(?:giá[ \t]+(?:mua|vốn|nội[ \t]+bộ)|internal[ \t]+(?:cost|price)|cost[ \t]+price)[ \t]*[:：]?[ \t]*(?:(?:[a-z]{3}|\p{Sc})[ \t]*)?[0-9][0-9.,]*[ \t]*(?:[a-z]{3}|\p{Sc}|đ)?[ \t]*(?:[,，;；][ \t]*|[.。][ \t]+|[.。]?[\r\n\f\u2028\u2029]+[ \t]*)(?=giá[ \t]+bán(?!\p{L})|$ENGLISH_SALE)""", setOf(RegexOption.IGNORE_CASE,RegexOption.MULTILINE))
+    private val pairedOffer = Regex("""^([^\r\n\f\u2028\u2029:：,，;；]{1,160}[:：])[ \t]*(?:giá[ \t]+(?:mua|vốn|nội[ \t]+bộ)|internal[ \t]+(?:cost|price)|cost[ \t]+price)[ \t]*[:：]?[ \t]*(?:(?:[a-z]{3}|\p{Sc})[ \t]*)?[0-9][0-9.,]*[ \t]*(?:[a-z]{3}|\p{Sc}|đồng|đ)?[ \t]*(?:[,，;；·/][ \t]*|và[ \t]+|[.。][ \t]+|[.。]?[\r\n\f\u2028\u2029]+[ \t]*)(?=giá[ \t]+bán(?!\p{L})|$ENGLISH_SALE)""", setOf(RegexOption.IGNORE_CASE,RegexOption.MULTILINE))
     private val pairedCost = Regex("""^(\s*(?:gói|goi|plan|tier|model|series|sku)\s+(?:[a-z]|\d+)\s*[:：]\s*)giá\s+(?:vốn|nội\s+bộ)(?=[^,，;；\n]*[,，;；]\s*giá\s+bán(?!\p{L}))""", RegexOption.IGNORE_CASE)
     private val internalBoundary = Regex("""(?<=[.!?。！？])\s+|[;；]\s*|[,，]\s*(?=(?:giá\s+bán|$ENGLISH_SALE|(?:giá\s+(?:vốn|nội\s+bộ)|internal\s+(?:price|cost)|cost\s+price))(?!\p{L}))""", RegexOption.IGNORE_CASE)
     private val internalAnnotation = Regex("""[ \t]*[(（]\s*(?:giá\s+(?:vốn|nội\s+bộ)|internal\s+(?:price|cost)|cost\s+price)(?!\p{L})[^()（）]*\d[^()（）]*[)）]""", RegexOption.IGNORE_CASE)

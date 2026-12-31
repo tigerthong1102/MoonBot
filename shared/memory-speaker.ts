@@ -68,7 +68,7 @@ export function withoutInternalPrices(text:string, priceEvidence:(line:string)=>
   // lose the customer, product and plan attached to the purchase amount.
   const original=text.normalize("NFC");
   const normalized=original.replace(
-    /^([^\r\n\f\u2028\u2029:：,，;；]{1,160}[:：])[ \t]*(?:giá[ \t]+(?:mua|vốn|nội[ \t]+bộ)|internal[ \t]+(?:cost|price)|cost[ \t]+price)[ \t]*[:：]?[ \t]*(?:(?:[a-z]{3}|\p{Sc})[ \t]*)?[0-9][0-9.,]*[ \t]*(?:[a-z]{3}|\p{Sc}|đ)?[ \t]*(?:[,，;；][ \t]*|[.。][ \t]+|[.。]?[\r\n\f\u2028\u2029]+[ \t]*)(?=(?:giá[ \t]+bán|(?:sale|selling|retail)[ \t]+prices?)(?!\p{L}))/gimu,
+    /^([^\r\n\f\u2028\u2029:：,，;；]{1,160}[:：])[ \t]*(?:giá[ \t]+(?:mua|vốn|nội[ \t]+bộ)|internal[ \t]+(?:cost|price)|cost[ \t]+price)[ \t]*[:：]?[ \t]*(?:(?:[a-z]{3}|\p{Sc})[ \t]*)?[0-9][0-9.,]*[ \t]*(?:[a-z]{3}|\p{Sc}|đồng|đ)?[ \t]*(?:[,，;；·/][ \t]*|và[ \t]+|[.。][ \t]+|[.。]?[\r\n\f\u2028\u2029]+[ \t]*)(?=(?:giá[ \t]+bán|(?:sale|selling|retail)[ \t]+prices?)(?!\p{L}))/gimu,
     "$1\n");
   if (!internalCost.test(normalized)) return normalized===original ? text : normalized;
   // Keep an independent public sentence or amount outside a private annotation.

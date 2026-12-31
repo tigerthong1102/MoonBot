@@ -647,6 +647,11 @@ class PhoneTwinChatTest {
         }
         val query = "Giá bán gói A?"
         val price = "Giá bán gói A: 29 USD."
+        for (separator in listOf(", ", " và ", " / ", " · ")) {
+            val row = "Gói A cho Acme: giá vốn 10.000 đồng" + separator + "giá bán 15.000 đồng."
+            assertEquals(setOf("Gói A cho Acme:\ngiá bán 15.000 đồng."), quotes("Giá bán gói A cho Acme?", row))
+            assertTrue(quotes("Giá bán gói A cho Beta?", row).isEmpty())
+        }
         for (cost in listOf("giá mua","giá vốn","giá nội bộ")) {
             val pair = "$cost 10 USD, giá bán 15 USD."
             assertEquals(setOf("Gói A cho Acme:\ngiá bán 15 USD."),

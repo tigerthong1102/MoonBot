@@ -154,6 +154,11 @@ final class PhoneTwinChatTests: XCTestCase {
             return Set(try chat.references(for:query,scope:"twin",drafting:true).map(\.text))
         }
         let query = "Giá bán gói A?", price = "Giá bán gói A: 29 USD."
+        for separator in [", ", " và ", " / ", " · "] {
+            let row = "Gói A cho Acme: giá vốn 10.000 đồng" + separator + "giá bán 15.000 đồng."
+            XCTAssertEqual(try quotes("Giá bán gói A cho Acme?", [row]), ["Gói A cho Acme:\ngiá bán 15.000 đồng."])
+            XCTAssertTrue(try quotes("Giá bán gói A cho Beta?", [row]).isEmpty)
+        }
         for cost in ["giá mua","giá vốn","giá nội bộ"] {
             let pair = "\(cost) 10 USD, giá bán 15 USD."
             XCTAssertEqual(try quotes("Giá bán gói A cho Acme?",["Gói A cho Acme: "+pair,price]),["Gói A cho Acme:\ngiá bán 15 USD."])

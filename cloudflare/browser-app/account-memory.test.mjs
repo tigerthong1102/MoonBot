@@ -616,6 +616,19 @@ test("customer headings apply across plans, including when their order changes",
   }
 });
 
+test("paired offers retain the customer with đồng and explicit retail separators",()=>{
+  const ask="Giá bán gói A cho Acme?";
+  for (const form of ["NFC","NFD"]) for (const cost of ["giá vốn","giá mua","giá nội bộ"]) {
+    for (const separator of [", "," và "," / "," · "]) {
+      const row="Gói A cho Acme: "+cost+" 10.000 đồng"+separator+"giá bán 15.000 đồng.";
+      const offer=recordedPlanText(row.normalize(form),"goi a",true,true,ask)?.normalize("NFC");
+      assert.equal(offer,"Gói A cho Acme:\ngiá bán 15.000 đồng.");
+      assert.equal(offerSupports(offer,undefined,["goi a"],new Map(),[],ask),true);
+      assert.equal(offerSupports(offer,undefined,["goi a"],new Map(),[],"Giá bán gói A cho Beta?"),false);
+    }
+  }
+});
+
 test("sale prices retain the subject but never inherit a customer claim from the cost field",()=>{
   for (const form of ["NFC","NFD"]) for (const cost of ["giá mua","giá vốn","giá nội bộ"]) {
     const retail=(text,query="Giá bán gói A?")=>recordedPlanText(text.normalize(form),"goi a",true,true,query.normalize(form))?.normalize("NFC");

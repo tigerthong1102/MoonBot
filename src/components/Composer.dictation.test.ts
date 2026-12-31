@@ -241,6 +241,51 @@ describe("native dictation in the real composer", () => {
     expect(fixture.dispatch).toHaveBeenCalledWith(expect.objectContaining({type:"send", text:"xin chào"}));
   });
 
+  it.each(["pagehide", "logout", "network", "network after final", "manual edit"] as const)(
+    "discards unconfirmed inline browser speech on %s without losing the draft", async reason => {
+      hear("Existing");
+      flushSync(() => end({code:0}));
+      vi.stubEnv("VITE_STARTUPBOT_BROWSER_APP", "1");
+      vi.stubGlobal("isSecureContext", true);
+      class Engine {
+        onresult!: (event: unknown) => void;
+        onerror!: (event: {error:string}) => void;
+        onend!: () => void;
+        start() { engines.push(this); }
+        abort = vi.fn();
+      }
+      const engines: Engine[] = [];
+      vi.stubGlobal("SpeechRecognition", Engine);
+      flushSync(() => root.render(createElement(Composer, {bot})));
+      click(t("composer.dictation.start"));
+      flushSync(() => document.querySelector<HTMLButtonElement>("[data-voice-device]")!.click());
+      await Promise.resolve();
+      const engine = engines[0];
+      const partial = Object.assign([{transcript:"unconfirmed"}], {isFinal:false});
+      const final = Object.assign([{transcript:"confirmed"}], {isFinal:true});
+      const results = reason === "network after final" ? [final, partial] : [partial];
+      flushSync(() => engine.onresult({results}));
+      expect(input().value).toBe(reason === "network after final" ? "Existing confirmed unconfirmed" : "Existing unconfirmed");
+      if (reason === "manual edit") {
+        const change = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
+        flushSync(() => {
+          change.call(input(), "Edited");
+          input().dispatchEvent(new Event("input", {bubbles:true}));
+        });
+      }
+      const expected = reason === "manual edit" ? "Edited" : reason === "network after final" ? "Existing confirmed" : "Existing";
+      flushSync(() => {
+        if (reason.startsWith("network")) engine.onerror({error:"network"});
+        else if (reason === "logout") window.dispatchEvent(new StorageEvent("storage", {key:"startupbot.web.session"}));
+        else window.dispatchEvent(new Event("pagehide"));
+      });
+      expect(input().value).toBe(expected);
+      flushSync(() => engine.onend());
+      expect(input().value).toBe(expected);
+      expect(fixture.dispatch).not.toHaveBeenCalledWith(expect.objectContaining({type:"send"}));
+    },
+  );
+
   it("dictates browser speech into an existing draft after disclosure and never sends on its own", async () => {
     hear("Existing");
     flushSync(() => end({code:0}));
@@ -274,6 +319,16 @@ describe("native dictation in the real composer", () => {
     click(t("composer.dictation.start"));
     await Promise.resolve();
     expect(document.querySelector("[data-voice-device]")).toBeNull();
+    const interim = Object.assign([{transcript:"unconfirmed"}], {isFinal:false});
+    flushSync(() => engines.at(-1)!.onresult({results:[interim]}));
+    expect(input().value).toBe("Existing new words unconfirmed");
+    flushSync(() => engines.at(-1)!.onresult({results:[]}));
+    expect(input().value).toBe("Existing new words");
+    flushSync(() => engines.at(-1)!.onresult({results:[interim]}));
+    flushSync(() => engines.at(-1)!.onend());
+    expect(input().value).toBe("Existing new words");
+    click(t("composer.dictation.start"));
+    await Promise.resolve();
     say("more");
     expect(input().value).toBe("Existing new words more");
     const change = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;

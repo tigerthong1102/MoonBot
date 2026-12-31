@@ -239,10 +239,11 @@ export function WebDiagnostics(){
   const {go}=useSettingsShell();
   const [results,setResults]=useState<Array<[string,boolean]>>([]);
   function check(){
-    const {native,mime,call}=voiceOptions();
+    const {native,mime,call,tiny}=voiceOptions();
     setResults([
       [t("browserWorkspace.secure"),window.isSecureContext],
       [t("browserWorkspace.mic"),!!navigator.mediaDevices?.getUserMedia],
+      ["TinyASR",tiny],
       [t("browserWorkspace.dictation"),!!native],
       [t("browserWorkspace.audio"),!!mime],
       ["WebRTC",call],

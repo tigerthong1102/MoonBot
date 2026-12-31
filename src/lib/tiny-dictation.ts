@@ -29,13 +29,15 @@ type Callbacks = {
   end(failed: boolean): void;
   fallback(): void;
   ready(): void;
+  permissionDenied?(): void;
+  complete?(text: string): void;
 };
 
 let owner: (() => void) | null = null;
 
 export function stopTinyDictation() { owner?.(); }
 
-export function startTinyDictation(tag: string, callbacks: Callbacks) {
+export function startTinyDictation(tag: string, callbacks: Callbacks, choice = tinyLanguage()) {
   owner?.();
   const worker = new Worker("/tinyasr/worker.js");
   let active = true, ready = false, finishing = false, queued = 0;
@@ -90,6 +92,11 @@ export function startTinyDictation(tag: string, callbacks: Callbacks) {
     if (data.failed) return fail();
     if (!data.ready) {
       queued--;
+      if (data.final && callbacks.complete) {
+        cancel();
+        callbacks.complete(typeof data.text === "string" ? data.text : "");
+        return;
+      }
       if (data.text) callbacks.update(data.text);
       if (data.final) end(false);
       return;
@@ -115,9 +122,15 @@ export function startTinyDictation(tag: string, callbacks: Callbacks) {
       clearTimeout(timeout);
       timeout = setTimeout(finish, 300_000);
       callbacks.ready();
-    } catch { end(true); }
+    } catch (error) {
+      if (!active) return;
+      if (!stream && error instanceof DOMException && error.name === "NotAllowedError" && callbacks.permissionDenied) {
+        cancel();
+        callbacks.permissionDenied();
+      } else end(true);
+    }
   };
-  try { worker.postMessage({ tag: tinyLanguage() || tag }); }
+  try { worker.postMessage({ tag: choice || tag }); }
   catch (error) { cancel(); throw error; }
   return { cancel, finish };
 }

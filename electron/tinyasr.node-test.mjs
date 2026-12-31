@@ -118,3 +118,23 @@ test("catalog tooling discovers new languages and stops on unreviewed mappings o
   assert.throws(() => parseMenu(menu("fetch('untrusted')")), /format/);
   assert.throws(() => verifyFile({ type: "blob", sha: "0".repeat(40), size: 3 }, Buffer.from("bad")), /Mismatch/);
 });
+
+test("the current session still uses verified model bytes without cache access or quota", async () => {
+  for (const writable of [false, true]) {
+    const { context, events } = fixture();
+    const bytes = Buffer.from("fixture");
+    const menu = { ...catalog, models: { vi: { bytes: bytes.length, sha256: digest(bytes) } } };
+    context.caches = { open: async () => {
+      if (!writable) throw Error("private");
+      return { match: async () => undefined, put: async () => { throw Error("quota"); } };
+    } };
+    context.fetch = async path => path === "tinyasr-catalog.json" ? Response.json(menu)
+      : new Response(path.startsWith("https:") ? bytes : read(path));
+    context.TinyASR = { ...context.TinyASR, create: async (_wasm, _vad, pack) => {
+      assert.deepEqual(Buffer.from(pack), bytes);
+      return {};
+    } };
+    await context.onmessage({ data: { tag: "vi" } });
+    assert.equal(events[0].ready, true);
+  }
+});

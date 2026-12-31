@@ -1,5 +1,6 @@
 // Modified for StartupBot.
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
@@ -9,6 +10,30 @@ import { interpolate } from "./testing/github-expression.ts";
 
 const workflow = parse(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
 const requiredRuntimeJobs = SELECTABLE_JOBS;
+
+it("uses the reviewed transition blob with the trusted base before running candidate tests", () => {
+  const preflight = workflow.jobs.static.steps[1].run as string;
+  const file = readFileSync(new URL("../compliance/ws_transition.py", import.meta.url), "utf8").replaceAll("\r\n", "\n");
+  const expected = "3f62d9576a675adaa8d509727372e8bb76dfaabbad99202629249444053095c0";
+  expect(createHash("sha256").update(file).digest("hex")).toBe(expected);
+  const steps = [
+    "reviewed=967a4e54ade8b2073037bc2501c4b055c7ed4998",
+    "checker=31d8625219e3d332f08bb33a9e8c488ef18c5f98",
+    'git merge-base --is-ancestor "$reviewed" "$PR_HEAD"',
+    'test "$(git rev-parse "$reviewed:compliance/ws_transition.py")" = "$checker"',
+    'test "$(git rev-parse HEAD:compliance/ws_transition.py)" = "$checker"',
+    'git cat-file blob "$checker" > "$trusted/ws_transition.py"',
+    expected + '  $trusted/ws_transition.py" | sha256sum -c -',
+    'python3 -I -B "$trusted/ws_transition.py" "$trusted" "$base" HEAD',
+    "python3 -B -m unittest discover -s compliance",
+  ];
+  let previous = -1;
+  for (const step of steps) {
+    expect(preflight.indexOf(step), step).toBeGreaterThan(previous);
+    previous = preflight.indexOf(step);
+  }
+  expect(preflight).not.toContain("python3 -I -B compliance/ws_transition.py");
+});
 
 function runGate(needs: Record<string, unknown>) {
   // Execute the actual gate, not a duplicate of its success/failure logic.

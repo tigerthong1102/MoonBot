@@ -148,13 +148,13 @@ export function offers({ ledger, get, run, audit, followWorkspace, commercial })
   }
   function permitted(g, model) {
     const p = read(g.revision).plans.find((x) => x.id === g.plan);
-    check(routeId(model) && (p?.models[0] === "*" || p?.models.includes(model)), "model_unavailable");
+    check(routeId(model) && (p?.models[0] === "*" || p?.models.includes(model) || (followWorkspace && ledger.passModel?.(g,p,model)===true)), "model_unavailable");
     return p;
   }
   function admit(g, model, amount, now = Date.now()) {
     const p = permitted(g, model);
     check(
-      get("SELECT count(*) n FROM requests WHERE owner=? AND state='held'", g.owner).n < p.concurrency,
+      (ledger.inFlight?.(g.owner, g.id) ?? get("SELECT count(*) n FROM requests WHERE owner=? AND state='held'", g.owner).n) < p.concurrency,
       "pending_reconciliation",
     );
     for (const {code,remaining} of windowBalances(g,p,now)) check(amount<=remaining,code);

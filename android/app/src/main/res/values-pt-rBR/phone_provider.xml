@@ -1,4 +1,8 @@
 <resources>
+    <string name="plus_api_fallback">API de reserva</string>
+    <string name="plus_api_fallback_hint">Apenas neste chat. Quando a cota acabar, um novo chat via API será aberto antes do envio. Nada será encaminhado. O uso da API pode gerar cobranças.</string>
+    <string name="plus_image_model">Escolha um modelo compatível com imagens.</string>
+    <string name="plus_image_limit">Os anexos excedem o limite. Remova um arquivo ou use fotos menores.</string>
     <string name="phone_provider_incomplete">Resposta incompleta</string>
     <string name="phone_provider_too_long">A mensagem é longa demais. Encurte-a ou limpe o chat.</string>
     <string name="phone_provider_key">Chave de API</string>

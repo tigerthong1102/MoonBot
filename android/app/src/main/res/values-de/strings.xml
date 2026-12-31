@@ -508,7 +508,11 @@
     <string name="twin_profile_review">Zur Prüfung speichern</string>
     <string name="phone_twin_sensitive">Entferne vor dem Speichern Anmeldedaten oder Zahlungsinformationen. Der blockierte Inhalt wurde nicht gespeichert.</string>
     <string name="usage_account">Konto</string>
+    <string name="usage_add_ai_credits">StartupBot-Guthaben</string>
     <string name="usage_billing">Abrechnung</string>
+    <string name="usage_plan_period_end">Ende des aktuellen Zeitraums</string>
+    <string name="usage_plan_auto_renew">Automatische Verlängerung</string>
+    <string name="usage_plan_no_renewal">Ablauf ohne Verlängerung</string>
     <string name="usage_see_plans">KI-Tarife ansehen</string>
     <string name="usage_plans_account">Melde dich im Browser mit demselben StartupBot-Konto an.</string>
     <string name="usage_title">Guthaben und Nutzung</string>
@@ -516,6 +520,7 @@
     <string name="usage_expiry">Nächstes Guthaben verfällt am</string>
     <string name="usage_byok">Eigener API-Schlüssel heute (UTC)</string>
     <string name="usage_settled">Abgerechnete Nutzung</string>
+    <string name="usage_receipt_review">Die Nutzung wird geprüft.</string>
     <string name="usage_pending">Offene Reservierung</string>
     <string name="usage_failed">Guthaben und Nutzung sind nicht verfügbar. Versuche, die Ansicht zu aktualisieren.</string>
     <string name="usage_refresh">Guthaben und Nutzung aktualisieren</string>

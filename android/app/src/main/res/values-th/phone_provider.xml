@@ -1,4 +1,8 @@
 <resources>
+    <string name="plus_api_fallback">API สำรอง</string>
+    <string name="plus_api_fallback_hint">เฉพาะแชตนี้ เมื่อโควตาหมด ระบบจะเปิดแชต API ใหม่ก่อนส่ง โดยไม่ส่งต่อเนื้อหาใด ๆ การใช้ API อาจมีค่าใช้จ่าย</string>
+    <string name="plus_image_model">เลือกรุ่นที่รองรับรูปภาพ</string>
+    <string name="plus_image_limit">ไฟล์แนบเกินขีดจำกัด โปรดนำไฟล์ออกหรือใช้รูปที่เล็กลง</string>
     <string name="phone_provider_incomplete">คำตอบไม่สมบูรณ์</string>
     <string name="phone_provider_too_long">ข้อความยาวเกินไป โปรดย่อข้อความหรือล้างแชต</string>
     <string name="phone_provider_key">คีย์ API</string>

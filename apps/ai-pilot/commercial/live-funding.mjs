@@ -57,7 +57,8 @@ function commitments(s, now) {
   const reserves = subscriptionReserves(s);
   const pending = orders + reserves.pendingUpgrades;
   const committed = pending + paid + held;
-  const renewals = recurring + reserves.renewals;
+  // A verified single-use pass has no future collection or renewal.
+  const renewals = (s.prepaidPass===true && s.passSku==='pro' ? 0 : recurring) + reserves.renewals;
   if (![pending, paid, held, committed, renewals, committed + renewals].every(valid)) throw new Fault(503, "funding_unknown");
   return { pending, paid, held, committed, renewals };
 }
@@ -95,12 +96,15 @@ export function liveFunding(s, api, management, workspace, policy) {
     sample = undefined;
     const at = Date.now();
     const baseline = settled(s);
-    const { data: budget } = await api("workspaces/" + workspace + "/budgets/lifetime", management);
+    const budgetPath="workspaces/" + workspace + "/budgets/lifetime";
+    const [budgetResult,accountResult]=s.prepaidPass?
+      await Promise.all([api(budgetPath,management),api("credits",management)]):[await api(budgetPath,management)];
+    const {data:budget}=budgetResult;
     if (budget?.workspace_id !== workspace || budget.reset_interval !== null)
       throw new Fault(503, "workspace_budget");
     const limit = usdMicros(budget.limit_usd);
     if (!limit || limit > ceilingMicros) throw new Fault(409, "workspace_budget");
-    const { data } = await api("credits", management);
+    const { data } = accountResult ?? await api("credits", management);
     const { credits, used } = providerAmounts(data);
     sample = { at, baseline, limit, credits, used, ...remember(used, baseline) };
     const live = snapshot();

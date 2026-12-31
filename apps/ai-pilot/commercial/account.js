@@ -137,7 +137,11 @@ function setupWebReturn() {
   window.addEventListener("message", event => {
     if (event.origin !== "https://app.startupbot.ai" || event.data?.type !== "startupbot-billing-section" ||
         el("member").hidden || el("orderReview").open || !["#plans", "#billing"].includes(location.hash)) return;
-    if (event.data.section === "#plans" || event.data.section === "#billing") location.hash = event.data.section;
+    if (!["#plans", "#billing"].includes(event.data.section)) return;
+    location.hash = event.data.section;
+    const link = el("language");
+    if (!checkingCheckout && !el("logout").disabled && !link.hidden && link.lang === event.data.lang &&
+        ["vi","en"].includes(event.data.lang)) link.click();
   });
 }
 const picker = planPicker({
@@ -1020,7 +1024,7 @@ async function refresh(checkedUpgrade) {
     });
     if (a.upgradePending && a.subscriptionView !== checkedUpgrade) pendingUpgrade = a.subscriptionView;
     el("choose").hidden = false;
-    el("choose").textContent = t("Gói AI", "AI plans");
+    el("choose").textContent = "Startup AI Plan";
     el("billingLink").hidden = false;
   }
   planScreen();
@@ -1031,7 +1035,7 @@ async function refresh(checkedUpgrade) {
     const { title, waiting: waitingCopy, advice } = checkoutPendingCopy({
       billingProvider: a.billingProvider,
       environment: a.environment,
-      plan: selected ? monthlyTerms(selected) : t("Gói AI", "AI plan"),
+      plan: selected ? monthlyTerms(selected) : "Startup AI Plan",
       t,
     });
     if (checkingCheckout && polls < 6) {
@@ -1206,7 +1210,7 @@ refresh().catch(async (error) => {
     else for (const plan of data.plans) offerCard(el("offers"), plan);
     el("preview").hidden = false;
     if (dodoPage) {
-      el("preview").querySelector("h2").textContent = t("Các gói AI của StartupBot", "StartupBot AI plans");
+      el("preview").querySelector("h2").textContent = "Startup AI Plan";
       el("preview").querySelector("p").textContent = t("Đăng nhập để xem gói hiện tại và kiểm tra các lựa chọn cho tài khoản của bạn.",
         "Sign in to check your subscription and see the options for your account.");
     }

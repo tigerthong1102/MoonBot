@@ -508,7 +508,11 @@
     <string name="twin_profile_review">Enregistrer pour révision</string>
     <string name="phone_twin_sensitive">Retirez les identifiants ou les données de paiement avant d’enregistrer. Le contenu bloqué n’a pas été enregistré.</string>
     <string name="usage_account">Compte</string>
+    <string name="usage_add_ai_credits">Crédits StartupBot</string>
     <string name="usage_billing">Facturation</string>
+    <string name="usage_plan_period_end">Fin de la période en cours</string>
+    <string name="usage_plan_auto_renew">Renouvellement automatique</string>
+    <string name="usage_plan_no_renewal">Expiration sans renouvellement</string>
     <string name="usage_see_plans">Voir les offres d’IA</string>
     <string name="usage_plans_account">Connectez-vous au même compte StartupBot dans votre navigateur.</string>
     <string name="usage_title">Solde et consommation</string>
@@ -516,6 +520,7 @@
     <string name="usage_expiry">Prochaine expiration de crédit</string>
     <string name="usage_byok">Votre propre clé API aujourd’hui (UTC)</string>
     <string name="usage_settled">Consommation facturée</string>
+    <string name="usage_receipt_review">L’utilisation est en cours de vérification.</string>
     <string name="usage_pending">Réservation en attente</string>
     <string name="usage_failed">Solde et consommation indisponibles. Essayez d’actualiser les données.</string>
     <string name="usage_refresh">Actualiser le solde et la consommation</string>

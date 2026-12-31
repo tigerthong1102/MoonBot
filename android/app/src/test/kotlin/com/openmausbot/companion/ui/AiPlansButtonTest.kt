@@ -51,6 +51,25 @@ class AiPlansButtonTest {
     }
 
     @Test
+    fun topUpUsesTheDirectOnlyBillingPageWithNoPrivateInformation() {
+        val section = AiAccountSection.Credits
+        val portal = "https://billing.startupbot.ai"
+        for (type in listOf("play", "release", "debug")) assertNull(aiPlansIntent(type, portal, "vi", section))
+        assertNull(aiPlansIntent("direct", "$portal?account=private", "vi", section))
+        for ((locale, language) in listOf("en" to "en", "vi" to "vi", "vi&account=private" to "en")) {
+            for (target in AiAccountSection.entries) {
+                val intent = assertNotNull(aiPlansIntent("direct", portal, locale, target))
+                assertEquals("https://app.startupbot.ai/billing?lang=$language#${target.anchor}", intent.dataString)
+                val app = assertNotNull(aiPlansIntent("direct", "https://app.startupbot.ai", locale, target))
+                assertEquals(intent.dataString, app.dataString)
+                assertEquals(Intent.ACTION_VIEW, intent.action)
+                assertNull(intent.extras)
+                assertNull(intent.clipData)
+            }
+        }
+    }
+
+    @Test
     fun onlyOneAsciiDnsLabelMayPrecedeStartupBot() {
         for (label in listOf("a", "0", "a-b", "x".repeat(63))) {
             assertNotNull(aiPlansIntent("direct", "https://$label.startupbot.ai", "vi"))

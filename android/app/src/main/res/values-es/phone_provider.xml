@@ -1,4 +1,8 @@
 <resources>
+    <string name="plus_api_fallback">API de respaldo</string>
+    <string name="plus_api_fallback_hint">Solo para este chat. Cuando se agote tu cuota, se abrirá un nuevo chat de API antes de enviar. No se reenviará nada. La API puede generar cargos.</string>
+    <string name="plus_image_model">Elige un modelo que admita imágenes.</string>
+    <string name="plus_image_limit">Los archivos adjuntos superan el límite. Quita un archivo o usa fotos más pequeñas.</string>
     <string name="phone_provider_incomplete">Respuesta incompleta</string>
     <string name="phone_provider_too_long">El mensaje es demasiado largo. Acórtalo o borra el chat.</string>
     <string name="phone_provider_key">Clave de API</string>

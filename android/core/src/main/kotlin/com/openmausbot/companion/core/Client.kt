@@ -1576,6 +1576,37 @@ class CompanionClient(
         return send(request, nativeDataClient, beforeDispatch = confirm)
     }
 
+    internal val plusSessionID = UUID.randomUUID()
+
+    internal suspend fun plusStatus(generation: Long, confirm: suspend () -> Unit): JsonObject? {
+        require(hasAccountExportSession && generation >= 0)
+        val request = makeRequest("POST", "/api/mobile-plan/status", body = JsonObject(emptyMap())).newBuilder()
+            .header("X-StartupBot-History-Generation", generation.toString())
+            .header("Cache-Control", "no-store").header("Accept", "application/json").build()
+        val response = perform(request, nativeDataClient, maximumBytes = 1_048_576, beforeDispatch = confirm)
+        // An uninvited account (403) or unsupported gateway (404) has no available plan entry.
+        if (response.code == 403 || response.code == 404) return null
+        require(response.code == 200 && response.headers["Content-Type"]?.substringBefore(';')?.trim() == "application/json")
+        return CompanionJson.decodeFromString<JsonObject>(response.data.toString(Charsets.UTF_8))
+    }
+
+    internal suspend fun plusDraft(
+        plan: MobilePlus, id: UUID, model: String, text: String, history: List<PlusTurn>,
+        attachments: List<PendingMessageAttachment> = emptyList(), confirm: suspend () -> Unit,
+    ): Flow<PlusEvent> {
+        require(hasAccountExportSession && connection.id == plan.scope.connectionId && plusSessionID == plan.clientID)
+        require(plan.canSend(model) && history.all { it.matches(plan) })
+        require(plan.supportsImages(model) || attachments.none { it.kind == PendingMessageAttachment.Kind.IMAGE })
+        val body = plusBody(id, model, text, history,
+            attachments.takeIf { it.isNotEmpty() }?.let { PlusAttachments.encode(plan, it, text) }, chatScope = plan.chatScope)
+        val request = makeRequest("POST", "/api/mobile-plan/draft", rawBody = body).newBuilder()
+            .header("X-StartupBot-History-Generation", plan.generation.toString())
+            .header("Cache-Control", "no-store").header("Accept", "application/x-ndjson").build()
+        verifyRequestIdentity()
+        val transport = twinRequestClient(180).newBuilder().retryOnConnectionFailure(false).build()
+        return plusStream(transport.newCall(request), body.historyTruncated, confirm)
+    }
+
     suspend fun accountUsage(account: String): AccountUsage {
         val request = makeRequest("GET", "/api/account-usage").newBuilder()
             .header("X-StartupBot-Usage", "models-v1").build()
@@ -1815,13 +1846,17 @@ class CompanionClient(
         maximumBytes: Long = MAXIMUM_RESPONSE_BYTES,
         beforeDispatch: suspend () -> Unit = {},
     ): RawResponse {
+        verifyRequestIdentity()
+        beforeDispatch()
+        return performUnchecked(request, requestClient, maximumBytes)
+    }
+
+    private suspend fun verifyRequestIdentity() {
         if (token != null && connection.serverEnvironmentId != null &&
             environment().environmentId != connection.serverEnvironmentId
         ) {
             throw APIError.Status(401, "This address belongs to a different server. Pair again to continue.")
         }
-        beforeDispatch()
-        return performUnchecked(request, requestClient, maximumBytes)
     }
 
     private suspend fun performUnchecked(

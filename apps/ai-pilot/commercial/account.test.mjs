@@ -61,7 +61,7 @@ test("account session, sign out, revoked issuer and administrator boundaries", a
       headers: { cookie, origin: config.origin, "Content-Type": "application/json" },
       body: JSON.stringify({ view: views.get(cookie), ...data }),
     });
-  assert.match(await (await fetch(url)).text(), /Gói AI/);
+  assert.match(await (await fetch(url)).text(), /Startup AI Plan/);
   assert.match(await (await fetch(url + "/checkout.js")).text(), /test_fixture/);
   const txn = "txn_" + "a".repeat(26);
   const checkout = await fetch(url + "/?_ptxn=" + txn);

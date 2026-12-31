@@ -470,6 +470,7 @@ public struct CompanionClient: Sendable {
     public static let maximumFileDownloadBytes = AttachmentPolicy.maximumFileBytes
 
     public let connection: Connection
+    let plusSessionID = UUID()
     private let token: String?
     private let session: URLSession
     private let requestTimeout: TimeInterval
@@ -1236,6 +1237,40 @@ public struct CompanionClient: Sendable {
         guard token?.hasPrefix("sb_mobile_") == true else { throw APIError.badURL }
         let request = try makeRequest("POST", "/api/friend-invites", body: ["sender": sender, "email": email, "lang": lang])
         guard try await send(request, as: Response.self).accepted else { throw URLError(.cannotParseResponse) }
+    }
+
+    func mobilePlanBytes(_ operation: MobilePlusOperation,
+                         beforeDispatch: @Sendable () async throws -> Void) async throws -> (URLSession.AsyncBytes, Bool) {
+        guard token?.hasPrefix("sb_mobile_") == true, let origin = connection.activeEndpoint?.url,
+              origin.hasPrefix("https://"), connection.serverEnvironmentId == "startupbot-mobile:" + origin else { throw APIError.badURL }
+        var request = try makeRequest("POST", operation.path)
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        let payload = try operation.body(sessionID: plusSessionID)
+        request.httpBody = payload.data
+        request.timeoutInterval = operation.stream ? 150 : 12
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(operation.contentType, forHTTPHeaderField: "Accept")
+        request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+        request.setValue(String(operation.generation), forHTTPHeaderField: "X-StartupBot-History-Generation")
+        try await validateServerIdentity()
+        try Task.checkCancellation()
+        try operation.requireUnexpired()
+        try await beforeDispatch()
+        try Task.checkCancellation()
+        try operation.requireUnexpired()
+        let (bytes, response) = try await session.bytes(for: request, delegate: CompanionRedirectPolicy.shared)
+        // An uninvited account or a gateway without the plan route can still use trial chat.
+        if case .status = operation, let http = response as? HTTPURLResponse, http.url == request.url,
+           http.statusCode == 403 || http.statusCode == 404 {
+            bytes.task.cancel()
+            throw MobilePlusNotOffered()
+        }
+        guard let http = response as? HTTPURLResponse, http.url == request.url, http.statusCode == 200,
+              http.mimeType == operation.contentType, http.expectedContentLength <= operation.limit else {
+            bytes.task.cancel()
+            throw URLError(.badServerResponse)
+        }
+        return (bytes, payload.historyTruncated)
     }
 
     public func accountUsage(_ account: String) async throws -> AccountUsage {

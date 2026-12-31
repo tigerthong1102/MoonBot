@@ -508,7 +508,11 @@
     <string name="twin_profile_review">Zapisz do sprawdzenia</string>
     <string name="phone_twin_sensitive">Przed zapisaniem usuń dane logowania lub płatności. Zablokowanej treści nie zapisano.</string>
     <string name="usage_account">Konto</string>
+    <string name="usage_add_ai_credits">Kredyty StartupBot</string>
     <string name="usage_billing">Rozliczenia</string>
+    <string name="usage_plan_period_end">Koniec bieżącego okresu</string>
+    <string name="usage_plan_auto_renew">Automatyczne odnowienie</string>
+    <string name="usage_plan_no_renewal">Wygaśnięcie bez odnowienia</string>
     <string name="usage_see_plans">Zobacz plany AI</string>
     <string name="usage_plans_account">W przeglądarce zaloguj się na to samo konto StartupBot.</string>
     <string name="usage_title">Saldo i zużycie</string>
@@ -516,6 +520,7 @@
     <string name="usage_expiry">Najbliższy termin wygaśnięcia środków</string>
     <string name="usage_byok">Własny klucz API — dzisiaj (UTC)</string>
     <string name="usage_settled">Rozliczone zużycie</string>
+    <string name="usage_receipt_review">Trwa weryfikacja zużycia.</string>
     <string name="usage_pending">Oczekująca rezerwacja</string>
     <string name="usage_failed">Saldo i zużycie są niedostępne. Spróbuj odświeżyć.</string>
     <string name="usage_refresh">Odśwież saldo i zużycie</string>

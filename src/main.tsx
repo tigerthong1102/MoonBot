@@ -54,6 +54,7 @@ const hosted = import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1";
 // Cross-site navigation can omit Strict cookies on the initial HTML request.
 // The same-origin session request remains authoritative on every visit.
 const publicGuest = hosted && document.head.querySelector('meta[name="startupbot-guest"][content="1"]');
+const returningToPlan = hosted && location.hash === "#plan-updated";
 const guestPage = publicGuest ? import("./components/GuestChat") : null;
 const withTheApp = !hosted && !reportLink && !PAGES_WITHOUT_THE_APP.has(location.pathname);
 // Asked before the app's scripts, so it isn't queued behind them on a browser's few connections per server.
@@ -92,6 +93,14 @@ async function chooseRoot(): Promise<React.ReactNode> {
       const { GuestChat } = await (guestPage ?? import("./components/GuestChat"));
       return <GuestChat offline={session.kind === "unreachable"} />;
     }
+    if (location.pathname === "/sign-in" && location.search) {
+      const { billingReturn } = await import("./lib/web-billing");
+      const destination = billingReturn(new URL(location.href));
+      if (destination) {
+        location.replace(destination);
+        return null;
+      }
+    }
     const { watchSession } = await import("./components/BrowserAccount");
     bindBrowserSession(session.id, session.environmentId);
     watchSession(session.id);
@@ -119,7 +128,8 @@ async function chooseRoot(): Promise<React.ReactNode> {
       const { BusinessDialog } = await import("./components/BusinessApps");
       return <BusinessDialog web initial={shop} close={close} />;
     }
-    if (location.pathname === "/connect" || !connected) {
+    const paidHome = location.pathname === "/" && (location.search === "?chat=startupbot" || returningToPlan);
+    if (location.pathname === "/connect" || paidHome || !connected) {
       enterGuestMode();
       const { GuestChat } = await import("./components/GuestChat");
       return <GuestChat account={session} />;

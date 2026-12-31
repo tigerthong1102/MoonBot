@@ -485,7 +485,11 @@
     <string name="twin_profile_review">Salvar para revisão</string>
     <string name="phone_twin_sensitive">Remova credenciais ou dados de pagamento antes de salvar. O conteúdo bloqueado não foi salvo.</string>
     <string name="usage_account">Conta</string>
+    <string name="usage_add_ai_credits">Créditos do StartupBot</string>
     <string name="usage_billing">Faturamento</string>
+    <string name="usage_plan_period_end">Fim do período atual</string>
+    <string name="usage_plan_auto_renew">Renovação automática</string>
+    <string name="usage_plan_no_renewal">Vencimento sem renovação</string>
     <string name="usage_see_plans">Ver planos de IA</string>
     <string name="usage_plans_account">No navegador, entre com a mesma conta do StartupBot.</string>
     <string name="usage_title">Saldo e uso</string>
@@ -493,6 +497,7 @@
     <string name="usage_expiry">Próximo vencimento de crédito</string>
     <string name="usage_byok">Uso com sua chave de API hoje (UTC)</string>
     <string name="usage_settled">Valor liquidado pelo uso</string>
+    <string name="usage_receipt_review">O uso está em análise.</string>
     <string name="usage_pending">Reserva pendente</string>
     <string name="usage_failed">Saldo e uso indisponíveis. Tente atualizar.</string>
     <string name="usage_refresh">Atualizar saldo e uso</string>

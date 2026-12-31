@@ -116,7 +116,6 @@ struct DirectChatView: View {
     }
     private var capturing: Bool { speech.isStarting || speech.isListening }
     @Environment(\.locale) private var locale
-    @Environment(\.colorScheme) private var scheme
     private var sharingAllowed: Bool { session.connection == nil || session.allowsAI }
 
     private var draft: String {
@@ -527,78 +526,32 @@ struct DirectChatView: View {
             if oversized {
                 (Text("Message") + Text(verbatim: " · \(draft.utf8.count.formatted()) B > 128 000 B")).foregroundStyle(.red)
             }
-            HStack(alignment: .bottom, spacing: CompanionSpacing.tight) {
-                if composing {
-                    Button { composing = false } label: {
-                        Image(systemName: "keyboard.chevron.compact.down")
-                            .frame(width: CompanionSpacing.tapTarget, height: CompanionSpacing.tapTarget)
-                            .contentShape(Rectangle())
-                    }
-                    .accessibilityLabel(Text("Hide keyboard", tableName: "ChiefAvatar"))
-                }
-                TextField("Message", text: Binding(get: { draft }, set: { draft = $0 }),
-                          prompt: Text("Message").foregroundStyle(Color.primary.opacity(0.72)), axis: .vertical)
-                .lineLimit(1...5).font(.body)
-                .frame(minHeight: CompanionSpacing.tapTarget)
-                .disabled(operation != nil || capturing)
-                .focused($composing)
-                .accessibilityIdentifier("direct-chat-draft")
-            if operation != nil {
-                ProgressView()
-                Button("Cancel") { cancelSend() }.frame(minHeight: 44)
-            } else {
-                Button {
-                    composing = false
+            PhoneComposerBar(
+                draft: Binding(get: { draft }, set: { draft = $0 }), focused: $composing,
+                prefix: "direct-chat", sending: operation != nil, capturing: capturing,
+                editable: true, canSend: canSend, canDictate: true, cancel: cancelSend,
+                dictate: {
                     guard composerVisible, phase == .active else { return }
                     if capturing { speech.finish() } else { speech.toggle(capturing: draft) }
-                } label: {
-                    Image(systemName: capturing ? "stop.fill" : "mic")
-                        .frame(width: CompanionSpacing.tapTarget, height: CompanionSpacing.tapTarget)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel(capturing ? "Stop dictation" : "Start dictation")
-                .accessibilityIdentifier("direct-chat-mic")
-                Button {
+                },
+                send: {
                     if agentCommand != .ordinary { reviewAgents() }
                     else if sharingAllowed { confirmSend = true }
                     else { showPrivacy = true }
-                } label: {
-                    Image(systemName: "arrow.up")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(canSend ? Color.white : Color.secondary)
-                        .frame(width: 34, height: 34)
-                        .background(Circle().fill(canSend ? Color.accentColor : Color.secondary.opacity(0.16)))
-                        .frame(width: CompanionSpacing.tapTarget, height: CompanionSpacing.tapTarget)
-                        .contentShape(Rectangle())
                 }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text("Send"))
-                    .disabled(!canSend)
-                    .accessibilityIdentifier("direct-chat-send")
-                    .alert(Text("Send this conversation?", tableName: "DirectChat"),
-                           isPresented: $confirmSend) {
-                        if messages.isEmpty || transcript.canIncludeHistory(draft) {
-                            Button("Send") { send() }
-                        }
-                        if !messages.isEmpty {
-                            Button { send(newThread: true) } label: {
-                                Text("Send") + Text(verbatim: " · ") + Text("New thread")
-                            }
-                        }
-                        Button("Cancel", role: .cancel) {}
-                    } message: {
-                        destination + Text(verbatim: "\n") + disclosure + sendFootprint
+            ) { EmptyView() }
+            .alert(Text("Send this conversation?", tableName: "DirectChat"), isPresented: $confirmSend) {
+                if messages.isEmpty || transcript.canIncludeHistory(draft) {
+                    Button("Send") { send() }
+                }
+                if !messages.isEmpty {
+                    Button { send(newThread: true) } label: {
+                        Text("Send") + Text(verbatim: " · ") + Text("New thread")
                     }
-            }
-            }
-            .padding(.leading, composing ? CompanionSpacing.tight : CompanionSpacing.row)
-            .padding(.trailing, CompanionSpacing.tight)
-            .padding(.vertical, 3)
-            .background(Color(uiColor: .systemBackground), in: RoundedRectangle(cornerRadius: 26))
-            .overlay {
-                RoundedRectangle(cornerRadius: 26).strokeBorder(
-                    composing ? Color.accentColor.opacity(0.55) : Color.secondary.opacity(scheme == .dark ? 0.42 : 0.24))
-                .allowsHitTesting(false)
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                destination + Text(verbatim: "\n") + disclosure + sendFootprint
             }
         }
         .padding(.horizontal, CompanionSpacing.row)

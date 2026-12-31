@@ -1,4 +1,8 @@
 <resources>
+    <string name="plus_api_fallback">API di riserva</string>
+    <string name="plus_api_fallback_hint">Solo per questa chat. Esaurita la quota, prima dell’invio si apre una nuova chat API. Non viene inoltrato nulla. L’API può comportare costi.</string>
+    <string name="plus_image_model">Scegli un modello che supporti le immagini.</string>
+    <string name="plus_image_limit">Gli allegati superano il limite. Rimuovi un file o usa foto più piccole.</string>
     <string name="phone_provider_incomplete">Risposta incompleta</string>
     <string name="phone_provider_too_long">Il messaggio è troppo lungo. Accorcialo o cancella la chat.</string>
     <string name="phone_provider_key">Chiave API</string>

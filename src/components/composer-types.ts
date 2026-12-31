@@ -9,6 +9,7 @@ export interface ComposerDraftSnapshot extends ComposerSendSnapshot {
 }
 
 export interface ComposerProps {
+  paidTranscript?: import("./paid-transcript").PaidTranscript;
   bot?: Bot;
   group?: Group;
   members?: Bot[];

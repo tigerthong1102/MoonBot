@@ -1,6 +1,12 @@
 import { kenCapabilities } from "./ken-routing.mjs";
 import { Fault } from "../ledger.mjs";
 
+// Local route selection only. A provider failure with the same text is never
+// sufficient evidence that dispatch did not happen.
+export class InputTooLarge extends Fault {
+  constructor(status) { super(status, "invalid_work"); }
+}
+
 // Only ordinary text routes can be metered by this gateway. Don't substitute a
 // router alias, a batch endpoint or an image model for the user's selection.
 export function routeId(value) {
@@ -152,13 +158,16 @@ export async function liveRoute(api, item, policy, requestFor) {
   }
   check(routes.length);
   const fitting = [];
+  let exceedsInput = false;
   for (const route of routes) {
     const request = requestFor?.(route);
     const output = request?.body.max_tokens ?? 768;
     const maxInput = Math.min(15000, route.context - output, route.maxPrompt);
     if (output <= route.maxCompletion && (request?.input ?? 768) <= maxInput)
       fitting.push({ ...route, maxInput });
+    else if (output <= route.maxCompletion && request?.input > maxInput) exceedsInput = true;
   }
+  if (!fitting.length && exceedsInput) throw new InputTooLarge(409);
   if (!fitting.length) throw new Fault(409, requestFor ? "invalid_work" : "model_unavailable");
   return fitting.find((r) => r.tag === item.id.split("/")[0]) ?? fitting[0];
 }

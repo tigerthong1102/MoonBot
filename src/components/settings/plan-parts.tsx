@@ -78,7 +78,8 @@ export function KeepPlanButton({ actions, onChanged }: { actions: CloudRenewalAc
 /** One Plan & billing page on every rail: one Plan card (the plan with its one primary, Compare plans, the way to My
  * Cloud, Cancel plan last), then This week. Called as a function (no state of its own), so the tree it returns is the
  * caller's own. */
-export function planLayout({ title, subtitle, message, primary, usage, upgrade, links, extra, cancel, footnote }: {
+export function planLayout({ alongsideAI, title, subtitle, message, primary, usage, upgrade, links, extra, cancel, footnote }: {
+  alongsideAI?: boolean;
   title: string;
   subtitle?: ReactNode;
   message?: ReactNode;
@@ -94,10 +95,10 @@ export function planLayout({ title, subtitle, message, primary, usage, upgrade, 
   footnote?: ReactNode;
 }) {
   return <>
-    <SettingsGroup label={t("settings.simple.billing.plan")} block="plan" footnote={footnote}>
+    <SettingsGroup label={alongsideAI ? undefined : t("settings.simple.billing.plan")} block="plan" footnote={footnote}>
       <SettingsRows>
         <SettingRow title={title} subtitle={subtitle} message={message || undefined}>{primary ?? null}</SettingRow>
-        <ProCompareRow />
+        <ProCompareRow alongsideAI={alongsideAI} />
         {links}
         {extra}
         {cancel}

@@ -637,7 +637,7 @@ internal fun LoadedChat(
         key(connection?.id, clientEpoch, threadId, composer) {
             rememberPdfImport(
                 guard = { connection?.id?.let(session::mobileDraftGuard) },
-                append = { text ->
+                append = { text, _ ->
                     composer.onTypedChange(MobileTextImport.append(composer.text, text))
                     publishFrom(composer)
                 },

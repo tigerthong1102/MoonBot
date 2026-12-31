@@ -43,15 +43,15 @@ final class SpeechDictation: ObservableObject {
         self.deactivateAudio = deactivateAudio
     }
 
-    func toggle(capturing base: String) {
+    func toggle(capturing base: String, validate: (@MainActor () -> Bool)? = nil) {
         if isListening || isStarting {
             stop()
         } else {
-            start(base: base)
+            start(base: base, validate: validate)
         }
     }
 
-    private func start(base: String) {
+    private func start(base: String, validate: (@MainActor () -> Bool)?) {
         guard !isListening, !isStarting else { return }
         error = nil
         self.base = base.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -59,7 +59,7 @@ final class SpeechDictation: ObservableObject {
         isStarting = true
         generation += 1
         let gen = generation
-        startTask = Task { await actuallyStart(generation: gen) }
+        startTask = Task { await actuallyStart(generation: gen, validate: validate) }
     }
 
     func finish() {
@@ -87,7 +87,23 @@ final class SpeechDictation: ObservableObject {
     }
 
 
-    private func actuallyStart(generation gen: Int) async {
+    static func permissionReturnedToForeground(
+        state: () -> UIApplication.State,
+        pause: () async throws -> Void = { try await Task.sleep(for: .milliseconds(50)) }
+    ) async -> Bool {
+        for _ in 0..<30 {
+            guard !Task.isCancelled else { return false }
+            switch state() {
+            case .active: return true
+            case .inactive:
+                do { try await pause() } catch { return false }
+            default: return false
+            }
+        }
+        return !Task.isCancelled && state() == .active
+    }
+
+    private func actuallyStart(generation gen: Int, validate: (@MainActor () -> Bool)?) async {
         guard gen == generation, !Task.isCancelled else { return }
         let speech = await Self.requestSpeechAuthorization()
         guard gen == generation, !Task.isCancelled else {
@@ -109,6 +125,11 @@ final class SpeechDictation: ObservableObject {
             return
         }
 
+        if let validate {
+            let foreground = await Self.permissionReturnedToForeground(state: { UIApplication.shared.applicationState })
+            guard gen == generation, !Task.isCancelled else { return }
+            guard foreground, validate() else { stop(); return }
+        }
         guard UIApplication.shared.applicationState == .active else {
             stop()
             return

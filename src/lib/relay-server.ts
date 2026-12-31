@@ -52,6 +52,32 @@ function ownApiPath(path: string): string | null {
   return url.origin === origin && API.test(url.pathname) ? url.pathname + url.search : null;
 }
 
+const signInLock = "startupbot.web.sign-in";
+
+async function signInWithoutLocks(send: () => Promise<Response>): Promise<Response> {
+  const busy = () => Response.json({ error: "Workspace changed" }, {
+    status: 409, headers: { "x-startupbot-workspace-changed": "1" },
+  });
+  const ticket = (Date.now() + 35000) + ":" + Math.random();
+  let storage: Storage;
+  try {
+    storage = globalThis.localStorage;
+    if (!storage) return send();
+    if (Number(storage.getItem(signInLock)?.split(":")[0]) > Date.now()) return busy();
+    storage.setItem(signInLock, ticket);
+    if (storage.getItem(signInLock) !== ticket) return busy();
+  } catch {
+    return send();
+  }
+  try {
+    return await send();
+  } finally {
+    try {
+      if (storage.getItem(signInLock) === ticket) storage.removeItem(signInLock);
+    } catch { /* The marker expires if storage was disabled during sign-in. */ }
+  }
+}
+
 let guest = false;
 export function enterGuestMode() { guest = true; }
 let browserSession: string | undefined;
@@ -102,7 +128,10 @@ async function routeRequest(input: string | Request | URL, init: RequestInit | u
         appearance = action === "appearance.read" || action === "appearance.save";
       } catch { /* malformed requests stay blocked */ }
     }
-    if (url.origin === location.origin && url.pathname.startsWith("/api/") && !invitation && !appearance &&
+    const method = init?.method ?? (input instanceof Request ? input.method : "GET");
+    const paidChat = !current && url.origin === location.origin && url.pathname === "/api/web/startupbot-plan" &&
+      !url.search && (method === "GET" || (method === "POST" && !!browserSession));
+    if (url.origin === location.origin && url.pathname.startsWith("/api/") && !paidChat && !invitation && !appearance &&
         !["/api/web/whats-new", "/api/web/openrouter/start", "/api/web/temporary", "/api/web/start", "/api/web/poll", "/api/web/approve", "/api/web/provider", "/api/auth/session", "/api/auth/logout", "/api/brand"].includes(url.pathname)) {
       return Response.json({ error: "Sign in to continue" }, { status: 428 });
     }
@@ -120,6 +149,17 @@ async function routeRequest(input: string | Request | URL, init: RequestInit | u
       if (response.status === 401 && response.headers.has("x-session-ended")) location.replace("/");
       return response;
     }
+  }
+  // A tab can start a provider connection before another tab has received its email challenge cookie.
+  if (!current && init?.method === "POST" &&
+      (input === "/api/web/temporary" || input === "/api/web/start" || input === "/api/web/poll")) {
+    const timeout = AbortSignal.timeout(30000);
+    const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
+    const send = () => fetch(input, { ...init, signal });
+    if (typeof globalThis.navigator?.locks?.request === "function") {
+      return navigator.locks.request(signInLock, { signal }, send);
+    }
+    return signInWithoutLocks(send);
   }
   const original = typeof Request !== "undefined" && input instanceof Request ? input : null;
   const own = current ? ownApiPath(original?.url ?? String(input)) : null;

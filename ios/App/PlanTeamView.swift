@@ -29,7 +29,7 @@ struct PlanTeamView: View {
     @Binding var review: PlanTeamReview?
     @Binding var latest: CompanionClient.PlanUsage?
     @Binding var archiveBusy: Bool
-    @State private var remember = false
+    @Binding var remember: Bool
     @State private var saved: [PlanTeamReview.Saved]?
     @State private var deleting: PlanTeamReview.Saved?
     @State private var archiveError = false
@@ -40,11 +40,11 @@ struct PlanTeamView: View {
     @Environment(\.scenePhase) private var phase
     @State private var failure: PlanTeamFailure?
     private var failed: Bool { failure == .unconfirmed }
-    @State private var business = ""
-    @State private var custom = ""
-    @State private var area = ""
-    @State private var competitors = ""
-    @State private var suggest = false
+    @Binding var business: String
+    @Binding var custom: String
+    @Binding var area: String
+    @Binding var competitors: String
+    @Binding var suggest: Bool
     @State private var amendment = ""
     private var correction: String? {
         let value = amendment.trimmingCharacters(in: .whitespacesAndNewlines)

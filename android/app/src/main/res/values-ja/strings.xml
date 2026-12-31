@@ -508,7 +508,11 @@
     <string name="twin_profile_review">確認用に保存</string>
     <string name="phone_twin_sensitive">保存する前に認証情報や支払い情報を削除してください。ブロックされた内容は保存されていません。</string>
     <string name="usage_account">アカウント</string>
+    <string name="usage_add_ai_credits">StartupBot クレジット</string>
     <string name="usage_billing">お支払い</string>
+    <string name="usage_plan_period_end">現在の期間の終了日</string>
+    <string name="usage_plan_auto_renew">自動更新日</string>
+    <string name="usage_plan_no_renewal">自動更新なしの有効期限</string>
     <string name="usage_see_plans">AIプランを見る</string>
     <string name="usage_plans_account">ブラウザでも同じStartupBotアカウントでログインしてください。</string>
     <string name="usage_title">残高と利用状況</string>
@@ -516,6 +520,7 @@
     <string name="usage_expiry">次のクレジット有効期限</string>
     <string name="usage_byok">自分のAPIキーの本日の利用状況（UTC）</string>
     <string name="usage_settled">精算済みの利用額</string>
+    <string name="usage_receipt_review">利用状況を確認中です。</string>
     <string name="usage_pending">仮押さえ中</string>
     <string name="usage_failed">残高と利用状況を取得できません。更新してみてください。</string>
     <string name="usage_refresh">残高と利用状況を更新</string>

@@ -1,0 +1,324 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {randomBytes,createHash} from 'node:crypto';
+import {handle,approved,verifiedBuyer} from './access.mjs';
+const email='customer@example.org',token='synthetic-account',id='buyer';
+function setup(){
+ let calls=0,allowed=true;const issuance=[];
+ const env={SEAL:randomBytes(32).toString('base64'),ENROLL:'invited',PRIVATE_CONFIG:JSON.stringify({invite:createHash('sha256').update(email).digest('hex')}),ACCOUNTS:{async fetch(url,opt){
+   issuance.push(new URL(url).pathname);
+   assert.equal(new URL(url).origin,'https://startupbot-accounts.startupbot-pilot-038904.workers.dev');
+   assert.equal(opt.redirect,'manual');
+   if(url.endsWith('/v1/me')){
+    assert.equal(opt.headers.Authorization,'Bearer '+token);
+    return Response.json({user:{email,emailVerified:allowed,id}});
+   }
+   if(url.endsWith('/sign-in/email'))return Response.json({challenge:'email-otp',challengeId:'a'.repeat(40)});
+   if(url.endsWith('/send-verification-otp'))return Response.json({});
+   if(url.endsWith('/sign-out'))return Response.json({});
+   return Response.json({user:{id},token:'ignored'},{headers:{'set-auth-token':token}})
+ }}};
+ const stub={request(action,who){calls++;assert.equal(who.email,email);assert.equal(who.id,id);return {authorized:true}}};
+ const post=(action,body={},cookie='')=>handle(new Request(approved+'/billing/acceptance/'+action,{method:'POST',headers:{Origin:approved,'Content-type':'application/json',cookie},body:JSON.stringify(body)}),env,stub,action);
+ return {post,env,issuance,calls:()=>calls,revoke:()=>{allowed=false}};
+}
+test('Only the invited email can start enrollment',async()=>{
+ const {env,post,issuance}=setup();
+ assert.equal((await post('start',{email:'another@example.org'})).status,403);
+ env.ENROLL='closed';assert.equal((await post('start',{email})).status,403);
+ assert.equal(issuance.length,0);
+ env.ENROLL='invited';assert.equal((await post('start',{email})).status,200);
+ assert.equal(issuance.length,1);
+});
+test('The encrypted cookie never exposes the issuer token and each purchase needs current verified status',async()=>{
+ const {post,calls,revoke}=setup();
+ const r=await post('register',{email,code:'01234567',password:'Synthetic-long-fixture'});
+ assert.equal(r.status,200);
+ const c=r.headers.get('set-cookie');
+ assert.match(c,/Path=\/; SameSite=Strict; Secure; HttpOnly/);
+ assert.ok(!c.includes(token)&&!(await r.text()).includes(token));
+ const cookie=c.split(';')[0];
+ assert.equal((await post('status',{},cookie)).status,200);
+ revoke();assert.equal((await post('purchase',{agree:true},cookie)).status,401);assert.equal(calls(),1);
+ assert.match((await post('logout',{},cookie)).headers.get('set-cookie'),/Max-Age=0/);
+});
+test('Existing customers must complete the issuer challenge',async()=>{
+ const {post}=setup();
+ const r=await post('login',{email,password:'Synthetic-long-fixture'});
+ assert.equal(r.headers.has('set-cookie'),false);
+ const {challengeId}=await r.json();
+ const sign=await post('verify',{email,challengeId,code:'01234567'});
+ assert.equal(sign.status,200);assert.ok(sign.headers.has('set-cookie'));
+});
+test('purchase plan accepts 64 KiB drafts only, measured in bytes before JSON decode',async()=>{
+ const {post,env}=setup();
+ const session=await post('register',{email,code:'01234567',password:'Synthetic-long-fixture'});
+ const cookie=session.headers.get('set-cookie').split(';')[0];
+ const data={history:[{question:'Hello',answer:'á'.repeat(9999)}]};
+ data.history[0].answer+='x'.repeat(65536-Buffer.byteLength(JSON.stringify(data)));
+ const request=extra=>new Request(approved+'/billing/plan/draft',{method:'POST',headers:{cookie},body:JSON.stringify(data)+extra});
+ assert.deepEqual((await verifiedBuyer(request(''),env,'draft')).body,data);
+ await assert.rejects(verifiedBuyer(request(' '),env,'draft'),/too_large/);
+ await assert.rejects(verifiedBuyer(request(''),env,'status'),/too_large/);
+ assert.equal((await post('draft',data,cookie)).status,200);
+});
+
+test('verified subscriptions use the normal price and the legacy purchase endpoint cannot create an order', async () => {
+ const {customerAction}=await import('./customer.mjs');
+ const {managedTermsRevision:revision}=await import('../../apps/ai-pilot/commercial/managed-terms.mjs');
+ const {env,post,revoke}=setup();
+ env.PRIVATE_CONFIG=JSON.stringify({invite:'b'.repeat(64)});
+ env.MONTHLY_CONFIG='{}';
+ env.MONTHLY_ENROLL='open';
+ env.ENROLL='closed';
+ assert.equal((await post('start',{email})).status,403);
+ let eligible=false,retryAfter=0;
+ const orders=[];
+ const stub={
+   status:async()=>({kind:'subscription',ready:false,paid:false,eligible,retryAfter}),
+   receipt:async()=>null,
+   checkout:async (user,plan,terms)=>{
+     orders.push({owner:user.id,plan,cents:terms.cents});
+     return {url:'https://checkout.dodopayments.com/session/cks_fixture'};
+   },
+ };
+ env.MONTHLY={getByName:name=>{assert.equal(name,'monthly-v1');return stub}};
+ const r=await post('register',{email,code:'01234567',password:'Synthetic-long-fixture'});
+ assert.equal(r.status,200);
+ const cookie=r.headers.get('set-cookie').split(';')[0];
+ const terms={plan:'pro',email,cents:5000,agree:true,revision,monthly:true,language:'vi'};
+ const invoke=(body=terms,action='checkout')=>customerAction(new Request(approved+'/billing/customer/'+action,{
+   method:'POST',headers:{Origin:approved,'Content-Type':'application/json',cookie},body:JSON.stringify(body)
+ }),env,action);
+ assert.equal((await post('purchase',{agree:true},cookie)).status,403);
+ assert.equal((await invoke()).status,409);
+ eligible=true;
+ const offer=await (await invoke({plan:'pro'},'session')).json();
+ assert.equal(offer.cents,5000);
+ assert.equal(offer.canPay,true);
+ for (const change of [{cents:50},{monthly:false},{agree:false},{email:'another@example.org'},{revision:'old'}])
+   assert.equal((await invoke({...terms,...change})).status,409);
+ retryAfter=107;
+ const waiting=await (await invoke({plan:'pro'},'session')).json();
+ assert.equal(waiting.canPay,false);
+ assert.equal(waiting.retryAfter,107);
+ const slow=await invoke();
+ assert.equal(slow.status,429);
+ assert.equal(slow.headers.get('retry-after'),'107');
+ assert.deepEqual(orders,[]);
+ retryAfter=0;
+ assert.equal((await invoke()).status,200);
+ assert.deepEqual(orders,[{owner:id,plan:'pro',cents:5000}]);
+ env.MONTHLY_ENROLL='servicing';
+ assert.equal((await invoke()).status,409);
+ assert.equal((await invoke({plan:'pro'},'session')).status,200);
+ revoke();
+ assert.equal((await invoke({plan:'pro'},'session')).status,401);
+ assert.equal(orders.length,1);
+});
+
+test('retired invites can sign in, keep access until expiry, then purchase monthly at the full price',async()=>{
+ const {customerAction,routes}=await import('./customer.mjs');
+ const {env,post}=setup();
+ env.ENROLL='closed';
+ const response=await post('login',{email,password:'Synthetic-long-fixture'});
+ assert.equal(response.status,200);
+ const challenge=await response.json();
+ const second=await post('verify',{email,challengeId:challenge.challengeId,code:'01234567'});
+ assert.equal(second.status,200);
+ const cookie=second.headers.get('set-cookie').split(';')[0];
+ const who={email,emailVerified:true,id};
+ const pass={ready:true,paid:true,kind:'pass50',plan:'plus',ends:Date.now()+86400000,cents:50};
+ const old={request:async()=>pass,receipt:async()=>({plan:'plus',paymentId:'pay_legacy',kind:'pass50',amount:50,tax:5})};
+ const monthly={status:async()=>({kind:'subscription',eligible:true,ready:false,paid:false}),receipt:async()=>null};
+ Object.assign(env,{MONTHLY_CONFIG:'{}',MONTHLY_ENROLL:'open',ACCEPT:{getByName:()=>old},MONTHLY:{getByName:()=>monthly}});
+ const session=async()=> (await customerAction(new Request(approved+'/billing/customer/session',{
+   method:'POST',headers:{Origin:approved,'Content-Type':'application/json',cookie},body:JSON.stringify({plan:'pro'})
+ }),env,'session')).json();
+ const active=await session();
+ assert.equal(active.ready,true);
+ assert.equal(active.canPay,false);
+ assert.ok(active.invoiceScope);
+ assert.deepEqual(active.invoiceAmounts,{currency:'USD',subtotal:45,tax:5,total:50});
+ assert.equal((await routes(env).request('status',who,{})).kind,'pass50');
+ pass.ready=false;
+ pass.ends=Date.now()-100;
+ pass.review=true;
+ assert.equal((await session()).canPay,false);
+ pass.review=false;
+ const expired=await session();
+ assert.equal(expired.invoiceScope,active.invoiceScope);
+ assert.equal(expired.cents,5000);
+ assert.equal(expired.canPay,true);
+ assert.equal((await routes(env).request('status',who,{})).kind,'subscription');
+ pass.paid=false;
+ assert.equal((await session()).cents,5000);
+ pass.review=true;
+ assert.equal((await session()).canPay,false);
+ monthly.status=async()=>({kind:'subscription',plan:'pro',paid:true,ready:true,eligible:false});
+ monthly.receipt=async()=>({plan:'pro',paymentId:'pay_monthly',subscriptionId:'sub_fixture',cents:5000,tax:1000});
+ monthly.draft=async()=>({reply:'monthly'});
+ const current=await session();
+ assert.equal(current.ready,true);
+ assert.equal(current.invoicePlan,'pro');
+ assert.deepEqual(current.invoiceAmounts,{currency:'USD',subtotal:5000,tax:1000,total:6000});
+ assert.notEqual(current.invoiceScope,active.invoiceScope);
+ assert.equal(current.canPay,false);
+ assert.equal((await routes(env).request('status',who,{})).kind,'subscription');
+ assert.equal((await routes(env).request('draft',who,{})).reply,'monthly');
+ monthly.status=async()=>({kind:'subscription',plan:'pro',paid:false,ready:false,eligible:true});
+ const ended=await session();
+ assert.equal(ended.canPay,false);
+ assert.equal(ended.invoiceScope,current.invoiceScope);
+
+});
+
+test('a disputed pass permits scoped noncharging management of a separate paid subscription only',async()=>{
+ const {customerAction}=await import('./customer.mjs');
+ const {managedTermsRevision:revision}=await import('../../apps/ai-pilot/commercial/managed-terms.mjs');
+ const {env,post}=setup();
+ const response=await post('register',{email,code:'01234567',password:'Synthetic-long-fixture'});
+ const cookie=response.headers.get('set-cookie').split(';')[0];
+ const writes=[],ends=Date.now()+86400000;
+ const old={request:async()=>({kind:'pass50',plan:'plus',review:true,paid:true,ends:Date.now()-1000})};
+ let paid=true,scheduled=null;
+ const monthly={
+   status:async(user,target)=>{
+     assert.equal(user.id,id);
+     const action=target==='super'?'upgrade':target==='plus'?'change':scheduled?'keep':'cancel';
+     const cents={super:10000,plus:2000,pro:5000}[target];
+     const management=paid&&target?{action,from:'pro',target,cents,ends,scheduled,scope:'current-'+action}:undefined;
+     return {kind:'subscription',plan:'pro',paid,ready:paid,eligible:!paid,management};
+   },
+   receipt:async()=>({plan:'pro',paymentId:'pay_monthly'}),
+   manage:async(user,body)=>{writes.push([user.id,body.action]);return {submitted:true}},
+   checkout:async()=>assert.fail('disputed pass must not authorize checkout'),
+ };
+ Object.assign(env,{ENROLL:'closed',MONTHLY_CONFIG:'{}',MONTHLY_ENROLL:'servicing',MONTHLY_PLAN_CHANGES:'enabled',
+   ACCEPT:{getByName:()=>old},MONTHLY:{getByName:()=>monthly}});
+ const invoke=(action,body)=>customerAction(new Request(approved+'/billing/customer/'+action,{
+   method:'POST',headers:{cookie,Origin:approved,'content-type':'application/json'},body:JSON.stringify(body)
+ }),env,action);
+ const session=async plan=>(await invoke('session',{plan})).json();
+ for(const [action,plan,cents] of [['cancel','pro',5000],['change','plus',2000],['keep','pro',5000]]){
+   scheduled=action==='keep'?'plus':null;
+   const s=await session(plan);
+   assert.equal(s.management?.action,action);
+   assert.equal(s.canPay,false);
+   assert.equal(s.invoicePlan,'pro');
+   const change={action,plan,cents,email,revision,scope:s.management.scope,agree:true};
+   for(const invalid of [{scope:'stale'},{action:'upgrade'},{action:'quote'},{agree:false},{cents:50}])
+     assert.equal((await invoke('manage',{...change,...invalid})).status,409);
+   assert.equal((await invoke('manage',change)).status,200);
+ }
+ env.MONTHLY_ENROLL='open';
+ scheduled=null;
+ const order={plan:'super',email,cents:10000,revision,agree:true};
+ assert.equal((await session('super')).management,undefined);
+ for(const action of ['quote','upgrade'])
+   assert.equal((await invoke('manage',{...order,action,scope:'current-upgrade'})).status,409);
+ paid=false;
+ assert.equal((await session('super')).canPay,false);
+ assert.equal((await invoke('checkout',{...order,monthly:true})).status,409);
+ assert.deepEqual(writes,[[id,'cancel'],[id,'change'],[id,'keep']]);
+});
+
+test('temporary issuer failures preserve the browser session while revoked tokens require login',async()=>{
+ const {purchasePlan}=await import('./app-plan.mjs');
+ const {env,post}=setup();
+ const response=await post('register',{email,code:'01234567',password:'Synthetic-long-fixture'});
+ const cookie=response.headers.get('set-cookie').split(';')[0];
+ for(const status of [429,503,401,403]){
+   env.ACCOUNTS.fetch=async()=>new Response(null,{status});
+   const req=new Request(approved+'/billing/plan/status',{method:'POST',body:'{}',
+     headers:{cookie,Origin:'https://app.startupbot.ai','content-type':'application/json'}});
+   const result=await purchasePlan(req,'status',r=>verifiedBuyer(r,env,'status'));
+   assert.equal(result.status,status===401||status===403?401:503);
+ }
+});
+
+test('monthly management uses the signed-in buyer, requires opt-in and forwards a durable cooldown',async()=>{
+ const {customerAction}=await import('./customer.mjs');
+ const {env,post,revoke}=setup();
+ const offers=[],writes=[];
+ const management={action:'upgrade',scope:'scope',cents:5000,target:'pro'};
+ const stub={
+   status:async(user,plan)=>{
+     offers.push({owner:user.id,plan});
+     return {kind:'subscription',plan:'starter',paid:true,ready:true,management};
+   },
+   receipt:async()=>null,
+   manage:async(user,body)=>{
+     writes.push({owner:user.id,action:body.action});
+     return {retryAfter:117};
+   },
+ };
+ Object.assign(env,{PRIVATE_CONFIG:'{}',ENROLL:'closed',MONTHLY_CONFIG:'{}',MONTHLY_ENROLL:'open',
+   MONTHLY:{getByName:()=>stub}});
+ const challenge=await post('register',{email,code:'01234567',password:'Synthetic-long-fixture'});
+ const cookie=challenge.headers.get('set-cookie').split(';')[0];
+ const invoke=action=>customerAction(new Request(approved+'/billing/customer/'+action,{
+   method:'POST',headers:{cookie,Origin:approved,'content-type':'application/json'},
+   body:JSON.stringify({owner:'other',plan:'pro',action:'quote'})
+ }),env,action);
+ assert.equal((await (await invoke('session')).json()).management,undefined);
+ assert.equal((await invoke('manage')).status,409);
+ assert.deepEqual(writes,[]);
+ env.MONTHLY_PLAN_CHANGES='enabled';
+ const current=await (await invoke('session')).json();
+ assert.deepEqual(current.management,management);
+ assert.equal(current.canPay,false);
+ assert.deepEqual(offers.at(-1),{owner:id,plan:'pro'});
+ const result=await invoke('manage');
+ assert.equal(result.status,429);
+ assert.equal(result.headers.get('Retry-After'),'117');
+ assert.deepEqual(writes,[{owner:id,action:'quote'}]);
+ revoke();
+ assert.equal((await invoke('manage')).status,401);
+ assert.equal(writes.length,1);
+});
+
+test('customer sessions report verified auto-renewal separately from checkout and access',async()=>{
+ const {customerAction}=await import('./customer.mjs');
+ const {env,post}=setup();
+ const status={kind:'subscription',plan:'pro',status:'active',paid:true,ready:true,autoRenew:true,ends:Date.now()+86400000};
+ const monthly={status:async()=>status,receipt:async()=>null};
+ Object.assign(env,{PRIVATE_CONFIG:'{}',MONTHLY_CONFIG:'{}',MONTHLY_ENROLL:'servicing',MONTHLY:{getByName:()=>monthly}});
+ const sign=await post('register',{email,code:'01234567',password:'Synthetic-long-fixture'});
+ const cookie=sign.headers.get('set-cookie').split(';')[0];
+ const session=async()=> (await customerAction(new Request(approved+'/billing/customer/session',{
+   method:'POST',headers:{cookie,Origin:approved,'Content-Type':'application/json'},
+   body:JSON.stringify({plan:'pro',autoRenew:!status.autoRenew})
+ }),env,'session')).json();
+ assert.equal((await session()).autoRenew,true);
+ status.autoRenew=false;
+ for(const review of [false,true]){
+   Object.assign(status,{review,ready:!review});
+   const s=await session();
+   assert.equal(s.autoRenew,false);
+   assert.equal(s.ends,status.ends);
+   assert.equal(s.ready,!review);
+   assert.equal(s.review,review);
+   assert.equal(s.canPay,false);
+   assert.equal(s.monthly,false);
+   assert.equal(s.management,undefined);
+ }
+ env.MONTHLY_PLAN_CHANGES='enabled';
+ for(const management of [undefined,{action:'cancel',scope:'recovery'}]){
+   monthly.status=async()=>({...status,review:false,ready:true,autoRenew:true,cancellationPending:true,management});
+   const s=await session();
+   assert.equal(s.autoRenew,undefined);
+   assert.deepEqual(s.management,management);
+ }
+ monthly.status=async()=>({...status,paid:false,ready:false,review:true,renewalReview:true,eligible:true,autoRenew:true});
+ const missed=await session();
+ assert.equal(missed.renewalReview,true);
+ assert.equal(missed.autoRenew,undefined);
+ assert.equal(missed.canPay,false);
+ assert.equal(missed.review,true);
+ const verified={...status};
+ for(const change of [{autoRenew:'false'},{autoRenew:undefined},{status:'paused'},{paid:false},{management:{waiting:true}}]){
+   monthly.status=async()=>({...verified,...change});
+   assert.equal((await session()).autoRenew,undefined);
+ }
+});

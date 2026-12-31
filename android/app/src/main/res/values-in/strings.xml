@@ -508,7 +508,11 @@
     <string name="twin_profile_review">Simpan untuk ditinjau</string>
     <string name="phone_twin_sensitive">Hapus kredensial atau detail pembayaran sebelum menyimpan. Konten yang diblokir tidak disimpan.</string>
     <string name="usage_account">Akun</string>
+    <string name="usage_add_ai_credits">Kredit StartupBot</string>
     <string name="usage_billing">Penagihan</string>
+    <string name="usage_plan_period_end">Periode saat ini berakhir</string>
+    <string name="usage_plan_auto_renew">Diperpanjang otomatis</string>
+    <string name="usage_plan_no_renewal">Berakhir tanpa perpanjangan</string>
     <string name="usage_see_plans">Lihat paket AI</string>
     <string name="usage_plans_account">Masuk dengan akun StartupBot yang sama di browser.</string>
     <string name="usage_title">Saldo dan penggunaan</string>
@@ -516,6 +520,7 @@
     <string name="usage_expiry">Tanggal kedaluwarsa kredit terdekat</string>
     <string name="usage_byok">Penggunaan kunci API Anda sendiri hari ini (UTC)</string>
     <string name="usage_settled">Penggunaan yang sudah dibukukan</string>
+    <string name="usage_receipt_review">Penggunaan sedang ditinjau.</string>
     <string name="usage_pending">Dana yang masih dicadangkan</string>
     <string name="usage_failed">Saldo dan penggunaan tidak tersedia. Coba muat ulang.</string>
     <string name="usage_refresh">Muat ulang saldo dan penggunaan</string>

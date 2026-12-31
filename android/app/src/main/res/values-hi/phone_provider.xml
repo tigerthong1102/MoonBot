@@ -1,4 +1,8 @@
 <resources>
+    <string name="plus_api_fallback">बैकअप API</string>
+    <string name="plus_api_fallback_hint">सिर्फ़ इस चैट के लिए। कोटा खत्म होने पर भेजने से पहले नई API चैट खुलेगी। कुछ भी आगे नहीं भेजा जाएगा। API शुल्क लग सकता है।</string>
+    <string name="plus_image_model">ऐसा मॉडल चुनें जो तस्वीरों का समर्थन करता हो।</string>
+    <string name="plus_image_limit">अटैचमेंट की सीमा पार हो गई है। कोई फ़ाइल हटाएँ या छोटी फ़ोटो इस्तेमाल करें।</string>
     <string name="phone_provider_incomplete">जवाब अधूरा है</string>
     <string name="phone_provider_too_long">संदेश बहुत लंबा है। इसे छोटा करें या चैट साफ़ करें।</string>
     <string name="phone_provider_key">API कुंजी</string>

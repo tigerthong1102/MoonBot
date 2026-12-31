@@ -1,3 +1,4 @@
+import { mobilePlan, mobilePlanRoute } from "./mobile-plan.mjs";
 import { containsTwinCredential } from "../../shared/ai-twin-sensitive.ts";
 import { webIntent } from "../../shared/web-intent.ts";
 import { allowedMemory, withMemory } from "../../shared/account-memory.ts";
@@ -527,6 +528,13 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       if (initialGeneration !== historyGeneration(session.owner)) throw new Fault(409, "history_changed");
       if (user.id !== session.owner) throw new Fault(401, "signed_out");
       owner = user.id;
+      const planAction = companion && mobilePlanRoute(path);
+      if (planAction) return await mobilePlan({req,res,action:planAction,settings,http,session,generation:initialGeneration,
+        check() {
+          requireCurrentSession();
+          ledger.requireOpen(owner);
+          if (initialGeneration !== historyGeneration(owner)) throw new Fault(409,"history_changed");
+        }});
       native.groupGuard(owner,path,body,method);
       if(body && Object.hasOwn(body,"groupRun"))throw new Fault(400,"invalid_request");
       if (webBatch && (method !== "POST" || !webAgentBatches)) throw new Fault(404,"not_found");

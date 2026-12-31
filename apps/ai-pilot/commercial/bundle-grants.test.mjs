@@ -211,11 +211,12 @@ test("Dodo receipt adapter reads back a bundle and verifies a refund without a h
     async fetchImpl(url, init) {
       assert.equal(init.method, "GET");
       const path = new URL(url).pathname;
-      if (path === "/payments/" + paymentId) return Response.json(payment);
+      if (path === "/payments/" + payment.payment_id) return Response.json(payment);
       assert.equal(path, "/subscriptions/" + sid);
       return Response.json({
         ...facts, product_id: offer.product, quantity: 1, status: "active", cancel_at_next_billing_date: false,
-        previous_billing_date: starts_at, next_billing_date: ends_at, recurring_pre_tax_amount: amount,
+        previous_billing_date: payment.service_periods[0].starts_at, next_billing_date: payment.service_periods[0].ends_at,
+        recurring_pre_tax_amount: amount,
         payment_frequency_interval: "Month", payment_frequency_count: 1, tax_inclusive: false,
         subscription_period_interval: "Year", subscription_period_count: 20,
       });
@@ -239,4 +240,16 @@ test("Dodo receipt adapter reads back a bundle and verifies a refund without a h
   assert.ok(grants.current(order, organization, "a").ai);
   grants.hold(raw, new Headers(headers));
   assert.equal(grants.current(order, organization, "a"), null);
+
+  t.mock.method(Date, "now", () => start + month + 1000);
+  Object.assign(payment, { payment_id: "pay_2", charge_type: "renewal", checkout_session_id: null });
+  Object.assign(payment.service_periods[0], { starts_at: ends_at, ends_at: new Date(start + 2 * month).toISOString() });
+  for (const adjustment of [{ refund_status: "succeeded" }, { refunds: [{}] }, { disputes: [{}] }]) {
+    Object.assign(payment, { refund_status: null, refunds: [], disputes: [] }, adjustment);
+    await assert.rejects(grants.reconcile(payment.payment_id), /payment_review/);
+    assert.equal(grants.current(order, organization, "a"), null);
+  }
+  Object.assign(payment, { payment_id: "pay_3", disputes: [] });
+  await grants.reconcile(payment.payment_id);
+  assert.ok(grants.current(order, organization, "a").ai);
 });

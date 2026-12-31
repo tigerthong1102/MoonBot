@@ -55,6 +55,10 @@ class SettingsReconnectWiringTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
+    private val plansPage = when (BuildConfig.AI_BILLING_ORIGIN) {
+        "https://billing.startupbot.ai", "https://app.startupbot.ai" -> "https://app.startupbot.ai/billing"
+        else -> BuildConfig.AI_BILLING_ORIGIN + "/"
+    }
     private val reconnect = "Try reconnecting"
     private val mac = Connection(id = "c1", name = "Mac", host = "127.0.0.1", port = 8810)
 
@@ -139,8 +143,9 @@ class SettingsReconnectWiringTest {
         showAccount("com.android.packageinstaller")
         compose.onNodeWithText("TÀI KHOẢN").assertIsDisplayed()
         val usage = compose.onNodeWithText("Số dư và mức sử dụng").assertIsEnabled()
-        val plans = compose.onNodeWithText("Xem các gói AI")
+        val plans = compose.onNodeWithText("Xem Startup AI Plan")
         val billing = compose.onNodeWithText("Thanh toán")
+        val credits = compose.onNodeWithText("Credit StartupBot")
         val guidance = compose.onNodeWithText(compose.activity.getString(R.string.usage_plans_account))
         if (BuildConfig.BUILD_TYPE == "direct") {
             guidance.assertIsDisplayed()
@@ -148,16 +153,21 @@ class SettingsReconnectWiringTest {
             val intent = shadowOf(compose.activity).nextStartedActivity
             assertEquals(Intent.ACTION_VIEW, intent.action)
             assertEquals(setOf(Intent.CATEGORY_BROWSABLE), intent.categories)
-            assertEquals(BuildConfig.AI_BILLING_ORIGIN + "/?lang=vi#plans", intent.dataString)
+            assertEquals(plansPage + "?lang=vi#plans", intent.dataString)
             assertEquals(null, intent.extras)
             assertEquals(null, intent.clipData)
             billing.assertIsEnabled().performScrollTo().performClick()
             val opened = shadowOf(compose.activity).nextStartedActivity
             assertEquals(Intent.ACTION_VIEW, opened.action)
             assertEquals(setOf(Intent.CATEGORY_BROWSABLE), opened.categories)
-            assertEquals(BuildConfig.AI_BILLING_ORIGIN + "/?lang=vi#billing", opened.dataString)
+            assertEquals(plansPage + "?lang=vi#billing", opened.dataString)
             assertEquals(null, opened.extras)
             assertEquals(null, opened.clipData)
+            credits.assertIsEnabled().performScrollTo().performClick()
+            val topUp = shadowOf(compose.activity).nextStartedActivity
+            assertEquals(plansPage + "?lang=vi#credits", topUp.dataString)
+            assertEquals(null, topUp.extras)
+            assertEquals(null, topUp.clipData)
             compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
             compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
             assertEquals(null, shadowOf(compose.activity).nextStartedActivity)
@@ -165,6 +175,7 @@ class SettingsReconnectWiringTest {
             plans.assertDoesNotExist()
             guidance.assertDoesNotExist()
             billing.assertDoesNotExist()
+            credits.assertDoesNotExist()
         }
         usage.performScrollTo().performClick()
         compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_close)).performScrollTo().performClick()
@@ -174,8 +185,9 @@ class SettingsReconnectWiringTest {
     fun `Google Play installs never show an external purchase link`() {
         showAccount("com.android.vending")
         compose.onNodeWithText("Billing").assertDoesNotExist()
+        compose.onNodeWithText("StartupBot credits").assertDoesNotExist()
         compose.onNodeWithText("Balance and usage").assertExists()
-        compose.onNodeWithText("View AI plans").assertDoesNotExist()
+        compose.onNodeWithText("View Startup AI Plan").assertDoesNotExist()
         compose.onNodeWithText(compose.activity.getString(R.string.usage_plans_account)).assertDoesNotExist()
     }
 
@@ -192,14 +204,14 @@ class SettingsReconnectWiringTest {
             }
         }
         val plans = compose.onNodeWithText("KI-Tarife ansehen")
-        val address = compose.onNodeWithText(BuildConfig.AI_BILLING_ORIGIN + "/?lang=en#plans")
+        val address = compose.onNodeWithText(plansPage + "?lang=en#plans")
         address.assertDoesNotExist()
         if (BuildConfig.BUILD_TYPE == "direct") {
             plans.assertIsDisplayed().performClick()
             address.assertIsDisplayed()
             compose.onNodeWithText("Abrechnung").assertIsDisplayed().performClick()
             address.assertDoesNotExist()
-            compose.onNodeWithText(BuildConfig.AI_BILLING_ORIGIN + "/?lang=en#billing").assertIsDisplayed()
+            compose.onNodeWithText(plansPage + "?lang=en#billing").assertIsDisplayed()
         } else {
             plans.assertDoesNotExist()
         }
@@ -285,7 +297,7 @@ class SettingsReconnectWiringTest {
             }
         }
         compose.waitUntil(5_000) { scene.session.connection.value?.id == mac.id }
-        compose.onNodeWithText("View AI plans").assertDoesNotExist()
+        compose.onNodeWithText("View Startup AI Plan").assertDoesNotExist()
         compose.onNodeWithText("Remove this computer").performScrollTo().performClick()
         compose.onNodeWithText("Cancel").assertExists()
         compose.runOnIdle { scene.session.switchComputer(mobile.id) }

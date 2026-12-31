@@ -1,4 +1,8 @@
 <resources>
+    <string name="plus_api_fallback">API پشتیبان</string>
+    <string name="plus_api_fallback_hint">فقط برای این گفتگو. با اتمام سهمیه، پیش از ارسال یک گفتگوی جدید از طریق API باز می‌شود. چیزی منتقل نمی‌شود. استفاده از API ممکن است هزینه داشته باشد.</string>
+    <string name="plus_image_model">مدلی را انتخاب کنید که از تصویر پشتیبانی کند.</string>
+    <string name="plus_image_limit">پیوست‌ها از حد مجاز بیشترند. یک فایل را حذف کنید یا از عکس‌های کوچک‌تر استفاده کنید.</string>
     <string name="phone_provider_incomplete">پاسخ ناقص</string>
     <string name="phone_provider_too_long">پیام بیش از حد طولانی است. آن را کوتاه کنید یا گفت‌وگو را پاک کنید.</string>
     <string name="phone_provider_key">کلید API</string>

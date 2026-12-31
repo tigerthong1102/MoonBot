@@ -7,9 +7,10 @@
   "workers_dev": false,
   "preview_urls": false,
   "routes": [{ "pattern": "app.startupbot.ai", "custom_domain": true }],
-  "assets": { "directory": "../../dist", "binding": "ASSETS", "run_worker_first": ["/", "/referrals", "/referrals/", "/admin/ref", "/admin/ref/*", "/admin/referrals", "/admin/referrals/*", "/invite/*", "/auth/openrouter/callback", "/api/*", "/.well-known/*", "/index.html", "/rail.html", "/pair", "/connect", "/sign-in", "/home", "/robots.txt", "/sitemap.xml"] },
+  "assets": { "directory": "../../dist", "binding": "ASSETS", "run_worker_first": ["/", "/billing", "/billing/*", "/referrals", "/referrals/", "/admin/ref", "/admin/ref/*", "/admin/referrals", "/admin/referrals/*", "/invite/*", "/auth/openrouter/callback", "/api/*", "/.well-known/*", "/index.html", "/rail.html", "/pair", "/connect", "/sign-in", "/home", "/robots.txt", "/sitemap.xml"] },
   "keep_vars": true,
   "services": [
+    { "binding": "ACCOUNT_PLANS", "service": "startupbot-billing", "entrypoint": "AccountPlans" },
     { "binding": "REFERRAL_PORTAL", "service": "startupbot-accounts", "entrypoint": "ReferralPortal" },
     { "binding": "ACCOUNTS", "service": "startupbot-accounts" },
     { "binding": "NEWS_PUBLIC", "service": "startupbot-site-news" },

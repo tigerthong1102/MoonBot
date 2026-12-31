@@ -70,7 +70,7 @@ export function ProSettingsCard() {
 }
 
 /** Plan & billing's own row for the plans on offer. */
-export function ProCompareRow() {
+export function ProCompareRow({ alongsideAI }: { alongsideAI?: boolean } = {}) {
   const dispatch = useStoreDispatch();
-  return <SettingsLinkRow title={t("pro.seePlans")} onClick={() => dispatch({ type: "openCloudAdd", source: "app_settings" })} data={{ "data-plan-compare": "" }} />;
+  return <SettingsLinkRow title={t(alongsideAI ? "cloudOffer.buy" : "pro.seePlans")} onClick={() => dispatch({ type: "openCloudAdd", source: "app_settings" })} data={{ "data-plan-compare": "" }} />;
 }

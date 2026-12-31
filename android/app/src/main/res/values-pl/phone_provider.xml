@@ -1,4 +1,8 @@
 <resources>
+    <string name="plus_api_fallback">Zapasowe API</string>
+    <string name="plus_api_fallback_hint">Tylko w tym czacie. Po wyczerpaniu limitu przed wysłaniem otworzy się nowy czat przez API. Nic nie zostanie przekazane. Korzystanie z API może być płatne.</string>
+    <string name="plus_image_model">Wybierz model obsługujący obrazy.</string>
+    <string name="plus_image_limit">Załączniki przekraczają limit. Usuń plik lub użyj mniejszych zdjęć.</string>
     <string name="phone_provider_incomplete">Niepełna odpowiedź</string>
     <string name="phone_provider_too_long">Wiadomość jest za długa. Skróć ją lub wyczyść czat.</string>
     <string name="phone_provider_key">Klucz API</string>

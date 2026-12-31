@@ -1,5 +1,6 @@
 // Modified for StartupBot.
 import { Phone as DesktopCallIcon } from "lucide-react";
+import { useState } from "react";
 import { ZaloOwnerNotice } from "./ZaloOwnerNotice";
 import { BrowserVoiceDialog } from "./BrowserVoice";
 import { CouncilPicker } from "./CouncilPicker";
@@ -12,13 +13,14 @@ import { DismissWarning } from "./DismissWarning";
 import { composerOrderStyle } from "@/lib/composer-layout";
 import { ComposerForkError } from "./ComposerFork";
 import { SideQuestionDrawer } from "./SideQuestionDrawer";
-import { Square } from "lucide-react";
+import { Paperclip, Square } from "lucide-react";
 import { VoiceMessageMic } from "./VoiceMessageMic";
 import { visibleMessages } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { tapHaptic } from "@/lib/haptics";
 import { ELEVATED_CARD, ELEVATED_COMPOSER, ELEVATED_FLOAT } from "./elevated";
 import { activeLocale, t } from "@/lib/i18n";
+import { randomUuid } from "@/lib/random-uuid";
 import { isDictationToggle } from "@/lib/keyboard-shortcuts";
 import { applyComposerListKey } from "@/lib/composer-list";
 import { imeComposing, sendsMessage } from "@/lib/send-key";
@@ -31,6 +33,7 @@ import { ComposerFailedSends } from "./ComposerFailedSends";
 import { MentionTextarea } from "./MentionTextarea";
 import { SUGGESTION_HINT_ID, SuggestedReplyGhost } from "./SuggestedReplyGhost";
 import { ComposerAttachments } from "./ComposerAttachments";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { PointedChips } from "./app/PointedChips";
 import { SetupRequestChip, setupRequestPlaceholder } from "./SetupOffer";
 import { requeueFileComments } from "@/lib/pointed-chips";
@@ -54,19 +57,35 @@ import { QueuedComposerMessages, doubleEnterSteersQueue } from "./ComposerQueued
 import { departmentChoices, teamDepartmentChoices } from "@/lib/mentions";
 import { useComposerController } from "./use-composer-controller";
 import type { ComposerProps } from "./composer-types";
+import { PaidPlanModelPicker } from "./PaidPlanChat";
+import { PlanSignInAgain } from "./StartupBotPlanStatus";
+import { usePaidRecovery } from "./paid-recovery";
+import { noteLiveReplyEvent } from "@/state/live-reply";
+
+function DiscardInterruptedDraft({ disabled, discard }: {disabled: boolean; discard(): void}) {
+  const [asking, setAsking] = useState(false);
+  const name = t("chat.draftBlock.title");
+  return <>
+    <button type="button" data-paid-discard="" disabled={disabled} className="ms-3 min-h-8 text-danger underline"
+      onClick={() => setAsking(true)}>{t("sidebar.archived.deleteAria", {name})}</button>
+    <ConfirmDialog open={asking} title={t("sidebar.confirm.deleteTitle", {name})} body={t("browserMedia.unknown")}
+      confirmLabel={t("common.delete")} confirmDisabled={disabled} onCancel={() => setAsking(false)}
+      onConfirm={() => { setAsking(false); if (!disabled) discard(); }} />
+  </>;
+}
 
 export function Composer(props: ComposerProps) {
   const {
-    simpleDock, canSearch, searchCommand, text, viFollow, editText,
+    paidPlan, ordinaryEmpty, simpleDock, canSearch, searchCommand, text, viFollow, editText,
     web, canLearn, webLesson, draftId, group, bot,
     reading, cancelReading, photoOwners, extractText, showLesson, nextText, guest, locked, mediaKind, chooseMedia,
-    threadId, state, remoteClient, attachments, busy, blocking,
+    threadId, state, remoteClient, attachments, busy: normalBusy, blocking,
     replyTo, attachmentPending, channelMode, voice, setVoice, setCaret, startInline,
     armTurn, inputRef, readTurn, pendingImage, removePicture, setAttachmentNotice,
-    speechError, dismissSpeechError, side, fork, send, failedSends,
+    speechError, dismissSpeechError, side, fork, send: sendNormal, failedSends,
     retryFailedSend, commandListRef, commandMotion, commandCandidates, highlight, pickCommand,
     setHighlight, activation, mentionListRef, mentionMotion, candidates, unmatched,
-    pickMention, approval, approvalBot, approvals, interruptTurn, removeAttachment,
+    pickMention, approval, approvalBot, approvals, interruptTurn: interruptNormal, removeAttachment,
     editAttachments, placed, filesThere, addAttachments, displayPasteInChatBox, engineSupportsImages,
     portable, attachmentNotice, uploadImage, queuedMessages, dispatch, canSteerQueued,
     roomSteers, steerQueued, canSteer, queuedImagesNeedStop, steering, editQueued,
@@ -79,34 +98,132 @@ export function Composer(props: ComposerProps) {
     mentionPickerOpen, mention, micShown, micClick, allowVoiceMessage, hasContent, onEditLast,
     quickSteer, steerAgainUntilRef, pendingCount, sendable, followUpFor, caret,
     escapeBlurs, advanced, steersNow, busyName, sendLabel, onSendGroup,
-    callShown, pinPlace, composerLayout, stoppable, mayStop, stopInSlot,
+    callShown, pinPlace, composerLayout, stoppable: normalStoppable, mayStop: normalMayStop, stopInSlot,
     slot, contextMenu, sendNames, followUpDefault, approvalDialogs, threadCommandDialog, zalo
   } = useComposerController(props);
+  const transcript = props.paidTranscript;
+  const [paidNotice, notice] = useState<{key?:string; text:string}>();
+  const setPaidPlanError = (message:string) => notice({key:paidPlan.draft.key, text:message});
+  const paidPlanError = paidPlan.draft.key && paidNotice?.key === paidPlan.draft.key && paidNotice.text;
+  const paid = paidPlan.enabled, files = paidPlan.files;
+  const photos = paidPlan.draft.files.photos;
+  const denied = files.denied || paidPlan.draft.rejectedForSize;
+  const recovery = state.config?.automaticRecovery;
+  const backup = bot?.fallback?.[0] ?? (recovery?.enabled ? recovery.backup : undefined);
+  const busy = normalBusy || paidPlan.busy;
+  const [choosingFile, chooseFile] = useState<string>();
+  const handoff = usePaidRecovery({bot, instances:state.instances, config:state.config, transcript, leave:paidPlan.leaveEmptyPlan,
+    empty: paid && paidPlan.draft.verified && ordinaryEmpty && !busy && !recording && !locked && !group &&
+      !text && !files.payload && !files.pending && !files.notice && !paidPlan.needsConfirmation && !paidPlan.draft.held && !paidPlanError &&
+      !transcript?.history.length && choosingFile !== paidPlan.draft.key });
+  const stoppable = normalStoppable || paidPlan.busy;
+  const mayStop = normalMayStop || paidPlan.busy;
+  const interruptTurn = () => paidPlan.busy ? paidPlan.cancel() : interruptNormal();
   const connectApps = zalo.open ? () => dispatch({ type: "togglePlugins", open: true, surface: "apps" }) : undefined;
+  const send = async (followUp?: Parameters<typeof sendNormal>[0], fromCiteCard = false, confirm = false) => {
+    if (!paidPlan.enabled) return sendNormal(followUp, fromCiteCard);
+    if (paidPlan.unavailable || denied || files.pending) return;
+    const question = text.trim() || files.prompt;
+    if (paidPlan.isBusy() || !question || !bot || group || !transcript || !paidPlan.accountId || locked || normalBusy) return;
+    if (question.length > 1000) {
+      setPaidPlanError(t("chat.citation.commentTooLong", { count: 1000 }));
+      return;
+    }
+    const owner = paidPlan.accountId;
+    if (!transcript.paidMode || transcript.owner !== owner) return;
+    if (recording) stopDictation();
+    const restore = paidPlan.takePrompt(confirm);
+    if (!restore) return;
+    const sendId = randomUuid();
+    const streamId = randomUuid();
+    const userMessage = { id: sendId, role: "user" as const, kind: "text" as const, text: question, at: Date.now(), parentId: null, sendId };
+    const recent = transcript.history;
+    const privateThread = `paid:${streamId}`;
+    transcript.update(userMessage, undefined, privateThread);
+    setPaidPlanError("");
+    files.dismiss();
+    let answer = "", seq = 0, finished = false;
+    const finish = (ok: boolean) => {
+      finished = true;
+      noteLiveReplyEvent({ type: "turn.completed", eventId: `${streamId}:end`, provider: "startupbot-paid-plan", threadId: privateThread, turnId: streamId, createdAt: new Date().toISOString(), ok });
+    };
+    noteLiveReplyEvent({ type: "turn.started", eventId: `${streamId}:start`, provider: "startupbot-paid-plan", threadId: privateThread, turnId: streamId, createdAt: new Date().toISOString() });
+    try {
+      await paidPlan.start({ id: sendId, streamId, accountId: owner, text: question, ...(recent.length ? { history: recent } : {}) }, {
+        delta: (delta) => {
+          answer += delta;
+          seq += 1;
+          noteLiveReplyEvent({ type: "content.delta", eventId: `${streamId}:${seq}`, provider: "startupbot-paid-plan", threadId: privateThread, turnId: streamId, itemId: streamId, createdAt: new Date().toISOString(), streamKind: "assistant_text", delta });
+        },
+        done: (_actualModel, historyTruncated, truncated) => {
+          if (truncated) setPaidPlanError(t("mobileChat.limited"));
+          else if (historyTruncated) setPaidPlanError(t("chat.compactionExcerptTitle"));
+          finish(true);
+          if (!answer.trim()) {
+            transcript.remove(sendId);
+            restore();
+            return;
+          }
+          const message = { id: randomUuid(), role: "bot" as const, kind: "text" as const, text: answer, at: Date.now(), parentId: userMessage.id,
+            turnId: streamId, itemId: streamId };
+          transcript.update(userMessage, message);
+        },
+        error: (reason) => {
+          finish(false);
+          transcript.remove(sendId);
+          if (reason === "too_large" && !answer) return restore("too_large");
+          restore();
+          if (reason !== "thread_changed") setPaidPlanError(reason === "owner_changed" ? t("accounts.signInAgain") : reason === "timeout" ? t("error.plain.timeout") : t("widget.sendFailed"));
+        },
+      });
+    } catch {
+      if (finished) return;
+      transcript.remove(sendId);
+      finish(false);
+      setPaidPlanError(t("widget.sendFailed"));
+      restore();
+    }
+  };
   const hasMedia = !!pendingImage || (web && attachments.some(a => a.kind === "paste" && a.webFileName));
+  const planTools = transcript && !group && !locked && <>
+    <PaidPlanModelPicker available={paidPlan.available} models={paidPlan.models} model={paidPlan.model} enabled={paidPlan.enabled} busy={paidPlan.busy || recording} locked={paidPlan.locked}
+      ownProvider={state.instances.find(i=>i.instanceId === bot?.modelSelection.instanceId)?.displayName}
+      backup={backup?.model} recovery={handoff.option} onDisable={() => { files.cancel(); chooseFile(undefined); paidPlan.setEnabled(false); }} onChoose={paidPlan.chooseModel} />
+    {paid && <button type="button" className="grid size-8 shrink-0 place-items-center rounded-full text-ink-secondary hover:bg-raised disabled:opacity-50"
+      aria-label={t("composer.attachFiles")} title={t(files.accept ? "composer.attachFiles" : "server.roomCouncil.textOnly")}
+      disabled={paidPlan.busy || !paidPlan.draft.verified || files.pending} onClick={() => {
+        if (!files.open() || !fileInput.current) return;
+        chooseFile(paidPlan.draft.key);
+        fileInput.current.addEventListener("cancel", () => chooseFile(undefined), {once:true});
+        fileInput.current.click();
+      }}>
+      <Paperclip size={17} aria-hidden />
+    </button>}
+  </>;
   const draftAttachments = (
     <ComposerAttachments
+      key={paid ? paidPlan.draft.key ?? "waiting" : "ordinary"}
       threadId={threadId}
-      onBrowserDrop={web ? pickFiles : undefined}
-      browserPhotos={pendingImage ? {
+      onBrowserDrop={web || paid ? pickFiles : undefined}
+      browserPhotos={paid && photos ? {photos:photos.images, owners:photos.owners, reading:files.pending, remove:files.removePhoto, extractText} : pendingImage ? {
         photos: typeof pendingImage === "string" ? [pendingImage] : pendingImage,
         owners: photoOwners, route: group ? undefined : bot?.imageModelSelection?.model,
         reading: !!reading, remove: removePicture, extractText,
       } : undefined}
       items={attachments}
       onAdd={placed ? filesThere : addAttachments}
-      onRemove={removeAttachment}
+      onRemove={paid ? files.remove : removeAttachment}
       onChangeCitation={(citation: CitationAttachment) => editAttachments((current) => current.map((attachment) => attachment.id === citation.id ? citation : attachment))}
       onDisplayInChatBox={displayPasteInChatBox}
       allowImages={engineSupportsImages}
       portable={portable}
-      notice={attachmentNotice}
-      onNotice={setAttachmentNotice}
+      notice={paid ? files.notice : attachmentNotice}
+      onNotice={paid ? files.dismiss : setAttachmentNotice}
       onPendingChange={(pending) => changeDraftAttachmentPending(draftId, pending)}
       uploadImage={uploadImage}
     />
   );
-  const phonePlus = singleRow && !locked && (
+  const phonePlus = singleRow && !locked && !paid && (
     <div className="flex shrink-0 items-center">
       <PhonePlus onConnectApps={connectApps}
         onVoice={openWebVoice} onMedia={onMedia} onAttach={() => fileInput.current?.click()}
@@ -141,7 +258,7 @@ export function Composer(props: ComposerProps) {
       )}
       {import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1" && mediaKind && !guest && !locked &&
         <BrowserMediaDialog key={mediaKind} type={mediaKind} draft={text} close={()=>chooseMedia(null)}/>}
-      {window.ogb?.mobileDraft && bot && threadId && !group && !state.config?.team && !remoteClient && !text &&
+      {!paid && window.ogb?.mobileDraft && bot && threadId && !group && !state.config?.team && !remoteClient && !text &&
         !attachments.length && !busy && !locked && !blocking && !replyTo && !attachmentPending && channelMode === "chat" &&
         <MobileDraftReceiver key={draftId} receive={editText} />}
       {web && voice && !guest && !locked && !busy && voice.id===draftId && text===voice.base &&
@@ -153,15 +270,15 @@ export function Composer(props: ComposerProps) {
         }}/>}
       {readTurn?.id===draftId && <button type="button" className="pointer-events-auto mb-1 flex min-h-9 items-center gap-2 rounded-lg bg-control px-3 text-sm"
         onClick={()=>armTurn(undefined)}>{t("call.mode.turns")} · {t("common.cancel")} ×</button>}
-      {reading && <div className="pointer-events-auto mb-1 flex items-center gap-3 px-2 text-sm">
-        <span role="status" className="min-w-0 flex-1 truncate">{reading}</span>
-        <button type="button" className="min-h-10 shrink-0 font-medium" onClick={cancelReading}>{t("common.cancel")}</button>
+      {(reading || files.pending) && <div className="pointer-events-auto mb-1 flex items-center gap-3 px-2 text-sm">
+        <span role="status" className="min-w-0 flex-1 truncate">{files.pending ? t("chat.file.reading") : reading}</span>
+        <button type="button" className="min-h-10 shrink-0 font-medium" onClick={files.pending ? files.cancel : cancelReading}>{t("common.cancel")}</button>
       </div>}
       {speechError && <div className="pointer-events-auto mb-2 flex w-full items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-[12px] text-warning">
         <span role="status" className="min-w-0 flex-1 break-words">{speechError}</span><DismissWarning onDismiss={() => { dismissSpeechError(); inputRef.current?.focus(); }} /></div>}
       <div className="pointer-events-auto relative w-full">
         {side.target && <SideQuestionDrawer target={side.target} onClosed={side.focusComposer} />}{fork.error && <ComposerForkError message={fork.error} onRetry={() => { inputRef.current?.focus(); send(); }} />}
-        <ComposerFailedSends draftId={draftId} failedSends={failedSends} onRetry={retryFailedSend} onDismiss={(failed) => requeueFileComments(failed.threadId, failed.commentIds ?? [])} />
+        {!paid && <ComposerFailedSends draftId={draftId} failedSends={failedSends} onRetry={retryFailedSend} onDismiss={(failed) => requeueFileComments(failed.threadId, failed.commentIds ?? [])} />}
         <SlashCommandMenu listRef={commandListRef} motion={commandMotion} commands={commandCandidates} highlight={highlight}
           onPick={pickCommand} onHighlight={setHighlight} />
         {activation.dialog}
@@ -189,11 +306,11 @@ export function Composer(props: ComposerProps) {
             <span className="sr-only" id={SUGGESTION_HINT_ID}>{t("composer.suggestion.hint")}</span>
           </button>
         )}
-        <PointedChips threadId={threadId} onPictureRemoved={(name) => { const picture = attachments.find((attachment) => "name" in attachment && attachment.name === name); if (picture) removeAttachment(picture.id); }} />{!group && bot && <SetupRequestChip bot={bot} threadId={threadId} />}
-        {!locked && <ComposerSourceLines key={draftId} draftId={draftId} threadId={threadId} messages={group ? group.messages : bot ? visibleMessages(bot) : []} attach={a => editAttachments(current => [...current, a])} />}
+        {!paid && <PointedChips threadId={threadId} onPictureRemoved={(name) => { const picture = attachments.find((attachment) => "name" in attachment && attachment.name === name); if (picture) removeAttachment(picture.id); }} />}{!paid && !group && bot && <SetupRequestChip bot={bot} threadId={threadId} />}
+        {!paid && !locked && <ComposerSourceLines key={draftId} draftId={draftId} threadId={threadId} messages={group ? group.messages : bot ? visibleMessages(bot) : []} attach={a => editAttachments(current => [...current, a])} />}
         {!web && draftAttachments}
         <QueuedComposerMessages
-          items={queuedMessages}
+          items={paid ? [] : queuedMessages}
           oneThreadPerBot={state.config?.cloudStarter === true}
           onSeePlans={() => dispatch({ type: "toggleAppSettings", open: true, section: "cloudAccount" })}
           onSteer={canSteerQueued && (!group || roomSteers) ? steerQueued : undefined}
@@ -221,23 +338,58 @@ export function Composer(props: ComposerProps) {
         <div ref={shellRef} data-tour="composer" data-look="composer" data-multiline={multiline ? "" : undefined} className={cn("@container/composer relative z-[1]", singleRow ? "flex items-end gap-2" : simpleDock ? cn(SIMPLE_COMPOSER, hasMedia ? "rounded-[26px]" : multiline ? "rounded-[18px]" : "rounded-[22px]") : cn("rounded-[18px] px-2 pb-2 pt-2.5", ELEVATED_COMPOSER))}>
         {!hasMedia && phonePlus}
         <div className={singleRow ? cn("min-w-0 flex-1 rounded-[26px] px-3 py-1.5", ELEVATED_FLOAT) : "contents"}>
-        {replyTo && <ComposerReplyStrip message={replyTo} fallbackName={bot?.name} onClear={onClearReply} />}
+        {!paid && replyTo && <ComposerReplyStrip message={replyTo} fallbackName={bot?.name} onClear={onClearReply} />}
         {web && draftAttachments}
+        {handoff.switched && <div role="status" data-paid-switched="" className="mb-1 px-2 text-xs text-ink-secondary">
+          {t("limits.atLimit",{engine:"StartupBot AI"})} → <bdi>{handoff.option?.label}</bdi>
+        </div>}
+        {transcript?.plan.requiresSignIn ? <PlanSignInAgain openAccount={() => dispatch({type:"toggleAppSettings",open:true,section:"account"})} />
+        : paidPlan.unavailable && <div role="status" className="mb-1 px-2 text-xs text-ink-secondary">
+          {paidPlan.exhausted ? t("limits.windowAtLimit") : paidPlan.failed ? t("planUsage.fetchError") : paidPlan.receiptReview ? t("paidChat.usageReview") : paidPlan.settling ? t("planUsage.loading") : t("model.chooseThreadHint")}
+          <button type="button" className="ms-2 underline" onClick={paidPlan.refresh}>{t("planUsage.refresh")}</button>
+        </div>}
+        {paidPlan.draft.held && <div role="status" data-paid-held="" className="mb-1 px-2 text-xs text-ink-secondary">
+          {paidPlan.draft.held.unconfirmed ? t("browserMedia.unknown") : t("chat.draftBlock.title")}
+          <bdi className="block truncate">{paidPlan.draft.held.text || paidPlan.draft.held.files.documents[0]?.webFileName || t("composer.attachFiles")}</bdi>
+          <button type="button" disabled={busy || locked || files.pending || recording} className="min-h-8 underline"
+            onClick={paidPlan.draft.swap}>{t("chat.editMessage")}</button>
+          <button type="button" disabled={busy || locked || files.pending} className="ms-3 min-h-8 underline"
+            onClick={paidPlan.draft.discardHeld}>{t("composer.failed.dismiss")}</button>
+        </div>}
+        {paidPlan.draft.rejectedForSize && <div role="alert" className="mb-1 px-2 text-xs text-danger">{t("error.plain.tooLarge")}</div>}
+        {paidPlan.needsConfirmation && <div role="alert" className="mb-1 px-2 text-xs text-warning">
+          {t("browserMedia.unknown")}
+          <button type="button" data-paid-retry="" disabled={!hasContent || paidPlan.unavailable || denied || files.pending || busy || locked}
+            className="ms-2 min-h-8 underline" onClick={() => void send(undefined, false, true)}>{t("chat.retry")}</button>
+          <DiscardInterruptedDraft key={paidPlan.draft.key}
+            disabled={busy || locked || recording || files.pending || choosingFile === paidPlan.draft.key}
+            discard={() => {
+              if (paidPlan.isBusy() || !paidPlan.draft.discardInterrupted()) return;
+              files.cancel();
+              files.dismiss();
+              setPaidPlanError("");
+            }} />
+        </div>}
+        {paidPlanError && !paidPlan.needsConfirmation && <div role="alert" className="mb-1 px-2 text-xs text-danger">{paidPlanError}</div>}
         <div data-composer-row className={cn("flex items-end", hasMedia ? "flex-wrap gap-x-1 gap-y-2" : simpleDock ? "gap-1.5" : stacked ? "flex-wrap gap-x-1 gap-y-1.5" : "gap-1")}>
+          {!stacked && planTools}
           <input
+            key={paid ? transcript?.scope : "ordinary"}
             ref={fileInput}
-            accept={import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" ? "image/jpeg,image/png,image/webp,image/bmp,image/avif,image/gif,text/*,.txt,.csv,.tsv,.md,.markdown,.json,.jsonl,.xml,.log,.yaml,.yml,.pdf,.xls,.xlsx,.xlsb,.xlsm,.ods,.docx,.odt,.pptx,.sql,.srt,.vtt,.py,.js,.ts,.css,.html,.java,.cpp,.c,.go,.rs,.toml,.ini" : undefined}
+            accept={paid ? files.accept : import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" ? "image/jpeg,image/png,image/webp,image/bmp,image/avif,image/gif,text/*,.txt,.csv,.tsv,.md,.markdown,.json,.jsonl,.xml,.log,.yaml,.yml,.pdf,.xls,.xlsx,.xlsb,.xlsm,.ods,.docx,.odt,.pptx,.sql,.srt,.vtt,.py,.js,.ts,.css,.html,.java,.cpp,.c,.go,.rs,.toml,.ini" : undefined}
             type="file"
             multiple
             className="hidden"
             onChange={(e) => {
-              void pickFiles(e.target.files);
+              chooseFile(undefined);
+              if (paid) { if (!paidPlan.isBusy()) files.pick(e.target.files, true); }
+              else void pickFiles(e.target.files);
               // Reset so picking the same file again still fires onChange.
               e.target.value = "";
             }}
           />
           {hasMedia && phonePlus}
-          {!locked && simpleDock && (
+          {!paid && !locked && simpleDock && (
             <div className="flex items-center gap-1 shrink-0">
               <ComposerPlusMenu onConnectApps={connectApps} onVoice={openWebVoice} onMedia={onMedia} onAttach={() => fileInput.current?.click()} goal={goal} webFind={webFind} teach={canLearn ? teachTask : undefined} />
               {/* Simple mode shows a mode's chip only while it is on, so a choice made in the tools menu or the bot panel stays in view. */}
@@ -248,7 +400,7 @@ export function Composer(props: ComposerProps) {
           )}
           <MentionTextarea
           wrapperClassName={hasMedia ? "-order-1 basis-full px-1 py-1 sm:py-2" : stacked ? "basis-full" : undefined} ghost={suggestion.text ? <SuggestedReplyGhost text={suggestion.text} onUse={suggestion.accept} /> : undefined}
-          inputRef={inputRef} {...composerFocus}
+          inputRef={inputRef} {...composerFocus} onFocusCapture={paidPlan.prime}
           peers={[...(group ? [...(members ?? []), ...(group.dm ? [] : [...departmentChoices(members ?? []), ...teamDepartmentChoices(bots, state.departmentMeta.members, departmentChoices(members ?? []))]) ] : [...bots.filter((member) => member.id !== bot?.id), ...teamDepartmentChoices(bots, state.departmentMeta.members), ...appChoices]), ...teammates.peers]}
           everyone={Boolean(group && !group.dm)}
           dir="auto"
@@ -259,6 +411,7 @@ export function Composer(props: ComposerProps) {
             if (guest) { guest.edit(e.target.value, (e.nativeEvent as InputEvent).isComposing); return; }
             if (recording) stopDictation();
             if (typedSpaceAgain(text, e.target.value, spaceAfterPick.current)) return; spaceAfterPick.current = null;
+            paidPlan.edit(e.currentTarget);
             editText(e.target.value);
             setCaret(e.target.selectionStart ?? e.target.value.length);
             setDismissedAt(null);
@@ -319,12 +472,12 @@ export function Composer(props: ComposerProps) {
               if (!e.nativeEvent.repeat) micClick();
               return;
             }
-            if (onClearReply && escapeCancelsReply(e.nativeEvent, { replying: Boolean(replyTo), recording })) {
+            if (!paid && onClearReply && escapeCancelsReply(e.nativeEvent, { replying: Boolean(replyTo), recording })) {
               e.preventDefault();
               onClearReply();
               return;
             }
-            if (e.key === "ArrowUp" && !hasContent && onEditLast) {
+            if (!paid && e.key === "ArrowUp" && !hasContent && onEditLast) {
               e.preventDefault();
               onEditLast();
               return;
@@ -332,7 +485,7 @@ export function Composer(props: ComposerProps) {
             if (sendsMessage(e.nativeEvent, sendKey)) {
               e.preventDefault();
               if (
-                quickSteer && !steering &&
+                !paid && quickSteer && !steering &&
                 doubleEnterSteersQueue(steerAgainUntilRef.current, Date.now(), pendingCount, sendable)
               ) {
                 steerAgainUntilRef.current = 0;
@@ -350,13 +503,13 @@ export function Composer(props: ComposerProps) {
           }}
           // Not disabled during an upload: a disabled element drops keyboard focus for good. send() refuses while one
           // is pending.
-          disabled={blocking || locked}
+          disabled={blocking || locked || (paidPlan.enabled && !paidPlan.draft.verified)}
           aria-busy={bot?.awaitingThreadSnapshot || undefined} aria-describedby={suggestion.text || suggestion.completion ? SUGGESTION_HINT_ID : undefined}
           placeholder={suggestion.text ?? composerPlaceholder({
             simple: !advanced, approval: blocking, attaching: attachmentPending, listening: recording,
-            replying: Boolean(replyTo), busy, canSteer: steersNow, queued: pendingCount > 0, busyName, sendLabel, group, members: members ?? [],
-            jevOn: jevRoomRoutingOn(state.config), goal: channelMode === "goal", botName: bot?.name ?? "",
-            setupHint: group ? null : setupRequestPlaceholder(bot, threadId), startsThread: Boolean(onSendGroup),
+            replying: !paid && Boolean(replyTo), busy, canSteer: !paid && steersNow, queued: !paid && pendingCount > 0, busyName, sendLabel, group, members: members ?? [],
+            jevOn: jevRoomRoutingOn(state.config), goal: !paid && channelMode === "goal", botName: bot?.name ?? "",
+            setupHint: group || paid ? null : setupRequestPlaceholder(bot, threadId), startsThread: Boolean(onSendGroup),
           })}
           aria-label={t("composer.placeholder.bot", { name: group ? groupDisplayName(group) : (bot?.name ?? "") })}
             className={cn(
@@ -365,7 +518,8 @@ export function Composer(props: ComposerProps) {
               simpleDock ? "min-h-7 px-0.5 py-1 text-[14px] leading-5" : "min-h-6 py-1 leading-6",
             )}
           />
-          {stacked && (
+          {stacked && planTools}
+          {stacked && !paid && (
             <ComposerAdvancedTools onConnectApps={connectApps} profile={profile} bot={modeBot} task={composerTask} locked={locked} remoteClient={remoteClient}
               onVoice={openWebVoice} onMedia={onMedia} onAttach={() => fileInput.current?.click()} goal={goal} webFind={webFind} teach={canLearn ? teachTask : undefined} approval={approvalChoice}
               callBotId={callShown && bot && !group && !placed ? bot.id : undefined}
@@ -389,7 +543,7 @@ export function Composer(props: ComposerProps) {
             <Square size={simpleDock ? 10 : 14} className="fill-current" />
           </button>
         )}
-        {!locked && <ComposerContextMenu bot={bot} group={group} members={members} handle={contextMenu} className={cn(simpleDock ? "size-7" : "size-8", advanced || singleRow ? "text-ink-secondary hover:bg-raised hover:text-ink" : SIMPLE_CONTROL)} />}
+        {!paid && !locked && <ComposerContextMenu bot={bot} group={group} members={members} handle={contextMenu} className={cn(simpleDock ? "size-7" : "size-8", advanced || singleRow ? "text-ink-secondary hover:bg-raised hover:text-ink" : SIMPLE_CONTROL)} />}
         {micShown && !nextText.pending && (
           <VoiceMessageMic key={draftId} dictating={recording} toggle={micClick}
             attach={allowVoiceMessage ? file => void pickFiles([file]) : undefined} error={setAttachmentNotice}
@@ -407,12 +561,12 @@ export function Composer(props: ComposerProps) {
             className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-app hover:opacity-80">
             <DesktopCallIcon size={16}/>
           </button>}
-        {callShown && bot && !group && !placed && <CallButton bot={bot} placement="composer" fill={advanced || singleRow ? undefined : slot.fill} ink={slot.ink} inverse={singleRow} modeMenu={!stacked} />}
+        {!paid && callShown && bot && !group && !placed && <CallButton bot={bot} placement="composer" fill={advanced || singleRow ? undefined : slot.fill} ink={slot.ink} inverse={singleRow} modeMenu={!stacked} />}
         {callShown && group && !advanced && <GroupCallButton group={group} members={members ?? []} placement="composer" fill={slot.fill} ink={slot.ink} />}
         {sendable && !locked && !nextText.pending && (
           <ComposerSendButton compact={simpleDock} waits={!fork.command && !side.command && busy && !steersNow} label={sendNames.label} title={sendNames.title} look={slot.button}
-            disabled={attachmentPending} onSend={(alternate) => send(followUpFor(alternate))} onChoose={send}
-            menu={!fork.command && !side.command && !group && followUpFor(false) ? { choices: followUpChoices(followUpDefault, canSteer), name: busyName, sendKey: sendLabel, alternateKey: alternateSendLabel(sendKey) } : undefined} />
+            disabled={attachmentPending || (paid && (denied || paidPlan.unavailable || paidPlan.needsConfirmation || !!paidPlan.draft.held?.unconfirmed || busy))} onSend={(alternate) => send(followUpFor(alternate))} onChoose={send}
+            menu={!paid && !fork.command && !side.command && !group && followUpFor(false) ? { choices: followUpChoices(followUpDefault, canSteer), name: busyName, sendKey: sendLabel, alternateKey: alternateSendLabel(sendKey) } : undefined} />
           )}
           </div>
         </div>

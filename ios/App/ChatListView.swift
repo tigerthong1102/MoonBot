@@ -116,6 +116,7 @@ struct ChatListView: View {
     @StateObject private var homeSpeech = SpeechDictation()
     @Binding var homeDraft: String
     @State private var homeImport: HomeChatStarter.ImportTarget?
+    @State private var checkedHomePlan: AccountWorkspaceScope?
     @Binding var homeDraftContext: HomeChatLaunch.Context?
     @State private var searchResults: [SearchHit] = []
     @State private var resultsQuery = ""
@@ -155,8 +156,8 @@ struct ChatListView: View {
         NavigationStack(path: $path) {
             presentedRoster
         }
-        .environment(\.hasHomeDraft, !homeDraft.isEmpty || homeImport != nil ||
-            providerHome.hasUnsavedChanges(in: session.providerHomeScope))
+        .environment(\.hasHomeDraft, homeImport != nil ||
+            session.hasUnsavedHomeChanges(text: homeDraft, provider: providerHome))
         .environmentObject(homeSpeech)
         .onChange(of: query) { _, _ in cancelOpeningSearch() }
         .onChange(of: path.count) { _, _ in cancelOpeningSearch() }
@@ -577,7 +578,7 @@ struct ChatListView: View {
     private var homePage: some View {
         Group {
             if let connection = session.connection, !awaitingWorkspace {
-                HomeChats(store: ThreadShortcuts(connection), canSwitch: { canSwitchFromHome }) { scope in
+                HomeChats(checkedPlan: $checkedHomePlan, store: ThreadShortcuts(connection), canSwitch: { canSwitchFromHome }) { scope in
                     guard homeIsVisible, scope == session.homeCompanyScope, iconPhase == .active else { return }
                     homeSpeech.stop()
                     homeComposerFocused = false
@@ -604,8 +605,12 @@ struct ChatListView: View {
         .contentShape(Rectangle())
         .simultaneousGesture(TapGesture().onEnded { homeComposerFocused = false })
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            HomeChatStarter(focused: $homeComposerFocused, importing: $homeImport, draft: $homeDraft,
-                            draftContext: $homeDraftContext, connectApps: { tab = .connect }) { path.append($0) }
+            if let scope = session.accountWorkspaceScope, checkedHomePlan != scope, canSwitchFromHome {
+                ProgressView()
+            } else {
+                HomeChatStarter(focused: $homeComposerFocused, importing: $homeImport, draft: $homeDraft,
+                                draftContext: $homeDraftContext, connectApps: { tab = .connect }) { path.append($0) }
+            }
         }
         .sheet(item: $companyWorkspace) { scope in
             if scope.identity == session.homeCompanyIdentity {

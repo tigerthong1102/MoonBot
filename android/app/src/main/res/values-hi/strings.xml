@@ -508,7 +508,11 @@
     <string name="twin_profile_review">समीक्षा के लिए सहेजें</string>
     <string name="phone_twin_sensitive">सेव करने से पहले लॉगिन या भुगतान की जानकारी हटाएँ। रोकी गई सामग्री सेव नहीं की गई।</string>
     <string name="usage_account">खाता</string>
+    <string name="usage_add_ai_credits">StartupBot क्रेडिट</string>
     <string name="usage_billing">बिलिंग</string>
+    <string name="usage_plan_period_end">मौजूदा अवधि की समाप्ति</string>
+    <string name="usage_plan_auto_renew">अपने आप नवीनीकरण</string>
+    <string name="usage_plan_no_renewal">बिना नवीनीकरण के समाप्ति</string>
     <string name="usage_see_plans">AI प्लान देखें</string>
     <string name="usage_plans_account">ब्राउज़र में उसी StartupBot खाते से साइन इन करें।</string>
     <string name="usage_title">शेष राशि और इस्तेमाल का ब्योरा</string>
@@ -516,6 +520,7 @@
     <string name="usage_expiry">अगले क्रेडिट की समय सीमा</string>
     <string name="usage_byok">आज आपकी अपनी API कुंजी का इस्तेमाल (UTC)</string>
     <string name="usage_settled">इस्तेमाल का शुल्क जिसका निपटान हो चुका है</string>
+    <string name="usage_receipt_review">उपयोग की समीक्षा की जा रही है।</string>
     <string name="usage_pending">आरक्षित राशि जिसका निपटान बाकी है</string>
     <string name="usage_failed">शेष राशि और इस्तेमाल का ब्योरा उपलब्ध नहीं है। रीफ़्रेश करके देखें।</string>
     <string name="usage_refresh">शेष राशि और इस्तेमाल का ब्योरा रीफ़्रेश करें</string>

@@ -508,7 +508,11 @@
     <string name="twin_profile_review">Сохранить для проверки</string>
     <string name="phone_twin_sensitive">Перед сохранением удалите данные для входа или оплаты. Заблокированное содержимое не сохранено.</string>
     <string name="usage_account">Аккаунт</string>
+    <string name="usage_add_ai_credits">Кредиты StartupBot</string>
     <string name="usage_billing">Оплата</string>
+    <string name="usage_plan_period_end">Конец текущего периода</string>
+    <string name="usage_plan_auto_renew">Автопродление</string>
+    <string name="usage_plan_no_renewal">Окончание без продления</string>
     <string name="usage_see_plans">Посмотреть тарифы ИИ</string>
     <string name="usage_plans_account">Войдите в браузере в тот же аккаунт StartupBot.</string>
     <string name="usage_title">Баланс и использование ИИ</string>
@@ -516,6 +520,7 @@
     <string name="usage_expiry">Ближайшая дата истечения срока действия средств</string>
     <string name="usage_byok">Расходы по вашему API-ключу за сегодня (UTC)</string>
     <string name="usage_settled">Фактические расходы</string>
+    <string name="usage_receipt_review">Идёт проверка расхода лимита.</string>
     <string name="usage_pending">Зарезервировано до расчёта</string>
     <string name="usage_failed">Не удалось получить данные о балансе и использовании ИИ. Попробуйте обновить их.</string>
     <string name="usage_refresh">Обновить данные о балансе и использовании ИИ</string>

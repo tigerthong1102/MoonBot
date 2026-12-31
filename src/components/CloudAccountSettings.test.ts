@@ -17,7 +17,7 @@ import { SignOutConfirm } from "./settings/SignOutConfirm";
 type Node = ReactElement<{ children?: ReactNode; onClick?: () => void }>;
 function nodes(value: ReactNode): Node[] { if (!isValidElement(value)) return []; const node = value as Node; return [node, ...Children.toArray(node.props.children).flatMap(nodes)]; }
 // Settings shows the account and the plan on two pages, from one component; both are rendered here, from the same state.
-function render(props?: { linkRequest?: number; cloudHome?: boolean; teamHome?: { name: string; cloudPage?: string }; onConnectPhone?: () => void; onAddCloud?: () => void; onSignIn?: () => void }) {
+function render(props?: { hasAIPlan?: boolean; linkRequest?: number; cloudHome?: boolean; teamHome?: { name: string; cloudPage?: string }; onConnectPhone?: () => void; onAddCloud?: () => void; onSignIn?: () => void }) {
   f.effects = []; let html = ""; const trees: ReactNode[] = [];
   for (const part of ["account", "plan", "sign-out"] as const) {
     f.index = 0; let tree: ReactNode; function Capture() { tree = CloudAccountSettings({ ...props, part }); return tree; }
@@ -50,6 +50,10 @@ it("a free account starts in the Add a Cloud dialog, but only a verified native 
   expect(onAddCloud).toHaveBeenCalledOnce(); expect(bridge.openDashboard).not.toHaveBeenCalled();
   expect(render().html).not.toContain(">Pro<");
   push({ ...free, entitlement: { plan: "pro", status: "active", expiresAt: null, version: 1 } }); expect(render().html).toContain(">Pro<");
+  const combined = render({ hasAIPlan: true }).html;
+  expect(combined).toContain("StartupBot Cloud · Pro");
+  expect(combined).toContain("View Cloud plans");
+  expect(combined).not.toContain(">Pro<");
   push({ status: "unavailable" }); expect(render().html).not.toContain(">Pro<");
   push({ status: "reauth-required" }); expect(render().html).not.toContain(">Pro<");
 });
@@ -598,4 +602,17 @@ it("a Team plan has no Cloud of its own: the team's Cloud under its name, Open {
   all(render().html, ["Your team&#x27;s Cloud", "Setting up your team&#x27;s Cloud"]);
   push({ ...onTeam({ status: "ready", origin: "https://omb-t-2.fly.dev" }), entitlement: { plan: "pro", tier: "pro", status: "active", expiresAt: 1_900_000_000_000, version: 3 } });
   all(render().html, ["Setting up the Cloud"]); none(render().html, ["data-cloud-phone"]);
+});
+it("labels signed-out Cloud separately beside a verified AI pass", async () => {
+  await ready();
+  const {html} = render({ hasAIPlan: true });
+  expect(html).toContain("StartupBot Cloud");
+  expect(html).not.toContain("No personal plan shown");
+  expect(html).not.toContain("Already have a plan?");
+});
+it("labels free Cloud separately beside a verified AI pass", async () => {
+  await ready(free);
+  const {html} = render({ hasAIPlan: true });
+  expect(html).toContain("StartupBot Cloud");
+  expect(html).not.toContain("No personal plan shown");
 });

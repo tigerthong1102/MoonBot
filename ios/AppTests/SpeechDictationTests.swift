@@ -1,5 +1,6 @@
 import XCTest
 import Speech
+import UIKit
 import CompanionCore
 @testable import StartupBot
 
@@ -16,6 +17,19 @@ final class SpeechDictationTests: XCTestCase {
             print("QA-SPEECH-ROUTE", language.rawValue, match?.locale.identifier ?? "unsupported", match?.isAvailable == true, match?.supportsOnDeviceRecognition == true)
         }
         print("QA-SPEECH-AUTH", SFSpeechRecognizer.authorizationStatus().rawValue)
+    }
+
+    @MainActor
+    func testPaidPermissionWaitsForForegroundButStopsOnBackgroundOrCancellation() async {
+        var phases: [UIApplication.State] = [.inactive, .inactive, .active]
+        let resumed = await SpeechDictation.permissionReturnedToForeground(state: { phases.removeFirst() }, pause: {})
+        XCTAssertTrue(resumed)
+        let background = await SpeechDictation.permissionReturnedToForeground(state: { .background }, pause: { XCTFail() })
+        XCTAssertFalse(background)
+        let cancelled = await SpeechDictation.permissionReturnedToForeground(state: { .inactive }, pause: { throw CancellationError() })
+        XCTAssertFalse(cancelled)
+        let timedOut = await SpeechDictation.permissionReturnedToForeground(state: { .inactive }, pause: {})
+        XCTAssertFalse(timedOut)
     }
 
     @MainActor

@@ -1177,6 +1177,54 @@ class Session(
         }
     }
 
+    suspend fun checkMobilePlus(scope: AccountWorkspaceScope): MobilePlusCheck =
+        boundWorkspaceRequest<MobilePlusCheck>(scope) { origin, confirm ->
+            val owner = origin.mobileHistoryScope(confirm)
+            val status = origin.plusStatus(owner.historyGeneration, confirm) ?: return@boundWorkspaceRequest MobilePlusCheck.Inactive
+            val plan = MobilePlus.read(origin.plusSessionID, scope, owner, status) ?: return@boundWorkspaceRequest MobilePlusCheck.Inactive
+            if (plan.matches(origin.mobileHistoryScope(confirm))) MobilePlusCheck.Active(plan) else MobilePlusCheck.Unavailable
+        } ?: MobilePlusCheck.Unavailable
+
+    suspend fun mobilePlus(scope: AccountWorkspaceScope): MobilePlus? = (checkMobilePlus(scope) as? MobilePlusCheck.Active)?.plan
+
+    suspend fun sendPlus(
+        plan: MobilePlus, approval: MobileChatSharing.Choice, id: UUID, model: String, text: String, history: List<PlusTurn>,
+        attachments: List<PendingMessageAttachment> = emptyList(),
+        onDispatch: () -> Unit = {},
+        onTooLarge: () -> Unit = {},
+        onText: (String) -> Unit,
+    ): PlusTurn? = boundWorkspaceRequest(plan.scope) { origin, confirm ->
+        fun permitted() = accountWorkspaceScope == plan.scope && mobileSharing.permits(origin.connection) &&
+            mobileSharing.permitsStep(plan.scope.connectionId, approval)
+        if (!permitted() || !plan.canSend(model) || !plan.matches(origin.mobileHistoryScope(confirm))) {
+            return@boundWorkspaceRequest null
+        }
+        val reply = StringBuilder()
+        var result: PlusTurn? = null
+        origin.plusDraft(plan, id, model, text, history, attachments) {
+            confirm()
+            check(permitted() && plan.canSend(model))
+            onDispatch()
+        }.collect { event ->
+            check(permitted())
+            when (event) {
+                PlusEvent.TooLarge -> onTooLarge()
+                is PlusEvent.Text -> {
+                    reply.append(event.value)
+                    onText(event.value)
+                }
+                is PlusEvent.Done -> result = PlusTurn(
+                    plan, text, reply.toString(), event.truncated, event.historyTruncated,
+                    routedModel = event.model.takeIf { model == PlanModels.AUTO },
+                    effectiveModel = event.model ?: model.takeUnless { it == PlanModels.AUTO },
+                    attachmentNames = attachments.map { it.name },
+                )
+            }
+        }
+        if (!permitted() || !plan.matches(origin.mobileHistoryScope(confirm)) || !permitted()) null
+        else result
+    }
+
     suspend fun discoverAccountWorkspace(scope: AccountWorkspaceScope): AccountAgentWorkspace? {
         return boundWorkspaceRequest(scope) { origin, confirm ->
             val history = origin.mobileHistoryScope(confirm)

@@ -154,7 +154,7 @@ object AttachmentImport {
         )
     }
 
-    private fun readBounded(resolver: ContentResolver, uri: Uri, limit: Int): ByteArray? {
+    internal fun readBounded(resolver: ContentResolver, uri: Uri, limit: Int): ByteArray? {
         val input = runCatching { resolver.openInputStream(uri) }.getOrNull() ?: return ByteArray(0)
         input.use { source ->
             val out = ByteArrayOutputStream()
@@ -186,6 +186,9 @@ object AttachmentImport {
         bitmap.recycle()
         return if (written) out.toByteArray() else null
     }
+
+    internal fun pickedName(resolver: ContentResolver, uri: Uri): String =
+        safeName(displayName(resolver, uri) ?: "file")
 
     private fun displayName(resolver: ContentResolver, uri: Uri): String? {
         val cursor = runCatching {

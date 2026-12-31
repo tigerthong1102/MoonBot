@@ -143,6 +143,7 @@ internal fun ProviderChooser(
     canPair: Boolean = true,
     signIn: (() -> Unit)? = null,
     showDiagnostics: (() -> Unit)? = null,
+    showHint: Boolean = true,
 ) {
     val context = LocalContext.current
     val directory = remember(context) {
@@ -163,7 +164,7 @@ internal fun ProviderChooser(
     fun close() { computer = null; routerLogin = false }
 
     if (enterKey != null) {
-        Text(stringResource(R.string.phone_home_hint), Modifier.fillMaxWidth().padding(bottom = 12.dp),
+        if (showHint) Text(stringResource(R.string.phone_home_hint), Modifier.fillMaxWidth().padding(bottom = 12.dp),
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleSmall)
         Button(onClick = enterKey, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {

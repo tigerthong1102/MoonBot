@@ -14,7 +14,8 @@ function evidenceText(text) {
   return normalizeFigures(text).replace(/(\*\*|__|\*|_|\x60)([^\n]{1,200}?)\1/gu,(original,mark,inside,index,source)=>{
     const left=source[index-1]??"", right=source[index+original.length]??"";
     if (/\d/u.test(left) && /^\d/u.test(inside) || /\d/u.test(right) && /\d$/u.test(inside)) return original;
-    if (mark.includes("_") && /\p{L}/u.test(left) && /\p{L}/u.test(right)) return original;
+    if (mark.includes("_") && (/[\p{L}\p{N}]/u.test(left) && /^[\p{L}\p{N}]/u.test(inside) ||
+        /[\p{L}\p{N}]$/u.test(inside) && /[\p{L}\p{N}]/u.test(right))) return original;
     return inside;
   });
 }
@@ -94,21 +95,39 @@ function moneyReferences(text) {
 // A reply can copy every amount correctly and still reverse the ranking.
 // Compare direct claims only, on a common stated basis. A separate discount,
 // exchange rate or longer horizon needs its own evidence.
-function quotedPrice(raw,after) {
+const billingUnits=new Map([
+  ["monthly","month"],["mo","month"],["months","month"],["tháng","month"],
+  ["quarterly","quarter"],["qtr","quarter"],["quarters","quarter"],
+  ["yearly","year"],["annually","year"],["annual","year"],["yr","year"],["annum","year"],["years","year"],["năm","year"],
+  ["daily","day"],["days","day"],["ngày","day"],["weekly","week"],["weeks","week"],["wk","week"],["tuần","week"],
+  ["one-time","once"],["one-off","once"],
+]);
+// Keep the complete denominator for restatements. Only collapse a calendar
+// cycle when comparing like quantities, e.g. per user per year vs user/month.
+function priceUnit(after) {
+  const units=[];
+  let rest=after;
+  while (rest) {
+    const match=/^ *(?:(?:per |an? |each |\/ *)(?:(\d+) )?(?:calendar )?([\p{L}-]+)|(monthly|quarterly|yearly|annually|daily|weekly|once|one-time|one-off))(?!\p{L})/u.exec(rest);
+    if (!match) break;
+    const name=match[2]??match[3];
+    units.push((match[1] ? match[1]+" " : "")+(billingUnits.get(name)??name));
+    rest=rest.slice(match[0].length);
+  }
+  return units.join("/");
+}
+function quotedPrice(raw,unit,ambiguous) {
   const amount=/^(usd|eur|gbp|jpy|vnd|[$€£₫¥])(\d{1,12}(?:[.,]\d{1,2})?)$/u.exec(
     raw.replace(/^(\d+(?:[.,]\d+)?)(usd|eur|gbp|jpy|vnd|[$€£₫¥])$/u,"$2$1"));
-  if (!amount) return;
+  if (!amount || ambiguous.has(amount[1])) return;
   const currency=({"€":"eur","$":"usd","£":"gbp","₫":"vnd","¥":"jpy"})[amount[1]] ?? amount[1];
   const cents=Math.round(Number(amount[2].replace(",","."))*100);
-  // Compare recurring quotes on a common cycle, without estimating the
-  // length of a calendar month in days or mixing up front and recurring fees.
-  const frequency=/^ *(?:(?:per |a |each |\/ *)([\p{L}\d-]+)|(monthly|quarterly|yearly|annually|daily|weekly))(?!\p{L})/u.exec(after);
-  const unit=frequency?.[1] ?? frequency?.[2];
-  if (!unit) return {currency,basis:"once",value:cents};
-  const perYear=new Map([["month",12],["monthly",12],["tháng",12],["quarter",4],["quarterly",4],["year",1],["yearly",1],["annually",1],["năm",1]]).get(unit);
-  if (perYear) return {currency,basis:"year",value:cents*perYear};
-  if (/^(?:day|daily|ngày|week|weekly|tuần)$/u.test(unit)) return {currency,basis:"week",value:cents*(/^(?:day|daily|ngày)$/u.test(unit)?7:1)};
-  return {currency,basis:"per "+unit,value:cents};
+  const parts=unit.split("/");
+  const cycle=parts.pop();
+  if (cycle==="month" || cycle==="quarter" || cycle==="year")
+    return {currency,basis:[...parts,"year"].join("/"),value:cents*(cycle==="month"?12:cycle==="quarter"?4:1)};
+  if (cycle==="day" || cycle==="week") return {currency,basis:[...parts,"week"].join("/"),value:cents*(cycle==="day"?7:1)};
+  return {currency,basis:unit||"once",value:cents};
 }
 function contradictsPrice(text,bySubject) {
   const claims=evidenceText(text).split(/[;!。\n]|\.(?=\s|$)/u);
@@ -143,10 +162,18 @@ export function hasNewFigure(goal,reply,statement) {
   // Enrich the exact occurrence that inherited the currency. A duration
   // cannot become a price because it shares a numeral with another order.
   const aliases=sharedCashAmounts(goal,statement);
-  const roles=new Map(), bySubject=new Map(), prices=new Map();
+  const roles=new Map(), bySubject=new Map(), prices=new Map(), terms=new Map();
   function record(map,key,value) {
     if (!map.has(key)) map.set(key,new Set());
     map.get(key).add(value);
+  }
+  // Never infer USD or JPY from a shared symbol against a conflicting
+  // denomination. An exchange rate is outside this direct comparison.
+  const ambiguous=new Set();
+  for (const code of goal.toUpperCase().match(/\b[A-Z]{3}\b/gu)??[]) {
+    if (!currencyCodes.has(code) || ambiguousCurrencyWord(code)) continue;
+    if (code!=="USD") ambiguous.add("$");
+    if (code!=="JPY") ambiguous.add("¥");
   }
   const inherited=new Set();
   for (const {value,role,subject,index,after} of moneyReferences(statement)) {
@@ -162,13 +189,28 @@ export function hasNewFigure(goal,reply,statement) {
     record(bySubject,key,value);
     if (alias) record(bySubject,key,alias);
     // Multiple quotes for one option need clarification, not a guess.
-    if (role==="cost") prices.set(subject,prices.has(subject) ? undefined : quotedPrice(alias ?? value,after));
+    if (role==="cost") {
+      const unit=priceUnit(after);
+      record(terms,key+":"+value,unit);
+      if (alias) record(terms,key+":"+alias,unit);
+      const price=quotedPrice(alias ?? value,unit,ambiguous);
+      const prior=prices.get(subject);
+      if (!prices.has(subject)) prices.set(subject,price);
+      else if (!price || prior?.currency!==price.currency || prior.basis!==price.basis || prior.value!==price.value)
+        prices.set(subject,undefined);
+    }
   }
-  for (const {value,role,subject} of proposed) {
+  for (const {value,role,subject,after} of proposed) {
     if (!allowed.has(value) && (!role || !inherited.has(value+":"+role) || conflictingUnits.test(prose))) return true;
     if (role && roles.has(value) && !roles.get(value).has(role)) return true;
     const matches=subject && bySubject.get(subject+":"+role);
     if (matches && !matches.has(value)) return true;
+    // Quoting the right number with a different billing unit is still a
+    // different offer. Compare the original terms before annualizing.
+    if (matches && role==="cost") {
+      const unit=priceUnit(after);
+      if (unit && !terms.get(subject+":"+role+":"+value)?.has(unit)) return true;
+    }
   }
   return prices.size>1 && contradictsPrice(prose,prices);
 }

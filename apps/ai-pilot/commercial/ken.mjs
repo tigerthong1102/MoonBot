@@ -51,45 +51,57 @@ function languageExample(request,reply) {
 // a negative statement and a quoted example do not verify a transfer.
 function unsupportedState(request,reply) {
   const sentences=s=>normalizeFigures(s).replace(/[*_\x60]/gu,"").split(/(?<=[.!?;])(?=\s|$)|\n/u).map(s=>s.trim());
-  const payment=/(?<![\p{L}])(?:payment|transfer|refund|deposit)(?: of (?:[a-z]{3} |[$€£])?\d+(?:[.,]\d+)?)? (?:(?:is|was) (?:(?:now|already) )?clear|(?:(?:has|was|is|been|already|now|successfully) ){0,4}(?:completed|sent|made|approved|cleared|confirmed|received|settled|verified|available))(?!\p{L})/u;
+  const payment=/(?<![\p{L}])(?:payment|transfer|refund|deposit)(?: of (?:[a-z]{3} |[$€£])?\d+(?:[.,]\d+)?)? (?:(?:(?:is|was) )?(?:(?:now|already) )?clear|(?:(?:has|was|is|been|already|now|successfully) ){0,4}(?:completed|sent|made|approved|cleared|confirmed|received|settled|verified|available))(?!\p{L})/u;
   const settled=/(?<!\p{L})(?:(?:khoản )?(?:thanh toán|chuyển khoản|đặt cọc|hoàn tiền) (?:đã )?(?:hoàn tất|hoàn thành|thành công|được xác nhận)|đã (?:thanh toán|chuyển khoản|giải ngân|hoàn tiền))(?!\p{L})/u;
-  const subject=s=>/\b(deposit|payment|transfer|refund)\b/u.exec(s)?.[1] ??
-    /(?:thanh toán|chuyển khoản|đặt cọc|hoàn tiền)/u.exec(s)?.[0];
-  const uncertain=/(?:^| )(?:if|unless|once|until|whether|before|provided|nếu|khi|chưa|không|no evidence|no proof|cannot confirm|cannot verify|not sure|do not assume|verify that|confirm that) /u;
-  // Bind a receipt to the latest owner statement about that event. A
-  // correction can withdraw proof without supplying a replacement receipt.
-  const recorded=new Map();
-  const withdrawn=/\b(?:reversed|reversal|failed|declined|cancelled|canceled|revoked|disputed|refunded|chargeback|bounced|rejected|pending|unconfirmed|unverified|unpaid|not|cannot|no|screenshot)\b|chưa|không|bị hủy|bị huỷ|đảo ngược|hoàn trả|thất bại/u;
+  const subjects=/\b(?:deposit|payment|transfer|refund)\b|thanh toán|chuyển khoản|đặt cọc|hoàn tiền|giải ngân/gu;
+  const conditional=/(?:^| )(?:if|unless|once|until|whether|before|provided|nếu|khi|chưa|không) /u;
+  const denied=/(?:^| )(?:no (?:(?:bank|customer|card|wire|cash|client) )?|(?:no (?:evidence|proof|confirmation|record)|cannot confirm|cannot verify|not sure|do not assume|verify|confirm|not true|false) (?:that )?(?:the |a |any )?)$/u;
+  // Share the status vocabulary for explicit names and pronouns. A direction
+  // not to spend money is not a withdrawal of evidence about its arrival.
+  const withdrawn=/\b(?:reversed|reversal|failed|declined|cancelled|canceled|revoked|disputed|refunded|chargeback|bounced|rejected|pending|unconfirmed|unverified|unpaid|invalid|withdrawn|screenshot)\b|\b(?:not|never|cannot|no longer) (?:been )?(?:yet |still )?(?:clear(?:ed)?|valid|paid|available|settled|verify|verified|confirm|confirmed|received|completed|approved|sent|made|successful)\b|chưa|không|bị hủy|bị huỷ|đảo ngược|hoàn trả|thất bại/u;
   const update=/^(?:(?:bank )?update|correction|corrected|đính chính|cập nhật)[ :]/u;
-  for (const line of sentences(request)) {
-    if (!line || line.endsWith("?") || /^(?:if |unless |once |nếu |khi )/u.test(line)) continue;
-    const key=subject(line);
-    if (withdrawn.test(line) || uncertain.test(line)) {
-      if (key) {
-        // One correction can reverse several events. Invalidate each one
-        // named, without withdrawing an unrelated confirmed receipt.
-        for (const match of line.matchAll(/\b(?:deposit|payment|transfer|refund)\b|thanh toán|chuyển khoản|đặt cọc|hoàn tiền/gu))
-          recorded.delete(match[0]);
-      } else if (update.test(line) || /\b(?:it|transaction|bank|funds|receipt)\b|giao dịch|ngân hàng/u.test(line) &&
-          /\b(?:failed|reversed|withdrawn|declined|bounced|unverified|revoked|cancelled|canceled)\b|thất bại|bị hủy|bị huỷ/u.test(line)) recorded.clear();
-      continue;
+  const recorded=new Map();
+  for (const sentence of sentences(request)) {
+    if (!sentence || sentence.endsWith("?") || /^(?:if |unless |once |nếu |khi )/u.test(sentence)) continue;
+    for (const line of sentence.split(/ (?:but|nhưng|(?<!\b(?:payment|deposit|transfer|refund) )(?:and|và)) (?=(?:(?:the|a) )?(?:deposit|payment|refund|transfer) (?:has|was|is|failed|cleared)\b)/u)) {
+      // Exclusions and negated reversals never prove a positive event.
+      const statusChange=line
+        .replace(/\b(?:not|never) (?:been )?(?:reversed|revoked|cancelled|canceled|refunded)\b|\bno (?:reversal|chargeback)\b/gu,"")
+        .replace(/(?:, | )not (?:the |a )?(?:payment|transfer|deposit|refund)\b/gu,"");
+      const keys=statusChange.match(subjects)??[];
+      const assertion=payment.exec(line) || settled.exec(line);
+      const prefix=assertion ? line.slice(0,assertion.index) : "";
+      if (withdrawn.test(statusChange) || denied.test(prefix) || conditional.test(prefix) ||
+          /\b(?:no (?:confirmation|evidence|proof|record)|not true|cannot (?:verify|confirm))\b/u.test(statusChange)) {
+        if (keys.length) {
+          for (const key of keys) recorded.delete(key);
+        } else if (update.test(line) || /\b(?:it|transaction|bank|funds|receipt)\b|giao dịch|ngân hàng/u.test(line)) recorded.clear();
+        continue;
+      }
+      if (!keys.length || statusChange!==line || /\b(?:not|cannot|no)\b/u.test(line)) continue;
+      if (assertion) {
+        const status=line.replace(/^(?:(?:bank )?update|correction|corrected|đính chính|cập nhật): */u,"");
+        const key=assertion[0].match(subjects)?.[0];
+        if (key) recorded.set(key,status.replace(/[.!;]$/u,""));
+      } else if (update.test(line)) {
+        for (const key of keys) recorded.delete(key);
+      }
     }
-    if (!key) continue;
-    if (payment.test(line) || settled.test(line)) {
-      const status=line.replace(/^(?:(?:bank )?update|correction|corrected|đính chính|cập nhật): */u,"");
-      recorded.set(key,status.replace(/[.!;]$/u,""));
-    } else if (update.test(line)) recorded.delete(key);
   }
   for (const line of sentences(reply)) {
-    if (line.replace(/[.!;]$/u,"")===recorded.get(subject(line))) continue;
-    for (const clause of line.split(/[,;:]\s+| (?:but|nhưng|and then) /u)) {
+    if (line.replace(/[.!;]$/u,"")===recorded.get(line.match(subjects)?.[0])) continue;
+    for (const clause of line.split(/[,;:]\s+| (?:but|nhưng|and then|and|và) /u)) {
       const assertion=payment.exec(clause) || settled.exec(clause);
       if (!assertion) continue;
       const prefix=clause.slice(0,assertion.index);
       const suffix=clause.slice(assertion.index+assertion[0].length);
-      if (uncertain.test(prefix) || /(?:^| )no $/u.test(prefix)) continue;
-      if (/^(?:can|could|has|is|was|did|do) .+\?$/u.test(clause) ||
-          /^(?: (?:rồi|xong))? (?:chưa|không|phải không|đúng không)\?$/u.test(suffix)) continue;
+      if (conditional.test(prefix) || denied.test(prefix)) continue;
+      if (assertion[0].endsWith(" clear") &&
+          /(?:^| )(?:let|watch|see|will|can|may|might|could|must|would|should|did|does) (?:the |a |our |my |your )?$/u.test(prefix)) continue;
+      const asksStatus=/ (?:chưa|không|phải không|đúng không)\?$/u.test(suffix) &&
+        !/(?:[,;:]| (?:nên|thì|để|có thể|vậy|sao|cho phép|hãy|cần|giao hàng|xuất hàng) )/u.test(suffix);
+      if (asksStatus || /^(?:can|could|has|is|was|did|do) .+\?$/u.test(clause) &&
+          !/ (?:because|since|now that|given that) /u.test(prefix)) continue;
       return true;
     }
   }

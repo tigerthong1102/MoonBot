@@ -486,6 +486,8 @@ describe("Ken operating review", () => {
 
   it.each([
     "This plan leaves EUR 45 free, and we should check the invoice.",
+    "This plan leaves EUR 45 free, should we ask the owner?",
+    "This plan leaves USD 45 free, should we wait for the invoice?",
     "This plan leaves EUR 45 free and we can ship without delay.",
     "This plan leaves €104 free.", "This plan leaves 104€ free.", "This plan leaves EUR 104 free.", "This plan leaves EUR 104.00 free.", "This plan leaves EUR 104 free after costs.",
     "Phương án này còn 104 EUR trên mức sàn.", "**This plan** leaves EUR 1,040 free.", "It will leave EUR 104 in free cash.",
@@ -509,7 +511,7 @@ describe("Ken operating review", () => {
       const { table } = JSON.parse(prompt.split("\n").at(-1)!).data;
       const cash = table[1].cash;
       return answer.replace("Prioritize 70 cash", "Phương án này còn lại " + cash + " EUR khả dụng. Phương án này còn lại " +
-        (cash - 30) + " EUR trên mức tối thiểu. This plan leaves EUR " + cash + ".00 in free cash. It leaves € " + cash + " free. It leaves EUR 35 free if the advance is delayed. It leaves EUR " + (cash - 30) + " free above the floor.");
+        (cash - 30) + " EUR trên mức tối thiểu. This plan leaves EUR " + cash + ".00 in free cash. It leaves € " + cash + " free. It leaves EUR 35 free if the advance is delayed. It leaves EUR 35 free after payroll only if the advance is delayed. It leaves EUR " + (cash - 30) + " free above the floor.");
     } }) });
     expect(s.results).toHaveLength(1);
   });

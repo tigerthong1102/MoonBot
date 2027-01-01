@@ -509,7 +509,7 @@ function TaskCycle({ group, threadId, closed }: CycleProps) {
             </p>}
           {uploads.map(kind => <Fragment key={kind}>
             <label className="relative block w-fit max-w-full">
-              <input className="peer sr-only" disabled={busy} data-review-file={kind} type="file" accept=".json"
+              <input className="peer sr-only top-1/2" disabled={busy} data-review-file={kind} type="file" accept=".json"
                 aria-invalid={error?.file === kind || undefined} aria-describedby={error?.file === kind ? alertId : undefined} onChange={e => {
                 const file = e.target.files?.[0]; e.target.value = "";
                 if (!file) return;

@@ -448,14 +448,15 @@ it.each(["statement", "correct", "expired", "cancel", "refused"])("handles a pau
   try {
     vi.stubGlobal("ogb", { platform: "darwin" });
     save.mockClear();
-    save.mockResolvedValue({ seats: [], schedule: {
+    const paused = { seats: [], schedule: {
       key: "paused", revision: 7, state: "paused", pending: false, due: Date.now() + 12 * 3_600_000,
       ratings: [], count: 1, config: { goal: "Continuity", warning: 20, unit: "USD" },
       last: { asOf: Date.now(), headroom: 90, accounts: {}, operations: {}, decision: { pick: 0 }, advice: [],
         evidence: { checks: [], options: [
           { pick: 0, spareCash: 75, plan: { jobs: ["X"], cover: null } }] },
         analysis: { options: [{ jobs: ["X"], cover: null, expected: [4, 5, 6] }], risks: [], costsOfInaction: [4, 5, 6] } },
-    } });
+    } };
+    save.mockResolvedValue(paused);
     flushSync(() => root.render(createElement(KenCycle, { group: { id: "team" } as Group, threadId: "job", closed: false })));
     const review = node.querySelector("details")!;
     flushSync(() => { review.open = true; review.dispatchEvent(new Event("toggle")); });
@@ -516,7 +517,10 @@ it.each(["statement", "correct", "expired", "cancel", "refused"])("handles a pau
       await new Promise(resolve => setTimeout(resolve, 0));
       expect(input.isConnected && input.disabled).toBe(true);
       expect(node.querySelector('[role="status"]')?.textContent).toContain("Saved");
+      save.mockResolvedValueOnce({ seats: [], schedule: { ...paused.schedule, revision: 8,
+        pendingStatement: { source: "Fresh ledger", asOf: Date.now() } } });
       await read();
+      await vi.waitFor(() => expect(node.textContent).toContain("Fresh ledger"));
     }
     await vi.waitFor(() => expect(input.disabled).toBe(false));
     expect(posts()).toHaveLength(1);

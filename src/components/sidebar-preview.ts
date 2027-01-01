@@ -25,10 +25,16 @@ export function lastPreviewable<T extends { kind: string }>(messages: readonly T
   return messages?.findLast((message) => !isReceipt(message) && message.kind !== "screen" && !isSavedToThreadLine(message as { tool?: { nameCode?: string } }));
 }
 
+function isAgentIntro(message: Message): boolean {
+  // Older greetings may carry only the setup card or its choices after dismissal.
+  return message.role === "bot" && (message.helperIntro === true ||
+    (message.kind === "text" && (message.initialGreeting === true || message.setupOffer === true || message.setupChoices !== undefined)));
+}
+
 /** Skip generated greetings only in the simple agent list. Keep the timeline and activity intact. */
 export function agentListPreview(messages: Message[]): Message[] {
   const last = lastPreviewable(messages);
-  return last && quotedLine(messages, last, false).helperIntro ? messages.filter(m => !m.helperIntro) : messages;
+  return last && isAgentIntro(quotedLine(messages, last, false)) ? messages.filter(m => !isAgentIntro(m)) : messages;
 }
 
 export function botPreview(bot: Bot, visible: Message[], instances: InstanceInfo[], advanced: boolean): string {

@@ -72,5 +72,5 @@ export function setupRequestLine(language?: string): string {
 export function initialGreetingMessage(name: string, language: string | (() => string), offerSetup = false, person?: string) {
   const spoken = typeof language === "function" ? language() : language;
   const text = initialGreeting(name, spoken, person);
-  return { role: "bot", kind: "text", text, ...(offerSetup ? { setupOffer: true as const, setupChoices: setupChoices(spoken) } : {}) } as const;
+  return { role: "bot", kind: "text", text, initialGreeting: true, ...(offerSetup ? { setupOffer: true as const, setupChoices: setupChoices(spoken) } : {}) } as const;
 }

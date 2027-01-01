@@ -159,6 +159,23 @@ describe("bot-first sidebar", () => {
     expect(render(intro)).toContain("your helper");
   });
 
+  it.each([{ initialGreeting: true }, { setupOffer: true }, { setupChoices: ["Finance"] }] as const)(
+    "keeps generated welcomes out of Simple previews without matching by text (%j)", fields => {
+      fixture.showThreads = false;
+      const text = "Hi Fixture, welcome to Atlas";
+      const seed = { id: "welcome", kind: "text", role: "bot", text, at: 5, ...fields } as Bot["messages"][number];
+      const render = (messages: Bot["messages"]) => renderToStaticMarkup(createElement(BotListItem,
+        rowProps("comfortable", { ...quiet, messages, tasks: [], projects: [] })));
+      expect(render([seed])).not.toContain(text);
+      expect(render([seed])).not.toContain("tabular-nums text-ink-secondary");
+      for (const role of ["user", "bot"] as const) {
+        expect(render([seed, { id: "reply", kind: "text", role, text, at: 6 }])).toContain(text);
+      }
+      fixture.advanced = true;
+      expect(render([seed])).toContain(text);
+    },
+  );
+
   it.each([false, true])("only qualifies matching agent names (advanced %s)", (advanced) => {
     fixture.advanced = advanced;
     const row = rowProps("comfortable", { ...bot, title: "Research" });

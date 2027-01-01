@@ -36,6 +36,13 @@ describe("a new bot's greeting", () => {
   });
 });
 
+it.each([false, true])("identifies the automatic greeting independently of setup (offered %s)", offer => {
+  const seed = initialGreetingMessage("Atlas", "en", offer, "Fixture Owner");
+  expect(seed.initialGreeting).toBe(true);
+  expect(seed.setupOffer).toBe(offer || undefined);
+  expect(seed.text).toBe(initialGreeting("Atlas", "en", "Fixture Owner"));
+});
+
 it("greets a new bot owner and offers setup choices in Vietnamese", () => {
   const message = initialGreetingMessage("Kế toán", "vi-VN", true);
   expect(message.text).toBe("Chào bạn, mình là Kế toán. Bạn muốn mình giúp việc gì?");

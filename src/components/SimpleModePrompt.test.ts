@@ -101,7 +101,14 @@ describe("the Simple mode popup", () => {
     await show();
     if (how === "Escape") await key("Escape");
     else if (how === "outside") await act(async () => { dialog()!.parentElement!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); });
-    else await act(async () => { button(how).click(); });
+    else {
+      const control = button(how);
+      expect(control.title).toBe(how);
+      expect(control.getAttribute("aria-label")).toBe(how);
+      expect(control.querySelector("svg.ui-action-icon")?.getAttribute("aria-hidden")).toBe("true");
+      expect(control.querySelector(".sr-only")?.textContent).toBe(how);
+      await act(async () => { control.click(); });
+    }
     expect(onClose).toHaveBeenCalledOnce();
     expect(simpleModePromptSeen()).toBe(true);
     expect(localStorage.getItem(SIMPLE_MODE_PROMPT_KEY)).toBe("1");

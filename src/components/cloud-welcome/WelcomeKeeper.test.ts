@@ -89,13 +89,13 @@ afterEach(() => {
 });
 
 describe("an end of the welcome kept on this device", () => {
-  it("checks the saved record before retrying after a lost write confirmation", async () => {
+  it.each(["cloud-welcome-done", "cloud-setup-hidden"])("checks %s before retrying after a lost write confirmation", async (end) => {
     resetCloudWelcome();
     fixture.api.mockImplementationOnce(async () => {
-      server.onboarding.hintsSeen = ["cloud-welcome-done"];
+      server.onboarding.hintsSeen = [end];
       throw new Error("Interrupted response");
     });
-    expect(await saveWelcomeHints(fixture.state.config.onboarding, ["cloud-welcome-done"], fixture.dispatch, async () => {})).toBe(false);
+    expect(await saveWelcomeHints(fixture.state.config.onboarding, [end], fixture.dispatch, async () => {})).toBe(false);
     flushSync(() => root.render(createElement(Harness)));
     await vi.waitFor(() => expect(localStorage.getItem("omb.cloudWelcome.done")).toBeNull());
     expect(fixture.api.mock.calls.map(([, init]: [string, RequestInit?]) => init?.method ?? "GET")).toEqual(["PUT", "GET"]);

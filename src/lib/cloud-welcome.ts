@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { CloudPlanSnapshot } from "../../electron/cloud-account.mjs";
-import { CLOUD_SETUP_HIDDEN, CLOUD_WELCOME_DONE, cloudWelcomeStage } from "@/lib/cloud-setup";
+import { CLOUD_SETUP_HIDDEN, CLOUD_WELCOME_DONE, cloudWelcomeStage, welcomeEnded } from "@/lib/cloud-setup";
 import type { OnboardingStatus, WelcomeViewer } from "@/lib/onboarding";
 import { api, type Action, type ConfigStatus } from "@/state/store";
 
@@ -106,13 +106,20 @@ export async function saveWelcomeHints(
   wait: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 ): Promise<boolean> {
   noteWelcomeHints(ids);
-  const hintsSeen = [...new Set([...(record?.hintsSeen ?? []), ...snapshot.early, ...ids])];
-  const put = () => api<ConfigStatus>("/api/config", { method: "PUT", body: JSON.stringify({ onboarding: { hintsSeen } }) });
+  const pending = snapshot.early;
+  const put = (seen: readonly string[]) => {
+    const hintsSeen = [...new Set([...seen, ...pending])];
+    return api<ConfigStatus>("/api/config", { method: "PUT", body: JSON.stringify({ onboarding: { hintsSeen } }) });
+  };
   try {
-    const config = await put().catch(async (error: unknown) => {
+    const config = await put(record?.hintsSeen ?? []).catch(async (error: unknown) => {
       if (!(error instanceof Error && "status" in error && error.status === 409)) throw error;
       await wait(WELCOME_SAVE_RETRY_MS);
-      return put();
+      const current = await api<ConfigStatus>("/api/config");
+      const saved = current.onboarding;
+      if (!saved || !Array.isArray(saved.hintsSeen)) throw error;
+      if (welcomeEnded(saved) || pending.every((id) => saved.hintsSeen.includes(id))) return current;
+      return put(saved.hintsSeen);
     });
     dispatch({ type: "configStatus", config });
     return true;

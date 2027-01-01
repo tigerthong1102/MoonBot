@@ -134,13 +134,33 @@ describe("the welcome's progress", () => {
 
   it("tries once more when the Cloud is busy", async () => {
     const busy = Object.assign(new Error("provider settings are already being updated"), { status: 409 });
-    vi.mocked(api).mockRejectedValueOnce(busy).mockResolvedValueOnce({ onboarding: { hintsSeen: [] } });
+    vi.mocked(api).mockRejectedValueOnce(busy)
+      .mockResolvedValueOnce({ onboarding: { hintsSeen: ["tour.composer"] } })
+      .mockResolvedValueOnce({ onboarding: { hintsSeen: ["tour.composer", "cloud-welcome-engine"] } });
     const wait = vi.fn(async () => {});
     const dispatch = vi.fn();
     expect(await saveWelcomeHints(undefined, ["cloud-welcome-engine"], dispatch, wait)).toBe(true);
-    expect(api).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(api).mock.calls.map(([, init]) => init?.method ?? "GET")).toEqual(["PUT", "GET", "PUT"]);
+    expect(api).toHaveBeenLastCalledWith("/api/config", {
+      method: "PUT", body: JSON.stringify({ onboarding: { hintsSeen: ["tour.composer", "cloud-welcome-engine"] } }),
+    });
     expect(wait).toHaveBeenCalledWith(WELCOME_SAVE_RETRY_MS);
     expect(dispatch).toHaveBeenCalledOnce();
+  });
+
+  it("does not repeat a save that reached the team before a busy response", async () => {
+    const saved = { onboarding: { hintsSeen: ["cloud-welcome-engine"] } };
+    vi.mocked(api).mockRejectedValueOnce(Object.assign(new Error("busy"), { status: 409 })).mockResolvedValueOnce(saved);
+    const dispatch = vi.fn();
+    expect(await saveWelcomeHints(undefined, ["cloud-welcome-engine"], dispatch, async () => {})).toBe(true);
+    expect(vi.mocked(api).mock.calls.map(([, init]) => init?.method ?? "GET")).toEqual(["PUT", "GET"]);
+    expect(dispatch).toHaveBeenCalledExactlyOnceWith({ type: "configStatus", config: saved });
+  });
+
+  it("does not retry on an unconfirmed read after a busy response", async () => {
+    vi.mocked(api).mockRejectedValueOnce(Object.assign(new Error("busy"), { status: 409 })).mockResolvedValueOnce({});
+    expect(await saveWelcomeHints(undefined, ["cloud-welcome-engine"], vi.fn(), async () => {})).toBe(false);
+    expect(vi.mocked(api).mock.calls.map(([, init]) => init?.method ?? "GET")).toEqual(["PUT", "GET"]);
   });
 
   it("keeps an end it still cannot save on this device, so the welcome does not come back on the next launch", async () => {

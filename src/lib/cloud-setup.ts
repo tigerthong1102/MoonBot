@@ -4,6 +4,7 @@ import { CLOUD_WELCOME_DONE } from "../../shared/cloud-hints";
 export { CLOUD_WELCOME_DONE };
 
 export const CLOUD_SETUP_HIDDEN = "cloud-setup-hidden";
+export const welcomeEnded = (record: OnboardingStatus): boolean => hintSeen(record, CLOUD_WELCOME_DONE) || hintSeen(record, CLOUD_SETUP_HIDDEN);
 export const CLOUD_SETUP_MOVE_SKIPPED = "cloud-setup-move-skipped";
 export const CLOUD_INTENT_ASKED = "cloud-intent-asked";
 export const CLOUD_INTENT_GIVEN = "cloud-intent-given";
@@ -44,7 +45,7 @@ export function cloudWelcomeStage(facts: StageFacts): "none" | "waiting" | "pend
   const record = facts.onboarding;
   const started = hintSeen(record, CLOUD_WELCOME_SHOWN) || WELCOME_STEPS.some((step) => welcomeStepFinished(record, step));
   if (!started && (hintSeen(record, CLOUD_INTENT_ASKED) || record.firstTurnAt)) return "none";
-  return hintSeen(record, CLOUD_WELCOME_DONE) || hintSeen(record, CLOUD_SETUP_HIDDEN) ? "ended" : "pending";
+  return welcomeEnded(record) ? "ended" : "pending";
 }
 
 /** Bringing your stuff comes first: a copy from the Cloud's own page goes only into an empty Cloud, which a first chat ends. */

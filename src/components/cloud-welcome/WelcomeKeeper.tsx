@@ -1,7 +1,7 @@
 import { useEffect } from "react";
-import { CLOUD_WELCOME_DONE } from "@/lib/cloud-setup";
+import { CLOUD_WELCOME_DONE, welcomeEnded } from "@/lib/cloud-setup";
 import { forgetWelcomeDoneHere, saveWelcomeHints, useCloudWelcome } from "@/lib/cloud-welcome";
-import { hintSeen, type WelcomeViewer } from "@/lib/onboarding";
+import type { WelcomeViewer } from "@/lib/onboarding";
 import { api, type ConfigStatus } from "@/state/store";
 import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
 
@@ -13,7 +13,7 @@ export function WelcomeKeeper({ viewer }: { viewer: WelcomeViewer | null }) {
   const resend = Boolean(welcome.doneHere && viewer?.cloudHome && viewer.canSave && connected && saved);
   useEffect(() => {
     if (!resend || !saved) return;
-    if (hintSeen(saved, CLOUD_WELCOME_DONE)) {
+    if (welcomeEnded(saved)) {
       forgetWelcomeDoneHere();
       return;
     }
@@ -21,7 +21,7 @@ export function WelcomeKeeper({ viewer }: { viewer: WelcomeViewer | null }) {
     const reconcile = async () => {
       const current = await api<ConfigStatus>("/api/config").catch(() => null);
       if (!active || !current?.onboarding) return;
-      const done = hintSeen(current.onboarding, CLOUD_WELCOME_DONE)
+      const done = welcomeEnded(current.onboarding)
         || await saveWelcomeHints(current.onboarding, [CLOUD_WELCOME_DONE], dispatch);
       if (active && done) forgetWelcomeDoneHere();
     };

@@ -293,7 +293,7 @@ export function createTraceRecorder(options: { dataDir: string; now?: () => numb
 
   function complete(turn: Turn, event: Extract<RuntimeEvent, { type: "turn.completed" }>): void {
     if (!event.ok) turn.reason = turn.lastError ?? (event.stopReason ? errorLine(event.stopReason.replace(/_/g, " ")) : undefined);
-    if (event.usage) turn.usage = !event.usageIncomplete && typeof event.usage.cachedInput === "number" ? { cachedInput: event.usage.cachedInput } : {};
+    if (event.usage) turn.usage = !event.usageIncomplete && !event.usage.partial && typeof event.usage.cachedInput === "number" ? { cachedInput: event.usage.cachedInput } : {};
     close(turn, turn.lastEventAt, event.ok ? "ok" : STOPPED.test(`${event.stopReason ?? ""} ${turn.lastError ?? ""}`) ? "interrupted" : "error");
     const previous = ended.get(turn.threadId);
     if (previous) clearTimeout(previous.timer);

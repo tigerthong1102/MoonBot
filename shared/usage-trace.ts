@@ -123,6 +123,8 @@ export interface TraceRootSummary extends TraceTotals {
   title: string;
   source: TraceSource;
   startedAt: number;
+  /** Ledger timestamp for opening a finished trace, even after a long pause. Absent for live turns and older servers. */
+  bookedAt?: number;
   endedAt: number;
   running: boolean;
   timed: boolean;

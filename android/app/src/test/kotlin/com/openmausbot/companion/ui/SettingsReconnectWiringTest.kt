@@ -10,7 +10,6 @@ import android.content.res.Configuration
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
@@ -22,7 +21,6 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.lifecycle.Lifecycle
 import com.openmausbot.companion.BuildConfig
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.Connection
@@ -55,10 +53,6 @@ class SettingsReconnectWiringTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private val plansPage = when (BuildConfig.AI_BILLING_ORIGIN) {
-        "https://billing.startupbot.ai", "https://app.startupbot.ai" -> "https://app.startupbot.ai/billing"
-        else -> BuildConfig.AI_BILLING_ORIGIN + "/"
-    }
     private val reconnect = "Try reconnecting"
     private val mac = Connection(id = "c1", name = "Mac", host = "127.0.0.1", port = 8810)
 
@@ -139,43 +133,25 @@ class SettingsReconnectWiringTest {
 
     @Test
     @Config(qualifiers = "vi-w390dp-h800dp")
-    fun `account settings keep browser plans exclusive to direct distribution`() {
+    fun `only direct distribution compares plans in the app and an offline session cannot buy`() {
         showAccount("com.android.packageinstaller")
         compose.onNodeWithText("TÀI KHOẢN").assertIsDisplayed()
         val usage = compose.onNodeWithText("Số dư và mức sử dụng").assertIsEnabled()
-        val plans = compose.onNodeWithText("Xem Startup AI Plan")
-        val billing = compose.onNodeWithText("Thanh toán")
-        val credits = compose.onNodeWithText("Credit StartupBot")
-        val guidance = compose.onNodeWithText(compose.activity.getString(R.string.usage_plans_account))
+        val plans = compose.onNodeWithText("Gói và thanh toán")
         if (BuildConfig.BUILD_TYPE == "direct") {
-            guidance.assertIsDisplayed()
             plans.assertIsDisplayed().assertIsEnabled().performClick()
-            val intent = shadowOf(compose.activity).nextStartedActivity
-            assertEquals(Intent.ACTION_VIEW, intent.action)
-            assertEquals(setOf(Intent.CATEGORY_BROWSABLE), intent.categories)
-            assertEquals(plansPage + "?lang=vi#plans", intent.dataString)
-            assertEquals(null, intent.extras)
-            assertEquals(null, intent.clipData)
-            billing.assertIsEnabled().performScrollTo().performClick()
-            val opened = shadowOf(compose.activity).nextStartedActivity
-            assertEquals(Intent.ACTION_VIEW, opened.action)
-            assertEquals(setOf(Intent.CATEGORY_BROWSABLE), opened.categories)
-            assertEquals(plansPage + "?lang=vi#billing", opened.dataString)
-            assertEquals(null, opened.extras)
-            assertEquals(null, opened.clipData)
-            credits.assertIsEnabled().performScrollTo().performClick()
-            val topUp = shadowOf(compose.activity).nextStartedActivity
-            assertEquals(plansPage + "?lang=vi#credits", topUp.dataString)
-            assertEquals(null, topUp.extras)
-            assertEquals(null, topUp.clipData)
-            compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
-            compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+            assertEquals(null, shadowOf(compose.activity).nextStartedActivity)
+            compose.onNodeWithText("Không thể xác minh gói hiện tại.").assertExists()
+            for (amount in listOf(10, 20, 50, 100, 200, 500)) {
+                compose.onNodeWithText("$amount USD / tháng").performScrollTo().assertIsDisplayed().assertIsNotEnabled()
+            }
+            compose.onNodeWithText("Xem hóa đơn").assertDoesNotExist()
+            compose.onNodeWithText("Mua thêm Startup AI Credit").assertDoesNotExist()
+            compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_close)).performClick()
             assertEquals(null, shadowOf(compose.activity).nextStartedActivity)
         } else {
             plans.assertDoesNotExist()
-            guidance.assertDoesNotExist()
-            billing.assertDoesNotExist()
-            credits.assertDoesNotExist()
+            compose.onNodeWithText("Mua thêm Startup AI Credit").assertDoesNotExist()
         }
         usage.performScrollTo().performClick()
         compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_close)).performScrollTo().performClick()
@@ -184,37 +160,23 @@ class SettingsReconnectWiringTest {
     @Test
     fun `Google Play installs never show an external purchase link`() {
         showAccount("com.android.vending")
-        compose.onNodeWithText("Billing").assertDoesNotExist()
-        compose.onNodeWithText("StartupBot credits").assertDoesNotExist()
+        compose.onNodeWithText("Plan and billing").assertDoesNotExist()
+        compose.onNodeWithText("View invoices").assertDoesNotExist()
+        compose.onNodeWithText("Buy Startup AI Credit").assertDoesNotExist()
         compose.onNodeWithText("Balance and usage").assertExists()
-        compose.onNodeWithText("View Startup AI Plan").assertDoesNotExist()
-        compose.onNodeWithText(compose.activity.getString(R.string.usage_plans_account)).assertDoesNotExist()
     }
 
     @Test
-    @Config(qualifiers = "de-w320dp-h600dp-night")
-    fun `missing browser offers the public address only in the direct APK`() {
+    fun `browser unavailable and Play install changes both fail closed without exposing a link`() {
         setInstaller("com.android.packageinstaller")
         val noBrowser = object : ContextWrapper(compose.activity) {
             override fun startActivity(intent: Intent) = throw ActivityNotFoundException()
         }
-        compose.setContent {
-            CompositionLocalProvider(LocalContext provides noBrowser) {
-                CompanionTheme(darkTheme = true) { AiPlansButton() }
-            }
-        }
-        val plans = compose.onNodeWithText("KI-Tarife ansehen")
-        val address = compose.onNodeWithText(plansPage + "?lang=en#plans")
-        address.assertDoesNotExist()
-        if (BuildConfig.BUILD_TYPE == "direct") {
-            plans.assertIsDisplayed().performClick()
-            address.assertIsDisplayed()
-            compose.onNodeWithText("Abrechnung").assertIsDisplayed().performClick()
-            address.assertDoesNotExist()
-            compose.onNodeWithText(plansPage + "?lang=en#billing").assertIsDisplayed()
-        } else {
-            plans.assertDoesNotExist()
-        }
+        val code = "a".repeat(64)
+        assertEquals(false, noBrowser.openBilling(code))
+        setInstaller("com.android.vending")
+        assertEquals(false, compose.activity.openBilling(code))
+        assertEquals(null, shadowOf(compose.activity).nextStartedActivity)
     }
 
     @Test

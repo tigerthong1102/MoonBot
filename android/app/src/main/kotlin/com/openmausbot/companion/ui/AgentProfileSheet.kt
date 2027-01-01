@@ -215,7 +215,7 @@ internal fun AgentProfileSheet(bot: Bot, modelOnly: Boolean = false, councilDefa
                     ) { CompactGlyph(R.string.ui_close) }
                     Text(
                         text = if (councilDefault && current.name.isNotBlank()) {
-                            listOfNotNull(current.name, agentQualifiers(state.bots)[current.id]).joinToString(" · ")
+                            listOfNotNull(current.name, directoryBotQualifiers(state.bots)[current.id]).joinToString(" · ")
                         } else stringResource(if (modelOnly && owner == null) R.string.ui_model else R.string.ui_bot_settings),
                         fontSize = if (councilDefault) CompanionType.content else CompanionType.title,
                         fontWeight = FontWeight.SemiBold,

@@ -94,8 +94,10 @@ export interface TaskUsage {
   /** null until any turn reported a cost — most engines never do */
   costUsd: number | null;
   turns: number;
+  /** Missing counts are stored as zero. A partial count is a lower bound. Older records omit this field. */
+  tokenCoverage?: "complete" | "partial" | "missing";
   /** the most recent settled turn on its own */
-  lastTurn?: { input: number; output: number; cachedInput?: number; costUsd: number | null };
+  lastTurn?: Pick<TaskUsage, "input" | "output" | "cachedInput" | "costUsd" | "tokenCoverage">;
   /** what filled the model's window on the last model call, and the window's size when known */
   context?: { tokens: number; window?: number };
 }

@@ -73,6 +73,24 @@ describe("cached paired provider diagnostics", () => {
     ] });
     expect((await fetch(base + path, { method: "POST" })).status).toBe(404);
   });
+  it("preserves OpenCode monthly readings in the v1 companion window enum", async () => {
+    const resetsAt = now + 10 * 86_400_000;
+    const month = { window: "monthly" as const, usedPercent: 100, resetsAt };
+    const base = await serve(paired, {
+      now: () => now,
+      instances: () => ["month", "all"].map(instanceId => ({ instanceId, driverKind: "opencodeGo", enabled: true })),
+      health: () => null,
+      usage: id => ({ checkedAt: now, stale: false, windows: id === "month" ? [month] : [
+        { window: "5-hour", usedPercent: 3, resetsAt: null },
+        { window: "weekly", usedPercent: 8, resetsAt: null }, month,
+      ] }),
+    });
+    const other = { window: "other", usedPercent: 100, resetsAt };
+    expect(await (await fetch(base + path)).json()).toMatchObject({ version: 1, providers: [
+      { usageState: "recorded", windows: [other] },
+      { usageState: "recorded", windows: [{ window: "5-hour" }, { window: "weekly" }, other] },
+    ] });
+  });
   it("caps rows and discards a reset that has passed", async () => {
     const base = await serve(paired, { now: () => now, instances: () => Array.from({ length: 101 }, (_, index) => ({ instanceId: String(index), driverKind: "codex", enabled: true })),
       health: () => null, usage: () => ({ checkedAt: now - 1000, stale: false, windows: [{ window: "weekly", usedPercent: 89, resetsAt: now }] }) });
@@ -101,7 +119,22 @@ describe("cached paired provider diagnostics", () => {
       expect(clock.cachedDiagnosticUsage("a", authority)).toBeNull();
       const base = await serve(paired, { instances: () => registry.instances(), health: (id) => registry.cachedDiagnosticHealth(id), usage: (id) => clock.cachedDiagnosticUsage(id, registry.cachedDiagnosticUsageAuthority(id)), now: Date.now });
       await fetch(base + path); expect(fake.probes).toHaveLength(after); expect(loadUsage).not.toHaveBeenCalled();
+      const since = registry.planUsageSince("a")!;
+      expect(since).toEqual(expect.any(Number));
+      const readAt = since + 1;
+      const active = new LimitResetClock({
+        now: () => readAt, usageSince: id => registry.planUsageSince(id),
+        accounts: () => [{ id: "a", name: "private", driver: "claude", environment: {} }], loadUsage,
+      });
+      active.noteUsage({ fetchedAt: new Date(readAt).toISOString(), providers: [{
+        id: "a", name: "private", driver: "claude", ok: true, error: null,
+        ...parseClaudeUsage({ five_hour: { utilization: 100, resets_at: new Date(readAt + 3_600_000).toISOString() } }),
+      }] });
+      expect(active.blockedUntil("a")).toBe(readAt + 3_600_000);
       registry.forgetSnapshots(); expect(registry.cachedDiagnosticHealth("a")).toBeNull();
+      expect(registry.planUsageSince("a")).toBe(since);
+      expect(active.blockedUntil("a")).toBe(readAt + 3_600_000);
+      active.stop();
       expect(clock.cachedDiagnosticUsage("a", registry.cachedDiagnosticUsageAuthority("a"))).toBeNull();
       clock.noteUsage({ fetchedAt: new Date(now).toISOString(), providers: [] });
       expect(clock.cachedDiagnosticUsage("a", { driverKind: "claudeAgent", notBefore: 0 })).toBeNull();

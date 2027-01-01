@@ -260,8 +260,11 @@ export function createLimitTakeover(deps: LimitTakeoverDeps) {
   /** A conversation of `botId` moved from `from` to `to` because `from` was limited or signed out; it goes back once
    * that ends. */
   const moved = (botId: string, threadId: string, from: ModelSelection, to: ModelSelection, resetsAt?: number, scope?: TakeoverScope): void => {
+    // Both Codex and Go can meter only a subset of models. Early recovery is
+    // safe for a meter alone, never for a model's own refusal or a sign-out.
+    const meter = (scope === "engine" || scope === "model") && !modelHeld(from) && deps.meterOnly?.(from.instanceId, from.model);
     deps.record({ botId, threadId, from, to, resetsAt: resetsAt ?? null, at: now(), ...(scope === "signed-out" ? { why: "signed-out" as const } : {}),
-      ...(scope === "engine" && deps.meterOnly?.(from.instanceId, from.model) ? { meter: true as const } : {}) });
+      ...(meter ? { meter: true as const } : {}) });
   };
 
   /** A turn on `selection` worked for this bot: its engine's next limit is a new stretch, and it is plainly signed in. */

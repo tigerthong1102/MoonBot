@@ -4,6 +4,7 @@ import { namesLocale } from "@/lib/clock-time";
 import { en, type LocaleKey } from "@/locales";
 import { toolStepLabel } from "@/lib/tool-step-label";
 import { formatUsd, hasFiniteCost, usdText } from "@/lib/usage";
+import { usageBotNames } from "./usage-bot-names";
 import type {
   TraceDetail, TraceGroup, TraceList, TraceNode, TraceRootSummary, TraceTokens, TraceTool, TraceTurn,
 } from "../../shared/usage-trace.ts";
@@ -36,12 +37,24 @@ export function formatCost(usd: number | null | undefined): string {
   return usd > 0 && usd < 0.001 ? `<${usdText(0.001, 3)}` : formatUsd(usd);
 }
 
-export function usageExportHref(range: { from: string; to: string }): string {
-  return `/api/usage.csv?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`;
+function viewerTimeZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  } catch {
+    return "UTC";
+  }
 }
 
-export function fetchTraces(range: { from: string; to: string }, offset = 0): Promise<TraceList> {
-  return api(`/api/usage/traces?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}&offset=${offset}&limit=50`);
+export function usageRangeQuery(range: { from: string; to: string }): string {
+  return new URLSearchParams({ from: range.from, to: range.to, tz: viewerTimeZone() }).toString();
+}
+
+export function usageExportHref(range: { from: string; to: string }): string {
+  return `/api/usage.csv?${usageRangeQuery(range)}`;
+}
+
+export function fetchTraces(range: { from: string; to: string }, offset = 0, background = false): Promise<TraceList> {
+  return api(`/api/usage/traces?${usageRangeQuery(range)}&offset=${offset}&limit=50`, { background });
 }
 
 export function fetchTrace(id: string, at?: number): Promise<TraceDetail> {
@@ -261,7 +274,8 @@ type NamedBot = { id: string; name: string };
 
 /** Usage rows keep the name a bot had when they were booked; a bot that still exists shows under its current name. */
 export function currentBotName(bots: readonly NamedBot[], id: string, booked: string): string {
-  return bots.find((bot) => bot.id === id)?.name ?? booked;
+  if (id === "private") return t("usage.history.privateBot");
+  return usageBotNames(bots).get(id) ?? booked;
 }
 
 /** A run's title: its own, or "A message to <first bot>" under that bot's current name. */

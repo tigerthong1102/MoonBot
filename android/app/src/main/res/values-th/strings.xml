@@ -508,7 +508,7 @@
     <string name="twin_profile_review">บันทึกเพื่อตรวจสอบ</string>
     <string name="phone_twin_sensitive">นำข้อมูลยืนยันตัวตนหรือข้อมูลการชำระเงินออกก่อนบันทึก ระบบไม่ได้บันทึกเนื้อหาที่ถูกบล็อก</string>
     <string name="usage_account">บัญชี</string>
-    <string name="usage_add_ai_credits">เครดิต StartupBot</string>
+    <string name="usage_add_ai_credits">ซื้อ Startup AI Credit</string>
     <string name="usage_billing">การเรียกเก็บเงิน</string>
     <string name="usage_plan_period_end">สิ้นสุดรอบปัจจุบัน</string>
     <string name="usage_plan_auto_renew">ต่ออายุอัตโนมัติ</string>
@@ -647,6 +647,16 @@
     <string name="settings_always_on">เปิด</string>
     <string name="usage_plan_draft">ร่างคำตอบโดยใช้โควตาของแพ็กเกจ</string>
     <string name="usage_detail_tokens">โทเคนทั้งหมด</string>
+    <string name="quota_day">โทเคนรายวัน</string>
+    <string name="quota_window_monthly">ทุกเดือน</string>
+    <string name="quota_month">โทเคนรายเดือน</string>
+    <string name="quota_unattended">เมื่อถึงขีดจำกัด เฉพาะงานที่ไม่มีผู้ดูแลจะหยุดลง</string>
+    <string name="quota_everything">เมื่อถึงขีดจำกัด งานทั้งหมดจะหยุดลง รวมถึงการส่งข้อความของคุณ</string>
+    <string name="quota_title">การใช้งานและขีดจำกัด</string>
+    <string name="quota_left">คงเหลือ</string>
+    <string name="quota_all_today">บอตทั้งหมดวันนี้ (UTC)</string>
+    <string name="quota_daily_api">วงเงินใช้จ่าย API ผ่าน StartupBot วันนี้ (UTC)</string>
+    <string name="quota_paused">หยุดชั่วคราว</string>
     <string name="usage_detail_input">อินพุต</string>
     <string name="usage_detail_output">เอาต์พุต</string>
     <string name="usage_detail_models">ตามโมเดล</string>

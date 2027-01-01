@@ -53,19 +53,19 @@ describe("the personal AI plan shortcut", () => {
     expect(link.url.href).toBe(origin + "/?lang=en#plans");
   });
 
-  it("opens the pinned credit page in the account language without exposing any account identifiers", async () => {
-    const openExternal = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal("window", { ogb: { companion: {}, openExternal } });
+  it("never falls back to ordinary external links for production desktop billing", () => {
+    const openExternal = vi.fn(), open = vi.fn();
+    vi.stubGlobal("window", { ogb: { companion: {}, openExternal }, open });
     vi.stubEnv("VITE_STARTUPBOT_AI_BILLING_ORIGIN", "https://billing.startupbot.ai");
-    for (const [locale, language] of [["vi-VN", "vi"], ["en", "en"], ["fr", "en"]] as const) {
-      await loadLocale(locale);
-      const portal = planBrowser({}, true, onFailure, "private-session")!;
-      portal.openCredits();
-      expect(openExternal).toHaveBeenCalledExactlyOnceWith("https://app.startupbot.ai/billing?lang=" + language + "#credits");
-      expect(portal.billingUrl.hash).toBe("#billing");
-      expect(portal.url.hash).toBe("#plans");
-      openExternal.mockClear();
-    }
+    expect(planBrowser({}, true, onFailure)).toBeUndefined();
+    vi.stubGlobal("window", { ogb: { companion: {}, openExternal, paidPlanChat: {} }, open });
+    const portal = planBrowser({}, true, onFailure)!;
+    expect(portal.native).toBe(true);
+    portal.open();
+    portal.openBilling();
+    portal.openCredits();
+    expect(openExternal).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
   });
 
   it("waits for a personal workspace, local desktop and owner access", () => {

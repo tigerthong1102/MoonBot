@@ -4,7 +4,7 @@ import type { RoutineInput, RoutineSchedule } from "./routines.ts";
 
 export function asSchedule(schedule: RoutineRequestSchedule, now: number): RoutineSchedule {
   if (schedule.type === "cron") return { ...schedule };
-  if (schedule.type === "limit_reset") return { type: "limit_reset", engine: schedule.engine, repeat: schedule.repeat, at: null };
+  if (schedule.type === "limit_reset") return { ...schedule, at: null };
   if (schedule.type === "once") return { type: "once", at: schedule.at };
   if (schedule.type === "interval") {
     return {

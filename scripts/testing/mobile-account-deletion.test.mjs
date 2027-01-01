@@ -17,6 +17,8 @@ test("verified closure leaves an independently readable pending receipt",async()
  const result=await r.json();
  expect(result.state).toBe("external_review_required");
  expect(result.gateway).toBe("access_revoked_active_chat_removed");
+ expect(result.pending).toContain("web-pins-and-notes");
+ expect(deletionQueue(f.ledger.db)[0].pending).toContain("web-pins-and-notes");
  f.settings.accountDeletionReview=false;
  const restarted=new Ledger(f.file);
  try {

@@ -14,7 +14,7 @@ function planLinks() {
   return [
     { section:"plans", label:t("paidChat.plans"), Icon:Sparkles },
     { section:"billing", label:t("paidChat.billing"), Icon:CreditCard },
-    { section:"credits", label:t("paidChat.credits"), Icon:Coins },
+    { section:"credits", label:t("paidChat.buyCredit"), Icon:Coins },
   ].map(item => ({ ...item, href: portal + item.section }));
 }
 

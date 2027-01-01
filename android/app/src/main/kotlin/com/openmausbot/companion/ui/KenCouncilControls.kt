@@ -150,7 +150,7 @@ private fun AdvisorSetup(room: Room, finish: (Boolean) -> Unit) {
     val initial = roster.filter {
         it.councilRole != null || it.id in original.kenBoardIds.orEmpty()
     }
-    val qualifiers = agentQualifiers(state.bots)
+    val qualifiers = directoryBotQualifiers(state.bots)
     val leaders = initial.filter { it.councilRole == "Ken" }
     fun chair(ids: Collection<String>) = leaders.filter { it.id in ids }.let { current ->
         current.singleOrNull() ?: current.find { original.defaultResponder.kind == "member" && it.id == original.defaultResponder.botId }

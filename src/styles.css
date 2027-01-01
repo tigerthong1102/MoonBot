@@ -2166,6 +2166,7 @@ body {
 }
 [data-settings-block="this-week"] :has(> [data-settings-actions]) { flex-wrap: wrap; }
 [data-settings-block="this-week"] [data-settings-actions] { max-width: 100%; margin-inline: auto 0; }
+[data-settings-block="ai-billing"] [data-settings-control] { max-width: 100%; }
 [data-settings-block="mausbot-account"] [data-settings-control],
 [data-settings-control]:has([data-cloud-reset], [data-cloud-cancel]) {
   max-width: 100%;

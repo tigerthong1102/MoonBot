@@ -1,4 +1,5 @@
 // Modified for StartupBot.
+import { upgradeStoredResetWindows } from "./limit-reset.ts";
 import { ROUTINE_ACCESS } from "./routines.ts";
 import { z } from "zod";
 import { mascotBodyColorSchema, mascotFaceColorSchema, mascotMaterialSchema } from "./bot-avatar.ts";
@@ -75,7 +76,10 @@ const playbook = z.object({
 });
 const schedule = z.discriminatedUnion("type", [
   storedCronScheduleSchema,
-  z.object({ type: z.literal("limit_reset"), ...storedLimitResetDefinition, at: storedLimitResetAtSchema }).strict(),
+  z.object({ type: z.literal("limit_reset"), ...storedLimitResetDefinition, at: storedLimitResetAtSchema,
+    resetWindows: z.array(z.object({
+      window: z.enum(["5-hour", "weekly", "monthly", "other"]), resetsAt: storedLimitResetAtSchema,
+    }).strict()).max(4).optional() }).strict(),
   z.object({ type: z.literal("once"), at: z.number().finite().min(-MAX_DATE_MS).max(MAX_DATE_MS) }),
   z.object({ type: z.literal("daily"), time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7) }),
   z.object({
@@ -165,7 +169,7 @@ const backupSchema = z.object({
   routines: z.array(z.object({
     name, prompt: z.string().trim().min(1).max(200_000),
     target: z.enum(["bot", "room-goal"]), botId: key, botIds: z.array(key).max(10).optional(), groupId: key.optional(),
-    runOn: z.enum(["maus", "cloud"]), schedule,
+    runOn: z.enum(["maus", "cloud"]), schedule: z.preprocess(upgradeStoredResetWindows, schedule),
     durationMinutes: z.number().finite().positive(),
     timeoutMinutes: z.number().int().min(5).max(1_440).optional(),
     checks: z.array(z.enum(["calendar", "mail", "runs", "gmail-revision"])).max(4).optional(),

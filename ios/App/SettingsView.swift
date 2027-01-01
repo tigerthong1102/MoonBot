@@ -35,6 +35,11 @@ struct SettingsView: View {
                 .id(session.clientRevision)
             }
             AIConnectionsLink()
+            if let connection = session.connection, session.status != .unauthorized,
+               session.isMobileAccount ? !session.state.planOnly : session.canAdminister {
+                EngineQuotaButton(connectionID: connection.id)
+                    .id(session.clientRevision)
+            }
             if let ui = FriendInvitation.resolve(locale.identifier) {
                 NavigationLink {
                     FriendInviteView(ui: ui, connectionID: session.connection.flatMap { connection in

@@ -1,9 +1,26 @@
 import { normalizeAccountEmail } from "./control-plane-client.mjs";
 
 const BILLING_ORIGIN = "https://billing.startupbot.ai";
+const TIERS = ["starter", "plus", "pro", "super", "max", "ultra"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const isModel = value => typeof value === "string" && value.length <= 256 && /^~?[\w-][\w.-]*\/[\w-][\w.+~-]*(?::[\w-]+)?$/.test(value);
 const MAX_BODY_BYTES = 65_536;
+const inactivePlan = Object.freeze({ ready: false });
+
+function purchaseTargets(status) {
+  if (status.settling || status.reconciling || status.receiptReview) return [];
+  const permitted = tiers => status.allowedTiers === undefined
+    ? tiers : tiers.filter(id => status.allowedTiers.includes(id));
+  if (status.resumePlan) return permitted([status.resumePlan]);
+  if (status === inactivePlan) return TIERS;
+  if (status.canPrepare === false) {
+    if (status.autoRenew === true) return [...permitted(TIERS), "credits"];
+    if (status.autoRenew === false) return ["credits"];
+  } else if (status.autoRenew === false && ["plus", "pro"].includes(status.plan)) {
+    return permitted(TIERS.slice(TIERS.indexOf(status.plan) + 1));
+  }
+  return [];
+}
 
 function boundedText(value, max) {
   return typeof value === "string" && value.length <= max ? value : null;
@@ -158,8 +175,8 @@ export function createPaidPlanChat({ account, fetchImpl = fetch }) {
       headers: { Authorization: `Bearer ${current.accountToken}`, "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify(body),
     });
-    if (path === "status" && (response.status === 401 || response.status === 403)) {
-      return response.status === 401 ? { ready: false, requiresSignIn: true } : { ready: false };
+    if ((path === "status" || path === "handoff") && (response.status === 401 || response.status === 403)) {
+      return response.status === 401 ? { ready: false, requiresSignIn: true } : {};
     }
     return jsonResponse(response);
   }
@@ -175,6 +192,13 @@ export function createPaidPlanChat({ account, fetchImpl = fetch }) {
   }
 
   return {
+    async openBilling(owner, target, lang, openExternal, stillAllowed) {
+      const value = await request("handoff", { target, lang });
+      if (account() !== owner || owner.cleanupPending || value.requiresSignIn) return "sign-in";
+      if (!stillAllowed() || typeof value.code !== "string" || !/^[0-9a-f]{64}$/.test(value.code)) return "failed";
+      await openExternal("https://app.startupbot.ai/billing/handoff#" + value.code);
+      return "opened";
+    },
     status: async () => {
       const owner = account();
       if (owner?.requiresSignIn) return { ready: false, requiresSignIn: true };
@@ -184,14 +208,21 @@ export function createPaidPlanChat({ account, fetchImpl = fetch }) {
       if (current?.cleanupPending || current?.accountToken !== owner.accountToken || current?.userId !== owner.userId) return { ready: false };
       if (value.ready !== true) {
         if (value.requiresSignIn) return { ready: false, requiresSignIn: true };
-        if (value.ready === false && (value.paid === true || value.pending === true || value.review === true)) {
+        if (value.ready === false && (value.paid || value.pending || value.review || value.settling ||
+            value.reconciling || value.receiptReview || value.renewalReview || value.retryAfter)) {
           throw new Error("Paid plan temporarily unavailable.");
         }
-        return { ready: false };
+        if (value.ready === false && value.resumePlan !== undefined) {
+          if (!TIERS.includes(value.resumePlan)) {
+            throw new Error("Paid plan temporarily unavailable.");
+          }
+          return { ready: false, resumePlan: value.resumePlan };
+        }
+        return value.ready === false ? inactivePlan : { ready: false };
       }
       const email = normalizeAccountEmail(value.email);
       if (!email || email !== normalizeAccountEmail(owner.email) || !owner.userId) return { ready: false, requiresSignIn: true };
-      if (!["starter", "plus", "pro", "super", "max", "ultra"].includes(value.plan) || !Number.isSafeInteger(value.ends) || value.ends <= Date.now() || !Number.isFinite(value.remaining) || value.remaining < 0 || value.remaining > 100 || !Array.isArray(value.models) || !value.models.every(isModel)) {
+      if (!TIERS.includes(value.plan) || !Number.isSafeInteger(value.ends) || value.ends <= Date.now() || !Number.isFinite(value.remaining) || value.remaining < 0 || value.remaining > 100 || !Array.isArray(value.models) || !value.models.every(isModel)) {
         throw new Error("Paid chat returned an invalid plan.");
       }
       if (value.chatScope !== undefined && (typeof value.chatScope !== "string" || !/^[0-9a-f]{64}$/.test(value.chatScope))) {
@@ -210,12 +241,20 @@ export function createPaidPlanChat({ account, fetchImpl = fetch }) {
         (reconciling && (value.settling !== false || value.receiptReview !== false || value.remaining === 0));
       return {
         ready: true,
+        ...(value.allowedTiers !== undefined ? {
+          allowedTiers: Array.isArray(value.allowedTiers) && value.allowedTiers.length === 1 &&
+            TIERS.includes(value.allowedTiers[0]) ? [value.allowedTiers[0]] : [],
+        } : {}),
+        ...(value.allowedTiers === undefined && !blocked && !reconciling && value.autoRenew === false && value.chatScope === undefined &&
+          ["plus","pro"].includes(value.plan) && TIERS.indexOf(value.pendingUpgrade) > TIERS.indexOf(value.plan)
+          ? { resumePlan:value.pendingUpgrade } : {}),
         ...(value.attachments === true ? { attachments: true } : {}),
         ...(value.images === true ? { images: true, ...(imageModels !== undefined ? { imageModels } : {}) } : {}),
         ...(reconciling ? { reconciling: true } : {}),
         ...(value.receiptReview === true ? { receiptReview: true } : {}),
         ...(blocked ? { settling: true } : {}),
-        ...(value.exhausted === true && !reconciling && !blocked && value.remaining === 0 ? { exhausted: true } : {}),
+        ...(value.creditAvailable === true && value.chatScope && !value.exhausted && !reconciling && !blocked ? { creditAvailable: true } : {}),
+        ...(value.exhausted === true && value.creditAvailable !== true && !reconciling && !blocked && value.remaining === 0 ? { exhausted: true } : {}),
         ...(value.chatScope !== undefined ? { chatScope:value.chatScope } : {}),
         plan: value.plan,
         ...(typeof value.autoRenew === "boolean" ? { autoRenew: value.autoRenew } : {}),
@@ -248,16 +287,14 @@ export function createPaidPlanChat({ account, fetchImpl = fetch }) {
   };
 }
 
-export function installPaidPlanChat({ ipcMain, guard, session, account = session?.current ?? (() => null), fetchImpl = fetch, timeoutMs = 180_000, accountPollMs = 250 }) {
+export function installPaidPlanChat({ ipcMain, guard, session, openExternal, account = session?.current ?? (() => null), fetchImpl = fetch, timeoutMs = 180_000, accountPollMs = 250 }) {
   const chat = createPaidPlanChat({ account, fetchImpl });
   let checking, verified, revision = 0;
   const prepared = new Map();
   const matchesPeriod = (owner, input) => owner.sessionId &&
     verified?.sessionId === owner.sessionId && verified.accountId === owner.userId &&
     verified.scope === input.sessionScope && verified.plan === input.plan && verified.ends === input.ends && verified.ends > Date.now();
-  ipcMain.handle("paid-plan:status", guard("paid-plan:status", async () => {
-    await session?.restore();
-    const owner = account();
+  function status(owner) {
     if (owner?.accountToken && checking?.owner === owner) return checking.promise;
     const request = ++revision;
     const promise = chat.status().then(value => {
@@ -273,13 +310,14 @@ export function installPaidPlanChat({ ipcMain, guard, session, account = session
         verified.chatScope === chatScope ? verified.scope : crypto.randomUUID();
       if (verified?.scope !== scope || verified.plan !== value.plan || verified.ends !== value.ends) prepared.clear();
       verified = { scope, chatScope, sessionId:owner.sessionId, accountId:owner.userId, plan:value.plan, ends:value.ends,
-        allowedModels:new Set(value.remaining > 0 && !value.settling ? value.models : []),
+        allowedModels:new Set((value.remaining > 0 || value.creditAvailable === true) && !value.settling ? value.models : []),
         attachments:value.attachments === true, images:value.images === true, imageModels:value.imageModels };
       // Only monthly native entitlements carry a chat scope. They do not
       // support speculative preparation. Keep the actual scope in main.
       return { ...display, ...(chatScope && {canPrepare:false}), sessionScope:scope };
     }).catch(error => {
       if (request === revision) {
+        billingScopes.delete(owner);
         // Preserve ownership of any in-flight reply, but fence new sends from every window.
         verified?.allowedModels.clear();
         prepared.clear();
@@ -288,6 +326,44 @@ export function installPaidPlanChat({ ipcMain, guard, session, account = session
     }).finally(() => { if (checking?.promise === promise) checking = null; });
     checking = { owner, promise };
     return promise;
+  }
+
+  const billingScopes = new WeakMap();
+  ipcMain.handle("paid-plan:status", guard("paid-plan:status", async (_event, billing) => {
+    await session?.restore();
+    const owner = account();
+    const result = await status(owner);
+    if (!result.ready && result !== inactivePlan && !result.resumePlan) {
+      billingScopes.delete(owner);
+      return result;
+    }
+    const targets = purchaseTargets(result);
+    const selection = JSON.stringify([result.sessionScope, result.plan, result.ends, targets]);
+    const prior = billingScopes.get(owner);
+    if (prior && prior.selection !== selection) billingScopes.delete(owner);
+    if (billing !== true || !owner?.accountToken || !owner.sessionId ||
+        !owner.userId || !owner.email || owner.cleanupPending || account() !== owner) return result;
+    const permit = billingScopes.get(owner) ?? { scope: crypto.randomUUID(), selection, targets, ends: result.ends };
+    billingScopes.set(owner, permit);
+    return { ...result, billingScope: permit.scope, email: owner.email };
+  }));
+  let opening = false;
+  ipcMain.handle("paid-plan:billing", guard("paid-plan:billing", async (_event, input) => {
+    if (opening || !openExternal || ![...TIERS, "credits", "billing"].includes(input?.target) ||
+        !["vi", "en"].includes(input.lang)) return "failed";
+    const owner = account();
+    const permit = billingScopes.get(owner);
+    if (!owner?.accountToken || owner.cleanupPending || !input.scope || permit?.scope !== input.scope) return "sign-in";
+    const stillAllowed = () => billingScopes.get(owner) === permit && (input.target === "billing" ||
+      (permit.targets.includes(input.target) && (permit.ends === undefined || permit.ends > Date.now())));
+    if (!stillAllowed()) return "failed";
+    opening = true;
+    try {
+      return await chat.openBilling(owner, input.target, input.lang, openExternal, stillAllowed);
+    } catch {
+      // The OS browser error may contain the full URL.
+      return "failed";
+    } finally { opening = false; }
   }));
   ipcMain.handle("paid-plan:prepare", guard("paid-plan:prepare", async (_event, input) => {
     const owner = account();

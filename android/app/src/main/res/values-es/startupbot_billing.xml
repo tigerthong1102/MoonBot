@@ -1,0 +1,18 @@
+<resources>
+    <string name="billing_title">Plan y facturación</string>
+    <string name="billing_current">Plan actual · %1$s</string>
+    <string name="billing_active">Plan actual</string>
+    <string name="billing_inactive">Sin plan activo</string>
+    <string name="billing_monthly">%1$d USD al mes</string>
+    <string name="billing_terms">Precios en USD sin impuestos. Revisa los cambios en el navegador antes de confirmar.</string>
+    <string name="billing_choose">Elegir %1$s</string>
+    <string name="billing_upgrade">Subir a %1$s</string>
+    <string name="billing_downgrade">Bajar a %1$s</string>
+    <string name="billing_resume">Continuar con el pago</string>
+    <string name="billing_manage_plan">Gestionar plan</string>
+    <string name="billing_manage">Ver facturas</string>
+    <string name="billing_loading">Comprobando tu plan actual…</string>
+    <string name="billing_unavailable">No se pudo verificar tu plan actual.</string>
+    <string name="billing_opening">Abriendo la página de facturación…</string>
+    <string name="billing_failed">No se pudo abrir la página de facturación. Actualiza tu plan y vuelve a intentarlo.</string>
+</resources>

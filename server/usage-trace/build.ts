@@ -16,6 +16,8 @@ export interface TurnNode {
   model: string;
   driverKind: string;
   startedAt: number;
+  /** Time recorded in the usage ledger. Live turns have not been booked yet. */
+  bookedAt?: number;
   endedAt?: number;
   timed: boolean;
   running: boolean;
@@ -72,6 +74,7 @@ function nodeFromRow(row: UsageRow): TurnNode {
     model: row.model,
     driverKind: row.driverKind,
     startedAt: startedAt ?? at,
+    bookedAt: at,
     endedAt: parseTime(row.endedAt) ?? at,
     timed: startedAt !== undefined,
     running: false,
@@ -98,6 +101,7 @@ function nodeFromRow(row: UsageRow): TurnNode {
 
 function mergeRow(into: TurnNode, row: UsageRow): void {
   const other = nodeFromRow(row);
+  into.bookedAt = Math.max(into.bookedAt ?? 0, other.bookedAt ?? 0);
   into.costUsd = into.costUsd === null && other.costUsd === null ? null : (into.costUsd ?? 0) + (other.costUsd ?? 0);
   into.tokens.input += other.tokens.input;
   into.tokens.cachedInput += other.tokens.cachedInput;
@@ -231,6 +235,7 @@ export function summarizeRoot(root: TurnNode, title: string, now: number): Trace
     title,
     source: root.trigger ? SOURCES[root.trigger.kind] : "owner",
     startedAt,
+    ...(root.bookedAt !== undefined ? { bookedAt: root.bookedAt } : {}),
     endedAt,
     running: nodes.some((node) => node.running),
     timed: root.timed,

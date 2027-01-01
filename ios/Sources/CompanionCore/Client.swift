@@ -903,6 +903,23 @@ public struct CompanionClient: Sendable {
         public let canEdit: Bool?
     }
 
+    public func engineQuota(account: String?, refresh: Bool) async throws -> EngineQuota {
+        var request = try makeRequest("GET", account == nil ? "/api/limit-resets" : "/api/account-usage",
+                                      query: refresh && account == nil ? [URLQueryItem(name: "refresh", value: "1")] : [])
+        if account != nil { request.setValue("quota-v1", forHTTPHeaderField: "X-StartupBot-Usage") }
+        let result = try await send(request, as: EngineQuota.self)
+        guard result.account == account, account == nil || (account != "" && result.unit == "microUSD") else {
+            throw URLError(.cannotParseResponse)
+        }
+        return result
+    }
+
+    public func dailyTokens(day: String) async throws -> DailyTokens {
+        let query = [URLQueryItem(name: "from", value: day), URLQueryItem(name: "to", value: day),
+                     URLQueryItem(name: "groupBy", value: "bot"), URLQueryItem(name: "splitBy", value: "model")]
+        return try await send(makeRequest("GET", "/api/usage", query: query), as: DailyTokens.self)
+    }
+
     public func workspaceReview(_ change: WorkspaceReview? = nil) async throws -> WorkspaceReview {
         let path = "/api/workspace-review"
         let request = try change.map { try makeRequest("POST", path, encodedBody: $0) } ?? makeRequest("GET", path)
@@ -1259,11 +1276,11 @@ public struct CompanionClient: Sendable {
         try Task.checkCancellation()
         try operation.requireUnexpired()
         let (bytes, response) = try await session.bytes(for: request, delegate: CompanionRedirectPolicy.shared)
-        // An uninvited account or a gateway without the plan route can still use trial chat.
         if case .status = operation, let http = response as? HTTPURLResponse, http.url == request.url,
-           http.statusCode == 403 || http.statusCode == 404 {
+           [403, 404, 503].contains(http.statusCode) {
             bytes.task.cancel()
-            throw MobilePlusNotOffered()
+            if http.statusCode == 503 { throw MobilePlusStatusError.temporarilyUnavailable }
+            throw MobilePlusStatusError.notOffered
         }
         guard let http = response as? HTTPURLResponse, http.url == request.url, http.statusCode == 200,
               http.mimeType == operation.contentType, http.expectedContentLength <= operation.limit else {

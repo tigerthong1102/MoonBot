@@ -1,16 +1,17 @@
 // @vitest-environment happy-dom
-import { createElement } from "react";
+import { act, createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/state/store", () => ({
-  api: {},
+  api: vi.fn(),
   useStore: () => ({ state: { bots: [], instances: [] } }),
 }));
 
 import type { InsightEntry, InsightTotals, UsageInsights } from "../../../shared/usage-insights";
-import { Breakdown, Overview, Shares } from "./UsageInsights";
+import { api } from "@/state/store";
+import { Breakdown, Overview, Shares, UsageInsightsPanel } from "./UsageInsights";
 
 let root: Root;
 let host: HTMLDivElement;
@@ -113,6 +114,33 @@ const baseInsights = (
 
 const labelOf = (_kind: "bot" | "user" | "routine" | "department", entry: Pick<InsightEntry, "key" | "label">) => entry.label;
 
+it("hides earlier insights until the selected period loads and drops stale totals when refresh fails", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const data = baseInsights([modelEntry()], { input: 10, output: 4 });
+  let finish!: (value: UsageInsights) => void;
+  const read = vi.mocked(api).mockReset().mockResolvedValueOnce(data)
+    .mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }))
+    .mockRejectedValueOnce(new Error("Unavailable"));
+  const show = (from: string, version = 0) => act(async () => {
+    root.render(createElement(UsageInsightsPanel, { range: { from, to: data.to }, version, metric: "tokens", groupLabel: labelOf, card: "" }));
+  });
+  const hero = () => host.querySelector('[data-testid="insight-hero"]');
+  try {
+    await show(data.from);
+    expect(hero()?.textContent).toContain("14");
+    await show(data.to);
+    expect(hero()).toBeNull();
+    expect(read.mock.calls[1]?.[0]).toContain("tz=");
+    await act(async () => finish({ ...data, from: data.to, totals: { ...data.totals, input: 20 } }));
+    expect(hero()?.textContent).toContain("24");
+    await show(data.to, 1);
+    expect(hero()).toBeNull();
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe("Unavailable");
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 const renderOverview = (data: UsageInsights, metric: "cost" | "tokens" = "cost") => flushSync(() => {
   root.render(createElement(Overview, { data, metric }));
 });
@@ -123,6 +151,144 @@ const renderShares = (data: UsageInsights, metric: "cost" | "tokens" = "cost") =
 
 const renderBreakdown = (data: UsageInsights, metric: "cost" | "tokens" = "cost") => flushSync(() => {
   root.render(createElement(Breakdown, { data, metric, groupLabel: labelOf }));
+});
+
+describe("Incomplete token reports", () => {
+  it("shows the measured lower bound of a single incomplete tool loop", () => {
+    const row = { input: 10, output: 2, cachedInput: 0, turns: 1, unmeasuredTurns: 1 };
+    renderOverview(baseInsights([modelEntry(row)], row), "tokens");
+    expect(host.querySelector('[data-testid="insight-hero"]')?.textContent).toContain("≥ 12");
+    expect(host.textContent).not.toContain("%");
+  });
+
+  it("distinguishes a missing provider from measured providers in the same bucket and keeps zero readings", () => {
+    const first = modelEntry({ input: 10, output: 4 });
+    const second = modelEntry({ key: "model:codex/gpt-5.5", label: "gpt-5.5", input: 0, output: 0, turns: 2, unmeasuredTurns: 1 });
+    const data = baseInsights([first, second], { input: 10, output: 4, turns: 6, unmeasuredTurns: 1 });
+    const bucket = data.buckets[0]!;
+    bucket.models = { [first.key]: 14 };
+    bucket.unmeasuredTurns = 1;
+    bucket.unmeasuredModels = { [second.key]: true };
+    data.buckets.push({ ...bucket, start: "2026-11-02", turns: 1, unmeasuredTurns: 0, unmeasuredModels: undefined, models: { [second.key]: 0 } });
+    renderOverview(data, "tokens");
+    expect([...host.querySelectorAll("tbody td")].map(cell => cell.textContent)).toEqual(["14", "—", "0", "0"]);
+  });
+
+  it("distinguishes a measured zero from missing usage and suppresses shares across providers and models", () => {
+    const zero = { turns: 1, input: 0, output: 0, unmeasuredTurns: 0 };
+    const partial = { turns: 2, input: 10, output: 4, unmeasuredTurns: 1 };
+    const data = baseInsights([
+      modelEntry(partial),
+      modelEntry({ ...zero, key: "model:codex/gpt-5.5", label: "gpt-5.5", unmeasuredTurns: 1 }),
+    ], { ...partial, turns: 3, unmeasuredTurns: 2 }, {}, [personEntry({ ...partial, turns: 3, unmeasuredTurns: 2 })]);
+    renderOverview(data, "tokens");
+    expect(host.querySelector('[data-testid="insight-hero"]')?.textContent).toContain("≥ 14");
+    expect(host.querySelector('[aria-label="Providers"]')?.textContent).toMatch(/Anthropic.*≥ 14.*OpenAI.*—/);
+    expect(host.textContent).not.toContain("%");
+    renderBreakdown(data, "tokens");
+    expect(host.textContent).toMatch(/≥ 14.*gpt-5.5.*—$/);
+    expect(host.textContent).not.toContain("%");
+    renderShares(data, "tokens");
+    expect(host.textContent).not.toContain("%");
+    expect(host.querySelector('[role="img"]')).toBeNull();
+    renderOverview(baseInsights([modelEntry({ ...zero, unmeasuredTurns: 1 })], { ...zero, unmeasuredTurns: 1 }), "tokens");
+    expect(host.querySelector('[data-testid="insight-hero"] span:nth-child(2)')?.textContent).toBe("—");
+    renderOverview(baseInsights([modelEntry(zero)], zero), "tokens");
+    expect(host.querySelector('[data-testid="insight-hero"] span:nth-child(2)')?.textContent).toBe("0");
+  });
+
+  it("keeps spend shares but omits token changes when either period lacks usage", () => {
+    const row = { input: 10, output: 4, turns: 2, unmeasuredTurns: 1, costUsd: 2 };
+    const data = baseInsights([modelEntry(row)], row);
+    renderOverview(data, "cost");
+    expect(host.textContent).toContain("100% of spend");
+    expect(host.textContent).toContain("≥ 14 tokens");
+    renderOverview(baseInsights([modelEntry()], {}, row), "tokens");
+    expect(host.querySelector('[data-testid="insight-hero"]')?.textContent).not.toContain("%");
+  });
+});
+
+describe("Price coverage", () => {
+  it("keeps a provider on the chart when its only recorded cost or token count is zero", () => {
+    const row = { turns: 1, input: 0, output: 0, costUsd: 0 };
+    const model = modelEntry(row);
+    const data = baseInsights([model], row);
+    data.buckets[0]!.models = { [model.key]: 0 };
+    renderOverview(data);
+    expect(host.querySelector("tbody td")?.textContent).toBe("$0");
+    renderOverview(data, "tokens");
+    expect(host.querySelector("tbody td")?.textContent).toBe("0");
+  });
+
+  it("leaves an unknown price blank in the overview, provider, chart and people breakdown", () => {
+    const unpriced = { turns: 1, costUsd: null, unpriced: 1 };
+    const model = modelEntry(unpriced);
+    const data = baseInsights([model], unpriced, { costUsd: 1 }, [personEntry(unpriced)]);
+    Object.assign(data.buckets[0]!, { turns: 1, unpriced: 1, modelCosts: {}, unpricedModels: { [model.key]: true } });
+    renderOverview(data);
+    expect(host.querySelector('[data-testid="insight-hero"] span:nth-child(2)')?.textContent).toBe("—");
+    expect(host.textContent).toContain("Turns with no price");
+    expect(host.querySelector('[aria-label="Providers"]')?.textContent).toContain("—");
+    expect(host.querySelector("tbody td")?.textContent).toBe("—");
+    expect(host.textContent).not.toMatch(/%|\$0/);
+    renderShares(data);
+    expect(host.textContent).not.toContain("$0");
+    renderBreakdown(data);
+    expect(host.textContent).not.toMatch(/%|\$0/);
+  });
+
+  it("keeps a person's exact spend and token counts when another person's data is partial", () => {
+    const total = { turns: 3, costUsd: 7.25, unpriced: 1, input: 29, output: 0, unmeasuredTurns: 1 };
+    const data = baseInsights([modelEntry(total)], total, {}, [
+      personEntry({ turns: 1, costUsd: 5, input: 20, output: 0 }),
+      personEntry({ key: "user:bob", label: "Bob", turns: 2, costUsd: 2.25, unpriced: 1, input: 9, output: 0, unmeasuredTurns: 1 }),
+    ]);
+    const people = () => host.querySelector('[data-testid="insight-mix"]')!.nextElementSibling!;
+    const rows = () => Array.from(people().querySelectorAll("li"), row => row.textContent);
+    renderShares(data, "cost");
+    expect(rows()).toEqual(["Alice$5.00", "Bob≥ $2.25"]);
+    expect(people().textContent).toContain("≥ $7.25");
+    expect(people().textContent).not.toContain("%");
+    expect(people().querySelector('[role="img"]')).toBeNull();
+    renderShares(data, "tokens");
+    expect(rows()).toEqual(["Alice20", "Bob≥ 9"]);
+    expect(people().textContent).toContain("≥ 29");
+    expect(people().textContent).not.toContain("%");
+  });
+
+  it("marks Other as a lower bound only when a grouped person has an unpriced turn", () => {
+    const total = { turns: 10, costUsd: 45, unpriced: 1 };
+    const people = Array.from({ length: 9 }, (_, i) =>
+      personEntry({ key: "user:" + i, label: "Person " + i, turns: 1, costUsd: 9 - i }));
+    const other = () => host.querySelector('[data-testid="insight-mix"]')!.nextElementSibling!.querySelector("li:last-child")?.textContent;
+    const data = baseInsights([modelEntry(total)], total, {}, people);
+    Object.assign(people[0]!, { turns: 2, unpriced: 1 });
+    renderShares(data);
+    expect(other()).toBe("Other$3.00");
+    Object.assign(people[0]!, { turns: 1, unpriced: 0 });
+    Object.assign(people[8]!, { turns: 2, unpriced: 1 });
+    renderShares(data);
+    expect(other()).toBe("Other≥ $3.00");
+  });
+
+  it("displays measured partial spend without overstating it or comparing incomplete periods", () => {
+    const row = { turns: 2, unpriced: 1, costUsd: 0.1234569 };
+    const data = baseInsights([modelEntry(row)], row, { costUsd: 1 }, [personEntry(row)]);
+    renderOverview(data);
+    expect(host.querySelector('[data-testid="insight-hero"]')?.textContent).toContain("≥ $0.123456");
+    expect(host.querySelector('[aria-label="Providers"]')?.textContent).toContain("≥ $0.123456");
+    expect(host.textContent).not.toContain("%");
+    renderBreakdown(data);
+    expect(host.textContent).not.toContain("%");
+    renderShares(data);
+    expect(host.querySelector('[data-testid="insight-mix"]')?.nextElementSibling?.textContent).not.toContain("%");
+    renderOverview(baseInsights([modelEntry()], { costUsd: 0 }, row));
+    const hero = host.querySelector('[data-testid="insight-hero"]')!;
+    expect(hero.textContent).toContain("$0");
+    expect(hero.textContent).not.toContain("%");
+    renderOverview(baseInsights([modelEntry()], { costUsd: 0 }, { costUsd: 1 }));
+    expect(host.querySelector('[data-testid="insight-hero"]')?.textContent).toContain("100%");
+  });
 });
 
 describe("Spending Overview plan vs billed separation", () => {

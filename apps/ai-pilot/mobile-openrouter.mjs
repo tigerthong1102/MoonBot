@@ -1,7 +1,7 @@
 import { personalCatalog } from "./personal-model-catalog.mjs";
 import { withPhoneClock } from "./mobile-clock.mjs";
 import { createHash, randomBytes } from "node:crypto";
-import { migrateMobileProviders, personalUsage } from "./mobile-byok-ledger.mjs";
+import { migrateMobileProviders, personalUsage, personalDailyMicros } from "./mobile-byok-ledger.mjs";
 import { parsePersonalJSON, personalCost } from "./mobile-byok-cost.mjs";
 import { usageSession } from "./mobile-byok-reconcile.mjs";
 import { mobileModelPolicy } from "./mobile-models.mjs";
@@ -101,7 +101,7 @@ export function mobileOpenRouter(ledger, settings, http) {
       const recent = db.prepare(`SELECT (SELECT count(*) FROM mobile_byok_usage WHERE owner=:owner AND provider='openrouter' AND created>=:since)
         + (SELECT count(*) FROM mobile_byok_rejections WHERE owner=:owner AND provider='openrouter' AND created>=:since) AS n`).get({ owner:session.owner, since:now-60000 }).n;
       if (recent >= 10) throw new Fault(429, "account_rate_limit");
-      if (exposure + reserve > 250000) throw new Fault(429, "provider_daily_limit");
+      if (exposure + reserve > personalDailyMicros) throw new Fault(429, "provider_daily_limit");
       db.prepare("INSERT INTO mobile_byok_usage(owner,id,created,model,keyHash,reserved,provider,policy,sessionProof) VALUES (?,?,?,?,?,?,'openrouter',?,?)")
         .run(session.owner, id, now, config.model, key.keyHash, reserve, mobileModelPolicy(config),usageSession(session));
       return {bearer:session.open("openrouter-key",key.sealed),now};

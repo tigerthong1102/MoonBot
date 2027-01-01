@@ -508,7 +508,7 @@
     <string name="twin_profile_review">Сохранить для проверки</string>
     <string name="phone_twin_sensitive">Перед сохранением удалите данные для входа или оплаты. Заблокированное содержимое не сохранено.</string>
     <string name="usage_account">Аккаунт</string>
-    <string name="usage_add_ai_credits">Кредиты StartupBot</string>
+    <string name="usage_add_ai_credits">Купить Startup AI Credit</string>
     <string name="usage_billing">Оплата</string>
     <string name="usage_plan_period_end">Конец текущего периода</string>
     <string name="usage_plan_auto_renew">Автопродление</string>
@@ -647,6 +647,16 @@
     <string name="settings_always_on">Включено</string>
     <string name="usage_plan_draft">Создать черновик ответа за счёт лимита тарифа</string>
     <string name="usage_detail_tokens">Всего токенов</string>
+    <string name="quota_day">Токены за день</string>
+    <string name="quota_window_monthly">Ежемесячно</string>
+    <string name="quota_month">Токены за месяц</string>
+    <string name="quota_unattended">При достижении лимита останавливаются только задачи без присмотра.</string>
+    <string name="quota_everything">При достижении лимита останавливаются все задачи, включая отправку ваших сообщений.</string>
+    <string name="quota_title">Использование и лимиты</string>
+    <string name="quota_left">Осталось</string>
+    <string name="quota_all_today">Все боты сегодня (UTC)</string>
+    <string name="quota_daily_api">Лимит расходов на API через StartupBot сегодня (UTC)</string>
+    <string name="quota_paused">Приостановлено</string>
     <string name="usage_detail_input">Ввод</string>
     <string name="usage_detail_output">Вывод</string>
     <string name="usage_detail_models">По модели</string>

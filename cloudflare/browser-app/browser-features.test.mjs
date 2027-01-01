@@ -623,6 +623,11 @@ test("Room responder choices, desktop passes and exactly one user turn per send"
   assert.equal(calls.length,4);
   const history=(await read()).messages;
   assert.deepEqual(history.map(m=>m.from?.name),[undefined,"Ken","Nova","Ken","Nova"]);
+  // Each participant owns only its own replies, even when they share a thread and a model.
+  const usage=async suffix=>(await run("web/usage"+suffix)).rows.reduce((n,row)=>n+row.messages,0);
+  assert.equal(await usage(""),4);
+  assert.equal(await usage("?bot="+ken.id),2);
+  assert.equal(await usage("?bot="+nova.id),2);
   assert.ok(history.slice(1).every((m,i)=>m.parentId===history[i].id));
   assert.ok(calls.every(c=>c.i.includes("Discuss marketing") && c.history.at(-1).role==="user"));
   assert.match(calls[1].history.at(-2).text,/Ken/);

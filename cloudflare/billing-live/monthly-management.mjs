@@ -133,9 +133,6 @@ export function planManager(s,env,payments,account,wake,verified,credits) {
     } finally { await wake(Date.now()+1000); }
     return {submitted:true};
   }
-  // Derive the single permitted recovery from the same decision as the
-  // confirmation page. A scheduled change, pending write and review can
-  // require different targets even on the same active subscription.
   function restrictions(owner,c) {
     if (!c?.subscription || !(c.nextPlan || payments.changePending(c) ||
         payments.cancellationPending(c) || payments.upgradePending(c))) return;

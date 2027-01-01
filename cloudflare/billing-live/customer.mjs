@@ -55,7 +55,6 @@ async function accountLedger(env,user,planId,showResume=false) {
      if(resume)return {kind:legacy,stub,status:{...status,pendingUpgrade:active.plan},priorReceipt:receipt};
      return {...subscription,status:active,priorReceipt:receipt,priorPass:{plan:legacy,ends:status.ends}};
    }
-   // Keep a failed pass check in verification without fetching a second snapshot.
    if(resume)return {kind:legacy,stub,status,checkingUpgrade:true,priorReceipt:null};
  }
  return {kind:legacy,stub,status,checkingUpgrade:showResume&&active.pending};

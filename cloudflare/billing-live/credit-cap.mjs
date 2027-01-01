@@ -133,7 +133,6 @@ export function installCreditCap(s, { enabled = () => false, api, router, lots }
     s.ledger.tx(() => {
       const failures = prior?.rejections ?? 0;
       const delay = Math.min(3600000, 15000 * 2 ** Math.min(8, failures));
-      // Keep throttled updates recoverable. Stop repeated configuration failures for this grant.
       const exhausted = !error.rateLimited && failures + 1 >= 8;
       const retryAt = Math.max(error.retryAt, exhausted ? g.end : Date.now() + delay);
       assert(run(`UPDATE credit_caps SET requested=NULL,dispatched=0,rejections=rejections+1,retryAt=?

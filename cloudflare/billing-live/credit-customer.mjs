@@ -36,7 +36,6 @@ export async function creditCustomer(env, user, account, action, body, waiting, 
       body.agree!==true || !isScope(body.creditScope) || body.email!==user.email || typeof body.request!=='string' ||
       !/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i.test(body.request)) return conflict();
   try {
-    // Entitlement, product, money and open orders are checked together inside the owning ledger.
     const {agree,cents,email,request,revision,creditScope}=body;
     if(beforeMutation&&!await beforeMutation())return json({error:'expired'},401);
     const result=await stub.creditCheckout(user,{agree,cents,email,request,revision,creditScope,...(body.resume===true&&{resume:true})});

@@ -1,7 +1,5 @@
 import {creditNote} from './credit-view.mjs';
 
-// Server-render the purchase terms. The server revalidates both the amount and
-// the individual account immediately before creating the hosted checkout.
 export function creditForm(vi,entry,temporaryForm){
  const t=(a,b)=>vi?a:b, lang=t('vi','en');
  const login='/sign-in?billing=credits&amp;lang='+lang+entry;
@@ -179,7 +177,6 @@ field.addEventListener('input',()=>refresh());
 for(const b of picks)b.onclick=()=>{
  if(busy||field.readOnly)return;
  const value=b.dataset.pick;
- // A second tap on the current quote is not a price change.
  if(order&&order.cents===Number(value)*100&&order.cents===cents())return;
  field.value=value;refresh();
 };

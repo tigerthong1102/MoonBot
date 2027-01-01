@@ -10,11 +10,13 @@ import catalog from "../../public/tinyasr/tinyasr-catalog.json";
 import { dictationService } from "./BrowserDictation";
 import { BrowserVoiceDialog } from "./BrowserVoice";
 
-const { request, start } = vi.hoisted(() => ({ request: vi.fn(), start: vi.fn() }));
+const { request, start, capabilities } = vi.hoisted(() => ({
+  request: vi.fn(), start: vi.fn(), capabilities: { tiny: true, native: true, mime: "audio/webm", call: false },
+}));
 vi.mock("@/lib/relay-server", () => ({ serverFetch: request }));
 vi.mock("@/lib/tts", () => ({ speaker: { stop() {} } }));
 vi.mock("@/lib/browser-voice", () => ({
-  voiceOptions: () => ({ tiny: true, native: true, mime: "audio/webm", call: false }),
+  voiceOptions: () => capabilities,
   startVoice: start,
 }));
 vi.mock("@/state/store-select", () => ({
@@ -160,4 +162,41 @@ it("does not switch to online speech on a catalog failure", async () => {
     await vi.waitFor(() => expect(button("device")?.disabled).toBe(false));
     expect(start).not.toHaveBeenCalled();
   } finally { unmount(); }
+});
+
+it.each(["no browser recognition", "unavailable model"])(
+  "keeps manual language selection silent after %s", async reason => {
+    capabilities.native = reason !== "no browser recognition";
+    localStorage.setItem(tinyLanguageKey, capabilities.native ? "en" : "ca");
+    request.mockResolvedValueOnce(Response.json({ ...menu, models: { b: menu.models.b } }));
+    const unmount = mount();
+    try {
+      await vi.waitFor(() => expect(document.querySelector("select")).not.toBeNull());
+      const select = document.querySelector("select")!;
+      const next = capabilities.native ? "ca" : "vi";
+      flushSync(() => { select.value = next; select.dispatchEvent(new Event("change", { bubbles: true })); });
+      expect(start).not.toHaveBeenCalled();
+      expect(button("openai")).not.toBeNull();
+      flushSync(() => button(capabilities.native ? "device" : "tiny")!.click());
+      expect(start).toHaveBeenCalledExactlyOnceWith(capabilities.native ? "native" : "tiny", expect.objectContaining({ spoken: next }));
+    } finally {
+      capabilities.native = true;
+      unmount();
+    }
+  },
+);
+
+it("keeps the app language when manually using browser speech after catalog failure", async () => {
+  expect(await loadLocale("vi")).toBe("vi");
+  request.mockRejectedValueOnce(new Error("offline"));
+  const unmount = mount();
+  try {
+    await vi.waitFor(() => expect(button("device")?.disabled).toBe(false));
+    expect(start).not.toHaveBeenCalled();
+    flushSync(() => button("device")!.click());
+    expect(start).toHaveBeenCalledExactlyOnceWith("native", expect.objectContaining({ spoken: "vi" }));
+  } finally {
+    unmount();
+    setLocale("en");
+  }
 });

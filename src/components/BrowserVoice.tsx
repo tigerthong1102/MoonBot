@@ -117,16 +117,19 @@ export function BrowserVoiceDialog({mode,close,insert,startInline}:{mode:VoiceMo
     }
     show("connecting");
     action.current=startVoice(service,{
-      status:show,preview:display,spoken:tiny && settings.catalog ? spoken : undefined,
+      status:show,preview:display,spoken:tiny && (settings.catalog || service==="native") ? spoken : undefined,
       continuous:kind==="dictation",
       transcript(text){insert(text,turns && localSystemVoicesAvailable());close();},
       error(e){action.current=null;show(undefined);display("");problem(e);},
     });
   };
-  const startDefault=useEffectEvent(begin);
+  const startDefault=useEffectEvent(()=>{
+    if (preferred) begin(preferred);
+    else setAutomatic(false);
+  });
   useEffect(()=>{
-    if (automatic && preferred) startDefault(preferred);
-  },[automatic,preferred]);
+    if (automatic && !choosing) startDefault();
+  },[automatic,choosing]);
   const dismiss=()=>{stop();close();};
   const options=()=>{
     stop();
@@ -163,8 +166,8 @@ export function BrowserVoiceDialog({mode,close,insert,startInline}:{mode:VoiceMo
           <p className="text-ink-secondary">{t("browserVoice.online")}</p>
         </div>}
         {mime && access && <div className="space-y-2 border-t border-hairline pt-3">
-          <button className={button} type="button" data-voice-openai="" disabled={choosing} onClick={()=>begin("clip")}>{t("browserVoice.record")}</button>
           <p className="text-ink-secondary">{t("browserVoice.clip")}</p>
+          <button className={button} type="button" data-voice-openai="" disabled={choosing} onClick={()=>begin("clip")}>{t("browserVoice.record")}</button>
         </div>}
         {!tiny&&!native&&!mime && <p>{t("browserVoice.keyboard")}</p>}
       </>}

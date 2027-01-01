@@ -101,6 +101,53 @@ describe("decision facts before format repair", () => {
     expect(() => check("If fees rise, OAK leaves EUR 42 free, but according to the current ledger OAK+COOL leaves EUR 35 free.")).toThrow(UnverifiedDecision);
   });
 
+  it.each(["then", "and then", "whereas", "while", "compared with that", "as a result",
+    "by contrast", "consequently", "under the same assumptions", "in that scenario", "subsequently", "in turn"])(
+    "keeps the basis across a comparison joined with %s", link => {
+      const scenario = "If fees rise, OAK leaves EUR 42 free, " + link + " OAK+COOL leaves EUR 35 free";
+      expect(() => check(scenario + ".")).not.toThrow();
+      expect(() => check(scenario + ", but the ledger shows OAK leaves EUR 42 free.")).toThrow(UnverifiedDecision);
+      expect(() => check(scenario + ", but the ledger shows OAK leaves EUR 47 free.")).not.toThrow();
+      expect(() => check("OAK leaves EUR 47 free, " + link + " OAK+COOL leaves EUR 35 free.")).toThrow(UnverifiedDecision);
+      expect(() => check("If fees rise, OAK leaves EUR 42 free, " + link +
+        " according to the ledger OAK+COOL leaves EUR 35 free.")).toThrow(UnverifiedDecision);
+    });
+
+  it("switches frames on evidence and new conditions, including after a neutral transition", () => {
+    const start = "If the current ledger is wrong, OAK leaves EUR 42 free, then ";
+    expect(() => check(start + "OAK+COOL leaves EUR 35 free in cash.")).not.toThrow();
+    expect(() => check(start + "based on reconciled cash OAK+COOL leaves EUR 35 free.")).toThrow(UnverifiedDecision);
+    const actual = start + "in fact OAK+COOL leaves EUR 40 free";
+    expect(() => check(actual + ", after that OAK leaves EUR 42 free.")).toThrow(UnverifiedDecision);
+    expect(() => check(actual + ", and then if fees actually rise, OAK leaves EUR 42 free.")).not.toThrow();
+    expect(() => check("Nếu phí hiện tại tăng, OAK còn 42 EUR khả dụng, sau đó OAK+COOL còn 35 EUR khả dụng.")).not.toThrow();
+    expect(() => check("Nếu phí hiện tại tăng, OAK còn 42 EUR khả dụng, sau đó theo sổ OAK+COOL còn 35 EUR khả dụng.")).toThrow(UnverifiedDecision);
+  });
+
+  it.each([
+    "but our ledger states that", "then as recorded in our accounting ledger",
+    "and then according to our audited books", "then on the controller's signed report",
+  ])("does not extend the assumption into a substantive clause introduced by %s", source => {
+    const start = "If fees rise, OAK leaves EUR 42 free, " + source + " OAK+COOL leaves EUR ";
+    expect(() => check(start + "35 free.")).toThrow(UnverifiedDecision);
+    expect(() => check(start + "40 free.")).not.toThrow();
+  });
+
+  it.each(["tiếp theo", "trong trường hợp đó", "trong kịch bản này", "với giả định trên", "và sau đó"])(
+    "keeps Vietnamese transitions neutral for %s", link => {
+      const start = "Nếu phí hiện tại tăng, OAK còn 42 EUR khả dụng, " + link;
+      expect(() => check(start + " OAK+COOL còn 35 EUR khả dụng.")).not.toThrow();
+      expect(() => check(start + " theo sổ OAK+COOL còn 35 EUR khả dụng.")).toThrow(UnverifiedDecision);
+      expect(() => check("OAK còn 47 EUR khả dụng, " + link + " OAK+COOL còn 35 EUR khả dụng.")).toThrow(UnverifiedDecision);
+    });
+
+  it.each(["nhưng sổ cái cho thấy", "nhưng theo số liệu thực tế", "nhưng sao kê ngân hàng ghi nhận"])(
+    "checks figures from %s", source => {
+      const start = "Nếu phí tăng, OAK còn 42 EUR khả dụng, " + source + " OAK+COOL còn ";
+      expect(() => check(start + "35 EUR khả dụng.")).toThrow(UnverifiedDecision);
+      expect(() => check(start + "40 EUR khả dụng.")).not.toThrow();
+    });
+
   it.each(["If fees rise", "Unless credit clears", "Assuming costs increase", "Should funding be delayed"])(
     "keeps a shared premise and stops at an explicit return to current cash for %s", premise => {
       for (const connector of ["while", "whereas", "and", "but"]) {

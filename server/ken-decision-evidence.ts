@@ -60,20 +60,29 @@ function indexBalances(table: readonly ClosingBalance[]) {
 
 type CashBasis = "ledger" | "scenario";
 
+// Inherit a comparison only if the entire introduction is a neutral transition.
+// Unclassified wording may cite actual figures, so it must still be checked.
+const transition = /^(?:while|whereas|and|but|yet|or|versus|vs\.?|then|next|afterwards?|after that|subsequently|meanwhile|consequently|therefore|thus|hence|so|in turn|as a result|by (?:contrast|comparison)|compared (?:with|to) (?:that|this)|và|nhưng|còn|trong khi|sau đó|tiếp (?:đó|theo)|rồi|khi đó|vì vậy|do đó|kế tiếp|đồng thời)(?:[ ,:]+|$)/u;
+const sameScenario = /^(?:(?:in|under|with) (?:that|this|these|those|the same) (?:case|scenario|assumptions?|conditions?)|(?:trong|theo|với) (?:trường hợp|giả định|kịch bản|điều kiện) (?:này|đó|trên))[,:]?$/u;
+
+function stripTransitions(text: string) {
+  let rest = text;
+  for (let link; (link = transition.exec(rest));) rest = rest.slice(link[0].length);
+  return rest;
+}
+
 function clauseBasis(introduction: string, prior: CashBasis, first: boolean): CashBasis {
   const lead = introduction.trim().replace(/^[,:\s]+/u, "");
-  const join = /^(?:while|whereas|and|but|yet|or|versus|vs\.?|và|nhưng|còn|trong khi)(?:\s+|$)/u.exec(lead);
-  const clause = join ? lead.slice(join[0].length).trim() : lead;
-  if (!clause || /^(?:in|under|with) (?:that|this|the same) (?:case|scenario|assumptions?|conditions?)[,:]?$/u.test(clause))
-    return prior;
-  if ((first || join) && /^(?:if|unless|assuming|provided|should|nếu|giả sử|khi) /u.test(clause)) {
+  const clause = stripTransitions(lead);
+  if (!clause || sameScenario.test(clause)) return prior;
+  if ((first || clause !== lead) && /^(?:if|unless|assuming|provided|should|nếu|giả sử|khi) /u.test(clause)) {
     const consequent = clause.split(/, +/u).slice(1);
-    return consequent.some(citesPostedBalance) ? "ledger" : "scenario";
+    return consequent.some(part => citesPostedBalance(stripTransitions(part))) ? "ledger" : "scenario";
   }
   return "ledger";
 }
 
-const postedSource = /^(?:(?:according to|per|as (?:recorded|reported|shown) (?:in|on|by)|based on|in|on|from|under) (?:(?:the|our|current|actual|latest|existing|reconciled|bank|today's|today’s) )*(?:ledger|books|records?|statements?|accounts?|balances?|figures|finance)\b|(?:theo|trên) (?:sổ|sao kê)(?=[ ,.!?]|$))/u;
+const postedSource = /^(?:(?:according to|per|as (?:recorded|reported|shown) (?:in|on|by)|based on|in|on|from|under) (?:(?:the|our|current|actual|latest|existing|reconciled|audited|accounting|bank|today's|today’s) )*(?:ledger|books|records?|statements?|accounts?|balances?|figures|finance|reconciled cash)\b|(?:theo|trên) (?:sổ|sao kê|số liệu thực tế)(?=[ ,.!?]|$))/u;
 
 function citesPostedBalance(text: string) {
   return postedSource.test(text.replace(/^[\s,:(]+/u, ""));

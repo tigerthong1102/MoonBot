@@ -336,13 +336,13 @@ body:is([data-view="factor"],[data-view="codes"]) main { margin-block:10px 16px 
 .staff-pair input { letter-spacing:.18em; font-variant-numeric:tabular-nums }
 .staff-pair .field>span { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px }
 .staff-send { font-size:14px; min-height:48px; width:auto; padding:8px 14px; line-height:1.25 }
-.ref-methods { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; background:var(--soft); padding:4px; border-radius:15px }
+.ref-methods { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr)); gap:4px; background:var(--soft); padding:4px; border-radius:15px }
 .ref-methods button { padding:9px; min-height:44px; font-size:var(--detail); background:none; border:none; border-radius:12px; color:var(--muted); line-height:1.3 }
 .ref-methods button[aria-pressed=true] { background:var(--panel); color:var(--accent); box-shadow:0 1px 5px #07113c19 }
 .ref-hint { color:var(--muted); font-size:var(--detail); line-height:1.45; margin:0 }
 .ref-email-row { display:flex; align-items:end; gap:10px; flex-wrap:wrap }
 .ref-email-row .field { flex:1 1 145px; min-width:0 }
-.ref-email-row .staff-send { flex:1 0 min-content; max-width:100% }
+.ref-email-row .staff-send { flex:1 0 max-content; max-width:100% }
 .ref-email-row .staff-send:not(:disabled) { background:var(--accent); color:var(--panel); border-color:transparent }
 body[data-view="challengeTotp"] input[inputmode="numeric"] { font-variant-numeric:tabular-nums; letter-spacing:.13em }
 .ref-email-row[hidden],.ref-hint[hidden],.ref-methods ~ [hidden],.ref-email-row .staff-send[hidden] { display:none }

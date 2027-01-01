@@ -87,7 +87,7 @@ body > header [hidden] { display:none }
 .ref-locale { display:flex; align-items:center; gap:6px; position:relative; font-size:var(--detail); color:var(--accent) }
 .ref-locale .ref-icon { pointer-events:none; position:absolute; inset-inline-start:6px }
 .ref-locale select { appearance:none; background:transparent; color:inherit; border:none; font:inherit; font-weight:600;
-  padding:0 4px 0 32px; cursor:pointer; field-sizing:content; max-width:10rem; min-height:44px }
+  padding-block:0; padding-inline:32px 4px; cursor:pointer; field-sizing:content; max-width:10rem; min-height:44px }
 .ref-locale select:focus-visible { outline:3px solid var(--focus); border-radius:12px }
 body > header .mark { width:36px; height:36px }
 body > header .lang { font-size:var(--detail); color:var(--accent); font-weight:600 }

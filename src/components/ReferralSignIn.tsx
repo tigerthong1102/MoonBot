@@ -88,8 +88,8 @@ export async function referralSignIn() {
   if (handoff === "redirected") return null;
   await loadLocale(edition.tag);
   document.title = edition.strings.dashboard + " · " + productName();
-  return <main dir={edition.dir} lang={edition.tag} className="flex h-full w-full overflow-auto bg-app px-5 py-10 text-ink">
-    <section data-account-entry="" className="m-auto w-full min-w-0 max-w-[540px] [overflow-wrap:anywhere] rounded-3xl border border-ink/10 bg-ink/[0.02] p-6 shadow-sm sm:p-9">
+  return <main dir={edition.dir} lang={edition.tag} className="flex h-full w-full overflow-auto bg-app px-[min(5vw,1.25rem)] py-[min(8vw,2.5rem)] text-ink">
+    <section data-account-entry="" className="m-auto w-full min-w-0 max-w-[540px] [overflow-wrap:anywhere] rounded-3xl border border-ink/10 bg-ink/[0.02] p-[min(5vw,1.5rem)] shadow-sm sm:p-9">
       <header className="mb-7 text-center">
         <img src="/startupbot-icon-192.png" alt="" className="mx-auto mb-3 size-16" />
         <p className="text-sm font-semibold text-ink-secondary">{productName()}</p>

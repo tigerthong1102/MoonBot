@@ -1,3 +1,5 @@
+import { copyEditor, publishedCopy } from "./referral-copy";
+import editorLabels from "./referral-editor.json";
 import { directory, pageSize } from "./referral-directory";
 import teamText from "./referral-team.json";
 import { manageKey, manageStaff, referralAccess, referralTotals, member, type Access } from "./referral-access";
@@ -150,6 +152,10 @@ async function report(env:InviteEnv, body:Record<string,unknown>, session:Dashbo
   const denied=()=>owner===env.STARTUPBOT_REFERRAL_ADMIN_ID
     ? errorResponse(403,"reauth_required") : errorResponse(403,"forbidden");
   if (body.code!==undefined && !permissions.includes("details")) return errorResponse(403,"forbidden");
+  if (body.action==="editCopy" || body.action==="publishCopy") {
+    if (role!=="owner" || owner!==principal) return errorResponse(403,"forbidden");
+    return copyEditor(env.DB,owner,body);
+  }
   if (body.action==="team" || body.action==="grant" || body.action==="remove") {
     if (!permissions.includes("teamGrant") || !principal) return denied();
     return manageStaff(env.DB,principal,body,access);
@@ -173,6 +179,7 @@ async function report(env:InviteEnv, body:Record<string,unknown>, session:Dashbo
     if (role==="mod") return json({...edition,totals:await referralTotals(env.DB),rows:[],role});
     if (!admin) return errorResponse(403,"forbidden");
     return directory(env.DB,offset,role,{...edition,
+      ...(role==="owner" && !offset && {editor:editorLabels[id as keyof typeof editorLabels]}),
       ranking:permissions.includes("commissions") && !!(env.STARTUPBOT_FRIEND_REPORT_KEY && env.STARTUPBOT_FRIEND_REPORT_ORIGIN),
     },permissions,typeof body.search==="string" ? body.search.trim().toLowerCase() : "");
   }
@@ -221,11 +228,15 @@ async function report(env:InviteEnv, body:Record<string,unknown>, session:Dashbo
   }));
   const rewards = showMoney ? report?.rewards ?? null : null;
   const amounts = referralAmounts(tag, [...rows.map(r=>r.amountCents), ...Object.values(rewards ?? {})]);
+  const custom = await publishedCopy(env.DB,id);
+  const slogan = custom.slogan ?? titles[id as keyof typeof titles];
+  if (custom.dashboard) edition.labels.dashboard = custom.dashboard;
+  if (custom.shareCopy) edition.labels.shareCopy = custom.shareCopy;
   return json({ rows, more:page.results.length>pageSize, admin, role, ...edition, rewards, amounts,
     totals:{joins:stats.joins,visits:stats.visits,paid:stats.joins ? report?.paid ?? null : 0},
     ...(body.code===undefined && {link,notify:!!stats.notices,enrolling:report?.enrolling===true,
       ranking:!!(env.STARTUPBOT_FRIEND_REPORT_KEY && env.STARTUPBOT_FRIEND_REPORT_ORIGIN),invite:{
-      close:strings.close, title:titles[id as keyof typeof titles], intro:titles[id as keyof typeof titles], shareFailed:strings.shareFailed,
+      close:strings.close, title:slogan, intro:slogan, shareFailed:strings.shareFailed,
       email:strings.email,send:strings.send,sending:strings.sending,invalid:strings.invalid,
       accepted:strings.accepted,self:strings.self,failed:strings.failed,limit:strings.limit,signedOut:strings.signedOut,
     }}),

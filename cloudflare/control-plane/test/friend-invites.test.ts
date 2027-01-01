@@ -24,7 +24,7 @@ const EMAIL = { async send(message: typeof outbox[number]) { outbox.push(message
 beforeAll(async () => { await applyD1Migrations(env.DB, env.TEST_STANDALONE_MIGRATIONS); });
 beforeEach(async () => {
   outbox.length = 0;
-  await env.DB.batch([env.DB.prepare("DELETE FROM sb_auth_limit"), env.DB.prepare("DELETE FROM sb_friend_invite_stops")]);
+  await env.DB.batch([env.DB.prepare("DELETE FROM sb_auth_limit"), env.DB.prepare("DELETE FROM sb_friend_invite_stops"),env.DB.prepare("DELETE FROM sb_referral_copy")]);
 });
 
 async function login(email: string, name = "Hà Nguyễn", mfa?: "enabled" | "required") {
@@ -51,6 +51,23 @@ async function request(path: string, headers: Record<string, string>, body?: str
   return response;
 }
 const invite = { email: bob, sender: alice, lang: "vi" };
+it("applies published text only to the selected language without changing the QR target", async () => {
+  const { cookie } = await login(alice);
+  for (const [field,value] of [["title","Mời cả nhóm"],["subject","Lời mời từ {sender}"],["hint","Hẹn gặp bạn trong nhóm!"],["join","Tham gia ngay"]]) {
+    await env.DB.prepare("INSERT INTO sb_referral_copy(locale,field,revision,value,changed,editor) VALUES('vi',?,1,?,1,'owner')").bind(field,value).run();
+  }
+  const profile = (locale:string)=>request("/v1/friend-referral",{cookie},JSON.stringify({locale}));
+  const {title,code}=await (await profile("vi")).json<{title:string;code:string}>();
+  expect(title).toBe("Mời cả nhóm");
+  expect(await (await profile("en")).json()).toEqual({sender:alice,code});
+  expect((await request(route,{cookie},JSON.stringify(invite))).status).toBe(202);
+  expect(outbox[0].subject).toBe("Lời mời từ "+alice);
+  for (const part of [outbox[0].text,outbox[0].html]) {
+    expect(part).toContain("Hẹn gặp bạn trong nhóm!");
+    expect(part).toContain("Tham gia ngay");
+    expect(part).toContain("https://app.startupbot.ai/"+code);
+  }
+});
 it("delivers separate localized invitations in both directions without account or workspace grants", async () => {
   const { cookie } = await login(alice);
   const a = await request(route, { cookie }, JSON.stringify({ ...invite, email: " BOB@example.test " }));

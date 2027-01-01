@@ -1566,7 +1566,7 @@ class CompanionClient(
         require(result["ok"] == JsonPrimitive(true))
     }
 
-    data class InvitationProfile(val sender: String, val code: String?)
+    data class InvitationProfile(val sender: String, val code: String?, val title: String? = null)
 
     suspend fun invitationProfile(locale: String): InvitationProfile {
         require(token?.startsWith("sb_mobile_") == true)
@@ -1574,7 +1574,8 @@ class CompanionClient(
             .newBuilder().header("X-StartupBot-Invite-Locale", locale).build())
         val email = (result.getValue("sender") as JsonPrimitive).also { require(it.isString) }.content
         val code = (result["code"] as? JsonPrimitive)?.takeIf { it.isString }?.content
-        return InvitationProfile(email, code)
+        val title = (result["title"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() && it.length <= 80 }
+        return InvitationProfile(email, code, title)
     }
 
     suspend fun inviteFriend(sender: String, email: String, language: String) {

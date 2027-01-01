@@ -235,6 +235,7 @@ test("legacy referrals reconcile against the issuer without a buyer session", as
     s.run("INSERT INTO account_deletions VALUES(?,?,?,?)", "affiliate", "deleted", "proof", Date.now());
     const check = rows => refreshFriendSources(s, "https://issuer.example.test", {}, AbortSignal.timeout(5000), async (url, init) => {
       assert.equal(url, "https://issuer.example.test/v1/referral-sources");
+      assert.equal(init.method, "POST");
       assert.equal(init.redirect, "error");
       assert.deepEqual(JSON.parse(init.body), [inviter.code]);
       return Response.json(rows);

@@ -88,6 +88,7 @@ test("managed modules add no unreviewed provider transports or external SDK impo
       "checkout.js fetch",
       "deployment.mjs fetch",
       "dodo-api.mjs fetch", // Fixed Dodo hosts, no redirects or client-supplied destinations.
+      ...Array(2).fill("friend-referrals.mjs fetch"), // Only the configured issuer receives referral codes, with redirects disabled.
       "inference.mjs fetch",
       ...Array(4).fill("inference.mjs chat/completions"),
       ...Array(3).fill("inference.mjs openRouter"),

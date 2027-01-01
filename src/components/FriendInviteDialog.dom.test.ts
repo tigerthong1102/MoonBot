@@ -210,6 +210,17 @@ it("uses the same browser session on app.startupbot.ai for the referral link and
   } finally { bindBrowserSession(""); }
 });
 
+it("shows the published heading without altering the personal referral link", async () => {
+  const friendCode = vi.fn().mockResolvedValue({ code: "K7N3Q8TX52", title: "Build together" });
+  vi.stubGlobal("ogb", { personalAccount: { inviteFriend: send, friendCode }, openExternal });
+  await show();
+  expect(document.querySelector("#invite-friend-title")?.textContent).toBe("Build together");
+  expect(document.body.textContent).toContain("https://app.startupbot.ai/K7N3Q8TX52");
+  selectLanguage("vi");
+  expect(friendCode).toHaveBeenCalledTimes(1);
+  expect(document.querySelector("#invite-friend-title")?.textContent).toBe("Build together");
+});
+
 it("keeps a single personal link when the email language changes", async () => {
   const copy = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
   const friendCode = vi.fn().mockResolvedValue("K7N3Q8TX52");

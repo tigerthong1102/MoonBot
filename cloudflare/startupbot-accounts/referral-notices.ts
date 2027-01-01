@@ -1,3 +1,4 @@
+import { publishedCopy } from "./referral-copy";
 import copy from "../../shared/friend-invites/referral-dashboard.json";
 import { inviteEdition } from "../../shared/friend-invite";
 
@@ -22,7 +23,10 @@ export async function notifyInviter(env: Env, buyer: string) {
       .first<{email:string; language:string|null}>();
     if (!receiver) return;
     const { id, tag, dir } = inviteEdition(receiver.language ?? "en");
-    const text = copy[id as keyof typeof copy];
+    const custom = await publishedCopy(env.DB,id);
+    const defaults = copy[id as keyof typeof copy];
+    const text = {subject:custom.noticeSubject ?? defaults.subject, detail:custom.detail ?? defaults.detail,
+      dashboard:custom.dashboard ?? defaults.dashboard};
     const friend = dir === "rtl" ? "\u2066" + row.masked + "\u2069" : row.masked;
     const subject = text.subject.replace("{friend}", () => friend);
     const url = "https://app.startupbot.ai/referrals" + (id === "en" ? "" : "?lang=" + encodeURIComponent(id));

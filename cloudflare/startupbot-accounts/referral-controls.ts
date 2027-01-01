@@ -38,7 +38,7 @@ export const controlStyles = `
 `;
 
 export const controlScript = String.raw`
-function referralControls(panel,icon,title,again,renderControls) {
+function referralControls(panel,icon,title,again,renderControls,{keepPendingForm=false}={}) {
   const details=el("details",undefined,"ref-controls");
   const container=el("div",undefined,"ref-control-body");
   const result=el("p");
@@ -63,6 +63,7 @@ function referralControls(panel,icon,title,again,renderControls) {
     }
   }
   details.ontoggle=()=>{
+    if (busy && keepPendingForm) return;
     body.replaceChildren();
     if (details.open) void run(root=>renderControls(root,run,result));
   };

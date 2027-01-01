@@ -15,7 +15,7 @@ import { staffFactor } from "./security";
 
 const missing=()=>errorResponse(404,"not_found");
 const expired=()=>errorResponse(410,"reauth_required");
-const allowed=new Set(["directory","report","team","grant","remove","ownerLeaders","key","issueKey","revokeKey"]);
+const allowed=new Set(["directory","report","team","grant","remove","ownerLeaders","key","issueKey","revokeKey","editCopy","publishCopy"]);
 
 // This named entrypoint is reached exclusively by the browser Worker. Its
 // default public sibling never accepts a browser token for a staff report.

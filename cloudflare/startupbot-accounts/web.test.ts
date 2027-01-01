@@ -1,3 +1,4 @@
+import editorLabels from "./referral-editor.json" with {type:"json"};
 import logout from "./referral-logout.json" with {type:"json"};
 import referralText from "./referral-text.json" with {type:"json"};
 import methods from "../../shared/friend-invites/referral-login.json" with {type:"json"};
@@ -999,6 +1000,61 @@ test("personal and staff dashboards keep their route and localized sign out acro
       }
     } finally { await f.close(); }
   }
+});
+
+test("owners preview localized invitation text and explicitly publish or restore it",async()=>{
+  assert.deepEqual(Object.keys(editorLabels).sort(),editions.map(e=>e.id).sort());
+  for (const row of Object.values(editorLabels)) {
+    assert.equal(row.length,17);
+    assert.ok(row.every(value=>value.trim()));
+  }
+  const fallback="Invitation from {sender}";
+  const item={field:"subject",revision:0,value:fallback,previous:null as string|null,limit:150,token:"{sender}",fallback};
+  let finish!:()=>void;
+  const saving=new Promise<void>(resolve=>{finish=resolve;});
+  const f=await fixture(async(_path,body)=>{
+    if (body.action==="enter") return {data:{proof:"synthetic"}};
+    if (body.action==="directory") return {data:{role:"owner",permissions:Object.keys(rules),editor:editorLabels.en,
+      labels:{...labels.en,staff:teamText.en,close:"Close"},totals:{visits:0,joins:0,mail:0},rows:[],tag:"en",dir:"ltr"}};
+    if (body.action==="publishCopy") {
+      assert.equal(body.lang,"en");
+      await saving;
+      assert.equal(body.revision,item.revision);
+      item.previous=item.value;
+      item.value=body.value;
+      item.revision++;
+    }
+    return {data:{fields:[item]}};
+  },"",{portal:true,linked:true});
+  try {
+    const doc=f.window.document;
+    const section=Array.from(doc.querySelectorAll("details")).find(el=>el.textContent.includes(editorLabels.en[0]))!;
+    section.open=true;
+    await f.window.happyDOM.waitUntilComplete();
+    const area=section.querySelector("textarea")!;
+    area.value="Welcome from {sender}";
+    area.dispatchEvent(new f.window.Event("input"));
+    assert.ok(section.querySelector(".ref-edit-preview")?.textContent.includes("Welcome from"));
+    assert.equal(item.revision,0);
+    const publish=section.querySelector<HTMLButtonElement>("button.primary")!;
+    publish.click();
+    section.open=false;
+    section.dispatchEvent(new f.window.Event("toggle"));
+    section.open=true;
+    section.dispatchEvent(new f.window.Event("toggle"));
+    finish();
+    await f.window.happyDOM.waitUntilComplete();
+    assert.ok(area.isConnected);
+    assert.equal(item.value,"Welcome from {sender}");
+    assert.ok(section.textContent.includes(editorLabels.en[3]));
+    section.querySelector<HTMLButtonElement>("button.quiet")!.click();
+    assert.equal(area.value,fallback);
+    assert.equal(item.revision,1);
+    publish.click();
+    await f.window.happyDOM.waitUntilComplete();
+    assert.equal(item.value,fallback);
+    assert.equal(item.revision,2);
+  } finally {await f.close();}
 });
 
 test("only owners and admins see search, countries and organization controls",async()=>{

@@ -32,6 +32,7 @@ export function FriendInviteDialog({ sender, close }: { sender: string | null; c
   const ui = inviteEdition(activeLocale());
   const [language, setLanguage] = useState<string | null>(null);
   const t = ui.strings;
+  const [heading, setHeading] = useState<{ locale: string; title: string } | null>(null);
   const email = friendAddress(address);
   const letter = language ? inviteEdition(language) : ui;
   const self = email && email === sender;
@@ -79,7 +80,7 @@ export function FriendInviteDialog({ sender, close }: { sender: string | null; c
           </button>
         </header>
         <div lang={ui.tag} className="flex flex-col gap-4 px-5 py-6 [&:lang(ur)]:leading-[2] [overflow-wrap:anywhere] sm:px-8">
-          <h2 id="invite-friend-title" className="text-[20px] font-semibold tracking-[-0.01em] text-balance">{t.title}</h2>
+          <h2 id="invite-friend-title" className="text-[20px] font-semibold tracking-[-0.01em] text-balance">{heading?.locale === ui.id ? heading.title : t.title}</h2>
           {!sender ? <p role="status">{t.signedOut}</p> : accepted ? <>
             <p role="status" className="text-[14px] text-ink-secondary">{t.accepted.replace("{email}", () => isolateLtr(address.trim()))}</p>
             <button ref={done} type="button" onClick={close} title={t.done} className="ui-icon-button size-12 self-center rounded-full bg-ink text-card">
@@ -102,7 +103,7 @@ export function FriendInviteDialog({ sender, close }: { sender: string | null; c
               className="text-[13px] leading-[1.5] text-danger [&:lang(ur)]:leading-[2]">
               {error}
             </p>}
-            <Sharing key={sender} sender={sender} focusEmail={() => input.current?.focus()} />
+            <Sharing key={sender} sender={sender} locale={ui.id} setHeading={setHeading} focusEmail={() => input.current?.focus()} />
           </form>}
         </div>
       </div>
@@ -110,8 +111,7 @@ export function FriendInviteDialog({ sender, close }: { sender: string | null; c
   </Layer>;
 }
 
-async function loadCode(sender: string) {
-  const locale = inviteEdition(activeLocale()).id;
+async function loadCode(sender: string, locale: string) {
   if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1")
     return window.ogb?.personalAccount?.friendCode?.(sender, locale);
   const response = await serverFetch("/api/web/friend-invites", {
@@ -120,21 +120,30 @@ async function loadCode(sender: string) {
   });
   if (!response.ok) return null;
   const profile = await response.json();
-  return profile.sender === sender ? profile.code : null;
+  return profile.sender === sender ? { code: profile.code, title: profile.title } : null;
 }
 
-function Sharing({ sender, focusEmail }: { sender: string | null; focusEmail: () => void }) {
+function Sharing({ sender, locale, setHeading, focusEmail }: {
+  sender: string | null;
+  locale: string;
+  setHeading: (value: { locale: string; title: string } | null) => void;
+  focusEmail: () => void;
+}) {
   const supported = import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" || !!window.ogb?.personalAccount?.friendCode;
   const [attempt, retry] = useState(0);
   const [code, setCode] = useState<string | null | undefined>(sender ? undefined : null);
   useEffect(() => {
     if (!sender) return;
     let disposed = false;
-    void loadCode(sender).catch(() => null).then(value => {
-      if (!disposed) setCode(typeof value === "string" ? value : null);
+    void loadCode(sender, locale).catch(() => null).then(value => {
+      if (disposed) return;
+      const code = typeof value === "string" ? value : value?.code;
+      const title = typeof value === "object" ? value?.title : null;
+      setCode(typeof code === "string" ? code : null);
+      setHeading(typeof title === "string" && title.trim() && title.length <= 80 ? { locale, title } : null);
     });
     return () => { disposed = true; };
-  }, [sender, attempt]);
+  }, [sender, locale, setHeading, attempt]);
   if (code === undefined) return null;
   if (sender && (!supported || !code || !/^(?:[A-Z][A-Z0-9]{8}[0-9]|[a-f0-9]{24})$/.test(code))) return <>
     <p role="status" className="text-[13px] text-ink-secondary">{inviteEdition(activeLocale()).strings.lookupFailed}</p>

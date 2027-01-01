@@ -201,6 +201,23 @@ Other issuers link directly to their own signup page in email and disable public
 link lookup. On staging use two controlled mailboxes to check provider acceptance,
 placement, replies and opt-out separately before enabling public delivery.
 
+### Edit invitation text
+
+Apply `0035_referral_copy.sql` to the standalone issuer database before deploying
+the accounts Worker. The owner can then open `/admin/ref`, select a language
+and expand **Invitation text**. Choose a field and edit the text. Check the
+sample and select **Publish** to change that field for that language. **Previous
+version** and **Restore default** load drafts. Select **Publish** to apply them.
+Switching pages or languages discards unpublished edits.
+
+The invitation title on signed-in clients updates on the next profile load.
+Older clients use the bundled title until upgraded. The personal dashboard
+updates on reload. New messages and share cards use the current wording.
+Updates preserve the sender, masked friend and amount placeholders. The service
+generates links, QR codes and commission amounts. The editor cannot change
+those values, opt-out controls, access permissions or payment rules.
+A stale revision is rejected. Reopen the section to fetch the current copy.
+
 ### Referral dashboard
 
 Open **My referrals** from the web profile menu or the account page.

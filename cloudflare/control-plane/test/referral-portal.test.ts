@@ -119,6 +119,33 @@ it("opens a personal report without staff data and requires a new authenticator 
   expect((await call("staff")).status).toBe(404);
 });
 
+it("publishes one owner's localized revision, rejects stale writes and restores defaults",async()=>{
+  const {call,otp,codes}=await fixture("copy-owner@startupbot.ai");
+  const lang="vi";
+  const edit={action:"editCopy",lang};
+  const save={action:"publishCopy",lang,field:"slogan",value:"Cùng xây dựng đội ngũ AI",revision:0};
+  expect((await call("personal",save)).status).toBe(403);
+  expect((await call("staff",save)).status).toBe(410);
+  const {proof}=await (await call("staff",{action:"unlock",code:await otp.totp(),...await codes()})).json<{proof:string}>();
+  const staff=async(body:object)=>call("staff",body,proof);
+  const read=async(body:object)=> (await staff(body)).json<{fields:{field:string;value:string;revision:number;previous:string|null}[]}>();
+  const get=async(body:object)=>(await read(body)).fields.find(row=>row.field==="slogan")!;
+  const initial=await get(edit);
+  expect(initial.revision).toBe(0);
+  expect((await staff({...save,field:"freeNote"})).status).toBe(400);
+  expect((await staff({...save,lang:"unknown"})).status).toBe(400);
+  for (const value of ["Missing sender","{sender} twice {sender}","{sender} {unknown}","{sender} <b>tag","{sender} https://example.test","{sender}\nRejected"]) {
+    expect(await (await staff({...save,field:"subject",value})).json()).toEqual({issue:"invalid"});
+  }
+  expect(await get(save)).toMatchObject({value:save.value,previous:initial.value,revision:1});
+  expect(await (await staff({...save,value:"Stale"})).json()).toEqual({issue:"conflict"});
+  const personal=async(lang:string)=>(await call("personal",{action:"report",lang})).json<{invite:{title:string;intro:string}}>();
+  expect((await personal(lang)).invite).toMatchObject({title:save.value,intro:save.value});
+  expect((await personal("en")).invite.title).not.toBe(save.value);
+  expect(await get({...save,revision:1,value:initial.value})).toMatchObject({value:initial.value,previous:save.value,revision:2});
+  expect((await personal(lang)).invite.title).toBe(initial.value);
+});
+
 it("does not reveal the staff page to an ordinary or lookalike account",async()=>{
   const {call}=await fixture("staff@starupbot.ai");
   expect((await call("staff")).status).toBe(404);
@@ -135,6 +162,8 @@ it("throttles unsuccessful unlocks and requires a new session after a revoked gr
   await grant();
   const proof=(await (await call("staff",{action:"unlock",code:await otp.totp(),...await codes()})).json<{proof:string}>()).proof;
   expect((await call("staff",{action:"directory"},proof)).status).toBe(200);
+  expect((await call("staff",{action:"editCopy",lang:"vi"},proof)).status).toBe(403);
+  expect((await call("staff",{action:"publishCopy",lang:"vi",field:"title",revision:0,value:"New title"},proof)).status).toBe(403);
   await env.DB.prepare("DELETE FROM sb_referral_staff WHERE member=?").bind(user.id).run();
   expect((await call("staff",{action:"directory"},proof)).status).toBe(404);
   await grant();

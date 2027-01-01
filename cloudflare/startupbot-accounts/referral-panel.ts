@@ -297,6 +297,7 @@ async function referrals(panel, mode="report", code, offset=0, draft="", directo
       tools.lang=panel.lang;
       if (can("teamGrant")) teamControls(tools,request,l.staff,data.role==="owner",permissions);
       if (can("apiGrant")) keyControls(tools,request,l);
+      if (data.role==="owner" && data.editor) invitationEditor(tools,request,l.staff,data.editor,language);
       panel.append(tools);
     }
     if (directory && data.rows.length) {

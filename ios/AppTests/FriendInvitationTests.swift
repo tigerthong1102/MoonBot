@@ -1,7 +1,19 @@
 import XCTest
+import CompanionCore
 @testable import StartupBot
 
 final class FriendInvitationTests: XCTestCase {
+    func testInvitationHeadingIsOptionalAndCannotChangeTheLink() throws {
+        for title in [nil, "Build together"] as [String?] {
+            var payload = ["sender": "alex@example.test", "code": "K7N3Q8TX52"]
+            payload["title"] = title
+            let data = try JSONEncoder().encode(payload)
+            let profile = try JSONDecoder().decode(CompanionClient.InvitationProfile.self, from: data)
+            XCTAssertEqual(profile.title, title)
+            XCTAssertEqual(FriendInvitation.resolve("en")?.link(profile.code), "https://app.startupbot.ai/K7N3Q8TX52")
+        }
+    }
+
     func testAllLanguagesShareOnlyThePublicReferralLink() throws {
         XCTAssertEqual(Set(FriendInvitation.all.map(\.id)).count, 69)
         for row in FriendInvitation.all {

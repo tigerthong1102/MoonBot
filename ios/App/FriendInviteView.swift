@@ -131,6 +131,7 @@ struct FriendInviteView: View {
     let revision: UUID
     @State private var sender: String?
     @State private var referral: String?
+    @State private var publishedTitle: String?
     @State private var address = ""
     @State private var selected: String?
     @State private var notice = ""
@@ -176,10 +177,10 @@ struct FriendInviteView: View {
                 VStack(spacing: 0) {
                     banner(compact: viewport.size.height < 440, wide: width >= 440)
                     VStack(spacing: 20) {
-                        Text(verbatim: ui.displayTitle)
+                        Text(verbatim: publishedTitle ?? ui.displayTitle)
                             .font(.title3.bold())
                             .lineSpacing(ui.id == "my" ? myanmarTitleSpacing : 0)
-                            .accessibilityLabel(Text(verbatim: ui["title"]))
+                            .accessibilityLabel(Text(verbatim: publishedTitle ?? ui["title"]))
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityAddTraits(.isHeader)
                         if response == "accepted" {
@@ -238,6 +239,9 @@ struct FriendInviteView: View {
                       !letter.link(code).isEmpty, FriendInvitation.valid(profile.sender) else { return }
                 sender = profile.sender
                 referral = code
+                if let title = profile.title, !title.isEmpty, title.utf16.count <= 80 {
+                    publishedTitle = title
+                }
             } catch APIError.status(401, _) {
                 if !Task.isCancelled && trustedAccount { response = "signedOut" }
             } catch {

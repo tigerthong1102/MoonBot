@@ -199,7 +199,8 @@ export function sharedAccount(issuer, partition, planCredentials) {
     const response = await request("/v1/friend-referral", { locale });
     if (!response.ok) return null;
     const data = await response.json();
-    return data.sender === sender && /^(?:[A-Z][A-Z0-9]{8}[0-9]|[a-f0-9]{24})$/.test(data.code) ? data.code : null;
+    if (data.sender !== sender || !/^(?:[A-Z][A-Z0-9]{8}[0-9]|[a-f0-9]{24})$/.test(data.code)) return null;
+    return typeof data.title === "string" ? { code: data.code, title: data.title } : data.code;
   }
   async function inviteFriend(sender, email, lang) {
     if (typeof lang !== "string" || lang.length > 16 || !cleanEmail(email) || !cleanEmail(sender)) return 400;

@@ -317,7 +317,7 @@ export async function authorize(request, env, dispatch) {
     if (!res.ok) return fail(503, "Invitation unavailable");
     const profile = await res.json();
     if (profile.sender !== user.email || !await browserBinding(env, auth, auth.id)) return ended();
-    return json({sender:user.email,code:profile.code});
+    return json({sender:user.email,code:profile.code,title:profile.title});
   }
   if (post && path === "/api/web/friend-invites") {
     if (auth.temporary || !sid) return fail(403, "Sign in with your account");

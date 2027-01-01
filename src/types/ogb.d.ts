@@ -167,7 +167,7 @@ const __APP_VERSION__: string;
           email?: string; value?: string; factor?: string;
         }): Promise<"email" | "password" | "uncertain" | "reenter" | "factor" | "pending" | "ok" | "cancelled" |
           "credentials" | "code" | "deviceExpired" | "signInLimited" | "invalid" | "verification">;
-        friendCode?(sender: string, locale: string): Promise<string | null>;
+        friendCode?(sender: string, locale: string): Promise<string | { code: string; title: string } | null>;
         inviteFriend?(sender: string, email: string, lang: string): Promise<number>;
         businessApi?(body: unknown): Promise<{status:number;data?:unknown}>;
         zaloShop?(body: unknown): Promise<{status:number;data?:unknown}>;

@@ -117,11 +117,13 @@ private fun InviteDialog(session: Session, connectionId: String?, rows: List<Inv
     var busy by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf("") }
     val guard = remember(connectionId) { connectionId?.let { session.mobileDraftGuard(it) } }
-    LaunchedEffect(connectionId, attempt) {
+    var publishedTitle by remember(connectionId, ui.id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(connectionId, ui.id, attempt) {
         val profile = connectionId?.let { session.mobileAccountRequest(it) { client -> client.invitationProfile(ui.id) } }
         if (profile != null && Invitation.valid(profile.sender) && ui.link(profile.code).isNotEmpty()) {
             sender = profile.sender
             referral = profile.code
+            publishedTitle = profile.title
         }
         loading = false
     }
@@ -162,7 +164,7 @@ private fun InviteDialog(session: Session, connectionId: String?, rows: List<Inv
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         InvitationCard(
-            rows, ui, letter, InviteContent(address, error, result, connectionId != null, referral, loading, busy),
+            rows, ui, letter, InviteContent(address, error, result, connectionId != null, referral, loading, busy, publishedTitle),
             onLetter = { letter = it },
             onAddress = { address = it; result = "" },
             onSubmit = ::submit, onRetry = { loading = true; attempt++ }, onClose = close,
@@ -173,6 +175,7 @@ private fun InviteDialog(session: Session, connectionId: String?, rows: List<Inv
 internal data class InviteContent(
     val address: String, val error: String, val result: String, val signedIn: Boolean,
     val referral: String?, val loading: Boolean, val busy: Boolean,
+    val title: String? = null,
 )
 
 @Composable
@@ -197,7 +200,7 @@ internal fun InvitationCard(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(18.dp),
                 ) {
-                    Text(ui["title"], style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    Text(state.title ?: ui["title"], style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                     when {
                         accepted -> {
                             Text(ui["accepted"].replace("{email}", "\u2066${state.address.trim().lowercase()}\u2069"), textAlign = TextAlign.Center)

@@ -1,3 +1,4 @@
+import { publishedCopy } from "./referral-copy";
 import { preferLanguage } from "./referral-notices";
 import { invitationQR } from "./invite-qr";
 import { renderInvitation } from "../control-plane/src/invitation-template";
@@ -17,7 +18,8 @@ const escape = (s: string) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;")
 async function invitation(env: Env, sender: string, to: string, recipient: string, language: string, code: string) {
   const { id, dir, strings } = inviteEdition(language);
   const lang = id as keyof typeof referralText;
-  const subject = strings.subject.replace("{sender}", () => dir === "rtl" ? "\u2068" + sender + "\u2069" : sender);
+  const custom = await publishedCopy(env.DB,id);
+  const subject = (custom.subject ?? strings.subject).replace("{sender}", () => dir === "rtl" ? "\u2068" + sender + "\u2069" : sender);
   const signature = await digest(env, "friend-stop", recipient);
   const fragment = new URLSearchParams({ recipient, signature });
   const unsubscribe = env.BETTER_AUTH_URL + stopPath + "?lang=" + lang + "#" + fragment;
@@ -26,7 +28,7 @@ async function invitation(env: Env, sender: string, to: string, recipient: strin
   const { hint, join } = referralText[lang];
   return {
     ...renderInvitation({
-      email: to, language: lang, subject, heading: subject, hint, action: join,
+      email: to, language: lang, subject, heading: subject, hint: custom.hint ?? hint, action: custom.join ?? join,
       open, signupQR: invitationQR(open),
       stop: strings.stop, unsubscribe,
     }),
@@ -78,7 +80,8 @@ export async function inviteFriend(req: Request, env: InviteEnv, auth: ControlPl
       if (typeof locale !== "string" || inviteEdition(locale).id !== locale) return errorResponse(400,"invalid_request");
       await preferLanguage(env.DB, code, locale, true);
     }
-    return json({ sender, code });
+    const title = typeof locale === "string" ? (await publishedCopy(env.DB,locale)).title : undefined;
+    return json(title ? { sender, code, title } : { sender, code });
   }
   return sendVerifiedInvite(req,env,ctx,session.user,body);
 }

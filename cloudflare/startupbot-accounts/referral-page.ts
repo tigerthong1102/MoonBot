@@ -4,6 +4,7 @@ import methods from "../../shared/friend-invites/referral-login.json" with {type
 import factors from "../../shared/friend-invites/referral-factor.json" with {type:"json"};
 import teams from "./referral-team.json" with {type:"json"};
 import {accountPage} from "./web.ts";
+import {editorScript,editorStyles} from "./invitation-editor.ts";
 import {controlScript,controlStyles} from "./referral-controls.ts";
 import rules from "./referral-permissions.json" with {type:"json"};
 
@@ -19,8 +20,8 @@ export function portalPage(view:Portal) {
     email:factors[language][4],factor:factors[language][5],method:methods[language]} : undefined;
   const signOut=view.linked ? logout : undefined;
   const config=JSON.stringify({...view,lang:edition.id,prompt,signOut}).replaceAll("<","\\u003c");
-  const staff=view.admin ? controlScript+"\nconst permissionRules="+JSON.stringify(rules)+";\n" : "";
-  return accountPage({styles:view.admin ? controlStyles : "",script:
+  const staff=view.admin ? controlScript+editorScript+"\nconst permissionRules="+JSON.stringify(rules)+";\n" : "";
+  return accountPage({styles:view.admin ? controlStyles+editorStyles : "",script:
     "const portal="+config+";\n"+staff+portalScript});
 }
 

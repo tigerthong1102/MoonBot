@@ -939,7 +939,10 @@ test("only owners and admins see search, countries and organization controls",as
       if (body.action==="enter") return {data:{proof:"synthetic"}};
       assert.equal(body.account,"self");
       if (body.action==="directory") return {data:{
-        role,permissions:role==="mod" ? ["totals"] : Object.keys(rules),labels:{...labels.en,staff:teamText.en,close:editions.find(e=>e.id==="en")!.strings.close},tag:"en",dir:"ltr",totals:{visits:1,joins:4,mail:0},rows:[],
+        role,permissions:role==="mod" ? ["totals"] : Object.keys(rules).filter(k=>role==="owner" || k!=="details"),
+        labels:{...labels.en,staff:teamText.en,close:editions.find(e=>e.id==="en")!.strings.close},tag:"en",dir:"ltr",
+        totals:{visits:1,joins:4,mail:0},
+        rows:role==="mod" ? [] : [{email:"sample@example.test",code:"K7N3Q8TX52",position:1,visits:1,joins:4,mail:0}],
         ...(["owner","admin"].includes(role) && {countries:[{country:"VN",joins:3},{country:null,joins:1}]}),
       }};
       return {data:{role,admin:role==="owner" || role==="admin",link:"https://app.startupbot.ai/K7N3Q8TX52",
@@ -967,6 +970,11 @@ test("only owners and admins see search, countries and organization controls",as
       const elevated=role==="owner" || role==="admin";
       assert.equal(!!root.querySelector(".ref-find"),elevated);
       if (elevated) {
+        const identity = root.querySelector(".ref-directory > .ref-identity")!;
+        assert.equal(identity.tagName,role==="owner" ? "BUTTON" : "SPAN");
+        assert.equal(identity.querySelector(".ref-rank")?.textContent,"1");
+        assert.deepEqual(Array.from(identity.querySelectorAll("bdi"),node=>node.textContent),["sample@example.test","K7N3Q8TX52"]);
+        assert.equal(root.querySelectorAll(".ref-directory > .ref-stat").length,3);
         const input = root.querySelector<HTMLInputElement>(".ref-find input")!;
         const label = root.querySelector<HTMLLabelElement>(".ref-find label")!;
         assert.equal(label.textContent,teamText.en.search);

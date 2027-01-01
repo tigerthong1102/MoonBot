@@ -311,9 +311,9 @@ async function referrals(panel, mode="report", code, offset=0, draft="", directo
     }
     for (const r of data.rows) {
       const item = el("article",undefined,directory ? "ref-row ref-directory" : "ref-row");
-      const cell = (key, value) => add(el("div"),el("span",l[key]),el("bdi",value));
+      const cell = (key, value) => add(el("div",undefined,directory ? "ref-stat" : undefined),el("span",l[key]),el("bdi",value));
       if (directory) {
-        const identity=can("details") ? button("",()=>navigate("report",r.code),"quiet") : el("div",undefined,"quiet");
+        const identity=can("details") ? button("",()=>navigate("report",r.code),"quiet ref-identity") : el("span",undefined,"ref-identity");
         const position=el("span",r.position ? r.position.toLocaleString(panel.lang) : "–","ref-rank");
         if (r.position) {
           position.dataset.rank=String(r.position);

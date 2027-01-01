@@ -139,14 +139,14 @@ main:has(.referrals) #subtitle { grid-column:1; display:flex; gap:8px; align-ite
 .ref-dir-head { hyphens:auto; padding-block:15px; font-weight:550 }
 .ref-dir-head span:not(:first-child) { text-align:end }
 .ref-directory { padding-block:10px }
-.ref-directory .quiet { padding:4px 0; display:flex; min-width:0; text-align:start; gap:10px; align-items:center }
-.ref-directory .quiet span:last-child { min-width:0; display:grid; gap:2px; font-variant-numeric:tabular-nums }
-.ref-directory .quiet bdi:first-child { color:var(--ink); font-weight:600; font-size:var(--detail) }
-.ref-directory .quiet bdi:last-child { color:var(--accent); font-size:.8125rem; letter-spacing:.03em }
-.ref-directory > div { align-items:end; font-variant-numeric:tabular-nums }
-.ref-directory > div bdi { flex-shrink:0; max-width:100% }
-.ref-directory > div span { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden }
-.ref-directory .quiet:hover bdi:first-child { color:var(--accent); text-decoration:underline }
+.ref-directory .ref-identity { padding:4px 0; display:flex; min-width:0; text-align:start; gap:10px; align-items:center }
+.ref-directory .ref-identity span:last-child { min-width:0; display:grid; gap:2px; font-variant-numeric:tabular-nums }
+.ref-directory .ref-identity bdi:first-child { color:var(--ink); font-weight:600; font-size:var(--detail) }
+.ref-directory .ref-identity bdi:last-child { color:var(--accent); font-size:.8125rem; letter-spacing:.03em }
+.ref-directory > .ref-stat { align-items:end; font-variant-numeric:tabular-nums }
+.ref-directory > .ref-stat bdi { flex-shrink:0; max-width:100% }
+.ref-directory > .ref-stat span { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden }
+.ref-directory button.ref-identity:hover bdi:first-child { color:var(--accent); text-decoration:underline }
 .ref-side { display:grid; gap:var(--space); min-width:0 }
 .ref-find { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:16px 0 0 }
 .ref-lookup { display:grid; grid-template-columns:minmax(0,1fr); gap:6px; flex:1 1 18rem; min-width:0; max-width:24rem }
@@ -202,8 +202,8 @@ body:is([data-view=referrals],[data-view=challengeTotp]) .quiet { min-width:44px
   .ref-dir-head { display:none }
   .ref-directory { grid-template-columns:minmax(0,1fr); gap:5px; padding-block:13px }
   .ref-dir-head + .ref-directory { border-top:none }
-  .ref-directory .quiet { grid-column:1/-1 }
-  .ref-directory > div { flex-direction:row; align-items:baseline; justify-content:space-between; gap:13px }
-  .ref-directory > div span { position:static; width:auto; height:auto; clip-path:none }
+  .ref-directory .ref-identity { grid-column:1/-1 }
+  .ref-directory > .ref-stat { flex-direction:row; align-items:baseline; justify-content:space-between; gap:13px }
+  .ref-directory > .ref-stat span { position:static; width:auto; height:auto; clip-path:none }
 }
 `;

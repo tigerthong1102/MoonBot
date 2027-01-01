@@ -451,7 +451,7 @@ it.each(["statement", "correct", "expired", "cancel", "refused"])("handles a pau
     const paused = { seats: [], schedule: {
       key: "paused", revision: 7, state: "paused", pending: false, due: Date.now() + 12 * 3_600_000,
       ratings: [], count: 1, config: { goal: "Continuity", warning: 20, unit: "USD" },
-      last: { asOf: Date.now(), headroom: 90, accounts: {}, operations: {}, decision: { pick: 0 }, advice: [],
+      last: { asOf: Date.now() - 1000, headroom: 90, accounts: {}, operations: {}, decision: { pick: 0 }, advice: [],
         evidence: { checks: [], options: [
           { pick: 0, spareCash: 75, plan: { jobs: ["X"], cover: null } }] },
         analysis: { options: [{ jobs: ["X"], cover: null, expected: [4, 5, 6] }], risks: [], costsOfInaction: [4, 5, 6] } },
@@ -496,18 +496,24 @@ it.each(["statement", "correct", "expired", "cancel", "refused"])("handles a pau
     expect(input.getAttribute("aria-describedby")).toBe(warning?.id);
     expect(node.querySelectorAll('[aria-invalid="true"]')).toHaveLength(1);
     expect(save.mock.calls.some(call => call[1]?.method === "POST")).toBe(false);
-    if (action === "correct") {
-      save.mockResolvedValueOnce({ ok: true }).mockRejectedValueOnce(new Error("Read unavailable"));
-    }
-    Object.defineProperty(input, "files", { value: [new File(['{"source":"new"}'], "statement.json")] });
+    const data = { asOf: Date.now(), source: "Fresh ledger", unit: "USD", opening: 120, receipts: 10, payments: 20,
+      statement: 110, restricted: 10, due: 5, receivables: 0, floor: 5, capacity: [1], limit: 1, offers: [], risks: [], context: "Review costs" };
+    const corrected = action === "correct";
+    const fresh = { seats: [], schedule: { ...paused.schedule, revision: 8, pending: true,
+      ...(corrected ? { retryConsent: true, due: data.asOf } : {}),
+      pendingStatement: { source: data.source, asOf: data.asOf } } };
+    save.mockResolvedValueOnce({ ok: true });
+    if (corrected) save.mockRejectedValueOnce(new Error("Read unavailable"));
+    else save.mockResolvedValueOnce(fresh);
+    Object.defineProperty(input, "files", { value: [new File([JSON.stringify(data)], "statement.json")] });
     flushSync(() => input.dispatchEvent(new Event("change", { bubbles: true })));
     expect(input.disabled).toBe(true);
     expect(input.nextElementSibling?.classList.contains("peer-disabled:cursor-not-allowed")).toBe(true);
     expect(input.nextElementSibling?.classList.contains("peer-disabled:opacity-45")).toBe(true);
     const posts = () => save.mock.calls.filter(call => call[1]?.method === "POST");
     await vi.waitFor(() => expect(posts()).toHaveLength(1));
-    expect(JSON.parse(posts()[0]![1].body)).toEqual({ key: "paused", revision: 7, action, data: { source: "new" } });
-    if (action === "correct") {
+    expect(JSON.parse(posts()[0]![1].body)).toEqual({ key: "paused", revision: 7, action, data });
+    if (corrected) {
       await vi.waitFor(() => expect(node.querySelector('[role="status"]')?.textContent).toContain("Saved"));
       expect(input.disabled).toBe(true);
       const read = intervals.mock.calls.findLast(([, ms]) => ms === 15000)?.[0];
@@ -517,14 +523,23 @@ it.each(["statement", "correct", "expired", "cancel", "refused"])("handles a pau
       await new Promise(resolve => setTimeout(resolve, 0));
       expect(input.isConnected && input.disabled).toBe(true);
       expect(node.querySelector('[role="status"]')?.textContent).toContain("Saved");
-      save.mockResolvedValueOnce({ seats: [], schedule: { ...paused.schedule, revision: 8,
-        pendingStatement: { source: "Fresh ledger", asOf: Date.now() } } });
+      save.mockResolvedValueOnce(fresh);
       await read();
-      await vi.waitFor(() => expect(node.textContent).toContain("Fresh ledger"));
     }
-    await vi.waitFor(() => expect(input.disabled).toBe(false));
+    await vi.waitFor(() => expect(node.textContent).toContain(data.source));
+    expect(node.querySelector('[data-review-file="correct"]')).toBeNull();
+    expect(node.textContent).not.toContain("Saved");
+    expect(node.querySelector<HTMLInputElement>('[data-review-file="statement"]')?.disabled).toBe(false);
+    if (corrected) {
+      expect(input.isConnected).toBe(false);
+      const retry = node.querySelector<HTMLButtonElement>('[data-review-action="retry"]')!;
+      expect(retry.disabled).toBe(false);
+      flushSync(() => retry.click());
+      expect(node.querySelector('[role="alert"]')?.textContent).toContain("additional charges");
+      flushSync(() => [...node.querySelectorAll("button")].find(b => b.textContent === "Cancel")!.click());
+    } else expect(node.querySelector('[data-review-action="retry"]')).toBeNull();
     expect(posts()).toHaveLength(1);
-    expect(input.hasAttribute("aria-invalid")).toBe(false);
+    expect(node.querySelector('[aria-invalid="true"]')).toBeNull();
     expect(node.querySelector('[role="alert"]')).toBeNull();
   } finally {
     time.mockRestore();

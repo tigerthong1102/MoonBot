@@ -367,7 +367,6 @@ test("the first friend payout requires USD 200 and verification, without changin
     assert.throws(() => s.referrals.record("admin", { ...payout, amount:20000, kyc:true, aml:true, twoFactor:true }),
       /payout_verification_required/);
     assert.equal(s.get("SELECT count(*) n FROM ai_payouts").n,0);
-    // Simulate a reconciled external payout from earlier history.
     s.run("INSERT INTO ai_payouts VALUES('settled_01','affiliate',2,20000,'bank_transfer','admin',?)",Date.now());
     s.run("INSERT INTO ai_payout_items VALUES('a0','settled_01',20000)");
     s.run("UPDATE ai_commissions SET state='paid' WHERE payment='a0'");

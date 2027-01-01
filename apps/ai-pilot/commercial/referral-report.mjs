@@ -11,8 +11,6 @@ export function checkReportKey(headers, key) {
       !timingSafeEqual(Buffer.from(token), Buffer.from(key))) throw new Fault(403, "denied");
 }
 
-// A settled award outlives the buyer's profile. Only awards awaiting the
-// inviter's first sync still need the buyer's verified invitation code.
 const earnedRewards = `WITH awards AS (
   SELECT a.code AS source, c.state, c.amount
     FROM ai_friend_rewards r JOIN ai_commissions c ON c.payment=r.payment
@@ -26,9 +24,7 @@ const earnedRewards = `WITH awards AS (
       AND f.invitedBy IS NOT NULL AND f.invitedBy NOT IN (SELECT code FROM ai_retired_friend_codes)
 )`;
 
-// One read per billing database per interval, regardless of dashboard count.
-// The cache contains only private grouping keys and totals. Never cache the
-// viewer-specific response. Rotate the unlinked display aliases each month.
+// Viewer-specific markers and aliases must never enter the shared cache.
 const snapshots = new WeakMap();
 function leaders(s, code, now, key, forOwner) {
   if (!valid(code) || typeof key !== "string" || key.length < 32) throw new Fault(400, "invalid_request");
@@ -66,16 +62,14 @@ export function referralReport(s, body, now = Date.now(), reportKey) {
     if (!buyer) return { plan:"free", commission:"noCommission", amountCents:0 };
     const current = s.current(buyer.owner, now);
     const plan = current && !current.frozen && current.state === "active" ? current.plan : "free";
-    // A single friend can now have both settled and unpaid renewals, or
-    // a refund followed by a valid payment. Sum only the retained awards.
-    const row = s.get(`SELECT
+    const awards = s.get(`SELECT
       coalesce(sum(CASE WHEN state IN ('approved','paid') THEN amount ELSE 0 END),0) AS amountCents,
       max(state='approved' AND amount>0) AS outstanding,
       max(state IN ('withheld','recover')) AS held, max(state='pending') AS pending
       FROM ai_friend_conversions WHERE buyer=? AND invitedBy=?`, buyer.owner, code);
-    const { amountCents } = row;
-    const commission = amountCents ? (row.outstanding ? "approved" : "settled")
-      : row.held ? "held" : row.pending ? "unavailable" : "noCommission";
+    const { amountCents, outstanding, held, pending } = awards;
+    const commission = amountCents ? (outstanding ? "approved" : "settled")
+      : held ? "held" : pending ? "unavailable" : "noCommission";
     return { plan, commission, amountCents };
   });
   const owner = s.get("SELECT owner FROM ai_friend_profiles WHERE code=?", code)?.owner;

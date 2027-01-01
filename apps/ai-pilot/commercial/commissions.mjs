@@ -110,12 +110,9 @@ export function commissions({ ledger, get, run, audit }) {
     const ordinal = row.friend
       ? get("SELECT count(*) AS n FROM grants g JOIN ai_periods p ON p.grantId=g.id WHERE g.owner=?", buyer).n
       : get("SELECT count(*) AS n FROM grants WHERE owner=?", buyer).n;
-    // Only checkout affiliates have a period limit. A verified friend
-    // earns on each distinct eligible charge, including a renewal. Both
-    // the grant and the award are keyed by the provider payment ID.
-    if (!terms.eligiblePlans.includes(plan.id) ||
-        (!row.friend && (ordinal > terms.periods || (!terms.renewals && ordinal !== 1))))
-      return;
+    const exceedsCheckoutLimit = !row.friend &&
+      (ordinal > terms.periods || (!terms.renewals && ordinal !== 1));
+    if (!terms.eligiblePlans.includes(plan.id) || exceedsCheckoutLimit) return;
     const amount = commissionAmount(plan.amount, terms.basisPoints);
     if (!amount) return;
     run(
@@ -230,8 +227,7 @@ export function commissions({ ledger, get, run, audit }) {
         rows.reduce((sum, r) => sum + r.amount, 0) === amount && amount >= minimum,
         "payout_amount",
       );
-      // No KYC/AML source is connected yet. The external payment recorder
-      // cannot accept a browser claim of verification or a 2FA flag.
+      // Client-supplied verification flags cannot authorize a payout.
       requireValid(!first.friend, "payout_verification_required");
       requireValid(
         !get("SELECT 1 FROM ai_payouts WHERE reference=?", reference) &&

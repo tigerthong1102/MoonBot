@@ -39,7 +39,10 @@ it("invites friends to join without suggesting a trial in the source and Vietnam
   expect(title).toBe("Mời bạn bè sử dụng StartupBot");
   expect(subject).toBe("Bạn {sender} mời bạn tham gia StartupBot");
   expect(inviteEdition("vi").strings.intro).toBe("Bạn được mời tham gia StartupBot.");
-  expect(inviteEdition("vi").strings.draftSubject).not.toContain("dùng thử");
+  for (const key of ["title", "intro", "draftSubject", "stop", "stopped"] as const) {
+    expect(inviteEdition("vi").strings[key]).not.toMatch(/dùng thử/i);
+    expect(en[key]).not.toMatch(/\b(?:try|trial)\b/i);
+  }
 });
 
 it("bundles the exact reviewed invitation catalog in Android", () => {

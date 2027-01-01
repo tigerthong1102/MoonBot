@@ -4,8 +4,6 @@ const publicCode = value => typeof value === "string" && /^(?:[A-Z][A-Z0-9]{8}[0
 export const firstFriendWithdrawalCents = 20_000;
 
 export function friendMinimum(get, owner) {
-  // Only an actual recorded friend payout unlocks later withdrawals. A legacy
-  // affiliate payout, an approval or a refunded payment cannot unlock them.
   return owner && get(`SELECT 1 FROM ai_payouts p JOIN ai_payout_items i ON i.reference=p.reference
     JOIN ai_friend_rewards r ON r.payment=i.payment JOIN ai_commissions c ON c.payment=r.payment
     WHERE p.affiliate=? AND c.state='paid' AND c.amount>0 LIMIT 1`, owner) ? 0 : firstFriendWithdrawalCents;
@@ -55,13 +53,9 @@ export function friendReferrals({ ledger, get, run, audit }, policy) {
       WHERE f.invitedBy IS NOT NULL;
   `);
 
-  // Persist the source separately from deletable profiles. Existing friend
-  // awards follow the same rules, without reviving a frozen or reversed sale.
   ledger.tx(() => {
     run("INSERT OR IGNORE INTO ai_friend_rewards SELECT payment FROM ai_friend_conversions WHERE state IS NOT NULL");
-    // Before reward markers existed a buyer deletion removed both attribution
-    // rows. Match the original friend event to a recorded payout, never infer
-    // the source from a checkout affiliate or the commission rate alone.
+    // A checkout affiliate alone never proves friend attribution.
     run(`INSERT OR IGNORE INTO ai_friend_rewards(payment)
       SELECT c.payment FROM ai_payout_items i JOIN ai_commissions c ON c.payment=i.payment
       JOIN ai_payouts b ON b.reference=i.reference AND b.affiliate=c.affiliate AND b.policy=c.policy
@@ -72,7 +66,6 @@ export function friendReferrals({ ledger, get, run, audit }, policy) {
         AND CASE WHEN json_valid(h.detail) THEN
           json_type(h.detail,'$.policy')='integer' AND json_extract(h.detail,'$.policy')=c.policy
         ELSE 0 END`);
-    // Older deletions may still be traceable through a recorded award.
     run(`INSERT OR IGNORE INTO ai_retired_friend_codes
       SELECT f.invitedBy FROM ai_friend_rewards r JOIN ai_commissions c ON c.payment=r.payment
       JOIN account_deletions d ON d.owner=c.affiliate JOIN grants g ON g.payment=c.payment
@@ -88,8 +81,6 @@ export function friendReferrals({ ledger, get, run, audit }, policy) {
 
   function invitationPolicy() {
     const terms = policy();
-    // Keep legacy enrollment boundaries. The checkout affiliate rules do
-    // not impose a delay on earned friend commissions.
     const eligible = terms.fraudReview ? terms.holdDays >= 30 : terms.holdDays === 0;
     return eligible && terms.basisPoints === 1000 && !terms.renewals && terms.periods === 1 &&
       terms.eligiblePlans.length ? terms : null;

@@ -14654,6 +14654,7 @@
   "room.review.scenario": "若套用此比率",
   "room.review.combined": "同時套用這些比率時",
   "room.review.check": "請檢查團隊、設定與報表。",
+  "server.roomCouncil.changed": "AI Council 設定已變更。請先確認目前設定，再重新提問。",
   "server.roomCouncil.boardMissing": "請選擇一位 CEO 和至少兩位顧問，使用不同的可用模型。尚未呼叫 AI。",
   "room.councilCritique": "加入一輪互評",
   "skills.category.office": "辦公與文件",

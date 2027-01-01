@@ -169,6 +169,7 @@
   "room.review.scenario": "اگر این نرخ اعمال شود",
   "room.review.combined": "اگر این نرخ‌ها هم‌زمان اعمال شوند",
   "room.review.check": "تیم، تنظیمات و گزارش را بررسی کنید.",
+  "server.roomCouncil.changed": "تنظیمات AI Council تغییر کرده است. پیش از طرح دوبارهٔ پرسش، تنظیمات فعلی را بررسی کنید.",
   "server.roomCouncil.boardMissing": "یک مدیرعامل و دست‌کم دو مشاور با مدل‌های فعال متفاوت انتخاب کنید. هوش مصنوعی فراخوانی نشد.",
   "mobileChat.computerNeeded": "این کار به رایانه نیاز دارد.",
   "task.copyLink": "کپی پیوند",

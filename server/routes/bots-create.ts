@@ -119,8 +119,6 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
       // A bot arriving by a move (bot-moves.ts) is made held, hidden and taking no turn, so it is never live here beside
       // the place it comes from, not even until the move holds it.
       const { arriving: askedArrival, councilAdvisor, ...unmarked } = body as Record<string, unknown>;
-      // Quick council setup is a blank adviser. Do not install the owner's
-      // routine template, change the chief or spend tokens on a setup card.
       body = councilAdvisor === true ? { ...unmarked, useDefaults: false } : unmarked;
       let arriving: z.infer<typeof arrivingSchema> | null = null;
       if (askedArrival !== undefined) {

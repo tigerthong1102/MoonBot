@@ -6222,6 +6222,7 @@
   "room.review.scenario": "За такого показника",
   "room.review.combined": "Якщо ці показники застосовуються одночасно",
   "room.review.check": "Перевірте команду, налаштування та звіт.",
+  "server.roomCouncil.changed": "Налаштування AI Council змінилися. Перевірте їх, перш ніж знову поставити запитання.",
   "server.roomCouncil.boardMissing": "Виберіть директора й щонайменше двох радників з різними активними моделями. Викликів ШІ не було.",
   "room.councilCritique": "Додати раунд критики",
   "settings.account.emailAccess": "Увійти або створити обліковий запис",

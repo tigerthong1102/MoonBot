@@ -13933,6 +13933,7 @@
   "room.review.scenario": "若使用此比率",
   "room.review.combined": "同时应用这些比率时",
   "room.review.check": "请检查团队、设置和报表。",
+  "server.roomCouncil.changed": "AI Council 设置已更改。请先检查当前设置，再重新提问。",
   "server.roomCouncil.boardMissing": "请选择一位 CEO 和至少两位顾问，使用不同的可用模型。尚未调用 AI。",
   "room.councilCritique": "增加一轮互评",
   "skills.category.office": "办公与文档",

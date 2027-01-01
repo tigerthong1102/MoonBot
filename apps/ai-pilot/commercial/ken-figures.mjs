@@ -8,8 +8,6 @@ export function normalizeFigures(text) {
   return text.normalize("NFKC").toLowerCase().replace(/[ \t]+/gu," ").replace(/−/gu,"-")
     .replace(/([0-9])[ ‐‑-](hour|day|week|month|year)s?(?![\p{L}\p{N}])/gu,"$1 $2s");
 }
-// Strip balanced emphasis, including currency and scale suffixes. Operators and
-// underscores inside a number or identifier must not join two figures.
 function evidenceText(text) {
   return normalizeFigures(text).replace(/(\*\*|__|\*|_|\x60)([^\n]{1,200}?)\1/gu,(original,mark,inside,index,source)=>{
     const left=source[index-1]??"", right=source[index+original.length]??"";
@@ -31,7 +29,6 @@ function singleDenomination(context,code) {
   for (const match of context.matchAll(/(?<!\p{L})[a-z]{3}(?!\p{L})/giu)) {
     const token=match[0];
     if (token.toLowerCase()===code || !currencyCodes.has(token.toUpperCase())) continue;
-    // Context distinguishes common words and names from ISO codes.
     if (token!==token.toUpperCase() && ambiguousCurrencyWord(token) &&
         !/(?:\d|\bin|\buse|\buses|\bcurrency(?: for (?:prices?|costs?|orders?))?|\bpricing|\bquote[ds]?)\s*[:=]?\s*[([]?\s*$/iu.test(context.slice(0,match.index)) &&
         !/^\s*\d/u.test(context.slice(match.index+3))) continue;
@@ -40,8 +37,6 @@ function singleDenomination(context,code) {
   return true;
 }
 
-// A figure inferred from the opening denomination keeps its financial role.
-// Require evidence for each mention, even if the same number appears twice.
 function amountRole(before,after) {
   const left=before.replace(/ (?:is|of|là)$/u,"");
   if (/(?<!\p{L})(?:payroll costs?|chi phí lương)$/u.test(left)) return "payroll";
@@ -76,8 +71,6 @@ function sharedCashAmounts(facts,statement) {
   }
   return aliases;
 }
-// Bind explicit amounts as well as inferred ones. An option's price cannot
-// be justified by a different option's price elsewhere in the same brief.
 function moneyReferences(text) {
   const refs=[];
   for (const match of evidenceText(text).trim().matchAll(writtenFigure)) {
@@ -91,9 +84,6 @@ function moneyReferences(text) {
   }
   return refs;
 }
-// A reply can copy every amount correctly and still reverse the ranking.
-// Compare direct claims only, on a common stated basis. A separate discount,
-// exchange rate or longer horizon needs its own evidence.
 const billingUnits=new Map([
   ["monthly","month"],["mo","month"],["months","month"],["tháng","month"],
   ["quarterly","quarter"],["qtr","quarter"],["quarters","quarter"],
@@ -101,11 +91,7 @@ const billingUnits=new Map([
   ["daily","day"],["days","day"],["ngày","day"],["weekly","week"],["weeks","week"],["wk","week"],["tuần","week"],
   ["one-time","once"],["one-off","once"],
 ]);
-// Keep the complete denominator for restatements. Only collapse a calendar
-// cycle when comparing like quantities, e.g. per user per year vs user/month.
 function priceUnit(after,value) {
-  // "$14 CAD per month" still has a billing cycle. Strip a locally
-  // qualified symbol only for the unit parser. Keep it for currency checks.
   if (/^[$¥]/u.test(value)) after=after.replace(/^ *[a-z]{3}\b/u, word=>
     currencyCodes.has(word.trim().toUpperCase()) && !ambiguousCurrencyWord(word.trim()) ? "" : word);
   const units=[];
@@ -123,9 +109,6 @@ function priceUnit(after,value) {
 }
 function quoteCurrency(symbol,after,context) {
   if (symbol!=="$" && symbol!=="¥") return ({"€":"eur","£":"gbp","₫":"vnd"})[symbol]??symbol;
-  // Prefer the denomination on the price itself. A budget elsewhere in the
-  // brief cannot change it. Unqualified symbols with competing meanings are
-  // not a basis for comparing ISO amounts.
   const explicit=/^ *([a-z]{3})\b/u.exec(after)?.[1];
   if (explicit && currencyCodes.has(explicit.toUpperCase()) && !ambiguousCurrencyWord(explicit)) return explicit;
   if (symbol==="$") return /\b(?:cad|aud|sgd|hkd|nzd|twd|mxn|ars|clp|bzd|bbd|bsd|jmd|nad|bnd|xcd)\b/iu.test(context) ? undefined : "usd";
@@ -137,8 +120,6 @@ function quotedPrice(raw,unit,after,context) {
   if (!amount) return;
   const currency=quoteCurrency(amount[1],after,context);
   if (!currency) return;
-  // Keep exact integer ratios. Never compare a price per 100 with the
-  // sticker price per 1000, or approximate days in a calendar month.
   let value=BigInt(Math.round(Number(amount[2].replace(",","."))*100)), divisor=1n;
   const parts=[];
   for (const term of unit.split("/")) {
@@ -185,8 +166,6 @@ export function hasNewFigure(goal,reply,statement) {
   }
   const prose=reply.replace(/^[ \t]*(?:[1-5][.)]|(?:step|bước)[ \t]+[1-5][.):])[ \t]+/gimu,"");
   const proposed=moneyReferences(prose);
-  // Enrich the exact occurrence that inherited the currency. A duration
-  // cannot become a price because it shares a numeral with another order.
   const aliases=sharedCashAmounts(goal,statement);
   const roles=new Map(), bySubject=new Map(), prices=new Map(), terms=new Map();
   function record(map,key,value) {
@@ -206,7 +185,6 @@ export function hasNewFigure(goal,reply,statement) {
     const key=subject+":"+role;
     record(bySubject,key,value);
     if (alias) record(bySubject,key,alias);
-    // Multiple quotes for one option need clarification, not a guess.
     if (role==="cost") {
       const unit=priceUnit(after,value);
       record(terms,key+":"+value,unit);
@@ -223,8 +201,6 @@ export function hasNewFigure(goal,reply,statement) {
     if (role && roles.has(value) && !roles.get(value).has(role)) return true;
     const matches=subject && bySubject.get(subject+":"+role);
     if (matches && !matches.has(value)) return true;
-    // Quoting the right number with a different billing unit is still a
-    // different offer. Compare the original terms before annualizing.
     if (matches && role==="cost") {
       const unit=priceUnit(after,value);
       if (unit && !terms.get(subject+":"+role+":"+value)?.has(unit)) return true;

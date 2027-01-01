@@ -255,8 +255,6 @@ export function createBotPatchQueue(options: BotPatchQueueOptions): BotPatchQueu
         idleWaiters: [],
       };
       entries.set(botId, entry);
-      // Scope belongs to one selection. A newer pick replaces all three
-      // fields together, even when a queued snapshot is no longer needed.
       if (hasOwn(patch, "modelSelection")) {
         delete entry.pending.threadId;
         delete entry.pending.keepThreadModels;

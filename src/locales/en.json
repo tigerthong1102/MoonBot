@@ -15254,6 +15254,7 @@
   "room.review.scenario": "If this rate applies",
   "room.review.combined": "If these rates apply together",
   "room.review.check": "Check the team, settings and statement.",
+  "server.roomCouncil.changed": "AI Council settings changed. Review the current settings before asking again.",
   "server.roomCouncil.boardMissing": "Add Ken and at least two advisers using distinct active models. No AI calls were made.",
   "room.councilCritique": "Include critique round",
   "routines.requiredReconciliation": "Deliver report.pdf, reconciliation.xlsx and sources.csv to the selected chat after verification. Request external delivery separately.",

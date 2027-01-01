@@ -8,7 +8,6 @@ export function distinctRole(bot: Pick<Bot, "title" | "name">): string {
   return title.normalize().toLowerCase() === bot.name.trim().normalize().toLowerCase() ? "" : title;
 }
 
-// Avoid turning a role into a misleading model label. Qualify only colliding names.
 export function botQualifiers(bots: readonly Pick<Bot, "id" | "name" | "title">[]) {
   const normalize = (value: string) => value.trim().normalize().toLowerCase();
   const groups = new Map<string, (typeof bots)[number][]>();

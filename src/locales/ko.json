@@ -9664,6 +9664,7 @@
   "room.review.scenario": "이 비율을 적용할 경우",
   "room.review.combined": "이 비율을 동시에 적용할 경우",
   "room.review.check": "팀, 설정, 명세서를 확인하세요.",
+  "server.roomCouncil.changed": "AI Council 설정이 변경되었습니다. 다시 질문하기 전에 현재 설정을 확인하세요.",
   "server.roomCouncil.boardMissing": "서로 다른 활성 모델을 쓰는 CEO 한 명과 자문 두 명 이상을 선택하세요. AI를 호출하지 않았습니다.",
   "room.councilCritique": "비평 라운드 포함",
   "settings.account.emailAccess": "로그인 또는 계정 만들기",

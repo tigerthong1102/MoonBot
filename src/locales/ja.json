@@ -14418,6 +14418,7 @@
   "room.review.scenario": "この割合を適用した場合",
   "room.review.combined": "これらの比率を同時に適用した場合",
   "room.review.check": "チーム、設定、明細を確認してください。",
+  "server.roomCouncil.changed": "AI Council の設定が変わりました。もう一度質問する前に、現在の設定を確認してください。",
   "server.roomCouncil.boardMissing": "異なる有効なモデルを使うCEO 1名と顧問2名以上を選択してください。AIはまだ呼び出していません。",
   "room.councilCritique": "批評ラウンドを追加",
   "settings.account.emailAccess": "ログインまたはアカウント作成",

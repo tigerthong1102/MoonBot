@@ -316,7 +316,6 @@ export function ModelPicker({
 
   const profile = (state.profile?.id === bot.id ? state.profile : undefined) ?? bot;
   // A default edit must never clear a thread override, including one just pinned on another device.
-  // Use the visible task only to decide which provider-switch warnings the owner needs.
   const pinnedThread = !threadId && profile.tasks?.some((task) => task.threadId === bot.threadId && task.followsBotModel === false);
   const follows = threadId ? profile.tasks?.find((task) => task.threadId === threadId)?.followsBotModel : undefined;
   const botModelInstance = state.instances.find((instance) => instance.instanceId === profile.modelSelection.instanceId);

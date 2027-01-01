@@ -260,7 +260,7 @@ it("refuses stale models before billing and ignores an equivalent change in assi
   await runCouncil({ members, boardCurrent: current, board: true, selectedCount: 3, critique: true,
     signal: new AbortController().signal, question: "Propose?", post: vi.fn(), notice: msg => notices.push(msg) });
   expect(ask).not.toHaveBeenCalled();
-  expect(notices).toHaveLength(1);
+  expect(notices).toEqual(["AI Council settings changed. Review the current settings before asking again."]);
 });
 
 it("flags truncated evidence and keeps closing dissent for both peers and Ken", async () => {

@@ -185,7 +185,7 @@ export async function runCouncil(input: {
   const changed = () => {
     if (!stopped && input.boardCurrent && !input.boardCurrent()) {
       stopped = true;
-      notice(serverLine(language, "server.mcp.card.changedSince", { name: "AI Council" }));
+      notice(serverLine(language, "server.roomCouncil.changed"));
     }
     return stopped;
   };
@@ -206,8 +206,6 @@ export async function runCouncil(input: {
       notice(serverLine(language, "server.roomCouncil.failed", { seat: member.seat, model: member.model }));
     }
   };
-  // Limit in-flight work, not seats. Keep the assignment and the input order stable
-  // even if providers finish out of order. A shared budget needs each prior receipt.
   async function round(roster: CouncilMember[], phase: Phase, prompt: (m: CouncilMember, i: number) => string) {
     const rows: Awaited<ReturnType<typeof request>>[] = [];
     let next = 0;
@@ -244,8 +242,6 @@ export async function runCouncil(input: {
   const challenge = councilRound("critique", first);
   const invited = panel.map(label);
   const record = JSON.stringify({ question, ...evidence, panel: invited, missingAnswers: invited.filter(seat => !responded.has(seat)), independentAnswers: challenge.records });
-  // Above three seats, rotate two peer ballots per director. Every ballot still
-  // gets two independent checks and the chair receives the complete evidence.
   const critiques = input.critique || input.board ? await round(active, "critique", (m, i) => {
     const sample = first.length <= 3 ? record : JSON.stringify({ question, ...evidence,
       independentAnswers: [first[i], first[(i + 1) % first.length], first[(i + first.length - 1) % first.length]], partialPanel: true });

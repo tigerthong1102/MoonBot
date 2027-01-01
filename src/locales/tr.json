@@ -7991,6 +7991,7 @@
   "room.review.scenario": "Bu oran geçerliyse",
   "room.review.combined": "Bu oranlar aynı anda geçerliyse",
   "room.review.check": "Ekibi, ayarları ve özeti kontrol edin.",
+  "server.roomCouncil.changed": "AI Council ayarları değişti. Tekrar sormadan önce geçerli ayarları kontrol edin.",
   "server.roomCouncil.boardMissing": "Farklı etkin modeller kullanan bir CEO ve en az iki danışman seçin. Yapay zekâ çağrısı yapılmadı.",
   "room.councilCritique": "Eleştiri turu ekle",
   "settings.account.emailAccess": "Oturum aç veya hesap oluştur",

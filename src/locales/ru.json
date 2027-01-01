@@ -9206,6 +9206,7 @@
   "room.review.scenario": "При таком показателе",
   "room.review.combined": "Если эти показатели применимы одновременно",
   "room.review.check": "Проверьте команду, настройки и отчёт.",
+  "server.roomCouncil.changed": "Настройки AI Council изменились. Проверьте их, прежде чем снова задать вопрос.",
   "server.roomCouncil.boardMissing": "Выберите директора и минимум двух советников с разными активными моделями. Вызовов ИИ не было.",
   "room.councilCritique": "Включить раунд критики",
   "settings.account.emailAccess": "Войти или создать аккаунт",

@@ -9153,6 +9153,7 @@
   "room.review.scenario": "Przy tym wskaźniku",
   "room.review.combined": "Jeśli te wskaźniki mają zastosowanie jednocześnie",
   "room.review.check": "Sprawdź zespół, ustawienia i zestawienie.",
+  "server.roomCouncil.changed": "Ustawienia AI Council uległy zmianie. Sprawdź je przed ponownym zadaniem pytania.",
   "server.roomCouncil.boardMissing": "Wybierz CEO i co najmniej dwóch doradców z różnymi aktywnymi modelami. Nie wywołano AI.",
   "room.councilCritique": "Dodaj rundę krytycznej oceny",
   "settings.account.emailAccess": "Zaloguj się lub utwórz konto",

@@ -150,7 +150,6 @@ final class DirectChatUITests: XCTestCase {
         XCTAssertTrue(key.waitForExistence(timeout: 6))
         XCTAssertFalse(app.staticTexts["No StartupBot account or computer needed."].exists)
         // The field can appear in the accessibility tree while its sheet is still moving.
-        // Tap once, then wait for either hardware focus or the software keyboard.
         func focusKey() async throws -> Bool {
             guard try await app.hasStableVisibleFrame(key),
                   try await app.waitForHitTarget(key) else { return false }

@@ -156,7 +156,6 @@ it("runs independent ballots, the optional critique and the chair from a real ro
     expect(boardRows.every(row => row.usageId && row.input === 10 && row.output === 5)).toBe(true);
     expect(new Set(boardRows.map(row => row.usageId)).size).toBe(5);
     expect(boardRows.map(row => row.model).sort()).toEqual(boardCalls.map(c => c.model).sort());
-    // Grow an existing board from two to four directors (two same-family models).
     const { bot: specialist } = await api("POST", "/api/bots", { name: "Specialist", councilAdvisor: true, useDefaults: false,
       modelSelection: { instanceId: "openaiCompat", model: "custom-text" } });
     const wider = [...members, specialist.id];

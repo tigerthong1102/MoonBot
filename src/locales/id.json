@@ -155,6 +155,7 @@
   "room.review.scenario": "Jika tingkat ini berlaku",
   "room.review.combined": "Jika semua tingkat ini berlaku bersamaan",
   "room.review.check": "Periksa tim, pengaturan, dan laporan.",
+  "server.roomCouncil.changed": "Pengaturan AI Council telah berubah. Periksa pengaturan saat ini sebelum bertanya lagi.",
   "server.roomCouncil.boardMissing": "Pilih satu CEO dan setidaknya dua penasihat dengan model aktif berbeda. Belum ada panggilan AI.",
   "mobileChat.computerNeeded": "Tugas ini memerlukan komputer.",
   "native.accountChat.reportTokens": "Total token",

@@ -80,8 +80,6 @@ function buildTurn(state, step, options) {
 export function kenTurn(state, step, options = []) {
   const turn = buildTurn(state, step, options);
   const later = turn.job ? state.roles.slice(step) : [];
-  // Independent leads do not see other answers. Their prompt size is known now.
-  // For handoffs keep the full ceiling until the actual report is available.
   const laterInputs = later.map((role, index) => {
     if (!role.independent || role.staffCount) return maxTeamBody + inputPadding;
     const history = Array(step + index).fill({ role:"specialist" });

@@ -15254,6 +15254,7 @@
   "room.review.scenario": "Nếu áp dụng tỷ lệ này",
   "room.review.combined": "Nếu các tỷ lệ này cùng áp dụng",
   "room.review.check": "Kiểm tra lại đội ngũ, thiết lập và báo cáo.",
+  "server.roomCouncil.changed": "Cài đặt AI Council đã thay đổi. Hãy kiểm tra lại trước khi gửi lại câu hỏi.",
   "server.roomCouncil.boardMissing": "Chọn một CEO và ít nhất hai cố vấn dùng các model khác nhau đang hoạt động. Chưa gọi AI.",
   "room.councilCritique": "Thêm vòng phản biện",
   "routines.requiredReconciliation": "Bàn giao report.pdf, reconciliation.xlsx và sources.csv vào cuộc trò chuyện đã chọn sau khi kiểm đủ tệp. Có thể yêu cầu gửi ra ngoài từ đó.",

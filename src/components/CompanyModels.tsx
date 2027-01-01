@@ -24,7 +24,6 @@ export function CompanyModels({ providers }: { providers: ReadonlyArray<{ id: st
     const bots = plan.bots, selection = { instanceId: target.instanceId, model: target.models.default };
     setSwitching(true); setDone(null);
     for (const bot of bots) {
-      // The recovery plan includes only bots whose default AND displayed chat cannot run.
       const pinned = bot.tasks?.find(task => task.threadId === bot.threadId && task.followsBotModel === false);
       dispatch({ type: "setModel", botId: bot.id, selection,
         recover: { threadId: bot.threadId, snapshot: { bot: bot.modelSelection, thread: pinned?.modelSelection ?? null } },

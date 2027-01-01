@@ -14595,6 +14595,7 @@
   "room.review.scenario": "Se si applica questo tasso",
   "room.review.combined": "Se questi tassi si applicano insieme",
   "room.review.check": "Controlla il team, le impostazioni e il rendiconto.",
+  "server.roomCouncil.changed": "Le impostazioni di AI Council sono cambiate. Controllale prima di ripetere la domanda.",
   "server.roomCouncil.boardMissing": "Scegli un CEO e almeno due consulenti con modelli attivi diversi. Nessuna chiamata IA.",
   "room.councilCritique": "Includi una fase di critica",
   "settings.account.emailAccess": "Accedi o crea un account",

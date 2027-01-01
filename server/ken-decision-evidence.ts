@@ -60,8 +60,6 @@ function indexBalances(table: readonly ClosingBalance[]) {
 
 type CashBasis = "ledger" | "scenario";
 
-// Inherit a comparison only if the entire introduction is a neutral transition.
-// Unclassified wording may cite actual figures, so it must still be checked.
 const transition = /^(?:while|whereas|and|but|yet|or|versus|vs\.?|then|next|afterwards?|after that|subsequently|meanwhile|consequently|therefore|thus|hence|so|in turn|as a result|by (?:contrast|comparison)|compared (?:with|to) (?:that|this)|và|nhưng|còn|trong khi|sau đó|tiếp (?:đó|theo)|rồi|khi đó|vì vậy|do đó|kế tiếp|đồng thời)(?:[ ,:]+|$)/u;
 const sameScenario = /^(?:(?:in|under|with) (?:that|this|these|those|the same) (?:case|scenario|assumptions?|conditions?)|(?:trong|theo|với) (?:trường hợp|giả định|kịch bản|điều kiện) (?:này|đó|trên))[,:]?$/u;
 

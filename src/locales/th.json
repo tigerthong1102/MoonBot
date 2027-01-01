@@ -155,6 +155,7 @@
   "room.review.scenario": "หากใช้อัตรานี้",
   "room.review.combined": "หากใช้อัตราเหล่านี้พร้อมกัน",
   "room.review.check": "ตรวจสอบทีม การตั้งค่า และรายงาน",
+  "server.roomCouncil.changed": "การตั้งค่า AI Council เปลี่ยนไป โปรดตรวจสอบการตั้งค่าปัจจุบันก่อนถามอีกครั้ง",
   "server.roomCouncil.boardMissing": "เลือก CEO หนึ่งคนและที่ปรึกษาอย่างน้อยสองคนที่ใช้โมเดลต่างกันและพร้อมใช้งาน ยังไม่ได้เรียก AI",
   "mobileChat.computerNeeded": "งานนี้ต้องใช้คอมพิวเตอร์",
   "native.accountChat.reportTokens": "โทเคนทั้งหมด",

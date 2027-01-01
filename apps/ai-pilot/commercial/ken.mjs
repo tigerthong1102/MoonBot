@@ -42,13 +42,9 @@ function languageExample(request,reply) {
   if (!quote || !/^[\p{L}\p{M} ’'-]{1,180}[.!?]?$/u.test(reply.trim())) return false;
   if (/\b(?:write exactly|copy verbatim|repeat exactly)\b|chép nguyên văn/iu.test(request)) return reply.trim()===quote;
   if (!/(?:\btranslate\b|dịch (?:đúng )?câu)/iu.test(request) || !/grammar example|ví dụ ngữ pháp/iu.test(request)) return false;
-  // Limit the exception to a bare, equivalent first-person example. No
-  // added parties, spending, authorizations, or additional clauses.
   const paymentExample=/^(?:i(?: have|'ve)? paid|tôi đã thanh toán)[.!?]?$/iu;
   return paymentExample.test(quote.trim()) && paymentExample.test(reply.trim());
 }
-// Only repeat a supplied, affirmative status as a whole sentence. A question,
-// a negative statement and a quoted example do not verify a transfer.
 function unsupportedState(request,reply) {
   const sentences=s=>normalizeFigures(s).replace(/\bcan['’]t\b/gu,"cannot").replace(/[*_\x60]/gu,"").split(/(?<=[.!?;])(?=\s|$)|\n/u).map(s=>s.trim());
   const payment=/(?<![\p{L}])(?:payment|transfer|refund|deposit)(?: of (?:[a-z]{3} |[$€£])?\d+(?:[.,]\d+)?)? (?:(?:(?:is|was) )?(?:(?:now|already) )?clear|(?:(?:has|was|is|been|already|now|successfully) ){0,4}(?:completed|sent|made|approved|cleared|confirmed|received|settled|verified|available))(?!\p{L})/u;
@@ -56,23 +52,16 @@ function unsupportedState(request,reply) {
   const subjects=/\b(?:deposit|payment|transfer|refund)\b|thanh toán|chuyển khoản|đặt cọc|hoàn tiền|giải ngân/gu;
   const conditional=/(?:^| )(?:if|unless|once|until|whether|before|provided|nếu|khi|chưa|không) /u;
   const denied=/(?:^| )(?:no (?:(?:bank|customer|card|wire|cash|client) )?|(?:no (?:evidence|proof|confirmation|record)|cannot confirm|cannot verify|not sure|do not assume|not true|false) (?:that )?(?:(?:the|a|any|our|your|my|this|their) )?)$/u;
-  // Asking for confirmation is not evidence. "I confirm" and "the records
-  // confirm" are affirmative statements, even though the verb is the same.
   const verification=/^(?:(?:please|kindly) )?(?:(?:(?:we|you|i) (?:need to|must|should)|ask (?:the )?[\p{L}-]+ to) )?(?:verify|confirm|check) (?:(?:with|through|against) (?:(?:the|my|your|their|our|a) )?(?:bank|payment (?:provider|processor)|processor|finance team|accountant|ledger|bank statement) )?(?:that |whether )?(?:(?:your|their|the|a|our|my) )?(?:(?:bank|wire|card) )?(?:payment|deposit|refund|transfer)\b/u;
   const joined=/ (?:but|nhưng|(?<!\b(?:payment|deposit|transfer|refund) )(?:and|và)) (?=(?:(?:the|a) )?(?:deposit|payment|refund|transfer) (?:has|was|is|failed|cleared)\b)/u;
-  // Share the status vocabulary for explicit names and pronouns. A direction
-  // not to spend money is not a withdrawal of evidence about its arrival.
   const withdrawn=/\b(?:reversed|reversal|failed|declined|cancelled|canceled|revoked|disputed|refunded|chargeback|bounced|rejected|pending|unconfirmed|unverified|unpaid|invalid|withdrawn|screenshot)\b|\b(?:not|never|cannot|no longer) (?:been )?(?:yet |still )?(?:clear(?:ed)?|valid|paid|available|settled|verify|verified|confirm|confirmed|receive|received|completed|approved|sent|made|successful)\b|chưa|không|bị hủy|bị huỷ|đảo ngược|hoàn trả|thất bại/u;
   const update=/^(?:(?:bank )?update|correction|corrected|đính chính|cập nhật)[ :]/u;
-  // A location or source can qualify a missing receipt. A compound
-  // noun like "deposit fee" refers to another item entirely.
   const missingReceipt=/\bno (?:(?:bank|customer|card|wire|cash|client) )?(?:deposit|payment|transfer|refund)(?=$|[,.!;:]| (?:in|into|on|at|to|from|through|via|as of|yet|today|yesterday|has|was|is|ever|received|made|arrived|came|went|cleared)\b)/u;
   const recorded=new Map();
   for (const sentence of sentences(request)) {
     if (!sentence || sentence.endsWith("?") || /^(?:if |unless |once |nếu |khi )/u.test(sentence)) continue;
     if (verification.test(sentence) && !withdrawn.test(sentence)) continue;
     for (const line of sentence.split(joined)) {
-      // Exclusions and negated reversals never prove a positive event.
       const statusChange=line
         .replace(/\b(?:not|never) (?:been )?(?:reversed|revoked|cancelled|canceled|refunded)\b|\bno (?:reversal|chargeback)\b/gu,"")
         .replace(/(?:, | )not (?:the |a )?(?:payment|transfer|deposit|refund)\b/gu,"");
@@ -100,8 +89,6 @@ function unsupportedState(request,reply) {
   for (const line of sentences(reply)) {
     if (line.replace(/[.!;]$/u,"")===recorded.get(line.match(subjects)?.[0])) continue;
     for (const part of line.split(/[,;:]\s+| (?:but|nhưng|and then) /u)) {
-      // A verification request can govern a list of receipts, but never a
-      // separate instruction to inform someone or act on an asserted fact.
       let checking=false;
       for (const clause of part.split(/ (?:and|và) /u)) {
         checking=verification.test(clause) || checking && /^(?:(?:the|a|our|your|their) )?(?:payment|deposit|transfer|refund)\b/u.test(clause);

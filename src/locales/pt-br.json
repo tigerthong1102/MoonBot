@@ -15236,6 +15236,7 @@
   "room.review.scenario": "Se esta taxa se aplicar",
   "room.review.combined": "Se essas taxas forem aplicadas em conjunto",
   "room.review.check": "Confira a equipe, os ajustes e o demonstrativo.",
+  "server.roomCouncil.changed": "As configurações do AI Council mudaram. Confira as configurações atuais antes de perguntar novamente.",
   "server.roomCouncil.boardMissing": "Escolha um CEO e pelo menos dois consultores com modelos ativos diferentes. Nenhuma chamada de IA.",
   "room.councilCritique": "Incluir uma rodada de críticas",
   "routines.requiredReconciliation": "Após a verificação, entregue report.pdf, reconciliation.xlsx e sources.csv na conversa selecionada. Solicite o envio externo separadamente.",

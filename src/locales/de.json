@@ -6426,6 +6426,7 @@
   "room.review.scenario": "Bei dieser Quote",
   "room.review.combined": "Wenn diese Quoten gleichzeitig gelten",
   "room.review.check": "Team, Einstellungen und Abrechnung prüfen.",
+  "server.roomCouncil.changed": "Die Einstellungen für AI Council haben sich geändert. Prüfe sie vor der nächsten Anfrage.",
   "server.roomCouncil.boardMissing": "Einen CEO und mindestens zwei Berater mit unterschiedlichen aktiven Modellen wählen. Keine KI-Aufrufe.",
   "room.councilCritique": "Kritikrunde hinzufügen",
   "settings.account.emailAccess": "Anmelden oder Konto erstellen",

@@ -8,7 +8,7 @@
 # Commands arrive on stdin, one per line: "finish" ends the audio and sends the final result. stdin closing because the
 # app is gone exits at once without one; the app stops a session by ending this process.
 # -EndpointMs N finishes after N milliseconds without a changed transcript (calls); dictation leaves it 0.
-param([int]$EndpointMs = 0, [string]$FallbackLanguage = '')
+param([int]$EndpointMs = 0, [string]$FallbackLanguage = '', [switch]$ExplicitLanguage)
 
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
@@ -38,10 +38,11 @@ try {
   $installed = @()
 }
 $languages = @([System.Globalization.CultureInfo]::CurrentUICulture.Name)
-if ($FallbackLanguage -and $FallbackLanguage -ne $languages[0]) { $languages += $FallbackLanguage }
+if ($ExplicitLanguage -and $FallbackLanguage) { $languages = @($FallbackLanguage) }
+elseif ($FallbackLanguage -and $FallbackLanguage -ne $languages[0]) { $languages += $FallbackLanguage }
 foreach ($language in $languages) {
   $recognizer = $installed | Where-Object { $_.Culture.Name -eq $language } | Select-Object -First 1
-  if (-not $recognizer) {
+  if (-not $recognizer -and -not $ExplicitLanguage) {
     $base = ($language -split '-')[0]
     $recognizer = $installed | Where-Object { $_.Culture.TwoLetterISOLanguageName -eq $base } | Select-Object -First 1
   }
@@ -49,7 +50,7 @@ foreach ($language in $languages) {
   $onecore = Join-Path $PSScriptRoot 'speech-helper-onecore.ps1'
   if (Test-Path -LiteralPath $onecore) {
     try {
-      & $onecore -EndpointMs $EndpointMs -Language $language
+      & $onecore -EndpointMs $EndpointMs -Language $language -ExplicitLanguage:$ExplicitLanguage
     } catch {
       Send-Line @{ error = 'helper-exited' }
       exit 1

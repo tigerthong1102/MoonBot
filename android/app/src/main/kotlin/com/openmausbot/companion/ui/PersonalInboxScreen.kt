@@ -48,12 +48,15 @@ import androidx.compose.ui.window.DialogProperties
 import com.openmausbot.companion.R
 import com.openmausbot.companion.InboxDelivery
 import com.openmausbot.companion.dictation.SpeechDictation
+import com.openmausbot.companion.dictation.TinySpeechEngine
+import com.openmausbot.companion.dictation.VoiceMessage
 import java.io.File
 import java.net.URI
 import java.util.Locale
 import java.util.UUID
 import javax.net.ssl.HttpsURLConnection
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -186,15 +189,17 @@ internal fun PersonalInboxScreen(origin: Uri, onBack: () -> Unit) {
     val language = LocalConfiguration.current.locales[0]?.toLanguageTag() ?: Locale.getDefault().toLanguageTag()
     val skin = AppearanceChoice.inboxSkin(appearanceDarkTheme())
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    val controller = remember(origin, lifecycle) {
-        InboxWebView(origin, environment.dictation, {
+    val scope = rememberCoroutineScope()
+    val controller = remember(origin, lifecycle, environment.dictation) {
+        InboxWebView(origin, environment.dictation, scope, {
+            lifecycle.currentState == androidx.lifecycle.Lifecycle.State.RESUMED
+        }, {
             lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
         }) { callback -> environment.mic.ensure(callback) }
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         controller.receiveFiles(uris.takeIf { it.isNotEmpty() }?.toTypedArray())
     }
-    val scope = rememberCoroutineScope()
     var pendingDownload by remember(origin) { mutableStateOf<InboxDownload?>(null) }
     val downloadPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         val download = pendingDownload
@@ -212,7 +217,15 @@ internal fun PersonalInboxScreen(origin: Uri, onBack: () -> Unit) {
     }
     DisposableEffect(controller) {
         if (environment.dictation.locksComposer()) environment.dictation.stop()
-        onDispose { controller.close() }
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            controller.captions.onLifecycle(event)
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) controller.background()
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            controller.close()
+        }
     }
     BackHandler(onBack = onBack)
 
@@ -244,6 +257,8 @@ internal fun PersonalInboxScreen(origin: Uri, onBack: () -> Unit) {
 private class InboxWebView(
     private val origin: Uri,
     private val dictation: SpeechDictation,
+    scope: CoroutineScope,
+    resumed: () -> Boolean,
     private val foreground: () -> Boolean,
     private val askMicrophone: ((Boolean) -> Unit) -> Unit,
 ) {
@@ -256,8 +271,21 @@ private class InboxWebView(
     private var token: String? = null
     val transcript = MutableStateFlow("")
     private var lastText = ""
+    private var listening = false
 
     private fun trusted(url: String?): Boolean = url != null && origin.matchesInbox(Uri.parse(url))
+
+    val captions = InboxCaption(
+        scope,
+        active = {
+            val view = page
+            resumed() && view != null && view.isShown && view.hasWindowFocus() && trusted(view.url) && channel != null
+        },
+        caption = { pcm, _ -> page?.let { TinySpeechEngine.caption(it.context, pcm, dictation.deviceLanguage()) } },
+        send = { id, key, value ->
+            if (trusted(page?.url)) send(id, key, value)
+        },
+    )
 
     private var skin: String? = null
 
@@ -292,9 +320,9 @@ private class InboxWebView(
             }
 
             override fun onPageFinished(view: WebView, url: String?) {
-                if (!trusted(url) || !trusted(view.url)) return
+                if (page !== view || !trusted(url) || !trusted(view.url)) return
                 applySkin()
-                channel?.close()
+                if (channel != null) return
                 val ports = view.createWebMessageChannel()
                 channel = ports[0]
                 ports[0].setWebMessageCallback(object : WebMessagePort.WebMessageCallback() {
@@ -303,12 +331,25 @@ private class InboxWebView(
                     }
                 })
                 view.postWebMessage(WebMessage("startupbot-mobile-voice", arrayOf(ports[1])), origin.buildUpon().fragment(null).build())
+                if (TinySpeechEngine.enabled(view.context)) {
+                    val nonce = UUID.randomUUID().toString()
+                    val target = JSONObject.quote(origin.toString())
+                    val confirm = "location.origin === new URL($target).origin && " +
+                        "window.dispatchEvent(new CustomEvent('startupbot-android-voice', {detail:'$nonce'}))"
+                    view.evaluateJavascript(confirm) { accepted ->
+                        if (accepted == "true" && page === view && channel === ports[0] && trusted(view.url)) {
+                            val capabilities = JSONObject().put("action", "voiceCapabilities")
+                                .put("caption", true).put("nonce", nonce)
+                            ports[0].postMessage(WebMessage(capabilities.toString()))
+                        }
+                    }
+                }
             }
         }
         webChromeClient = object : WebChromeClient() {
             override fun onPermissionRequest(request: PermissionRequest) {
                 fun allowed() = canRequestInboxMicrophone(origin, page?.url, request.origin, request.resources,
-                    visible = page?.isShown == true && foreground() && token == null)
+                    visible = page?.isShown == true && foreground() && token == null && !captions.busy && !dictation.locksComposer())
                 if (!allowed()) {
                     request.deny()
                     return
@@ -379,7 +420,8 @@ private class InboxWebView(
     }
 
     private fun command(raw: String?, download: (InboxDownload) -> Unit) {
-        val message = raw?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return
+        if (raw == null || raw.length > VoiceMessage.MAX_BASE64 + 1024) return
+        val message = runCatching { JSONObject(raw) }.getOrNull() ?: return
         if (message.optString("action") == "inboxReady") {
             val user = message.optString("user")
             if (user.matches(Regex("[A-Za-z0-9_-]{1,128}"))) page?.let { InboxDelivery.refresh(it.context, user) }
@@ -399,22 +441,32 @@ private class InboxWebView(
                 val data = message.optString("data")
                 if (expected == (id to message.optInt("offset", -1)) && data.length in 1..262144) nextChunk?.complete(data)
             }
-            "start" -> if (token == null && dictation.startIsolated(transcript)) {
+            "caption" -> if (token == null && permission == null && !dictation.locksComposer()) {
+                captions.start(id, message.optString("language"), message.optString("pcm"))
+            } else if (token != id) send(id, "status", "unavailable")
+            "start" -> if (token == null && !captions.busy && permission == null && foreground() && dictation.startIsolated(transcript)) {
                 token = id
                 lastText = ""
+                listening = false
+                phase(id, "preparing")
                 recognized()
             } else if (token != id) send(id, "status", "unavailable")
             "finish" -> if (token == id) {
                 dictation.finishIsolated(transcript)
                 recognized()
             }
-            "cancel" -> if (token == id) stopDictation()
+            "cancel" -> if (token == id) stopDictation() else captions.cancel(id)
         }
     }
 
     fun recognized() {
         val id = token ?: return
+        if (!foreground()) return background()
         val active = dictation.ownsCapture(transcript)
+        if (active && dictation.isListening.value && !listening) {
+            listening = true
+            phase(id, "listening")
+        }
         val text = transcript.value
         val failed = dictation.error.value != null
         if (text.isNotEmpty() && text != lastText) {
@@ -431,6 +483,16 @@ private class InboxWebView(
         channel?.postMessage(WebMessage(JSONObject().put("id", id).put(key, value).toString()))
     }
 
+    private fun phase(id: String, phase: String) {
+        channel?.postMessage(WebMessage(JSONObject().put("phaseFor", id).put("phase", phase).toString()))
+    }
+
+    fun background() {
+        val id = token ?: return
+        stopDictation()
+        send(id, "status", "done")
+    }
+
     fun receiveFiles(uris: Array<Uri>?) {
         picker?.onReceiveValue(uris)
         picker = null
@@ -443,6 +505,7 @@ private class InboxWebView(
     }
 
     private fun reset() {
+        captions.cancel()
         stopDictation()
         permission?.deny()
         permission = null

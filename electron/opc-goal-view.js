@@ -254,7 +254,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
       const roles=specialistIds.filter(k=>checks.get(k).checked);
       void launch("kenPlan",{...preference(),roles,model:selected(),goal:brief(),publicResearch:roles.includes("research")});
     },manual);
-    const {preference,refresh:refreshSkills}=skillPanel({node,t,box,api,scope,brief,button,selected,launch,savePlace,data,skipSkill:goalDraft?.skipSkill});
+    const {preference,refresh:refreshSkills}=skillPanel({node,t,box,api,scope,brief,button,selected,launch,savePlace,data,request,skipSkill:goalDraft?.skipSkill});
     box.append(node("p",t("kenGoal.lead.scope")));
     const lead=button(t("kenGoal.lead.start"),()=>launch("kenLead",{...preference(),goal:brief(),model:selected(),localDrafts:true,limit:6}));
     const update=()=>{
@@ -491,8 +491,9 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     button(t("kenGoal.stop"),()=>request("kenStop",scope));
   } else {
     const discard=node("details");
-    discard.append(node("summary",t(o.direct?"kenGoal.archiveChat":"kenGoal.archive")));
-    button(t("confirm"),()=>request("kenDiscard",scope),discard);
+    const archive=t(o.direct?"kenGoal.archiveChat":"kenGoal.archive");
+    discard.append(node("summary",archive));
+    button(archive,()=>request("kenDiscard",scope),discard);
     box.append(discard);
   }
   return box;

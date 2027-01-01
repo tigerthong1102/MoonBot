@@ -855,7 +855,10 @@ final class ThreadNavigationUITests: XCTestCase {
         let app = launchPreview(standalone: true, computerHelp: true, home: true, chiefEmpty: true)
         let mic = app.buttons["home-chat-mic"]
         let add = app.buttons["home-chat-attach"]
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
+        XCTAssertTrue(app.primaryTab("Home").wait(for: \.isSelected, toEqual: true, timeout: 5))
         for control in [mic, add] {
+            XCTAssertTrue(control.wait(for: \.isEnabled, toEqual: true, timeout: 6))
             XCTAssertTrue(control.wait(for: \.isHittable, toEqual: true, timeout: 6))
             XCTAssertTrue(control.isEnabled)
             XCTAssertGreaterThanOrEqual(control.frame.width, 44)
@@ -869,7 +872,10 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Import text"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Connect Apps"].exists)
         recordScreenshot("Paperclip actions on Home", in: app)
-        app.buttons["Import text"].tap()
+        let importText = app.buttons["Import text"]
+        XCTAssertTrue(importText.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        XCTAssertTrue(importText.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        importText.tap()
         XCTAssertTrue(app.buttons["Choose text file or PDF"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Photo Library"].exists)
     }
@@ -1049,6 +1055,9 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertFalse(send.isEnabled)
         XCTAssertFalse(app.buttons["home-chat-attach"].isEnabled)
         XCTAssertFalse(app.buttons["home-chat-mic"].isEnabled)
+        guard try await app.hasStableVisibleFrame(input), input.isEnabled else {
+            return XCTFail("The unassigned Chief composer must be visible and enabled")
+        }
         let draft = "Offline QA draft 42"
         enterDraft(draft, into: input, in: app)
         try await waitForDraft(draft, in: input)
@@ -1074,8 +1083,14 @@ final class ThreadNavigationUITests: XCTestCase {
         let app = launchPreview(home: true)
         XCTAssertFalse(app.buttons["updates-button"].exists, "Home no longer duplicates the activity control")
         let hub = app.primaryTab("utility-hub-tab")
-        (hub.exists ? hub : app.primaryTab("Connect")).tap()
-        app.buttons["hub-utilities"].tap()
+        let connect = hub.exists ? hub : app.primaryTab("Connect")
+        XCTAssertTrue(connect.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertTrue(connect.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        connect.tap()
+        let utilities = app.buttons["hub-utilities"]
+        XCTAssertTrue(utilities.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertTrue(utilities.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        utilities.tap()
         let updates = app.buttons["updates-button"]
         XCTAssertTrue(updates.waitForExistence(timeout: 5))
         XCTAssertGreaterThanOrEqual(updates.frame.height, 44)
@@ -1125,7 +1140,10 @@ final class ThreadNavigationUITests: XCTestCase {
         }
         input.tap()
         guard app.keyboards.firstMatch.waitForExistence(timeout: 10) else {
-            XCTFail("Tapping the composer did not open the software keyboard", file: file, line: line)
+            let fieldState = input.exists ? "frame=\(input.frame) focus=\(input.hasFocus)" : "field disappeared"
+            let hideVisible = app.buttons["home-chat-hide-keyboard"].exists
+            XCTFail("Tapping the composer did not open the software keyboard. \(fieldState) hideControl=\(hideVisible)",
+                    file: file, line: line)
             return
         }
         // Keyboard presentation can replace the SwiftUI field's accessibility snapshot.
@@ -1307,7 +1325,12 @@ final class ThreadNavigationUITests: XCTestCase {
         let bots = app.primaryTab("AI Agents")
         XCTAssertTrue(bots.waitForExistence(timeout: 10))
         if !home {
+            XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
             XCTAssertTrue(app.primaryTab("Home").wait(for: \.isSelected, toEqual: true, timeout: 5))
+            if !standalone && !computerHelp {
+                let recent = app.buttons["home-thread.preview-gmail"]
+                XCTAssertTrue(recent.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            }
             XCTAssertTrue(bots.wait(for: \.isHittable, toEqual: true, timeout: 5))
             bots.tap()
             XCTAssertTrue(bots.wait(for: \.isSelected, toEqual: true, timeout: 5))

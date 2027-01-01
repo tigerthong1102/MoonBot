@@ -52,6 +52,28 @@ final class AIPlanUITests: XCTestCase {
         capture(app, name: language + "-plans")
     }
 
+    // Start the browser on an unrelated loopback page before measuring the
+    // handoff. The first-purchase test still exercises a cold browser.
+    private func prepareBrowser(_ server: PlanServer) throws -> UInt16 {
+        continueAfterFailure = false
+        let port = try server.start()
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        let url = try XCTUnwrap(URL(string: "http://127.0.0.1:\(port)/probe"))
+        safari.open(url)
+        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 15), "Safari did not launch for the control page")
+        XCTAssertEqual(XCTWaiter.wait(for: [server.browserReady], timeout: 45), .completed,
+                       "WebKit did not run the control page before opening StartupBot")
+        return port
+    }
+
+    private func assertBrowserOpened(_ server: PlanServer, file: StaticString = #filePath, line: UInt = #line) -> XCUIApplication {
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 15), "Safari did not open after tapping", file: file, line: line)
+        XCTAssertEqual(XCTWaiter.wait(for: [server.visited], timeout: 45), .completed,
+                       "Safari did not confirm the selected language and billing section", file: file, line: line)
+        return safari
+    }
+
     private func openPlans(_ app: XCUIApplication, server: PlanServer, language: String) {
         compare(app, language: language)
         XCTAssertFalse(app.buttons["account-ai-starter"].exists)
@@ -59,9 +81,7 @@ final class AIPlanUITests: XCTestCase {
         XCTAssertTrue(plus.waitForExistence(timeout: 8))
         XCTAssertTrue(plus.label.contains(language == "vi" ? "Nâng cấp" : "Upgrade"))
         plus.tap()
-        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
-        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 15))
-        XCTAssertEqual(XCTWaiter.wait(for: [server.visited], timeout: 45), .completed)
+        let safari = assertBrowserOpened(server)
         capture(safari, name: language + "-browser")
         app.activate()
     }
@@ -69,7 +89,7 @@ final class AIPlanUITests: XCTestCase {
     func testBrowserHandoffAndAccountRefresh() throws {
         let server = try PlanServer(language: "en", updatedPlan: "Plus")
         defer { server.listener.cancel() }
-        let app = openSettings("allowed", port: try server.start())
+        let app = openSettings("allowed", port: try prepareBrowser(server))
         openPlans(app, server: server, language: "en")
         assertName("Plus", in: app)
         capture(app, name: "en-refreshed")
@@ -78,7 +98,7 @@ final class AIPlanUITests: XCTestCase {
     func testVietnameseHandoffAtLargeTypeDoesNotAssumePayment() throws {
         let server = try PlanServer(language: "vi", updatedPlan: nil)
         defer { server.listener.cancel() }
-        let app = openSettings("allowed", port: try server.start(), language: "vi")
+        let app = openSettings("allowed", port: try prepareBrowser(server), language: "vi")
         openPlans(app, server: server, language: "vi")
         assertName("Không xem được dữ liệu", in: app)
         XCTAssertFalse(app.buttons["account-ai-plus"].exists)
@@ -94,7 +114,7 @@ final class AIPlanUITests: XCTestCase {
 
         let server = try PlanServer(language: "vi", updatedPlan: "Starter", section: .billing)
         defer { server.listener.cancel() }
-        let app = openSettings("allowed", port: try server.start(), language: "vi")
+        let app = openSettings("allowed", port: try prepareBrowser(server), language: "vi")
         compare(app, language: "vi")
         let button = app.buttons["account-ai-billing"]
         XCTAssertTrue(button.waitForExistence(timeout: 10))
@@ -102,9 +122,7 @@ final class AIPlanUITests: XCTestCase {
         if !button.isHittable { app.swipeUp() }
         XCTAssertTrue(button.isHittable)
         button.tap()
-        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
-        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 15))
-        XCTAssertEqual(XCTWaiter.wait(for: [server.visited], timeout: 45), .completed)
+        _ = assertBrowserOpened(server)
         app.activate()
         XCTAssertEqual(XCTWaiter.wait(for: [server.refreshed], timeout: 12), .completed)
         assertName("Starter", in: app)
@@ -113,7 +131,7 @@ final class AIPlanUITests: XCTestCase {
     func testCreditsOpenTheLocalizedTopUpPage() throws {
         let server = try PlanServer(language: "vi", updatedPlan: "Starter", section: .credits)
         defer { server.listener.cancel() }
-        let app = openSettings("allowed", port: try server.start(), language: "vi")
+        let app = openSettings("allowed", port: try prepareBrowser(server), language: "vi")
         compare(app, language: "vi")
         let button = app.buttons["account-ai-credits"]
         XCTAssertTrue(button.waitForExistence(timeout: 10))
@@ -121,9 +139,7 @@ final class AIPlanUITests: XCTestCase {
         if !button.isHittable { app.swipeUp() }
         XCTAssertTrue(button.isHittable)
         button.tap()
-        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
-        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 15))
-        XCTAssertEqual(XCTWaiter.wait(for: [server.visited], timeout: 45), .completed)
+        _ = assertBrowserOpened(server)
         app.activate()
         XCTAssertEqual(XCTWaiter.wait(for: [server.refreshed], timeout: 12), .completed)
         assertName("Starter", in: app)
@@ -154,9 +170,7 @@ final class AIPlanUITests: XCTestCase {
         }
         XCTAssertEqual(app.state, .runningForeground)
         app.buttons["account-ai-starter"].tap()
-        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
-        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 15))
-        XCTAssertEqual(XCTWaiter.wait(for: [server.visited], timeout: 45), .completed)
+        _ = assertBrowserOpened(server)
         app.activate()
         XCTAssertEqual(XCTWaiter.wait(for: [server.refreshed], timeout: 12), .completed)
         assertName("Starter", in: app)
@@ -165,7 +179,7 @@ final class AIPlanUITests: XCTestCase {
     func testPendingSuperUpgradeKeepsPlusWhileCheckoutIsUnpaid() throws {
         let server = try PlanServer(language: "en", updatedPlan: "Super", section: .superPlan, initialPlan: "plus-pending-super")
         defer { server.listener.cancel() }
-        let app = openSettings("allowed", port: try server.start())
+        let app = openSettings("allowed", port: try prepareBrowser(server))
         compare(app, language: "en", current: "Startup AI Plus")
         let resume = app.buttons["account-ai-super"]
         XCTAssertTrue(resume.waitForExistence(timeout: 8))
@@ -177,9 +191,7 @@ final class AIPlanUITests: XCTestCase {
         if !resume.isHittable { app.swipeUp() }
         XCTAssertTrue(resume.isHittable)
         resume.tap()
-        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
-        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 15))
-        XCTAssertEqual(XCTWaiter.wait(for: [server.visited], timeout: 45), .completed)
+        _ = assertBrowserOpened(server)
         app.activate()
         XCTAssertEqual(XCTWaiter.wait(for: [server.refreshed], timeout: 12), .completed)
         assertName("Super", in: app)
@@ -188,7 +200,7 @@ final class AIPlanUITests: XCTestCase {
     func testResumeCheckoutOnlyOpensThePreviouslySelectedPlan() throws {
         let server = try PlanServer(language: "en", updatedPlan: "Starter", section: .starter, initialPlan: "resume:starter")
         defer { server.listener.cancel() }
-        let app = openSettings("allowed", port: try server.start())
+        let app = openSettings("allowed", port: try prepareBrowser(server))
         compare(app, language: "en", current: "No active plan")
         let resume = app.buttons["account-ai-starter"]
         XCTAssertTrue(resume.waitForExistence(timeout: 8))
@@ -199,9 +211,7 @@ final class AIPlanUITests: XCTestCase {
         }
         XCTAssertTrue(app.buttons["account-ai-billing"].exists)
         resume.tap()
-        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
-        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 15))
-        XCTAssertEqual(XCTWaiter.wait(for: [server.visited], timeout: 45), .completed)
+        _ = assertBrowserOpened(server)
         app.activate()
         XCTAssertEqual(XCTWaiter.wait(for: [server.refreshed], timeout: 12), .completed)
         assertName("Starter", in: app)
@@ -210,16 +220,14 @@ final class AIPlanUITests: XCTestCase {
     func testRenewingPlusUsesTheCurrentTierForManagementAndOffersLowerPrices() throws {
         let server = try PlanServer(language: "en", updatedPlan: "Plus", section: .plus, initialPlan: "Plus")
         defer { server.listener.cancel() }
-        let app = openSettings("renewing", port: try server.start())
+        let app = openSettings("renewing", port: try prepareBrowser(server))
         compare(app, language: "en", current: "Plus")
         XCTAssertTrue(app.buttons["account-ai-starter"].label.contains("Choose"))
         XCTAssertTrue(app.buttons["account-ai-pro"].label.contains("Upgrade"))
         let manage = app.buttons["account-ai-plus"]
         XCTAssertTrue(manage.label.contains("Manage"))
         manage.tap()
-        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
-        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 15))
-        XCTAssertEqual(XCTWaiter.wait(for: [server.visited], timeout: 45), .completed)
+        _ = assertBrowserOpened(server)
     }
 
     func testVietnamAndUnknownStorefrontsCanCompareWithoutAnyExternalActions() throws {
@@ -258,6 +266,9 @@ private final class PlanServer {
     enum Section: String { case starter, plus, superPlan = "super", billing, credits }
     private let section: Section
     let listener: NWListener
+    let browserReady = XCTestExpectation(description: "Safari executed the independent control page")
+    private let pageID = UUID().uuidString
+    private var didProbe = false
     let visited = XCTestExpectation(description: "Safari loaded the expected account section")
     private let queue = DispatchQueue(label: "ai-plans.local-test")
     private let language: String
@@ -311,6 +322,11 @@ private final class PlanServer {
 
     private func response(to path: String?) -> (String, String) {
         switch path {
+        case "/probe":
+            return ("200 OK", "<script>fetch('/ready/\(pageID)')</script>")
+        case "/ready/\(pageID)":
+            if !didProbe { didProbe = true; browserReady.fulfill() }
+            return ("200 OK", "")
         case "/status":
             if !didVisit { return ("200 OK", initialPlan) }
             if !didRefresh { didRefresh = true; refreshed.fulfill() }
@@ -321,9 +337,9 @@ private final class PlanServer {
             return ("200 OK", """
                 <meta charset="utf-8"><meta name="viewport" content="width=device-width">
                 <h1 id="plans">\(title)</h1>
-                <script>if(location.hash==='#\(section.rawValue)') fetch('/visited')</script>
+                <script>if(location.hash==='#\(section.rawValue)') fetch('/visited/\(pageID)')</script>
                 """)
-        case "/visited":
+        case "/visited/\(pageID)":
             if !didVisit {
                 didVisit = true
                 visited.fulfill()

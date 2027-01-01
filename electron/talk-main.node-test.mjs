@@ -210,6 +210,29 @@ test("a call or composer dictation holding the microphone keeps a press from lis
   dictating.talk.close();
 });
 
+test("a composer taking the mic stops a shortcut already listening", () => {
+  const h = harness();
+  h.start();
+  h.press();
+  const sink = h.started[0][0];
+  const page = new EventEmitter();
+  h.handle("call:active", { sender: page }, true);
+  h.handle("call:active", { sender: page }, true);
+  assert.deepEqual(h.stopped, [sink]);
+  h.press();
+  assert.equal(h.started.length, 1);
+  h.talk.close();
+
+  const failure = harness();
+  failure.start();
+  failure.press();
+  failure.fail.stop = "stop broke";
+  failure.handle("call:active", { sender: new EventEmitter() }, true);
+  assert.deepEqual(failure.log, ["talk mic takeover failed: stop broke"]);
+  assert.equal(failure.talk.busy(), false);
+  failure.talk.close();
+});
+
 test("a talk shortcut that cannot be set up is logged, says unavailable, and startup goes on", () => {
   const h = harness({ register: () => { throw new Error("no hotkeys"); } });
   assert.doesNotThrow(() => h.start());

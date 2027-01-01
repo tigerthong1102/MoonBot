@@ -144,7 +144,7 @@ object SearchPolicy {
     }
 }
 
-enum class ChatActionId { PHOTOS, FILES, PDF, DICTATE, CONNECT_APPS, NEW_TASK, TASKS, WATCH_COMPUTER, SETTINGS, SHARE_MARKDOWN, SHARE_JSON, INTERRUPT }
+enum class ChatActionId { PHOTOS, FILES, VOICE_NOTE, PDF, DICTATE, CONNECT_APPS, NEW_TASK, TASKS, WATCH_COMPUTER, SETTINGS, SHARE_MARKDOWN, SHARE_JSON, INTERRUPT }
 
 data class ChatAction(
     val id: ChatActionId,
@@ -156,11 +156,15 @@ data class ChatAction(
 )
 
 object ChatActions {
+    private fun voiceNote(enabled: Boolean) =
+        ChatAction(ChatActionId.VOICE_NOTE, R.string.ui_voice, R.string.ui_message, enabled = enabled)
+
     fun homeTools(desktop: Boolean, canAttach: Boolean, canImport: Boolean, canDictate: Boolean): List<ChatAction> =
         buildList {
             if (desktop) {
                 add(ChatAction(ChatActionId.FILES, R.string.chat_choose_file, R.string.chat_add_a_document_from_files, enabled = canAttach))
                 add(ChatAction(ChatActionId.PHOTOS, R.string.chat_photo_library, R.string.chat_add_a_photo_to_this_message, enabled = canAttach))
+                add(voiceNote(canAttach))
             } else {
                 add(ChatAction(ChatActionId.FILES, R.string.mobile_import_text, R.string.mobile_import_text_description, enabled = canImport))
                 add(ChatAction(ChatActionId.PDF, R.string.pdf_preview, R.string.pdf_description, enabled = canImport))
@@ -191,6 +195,7 @@ object ChatActions {
             subtitle = if (desktopControls) R.string.chat_add_a_document_from_files else R.string.mobile_import_text_description,
             enabled = if (desktopControls) canAddAttachment else canImportText,
         )
+        if (desktopControls && bot != null && !chat.shopReadOnly) out += voiceNote(canAddAttachment)
         if (!desktopControls)
             out += ChatAction(ChatActionId.PDF, R.string.pdf_preview, R.string.pdf_description, enabled = canImportText)
         if (bot != null) {

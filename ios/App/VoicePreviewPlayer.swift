@@ -4,7 +4,7 @@ import Foundation
 
 @MainActor
 final class VoicePreviewPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate {
-    private(set) var player: AVAudioPlayer?
+    @Published private(set) var player: AVAudioPlayer?
     private var generation = 0
     private var active = false
     private let activate: () throws -> Void

@@ -584,14 +584,15 @@ struct MobilePlusChat: View {
                     if value != draft { limitNotice = nil }
                     draft = value
                 }), focused: $composing, prefix: "plus-chat", sending: active != nil,
-                capturing: capturing, editable: editable, canSend: canSend,
+                capturing: capturing, starting: speech.isStarting, editable: editable, canSend: canSend,
                 canDictate: editable && session.allowsAI && plan != nil, cancel: interrupt,
                 dictate: {
                     guard editable, session.allowsAI, let owner = scope, let grant = plan else { return }
                     if capturing { speech.finish(); return }
                     speech.toggle(capturing: draft) {
-                        session.accountWorkspaceScope == owner && session.allowsAI && !settings &&
-                            editable && grant.verifiedForDisplay(self.plan) != nil
+                        guard session.accountWorkspaceScope == owner, session.allowsAI, !settings,
+                              editable, grant.verifiedForDisplay(self.plan) != nil else { return .cancelled }
+                        return .ready
                     }
                 }, send: send
             ) { attachmentButton }

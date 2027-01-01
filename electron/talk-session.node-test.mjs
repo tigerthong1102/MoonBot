@@ -306,6 +306,32 @@ test("a box that fails to draw never breaks the reply stream", async () => {
   assert.deepEqual(h.views.at(-1), { state: "reply", text: "Hi there" });
 });
 
+test("mic takeover discards late recognition and leaves an already sent question alone", async () => {
+  const h = harness();
+  h.session.press();
+  say(h, "draft");
+  h.session.cancelListening();
+  say(h, "late");
+  release(h);
+  await flush();
+  assert.deepEqual(h.stops, [true]);
+  assert.equal(h.asks.length, 0);
+  assert.equal(h.closed, 1);
+
+  const { inputs, ask } = holdAsk([]);
+  const sent = harness({ ask });
+  sent.session.press();
+  say(sent, "sent");
+  release(sent);
+  sent.session.cancelListening();
+  await flush();
+  inputs[0].onUpdate({ kind: "thinking" });
+  sent.session.cancelListening();
+  assert.equal(inputs[0].signal.aborted, false);
+  assert.equal(sent.closed, 0);
+  sent.session.dismiss();
+});
+
 test("replaced while listening closes the box and nothing is sent", async () => {
   const h = harness(); h.session.press(); say(h, "hello");
   h.sink.replaced();

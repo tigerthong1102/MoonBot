@@ -69,6 +69,7 @@ Use only mapped, tested commands:
 - [Taking control of a bot's computer](take-control.md)
 - [Saved steps: repeating a computer task without AI](saved-steps.md)
 - [Native dictation retention and send-to-stop](dictation.md)
+- [TinyASR composer dictation, language selection and fallback](tinyasr.md)
 - [Proactive routines and the brief](proactive-routines.md)
 - [Waits: tell me when, with no AI while waiting](waits.md)
 - [Check-backs: a bot comes back later by itself](check-backs.md)

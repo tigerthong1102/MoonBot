@@ -40,6 +40,7 @@ export function installTalk({ ipcMain, localOnly, localOrHome, BrowserWindow, ap
   }) ?? TALK_SHORTCUT_UNAVAILABLE));
   ipcMain.handle("call:active", localOrHome("call:active", (event, active) => {
     callPresence.set(event.sender, active === true);
+    if (active === true) logged("mic takeover", () => session?.cancelListening())();
   }));
 
   // Electron: a throw inside a globalShortcut or webContents event callback reaches no caller.

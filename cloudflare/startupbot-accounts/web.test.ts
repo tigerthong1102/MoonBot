@@ -672,6 +672,42 @@ test("the personal report shows its own link, masked signups, plan and opt-out",
   } finally { await f.close(); }
 });
 
+test("an open report uses the newly published invitation and results text when sharing", async () => {
+  const link="https://app.startupbot.ai/K7N3Q8TX52";
+  const invite=editions.find(e=>e.id==="en")!.strings;
+  const slogan="Our new invitation";
+  const shareCopy="My new result is {amount}";
+  const f=await fixture((_,body)=>body.action==="card"
+    ? {data:body.results ? {link,amount:"$1.90",shareCopy} : {link,slogan}}
+    : {data:{labels:labels.en,link,invite,dir:"ltr",tag:"en",rows:[],
+      rewards:{earnedCents:190,balanceCents:190,minimumCents:20000}}},
+    "",{portal:false,lang:"en"});
+  try {
+    const {document,navigator}=f.window;
+    const shared:unknown[]=[];
+    const titles:string[]=[];
+    Object.defineProperty(navigator,"share",{value:async (data:unknown)=>{shared.push(data);}});
+    Object.assign(f.window,{drawReferralCard:async(_:unknown,__:unknown,copy:{title:string})=>{
+      titles.push(copy.title);
+      const canvas=document.createElement("canvas");
+      Object.assign(canvas,{toBlob:(done:(blob:Blob)=>void)=>done(new Blob())});
+      return canvas;
+    }});
+    for (const [selector,text] of [[".ref-title button",slogan],[".ref-results","My new result is $1.90"]]) {
+      document.querySelector<HTMLButtonElement>(selector)!.click();
+      await f.window.happyDOM.waitUntilComplete();
+      const dialog=document.querySelector<HTMLDialogElement>(".ref-card")!;
+      assert.ok(dialog.querySelector("bdi")?.parentElement?.textContent.includes(text));
+      dialog.querySelector<HTMLButtonElement>("footer button.primary")!.click();
+      await f.window.happyDOM.waitUntilComplete();
+      assert.deepEqual(structuredClone(shared.at(-1)),{text,url:link});
+      dialog.close();
+      await f.window.happyDOM.waitUntilComplete();
+    }
+    assert.equal(titles[0],slogan);
+  } finally {await f.close();}
+});
+
 test("a QR dialog without Web Share copies only its invitation link and reports clipboard errors", async () => {
   const link="https://app.startupbot.ai/K7N3Q8TX52";
   const invite=editions.find(e=>e.id==="en")!.strings;
@@ -1014,12 +1050,13 @@ test("owners preview localized invitation text and explicitly publish or restore
   const saving=new Promise<void>(resolve=>{finish=resolve;});
   const f=await fixture(async(_path,body)=>{
     if (body.action==="enter") return {data:{proof:"synthetic"}};
-    if (body.action==="directory") return {data:{role:"owner",permissions:Object.keys(rules),editor:editorLabels.en,
+    if (body.action==="directory") return {data:{role:"owner",permissions:Object.keys(rules),editor:editorLabels.en,more:true,
       labels:{...labels.en,staff:teamText.en,close:"Close"},totals:{visits:0,joins:0,mail:0},rows:[],tag:"en",dir:"ltr"}};
     if (body.action==="publishCopy") {
       assert.equal(body.lang,"en");
       await saving;
       assert.equal(body.revision,item.revision);
+      if (item.revision===2) return {data:{issue:"conflict"}};
       item.previous=item.value;
       item.value=body.value;
       item.revision++;
@@ -1034,10 +1071,14 @@ test("owners preview localized invitation text and explicitly publish or restore
     const area=section.querySelector("textarea")!;
     area.value="Welcome from {sender}";
     area.dispatchEvent(new f.window.Event("input"));
-    assert.ok(section.querySelector(".ref-edit-preview")?.textContent.includes("Welcome from"));
+    assert.ok(section.querySelector(".ref-edit-preview")?.textContent.includes("alex@example.test"));
     assert.equal(item.revision,0);
     const publish=section.querySelector<HTMLButtonElement>("button.primary")!;
+    const picker=doc.querySelector<HTMLSelectElement>("#ref-locale select")!;
+    const next=doc.querySelector<HTMLButtonElement>(".ref-page")!;
     publish.click();
+    assert.ok(picker.disabled && next.disabled);
+    next.click();
     section.open=false;
     section.dispatchEvent(new f.window.Event("toggle"));
     section.open=true;
@@ -1045,6 +1086,7 @@ test("owners preview localized invitation text and explicitly publish or restore
     finish();
     await f.window.happyDOM.waitUntilComplete();
     assert.ok(area.isConnected);
+    assert.ok(!picker.disabled && !next.disabled);
     assert.equal(item.value,"Welcome from {sender}");
     assert.ok(section.textContent.includes(editorLabels.en[3]));
     section.querySelector<HTMLButtonElement>("button.quiet")!.click();
@@ -1053,6 +1095,15 @@ test("owners preview localized invitation text and explicitly publish or restore
     publish.click();
     await f.window.happyDOM.waitUntilComplete();
     assert.equal(item.value,fallback);
+    assert.equal(item.revision,2);
+    area.value="Conflict test for {sender}";
+    area.dispatchEvent(new f.window.Event("input"));
+    publish.click();
+    next.click();
+    await f.window.happyDOM.waitUntilComplete();
+    assert.equal(area.value,"Conflict test for {sender}");
+    assert.ok(area.isConnected && !picker.disabled && !next.disabled);
+    assert.ok(section.textContent.includes(editorLabels.en[6]));
     assert.equal(item.revision,2);
   } finally {await f.close();}
 });

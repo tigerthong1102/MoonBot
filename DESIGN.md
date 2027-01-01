@@ -68,12 +68,13 @@ where they belong instead of adding new places.
   or disable just these three actions and restore the defaults together.
   Keep choices local to the device. The keys apply only to browser annotation
   tools and must leave text entry, composition and modified keystrokes alone.
-  **Share AI usage statistics** is a desktop-only exception because people
+  **Share AI usage statistics** is a desktop and iOS exception because people
   may want to share general usage data while keeping model choices, token
   counts and costs private. Keep this switch in Settings → Privacy. Show it
   only when general usage sharing is on. Leave it off until the person opts
   in. They can turn it off independently. Turning off general sharing also
-  clears this permission.
+  clears this permission. Keep both iOS controls in Settings → Privacy,
+  away from welcome, pairing and sign-in screens.
   What's new may offer account-wide choices because only the reader can
   decide how StartupBot uses their activity. Keep them together in the
   updates panel. Reading headlines needs no opt-in. Following a topic may

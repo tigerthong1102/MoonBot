@@ -195,6 +195,7 @@ it("uses the same browser session on app.startupbot.ai for the referral link and
     await act(async () => button(inviteEdition("vi").strings.copy).click());
     expect(new Headers(api.mock.calls[0][1].headers).get("x-startupbot-invite-locale")).toBe("vi");
     expect(copy).toHaveBeenCalledWith("https://app.startupbot.ai/" + code);
+    selectLanguage("ko");
     type("recipient@example.test");
     await act(async () => submit.click());
     expect(api).toHaveBeenCalledTimes(2);
@@ -204,7 +205,8 @@ it("uses the same browser session on app.startupbot.ai for the referral link and
       expect(init.redirect).toBe("error");
     }
     expect(api.mock.calls[1][1].method).toBe("POST");
-    expect(JSON.parse(api.mock.calls[1][1].body)).toEqual({ sender, email: "recipient@example.test", lang: "vi" });
+    expect(api.mock.calls[1][1].headers.get("x-startupbot-invite-locale")).toBe("vi");
+    expect(JSON.parse(api.mock.calls[1][1].body)).toEqual({ sender, email: "recipient@example.test", lang: "ko" });
     expect(document.querySelector('[role="status"]')!.textContent).toContain("recipient@example.test");
     expect(send).not.toHaveBeenCalled();
   } finally { bindBrowserSession(""); }

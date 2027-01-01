@@ -241,7 +241,13 @@ try {
     assert.deepEqual(leaders,[{rank:1,alias:leaders[0].alias,
       mine:true,amount:renewed.amounts[380]}]);
     for (const secret of [ref, reverse, alice, bob, first.user.id, second.user.id]) assert.ok(!JSON.stringify(leaders).includes(secret));
+    const shareCopy = "Hoa hồng mới của tôi là {amount}";
+    await db.prepare("INSERT INTO sb_referral_copy(locale,field,revision,value,editor,changed) VALUES('vi','shareCopy',1,?,'fixture',?)")
+      .bind(shareCopy,Date.now()).run();
     const card = await readReport("card",{results:true,amount:"12345",link:"https://wrong.invalid/"});
+    assert.equal(card.shareCopy,shareCopy);
+    await db.prepare("UPDATE sb_referral_copy SET value=NULL,revision=2 WHERE locale='vi' AND field='shareCopy'").run();
+    assert.equal((await readReport("card",{results:true})).shareCopy,renewed.labels.shareCopy);
     assert.equal(card.link,renewed.link);
     assert.equal(card.amount,renewed.amounts[380]);
     assert.match(card.qr,/^iVBOR/);

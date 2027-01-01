@@ -1,4 +1,5 @@
 import { errorResponse, json } from "../control-plane/src/http";
+import { referralAmounts } from "../../shared/friend-invites/currency.mjs";
 import { inviteEdition } from "../../shared/friend-invite";
 import dashboard from "../../shared/friend-invites/referral-dashboard.json";
 import invitation from "./referral-text.json";
@@ -37,7 +38,7 @@ export async function publishedCopy(db: D1Database, locale: string): Promise<Par
 }
 
 export async function copyEditor(db: D1Database, owner: string, body: Record<string,unknown>) {
-  const {id, strings} = inviteEdition(body.lang);
+  const {id, strings, tag} = inviteEdition(body.lang);
   if (body.lang !== id) return errorResponse(400,"invalid_request");
   const locale = id as Edition;
   const text = dashboard[locale];
@@ -64,7 +65,7 @@ export async function copyEditor(db: D1Database, owner: string, body: Record<str
   }
   const {results} = await db.prepare("SELECT field,revision,value,previous FROM sb_referral_copy WHERE locale=?")
     .bind(locale).all<Row>();
-  return json({fields:(Object.keys(rules) as Field[]).map(field=>{
+  return json({exampleAmount:referralAmounts(tag,[1000])[1000],fields:(Object.keys(rules) as Field[]).map(field=>{
     const row = results.find(r=>r.field===field);
     const fallback = defaults[field];
     return {field, fallback, value:row?.value ?? fallback, revision:row?.revision ?? 0,

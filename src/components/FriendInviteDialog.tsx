@@ -7,11 +7,11 @@ import { serverFetch } from "@/lib/relay-server";
 import { InviteSharing } from "./InviteSharing";
 import { Layer } from "./Layer";
 
-async function submit(sender: string | null, email: string, lang: string) {
+async function submit(sender: string | null, email: string, lang: string, locale: string) {
   if (!sender) return "signedOut" as const;
   if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1") {
     const response = await serverFetch("/api/web/friend-invites", {
-      method: "POST", headers: { "content-type": "application/json" },
+      method: "POST", headers: { "content-type": "application/json", "x-startupbot-invite-locale": locale },
       body: JSON.stringify({ sender, email, lang }), cache: "no-store", redirect: "error", signal: AbortSignal.timeout(20000),
     });
     if (response.status === 202 && (await response.json())?.accepted !== true) return "unavailable" as const;
@@ -52,7 +52,7 @@ export function FriendInviteDialog({ sender, close }: { sender: string | null; c
     pending.current = true;
     setResult("sending");
     try {
-      setResult(await submit(sender, email, letter.id));
+      setResult(await submit(sender, email, letter.id, ui.id));
     } catch {
       setResult("unavailable");
     } finally {

@@ -197,7 +197,10 @@ async function report(env:InviteEnv, body:Record<string,unknown>, session:Dashbo
     const cents = report?.rewards.earnedCents;
     if (body.results===true && !cents) return errorResponse(409,"commission_unavailable");
     const amount = cents ? referralAmounts(tag,[cents])[cents] : null;
-    return json({link, amount, qr:Buffer.from(invitationQR(link)).toString("base64")});
+    const custom = await publishedCopy(env.DB,id);
+    const card = {link, amount, qr:Buffer.from(invitationQR(link)).toString("base64")};
+    return amount ? json({...card,shareCopy:custom.shareCopy ?? edition.labels.shareCopy})
+      : json({...card,slogan:custom.slogan ?? titles[id as keyof typeof titles]});
   }
   if (body.action==="notify" && typeof body.enabled==="boolean" && body.code===undefined) {
     await env.DB.prepare(`INSERT INTO sb_friend_activity(code,language,notices) VALUES(?,?,?)

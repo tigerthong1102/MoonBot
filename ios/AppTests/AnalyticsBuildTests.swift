@@ -2,6 +2,21 @@ import XCTest
 @testable import StartupBot
 
 final class AnalyticsBuildTests: XCTestCase {
+    func testPairedComputersHaveSeparateConsentButNoAnalyticsUserID() throws {
+        let local = AnalyticsIdentity(connectionID: nil, mobile: false)
+        let id = "mobile-" + String(repeating: "a", count: 64)
+        let first = AnalyticsIdentity(connectionID: id, mobile: false)
+        let second = AnalyticsIdentity(connectionID: "other", mobile: false)
+        let mobile = AnalyticsIdentity(connectionID: id, mobile: true)
+        XCTAssertEqual(Set([first, second, local, mobile].map(\.detailScope)).count, 4)
+        XCTAssertEqual(first, AnalyticsIdentity(connectionID: id, mobile: false))
+        XCTAssertNil(first.userID)
+        XCTAssertNil(second.userID)
+        XCTAssertNil(local.userID)
+        XCTAssertNotEqual(try XCTUnwrap(mobile.userID), mobile.detailScope)
+        XCTAssertNil(AnalyticsIdentity(connectionID: "not-an-account", mobile: true).userID)
+    }
+
     func testOnlyStoreBuildsCanSendToProduction() {
         func route(_ variables: [String: String] = [:], receipt: String? = "receipt",
                    bundleID: String = "ai.startupbot.ios", development: Bool = false) -> String? {
@@ -13,7 +28,8 @@ final class AnalyticsBuildTests: XCTestCase {
         XCTAssertNil(route(receipt: nil))
         XCTAssertNil(route(bundleID: "ai.startupbot.ios.preview"))
         XCTAssertNil(route(development: true))
-        for key in ["CI", "CODEX_THREAD_ID", "STARTUPBOT_GA4_QA", "XCTestConfigurationFilePath",
+        for key in ["CI", "CODEX_THREAD_ID", "CODEX_CI", "PLAYWRIGHT_TEST_BASE_URL", "TEST_WORKER_INDEX",
+                    "PLAYWRIGHT_WORKER_INDEX", "VITEST", "STARTUPBOT_GA4_QA", "XCTestConfigurationFilePath",
                     "XCTestBundlePath", "OMB_SMOKE_TEST", "STARTUPBOT_ANALYTICS_EXCLUDE"] {
             XCTAssertNil(route([key: "1"]))
         }

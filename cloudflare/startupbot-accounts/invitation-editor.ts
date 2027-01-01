@@ -15,7 +15,7 @@ export const editorStyles = `
 `;
 
 export const editorScript = String.raw`
-function invitationEditor(panel,request,staff,labels,language) {
+function invitationEditor(panel,request,staff,labels,language,setPublishing) {
   const [title,preview,publish,saved,reset,previous,conflict,invalid]=labels;
   const locale=dashboardLanguages.find(row=>row[0]===language)?.[1] || language;
   referralControls(panel,"mail",title+" · "+locale,staff.again,async(root,run,status)=>{
@@ -45,7 +45,11 @@ function invitationEditor(panel,request,staff,labels,language) {
     const resetButton=button(reset,()=>edit(item.fallback),"quiet");
     const undo=button(previous,()=>edit(item.previous),"quiet");
     async function submit() {
-      await run(publishDraft);
+      await run(async()=>{
+        setPublishing(true);
+        try { await publishDraft(); }
+        finally { setPublishing(false); }
+      });
       const message=feedback.textContent ? feedback : status;
       if (message.textContent && message.isConnected && root.isConnected && document.hasFocus() && document.activeElement===document.body) {
         message.tabIndex=-1;
@@ -90,7 +94,7 @@ function invitationEditor(panel,request,staff,labels,language) {
       drafts.set(item.field,area.value);
       const value=area.value.trim();
       counter.textContent=area.value.length+" / "+item.limit;
-      const example={"{sender}":"Alex","{friend}":"•••ex@example.test","{amount}":"$10.00"}[item.token];
+      const example={"{sender}":"alex@example.test","{friend}":"•••ex@example.test","{amount}":data.exampleAmount}[item.token];
       sample.textContent=example ? value.replace(item.token,()=>"\u2068"+example+"\u2069") : value;
       feedback.textContent="";
       resetButton.disabled=value===item.fallback;

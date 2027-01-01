@@ -211,10 +211,11 @@ function shareInvitation(panel, request, data, l, results) {
       const card=await request({action:"card",results});
       if (!dialog.open) return;
       if (card.link!==data.link || !!card.amount!==results) throw Error();
-      const canvas=await drawReferralCard(card,l,data.invite,data.dir);
+      const invite=card.slogan ? {...data.invite,title:card.slogan,intro:card.slogan} : data.invite;
+      const canvas=await drawReferralCard(card,l,invite,data.dir);
       const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
       if (!dialog.open || !blob) throw Error();
-      const text=results ? l.shareCopy.replace("{amount}",()=>card.amount) : data.invite.intro;
+      const text=results ? (card.shareCopy ?? l.shareCopy).replace("{amount}",()=>card.amount) : invite.intro;
       const file=new File([blob],"StartupBot.png",{type:"image/png"});
       const caption=el("p");
       const link=el("bdi",card.link);

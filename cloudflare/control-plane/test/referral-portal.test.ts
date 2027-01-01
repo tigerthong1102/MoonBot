@@ -130,6 +130,7 @@ it("publishes one owner's localized revision, rejects stale writes and restores 
   const staff=async(body:object)=>call("staff",body,proof);
   const read=async(body:object)=> (await staff(body)).json<{fields:{field:string;value:string;revision:number;previous:string|null}[]}>();
   const get=async(body:object)=>(await read(body)).fields.find(row=>row.field==="slogan")!;
+  expect(await read(edit)).toMatchObject({exampleAmount:new Intl.NumberFormat("vi",{style:"currency",currency:"USD"}).format(10)});
   const initial=await get(edit);
   expect(initial.revision).toBe(0);
   expect((await staff({...save,field:"freeNote"})).status).toBe(400);
@@ -140,9 +141,13 @@ it("publishes one owner's localized revision, rejects stale writes and restores 
   expect(await get(save)).toMatchObject({value:save.value,previous:initial.value,revision:1});
   expect(await (await staff({...save,value:"Stale"})).json()).toEqual({issue:"conflict"});
   const personal=async(lang:string)=>(await call("personal",{action:"report",lang})).json<{invite:{title:string;intro:string}}>();
+  const card=async()=>(await call("personal",{action:"card",lang})).json<{slogan:string;link:string;qr:string}>();
+  const published=await card();
+  expect(published.slogan).toBe(save.value);
   expect((await personal(lang)).invite).toMatchObject({title:save.value,intro:save.value});
   expect((await personal("en")).invite.title).not.toBe(save.value);
   expect(await get({...save,revision:1,value:initial.value})).toMatchObject({value:initial.value,previous:save.value,revision:2});
+  expect(await card()).toMatchObject({slogan:initial.value,link:published.link,qr:published.qr});
   expect((await personal(lang)).invite.title).toBe(initial.value);
 });
 

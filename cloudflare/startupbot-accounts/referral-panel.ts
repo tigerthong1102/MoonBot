@@ -144,7 +144,9 @@ async function referrals(panel, mode="report", code, offset=0, draft="", directo
   panel.replaceChildren(el("p", "…", "muted"));
   const directory = mode === "directory";
   const home = () => portal ? exitPortal() : go("account");
+  let publishing=false;
   const navigate = (target, nextCode, nextOffset, query=directoryState.query) => {
+    if (publishing) return;
     const page=target==="directory" ? nextOffset ?? directoryState.page : directoryState.page;
     const restore=document.activeElement?.matches("button.ref-switch,button.ref-identity") ? code || nextCode : undefined;
     viewEpoch++;
@@ -297,7 +299,14 @@ async function referrals(panel, mode="report", code, offset=0, draft="", directo
       tools.lang=panel.lang;
       if (can("teamGrant")) teamControls(tools,request,l.staff,data.role==="owner",permissions);
       if (can("apiGrant")) keyControls(tools,request,l);
-      if (data.role==="owner" && data.editor) invitationEditor(tools,request,l.staff,data.editor,language);
+      if (data.role==="owner" && data.editor) {
+        const setPublishing=busy=>{
+          publishing=picker.disabled=busy;
+          for (const control of panel.querySelectorAll(".ref-page,button.ref-identity,.ref-find input,.ref-find button"))
+            control.disabled=busy;
+        };
+        invitationEditor(tools,request,l.staff,data.editor,language,setPublishing);
+      }
       panel.append(tools);
     }
     if (directory && data.rows.length) {

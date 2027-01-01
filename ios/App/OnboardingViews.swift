@@ -70,6 +70,31 @@ private struct InboxAction: View {
     }
 }
 
+private struct WelcomeAnalyticsChoice: View {
+    @AppStorage(ProductAnalytics.preference) private var enabled = false
+
+    var body: some View {
+        if ProductAnalytics.isAvailable {
+            VStack(alignment: .leading, spacing: CompanionSpacing.tight) {
+                Toggle("Help improve StartupBot", isOn: Binding(
+                    get: { enabled },
+                    set: {
+                        enabled = $0
+                        ProductAnalytics.configure($0)
+                    }
+                ))
+                .frame(minHeight: CompanionSpacing.tapTarget)
+                .accessibilityIdentifier("welcome-analytics")
+                Text("Google Analytics receives feature usage, a random installation ID and a coded account ID when signed in. No messages, files or keys.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
 struct CompanionWelcomeView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage(PrefKey.language) private var language = AppLanguage.system.rawValue
@@ -122,6 +147,8 @@ struct CompanionWelcomeView: View {
                 languageMenu(iconOnly: true)
                     .buttonStyle(.plain)
                     .foregroundStyle(.primary)
+            }, footer: {
+                WelcomeAnalyticsChoice().padding(.horizontal, CompanionSpacing.row)
             })
             .background(Color(uiColor: .systemGroupedBackground))
         } else {
@@ -193,6 +220,7 @@ struct CompanionWelcomeView: View {
                 }
                 .padding(.top, 4)
 
+                WelcomeAnalyticsChoice()
                 Spacer(minLength: 10)
             }
             .padding(.horizontal, 24)

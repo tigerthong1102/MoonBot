@@ -326,7 +326,8 @@ final class DirectChatTransport: NSObject, URLSessionTaskDelegate {
         return request
     }
 
-    func reply(_ data: Data, status: Int, credential: DirectCredential) throws -> (text: String, incomplete: Bool) {
+    func reply(_ data: Data, status: Int, credential: DirectCredential, includeUsage: Bool = false)
+        throws -> (text: String, incomplete: Bool, usage: AIUsageCounts) {
         if [400, 403, 404, 410, 422].contains(status) { throw DirectChatError.refreshModels }
         if status == 401 { throw DirectChatError.rejected }
         guard status == 200, let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -355,10 +356,15 @@ final class DirectChatTransport: NSObject, URLSessionTaskDelegate {
         }
         guard !answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               !answer.contains(credential.key) else { throw DirectChatError.failed }
-        return (answer, incomplete)
+        var counts = AIUsageCounts()
+        if includeUsage, let usage = body["usage"] as? [String: Any] {
+            counts = .parse(usage, anthropic: credential.provider == .claude, router: credential.provider == .openRouter)
+        }
+        return (answer, incomplete, counts)
     }
 
-    func send(_ credential: DirectCredential, messages: [DirectMessage]) async throws -> (text: String, incomplete: Bool) {
+    func send(_ credential: DirectCredential, messages: [DirectMessage], includeUsage: Bool = false)
+        async throws -> (text: String, incomplete: Bool, usage: AIUsageCounts) {
         let request = try request(credential, messages: messages)
         let config = URLSessionConfiguration.ephemeral
         config.urlCache = nil
@@ -379,7 +385,7 @@ final class DirectChatTransport: NSObject, URLSessionTaskDelegate {
                     data.append(byte)
                 }
             }
-            return try reply(data, status: http.statusCode, credential: credential)
+            return try reply(data, status: http.statusCode, credential: credential, includeUsage: includeUsage)
         } catch let failure as DirectChatError {
             throw failure
         } catch {

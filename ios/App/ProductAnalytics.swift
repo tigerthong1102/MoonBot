@@ -12,6 +12,8 @@ enum ProductAnalytics {
     }
 
     static let preference = "startupbot.ga4.optIn"
+    static let detailPreference = "startupbot.ga4.aiUsageOptIn"
+    private static var consent = AIUsageConsent()
     private static var account: String?
     private static var active = false
     static var isAvailable: Bool { environment != nil }
@@ -29,6 +31,7 @@ enum ProductAnalytics {
     }
 
     static func updateAccount(_ id: String?) {
+        consent.invalidate()
         if let id, id.count == 71, id.range(of: "^mobile-[a-f0-9]{64}$", options: .regularExpression) != nil {
             account = SHA256.hash(data: Data(("startupbot-ga4-v1:" + id).utf8)).map { String(format: "%02x", $0) }.joined()
         } else {
@@ -39,9 +42,11 @@ enum ProductAnalytics {
 
     static func configure(_ enabled: Bool) {
         if !enabled {
+            setAIUsage(false)
             guard active else { return }
             active = false
             Analytics.setAnalyticsCollectionEnabled(false)
+            Analytics.setConsent([.analyticsStorage: .denied])
             Analytics.setUserID(nil)
             Analytics.resetAnalyticsData()
             return
@@ -50,10 +55,34 @@ enum ProductAnalytics {
         if FirebaseApp.app() == nil { FirebaseApp.configure() }
         Analytics.setConsent([.adStorage: .denied, .adUserData: .denied, .adPersonalization: .denied, .analyticsStorage: .granted])
         Analytics.setUserID(account)
-        Analytics.setDefaultEventParameters(["surface":"mobile", "app_os":"ios", "environment":environment])
+        var fields = ["surface":"mobile", "app_os":"ios", "environment":environment]
+        if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
+            fields["product_version"] = version
+        }
+        Analytics.setDefaultEventParameters(fields)
         Analytics.setAnalyticsCollectionEnabled(true)
         active = true
+        consent.set(UserDefaults.standard.bool(forKey: detailPreference))
         Analytics.logEvent("app_opened", parameters: nil)
+    }
+
+    static func setAIUsage(_ enabled: Bool) {
+        let allowed = enabled && active && UserDefaults.standard.bool(forKey: preference)
+        consent.set(allowed)
+        UserDefaults.standard.set(allowed, forKey: detailPreference)
+    }
+
+    static func startAI(_ source: AIUsageEvent.Source) -> AIUsageEvent? {
+        guard active, consent.enabled else { return nil }
+        return AIUsageEvent(source: source, generation: consent.generation)
+    }
+
+    static func finishAI(_ ticket: AIUsageEvent?, model: String, outcome: AIUsageEvent.Outcome,
+                         counts: AIUsageCounts = .init()) {
+        guard let ticket, active, consent.permits(ticket.generation),
+              UserDefaults.standard.bool(forKey: preference),
+              UserDefaults.standard.bool(forKey: detailPreference) else { return }
+        Analytics.logEvent("ai_turn", parameters: ticket.parameters(model: model, outcome: outcome, counts: counts))
     }
 
     static func log(_ event: Event) {

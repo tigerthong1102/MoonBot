@@ -826,6 +826,14 @@ struct MobilePlusChat: View {
                     refresh = UUID()
                 }
             }
+            let ticket = ProductAnalytics.startAI(.plus)
+            var outcome: AIUsageEvent.Outcome?
+            var reportedModel = submission.model
+            defer {
+                if let outcome, !Task.isCancelled, active == submission.id, self.scope == scope {
+                    ProductAnalytics.finishAI(ticket, model: reportedModel, outcome: outcome)
+                }
+            }
             do {
                 let response = try await session.accountWorkspaceRequest(scope, requiresAI: true) { client in
                     let authorized = session.chatAuthorization(for: client, approvedLiveRevision: scope.liveRevision)
@@ -852,10 +860,14 @@ struct MobilePlusChat: View {
                 warmAt = .distantPast
                 switch response {
                 case .answer(let turn):
+                    reportedModel = turn.details.model
+                    outcome = turn.details.truncated ? .interrupted : .ok
                     files.removeAll()
                     turns.append(turn)
                     draft = ""
                 case .lengthLimit(let details):
+                    reportedModel = details.model
+                    outcome = .interrupted
                     limitNotice = details
                 }
                 ProductAnalytics.log(.message)

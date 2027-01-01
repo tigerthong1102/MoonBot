@@ -872,9 +872,20 @@ struct DirectChatView: View {
                     return
                 }
                 let outgoing = transcript.request(turn, newThread: newThread)
-                let answer = try await DirectChatTransport().send(credential, messages: outgoing)
+                let ticket = ProductAnalytics.startAI(.direct(credential.provider))
+                var outcome = AIUsageEvent.Outcome.error
+                var counts = AIUsageCounts()
+                defer {
+                    if !Task.isCancelled, inHome == home.active, inHome.scope == session.providerHomeScope {
+                        ProductAnalytics.finishAI(ticket, model: credential.model, outcome: outcome, counts: counts)
+                    }
+                }
+                let answer = try await DirectChatTransport().send(credential, messages: outgoing, includeUsage: ticket != nil)
                 guard !Task.isCancelled, sharingAllowed, inHome == home.active,
                       inHome.scope == session.providerHomeScope else { return }
+                outcome = answer.incomplete ? .interrupted : .ok
+                counts = answer.usage
+                ProductAnalytics.log(.message)
                 transcript.accept(turn, reply: answer.text, newThread: newThread)
                 if answer.incomplete { error = .incomplete }
                 draft = ""

@@ -62,12 +62,14 @@ where they belong instead of adding new places.
   usage caps and choose whether they stop all new work or unattended work,
   because spending limits depend on the owner's budget and cannot be chosen
   safely for everyone. Keep these controls together in Settings.
-  **Share AI usage statistics** is a desktop-only exception because people
+  **Share AI usage statistics** is a desktop and iOS exception because people
   may want to share general usage data while keeping model choices, token
   counts and costs private. Keep this switch in Settings → Privacy. Show it
   only when general usage sharing is on. Leave it off until the person opts
   in. They can turn it off independently. Turning off general sharing also
-  clears this permission.
+  clears this permission. The iOS welcome screen may also offer the existing
+  general usage choice, off by default, without interrupting sign-in. Detailed
+  AI sharing stays in Privacy only.
   What's new may offer account-wide choices because only the reader can
   decide how StartupBot uses their activity. Keep them together in the
   updates panel. Reading headlines needs no opt-in. Following a topic may

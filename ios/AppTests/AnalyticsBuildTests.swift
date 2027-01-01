@@ -13,7 +13,8 @@ final class AnalyticsBuildTests: XCTestCase {
         XCTAssertNil(route(receipt: nil))
         XCTAssertNil(route(bundleID: "ai.startupbot.ios.preview"))
         XCTAssertNil(route(development: true))
-        for key in ["CI", "CODEX_THREAD_ID", "STARTUPBOT_GA4_QA", "XCTestConfigurationFilePath",
+        for key in ["CI", "CODEX_THREAD_ID", "CODEX_CI", "PLAYWRIGHT_TEST_BASE_URL", "TEST_WORKER_INDEX",
+                    "STARTUPBOT_GA4_QA", "XCTestConfigurationFilePath",
                     "XCTestBundlePath", "OMB_SMOKE_TEST", "STARTUPBOT_ANALYTICS_EXCLUDE"] {
             XCTAssertNil(route([key: "1"]))
         }

@@ -12,7 +12,8 @@ const events = new Set(["ai_turn", "message_sent", "bot_created", "connector_con
 export function analyticsSilenced({ packaged, env, home }) {
   if (env.CI || env.OMB_SMOKE_TEST === "1" || env.STARTUPBOT_ANALYTICS_EXCLUDE === "1") return true;
   if (!packaged) return env.STARTUPBOT_GA4_QA !== "1";
-  return env.STARTUPBOT_GA4_QA === "1" || Boolean(env.CODEX_THREAD_ID || env.CODEX_CI || env.PLAYWRIGHT_TEST_BASE_URL)
+  return env.STARTUPBOT_GA4_QA === "1" || Boolean(env.CODEX_THREAD_ID || env.CODEX_CI || env.PLAYWRIGHT_TEST_BASE_URL ||
+      env.PLAYWRIGHT_WORKER_INDEX || env.TEST_WORKER_INDEX || env.VITEST || env.XCTestConfigurationFilePath)
     || Boolean(home && existsSync(join(home, ".startupbot-exclude-analytics")));
 }
 

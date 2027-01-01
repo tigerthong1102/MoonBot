@@ -781,6 +781,7 @@ struct PrivacySettingsView: View {
     @Environment(\.locale) private var locale
     @EnvironmentObject private var session: Session
     @AppStorage(ProductAnalytics.preference) private var shareAnalytics = false
+    @AppStorage(ProductAnalytics.detailPreference) private var shareAIUsage = false
 
     @State private var draftScope: CompanionClient.MobileHistoryScope?
     @State private var draftRevision: UUID?
@@ -872,6 +873,17 @@ struct PrivacySettingsView: View {
                     Text("Google Analytics receives feature usage, a random installation ID and a coded account ID when signed in. No messages, files or keys.")
                 }
                 .foregroundStyle(Color.primary.opacity(0.82))
+            }
+            if shareAnalytics && ProductAnalytics.isAvailable {
+                Section {
+                    Toggle("Share AI usage statistics", isOn: Binding(
+                        get: { shareAIUsage },
+                        set: { ProductAnalytics.setAIUsage($0) }
+                    ))
+                    .accessibilityIdentifier("privacy-ai-usage")
+                } footer: {
+                    Text("Share AI usage details with Google Analytics")
+                }
             }
             Section { ProductPrivacyLinks() }
             if deletionRevision == session.clientRevision, let destination = deletionURL {

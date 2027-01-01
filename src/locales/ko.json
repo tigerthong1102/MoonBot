@@ -11262,5 +11262,11 @@
   "usage.caps.stops": "한도에 도달하면 중지되는 작업",
   "usage.caps.stopsEverything": "직접 보낸 메시지를 포함한 모든 작업",
   "usage.caps.stopsUnattended": "루틴, 웹훅, 앱 이벤트, 봇 API 호출 및 기다리는 사람이 없는 작업 인계 등 무인 작업만 중지",
-  "pause.badge": "일시 정지됨"
+  "pause.badge": "일시 정지됨",
+  "usage.caps.dailyTokens": "일일 한도(토큰)",
+  "usage.caps.monthlyTokens": "월간 한도(토큰)",
+  "routines.repeat.monthly": "매월",
+  "limits.meterFiveHour": "{meter} · 5시간",
+  "limits.meterWeekly": "{meter} · 주간",
+  "limits.meterName": "{engine}({meter})"
 }

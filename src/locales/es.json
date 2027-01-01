@@ -10290,5 +10290,11 @@
   "usage.caps.stops": "Qué se detiene al alcanzar el límite",
   "usage.caps.stopsEverything": "Todo, incluidos tus mensajes",
   "usage.caps.stopsUnattended": "Solo tareas sin supervisión, como rutinas, webhooks, eventos de aplicaciones, llamadas a la API del bot y traspasos que nadie esté esperando",
-  "pause.badge": "En pausa"
+  "pause.badge": "En pausa",
+  "usage.caps.dailyTokens": "Por día (tokens)",
+  "usage.caps.monthlyTokens": "Por mes (tokens)",
+  "routines.repeat.monthly": "Mensual",
+  "limits.meterFiveHour": "{meter} · 5 horas",
+  "limits.meterWeekly": "{meter} · semanal",
+  "limits.meterName": "{engine} ({meter})"
 }

@@ -3,11 +3,27 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Summary, Windows } from "./BrowserChatMeter";
 import { loadLocale, setLocale, t } from "@/lib/i18n";
+import { loadLocalePack, type LocaleKey } from "@/locales";
+import { shippedLanguages } from "../../shared/localization/languages";
 import { apiWindowLabel } from "./api-window";
 import { meterAmount, meterNumber, meterTime, meterTokens, meterUnit } from "./meter-copy";
 
 vi.mock("@/state/store", () => ({ api: vi.fn() }));
 afterEach(() => { setLocale("en"); });
+
+it.each(shippedLanguages)(
+  "keeps provider windows and token caps in the same language in $id",
+  async ({ id }) => {
+    const pack = await loadLocalePack(id);
+    const keys: LocaleKey[] = [
+      "usage.caps.dailyTokens", "usage.caps.monthlyTokens", "routines.repeat.monthly",
+      "limits.meterName", "limits.meterFiveHour", "limits.meterWeekly",
+      "limits.chatGptPlanUnavailable", "planUsage.fiveHour", "planUsage.weekly",
+      "usage.web.responses", "usage.web.unpriced", "usage.web.lastReply",
+    ];
+    for (const key of keys) expect(pack?.[key], key).toBeTruthy();
+  },
+);
 
 it.each([
   ["de", "API-Antworten", "Letzte Antwort"],

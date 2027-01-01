@@ -10827,5 +10827,11 @@
   "usage.caps.stops": "Co zostanie zatrzymane po osiągnięciu limitu",
   "usage.caps.stopsEverything": "Wszystko, w tym Twoje wiadomości",
   "usage.caps.stopsUnattended": "Tylko praca bez nadzoru, w tym procedury, webhooki, zdarzenia aplikacji, wywołania API bota i przekazania, na które nikt nie czeka",
-  "pause.badge": "Wstrzymano"
+  "pause.badge": "Wstrzymano",
+  "usage.caps.dailyTokens": "Dziennie (tokeny)",
+  "usage.caps.monthlyTokens": "Miesięcznie (tokeny)",
+  "routines.repeat.monthly": "Co miesiąc",
+  "limits.meterFiveHour": "{meter} · 5 godzin",
+  "limits.meterWeekly": "{meter} · tygodniowo",
+  "limits.meterName": "{engine} ({meter})"
 }

@@ -8560,5 +8560,11 @@
   "planUsage.used": "Використано {used}%",
   "limits.title": "Ліміти використання ШІ",
   "chat.usage.inputShort": "{tokens} на вході",
-  "chat.usage.output": "{tokens} на виході"
+  "chat.usage.output": "{tokens} на виході",
+  "usage.caps.dailyTokens": "За день (токени)",
+  "usage.caps.monthlyTokens": "За місяць (токени)",
+  "routines.repeat.monthly": "Щомісяця",
+  "limits.meterFiveHour": "{meter} · 5 годин",
+  "limits.meterWeekly": "{meter} · за тиждень",
+  "limits.meterName": "{engine} ({meter})"
 }

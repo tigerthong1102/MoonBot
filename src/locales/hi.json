@@ -8179,5 +8179,11 @@
   "planUsage.used": "{used}% उपयोग हुआ",
   "limits.title": "AI उपयोग की सीमाएँ",
   "chat.usage.inputShort": "{tokens} इनपुट",
-  "chat.usage.output": "{tokens} आउटपुट"
+  "chat.usage.output": "{tokens} आउटपुट",
+  "usage.caps.dailyTokens": "प्रति दिन (टोकन)",
+  "usage.caps.monthlyTokens": "प्रति माह (टोकन)",
+  "routines.repeat.monthly": "मासिक",
+  "limits.meterFiveHour": "{meter} · 5 घंटे",
+  "limits.meterWeekly": "{meter} · साप्ताहिक",
+  "limits.meterName": "{engine} ({meter})"
 }

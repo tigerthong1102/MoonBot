@@ -9972,5 +9972,11 @@
   "usage.caps.stopsEverything": "Kendi mesajlarınız dahil her şey",
   "usage.caps.stopsUnattended": "Yalnızca gözetimsiz işler, örneğin rutinler, web kancaları, uygulama olayları, bot API çağrıları ve kimsenin beklemediği görev devirleri",
   "pause.badge": "Duraklatıldı",
-  "limits.title": "Yapay zekâ kullanım sınırları"
+  "limits.title": "Yapay zekâ kullanım sınırları",
+  "usage.caps.dailyTokens": "Günlük (token)",
+  "usage.caps.monthlyTokens": "Aylık (token)",
+  "routines.repeat.monthly": "Aylık",
+  "limits.meterFiveHour": "{meter} · 5 saatlik",
+  "limits.meterWeekly": "{meter} · haftalık",
+  "limits.meterName": "{engine} ({meter})"
 }

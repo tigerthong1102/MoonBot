@@ -10878,5 +10878,11 @@
   "usage.caps.stops": "Что останавливается при достижении лимита",
   "usage.caps.stopsEverything": "Всё, включая ваши сообщения",
   "usage.caps.stopsUnattended": "Только работа без участия пользователя, включая регулярные задачи, вебхуки, события приложений, вызовы API бота и передачи задач, которых никто не ждёт",
-  "pause.badge": "Приостановлено"
+  "pause.badge": "Приостановлено",
+  "usage.caps.dailyTokens": "За день (токены)",
+  "usage.caps.monthlyTokens": "За месяц (токены)",
+  "routines.repeat.monthly": "Ежемесячно",
+  "limits.meterFiveHour": "{meter} · 5 часов",
+  "limits.meterWeekly": "{meter} · за неделю",
+  "limits.meterName": "{engine} ({meter})"
 }

@@ -6398,5 +6398,13 @@
   "limits.windowAtLimit": "به سقف رسیده است",
   "pair.deviceLabel": "این دستگاه",
   "usage.allBots": "همهٔ ربات‌ها",
-  "usage.title": "مصرف"
+  "usage.title": "مصرف",
+  "usage.caps.dailyTokens": "روزانه (توکن)",
+  "usage.caps.monthlyTokens": "ماهانه (توکن)",
+  "routines.repeat.monthly": "ماهانه",
+  "limits.meterFiveHour": "{meter} · ۵ ساعته",
+  "limits.meterWeekly": "{meter} · هفتگی",
+  "limits.meterName": "{engine} ({meter})",
+  "planUsage.fiveHour": "۵ ساعته",
+  "limits.chatGptPlanUnavailable": "OpenAI اطلاعات سهمیهٔ باقی‌ماندهٔ طرح را در اختیار برنامه‌هایی که با «ورود با ChatGPT» متصل شده‌اند قرار نمی‌دهد."
 }

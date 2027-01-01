@@ -8778,5 +8778,11 @@
   "model.account": "Konto",
   "planUsage.resetsIn": "Zurücksetzung in {when}",
   "planUsage.used": "{used} % verbraucht",
-  "limits.title": "KI-Nutzungslimits"
+  "limits.title": "KI-Nutzungslimits",
+  "usage.caps.dailyTokens": "Pro Tag (Token)",
+  "usage.caps.monthlyTokens": "Pro Monat (Token)",
+  "routines.repeat.monthly": "Monatlich",
+  "limits.meterFiveHour": "{meter} · 5 Stunden",
+  "limits.meterWeekly": "{meter} · wöchentlich",
+  "limits.meterName": "{engine} ({meter})"
 }

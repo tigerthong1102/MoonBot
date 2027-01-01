@@ -7889,7 +7889,13 @@
       "model.account": "7e1b0d5641f2640ce9a953ec231eea2c27a2a7633f7d3c273e5735e2b30c10b7",
       "planUsage.resetsIn": "98e1696ea6bd147f1ff56e735c3551df0bd7fb95e13589af18e18a05b49659f3",
       "planUsage.used": "f94d94cee8ff4aab5198d7c2279e509de2d0a25ccc502a3064aeb27002fff86f",
-      "limits.title": "9971f4725f55ebd9246bb7a0d93a0a375d7043376f8eb221e8814497dca7861f"
+      "limits.title": "9971f4725f55ebd9246bb7a0d93a0a375d7043376f8eb221e8814497dca7861f",
+      "usage.caps.dailyTokens": "6231a8bf721376dd20d72b4f2d6043f49bcc6d91653d73960c416b99dac4686e",
+      "usage.caps.monthlyTokens": "94d36e7131002220d5b4f863cd94640667896f8fa60749849bd42c59c6956ad8",
+      "routines.repeat.monthly": "9b11f6b707d2a03e0265465f32520bc1bc213de121de958539662d0ec1453fcb",
+      "limits.meterFiveHour": "654ad2c2573ecd336361026d1ca43f0e148d768e54e8194586a492b5f481e8a1",
+      "limits.meterWeekly": "ba6adfc3f42f97022c47349057ffabf5e864bf93c8fab30cfe4513cf33ff984c",
+      "limits.meterName": "a25792ee3e79653e7fab405aa3978dfb80e750457c34818fb4d206e20ce68311"
     },
     "es": {
       "paidChat.usageReview": "009e5d0c3c9307ff1c930baaa1cafe19ae4fa2ed974d5e4a037c3ee23e2ff604",
@@ -17347,7 +17353,13 @@
       "usage.caps.stops": "837ab5e5a04327b34d1a0500025193119702ebe70c58f9901f13d4214eb0a3d8",
       "usage.caps.stopsEverything": "e2954ea147a6b23558f3a8f0cc64ee53884b46c35829d2c8077b881f948e12da",
       "usage.caps.stopsUnattended": "54454b23236b87e84685d37318df34986f9931494ec97c76023ad68791902bf7",
-      "pause.badge": "e159b06187d369a0615f66ce577582b5c983d4ea59b3a62b702049f61753f0bf"
+      "pause.badge": "e159b06187d369a0615f66ce577582b5c983d4ea59b3a62b702049f61753f0bf",
+      "usage.caps.dailyTokens": "6231a8bf721376dd20d72b4f2d6043f49bcc6d91653d73960c416b99dac4686e",
+      "usage.caps.monthlyTokens": "94d36e7131002220d5b4f863cd94640667896f8fa60749849bd42c59c6956ad8",
+      "routines.repeat.monthly": "9b11f6b707d2a03e0265465f32520bc1bc213de121de958539662d0ec1453fcb",
+      "limits.meterFiveHour": "654ad2c2573ecd336361026d1ca43f0e148d768e54e8194586a492b5f481e8a1",
+      "limits.meterWeekly": "ba6adfc3f42f97022c47349057ffabf5e864bf93c8fab30cfe4513cf33ff984c",
+      "limits.meterName": "a25792ee3e79653e7fab405aa3978dfb80e750457c34818fb4d206e20ce68311"
     },
     "fa": {
       "paidChat.usageReview": "009e5d0c3c9307ff1c930baaa1cafe19ae4fa2ed974d5e4a037c3ee23e2ff604",
@@ -22835,7 +22847,15 @@
       "limits.windowAtLimit": "887a824b14957bc1e2620e6731725b7423db4190ba20869777c6dca52966c034",
       "pair.deviceLabel": "d052579c6a317b1b81f020a5ba300deafc57dc64ef56cb04e755a1d3fbe884ce",
       "usage.allBots": "0d18b2ead0e123481c308f431c1da969f06d7dfbe6e8eea863a0f2aeeece94f7",
-      "usage.title": "8d59829c1e15afe1a7fae93e8e5e32d8511bec5fd598a09f4fea6033b31e8a66"
+      "usage.title": "8d59829c1e15afe1a7fae93e8e5e32d8511bec5fd598a09f4fea6033b31e8a66",
+      "usage.caps.dailyTokens": "6231a8bf721376dd20d72b4f2d6043f49bcc6d91653d73960c416b99dac4686e",
+      "usage.caps.monthlyTokens": "94d36e7131002220d5b4f863cd94640667896f8fa60749849bd42c59c6956ad8",
+      "routines.repeat.monthly": "9b11f6b707d2a03e0265465f32520bc1bc213de121de958539662d0ec1453fcb",
+      "limits.meterFiveHour": "654ad2c2573ecd336361026d1ca43f0e148d768e54e8194586a492b5f481e8a1",
+      "limits.meterWeekly": "ba6adfc3f42f97022c47349057ffabf5e864bf93c8fab30cfe4513cf33ff984c",
+      "limits.meterName": "a25792ee3e79653e7fab405aa3978dfb80e750457c34818fb4d206e20ce68311",
+      "planUsage.fiveHour": "7f6a29364b0c043a22f59a7a6c371a813eed7575c3b2632d8e4429080288bcc0",
+      "limits.chatGptPlanUnavailable": "43f9248fbb7f1fae9a259ea252875e21c8ee749cd88268f14579db3a9010c403"
     },
     "fr": {
       "paidChat.usageReview": "009e5d0c3c9307ff1c930baaa1cafe19ae4fa2ed974d5e4a037c3ee23e2ff604",
@@ -30285,7 +30305,13 @@
       "planUsage.used": "f94d94cee8ff4aab5198d7c2279e509de2d0a25ccc502a3064aeb27002fff86f",
       "limits.title": "9971f4725f55ebd9246bb7a0d93a0a375d7043376f8eb221e8814497dca7861f",
       "chat.usage.inputShort": "f395b71f2dcf7bffbabca8569ee189fa33cffecc0305ef826c4434cc14cec058",
-      "chat.usage.output": "65b2a1660c2efb922455502ddb797671020beb17d4715716a4eafa80c1adaae8"
+      "chat.usage.output": "65b2a1660c2efb922455502ddb797671020beb17d4715716a4eafa80c1adaae8",
+      "usage.caps.dailyTokens": "6231a8bf721376dd20d72b4f2d6043f49bcc6d91653d73960c416b99dac4686e",
+      "usage.caps.monthlyTokens": "94d36e7131002220d5b4f863cd94640667896f8fa60749849bd42c59c6956ad8",
+      "routines.repeat.monthly": "9b11f6b707d2a03e0265465f32520bc1bc213de121de958539662d0ec1453fcb",
+      "limits.meterFiveHour": "654ad2c2573ecd336361026d1ca43f0e148d768e54e8194586a492b5f481e8a1",
+      "limits.meterWeekly": "ba6adfc3f42f97022c47349057ffabf5e864bf93c8fab30cfe4513cf33ff984c",
+      "limits.meterName": "a25792ee3e79653e7fab405aa3978dfb80e750457c34818fb4d206e20ce68311"
     },
     "hi": {
       "paidChat.usageReview": "009e5d0c3c9307ff1c930baaa1cafe19ae4fa2ed974d5e4a037c3ee23e2ff604",
@@ -37592,7 +37618,13 @@
       "planUsage.used": "f94d94cee8ff4aab5198d7c2279e509de2d0a25ccc502a3064aeb27002fff86f",
       "limits.title": "9971f4725f55ebd9246bb7a0d93a0a375d7043376f8eb221e8814497dca7861f",
       "chat.usage.inputShort": "f395b71f2dcf7bffbabca8569ee189fa33cffecc0305ef826c4434cc14cec058",
-      "chat.usage.output": "65b2a1660c2efb922455502ddb797671020beb17d4715716a4eafa80c1adaae8"
+      "chat.usage.output": "65b2a1660c2efb922455502ddb797671020beb17d4715716a4eafa80c1adaae8",
+      "usage.caps.dailyTokens": "6231a8bf721376dd20d72b4f2d6043f49bcc6d91653d73960c416b99dac4686e",
+      "usage.caps.monthlyTokens": "94d36e7131002220d5b4f863cd94640667896f8fa60749849bd42c59c6956ad8",
+      "routines.repeat.monthly": "9b11f6b707d2a03e0265465f32520bc1bc213de121de958539662d0ec1453fcb",
+      "limits.meterFiveHour": "654ad2c2573ecd336361026d1ca43f0e148d768e54e8194586a492b5f481e8a1",
+      "limits.meterWeekly": "ba6adfc3f42f97022c47349057ffabf5e864bf93c8fab30cfe4513cf33ff984c",
+      "limits.meterName": "a25792ee3e79653e7fab405aa3978dfb80e750457c34818fb4d206e20ce68311"
     },
     "id": {
       "paidChat.usageReview": "009e5d0c3c9307ff1c930baaa1cafe19ae4fa2ed974d5e4a037c3ee23e2ff604",
@@ -91993,7 +92025,13 @@
       "usage.caps.stops": "837ab5e5a04327b34d1a0500025193119702ebe70c58f9901f13d4214eb0a3d8",
       "usage.caps.stopsEverything": "e2954ea147a6b23558f3a8f0cc64ee53884b46c35829d2c8077b881f948e12da",
       "usage.caps.stopsUnattended": "54454b23236b87e84685d37318df34986f9931494ec97c76023ad68791902bf7",
-      "pause.badge": "e159b06187d369a0615f66ce577582b5c983d4ea59b3a62b702049f61753f0bf"
+      "pause.badge": "e159b06187d369a0615f66ce577582b5c983d4ea59b3a62b702049f61753f0bf",
+      "usage.caps.dailyTokens": "6231a8bf721376dd20d72b4f2d6043f49bcc6d91653d73960c416b99dac4686e",
+      "usage.caps.monthlyTokens": "94d36e7131002220d5b4f863cd94640667896f8fa60749849bd42c59c6956ad8",
+      "routines.repeat.monthly": "9b11f6b707d2a03e0265465f32520bc1bc213de121de958539662d0ec1453fcb",
+      "limits.meterFiveHour": "654ad2c2573ecd336361026d1ca43f0e148d768e54e8194586a492b5f481e8a1",
+      "limits.meterWeekly": "ba6adfc3f42f97022c47349057ffabf5e864bf93c8fab30cfe4513cf33ff984c",
+      "limits.meterName": "a25792ee3e79653e7fab405aa3978dfb80e750457c34818fb4d206e20ce68311"
     },
     "pl": {
       "paidChat.usageReview": "009e5d0c3c9307ff1c930baaa1cafe19ae4fa2ed974d5e4a037c3ee23e2ff604",
@@ -102022,7 +102060,13 @@
       "usage.caps.stops": "837ab5e5a04327b34d1a0500025193119702ebe70c58f9901f13d4214eb0a3d8",
       "usage.caps.stopsEverything": "e2954ea147a6b23558f3a8f0cc64ee53884b46c35829d2c8077b881f948e12da",
       "usage.caps.stopsUnattended": "54454b23236b87e84685d37318df34986f9931494ec97c76023ad68791902bf7",
-      "pause.badge": "e159b06187d369a0615f66ce577582b5c983d4ea59b3a62b702049f61753f0bf"
+      "pause.badge": "e159b06187d369a0615f66ce577582b5c983d4ea59b3a62b702049f61753f0bf",
+      "usage.caps.dailyTokens": "6231a8bf721376dd20d72b4f2d6043f49bcc6d91653d73960c416b99dac4686e",
+      "usage.caps.monthlyTokens": "94d36e7131002220d5b4f863cd94640667896f8fa60749849bd42c59c6956ad8",
+      "routines.repeat.monthly": "9b11f6b707d2a03e0265465f32520bc1bc213de121de958539662d0ec1453fcb",
+      "limits.meterFiveHour": "654ad2c2573ecd336361026d1ca43f0e148d768e54e8194586a492b5f481e8a1",
+      "limits.meterWeekly": "ba6adfc3f42f97022c47349057ffabf5e864bf93c8fab30cfe4513cf33ff984c",
+      "limits.meterName": "a25792ee3e79653e7fab405aa3978dfb80e750457c34818fb4d206e20ce68311"
     },
     "pt-br": {
       "paidChat.usageReview": "009e5d0c3c9307ff1c930baaa1cafe19ae4fa2ed974d5e4a037c3ee23e2ff604",
@@ -127397,7 +127441,13 @@
       "usage.caps.stops": "837ab5e5a04327b34d1a0500025193119702ebe70c58f9901f13d4214eb0a3d8",
       "usage.caps.stopsEverything": "e2954ea147a6b23558f3a8f0cc64ee53884b46c35829d2c8077b881f948e12da",
       "usage.caps.stopsUnattended": "54454b23236b87e84685d37318df34986f9931494ec97c76023ad68791902bf7",
-      "pause.badge": "e159b06187d369a0615f66ce577582b5c983d4ea59b3a62b702049f61753f0bf"
+      "pause.badge": "e159b06187d369a0615f66ce577582b5c983d4ea59b3a62b702049f61753f0bf",
+      "usage.caps.dailyTokens": "6231a8bf721376dd20d72b4f2d6043f49bcc6d91653d73960c416b99dac4686e",
+      "usage.caps.monthlyTokens": "94d36e7131002220d5b4f863cd94640667896f8fa60749849bd42c59c6956ad8",
+      "routines.repeat.monthly": "9b11f6b707d2a03e0265465f32520bc1bc213de121de958539662d0ec1453fcb",
+      "limits.meterFiveHour": "654ad2c2573ecd336361026d1ca43f0e148d768e54e8194586a492b5f481e8a1",
+      "limits.meterWeekly": "ba6adfc3f42f97022c47349057ffabf5e864bf93c8fab30cfe4513cf33ff984c",
+      "limits.meterName": "a25792ee3e79653e7fab405aa3978dfb80e750457c34818fb4d206e20ce68311"
     },
     "th": {
       "paidChat.usageReview": "009e5d0c3c9307ff1c930baaa1cafe19ae4fa2ed974d5e4a037c3ee23e2ff604",
@@ -150528,7 +150578,13 @@
       "usage.caps.stopsEverything": "e2954ea147a6b23558f3a8f0cc64ee53884b46c35829d2c8077b881f948e12da",
       "usage.caps.stopsUnattended": "54454b23236b87e84685d37318df34986f9931494ec97c76023ad68791902bf7",
       "pause.badge": "e159b06187d369a0615f66ce577582b5c983d4ea59b3a62b702049f61753f0bf",
-      "limits.title": "9971f4725f55ebd9246bb7a0d93a0a375d7043376f8eb221e8814497dca7861f"
+      "limits.title": "9971f4725f55ebd9246bb7a0d93a0a375d7043376f8eb221e8814497dca7861f",
+      "usage.caps.dailyTokens": "6231a8bf721376dd20d72b4f2d6043f49bcc6d91653d73960c416b99dac4686e",
+      "usage.caps.monthlyTokens": "94d36e7131002220d5b4f863cd94640667896f8fa60749849bd42c59c6956ad8",
+      "routines.repeat.monthly": "9b11f6b707d2a03e0265465f32520bc1bc213de121de958539662d0ec1453fcb",
+      "limits.meterFiveHour": "654ad2c2573ecd336361026d1ca43f0e148d768e54e8194586a492b5f481e8a1",
+      "limits.meterWeekly": "ba6adfc3f42f97022c47349057ffabf5e864bf93c8fab30cfe4513cf33ff984c",
+      "limits.meterName": "a25792ee3e79653e7fab405aa3978dfb80e750457c34818fb4d206e20ce68311"
     },
     "uk": {
       "paidChat.usageReview": "009e5d0c3c9307ff1c930baaa1cafe19ae4fa2ed974d5e4a037c3ee23e2ff604",
@@ -158222,7 +158278,13 @@
       "planUsage.used": "f94d94cee8ff4aab5198d7c2279e509de2d0a25ccc502a3064aeb27002fff86f",
       "limits.title": "9971f4725f55ebd9246bb7a0d93a0a375d7043376f8eb221e8814497dca7861f",
       "chat.usage.inputShort": "f395b71f2dcf7bffbabca8569ee189fa33cffecc0305ef826c4434cc14cec058",
-      "chat.usage.output": "65b2a1660c2efb922455502ddb797671020beb17d4715716a4eafa80c1adaae8"
+      "chat.usage.output": "65b2a1660c2efb922455502ddb797671020beb17d4715716a4eafa80c1adaae8",
+      "usage.caps.dailyTokens": "6231a8bf721376dd20d72b4f2d6043f49bcc6d91653d73960c416b99dac4686e",
+      "usage.caps.monthlyTokens": "94d36e7131002220d5b4f863cd94640667896f8fa60749849bd42c59c6956ad8",
+      "routines.repeat.monthly": "9b11f6b707d2a03e0265465f32520bc1bc213de121de958539662d0ec1453fcb",
+      "limits.meterFiveHour": "654ad2c2573ecd336361026d1ca43f0e148d768e54e8194586a492b5f481e8a1",
+      "limits.meterWeekly": "ba6adfc3f42f97022c47349057ffabf5e864bf93c8fab30cfe4513cf33ff984c",
+      "limits.meterName": "a25792ee3e79653e7fab405aa3978dfb80e750457c34818fb4d206e20ce68311"
     },
     "vi": {
       "paidChat.usageReview": "009e5d0c3c9307ff1c930baaa1cafe19ae4fa2ed974d5e4a037c3ee23e2ff604",

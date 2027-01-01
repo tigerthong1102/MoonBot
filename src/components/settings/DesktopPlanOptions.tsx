@@ -107,7 +107,7 @@ export function DesktopPlanOptions({ state, comparePlans, openAccount }: {
         const permitted = !snapshot?.allowedTiers || snapshot.allowedTiers.includes(id);
         const selectable = permitted &&
           (resume ? id === resume : !snapshot || renewing || (pass && upgrade));
-        const choose = t(resume === id ? "cloudHome.continue" : upgrade ? "usageMeter.upgrade" : "widget.choose");
+        const choose = t(resume === id ? "onboarding.continue" : upgrade ? "usageMeter.upgrade" : "widget.choose");
         const priceId = "ai-price-" + id;
         return <article key={id} data-ai-tier={id} aria-current={selected || undefined}
           title={t("cloudBuy.pay.planPaid", {plan: name, price})}

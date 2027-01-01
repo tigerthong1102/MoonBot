@@ -146,6 +146,7 @@ export async function workspaceRoutes(api, config, key, remember, verifyCandidat
     const policy = policyFor(data, config.guardrail, config.environment);
     const { data: rows } = await api("models");
     const catalog = liveCatalog(rows, policy);
+    let verifiedRate;
     if (verifyCandidate) {
       const candidates = verifyCandidate([...catalog.keys()]);
       let verified = false;
@@ -154,8 +155,8 @@ export async function workspaceRoutes(api, config, key, remember, verifyCandidat
         const probes = await Promise.all(
           candidates.slice(start, end).map(async (id) => {
             try {
-              await liveRoute(api, catalog.get(id), policy);
-              return true;
+              const route = await liveRoute(api, catalog.get(id), policy);
+              return {input: route.input, output: route.output};
             } catch (error) {
               if (!(error instanceof Fault) || !["model_unavailable", "router_404"].includes(error.message))
                 throw error;
@@ -163,12 +164,13 @@ export async function workspaceRoutes(api, config, key, remember, verifyCandidat
             }
           }),
         );
-        verified = probes.some(Boolean);
+        verifiedRate = probes.find(Boolean);
+        verified = !!verifiedRate;
         start = end;
       }
       check(verified, "model_unavailable");
     }
-    remember?.(catalog, [...new Set(rows.map((r) => r?.id).filter(routeId))]);
+    remember?.(catalog, [...new Set(rows.map((r) => r?.id).filter(routeId))], verifiedRate);
     return [...catalog.keys()];
   }
   const { data } = await policyRead;
@@ -177,12 +179,13 @@ export async function workspaceRoutes(api, config, key, remember, verifyCandidat
 }
 
 export async function routeSnapshot(api, config, key, candidates) {
-  let rates = new Map(), inventory = [];
-  const routes = await workspaceRoutes(api, config, key, (catalog, ids) => {
+  let rates = new Map(), inventory = [], verifiedRate;
+  const routes = await workspaceRoutes(api, config, key, (catalog, ids, verified) => {
     rates = catalog;
     inventory = ids;
+    verifiedRate = verified;
   }, candidates);
-  return { routes, rates, inventory };
+  return { routes, rates, inventory, verifiedRate };
 }
 
 export function inference(s, config, api = openRouter()) {

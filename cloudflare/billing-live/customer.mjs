@@ -22,7 +22,7 @@ const planById=id=>catalog.find(x=>x.name.toLowerCase()===id);
 const resumable=s=>s.pending===true&&s.paid===false&&s.ready===false&&s.eligible===true&&
  !s.review&&!s.retryAfter&&!s.settling&&!s.reconciling&&!s.receiptReview&&!s.renewalReview&&
  !!planById(s.plan)&&s.resumePlan===s.plan;
-async function accountLedger(env,user,planId,showResume=false) {
+async function accountLedger(env,user,planId,showResume=false,allowSwitch=false,withReceipt=false) {
  const legacy=resolveOffer(env,user);
  if(!legacy)return {};
  const stub=ledger(env,legacy);
@@ -32,13 +32,17 @@ async function accountLedger(env,user,planId,showResume=false) {
  const expired=Number.isFinite(status.ends)&&status.ends<=Date.now();
  const subscription={kind:'subscription',stub:ledger(env,'subscription')};
  if(!held&&(expired||(!status.ready&&!status.paid)))return {...subscription,previous:stub};
- const active=await subscription.stub.status(user,planId);
+ const active=await subscription.stub.status(user,planId,allowSwitch,withReceipt);
  if(active.paid||active.ready||active.hadPaidPeriod||
     (status.review&&(active.pending||(active.plan&&await subscription.stub.receipt(user))))){
    if(status.review||status.pending)
      return {...subscription,status:{...active,eligible:false},servicingOnly:true};
    return {...subscription,status:active,previous:stub};
  }
+ // A pending order can require action in billing. Chat still uses the
+ // paid pass until the monthly ledger has a period for this account.
+ if(allowSwitch&&!held&&(active.termsScope||active.orderReview)&&(showResume||planId===active.plan))
+   return {...subscription,status:active,previous:stub};
  const resume=showResume&&env.MONTHLY_ENROLL==='open'&&resumable(active);
  const target=resume?active.plan:planId;
  if(!held&&status.ready===true&&status.paid===true&&status.plan===legacy&&status.cents===50&&
@@ -48,7 +52,7 @@ async function accountLedger(env,user,planId,showResume=false) {
    try { receipt=await stub.receipt(user) }
    catch(error) { if(!resume)throw error }
    if(receipt?.kind===status.kind&&receipt.plan===legacy&&receipt.amount===50&&receipt.paymentId){
-     if(resume)return {kind:legacy,stub,status:{...status,pendingUpgrade:active.plan},priorReceipt:receipt};
+     if(resume)return {kind:legacy,stub,status:{...status,pendingUpgrade:active.plan,canReplace:active.canReplace===true},priorReceipt:receipt};
      return {...subscription,status:active,priorReceipt:receipt,priorPass:{plan:legacy,ends:status.ends}};
    }
    if(resume)return {kind:legacy,stub,status,checkingUpgrade:true,priorReceipt:null};
@@ -137,7 +141,7 @@ export async function customerForAccount(env,action,user,body,again,beforeMutati
  }
  const planId=action==='invoice'?undefined:body.plan;
  const catalogView=action==='session'&&planId===undefined;
- const {kind,stub,status,previous,servicingOnly,priorPass,priorReceipt,checkingUpgrade}=await accountLedger(env,user,planId,catalogView);
+ const {kind,stub,status,previous,servicingOnly,priorPass,priorReceipt,checkingUpgrade}=await accountLedger(env,user,planId,catalogView,true,action==='session');
  if(!kind)return json({error:'closed'},403);
  if(action==='invoice'){
    // Never accept a ledger or a provider ID from the caller. Re-derive the
@@ -146,7 +150,7 @@ export async function customerForAccount(env,action,user,body,again,beforeMutati
    const source=old&&binding(user,old)===body.invoiceScope ? previous : stub;
    return invoice(env,user,source,again,body.invoiceScope);
  }
- const s=status??await (kind==='subscription'?stub.status(user,planId):stub.request('status',user,{}));
+ const s=status??await (kind==='subscription'?stub.status(user,planId,true,action==='session'):stub.request('status',user,{}));
  const selected=planById(body.plan);
  // A separate pass dispute or key review must not disable cancellation.
  // Match the current noncharging selection again on submit, even for a quote
@@ -170,28 +174,54 @@ export async function customerForAccount(env,action,user,body,again,beforeMutati
      return json({error:'check_plan'},422);
    }
  }
+ // Reconfirming terms for a verified receipt must never fall through to
+ // checkout, even if a different session activated it in the meantime.
+ const reconfirm=kind==='subscription'&&!servicingOnly&&s.pending&&!s.paid&&!s.ready&&
+   typeof s.termsScope==='string'&&s.termsScope&&planById(s.plan);
+ if(action==='checkout'&&(reconfirm||body.termsScope!==undefined)){
+   if(!reconfirm||!selected||s.plan!==planId||body.email!==user.email||body.termsScope!==s.termsScope||
+      body.agree!==true||body.revision!==managedTermsRevision||body.monthly!==true||
+      body.cents!==selected.cents||body.atDodo!==undefined||body.replaceScope!==undefined)
+     return json({error:'changed'},409);
+   if(beforeMutation&&!await beforeMutation())return json({error:'expired'},401);
+   const result=await stub.checkout(user,body.plan,body);
+   return result?.accepted===true?json({accepted:true}):json({error:'changed'},409);
+ }
  if(action==='checkout'&&s.retryAfter>0)return waiting(s.retryAfter);
  const canResume=!restricted&&kind==='subscription'&&env.MONTHLY_ENROLL==='open'&&resumable(s);
- const monthly=!restricted&&!(s.retryAfter>0)&&kind==='subscription'&&env.MONTHLY_ENROLL==='open'&&s.eligible===true&&!!selected&&(!s.pending||(canResume&&s.plan===body.plan))&&!s.paid&&!s.ready;
+ const replacing=canResume&&s.canReplace===true&&!!selected&&s.plan!==planId&&typeof s.replaceScope==='string'&&!!s.replaceScope;
+ if(action==='checkout'&&(replacing?body.replaceScope!==s.replaceScope||body.agree!==true:body.replaceScope!==undefined))return json({error:'changed'},409);
+ const monthly=!reconfirm&&!restricted&&!(s.retryAfter>0)&&kind==='subscription'&&env.MONTHLY_ENROLL==='open'&&s.eligible===true&&!!selected&&(!s.pending||replacing||(canResume&&s.plan===body.plan))&&!s.paid&&!s.ready;
  const cents=monthly?selected.cents:null;
+ const hosted=monthly&&!priorPass&&!s.pending&&!s.review&&env.MONTHLY_HOSTED_TERMS==='enabled';
  if(action==='session'){
  const receipt=priorReceipt!==undefined?priorReceipt:
+   kind==='subscription'&&Object.hasOwn(s,'invoiceReceipt')?s.invoiceReceipt:
    await stub.receipt(user)??(!s.paid&&!s.hadPaidPeriod?await previous?.receipt(user):null);
  const management=kind==='subscription'&&s.paid&&env.MONTHLY_PLAN_CHANGES==='enabled'&&(!restricted||serviceAction)?m:undefined;
  // A paused or missing contract also reports false. Only describe renewal
  // for a paid, active subscription, including one whose access is under review.
- const autoRenew=kind==='subscription'&&s.paid===true&&s.status==='active'&&!s.pending&&!m?.waiting&&!s.cancellationPending&&
-   typeof s.autoRenew==='boolean'?s.autoRenew:undefined;
- return json({management,autoRenew,priorPass,invoiceAmounts:invoiceAmounts(receipt),
+ // A pending hosted upgrade reports false only after a fresh provider
+ // read confirms the source no longer renews. The checkout still waits.
+ const stoppedDuringUpgrade=s.upgradePending===true&&s.autoRenew===false;
+ const autoRenew=kind==='subscription'&&s.paid===true&&s.status==='active'&&!s.pending&&!s.cancellationPending&&
+   (!m?.waiting||stoppedDuringUpgrade)&&typeof s.autoRenew==='boolean'?s.autoRenew:undefined;
+ return json({management,autoRenew,priorPass,...(hosted&&{hosted:true}),invoiceAmounts:invoiceAmounts(receipt),
    ...(catalogView&&kind==='subscription'&&s.paid&&s.allowedTiers&&{allowedTiers:s.allowedTiers}),
+   ...(reconfirm&&catalogView&&{resumePlan:s.plan,reviewTerms:true}),
+   ...(kind==='subscription'&&s.orderReview&&{orderReview:true,...(catalogView&&{resumePlan:s.plan})}),
+   ...(reconfirm&&selected&&s.plan===planId&&{termsScope:s.termsScope,termsCents:selected.cents}),
    ...(catalogView&&canResume&&{resumePlan:s.resumePlan}),
+   ...(catalogView&&(canResume||s.pendingUpgrade)&&s.canReplace===true&&{canReplace:true}),
+   ...(replacing&&{replaceScope:s.replaceScope,replacePlan:s.plan}),
    ...(catalogView&&kind!=='subscription'&&priorReceipt&&s.pendingUpgrade&&{pendingUpgrade:s.pendingUpgrade}),
    ...(catalogView&&checkingUpgrade&&{checkingUpgrade:true}),
    ...(kind==='subscription'&&s.paid&&!restricted&&!s.pending&&s.estimate&&{estimate:s.estimate}),
    ...(kind==='subscription'&&s.review&&s.renewalReview&&!s.paid&&{renewalReview:true}),
-   retryAfter:s.retryAfter||0,invoiceScope:binding(user,receipt),invoicePlan:receipt?.plan,pass:kind!=='subscription'&&s.paid&&s.cents===50?s.kind:null,email:user.email,plan:s.plan,ready:s.ready===true,paid:s.paid===true,pending:!!s.pending,review:!!s.review,ends:s.ends,canPay:monthly,cents,monthly,revision:managedTermsRevision});
+   retryAfter:s.retryAfter||0,invoiceScope:binding(user,receipt),invoicePlan:receipt?.plan,pass:kind!=='subscription'&&s.paid&&s.cents===50?s.kind:null,email:user.email,plan:s.plan,ready:s.ready===true,paid:s.paid===true,pending:!!s.pending&&!replacing,review:!!s.review&&!reconfirm,ends:s.ends,canPay:monthly,cents,monthly,revision:managedTermsRevision});
  }
- if(action!=='checkout'||!selected||!monthly||body.cents!==cents||body.agree!==true||body.revision!==managedTermsRevision||body.monthly!==monthly||body.email!==user.email)return json({error:'changed'},409);
+ if(action!=='checkout'||!selected||!monthly||body.cents!==cents||
+   !(body.agree===true||(hosted&&body.atDodo===true&&body.agree===undefined))||body.revision!==managedTermsRevision||body.monthly!==monthly||body.email!==user.email)return json({error:'changed'},409);
  if(beforeMutation&&!await beforeMutation())return json({error:'expired'},401);
  const result=await stub.checkout(user,body.plan,body);
  if(result?.retryAfter>0)return waiting(result.retryAfter);

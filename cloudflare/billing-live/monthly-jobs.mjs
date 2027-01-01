@@ -117,7 +117,7 @@ export function monthlyJobs(s,payments,ai,resumeAt) {
     const resume = resumeAt();
     const dates = [
       s.get('SELECT min(p.nextAt) due '+pending).due,
-      s.get("SELECT min(nextAt) due FROM hosted_events WHERE state='queued'").due,
+      s.get("SELECT min(nextAt) due FROM hosted_events WHERE state IN ('queued','waiting_notice')").due,
     ].filter(Number.isSafeInteger).map(due => Math.max(due,resume));
     if (ai) dates.push(
       s.get('SELECT min(max(g.start,coalesce(r.nextAt,0))) due '+eligible+' WHERE '+activate,now).due,

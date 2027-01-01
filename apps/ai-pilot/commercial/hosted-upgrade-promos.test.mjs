@@ -39,8 +39,8 @@ function fixture(t, settings = {}) {
       charges.push(q);
       if (behavior.error) throw new Error(behavior.error);
     },
-    upgradePayment: async () => behavior.payment?.id,
-    failedUpgrade: async () => behavior.failed,
+    upgradePayments: async () => behavior.payment ? [behavior.payment.id] : [],
+    upgradeStatus: async () => behavior.failed ? "failed" : "succeeded",
     payment: async () => behavior.payment,
   };
   const billing = hostedBilling(s, adapter);
@@ -278,8 +278,8 @@ test("shared pending upgrade checks authorize each caller and clear failed and s
   f.behavior.error = "timeout";
   await f.confirm(q);
   let reads = 0, approvals = 0;
-  const lookup = f.adapter.upgradePayment;
-  f.adapter.upgradePayment = async () => {
+  const lookup = f.adapter.upgradePayments;
+  f.adapter.upgradePayments = async () => {
     reads++;
     throw new Error("provider_unavailable");
   };
@@ -288,7 +288,7 @@ test("shared pending upgrade checks authorize each caller and clear failed and s
   assert.ok(results.every(r => r.status === "rejected" && r.reason.message === "provider_unavailable"));
   assert.equal(approvals, 3);
   assert.equal(reads, 1);
-  f.adapter.upgradePayment = async (...args) => {
+  f.adapter.upgradePayments = async (...args) => {
     reads++;
     return lookup(...args);
   };

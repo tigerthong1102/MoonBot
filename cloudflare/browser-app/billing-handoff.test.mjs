@@ -12,7 +12,7 @@ const app='https://app.startupbot.ai';
 const user={id:'qa-buyer',email:'buyer@example.test',emailVerified:true};
 const token='Bearer native-qa-only';
 const OK={limit:()=>({success:true})};
-function fixture(t){
+function fixture(t,hosted=false){
  const db=new DatabaseSync(':memory:');
  t.after(()=>db.close());
  const storage={
@@ -29,7 +29,7 @@ function fixture(t){
    creditStatus:()=>({creditScope:'b'.repeat(64),revision:'extra-v2',offer:true,active:true}),
    checkout:(who,plan,data)=>{state.calls.push({who,plan,data});return {url:'https://checkout.dodopayments.com/session/cks_fixture'}},
  };
- const env={SEAL:SEAL.toString('base64'),PRIVATE_CONFIG:'{}',MONTHLY_CONFIG:'{}',MONTHLY_ENROLL:'open',MONTHLY_CREDITS:'open',
+ const env={MONTHLY_HOSTED_TERMS:hosted?'enabled':undefined,SEAL:SEAL.toString('base64'),PRIVATE_CONFIG:'{}',MONTHLY_CONFIG:'{}',MONTHLY_ENROLL:'open',MONTHLY_CREDITS:'open',
    MONTHLY:{getByName:name=>{assert.equal(name,'monthly-v1');return billing}},
    ACCOUNTS:{fetch:async(url,opts)=>{
      assert.equal(opts.headers.Authorization,token);assert.equal(opts.redirect,'manual');
@@ -44,8 +44,8 @@ function fixture(t){
    {method:'POST',headers:{authorization:token,'content-type':'application/json'},body:JSON.stringify({target,lang:'vi',...extra})}),env,{},'handoff');
  const claim=(code,cookie='',hdr)=>appBilling(request('/billing/handoff',{code},cookie,hdr),web);
  const order=(action,body,hdr)=>appBilling(request('/billing/native/'+action,body,state.cookie,hdr),web);
- async function open(target,existing=''){
-   const {code}=await (await issue(target)).json();
+ async function open(target,existing='',extra={}){
+   const {code}=await (await issue(target,extra)).json();
    assert.match(code,/^[0-9a-f]{64}$/);
    const result=await claim(code,existing);
    assert.equal(result.status,200);
@@ -137,7 +137,7 @@ test('landing discards the fragment before exchange and rejects cross-site navig
  const r=await appBilling(new Request(url,{headers:{'sec-fetch-site':'none'}}),f.web);
  assert.equal(r.headers.get('referrer-policy'),'no-referrer');
  const script=(await r.text()).match(/<script nonce="[^"]+">([\s\S]*?)<\/script>/)[1];
- const {code}=await (await f.issue('plus')).json();
+ const {code}=await (await f.issue('plus',{intent:'buy'})).json();
  let cleaned=false,destination;
  const done=Promise.withResolvers();
  const login=async(path,init)=>{
@@ -147,8 +147,15 @@ test('landing discards the fragment before exchange and rejects cross-site navig
  };
  const loc={hash:'#'+code,replace:path=>{destination=path;done.resolve()}};
  const doc={getElementById:()=>({set textContent(s){done.reject(Error(s))}})};
- new Function('location','history','fetch','document',script)(loc,{replaceState:()=>{cleaned=true}},login,doc);
+ const storage=new Map();
+ new Function('location','history','fetch','document','sessionStorage',script)(
+   loc,{replaceState:()=>{cleaned=true}},login,doc,{setItem:(k,v)=>storage.set(k,v)});
  await done.promise;
+ const intent=JSON.parse(storage.get('sb-purchase'));
+ assert.equal(intent.flow,new URL(destination,app).searchParams.get('flow'));
+ assert.equal(intent.plan,'plus');
+ assert.equal(intent.intent,'buy');
+ assert.deepEqual(Object.keys(intent).sort(),['at','flow','intent','plan']);
  assert.match(destination,/plan=plus/);
  assert.ok(!destination.includes(code));
 });
@@ -202,4 +209,66 @@ for(const phase of ['status','checkout','web session']) test('expiry during '+ph
  assert.equal(first.status,step==='status'?401:200);
  assert.equal((await f.order('checkout',purchase)).status,401);
  assert.equal(f.state.calls.length,step==='status'?0:1);
+});
+
+test('only purchase and upward quote intents travel with a matching native handoff', async t=>{
+ const f=fixture(t,true);
+ for(const [target,intent] of [['credits','buy'],['billing','buy'],['plus','upgrade:plus:2000000000000'],
+   ['starter','upgrade:plus:2000000000000'],['max','upgrade:bad:2000000000000'],['super',{}]]){
+   assert.equal((await f.issue(target,{intent})).status,400);
+ }
+ for(const intent of [undefined,'buy','upgrade:plus:2000000000000']){
+   const {code}=await (await f.issue('super',{intent})).json();
+   const claim=await (await f.claim(code)).json();
+   assert.equal(claim.intent,intent);
+   assert.ok(!claim.path.includes('intent'));
+ }
+ assert.equal(f.state.calls.length,0);
+});
+
+test('native Max intent opens Dodo once, with no implicit consent or card charge on reload',async t=>{
+ const f=fixture(t,true);
+ const stale=await f.open('max');
+ const status=await (await f.order('session',{plan:'max'})).json();
+ assert.equal((await f.order('checkout',{email:user.email,plan:'max',monthly:true,cents:20000,
+   revision:status.revision,atDodo:true})).status,403);
+ const url=app+await f.open('max','',{intent:'buy'});
+ assert.notEqual(app+stale,url);
+ const html=await (await appBilling(new Request(url),f.web)).text();
+ const script=html.match(/<script nonce="[^"]+">([\s\S]*?)<\/script>/)[1];
+ const storage=new Map();
+ const tab={getItem:key=>storage.get(key),removeItem:key=>storage.delete(key)};
+ async function visit(automatic){
+   const w=new Window({url,settings:{disableJavaScriptEvaluation:true,disableJavaScriptFileLoading:true,disableCSSFileLoading:true}});
+   t.after(()=>w.happyDOM.close());
+   const d=w.document;
+   d.write(html.replaceAll('src=','data-src=').replace(/<script[^>]*>[\s\S]*?<\/script>/g,''));
+   const request=async(path,init)=>f.order(path.split('/').pop(),JSON.parse(init.body),Object.fromEntries(new Headers(init.headers)));
+   let destination;
+   new Function('document','fetch','location','localStorage','sessionStorage','requestAnimationFrame','addEventListener',script)(
+     d,request,{assign:u=>{destination=u}},w.localStorage,tab,()=>{},()=>{});
+   for(let i=0;i<100&&(!d.getElementById('who').textContent||d.getElementById('card').hasAttribute('aria-busy'));i++)
+     await new Promise(r=>setTimeout(r,10));
+   assert.equal(destination,automatic?'https://checkout.dodopayments.com/session/cks_fixture':undefined);
+ }
+ for(const intent of [
+   {flow:f.state.sid,at:Date.now()}, // Manage or resume, followed by expiry.
+   {flow:f.state.sid,at:Date.now(),intent:'upgrade:plus:'+Date.now()},
+   {flow:'other',at:Date.now(),intent:'buy'},
+   {flow:f.state.sid,at:Date.now()-70000,intent:'buy'},
+   {flow:f.state.sid,at:Date.now(),plan:'other',intent:'buy'},
+ ]){
+   storage.set('sb-purchase',JSON.stringify({plan:'max',...intent}));
+   await visit(false);
+ }
+ assert.equal(f.state.calls.length,0);
+ storage.set('sb-purchase',JSON.stringify({plan:'max',flow:f.state.sid,at:Date.now(),intent:'buy'}));
+ await visit(true);
+ await visit(false);
+ assert.equal(f.state.calls.length,1);
+ const {data,plan}=f.state.calls[0];
+ assert.equal(plan,'max');
+ assert.equal(data.cents,20000);
+ assert.equal(data.atDodo,true);
+ assert.equal(data.agree,undefined);
 });

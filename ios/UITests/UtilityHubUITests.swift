@@ -239,6 +239,9 @@ final class UtilityHubUITests: XCTestCase {
         if vietnam { XCTAssertLessThan(misa.frame.midY, stripe.frame.midY) }
         else { XCTAssertGreaterThan(misa.frame.midY, stripe.frame.midY) }
         capture(vietnam ? "Finance VN" : "Finance US", app)
+        // Check the live button after the screenshot, with search still focused.
+        XCTAssertTrue(misa.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        XCTAssertTrue(misa.wait(for: \.isHittable, toEqual: true, timeout: 5))
         misa.tap()
         let submit = app.buttons["misa-test"]
         XCTAssertTrue(submit.waitForExistence(timeout: 5))

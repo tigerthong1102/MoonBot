@@ -156,6 +156,23 @@ final class MobilePlusTests: XCTestCase {
         XCTAssertFalse(paid.sharesHistory(with: original))
     }
 
+    func testMonthlyPaymentOnlyResumesOneVerifiedUpgradeWhileChatWaits() async throws {
+        let client = try makeClient()
+        let scope = String(repeating: "c", count: 64)
+        let base = #"{"ready":true,"models":["openrouter/auto"],"remaining":75,"ends":4102444800000,"plan":"plus","chatScope":"\#(scope)","autoRenew":true,"settling":true,"reconciling":true,"receiptReview":false,"resumeUpgrade":"pro","allowedTiers":["pro"]}"#
+        for body in [base, base.replacingOccurrences(of: "[\"pro\"]", with: "[]"),
+                     base.replacingOccurrences(of: "pro", with: "starter"),
+                     base.replacingOccurrences(of: "false", with: "true")] {
+            PlusRequestStub.state = body
+            guard case let .active(view) = try await client.mobileBillingStatus(beforeDispatch: {}) else {
+                return XCTFail("Missing current grant")
+            }
+            XCTAssertEqual(view.pendingUpgrade, body == base ? .pro : nil)
+            XCTAssertEqual(view.displayName, "Startup AI Plus")
+            XCTAssertTrue(view.settling)
+        }
+    }
+
     func testAllowedTiersNeverInvalidatePassOrSubscriptionChat() async throws {
         let client = try makeClient()
         let scope = String(repeating: "c", count: 64)

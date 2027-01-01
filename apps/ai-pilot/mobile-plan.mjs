@@ -39,8 +39,9 @@ export async function mobilePlan({ req, res, action, settings, http, session, ge
   const maxBytes = action === "draft" ? 9_000_000 : 8192;
   const body = await readObject(req,maxBytes);
   if (action === "handoff" && (!["starter","plus","pro","super","max","ultra","credits","billing"].includes(body.target) ||
-      !["vi","en"].includes(body.lang))) throw new Fault(400,"invalid_selection");
-  const fields = action === "handoff" ? ["target","lang"] : action === "status" ? [] : body.prepare === true ? ["prepare","model"] : ["id","model","text","history","stream","attachments","chatScope"];
+      !["vi","en"].includes(body.lang) || (body.intent !== undefined && (typeof body.intent !== "string" ||
+        !/^(?:buy|upgrade:(?:starter|plus|pro|super|max):[0-9]{13})$/.test(body.intent))))) throw new Fault(400,"invalid_selection");
+  const fields = action === "handoff" ? ["target","lang","intent"] : action === "status" ? [] : body.prepare === true ? ["prepare","model"] : ["id","model","text","history","stream","attachments","chatScope"];
   if (Object.keys(body).some(key => !fields.includes(key)) ||
     (action === "draft" && !validDraft(body)))
     throw new Fault(400,"invalid_request");

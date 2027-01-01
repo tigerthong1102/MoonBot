@@ -16,9 +16,9 @@ const payload={scope,plan:'pro',email,cents:5000,revision};
 const tick=()=>new Promise(done=>setImmediate(done));
 const compact=el=>el.textContent.replace(/\s/g,'');
 
-async function fixture(t,{lang='en',m=upgrade,query='plan='+m.target,render=orderPage,service=false}={}){
+async function fixture(t,{lang='en',m=upgrade,query='plan='+m.target,render=orderPage,service=false,selection}={}){
   const url=service?'https://app.startupbot.ai/billing?lang='+lang+'&view=invoices&entry=service':
-    'https://startupbot.ai/billing?lang='+lang+'&'+query;
+    (selection?'https://app.startupbot.ai':'https://startupbot.ai')+'/billing?lang='+lang+'&'+query;
   const w=new Window({url,settings:{disableJavaScriptEvaluation:true,disableJavaScriptFileLoading:true,
     disableCSSFileLoading:true,disableIframePageLoading:true,disableComputedStyleRendering:true}});
   t.after(()=>w.happyDOM.close());
@@ -33,7 +33,7 @@ async function fixture(t,{lang='en',m=upgrade,query='plan='+m.target,render=orde
   const session={email,revision,management:m,plan:m.from,ends:m.ends,ready:true,paid:true,canPay:false};
   const page={el,calls,session,timers,clock:n=>{clock=n},reply:body=>body.action==='quote'?quote:{submitted:true}};
   async function request(path,opts){
-    if(service&&path==='/api/auth/session')return Response.json({kind:'session',email,id:'web-id',scopes:['admin']});
+    if((service||selection)&&path==='/api/auth/session')return Response.json({kind:'session',email,id:'web-id',scopes:['admin']});
     if(service)assert.equal(opts.headers['x-startupbot-session'],'web-id');
     const body=JSON.parse(opts.body);
     calls.push({path,body,method:opts.method,credentials:opts.credentials});
@@ -47,14 +47,44 @@ async function fixture(t,{lang='en',m=upgrade,query='plan='+m.target,render=orde
   page.click=async id=>{el(id).click();await tick()};
   page.submit=()=>el('confirmPlan').onsubmit({preventDefault(){}});
   page.confirm=async()=>{el('acceptChange').checked=true;page.submit();await tick()};
-  const start=new Function('document','fetch','Date','localStorage','requestAnimationFrame','addEventListener','setTimeout','clearTimeout',script);
+  const navigation=crypto.randomUUID();
+  const location={assign:url=>{page.resumed=url},pathname:'/billing',search:'?'+query,
+    hash:selection?.hash??'#purchase-'+navigation};
+  const history={replaceState:(_state,_title,path)=>{page.cleanPath=path}};
+  if(selection){
+    Object.assign(session,selection.state);
+    w.sessionStorage.setItem('sb-purchase',JSON.stringify({session:'web-id',plan:m.target,at:now,navigation,intent:selection.intent}));
+  }
+  const start=new Function('document','fetch','Date','localStorage','requestAnimationFrame','addEventListener','setTimeout','clearTimeout','location','sessionStorage','history',script);
   start(d,request,class extends Date{static now(){return clock}},w.localStorage,()=>{},()=>{},
-    (fn,ms)=>{timers.set(fn,ms);return fn},fn=>timers.delete(fn));
+    (fn,ms)=>{timers.set(fn,ms);return fn},fn=>timers.delete(fn),location,w.sessionStorage,history);
   await tick();
   assert.equal(calls[0].path,'/billing/customer/session');
   assert.equal(el('account').hidden,false);
   return page;
 }
+
+test('expiry and a changed entitlement never turn a prior selection into a new checkout or quote',async t=>{
+  const inactive={management:null,paid:false,ready:false,monthly:true,hosted:true,canPay:true,cents:5000};
+  const intent='upgrade:plus:'+upgrade.ends;
+  for(const hash of ['','#purchase-other','#plans']){
+    const p=await fixture(t,{selection:{intent:'buy',state:inactive,hash}});
+    assert.deepEqual(p.calls.map(c=>c.path),['/billing/customer/session']);
+    assert.equal(p.el('order').hidden,false);
+  }
+  for(const original of [undefined,intent]){
+    const p=await fixture(t,{selection:{intent:original,state:inactive}});
+    assert.deepEqual(p.calls.map(c=>c.path),['/billing/customer/session']);
+    assert.equal(p.el('order').hidden,false);
+    assert.equal(p.el('agree').checked,false);
+    assert.equal(p.el('pay').disabled,true);
+  }
+  for(const original of ['buy','upgrade:plus:'+(upgrade.ends-1),'upgrade:starter:'+upgrade.ends,intent]){
+    const p=await fixture(t,{m:{...upgrade,paymentLink:true},selection:{intent:original,state:{autoRenew:true}}});
+    assert.deepEqual(p.changes().map(c=>c.action),original===intent?['quote']:[]);
+    assert.equal(p.cleanPath,'/billing?plan=pro');
+  }
+});
 
 for(const lang of ['en','vi'])test('web servicing keeps invoices and noncharging confirmations available during review '+lang,async t=>{
   const cancel={...upgrade,target:'plus',action:'cancel',cents:2000};
@@ -160,6 +190,11 @@ for(const lang of ['en','vi'])test('upgrade '+lang+' reviews the exact tax-inclu
   assert.ok(el('changeInfo').textContent.includes(lang==='vi'?'Thuế':'Tax'));
   assert.ok(compact(el('applyChange')).endsWith(amounts.at(-1)));
   assert.equal(el('acceptChange').checked,false);
+  assert.equal(el('applyChange').disabled,true);
+  el('acceptChange').click();
+  assert.equal(el('applyChange').disabled,false);
+  el('acceptChange').click();
+  assert.equal(el('applyChange').disabled,true);
   p.submit();await tick();assert.equal(p.changes().length,1);
   el('acceptChange').checked=true;
   await p.click('returnPlan');
@@ -640,7 +675,15 @@ for(const lang of ['en','vi'])test('verified renewal status after cancellation '
   await p.confirm();
   assert.match(description(),unavailable);
   assert.equal(el('reviewPlan').hidden,true);
-  Object.assign(p.session,{management:null,autoRenew:false});
+  // A verified stop and a pending upgrade can coexist. Neither the
+  // duration of access nor a second checkout should be promised yet.
+  p.session.autoRenew=false;
+  await p.click('update');
+  assert.match(description(),off);
+  assert.doesNotMatch(description(),until);
+  assert.equal(el('reviewPlan').hidden,true);
+  assert.equal(el('order').hidden,true);
+  p.session.management=null;
   await p.click('update');
   assert.match(description(),off);
   assert.match(description(),until);
@@ -841,4 +884,113 @@ test('held passes cannot claim subscription credit and another pending order kee
   assert.equal(el('order').hidden,true);
   assert.equal(el('retry').hidden,true);
   assert.ok(!el('who').ownerDocument.querySelector('h1').textContent.includes('Super'));
+});
+
+for(const exit of ['back','expiry'])for(const estimate of [true,false])
+test('hosted quote restores price and labels the estimated renewal on '+exit+' estimate='+estimate,async t=>{
+  const p=await fixture(t,{m:{...upgrade,paymentLink:true}});
+  if(estimate)p.session.estimate={target:'pro',from:'plus',list:5000,credit:1000,amount:4000};
+  await p.click('update');
+  const hidden=()=>['summaryRows','cost','cycle'].map(id=>p.el(id).hidden);
+  const prior=hidden();
+  assert.equal(prior[0],!estimate);
+  await p.click('reviewPlan');
+  assert.match(p.el('changeInfo').textContent,/Estimated renewal on/);
+  assert.deepEqual(hidden(),[true,true,true]);
+  if(exit==='back')await p.click('returnPlan');
+  else{
+    p.clock(quote.expiresAt);
+    const [[expire]]=p.timers;
+    expire();
+  }
+  assert.deepEqual(hidden(),prior);
+  assert.equal(p.el('changeInfo').textContent,'Review tax and the final total before confirming.');
+  assert.equal(p.el('confirmPlan').hidden,true);
+  assert.equal(p.el('reviewPlan').hidden,false);
+});
+
+for(const lang of ['en','vi'])test('hosted confirmation keeps the agreed total while Dodo opens '+lang,async t=>{
+  const p=await fixture(t,{lang,m:{...upgrade,paymentLink:true}});
+  p.session.estimate={target:'pro',from:'plus',list:5000,credit:1000,amount:4000};
+  await p.click('update');
+  await p.click('reviewPlan');
+  let finish;
+  p.reply=()=>new Promise(resolve=>{finish=resolve});
+  await p.confirm();
+  assert.equal(p.changes().at(-1).total,4373);
+  for(const id of ['summaryRows','cost','cycle'])assert.equal(p.el(id).hidden,true);
+  assert.match(compact(p.el('note')),/Dodo.*43[.,]73/);
+  assert.equal(p.el('acceptChange').checked,false);
+  finish({submitted:true});
+  await tick();
+});
+
+for(const action of ['valid','changed','settled','review','unavailable','replaced','expired'])test('resume requires a fresh matching session · '+action,async t=>{
+  const resumeUrl='https://checkout.dodopayments.com/fixture';
+  const m={waiting:true,resumeUrl,expires:now+60000,from:'plus',target:'pro'};
+  const p=await fixture(t,{m});
+  assert.equal(p.el('reviewPlan').hidden,false);
+  if(action==='changed')p.session.email='other@example.org';
+  if(action==='settled')delete p.session.management;
+  if(action==='review')p.session.review=true;
+  if(action==='unavailable')p.session.ready=false;
+  if(action==='replaced')m.resumeUrl+='/new';
+  if(action==='expired')p.clock(now+61000);
+  await p.click('reviewPlan');
+  assert.equal(p.calls.length,2);
+  assert.equal(p.resumed,action==='valid'?resumeUrl:undefined);
+});
+
+test('business invoice guidance has independent, initially collapsed country details', async t=>{
+  const {styles}=await import('./public-style.mjs');
+  const p=await fixture(t);
+  const outer=p.el('checkoutInfo').querySelector('details.invoice-help');
+  const inner=outer.querySelector('details');
+  assert.equal(outer.open,false);
+  outer.open=true;
+  assert.equal(inner.open,false);
+  assert.match(inner.textContent,/EIN/);
+  assert.match(inner.textContent,/GSTIN/);
+  assert.match(inner.textContent,/PO number/);
+  assert.match(styles,/details\[open\]\s*>\s*summary:after/);
+  assert.doesNotMatch(styles,/details\[open\]\s+summary:after/);
+  assert.equal(p.changes().length,0);
+});
+
+test('reopening an unpaid pass upgrade retains the no-credit disclosure and duplicate-payment warning',async t=>{
+  const p=await fixture(t,{query:'plan=max'}),{el}=p;
+  Object.assign(p.session,{management:null,pass:null,paid:false,ready:false,pending:true,plan:'max',
+    monthly:true,canPay:true,cents:20000,priorPass:{plan:'plus',ends:now+day}});
+  await p.click('update');
+  assert.equal(el('order').hidden,true);
+  assert.equal(el('retry').hidden,false);
+  await p.click('retry');
+  assert.match(el('description').textContent,/Plus is a one-time pass with no subscription fee to credit/);
+  assert.equal(compact(el('cost')),'USD200.00');
+  assert.match(el('state').textContent,/Do not pay twice/);
+  assert.equal(el('order').hidden,false);
+  assert.equal(el('agree').checked,false);
+  assert.ok(p.calls.every(c=>c.path.endsWith('/session')));
+});
+
+for(const mode of ['conflict','unavailable','changed account'])
+test('recheck a paid terms receipt without restarting checkout: '+mode,async t=>{
+  const p=await fixture(t),{el}=p;
+  Object.assign(p.session,{management:null,ready:false,paid:false,pending:true,plan:'pro',termsScope:'receipt',termsCents:5000});
+  await p.click('update');
+  p.checkout=()=>mode==='unavailable'?Response.json({accepted:true}):Response.json({}, {status:409});
+  p.readSession=()=>mode==='unavailable'?Response.json({}, {status:503}):Response.json({
+    email:mode==='conflict'?email:'other@example.org',pending:true,review:true,orderReview:true,plan:'pro'});
+  await p.click('agree');
+  await p.click('pay');
+  assert.equal(p.calls.filter(x=>x.path.endsWith('/checkout')).length,1);
+  assert.equal(p.calls.at(-1).path,'/billing/customer/session');
+  assert.equal(el('order').hidden,true);
+  assert.equal(el('login').hidden,mode!=='changed account');
+  if(mode==='changed account')return assert.equal(el('who').textContent,'');
+  assert.equal(el('cost').hidden,true);
+  assert.equal(el('checkoutInfo').hidden,true);
+  assert.equal(el('account').hidden,false);
+  if(mode==='conflict')assert.match(el('state').textContent,/Do not pay again/);
+  else assert.match(el('note').textContent,/Refresh its status/);
 });

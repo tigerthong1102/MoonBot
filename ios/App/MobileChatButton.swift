@@ -531,7 +531,9 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
         if ProcessInfo.processInfo.arguments.contains("--startupbot-test-email-progress") {
             guard MobileChatButton.origin?.host == "mobile.example.invalid",
                   address == "layout@example.invalid", choosing, !verifying else { return }
-            try? await Task.sleep(for: .seconds(30))
+            // Keep this simulated, in-flight request pending until the fixture
+            // exits. XCTest may wait for app idle longer than a fixed delay.
+            while !Task.isCancelled { try? await Task.sleep(for: .seconds(30)) }
             return
         }
         #endif

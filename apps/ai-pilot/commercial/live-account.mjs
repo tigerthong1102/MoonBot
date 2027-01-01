@@ -16,6 +16,7 @@ function audience(s, config) {
   const enrolled = (id) => identity(id) && id !== admin && (everyone || owners.includes(id));
   // Existing customers must retain access to their contracts when registration is restricted.
   return {
+    canStartOrder: enrolled,
     includes(id) {
       return enrolled(id) || (identity(id) && id !== admin &&
         !!s.get("SELECT 1 FROM ai_contracts WHERE owner=?", id));
@@ -59,15 +60,16 @@ export async function prepareLiveAccount(s, raw, env, ai, http) {
   const payments = hosted ? hosted.billing(s) : billing(s, { ...config, webhookSecret: credentials.PADDLE_WEBHOOK_SECRET },
     paddleApi("live", credentials.PADDLE_API_KEY, http));
 
-  function fundingSnapshot() {
+  function fundingSnapshot(replacement) {
     try {
-      return funds.snapshot();
+      return funds.snapshot(Date.now(), replacement);
     } catch {
       return null;
     }
   }
-  function newOrderLimit() {
-    const snapshot = fundingSnapshot();
+  function newOrderLimit(replacement) {
+    const live = fundingSnapshot(replacement);
+    const snapshot = live?.admission ?? live;
     if (snapshot?.status !== "funded" || snapshot.shortfall !== 0 ||
         !Number.isSafeInteger(snapshot.headroom) || snapshot.headroom <= 0) return 0;
     const periodsIncludingRenewal = 2;
@@ -124,6 +126,14 @@ export async function prepareLiveAccount(s, raw, env, ai, http) {
       ...payments,
       preflight,
       refreshOffers,
+      // Admission for a replacement is computed by newOrderLimit with
+      // the exact pending reservation removed. Never dispatch from here.
+      async refreshReplacement() {
+        const revision = await verify();
+        await ai.refreshRoutes();
+        await funds.refresh();
+        check(s.catalog.read().revision === revision, "stale_catalog");
+      },
       newOrderLimit,
       async checkout(owner, email, plan, authorize, revision, promotion) {
         check(owners.canCheckout(owner), "checkout_restricted");

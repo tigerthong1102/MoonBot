@@ -41,7 +41,7 @@ test('hosted billing keeps the control tab for plans when invoices and orders le
   assert.match(html,/data-price="5000"/);
 });
 
-async function catalog(t,state,lang='en',beforeSession){
+async function catalog(t,state,lang='en',beforeSession,selection){
   const url='https://app.startupbot.ai/billing?lang='+lang+'&entry=web#plans';
   const w=new Window({url,width:320,height:740,settings:{
     disableJavaScriptEvaluation:true,disableJavaScriptFileLoading:true,
@@ -60,17 +60,72 @@ async function catalog(t,state,lang='en',beforeSession){
     const current=typeof state==='function'?await state(options):state;
     return current instanceof Response?current:Response.json({email,...current});
   };
-  const start=new Function('document','window','location','localStorage','matchMedia','addEventListener','history','fetch',script);
-  start(d,w,location,w.localStorage,w.matchMedia.bind(w),w.addEventListener.bind(w),w.history,fetch);
+  if(selection){
+    location.assign=url=>{selection.navigation=new URL(url).hash};
+    const listen=d.addEventListener.bind(d);
+    d.addEventListener=(type,fn,...args)=>{
+      if(type==='click')selection.click=fn;
+      return listen(type,fn,...args);
+    };
+  }
+  const start=new Function('document','window','location','localStorage','matchMedia','addEventListener','history','fetch','sessionStorage',script);
+  start(d,w,location,w.localStorage,w.matchMedia.bind(w),w.addEventListener.bind(w),w.history,fetch,w.sessionStorage);
   beforeSession?.(d,calls);
   await new Promise(done=>setImmediate(done));
   assert.deepEqual(calls,[['/api/auth/session',undefined],['/billing/customer/session','{}']]);
-  assert.match(d.querySelector('#account').textContent,lang==='vi'?/hóa đơn gói gần nhất/:/latest plan invoice/);
+  assert.match(d.querySelector('#account').textContent,lang==='vi'?/hóa đơn mới nhất của gói/:/latest plan invoice/);
   assert.equal(d.querySelector('#invoiceLink').href,'https://app.startupbot.ai/billing?lang='+lang+'&view=invoices&entry=web');
   return d;
 }
 
+test('catalog binds first purchases and upward quotes to the action the customer took',async t=>{
+  const ends=Date.now()+600000,paid={ready:true,paid:true,autoRenew:true,plan:'plus',ends};
+  for(const [state,plan,intent] of [
+    [{ready:false,paid:false},'pro','buy'],
+    [paid,'plus'],[paid,'starter'],[paid,'super','upgrade:plus:'+ends],
+    [{...paid,pass:'pass50',autoRenew:false},'super'],
+    [{...paid,allowedTiers:['super']},'super'],
+    [{ready:false,paid:false,pending:true,resumePlan:'super',plan:'super'},'super'],
+  ]){
+    const selection={};
+    const d=await catalog(t,state,'en',undefined,selection);
+    const target=d.querySelector('a.choice[href*="plan='+plan+'"]');
+    assert.ok(target);
+    selection.click({target,isTrusted:true,button:0,preventDefault(){}});
+    const selected=JSON.parse(d.defaultView.sessionStorage.getItem('sb-purchase'));
+    if(!intent)assert.equal(selected,null);
+    else {
+      assert.deepEqual([selected.session,selected.plan,selected.intent],['owner',plan,intent]);
+      assert.equal(selection.navigation,'#purchase-'+selected.navigation);
+    }
+    if(state.pending){
+      const shortcut=d.getElementById('pendingChoice');
+      assert.equal(shortcut.hidden,false);
+      d.defaultView.sessionStorage.setItem('sb-purchase','interrupted');
+      selection.click({target:shortcut,isTrusted:true,button:0});
+      assert.equal(d.defaultView.sessionStorage.getItem('sb-purchase'),null);
+    }
+  }
+});
+
 const first={plan:'super',ready:false,paid:false,pending:true,resumePlan:'super'};
+test('an order under review opens only its status, never a replacement or another checkout',async t=>{
+  const d=await catalog(t,{...first,orderReview:true,review:true,canPay:false},'en');
+  const actions=d.querySelectorAll('.choice[href]');
+  assert.equal(actions.length,1);
+  assert.equal(actions[0].textContent,'View Super order');
+  assert.match(actions[0].href,/plan=super/);
+  assert.match(d.querySelector('#catalog .sub').textContent,/Do not pay again/);
+});
+for(const lang of ['en','vi'])test('verified receipt opens the terms without another payment prompt '+lang,async t=>{
+  const d=await catalog(t,{...first,reviewTerms:true,canPay:false,retryAfter:20},lang);
+  const links=d.querySelectorAll('.choice[href]');
+  assert.equal(links.length,1);
+  assert.equal(links[0].textContent,lang==='vi'?'Xem đơn hàng Super':'View Super order');
+  assert.equal(d.querySelector('#pendingChoice').href,links[0].href);
+  assert.match(links[0].href,/plan=super/);
+  assert.equal(d.querySelector('#catalog .sub').textContent,'Startup AI Super · '+(lang==='vi'?'Điều khoản':'Terms'));
+});
 const pass={plan:'plus',ready:true,paid:true,pending:false,pass:'pass50',ends:Date.now()+86400000};
 for(const [lang,state] of [['en',first],['vi',{...pass,pendingUpgrade:'super'}]]){
   test('only the verified order destination survives in the catalog and comparison dialog '+lang,async t=>{
@@ -124,6 +179,7 @@ test('only a renewing monthly plan promises a downgrade',async t=>{
     [{...pass,pass:null,autoRenew:true},'Downgrade to Starter']]){
     const d=await catalog(t,state);
     assert.equal(d.querySelector('.choice[href*="plan=starter"]').textContent,label);
+    assert.equal(d.querySelector('.current .cap').textContent.includes('One-time pass'),!!state.pass);
     assert.equal(d.querySelectorAll('.choice[href]').length,6);
     assert.equal(d.querySelector('#extraCredit').hidden,false);
   }
@@ -335,3 +391,20 @@ for(const problem of ['429','503','offline','mismatch']){
     assert.equal(d.querySelector('#extraCredit').hidden,false);
   });
 }
+
+for(const lang of ['en','vi'])test('Plus keeps Super and Ultra upgrades while Max is still unpaid · '+lang,async t=>{
+ const d=await catalog(t,{...pass,pendingUpgrade:'max',canReplace:true},lang);
+ const card=name=>[...d.querySelectorAll('article')].find(x=>x.querySelector('h2').textContent.trim()===name);
+ for(const name of ['Pro','Super','Ultra']){
+  const link=card(name).querySelector('.choice');
+  assert.equal(link.hidden,false);
+  assert.equal(link.textContent,(lang==='vi'?'Nâng cấp lên ':'Upgrade to ')+name);
+  assert.equal(new URL(link.href).searchParams.get('plan'),name.toLowerCase());
+  card(name).querySelector('.compareAction').click();
+  assert.equal(d.querySelector('#continue').href,link.href);
+  d.querySelector('.close').click();
+ }
+ assert.match(card('Plus').querySelector('.choice').textContent,/Gói hiện tại|Current plan/);
+ assert.equal(card('Starter').querySelector('.choice').hidden,true);
+ assert.match(card('Max').querySelector('.choice').textContent,/Tiếp tục|Continue/);
+});

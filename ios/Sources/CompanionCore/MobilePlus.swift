@@ -101,7 +101,7 @@ public struct MobilePlusPlan: Sendable, Equatable {
         struct Status: Decodable {
             let ready: Bool
             let chatScope: String?
-            let plan, resumePlan, pendingUpgrade: String?
+            let plan, resumePlan, pendingUpgrade, resumeUpgrade: String?
             let models: [String]?
             let imageModels: [String]?
             let remaining: Double?
@@ -150,10 +150,17 @@ public struct MobilePlusPlan: Sendable, Equatable {
         var seen = Set<String>()
         let ids = models.filter { seen.insert($0).inserted }
         guard (value.imageModels?.count ?? 0) <= 4096, ids.allSatisfy(validModel) else { throw URLError(.cannotParseResponse) }
-        let pendingUpgrade = value.pendingUpgrade.flatMap(StartupBotPlanTier.init(rawValue:)).flatMap { choice in
+        var pendingUpgrade = value.pendingUpgrade.flatMap(StartupBotPlanTier.init(rawValue:)).flatMap { choice in
             (tier == .plus || tier == .pro) && value.chatScope == nil && value.autoRenew == false &&
                 value.settling != true && value.reconciling != true && value.receiptReview != true &&
                 value.pending != true && value.review != true && choice.monthlyUSD > tier.monthlyUSD ? choice : nil
+        }
+        if let resume = value.resumeUpgrade.flatMap(StartupBotPlanTier.init(rawValue:)),
+           value.chatScope != nil, value.autoRenew == true, value.pendingUpgrade == nil,
+           value.settling == true, value.reconciling == true, value.receiptReview == false,
+           value.pending != true, value.review != true, payload.allowedTiers == [resume],
+           resume.monthlyUSD > tier.monthlyUSD {
+            pendingUpgrade = resume
         }
         return .active(Self(sessionID: sessionID, account: owner.account, tier: tier, chatScope: value.chatScope, historyGeneration: owner.historyGeneration,
                     models: ids, remaining: remaining, ends: expiry, autoRenew: value.autoRenew,
@@ -259,13 +266,13 @@ enum MobilePlusStatusError: Error {
 
 enum MobilePlusOperation {
     case status(Int)
-    case handoff(Int, MobileBillingTarget, Locale)
+    case handoff(Int, MobileBillingTarget, Locale, String?)
     case prepare(MobilePlusPlan, String)
     case draft(MobilePlusPlan, String, String, UUID, [MobilePlusTurn], [PendingMessageAttachment])
 
     var generation: Int {
         switch self {
-        case let .status(generation), let .handoff(generation, _, _): return generation
+        case let .status(generation), let .handoff(generation, _, _, _): return generation
         case let .prepare(plan, _), let .draft(plan, _, _, _, _, _): return plan.historyGeneration
         }
     }
@@ -301,9 +308,11 @@ enum MobilePlusOperation {
         }
         switch self {
         case .status: return (Data("{}".utf8), false)
-        case let .handoff(_, target, locale):
+        case let .handoff(_, target, locale, intent):
             let lang = locale.language.languageCode?.identifier == "vi" ? "vi" : "en"
-            return (try JSONEncoder().encode(["target": target.identifier, "lang": lang]), false)
+            var payload = ["target": target.identifier, "lang": lang]
+            payload["intent"] = intent
+            return (try JSONEncoder().encode(payload), false)
         case let .prepare(plan, model):
             try verify(plan, model)
             return (try JSONSerialization.data(withJSONObject: ["prepare": true, "model": model]), false)
@@ -361,13 +370,13 @@ extension CompanionClient {
         return data
     }
 
-    public func mobileBillingHandoff(_ target: MobileBillingTarget, locale: Locale,
+    public func mobileBillingHandoff(_ target: MobileBillingTarget, locale: Locale, intent: String? = nil,
                                      beforeDispatch: @Sendable () async throws -> Void) async throws -> URL {
         guard hasAccountExportSession else { throw APIError.badURL }
         try await beforeDispatch()
         let owner = try await mobileHistoryScope()
         guard !owner.account.isEmpty, owner.historyGeneration >= 0 else { throw URLError(.cannotParseResponse) }
-        let data = try await plusJSON(.handoff(owner.historyGeneration, target, locale), beforeDispatch: beforeDispatch)
+        let data = try await plusJSON(.handoff(owner.historyGeneration, target, locale, intent), beforeDispatch: beforeDispatch)
         guard let reply = try? JSONDecoder().decode([String: String].self, from: data),
               reply.count == 1, let code = reply["code"], code.utf8.count == 64,
               code.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }),

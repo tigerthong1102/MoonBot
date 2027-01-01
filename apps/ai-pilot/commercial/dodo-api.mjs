@@ -111,7 +111,8 @@ export function createDodoApi({ environment = "sandbox", apiKey, webhookSecret, 
         throw dodoRateLimit(retryAt);
       }
       // Dodo may return 409 while a keyed POST or PATCH is still running or its outcome is unknown.
-      if (idempotencyKey && path.startsWith("/subscriptions/") &&
+      if (idempotencyKey && (path.startsWith("/subscriptions/") ||
+          (method === "POST" && path.startsWith("/checkouts/") && path.endsWith("/expire"))) &&
           ([400, 401, 403, 404, 422].includes(response.status) || (method === "DELETE" && response.status === 409)))
         throw new Fault(409, "change_rejected");
       if (!response.ok) throw new Error();
@@ -173,6 +174,13 @@ export function createDodoApi({ environment = "sandbox", apiKey, webhookSecret, 
         customer: customerId === undefined ? { email } : { customer_id: customerId },
         metadata,
         billing_currency: "USD",
+        // Keep the complete native address on single-page checkout. Dodo owns
+        // invoice identity and validation. A PO is only an order reference.
+        minimal_address: false,
+        custom_fields: [{
+          key: "purchase_reference", field_type: "text", required: false,
+          label: "PO number or cost center", placeholder: "Optional order reference",
+        }],
         ...(discountCode ? { discount_codes: [discountCode] } : {}),
         customization: {
           show_order_details: true,
@@ -187,6 +195,15 @@ export function createDodoApi({ environment = "sandbox", apiKey, webhookSecret, 
           },
         },
         feature_flags: {
+          single_page: true,
+          allow_customer_editing_name: true,
+          allow_customer_editing_street: true,
+          allow_customer_editing_city: true,
+          allow_customer_editing_state: true,
+          allow_customer_editing_country: true,
+          allow_customer_editing_zipcode: true,
+          allow_customer_editing_tax_id: true,
+          allow_customer_editing_business_name: true,
           allow_currency_selection: false,
           allow_customer_editing_email: false,
           allow_tax_id: true,
@@ -200,9 +217,11 @@ export function createDodoApi({ environment = "sandbox", apiKey, webhookSecret, 
         throw new Fault(503, "dodo_response");
       return { url, id };
     },
-    async checkoutStatus(id) {
+    async checkoutStatus(id, { expireOrder } = {}) {
       input(matches(id, sessionIdPattern));
-      const info = await request("/checkouts/" + id);
+      const info = expireOrder
+        ? await request("/checkouts/" + id + "/expire", undefined, expireOrder, "POST")
+        : await request("/checkouts/" + id);
       const { created_at, payment_id = null, payment_status = null } = info;
       if (info.id !== id || !timestamp(created_at) ||
           (payment_id === null ? payment_status !== null :
@@ -213,6 +232,10 @@ export function createDodoApi({ environment = "sandbox", apiKey, webhookSecret, 
       return { id, created_at, payment_id, payment_status, ...(info.expires_at != null && { expires_at: info.expires_at }) };
     },
     product: (id) => retrieve("product", id, productIdPattern),
+    brandPolicies(id) {
+      input(identifier(id) && id === businessId);
+      return request("/brands/" + id + "/policies");
+    },
     payment: (id) => retrieve("payment", id, paymentIdPattern),
     async invoice(id) {
       input(matches(id, paymentIdPattern));

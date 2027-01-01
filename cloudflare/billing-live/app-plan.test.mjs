@@ -153,3 +153,17 @@ test('legacy fixed-model passes without a file capability never display uploads'
  for(const via of ['purchase','native','app'])
   assert.equal((await planForUser(old,testUser,'status',{},via)).attachments,false);
 });
+
+test('only native can resume an active monthly payment, without clearing settlement or disclosing a link',async()=>{
+ const monthly={...status,kind:'subscription',plan:'plus',periodTag:'g',autoRenew:true,settling:true,
+   reconciling:true,upgradePending:true,receiptReview:false,resumeUpgrade:'pro',allowedTiers:['pro'],management:{resumeUrl:'private'}};
+ const read=(via,extra={})=>planForUser({request:async()=>({...monthly,...extra})},testUser,'status',{},via);
+ const result=await read('native');
+ assert.equal(result.resumeUpgrade,'pro');
+ assert.equal(result.settling,true);
+ assert.equal(result.plan,'plus');
+ assert.equal(result.management,undefined);
+ for(const via of ['app','purchase'])assert.equal((await read(via)).resumeUpgrade,undefined);
+ for(const extra of [{pending:true},{receiptReview:true},{upgradePending:false},{allowedTiers:[]},{retryAfter:2}])
+   assert.equal((await read('native',extra)).resumeUpgrade,undefined);
+});

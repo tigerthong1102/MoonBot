@@ -5,13 +5,14 @@ import { digest, Fault } from '../../apps/ai-pilot/ledger.mjs';
 import { periods, requireState as check } from '../../apps/ai-pilot/commercial/periods.mjs';
 import { upgradePrice } from '../../apps/ai-pilot/commercial/upgrade-pricing.mjs';
 import { commercialPlans } from '../../apps/ai-pilot/commercial/catalog.mjs';
+import { recordDodoAdjustment } from '../../apps/ai-pilot/commercial/dodo.mjs';
 import { dodoConnection } from '../../apps/ai-pilot/commercial/billing-provider.mjs';
 import { createDodoApi, dodoRateLimit, dodoRetryAt } from '../../apps/ai-pilot/commercial/dodo-api.mjs';
 import { prepareLiveAccount } from '../../apps/ai-pilot/commercial/live-account.mjs';
 import { bindIssuer } from '../../apps/ai-pilot/commercial/consumption.mjs';
 import { inference, openRouter, routeSnapshot } from '../../apps/ai-pilot/commercial/inference.mjs';
 import { enabledModels, windowsFor } from '../../apps/ai-pilot/commercial/allowance.mjs';
-import { acceptTerms, acceptedTerms, managedTermsRevision } from '../../apps/ai-pilot/commercial/managed-terms.mjs';
+import { acceptTerms, acceptTermsInTransaction, acceptedTerms, managedTermsRevision, recordDodoTerms } from '../../apps/ai-pilot/commercial/managed-terms.mjs';
 import { defaultRouter } from './default-router.mjs';
 import { manualCeiling, routeInventory } from './pass-routes.mjs';
 import { checkHistory, smartAuto, paidDefault, replyInfo } from '../../apps/ai-pilot/commercial/pass-chat.mjs';
@@ -48,6 +49,8 @@ function initialize(ledger, env, merchant, router) {
       CREATE TABLE IF NOT EXISTS monthly_dodo_wait(id INTEGER PRIMARY KEY CHECK(id=1),untilMs INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS monthly_pending(orderId TEXT PRIMARY KEY REFERENCES orders(id),
         nextAt INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, review INTEGER NOT NULL DEFAULT ${checkoutReview.automatic});
+      CREATE TABLE IF NOT EXISTS monthly_hosted_terms(orderId TEXT PRIMARY KEY REFERENCES orders(id),
+        revision TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS monthly_buyers(orderId TEXT PRIMARY KEY REFERENCES orders(id),
         emailHash TEXT NOT NULL);
       CREATE INDEX IF NOT EXISTS monthly_pending_due ON monthly_pending(review,nextAt);
@@ -81,12 +84,18 @@ function connectAI(s, env, router, http) {
   const api = (path, key, ...args) => transport(path, path === 'credits' ? read : key, ...args);
   const config = {
     environment:'live', workspace:router.workspace, guardrail:router.guardrail,
-    liveFunding:router.liveFunding, managedModels:router.managedModels,
+    liveFunding:{...router.liveFunding,sellerManaged:env.MONTHLY_FUNDING_MODE==='seller-managed'},
+    managedModels:router.managedModels,
     management:manager, master, readCapacity:() => 1,
   };
   const enabled = ids => enabledModels(s,ids,ids);
   let inventory = router.managedModels === undefined ? routeInventory(router,enabled) : null;
   let source = inventory ? inventory.limitAPI(api) : api;
+  // Budget for one short, two-message text request, including framing and
+  // the standard manual completion cap. Fixed routes reserve 1/2 USD per
+  // million input/output tokens. Dynamic routes use a live endpoint below.
+  const openingCash = (input,output) => Math.max(1,Math.ceil(2048*input + 768*output));
+  s.openingCashMicros = openingCash(1,2);
   const ai = inference(s,config,(...args) => source(...args));
   if (!prior) s.run('UPDATE monthly_identity SET keyId=? WHERE id=1 AND keyId IS NULL',keyId);
   if (inventory) {
@@ -109,6 +118,7 @@ function connectAI(s, env, router, http) {
         check(routes.length,'model_unavailable');
         if (revision > published) {
           ai.installRoutes(snapshot);
+          s.openingCashMicros = openingCash(snapshot.verifiedRate.input,snapshot.verifiedRate.output);
           inventory = candidate;
           source = read;
           published = revision;
@@ -151,6 +161,17 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
   const retryAfter = () => Math.max(0, Math.ceil((resumeAt()-Date.now())/1000));
   const inReview = order => !!s.get('SELECT 1 FROM monthly_pending WHERE orderId=? AND review<>?',order,checkoutReview.automatic);
   const creditWrite = Symbol();
+  // A checkout intent is not acceptance. Persist the required policy before the
+  // wire call and verify the provider receipt even after a restart or rollback.
+  const hosted = new Set();
+  s.hostedTermsRequired = owner => hosted.has(owner);
+  s.confirmHostedTerms = (contract, payment) => {
+    // A second webhook or checkout readback must respect the same window
+    // as the original event, including after a deployment rollback.
+    check(!receiptReview(contract),'hosted_receipt_review');
+    const row = s.get('SELECT revision FROM monthly_hosted_terms WHERE orderId=?',contract.orderId);
+    if (row) recordDodoTerms(s,contract,payment,row.revision,merchant.dodo.businessId);
+  };
   const http = async (url, init, channel) => {
     const u = new URL(url);
     check(!u.username && !u.password && [dodo,'https://openrouter.ai'].includes(u.origin), 'provider');
@@ -166,7 +187,7 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
       check(url === dodo+'/checkouts' && init.method === 'POST' && env.MONTHLY_CREDITS === 'open','credit_closed');
     } else if (u.origin === dodo && init.method !== 'GET' && u.pathname !== '/checkouts') {
       check(!u.search,'monthly_closed');
-      verifyPlanWrite(env,merchant,u.pathname,init);
+      verifyPlanWrite(env,merchant,u.pathname,init,s);
     } else if (u.origin === dodo && init.method !== 'GET') {
       check(u.pathname === '/checkouts' && init.method === 'POST' && env.MONTHLY_ENROLL === 'open','monthly_closed');
       const body = JSON.parse(init.body);
@@ -203,6 +224,12 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
       s.ledger.tx(() => {
         check(s.run('INSERT OR IGNORE INTO monthly_pending(orderId,nextAt) VALUES(?,?)',id,Date.now()+15000).changes,
           'checkout_in_review');
+        if (hosted.has(order.owner)) {
+          check(env.MONTHLY_HOSTED_TERMS==='enabled','monthly_confirmation');
+          s.run('INSERT INTO monthly_hosted_terms VALUES(?,?)',id,managedTermsRevision);
+          body.feature_flags.require_terms_acceptance = true;
+          init = {...init,body:JSON.stringify(body)};
+        }
         if (body.customer?.email) {
           s.run('INSERT INTO monthly_buyers VALUES(?,?)',id,emailId(body.customer.email));
         } else {
@@ -228,6 +255,29 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
     }
     if (response.ok && u.origin === dodo && u.pathname.startsWith('/payments/')) {
       const paid = await response.clone().json();
+      const id=paid.payment_id;
+      // The first GET can be partial, even when it already shows a refund.
+      // Block reopening the matching checkout before reading optional fields.
+      // Only the settlement path below can verify the customer or grant access.
+      if (init.method==='GET' && typeof id==='string' && /^pay_[A-Za-z0-9_-]{1,124}$/.test(id) &&
+          u.pathname==='/payments/'+id && paid.business_id===merchant.dodo.businessId &&
+          paid.status==='succeeded' && (paid.charge_type==='new' || paid.charge_type==null)) {
+        s.ledger.tx(()=>{
+          const order=typeof paid.metadata?.order==='string'?paid.metadata.order:null;
+          const session=typeof paid.checkout_session_id==='string'?paid.checkout_session_id:null;
+          const match=s.get(`SELECT h.orderId FROM hosted_orders h JOIN ai_contracts c ON h.orderId=c.orderId
+            WHERE c.state='pending' AND c.retired=0 AND
+              ((h.session=? AND (? IS NULL OR h.orderId=?)) OR (? IS NULL AND h.orderId=?))`,
+            session,order,order,session,order);
+          if (match) s.run(`INSERT INTO hosted_payment_notices VALUES(?,?,?) ON CONFLICT(payment)
+            DO UPDATE SET orderId=excluded.orderId WHERE hosted_payment_notices.orderId IS NULL`,id,match.orderId,Date.now());
+          if (paid.refund_status || paid.refunds?.length || paid.disputes?.length)
+            recordDodoAdjustment(s,merchant.dodo.businessId,id);
+          if ((match||paid.charge_type==='new') && s.get(
+              'SELECT 1 FROM dodo_adjustments_seen WHERE merchant=? AND payment=?',merchant.dodo.businessId,id))
+            s.run('INSERT OR IGNORE INTO ai_adjustment_holds(payment,event) VALUES(?,?)','dodo:'+id,'readback:dodo:'+id);
+        });
+      }
       if (paid.charge_type === 'new') {
         const row = s.get(`SELECT b.emailHash,c.customer FROM hosted_orders h JOIN orders o ON o.id=h.orderId
           LEFT JOIN monthly_buyers b ON b.orderId=o.id JOIN ai_customers c ON c.owner=o.owner
@@ -274,6 +324,18 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
   }
   const account = ai ? await prepareLiveAccount(s,merchant,settings,ai,http) : null;
   const payments = account?.payments ?? connection.billing(s);
+  // A rollback can restore the very terms accepted at checkout. In that
+  // case wake the normal receipt verifier, without charging or accepting
+  // on the buyer's behalf. Held and expired receipts stay in review.
+  const restored = `kind='payment' AND state='waiting_terms' AND EXISTS (
+    SELECT 1 FROM hosted_terms_windows w JOIN monthly_hosted_terms t ON t.orderId=w.orderId
+    JOIN hosted_payment_notices n ON n.orderId=t.orderId AND n.payment=hosted_events.resource
+    WHERE w.payment='dodo:'||n.payment AND t.revision=? AND w.ends>?
+      AND NOT EXISTS (SELECT 1 FROM ai_adjustment_holds h WHERE h.payment=w.payment))`;
+  if (s.get('SELECT 1 FROM hosted_events WHERE '+restored+' LIMIT 1',managedTermsRevision,Date.now())) {
+    await wake(Date.now()+500);
+    s.run("UPDATE hosted_events SET state='queued',attempts=0,nextAt=0 WHERE "+restored,managedTermsRevision,Date.now());
+  }
   const credits = monthlyCredits(s,{env,merchant,router,extraProduct,account,payments,verifier,verified,
     http,dispatch:(url,init)=>http(url,init,creditWrite),wake,retryAfter,status});
   const manager = planManager(s,env,payments,account,wake,verified,credits);
@@ -289,38 +351,116 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
     }
   }
 
+  function replacementScope(owner,c,target) {
+    if (!account.config.owners.canStartOrder(owner) || !target || !plans.has(target) || !c?.url || c.state!=='pending' || c.sku===target ||
+        !plans.has(c.sku) || inReview(c.orderId) || c.subscription) return;
+    return digest(JSON.stringify(['replace',owner,c.orderId,c.session,c.sku,target]));
+  }
+
+  // Only a verified initial receipt can enter waiting_terms. This action
+  // acknowledges the pinned order and never requests another payment.
+  function receiptReview(c) {
+    return !!s.get(`SELECT 1 FROM hosted_terms_windows w WHERE w.orderId=? AND
+      (w.ends<=? OR EXISTS(SELECT 1 FROM ai_adjustment_holds h WHERE h.payment=w.payment))`,c.orderId,Date.now());
+  }
+
+  function paidTerms(owner,c) {
+    if (!c?.session || c.owner!==owner || c.state!=='pending' || c.subscription || receiptReview(c)) return;
+    const pinned=s.get(`SELECT t.revision,n.payment FROM monthly_hosted_terms t
+      JOIN hosted_payment_notices n ON n.orderId=t.orderId
+      JOIN hosted_events e ON e.resource=n.payment AND e.kind='payment' AND e.state='waiting_terms'
+      WHERE t.orderId=? AND t.revision<>? ORDER BY n.observed,n.payment LIMIT 1`,c.orderId,managedTermsRevision);
+    if (pinned) return digest(JSON.stringify(['terms',owner,c.orderId,c.session,c.sku,pinned.payment,
+      pinned.revision,managedTermsRevision]));
+  }
+
+  function renewTerms(c,previous) {
+    check(s.run('UPDATE monthly_hosted_terms SET revision=? WHERE orderId=? AND revision=?',
+      managedTermsRevision,c.orderId,previous).changes,'monthly_confirmation');
+    s.audit('hosted_terms_renewed',c.orderId,{previous,revision:managedTermsRevision});
+  }
+
   async function checkout(user, planId, terms = user?.terms) {
     const owner = verified(user);
     const plan = plans.get(planId);
-    check(env.MONTHLY_ENROLL === 'open' && account && account.config.owners.canCheckout(owner),'monthly_closed');
-    check(plan && terms?.agree === true && terms.revision === managedTermsRevision &&
+    const confirming=terms?.termsScope!==undefined;
+    check(account && account.config.owners.canCheckout(owner) &&
+      (confirming || env.MONTHLY_ENROLL === 'open'),'monthly_closed');
+    const atDodo = env.MONTHLY_HOSTED_TERMS==='enabled' && terms?.atDodo===true && terms.agree===undefined;
+    check(plan && (atDodo || terms?.agree === true) && terms.revision === managedTermsRevision &&
       ['vi','en'].includes(terms.language) && terms.cents === plan.amount,'monthly_confirmation');
     check(!busy.has(owner),'checkout_in_review');
     busy.add(owner);
     try {
       const prior = s.contract(owner);
-      check(!prior || s.restartable(prior) ||
+      if (confirming) {
+        check(!atDodo && terms.agree===true && terms.replaceScope===undefined && prior?.sku===planId &&
+          typeof terms.termsScope==='string' && terms.termsScope===paidTerms(owner,prior),'monthly_confirmation');
+        s.ledger.requireOpen(owner);
+        await wake(Date.now()+500);
+        s.ledger.tx(()=>{
+          const current=s.contract(owner);
+          check(verified(user)===owner && current?.orderId===prior.orderId &&
+            terms.termsScope===paidTerms(owner,current),'monthly_confirmation');
+          const pinned=s.get('SELECT revision FROM monthly_hosted_terms WHERE orderId=?',current.orderId);
+          acceptTermsInTransaction(s,owner,terms);
+          renewTerms(current,pinned.revision);
+          check(s.run(`UPDATE hosted_events SET state='queued',attempts=0,nextAt=?
+            WHERE kind='payment' AND state='waiting_terms' AND resource IN
+            (SELECT payment FROM hosted_payment_notices WHERE orderId=?)`,Date.now(),current.orderId).changes,
+            'monthly_confirmation');
+        });
+        return {accepted:true};
+      }
+      const replace=terms.replaceScope!==undefined;
+      if (replace) check(!atDodo && terms.agree===true && typeof terms.replaceScope==='string' &&
+        terms.replaceScope===replacementScope(owner,prior,planId),'checkout_in_review');
+      check(replace || !prior || s.restartable(prior) ||
         (prior.state === 'pending' && prior.sku === planId && prior.url && !inReview(prior.orderId)),
         'checkout_in_review');
       if (!s.get('SELECT id FROM users WHERE id=?',owner)) s.ledger.issue(owner);
       s.ledger.requireOpen(owner);
-      acceptTerms(s,owner,terms);
+      if (atDodo) {
+        check(!prior || s.restartable(prior),'checkout_in_review');
+        hosted.add(owner);
+      } else acceptTerms(s,owner,terms);
       await wake(Date.now()+30000);
       const authorize = async () => {
         check(verified(user) === owner && env.MONTHLY_ENROLL === 'open' &&
-          account.config.owners.canCheckout(owner) && acceptedTerms(s,owner), 'identity');
+          account.config.owners.canCheckout(owner) && (hosted.has(owner) || acceptedTerms(s,owner)), 'identity');
         s.enabled('checkout',owner);
         return user;
       };
+      if (replace) {
+        // Validate the live product, webhook and coverage before retiring
+        // the buyer's original order. Checkout validates again on creation.
+        await payments.refreshReplacement();
+        check(await canOffer(owner,planId,prior,true), 'checkout_in_review');
+        // Reconcile promptly even if Dodo closes the old session but the response never arrives.
+        s.run('UPDATE monthly_pending SET nextAt=min(nextAt,?) WHERE orderId=?',Date.now()+30000,prior.orderId);
+        await payments.closeUnused(prior,async () => {
+          await authorize();
+          check(terms.replaceScope===replacementScope(owner,s.contract(owner),planId),'checkout_in_review');
+        });
+      }
       const url = await payments.checkout(owner,user.email,planId,authorize,1);
       const c = s.contract(owner);
       check(c?.state === 'pending' && c.sku === planId && c.url === url && checkoutURL.test(url),
         'checkout_in_review');
+      // A hosted session may outlive a terms revision. Rebind only this
+      // buyer's verified, still-pending order after explicit acceptance.
+      const pinned = s.get('SELECT revision FROM monthly_hosted_terms WHERE orderId=?',c.orderId);
+      if (pinned && pinned.revision!==managedTermsRevision) {
+        check(!atDodo && terms.agree===true && acceptedTerms(s,owner) && prior?.orderId===c.orderId &&
+          prior.session===c.session && c.owner===owner,'monthly_confirmation');
+        s.ledger.tx(()=>renewTerms(c,pinned.revision));
+      }
       return {url};
     } catch (error) {
       if (error?.status === 429 && error.retryAt && retryAfter()) return {retryAfter:retryAfter()};
       throw error;
     } finally {
+      hosted.delete(owner);
       busy.delete(owner);
       await wake(Date.now()+15000);
     }
@@ -385,7 +525,7 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
     return s.availableModels();
   }
 
-  async function canOffer(owner,planId,prior) {
+  async function canOffer(owner,planId,prior,allowSwitch=false) {
     if (env.MONTHLY_ENROLL !== 'open' || !account?.config.owners.canCheckout(owner) || retryAfter()) return false;
     try {
       const enabled = () => {
@@ -394,20 +534,21 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
       enabled();
       if (planId === undefined) return true;
       const resuming = prior?.state === 'pending' && prior.url && prior.sku === planId;
-      if (prior && !s.restartable(prior) && !resuming) return false;
+      const switching = allowSwitch && replacementScope(owner,prior,planId);
+      if (prior && !s.restartable(prior) && !resuming && !switching) return false;
       const offer = s.catalog.read().plans.find(p=>p.id===planId && p.available);
       if (!offer) return false;
       await payments.refreshOffers();
-      if (!resuming && offer.allowance > payments.newOrderLimit()) return false;
       const routes = await refreshRoutes();
+      if (!resuming && offer.allowance > payments.newOrderLimit(switching ? {owner,orderId:prior.orderId} : undefined)) return false;
       enabled();
       return !retryAfter() && enabledModels(s,offer.models,routes).length > 0;
     } catch { return false; }
   }
-  async function status(user,planId) {
+  async function status(user,planId,allowSwitch=false,withReceipt=false) {
     const owner = verified(user);
     s.ledger.requireOpen(owner);
-    const eligible = await canOffer(owner,planId,s.contract(owner));
+    const eligible = await canOffer(owner,planId,s.contract(owner),allowSwitch);
     const prior = s.contract(owner);
     if (!prior) return {...(s.get('SELECT 1 FROM grants WHERE owner=? LIMIT 1',owner)&&{hadPaidPeriod:true}),eligible,kind:'subscription',ready:false,paid:false,pending:false,autoRenew:false,retryAfter:retryAfter()};
     if (prior.state === 'pending') {
@@ -416,8 +557,21 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
     }
     if (s.current(owner)) await refreshRoutes().catch(() => []);
     if (credits && ai && s.current(owner) && !credits.ready(owner)) await credits.sync(owner);
+    const pendingKey=s.current(owner);
+    if (ai && pendingKey && !pendingKey.frozen && pendingKey.state==='active' &&
+        !s.get('SELECT 1 FROM ai_keys WHERE grantId=?',pendingKey.id)) await wake(Date.now()+500);
+    const liveUpgrade=prior?.subscription && env.MONTHLY_UPGRADE_CHECKOUT==='hosted' &&
+      env.MONTHLY_PLAN_CHANGES==='enabled' && env.MONTHLY_ENROLL==='open' && !retryAfter() &&
+      payments.upgradePending(prior) ? await payments.resumableUpgrade(owner).catch(()=>undefined) : undefined;
     const c = s.contract(owner);
     const g = s.current(owner);
+    const upgrading=g&&s.get("SELECT request,linkHoldVersion FROM hosted_upgrades WHERE orderId=? AND grantId=? AND state='pending'",
+      g.orderId,g.id);
+    const currentProof=upgrading && liveUpgrade?.version===upgrading.linkHoldVersion ? liveUpgrade : undefined;
+    const verifiedRequest=currentProof?.request===upgrading?.request ? currentProof : undefined;
+    // Pending upgrades suspend normal subscription reconciliation. A stale
+    // local flag must not assert renewal after a timeout, decline or restart.
+    const renew=upgrading && !verifiedRequest ? (currentProof?.stoppedGrant===g.id ? false : undefined) : c?.renew===1;
     const canResume = !c || s.restartable(c) || (c.state==='pending' && checkoutURL.test(c.url) &&
       !c.subscription && c.phase!=='paid' && !!s.get(`SELECT 1 FROM hosted_orders h
         WHERE h.orderId=? AND 'dodo:'||h.session=? AND NOT EXISTS (
@@ -426,14 +580,24 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
           AND NOT EXISTS (SELECT 1 FROM hosted_payment_notices n WHERE n.orderId=h.orderId)`,c.orderId,c.session,Date.now()));
     const state = {eligible:eligible && canResume,kind:'subscription',email:user.email,ready:false,paid:!!g,pending:c?.state === 'pending',
       review:c?.state === 'pending' && inReview(c.orderId),retryAfter:retryAfter(),
-      ...(g&&{periodTag:periodTag(g.id)}),plan:g?.plan ?? c?.sku,status:c?.state ?? 'new',renew:c?.renew === 1,autoRenew:c?.renew === 1,ends:g?.end};
+      ...(g&&{periodTag:periodTag(g.id)}),plan:g?.plan ?? c?.sku,status:c?.state ?? 'new',renew,autoRenew:renew,ends:g?.end};
     if (!g) {
       if (s.get('SELECT 1 FROM grants WHERE owner=? LIMIT 1',owner)) state.hadPaidPeriod=true;
+      if (state.pending && (receiptReview(c) || s.get(`SELECT 1 FROM hosted_payment_notices n
+          JOIN ai_adjustment_holds h ON h.payment='dodo:'||n.payment WHERE n.orderId=?`,c.orderId)))
+        return {...state,eligible:false,review:true,renewalReview:true,orderReview:true};
+      const termsScope=state.pending && paidTerms(owner,c);
+      if (termsScope) return {...state,eligible:false,termsScope};
       if (state.pending && state.eligible && !state.review && !state.retryAfter && plans.has(c.sku) &&
           !s.get(`SELECT 1 FROM hosted_payment_notices n JOIN hosted_events e ON e.resource=n.payment
             WHERE n.orderId IS NULL AND n.observed>=(SELECT created FROM orders WHERE id=?)
             AND e.kind='payment' AND e.state='queued' AND e.attempts=0 LIMIT 1`, c.orderId))
         state.resumePlan=c.sku;
+      if (allowSwitch && state.resumePlan && account.config.owners.canStartOrder(owner) && !s.get('SELECT 1 FROM hosted_payment_notices WHERE orderId IS NULL AND observed>=(SELECT created FROM orders WHERE id=?)',c.orderId)) {
+        state.canReplace=true;
+        const scope=replacementScope(owner,c,planId);
+        if(scope) state.replaceScope=scope;
+      }
       if (c?.subscription && c.phase==='paid' && c.state==='active' && c.renew===1) {
         const last=s.get(`SELECT p.plan,g.end FROM grants g JOIN ai_periods p ON p.grantId=g.id
           WHERE g.owner=? AND g.orderId=? ORDER BY g.start DESC LIMIT 1`,owner,c.orderId);
@@ -443,7 +607,9 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
       return state;
     }
     const k = s.get('SELECT state,cap FROM ai_keys WHERE grantId=?',g.id);
-    if (ai && !k && !g.frozen && g.state === 'active') await wake(Date.now()+500);
+    // Keep the paid session and its invoice in one synchronous ledger snapshot.
+    // A second RPC after returning a resumable link could race a settlement.
+    if (withReceipt===true) state.invoiceReceipt=receipt(user);
     const review = !!g.frozen || !!(k && k.state !== 'ready') ||
       !!s.get('SELECT 1 FROM monthly_retry WHERE grantId=? AND attempts>=8',g.id);
     const offer = s.catalog.read(g.revision).plans.find(p => p.id === g.plan);
@@ -455,7 +621,7 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
       (credits ? credits.ready(owner) : k.cap === g.credits) &&
       acceptedTerms(s,owner) && models.length && account?.config.owners.includes(owner));
     const win = windowsFor(s,g).find(w => w.fixed);
-    const upgradePending = !!s.get("SELECT 1 FROM hosted_upgrades WHERE orderId=? AND grantId=? AND state='pending'",g.orderId,g.id);
+    const upgradePending = !!upgrading;
     const reconciling = !!g.pending || upgradePending;
     const creditAvailable = !!(ready && !reconciling && credits?.spendable(owner));
     const cancellationPending = !!c?.subscription && payments.cancellationPending(c);
@@ -468,8 +634,12 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
         state.estimate={from:g.plan,target:planId,amount,credit,list};
       } catch {}
     }
-    return {...state,management:manager.selection(owner,planId),ready,review,upgradePending,cancellationPending,
-      ...manager.restrictions(owner,c),
+    const unavailable=upgradePending&&(!ready||review||state.retryAfter>0||cancellationPending||!!g.pending);
+    const restrictions=unavailable?{allowedTiers:[]}:manager.restrictions(owner,c,verifiedRequest);
+    const resumeUpgrade=upgradePending && !g.pending && ready && !review && !state.retryAfter &&
+      !cancellationPending && restrictions?.allowedTiers.length===1 && restrictions.allowedTiers[0];
+    return {...state,management:unavailable?{waiting:true}:manager.selection(owner,planId,false,verifiedRequest),ready,review,upgradePending,cancellationPending,
+      ...restrictions,...(resumeUpgrade && {resumeUpgrade}),
       reconciling,settling:reconciling,receiptReview:!!g.pending && jobs.receiptReview(g),
       attachments:ready && !!s.monthlyChat,images:ready && !!imageModels.length,imageModels:ready ? imageModels : [],
       models:ready ? models : [], defaultModel:ready ? (paidDefault(models) ?? models[0]) : undefined,

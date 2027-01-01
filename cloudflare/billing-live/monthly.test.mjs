@@ -1,6 +1,6 @@
 import {chatBinding} from './chat-binding.mjs';
 import {planForUser} from './app-plan.mjs';
-import {routes} from './customer.mjs';
+import {customerForAccount,routes} from './customer.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID, createHmac } from 'node:crypto';
@@ -72,6 +72,11 @@ async function fixture(t,overrides={}) {
     if (path === '/webhooks/whk_fixture') return send({id:'whk_fixture',
       url:merchant.origin+'/webhooks/dodo',disabled:false,filter_types:flags.events??dodoEvents});
     if (path === '/webhooks/whk_fixture/secret') return send({secret:env.DODO_SIGNING});
+    if (path === '/brands/bus_fixture/policies') return send({
+      brand_id:flags.policyBrand??'bus_fixture',
+      policies:{terms_of_service:'https://startupbot.ai/en/terms/',privacy_policy:'https://startupbot.ai/en/privacy/',
+        ...flags.policy},
+    },{status:flags.policyStatus??200});
     if (path.startsWith('/products/')) {
       const product = path.slice(10);
       if (product===env.PASS_PRODUCT || product===env.PRO_PRODUCT)
@@ -81,12 +86,17 @@ async function fixture(t,overrides={}) {
       const p = commercialPlans.find(x => 'pdt_'+x.id === product);
       assert.ok(p);
       return send({product_id:product,business_id:'bus_fixture',is_recurring:true,is_archived:false,
+        brand_id:flags.productBrand??'bus_fixture',
         metadata:{plan:p.id},price:{...base,type:'recurring_price',price:p.amount+(flags.drift??0)}});
     }
     if (path === '/checkouts') {
       const id = 'cks_'+(sessions.size+1);
       assert.equal(init.headers['Idempotency-Key'],data.metadata.order);
       assert.equal(data.return_url,merchant.origin+'/?checkout=returned');
+      assert.equal(data.feature_flags.single_page,true);
+      assert.equal(data.feature_flags.allow_customer_editing_business_name,true);
+      assert.equal(data.feature_flags.allow_customer_editing_tax_id,true);
+      assert.equal(data.minimal_address,false);
       assert.equal(data.feature_flags.allow_customer_editing_email,false);
       assert.equal(data.feature_flags.allow_tax_id,true);
       assert.equal(data.feature_flags.require_tax_id,false);
@@ -95,9 +105,26 @@ async function fixture(t,overrides={}) {
       if (flags.lost) throw Error('timeout');
       return send({session_id:id,checkout_url});
     }
+    if (path.startsWith('/checkouts/') && path.endsWith('/expire')) {
+      const session=sessions.get(path.split('/')[2]);
+      assert.equal(init.method,'POST');
+      assert.equal(init.headers['Idempotency-Key'],'expire-'+session.data.metadata.order);
+      session.expires_at=iso(Date.now()-1);
+      const result={...session};
+      if(flags.expiring)await flags.expiring(session,result);
+      return send(result);
+    }
     if (path.startsWith('/checkouts/')) return send(sessions.get(path.split('/')[2]));
-    if (path.startsWith('/payments/')) return send(payments.get(path.split('/')[2]));
-    if (path.startsWith('/subscriptions/')) return send(subscriptions.get(path.split('/')[2]));
+    if (path.startsWith('/payments/')) {
+      const reply=send(payments.get(path.split('/')[2]));
+      await flags.onPaymentResponse?.(path);
+      return reply;
+    }
+    if (path.startsWith('/subscriptions/')) {
+      const reply=send(subscriptions.get(path.split('/')[2]));
+      await flags.onSubResponse?.(path);
+      return reply;
+    }
     throw Error('unexpected_fixture_request');
   }
   function pay(session, renewal=false) {
@@ -1024,7 +1051,11 @@ async function managementFixture(t,initial=starter){
     const u=new URL(url),p=u.pathname;
     if(u.origin!=='https://live.dodopayments.com')return f.transport(url,init);
     if(init.method==='GET'){
-      if(p==='/payments')return send({items:[...f.payments.values()]});
+      if(p===path)await f.flags.onSubRead?.();
+      if(p==='/payments'){
+        await f.flags.onListRead?.();
+        return send({items:f.flags.listMissing?[]:(f.flags.paymentList??[...f.payments.values()])});
+      }
       return f.transport(url,init);
     }
     const body=init.body&&JSON.parse(init.body),key=init.headers['Idempotency-Key'];
@@ -1048,6 +1079,13 @@ async function managementFixture(t,initial=starter){
     writes.push({method:init.method,path:p,key,body});
     if(p===path+'/change-plan'&&body.effective_at==='immediately'){
       if(f.flags.ambiguous)throw Error('response lost');
+      await f.flags.beforeLink?.();
+      if(f.flags.link) {
+        // A valid newly issued Dodo link has a readable, unpaid receipt.
+        settle(false);
+        return send({payment_id:'pay_upgrade',payment_link:f.flags.link,
+        client_secret:'do-not-serialize',expires_on:iso(now+(f.flags.lifetime??600000))});
+      }
       return send({payment_id:'pay_upgrade'});
     }
     if(p===path+'/change-plan'&&body.effective_at==='next_billing_date'){
@@ -1077,16 +1115,17 @@ async function managementFixture(t,initial=starter){
     const {management:m}=await service.status(who,plan.id);
     return {...terms(plan),plan:plan.id,email:who.email,scope:m?.scope,action:m?.action};
   }
-  function settle(){
+  function settle(paid=true){
     const {body}=writes.find(w=>w.body?.effective_at==='immediately');
     const d=discounts.get(body.discount_codes[0]);
     const target=commercialPlans.find(row=>'pdt_'+row.id===body.product_id);
-    Object.assign(sub,{metadata:body.metadata,product_id:body.product_id,recurring_pre_tax_amount:target.amount,
+    if(paid)Object.assign(sub,{metadata:body.metadata,product_id:body.product_id,recurring_pre_tax_amount:target.amount,
       previous_billing_date:iso(now),next_billing_date:iso(now+month)});
     const p={...original,charge_type:'plan_change',payment_id:'pay_upgrade',checkout_session_id:null,
       metadata:body.metadata,discount_id:d?.discount_id??null,discounts:d?[{discount_id:d.discount_id}]:[],
       tax,total_amount:target.amount-(d?.amount??0)+tax,
       service_periods:[{subscription_id:sub.subscription_id,starts_at:iso(now),ends_at:iso(now+month),proration_factor:'1'}]};
+    if(!paid)p.status='requires_payment_method';
     f.payments.set(p.payment_id,p);
     return p;
   }
@@ -2649,4 +2688,1807 @@ test('do not advertise an old checkout before attributing an ID-only payment',as
   await service.tick();
   assert.equal((await service.status(buyer)).paid,true);
   assert.equal(f.sessions.size,1);
+});
+
+test('seller-managed checkout uses real prices for every tier and issues paid keys at full allowance',async t=>{
+  const f=await fixture(t,{MONTHLY_FUNDING_MODE:'seller-managed'});
+  f.or.options.credits.total_credits=1.756876;
+  f.or.options.credits.total_usage=0;
+  for (const plan of commercialPlans) {
+    const who=user('account-'+plan.id);
+    assert.equal((await f.service.status(who,plan.id)).eligible,true);
+    const session=await f.purchase(who,plan);
+    assert.equal(session.data.product_cart[0].product_id,'pdt_'+plan.id);
+    assert.equal(session.data.confirm,undefined);
+    const p=f.pay(session);
+    assert.equal(p.total_amount,plan.amount+p.tax);
+    await f.event('payment.succeeded',{payment_id:p.payment_id});
+    assert.equal(f.or.keys.at(-1).limit,plan.allowance/1e6);
+    assert.equal((await f.service.status(who)).ready,true);
+  }
+  assert.equal(f.or.keys.length,6);
+  assert.equal(f.sessions.size,6);
+  const low=await fixture(t,{MONTHLY_FUNDING_MODE:'seller-managed'});
+  low.or.options.credits.total_credits=1;
+  assert.equal((await low.service.status(buyer,'starter')).eligible,false);
+  await assert.rejects(low.purchase(),/funding_low/);
+  assert.equal(low.sessions.size,0);
+});
+
+for(const proof of ['valid','policy','stale','brand','missing-date']) test('Dodo checkout requires verified policy acceptance before activation: '+proof,async t=>{
+  const accepted=proof==='valid';
+  const f=await fixture(t,{MONTHLY_HOSTED_TERMS:'enabled'});
+  const plan=commercialPlans.find(p=>p.id==='max');
+  const intent={atDodo:true,language:'en',revision:managedTermsRevision,cents:plan.amount};
+  const {url}=await f.service.checkout(buyer,plan.id,intent);
+  const session=f.sessions.get(url.split('/').at(-1));
+  assert.equal(session.data.feature_flags.require_terms_acceptance,true);
+  assert.equal(session.data.feature_flags.allow_customer_editing_business_name,true);
+  assert.equal(session.data.feature_flags.single_page,true);
+  assert.equal(f.or.keys.length,0);
+  const count=()=>f.ledger.db.prepare("SELECT count(*) AS n FROM ai_history WHERE action='managed_model_terms'").get().n;
+  assert.equal(count(),0);
+  const paid=f.pay(session);
+  Object.assign(paid,{terms_accepted:true,terms_accepted_at:proof==='missing-date'?null:iso(Date.now()-(proof==='stale'?3600000:0)),
+    accepted_policies:[{brand_id:proof==='brand'?'bus_other':'bus_fixture',
+      terms_of_service:proof==='policy'?'https://example.org/terms':'https://startupbot.ai/en/terms/'}]});
+  const cold=await f.init();
+  assert.equal(await cold.hook(...f.delivery('payment.succeeded',{payment_id:paid.payment_id})),202);
+  await cold.tick();
+  assert.equal(count(),Number(accepted));
+  assert.equal((await cold.status(buyer)).ready,accepted);
+  assert.equal(f.or.keys.length,Number(accepted));
+});
+
+for(const valid of [true,false]) test('upgrade via Dodo link never uses a saved card and only resumes the bound quote, valid='+valid,async t=>{
+  const f=await managementFixture(t);
+  f.env.MONTHLY_PLAN_CHANGES='enabled';
+  f.env.MONTHLY_UPGRADE_CHECKOUT='hosted';
+  f.flags.link=valid?'https://checkout.dodopayments.com/payment/pay_upgrade':'https://checkout.dodopayments.com.example.org/';
+  const input=await f.selection(proPlan);
+  assert.equal((await f.service.status(buyer,proPlan.id)).management.paymentLink,true);
+  const quote=await f.service.manage(buyer,{...input,action:'quote'});
+  assert.equal(quote.amount+quote.credit,proPlan.amount);
+  assert.equal(quote.total,quote.amount+quote.tax);
+  const confirm={...input,quote:quote.quote,total:quote.total};
+  const result=await f.service.manage(buyer,confirm);
+  assert.equal(result.url,valid?f.flags.link:undefined);
+  assert.doesNotMatch(JSON.stringify(result),/client_secret|do-not-serialize/);
+  assert.equal(f.writes.length,1);
+  assert.equal(f.writes[0].body.collect_via_payment_link,true);
+  assert.equal(f.writes[0].body.return_url,'https://app.startupbot.ai/billing/return');
+  assert.equal(f.writes[0].body.on_payment_failure,'prevent_change');
+  const cold=await f.restart();
+  const pending=await cold.status(buyer,proPlan.id);
+  assert.equal(pending.plan,starter.id);
+  assert.equal(pending.management.resumeUrl,valid?f.flags.link:undefined);
+  assert.equal((await cold.status(buyer)).resumeUpgrade,valid?proPlan.id:undefined);
+  assert.equal((await cold.status(buyer,'ultra')).management.resumeUrl,undefined);
+  assert.equal((await cold.status(user('other'),proPlan.id)).management,undefined);
+  await assert.rejects(cold.manage(buyer,confirm));
+  assert.equal(f.writes.length,1);
+  f.advance(600001);
+  assert.equal((await cold.status(buyer,proPlan.id)).management.resumeUrl,undefined);
+});
+
+for (const mode of ['delayed','stale-scope','other-id','declined']) test('bound checkout link outcome: '+mode,async t=>{
+  const f=await managementFixture(t);
+  f.env.MONTHLY_PLAN_CHANGES='enabled';
+  f.env.MONTHLY_UPGRADE_CHECKOUT='hosted';
+  f.flags.link='https://checkout.dodopayments.com/payment/pay_upgrade';
+  const input=await f.selection(proPlan);
+  const quote=await f.service.manage(buyer,{...input,action:'quote'});
+  const confirm={...input,quote:quote.quote,total:quote.total};
+  if(mode==='stale-scope'){
+    delete f.env.MONTHLY_UPGRADE_CHECKOUT;
+    await assert.rejects((await f.restart()).manage(buyer,confirm),/subscription_changed/);
+    assert.equal(f.writes.length,0);
+    return;
+  }
+  await f.service.manage(buyer,confirm);
+  const initial={...f.sub};
+  f.advance(520000);
+  const payment=f.settle();
+  const cold=await f.restart();
+  if(mode==='declined'){
+    Object.assign(f.sub,initial);
+    payment.status='failed';
+    f.advance(90001);
+    await cold.tick();
+    assert.equal((await cold.status(buyer,'pro')).upgradePending,true);
+    f.advance(60000);
+    await cold.tick();
+    const state=await cold.status(buyer,'pro');
+    assert.equal(state.plan,'starter');
+    assert.equal(state.upgradePending,false);
+    assert.equal(state.management.action,'upgrade');
+    return;
+  }
+  if(mode==='other-id'){
+    payment.payment_id='pay_other';
+    f.payments.delete('pay_upgrade');
+    f.payments.set(payment.payment_id,payment);
+  }
+  const event=f.delivery('payment.succeeded',payment);
+  for(let i=0;i<2;i++){
+    assert.equal(await cold.hook(...event),202);
+    await cold.tick();
+  }
+  const state=await cold.status(buyer);
+  assert.equal(state.plan,mode==='delayed'?'pro':'starter');
+  assert.equal(state.upgradePending,mode!=='delayed');
+  assert.equal(f.writes.length,1);
+});
+
+
+for (const timing of ['before-response','invalid-url']) for(const status of ['failed','succeeded'])
+test('hosted upgrade ignores an unrelated '+status+' payment with identical metadata: '+timing,async t=>{
+  const f=await managementFixture(t);
+  Object.assign(f.env,{MONTHLY_PLAN_CHANGES:'enabled',MONTHLY_UPGRADE_CHECKOUT:'hosted'});
+  f.flags.link=timing==='invalid-url'?'https://example.org/':'https://checkout.dodopayments.com/payment/pay_upgrade';
+  const input=await f.selection(proPlan);
+  const quote=await f.service.manage(buyer,{...input,action:'quote'});
+  const original={...f.sub};
+  async function unrelated(){
+    f.advance(6000);
+    const p=f.settle();
+    f.payments.delete('pay_upgrade');
+    p.payment_id='pay_second';
+    p.status=status;
+    f.payments.set(p.payment_id,p);
+    if(status==='failed')Object.assign(f.sub,original);
+    const cold=await f.restart();
+    await cold.hook(...f.delivery('payment.'+status,p));
+    await cold.tick();
+    const state=await cold.status(buyer);
+    assert.equal(state.plan,'starter');
+    assert.equal(state.upgradePending,true);
+  }
+  let caught,checked=false;
+  if(timing==='before-response')f.flags.beforeLink=async()=>{try{await unrelated();checked=true}catch(error){caught=error}};
+  const response=await f.service.manage(buyer,{...input,quote:quote.quote,total:quote.total});
+  if(caught)throw caught;
+  if(timing==='before-response')assert.ok(checked);
+  if(timing==='invalid-url')await unrelated();
+  // The second success changed the provider subscription in this fixture.
+  // Do not direct the buyer to pay again. It still cannot settle this link.
+  assert.equal(response.url,timing==='invalid-url'||status==='succeeded'?undefined:f.flags.link);
+  assert.equal(f.ledger.db.prepare("SELECT linkPayment FROM hosted_upgrades WHERE state='pending'").get().linkPayment,'pay_upgrade');
+  assert.equal(f.writes.length,1);
+  const correct=f.settle();
+  const cold=await f.restart();
+  await cold.hook(...f.delivery('payment.succeeded',correct));
+  await cold.tick();
+  assert.equal((await cold.status(buyer)).plan,'pro');
+});
+
+async function hostedChange(t,mode){
+  const f=await managementFixture(t);
+  Object.assign(f.env,{MONTHLY_PLAN_CHANGES:'enabled',MONTHLY_UPGRADE_CHECKOUT:'hosted'});
+  f.flags.link='https://checkout.dodopayments.com/payment/pay_upgrade';
+  f.flags.ambiguous=mode==='lost';
+  if(mode==='boundary'){
+    // Dodo returned an unexpectedly long link despite adequate headroom.
+    f.flags.lifetime=960000;
+    f.advance(Date.parse(f.sub.next_billing_date)-Date.now()-720000);
+  }
+  const input=await f.selection(proPlan);
+  const quote=await f.service.manage(buyer,{...input,action:'quote'});
+  const result=await f.service.manage(buyer,{...input,quote:quote.quote,total:quote.total});
+  assert.equal(result.url,['lost','boundary'].includes(mode)?undefined:f.flags.link);
+  return f;
+}
+
+for(const mode of ['lost','boundary'])test('hosted upgrade settles once even across '+mode,async t=>{
+  const f=await hostedChange(t,mode);
+  const end=Date.parse(f.sub.next_billing_date);
+  f.advance(mode==='boundary'?1120000:520000);
+  const p=f.settle();
+  const service=await f.restart();
+  const delivery=f.delivery('payment.succeeded',p);
+  for(let i=0;i<3;i++){
+    await service.hook(...delivery);
+    await service.tick();
+    f.advance(30000);
+  }
+  const status=await service.status(buyer);
+  assert.equal(status.plan,'pro');
+  assert.equal(status.upgradePending,false);
+  assert.equal(f.writes.length,1);
+  const grants=f.ledger.db.prepare('SELECT start,end FROM grants ORDER BY start').all();
+  assert.equal(grants.length,2);
+  if(mode==='boundary'){
+    assert.equal(grants[0].end,end);
+    assert.equal(grants[1].start,end+400000);
+  }
+});
+
+for(const mode of ['expired','lost','processing','race'])test('hosted upgrade checks provider release before unlock: '+mode,async t=>{
+  const f=await hostedChange(t,mode);
+  const sub={...f.sub};
+  const p=f.settle();
+  Object.assign(f.sub,sub);
+  p.status=mode==='processing'?'processing':'requires_payment_method';
+  if(mode==='lost')f.payments.delete(p.payment_id);
+  const service=await f.restart();
+  f.advance(660001);
+  f.flags.onPreview=()=>{throw Error('PENDING_PLAN_CHANGE_EXISTS')};
+  await service.tick();
+  assert.equal((await service.status(buyer)).upgradePending,true);
+  f.flags.onPreview=()=>{if(mode==='race')p.status='processing'};
+  f.advance(300000);
+  await service.tick();
+  const status=await service.status(buyer,proPlan.id);
+  const held=['processing','race'].includes(mode);
+  assert.equal(status.upgradePending,held);
+  assert.equal(status.plan,'starter');
+  if(!held){
+    assert.equal(status.management.action,'upgrade');
+    assert.equal((await service.status(buyer,starter.id)).management.action,'cancel');
+  }
+  assert.equal(f.writes.length,1);
+});
+
+for(const [key,changed] of Object.entries({
+  product:{productBrand:'other'},brand:{policyBrand:'other'},unavailable:{policyStatus:403},
+  terms:{policy:{terms_of_service:'https://example.org/terms'}},privacy:{policy:{privacy_policy:null}},
+}))test('hosted checkout checks brand and current policies before creating the order: '+key,async t=>{
+  const f=await fixture(t,{MONTHLY_HOSTED_TERMS:'enabled'});
+  Object.assign(f.flags,changed);
+  const intent={atDodo:true,language:'en',revision:managedTermsRevision,cents:starter.amount};
+  await assert.rejects(f.service.checkout(buyer,starter.id,intent),/price_review|model_terms_required|dodo_unavailable/);
+  assert.equal(f.calls.includes('/checkouts'),false);
+  assert.equal(f.ledger.db.prepare('SELECT COUNT(*) n FROM orders').get().n,0);
+  for(const prop of Object.keys(changed))delete f.flags[prop];
+  assert.ok((await f.service.checkout(buyer,starter.id,intent)).url);
+});
+
+for(const mode of ['expired','lost','processing'])test('hosted expiry never wins against settlement during subscription read: '+mode,async t=>{
+  const f=await hostedChange(t,mode);
+  const sub={...f.sub},payment=f.settle(),paid={...f.sub};
+  Object.assign(f.sub,sub);
+  payment.status='requires_payment_method';
+  if(mode==='lost')f.payments.delete(payment.payment_id);
+  const service=await f.restart();
+  f.advance(661000);
+  let observed=false;
+  f.flags.onSubRead=async()=>{
+    delete f.flags.onSubRead;
+    // The payment projection can lag behind a success notice during this GET.
+    if(mode==='processing')payment.status='processing';
+    else assert.equal(await service.hook(...f.delivery('payment.succeeded',{...payment,status:'succeeded'})),202);
+    observed=true;
+  };
+  await service.tick();
+  assert.ok(observed);
+  assert.equal((await service.status(buyer)).upgradePending,true);
+  Object.assign(f.sub,paid);
+  payment.status='succeeded';
+  f.payments.set(payment.payment_id,payment);
+  for(let i=0;i<3;i++){f.advance(300001);await service.tick()}
+  const status=await service.status(buyer);
+  assert.equal(status.plan,'pro');
+  assert.equal(status.upgradePending,false);
+  assert.equal(f.ledger.db.prepare('SELECT count(*) n FROM grants').get().n,2);
+  assert.equal(f.writes.length,1);
+});
+
+test('hosted checkout recovers a genuinely paid upgrade despite a declined lookalike and a lost response',async t=>{
+  const f=await hostedChange(t,'lost');
+  const sub={...f.sub},p=f.settle();
+  Object.assign(f.sub,sub);
+  f.payments.delete(p.payment_id);
+  f.payments.set('pay_second',{...p,payment_id:'pay_second',status:'failed'});
+  const service=await f.restart();
+  f.flags.onPreview=()=>{throw Error('PENDING_PLAN_CHANGE_EXISTS')};
+  for(const delay of [61000,460000]){
+    f.advance(delay);
+    await service.tick();
+    assert.equal((await service.status(buyer)).upgradePending,true);
+    assert.equal(f.ledger.db.prepare("SELECT linkPayment FROM hosted_upgrades WHERE state='pending'").get().linkPayment,'');
+  }
+  const paid=f.settle();
+  await service.hook(...f.delivery('payment.succeeded',paid));
+  await service.tick();
+  assert.equal((await service.status(buyer)).plan,'pro');
+  assert.equal(f.writes.length,1);
+});
+
+for(const enabled of ['enabled','disabled'])test('hosted checkout releases an abandoned payment in servicing with changes '+enabled,async t=>{
+  const f=await hostedChange(t,'expired');
+  const sub={...f.sub},p=f.settle();
+  Object.assign(f.sub,sub);
+  p.status='requires_payment_method';
+  f.env.MONTHLY_ENROLL='servicing';
+  f.env.MONTHLY_PLAN_CHANGES=enabled;
+  const service=await f.restart();
+  f.advance(661000);
+  await service.tick();
+  assert.equal((await service.status(buyer)).upgradePending,false);
+  assert.equal((await service.status(buyer,starter.id)).management?.action,enabled==='enabled'?'cancel':undefined);
+  assert.equal((await service.status(buyer,proPlan.id)).management,undefined);
+  assert.equal(f.writes.length,1);
+});
+
+test('ID-only success outlives stale subscription and payment list after a lost hosted response',async t=>{
+  const f=await hostedChange(t,'lost');
+  const sub={...f.sub},p=f.settle(),paid={...f.sub};
+  Object.assign(f.sub,sub);
+  f.flags.listMissing=true;
+  let service=await f.restart();
+  f.advance(661000);
+  let delivered=false;
+  f.flags.onSubRead=async()=>{
+    delete f.flags.onSubRead;
+    assert.equal(await service.hook(...f.delivery('payment.succeeded',{payment_id:p.payment_id})),202);
+    delivered=true;
+  };
+  for(let i=0;i<3;i++){
+    await service.tick();
+    f.advance(2100);
+    service=await f.restart();
+  }
+  assert.equal(delivered,true);
+  assert.equal((await service.status(buyer)).upgradePending,true);
+  assert.equal(f.ledger.db.prepare("SELECT linkNotice FROM hosted_upgrades WHERE state='pending'").get().linkNotice,1);
+  Object.assign(f.sub,paid);
+  f.flags.listMissing=false;
+  await service.tick();
+  f.advance(300001);
+  await service.tick();
+  assert.equal((await service.status(buyer)).plan,'pro');
+  assert.equal(f.ledger.db.prepare('SELECT count(*) n FROM grants').get().n,2);
+  assert.equal(f.writes.length,1);
+});
+
+test('lost checkout rechecks payment state after the final list read',async t=>{
+  const f=await hostedChange(t,'lost');
+  const sub={...f.sub},payment=f.settle(),paid={...f.sub};
+  Object.assign(f.sub,sub);
+  payment.status='requires_payment_method';
+  let lists=0;
+  f.flags.onListRead=()=>{if(++lists===2)payment.status='succeeded'};
+  const service=await f.restart();
+  f.advance(661000);
+  await service.tick();
+  assert.equal(lists,2);
+  assert.equal((await service.status(buyer)).upgradePending,true);
+  Object.assign(f.sub,paid);
+  await service.hook(...f.delivery('payment.succeeded',payment));
+  await service.tick();
+  assert.equal((await service.status(buyer)).plan,'pro');
+  assert.equal(f.writes.length,1);
+});
+
+test('a lost expired upgrade waits for an unrelated notice without exhausting retries and resumes after attribution',async t=>{
+  const f=await hostedChange(t,'lost');
+  const db=f.ledger.db;
+  f.advance(661000);
+  db.prepare("INSERT INTO hosted_payment_notices VALUES('pay_unknown',NULL,?)").run(Date.now());
+  db.prepare("UPDATE hosted_events SET attempts=15 WHERE kind='upgrade'").run();
+  const state=()=>db.prepare("SELECT state FROM hosted_events WHERE kind='upgrade'").get().state;
+  const service=await f.restart();
+  await service.tick();
+  assert.equal(state(),'waiting_notice');
+  for(let i=0;i<17;i++){f.advance(300001);await service.tick()}
+  assert.equal(state(),'waiting_notice');
+  assert.equal((await service.status(buyer)).upgradePending,true);
+  db.prepare("DELETE FROM hosted_payment_notices WHERE payment='pay_unknown'").run();
+  const cold=await f.restart();
+  await cold.tick();
+  assert.equal(state(),'processed');
+  const status=await cold.status(buyer,starter.id);
+  assert.equal(status.upgradePending,false);
+  assert.equal(status.management.action,'cancel');
+  assert.equal(f.writes.length,1);
+});
+
+test('a delayed paid upgrade is polled even if another ID-only receipt stays unattributed',async t=>{
+  const f=await hostedChange(t,'lost');
+  const db=f.ledger.db, old={...f.sub};
+  const p=f.settle(),paid={...f.sub};
+  Object.assign(f.sub,old);
+  f.flags.listMissing=true;
+  f.advance(661000);
+  db.prepare("INSERT INTO hosted_payment_notices VALUES('pay_unassigned',NULL,?)").run(Date.now());
+  db.prepare("UPDATE hosted_events SET attempts=15 WHERE kind='upgrade'").run();
+  const service=await f.restart();
+  const event=()=>db.prepare("SELECT state,nextAt FROM hosted_events WHERE kind='upgrade'").get();
+  assert.equal(await service.tick(),event().nextAt);
+  assert.equal(event().state,'waiting_notice');
+  assert.ok(event().nextAt>Date.now() && event().nextAt<=Date.now()+300000);
+  f.flags.listMissing=false;
+  Object.assign(f.sub,paid);
+  f.advance(300001);
+  const cold=await f.restart();
+  await cold.tick();
+  assert.equal((await cold.status(buyer)).plan,'pro');
+  assert.equal(event().state,'processed');
+  assert.ok(db.prepare("SELECT 1 FROM hosted_payment_notices WHERE payment='pay_unassigned'").get());
+  await cold.hook(...f.delivery('payment.succeeded',p));
+  await cold.tick();
+  assert.equal(db.prepare('SELECT count(*) n FROM grants').get().n,2);
+  assert.equal(f.writes.length,1);
+});
+
+for(const source of ['session','read','webhook'])test('positive evidence survives stale expiry and hides paid upgrade link: '+source,async t=>{
+  const f=await hostedChange(t,source==='session'?'lost':'normal');
+  const original={...f.sub},payment=f.settle(),paid={...f.sub};
+  Object.assign(f.sub,original);
+  const service=await f.restart();
+  if(source==='session'){
+    f.flags.listMissing=true;
+    f.payments.delete(payment.payment_id);
+    await service.hook(...f.delivery('payment.succeeded',{payment_id:payment.payment_id,checkout_session_id:'cks_upgrade'}));
+  }else{
+    if(source==='webhook'){
+      await service.hook(...f.delivery('payment.succeeded',{payment_id:payment.payment_id}));
+    }else{
+      f.advance(6000);
+      await service.tick();
+    }
+    const status=await service.status(buyer,proPlan.id);
+    assert.equal(status.management.resumeUrl,undefined);
+    assert.deepEqual(status.allowedTiers,[]);
+    payment.status='requires_payment_method';
+  }
+  f.advance(661000);
+  const cold=await f.restart();
+  await cold.tick();
+  assert.equal((await cold.status(buyer)).upgradePending,true);
+  Object.assign(f.sub,paid);
+  f.flags.listMissing=false;
+  payment.status='succeeded';
+  f.payments.set(payment.payment_id,payment);
+  f.advance(300001);
+  await cold.tick();
+  assert.equal((await cold.status(buyer)).plan,'pro');
+  assert.equal(f.ledger.db.prepare('SELECT count(*) n FROM grants').get().n,2);
+  assert.equal(f.writes.length,1);
+});
+
+for(const status of ['failed','cancelled','requires_payment_method','processing'])test('each declined upgrade retry verified before release: '+status,async t=>{
+  const f=await hostedChange(t,'lost');
+  const sub={...f.sub},p=f.settle();
+  Object.assign(f.sub,sub);
+  p.status='failed';
+  f.payments.set('pay_retry',{...p,payment_id:'pay_retry',status});
+  const service=await f.restart();
+  f.advance(661000);
+  f.flags.onPreview=()=>{throw Error('PENDING_PLAN_CHANGE_EXISTS')};
+  await service.tick();
+  assert.equal((await service.status(buyer)).upgradePending,true);
+  delete f.flags.onPreview;
+  f.advance(300001);
+  await service.tick();
+  const state=await service.status(buyer,starter.id);
+  assert.equal(state.upgradePending,status==='processing');
+  if(status!=='processing')assert.equal(state.management.action,'cancel');
+  assert.equal(f.writes.length,1);
+});
+
+for(const data of [{payment_id:'pay_upgrade'},{payment_id:'pay_upgrade',checkout_session_id:'cks_new'},
+  {payment_id:'pay_second'}])test('a success during link creation suppresses only its exact payment '+JSON.stringify(data),async t=>{
+  const f=await managementFixture(t);
+  Object.assign(f.env,{MONTHLY_PLAN_CHANGES:'enabled',MONTHLY_UPGRADE_CHECKOUT:'hosted'});
+  f.flags.link='https://checkout.dodopayments.com/payment/pay_upgrade';
+  const input=await f.selection(proPlan);
+  const quote=await f.service.manage(buyer,{...input,action:'quote'});
+  f.flags.beforeLink=async()=>{await f.service.hook(...f.delivery('payment.succeeded',data))};
+  const result=await f.service.manage(buyer,{...input,quote:quote.quote,total:quote.total});
+  const received=data.payment_id==='pay_upgrade';
+  assert.equal(result.url,received?undefined:f.flags.link);
+  const service=await f.restart();
+  assert.equal((await service.status(buyer,proPlan.id)).management.resumeUrl,received?undefined:f.flags.link);
+  assert.equal((await service.status(buyer)).resumeUpgrade,received?undefined:proPlan.id);
+  assert.equal(f.writes.length,1);
+});
+
+for(const status of ['processing','failed','cancelled'])test('bound link stays held until Dodo release or success · '+status,async t=>{
+  const f=await hostedChange(t,'expired');
+  const original={...f.sub},p=f.settle(),upgraded={...f.sub};
+  Object.assign(f.sub,original);
+  p.status=status;
+  const service=await f.restart();
+  f.advance(12000);
+  await service.tick();
+  const state=await service.status(buyer,proPlan.id);
+  assert.equal(state.upgradePending,true);
+  assert.equal(state.resumeUpgrade,undefined);
+  assert.equal(state.management?.resumeUrl,undefined);
+  if(status==='processing'){
+    p.status='requires_payment_method';
+    f.advance(60000);
+    await service.tick();
+    assert.equal((await service.status(buyer,proPlan.id)).management.resumeUrl,f.flags.link);
+  }
+  Object.assign(f.sub,upgraded);
+  p.status='succeeded';
+  await service.hook(...f.delivery('payment.succeeded',p));
+  await service.tick();
+  assert.equal((await service.status(buyer)).plan,'pro');
+});
+
+for(const paid of [true,false])test('renewal cannot reject a payable hosted upgrade · '+paid,async t=>{
+  const f=await hostedChange(t,'boundary');
+  f.advance(720000);
+  const renewal=f.pay(f.session,true);
+  const service=await f.restart();
+  await service.hook(...f.delivery('payment.succeeded',renewal));
+  await service.tick();
+  const state=()=>f.query('SELECT state FROM hosted_upgrades').state;
+  assert.equal(f.query('SELECT count(*) n FROM hosted_renewal_holds').n,1);
+  assert.equal(state(),'pending');
+  f.advance(7000);
+  const p=f.settle();
+  if(paid){
+    f.subscriptions.set(p.subscription_id,f.sub);
+    await service.hook(...f.delivery('payment.succeeded',{payment_id:renewal.payment_id}));
+    await service.hook(...f.delivery('payment.succeeded',p));
+  }else{
+    p.status='cancelled';
+    f.advance(540000);
+  }
+  for(let i=0;i<4;i++){await service.tick();f.advance(30000)}
+  const hold=f.query('SELECT * FROM hosted_renewal_holds');
+  if(paid){
+    assert.equal(hold.payment,'dodo:'+renewal.payment_id);
+    assert.equal(hold.amount+hold.tax,renewal.total_amount);
+    assert.equal(f.query("SELECT state FROM hosted_events WHERE kind='payment' AND resource=?",renewal.payment_id).state,'review');
+    const notice=()=>f.query('SELECT 1 FROM hosted_payment_notices WHERE payment=?',renewal.payment_id);
+    assert.equal(notice(),undefined);
+    const selected=await f.selection(ultra);
+    const quote=await service.manage(buyer,{...selected,action:'quote'});
+    f.flags.ambiguous=true;
+    await service.manage(buyer,{...selected,quote:quote.quote,total:quote.total});
+    await service.hook(...f.delivery('payment.succeeded',{payment_id:renewal.payment_id}));
+    assert.equal(notice(),undefined);
+    // A stale notice may have been persisted before this version started.
+    f.ledger.db.prepare('INSERT INTO hosted_payment_notices VALUES(?,NULL,?)').run(renewal.payment_id,Date.now());
+    for(let i=0;i<8;i++){await (await f.restart()).tick();f.advance(300001)}
+    assert.equal(notice(),undefined);
+    assert.deepEqual(f.query('SELECT * FROM hosted_renewal_holds'),hold);
+    assert.equal(f.query('SELECT state FROM hosted_upgrades WHERE request=?',quote.quote).state,'rejected');
+  }else assert.equal(hold,undefined);
+  assert.equal(state(),paid?'paid':'rejected');
+  assert.equal((await service.status(buyer)).plan,paid?'pro':'starter');
+  assert.equal(f.query('SELECT count(*) n FROM grants').n,2);
+});
+
+for(const wait of [false,true])test('ordinary renewal with order metadata waits for an unacknowledged link without losing retries · '+wait,async t=>{
+  const f=await hostedChange(t,'lost');
+  f.advance(Date.parse(f.sub.next_billing_date)-Date.now());
+  const renewal=f.pay(f.session,true);
+  renewal.metadata=f.session.data.metadata;
+  const service=await f.restart(),db=f.ledger.db;
+  const payment=()=>db.prepare("SELECT state,attempts FROM hosted_events WHERE kind='payment' AND resource=?").get(renewal.payment_id);
+  if(wait)db.prepare("INSERT INTO hosted_payment_notices VALUES(?,NULL,?)").run('pay_unrelated',Date.now());
+  await service.hook(...f.delivery('payment.succeeded',renewal));
+  for(let i=0;i<20;i++){await service.tick();f.advance(300001)}
+  assert.equal(f.query('SELECT linkNotice FROM hosted_upgrades').linkNotice,0);
+  if(wait){
+    assert.equal(payment().state,'waiting_upgrade');
+    assert.equal(payment().attempts,0);
+    db.prepare("DELETE FROM hosted_payment_notices WHERE payment='pay_unrelated'").run();
+    for(let i=0;i<3;i++){await service.tick();f.advance(300001)}
+  }
+  assert.equal(payment().state,'processed');
+  assert.equal(f.query('SELECT state FROM hosted_upgrades').state,'rejected');
+  assert.equal(f.query('SELECT count(*) n FROM grants').n,2);
+  assert.equal((await service.status(buyer)).plan,'starter');
+});
+
+test('an initiated hosted payment can finish processing after the link expires',async t=>{
+  const f=await hostedChange(t,'expired');
+  const original={...f.sub},p=f.settle();
+  Object.assign(f.sub,original);
+  p.status='processing';
+  f.advance(12000);
+  const service=await f.restart();
+  await service.tick();
+  assert.equal((await service.status(buyer,proPlan.id)).resumeUpgrade,undefined);
+  f.advance(900000);
+  const receipt=f.settle();
+  await service.hook(...f.delivery('payment.succeeded',receipt));
+  await service.tick();
+  assert.equal((await service.status(buyer)).plan,'pro');
+  assert.equal(f.query('SELECT count(*) n FROM grants').n,2);
+});
+
+for(const outcome of ['empty','failed','cancelled','processing','paid','notice','wrong-id','still-open','rate-limit']){
+ test('switch a verified unfinished checkout only after Dodo closure · '+outcome,async t=>{
+  const f=await fixture(t);
+  const old=await f.purchase(buyer,ultra);
+  old.created_at=iso(Date.now()-60000);
+  old.expires_at=iso(Date.now()+3600000);
+  if (outcome==='failed'||outcome==='cancelled') Object.assign(old,{payment_id:'pay_declined',payment_status:outcome});
+  const current=await f.service.status(buyer,proPlan.id,true);
+  assert.equal(current.canReplace,true);
+  assert.equal(current.resumePlan,ultra.id);
+  const request={...terms(proPlan),replaceScope:current.replaceScope};
+  const submit=()=>f.service.checkout(buyer,proPlan.id,request);
+  await assert.rejects(f.service.checkout(buyer,starter.id,{...terms(starter),replaceScope:request.replaceScope}));
+  await assert.rejects(f.service.checkout(buyer,proPlan.id,terms(proPlan)));
+  assert.equal(f.calls.filter(c=>c.endsWith('/expire')).length,0);
+  f.flags.expiring=async(session,response)=>{
+    if(outcome==='wrong-id')response.id='cks_other';
+    if(outcome==='still-open')session.expires_at=iso(Date.now()+1800000);
+    if(outcome==='processing')Object.assign(session,{payment_id:'pay_active',payment_status:'processing'});
+    if(outcome==='paid')f.pay(session);
+    if(outcome==='notice')await f.service.hook(...f.delivery('payment.succeeded',{payment_id:'pay_unknown'}));
+  };
+  if(outcome==='rate-limit')f.flags.limited='/checkouts/'+old.id+'/expire';
+  if(['empty','failed','cancelled'].includes(outcome)){
+    const {url}=await submit();
+    const target=f.sessions.get(url.split('/').at(-1));
+    assert.equal(target.data.product_cart[0].product_id,'pdt_'+proPlan.id);
+    assert.equal(f.query('SELECT state FROM orders WHERE id=?',old.data.metadata.order).state,'expired');
+    await assert.rejects(submit());
+    assert.equal(f.sessions.size,2);
+  }else{
+    if(outcome==='rate-limit')assert.ok((await submit()).retryAfter>0);
+    else await assert.rejects(submit());
+    assert.equal(f.sessions.size,1);
+    assert.equal(f.query('SELECT retired FROM ai_contracts WHERE orderId=?',old.data.metadata.order).retired,0);
+    if(outcome==='paid'){
+      await f.service.tick();
+      assert.equal((await f.service.status(buyer)).plan,ultra.id);
+      assert.equal(f.query('SELECT count(*) n FROM grants').n,1);
+    }
+  }
+  assert.equal(f.calls.filter(c=>c.endsWith('/expire')).length,1);
+ });
+}
+
+test('no hosted link is requested when the current month ends in two minutes',async t=>{
+  const f=await managementFixture(t);
+  Object.assign(f.env,{MONTHLY_PLAN_CHANGES:'enabled',MONTHLY_UPGRADE_CHECKOUT:'hosted'});
+  f.advance(Date.parse(f.sub.next_billing_date)-Date.now()-120000);
+  const input=await f.selection(proPlan);
+  assert.equal(input.action,undefined);
+  await assert.rejects(f.service.manage(buyer,{...input,action:'quote'}));
+  assert.equal(f.writes.length,0);
+  assert.equal((await f.selection(starter)).action,'cancel');
+});
+
+test('closing sales removes the resume link but preserves the original pending payment',async t=>{
+  const f=await hostedChange(t,'normal');
+  assert.equal((await f.service.status(buyer,proPlan.id)).management.resumeUrl,f.flags.link);
+  f.env.MONTHLY_ENROLL='servicing';
+  const read=await f.service.status(buyer,proPlan.id);
+  assert.equal(read.management?.resumeUrl,undefined);
+  assert.deepEqual(read.allowedTiers,[]);
+  assert.equal(read.upgradePending,true);
+  assert.equal(f.writes.length,1);
+});
+
+test('slow processing reaches a verified decline after sixteen checks without resubmission',async t=>{
+  const f=await hostedChange(t,'expired');
+  const original={...f.sub},p=f.settle();
+  Object.assign(f.sub,original);
+  p.status='processing';
+  for(let i=0;i<17;i++){f.advance(901000);await f.service.tick()}
+  const row=f.query("SELECT state,attempts,nextAt FROM hosted_events WHERE kind='upgrade'");
+  assert.equal(row.state,'queued');assert.ok(row.attempts>=16&&row.nextAt>Date.now());
+  p.status='failed';f.advance(901000);
+  await (await f.restart()).tick();
+  assert.equal(f.query("SELECT state FROM hosted_upgrades").state,'rejected');
+  assert.equal(f.writes.length,1);
+});
+
+for(const status of ['expired','cancelled'])test('a terminal subscription unlocks a cancelled hosted payment · '+status,async t=>{
+  const f=await hostedChange(t,'expired');
+  const original={...f.sub},p=f.settle();
+  Object.assign(f.sub,original,{status});
+  p.status='cancelled';
+  f.advance(700000);
+  const cold=await f.restart();
+  await cold.tick();
+  assert.equal(f.query('SELECT state FROM hosted_upgrades').state,'rejected');
+  assert.equal(f.query('SELECT state FROM ai_contracts').state,'canceled');
+  assert.equal(f.writes.length,1);
+});
+
+for(const paymentFirst of [true,false])test('two payments in the same tick keep the overlapping receipt · '+paymentFirst,async t=>{
+  const f=await hostedChange(t,'boundary');
+  f.advance(720000);
+  const renewal=f.pay(f.session,true);
+  f.advance(6000);
+  const paid=f.settle();
+  f.subscriptions.set(paid.subscription_id,f.sub);
+  const cold=await f.restart();
+  for(const item of paymentFirst?[paid,renewal]:[renewal,paid])
+    await cold.hook(...f.delivery('payment.succeeded',item));
+  for(let n=0;n<3;n++){await cold.tick();f.advance(60000)}
+  assert.equal(f.query('SELECT count(*) n FROM grants').n,2);
+  assert.equal(f.query('SELECT payment FROM hosted_renewal_holds').payment,'dodo:'+renewal.payment_id);
+  assert.equal(f.query("SELECT state FROM hosted_events WHERE kind='payment' AND resource=?",renewal.payment_id).state,'review');
+  assert.equal(f.query('SELECT state FROM hosted_upgrades').state,'paid');
+});
+
+test('a disputed old-tier renewal is retained while awaiting a hosted payment decision',async t=>{
+  const f=await hostedChange(t,'lost');
+  f.advance(Date.parse(f.sub.next_billing_date)-Date.now());
+  const renewal=f.pay(f.session,true);
+  renewal.disputes=[{status:'open'}];
+  f.ledger.db.prepare("INSERT INTO hosted_payment_notices VALUES('pay_unrelated',NULL,?)").run(Date.now());
+  const cold=await f.restart();
+  await cold.hook(...f.delivery('payment.succeeded',renewal));
+  for(let n=0;n<17;n++){await cold.tick();f.advance(300001)}
+  assert.equal(f.query("SELECT state FROM hosted_events WHERE kind='payment' AND resource=?",renewal.payment_id).state,'waiting_upgrade');
+  f.ledger.db.prepare("DELETE FROM hosted_payment_notices WHERE payment='pay_unrelated'").run();
+  for(let n=0;n<3;n++){await cold.tick();f.advance(300001)}
+  assert.equal(f.query("SELECT frozen FROM ai_periods p JOIN grants g ON g.id=p.grantId WHERE g.payment=?",'dodo:'+renewal.payment_id).frozen,1);
+});
+
+for (const result of ['lost','stale','older-cache','paid','processing','still-open','notice']) {
+  test('restart after an interrupted checkout switch · '+result, async t=>{
+    let now=Date.now();
+    t.mock.method(Date,'now',()=>now);
+    const f=await fixture(t);
+    const old=await f.purchase(buyer,ultra);
+    const order=old.data.metadata.order;
+    old.created_at=iso(now-60000);
+    old.expires_at=iso(now+hour);
+    now+=30000;
+    await f.service.tick(); // Persist the original (later) deadline.
+    const {replaceScope}=await f.service.status(buyer,proPlan.id,true);
+    assert.ok(replaceScope);
+    f.flags.expiring=async(session,reply)=>{
+      if (result==='stale') { reply.expires_at=iso(now+hour); return; }
+      if (result==='still-open') session.expires_at=iso(now+hour);
+      throw Error('interrupted while closing');
+    };
+    await assert.rejects(f.service.checkout(buyer,proPlan.id,{...terms(proPlan),replaceScope}));
+    if (result==='older-cache') old.expires_at=iso(now-10000);
+    if (result==='paid') f.pay(old);
+    if (result==='processing') Object.assign(old,{payment_id:'pay_active',payment_status:'processing'});
+    if (result==='notice') await f.service.hook(...f.delivery('payment.succeeded',{payment_id:'pay_other'}));
+    now+=61000;
+    const service=await f.init();
+    await service.tick();
+    const released=result==='lost'||result==='stale';
+    assert.equal(f.query("SELECT state FROM orders WHERE id=?",order).state==='expired',released);
+    assert.equal(f.calls.filter(c=>c.endsWith('/expire')).length,1);
+    assert.equal(f.sessions.size,1);
+    if (released) {
+      assert.equal(f.query('SELECT count(*) n FROM grants').n,0);
+      await service.checkout(buyer,proPlan.id,terms(proPlan));
+      assert.equal(f.sessions.size,2);
+    }
+  });
+}
+
+test('delayed upgrade attribution survives missing link and a stale subscription read',async t=>{
+  const f=await hostedChange(t,'lost');
+  const sub={...f.sub},p=f.settle(),paid={...f.sub},metadata=p.metadata;
+  p.metadata={order:metadata.order};
+  Object.assign(f.sub,sub);
+  f.flags.listMissing=true;
+  let service=await f.restart();
+  await service.hook(...f.delivery('payment.succeeded',{payment_id:p.payment_id}));
+  await service.tick();
+  f.advance(661000);
+  service=await f.restart();
+  await service.tick();
+  assert.equal((await service.status(buyer)).upgradePending,true);
+  assert.equal(f.query('SELECT orderId FROM hosted_payment_notices WHERE payment=?',p.payment_id).orderId,metadata.order);
+  Object.assign(f.sub,paid);
+  p.metadata=metadata;
+  f.flags.listMissing=false;
+  f.advance(300001);
+  await service.tick();
+  assert.equal((await service.status(buyer)).plan,'pro');
+  assert.equal(f.query('SELECT count(*) n FROM grants').n,2);
+  assert.equal(f.writes.length,1);
+});
+
+test('delisting leaves the original checkout usable but never issues a switch',async t=>{
+  const f=await fixture(t);
+  const old=await f.purchase(buyer,ultra);
+  const {replaceScope}=await f.service.status(buyer,proPlan.id,true);
+  assert.ok(replaceScope);
+  const config=JSON.parse(f.env.MONTHLY_CONFIG);
+  Object.assign(config.merchant,{liveAccess:'listed',owners:['other']});
+  f.env.MONTHLY_CONFIG=JSON.stringify(config);
+  const service=await f.init();
+  assert.equal((await service.status(buyer,proPlan.id,true)).eligible,false);
+  assert.equal((await service.status(buyer,undefined,true)).canReplace,undefined);
+  assert.equal((await service.status(buyer,ultra.id,true)).resumePlan,ultra.id);
+  await assert.rejects(service.checkout(buyer,proPlan.id,{...terms(proPlan),replaceScope}));
+  assert.equal(f.calls.some(url=>url.endsWith('/expire')),false);
+  assert.equal(f.query('SELECT retired FROM ai_contracts WHERE orderId=?',old.data.metadata.order).retired,0);
+});
+
+for (const [limit,cash,expected] of [[881,881,true],[880,880,false],[881,2,true],[880,2,false],[881,1,false]]) {
+  test('switch projects only its own reservation with limit '+limit+' and cash '+cash,async t=>{
+    const f=await fixture(t);
+    const old=await f.purchase(buyer,commercialPlans.find(p=>p.id==='max'));
+    const other=await f.purchase(user('other'),proPlan);
+    for(const session of [old,other]) session.created_at=iso(Date.now()-60000);
+    f.or.options.credits.total_credits=cash;
+    f.or.options.limit=limit;
+    if(cash!==limit) f.env.MONTHLY_FUNDING_MODE='seller-managed';
+    const service=await f.init();
+    const offer=await service.status(buyer,ultra.id,true);
+    assert.equal(offer.eligible,expected);
+    if(expected) {
+      const next=await service.checkout(buyer,ultra.id,{...terms(ultra),replaceScope:offer.replaceScope});
+      assert.ok(next.url);
+    }
+    assert.equal(f.sessions.size,expected?3:2);
+    assert.equal(f.query('SELECT retired FROM ai_contracts WHERE orderId=?',other.data.metadata.order).retired,0);
+  });
+}
+
+test('a stale checkout expiry cannot override a later observed deadline during a switch',async t=>{
+  let now=Date.now();
+  t.mock.method(Date,'now',()=>now);
+  const f=await fixture(t);
+  const old=await f.purchase(buyer,ultra);
+  old.created_at=iso(now-60000);
+  old.expires_at=iso(now+hour);
+  now+=30000;
+  await f.service.tick();
+  const {replaceScope}=await f.service.status(buyer,proPlan.id,true);
+  assert.ok(replaceScope);
+  old.expires_at=iso(now-10000);
+  f.flags.limited='/checkouts/'+old.id+'/expire';
+  const attempt=await f.service.checkout(buyer,proPlan.id,{...terms(proPlan),replaceScope});
+  assert.equal(f.sessions.size,1);
+  assert.ok(attempt.retryAfter>0);
+  assert.equal(f.calls.filter(c=>c.endsWith('/expire')).length,1);
+  const cold=await f.init();
+  now+=300000;
+  await cold.tick();
+  assert.equal(f.query('SELECT retired FROM ai_contracts WHERE orderId=?',old.data.metadata.order).retired,0);
+});
+
+for(const status of ['expired','cancelled'])for(const race of [false,true])for(const response of ['lost','expired'])
+test('a terminal contract with an abandoned upgrade rechecks attempts before release · '+status+' race='+race+' '+response,async t=>{
+  const f=await hostedChange(t,response);
+  const original={...f.sub},p=f.settle();
+  Object.assign(f.sub,original,{status});
+  p.status='requires_payment_method';
+  f.advance(659000);
+  const cold=await f.restart();
+  await cold.tick();
+  assert.equal(f.query('SELECT state FROM hosted_upgrades').state,'pending');
+  if(race)f.flags.onSubRead=()=>{p.status='processing'};
+  f.advance(61000);
+  await cold.tick();
+  assert.equal(f.query('SELECT state FROM hosted_upgrades').state,race?'pending':'rejected');
+  assert.equal(f.query('SELECT state FROM ai_contracts').state,race?'active':'canceled');
+  assert.equal(f.writes.length,1);
+});
+
+test('a pinned hosted checkout requires explicit current consent before resuming across revisions',async t=>{
+  const f=await fixture(t,{MONTHLY_HOSTED_TERMS:'enabled'});
+  const intent={atDodo:true,revision:managedTermsRevision,language:'en',cents:starter.amount};
+  const {url}=await f.service.checkout(buyer,starter.id,intent);
+  const session=f.sessions.get(url.split('/').at(-1));
+  const id=session.data.metadata.order;
+  f.ledger.db.prepare("UPDATE monthly_hosted_terms SET revision='older' WHERE orderId=?").run(id);
+  const cold=await f.init();
+  await assert.rejects(cold.checkout(buyer,starter.id,intent));
+  await assert.rejects(cold.checkout(buyer,starter.id,{...terms(starter),revision:'older'}));
+  assert.equal(f.query('SELECT revision FROM monthly_hosted_terms WHERE orderId=?',id).revision,'older');
+  const resumed=await cold.checkout(buyer,starter.id,terms(starter));
+  assert.equal(resumed.url,url);
+  assert.equal(f.sessions.size,1);
+  assert.equal(f.query('SELECT revision FROM monthly_hosted_terms WHERE orderId=?',id).revision,managedTermsRevision);
+  const paid=f.pay(session);
+  Object.assign(paid,{terms_accepted:true,terms_accepted_at:iso(Date.now()),
+    accepted_policies:[{brand_id:'bus_fixture',terms_of_service:'https://startupbot.ai/en/terms/'}]});
+  const again=await f.init();
+  await again.hook(...f.delivery('payment.succeeded',{payment_id:paid.payment_id}));
+  await again.tick();
+  assert.equal((await again.status(buyer)).ready,true);
+  assert.equal(f.or.keys.length,1);
+});
+
+for(const failure of ['rate-limit','conflict'])test('delayed earlier deadline after a switch never proves closure · '+failure,async t=>{
+  let now=Date.now();
+  t.mock.method(Date,'now',()=>now);
+  const f=await fixture(t);
+  const old=await f.purchase(buyer,ultra);
+  const order=old.data.metadata.order;
+  const earlier=now+95000;
+  old.expires_at=iso(earlier);
+  now+=31000;
+  await f.service.tick();
+  if(failure==='conflict'){
+    old.expires_at=iso(now+hour);
+    now+=61000;
+    await f.service.tick();
+  }
+  const {replaceScope}=await f.service.status(buyer,proPlan.id,true);
+  assert.ok(replaceScope);
+  if(failure!=='conflict')f.flags.limited='/checkouts/'+old.id+'/expire';
+  else f.flags.expiring=()=>{throw Error('response lost')};
+  const start=f.service.checkout(buyer,proPlan.id,{...terms(proPlan),replaceScope});
+  if(failure==='conflict')await assert.rejects(start);
+  else assert.ok((await start).retryAfter>0);
+  assert.equal(f.query('SELECT count(*) n FROM hosted_close_requests WHERE orderId=?',order).n,0);
+  delete f.flags.limited;
+  old.expires_at=iso(failure==='rate-limit'?now:earlier);
+  now+=310000;
+  const cold=await f.init();
+  await cold.tick();
+  assert.equal(f.query('SELECT retired FROM ai_contracts WHERE orderId=?',order).retired,0);
+  assert.equal(f.sessions.size,1);
+});
+
+test('verify the new price before closing a valid checkout on a switch',async t=>{
+  const f=await fixture(t);
+  const old=await f.purchase(buyer,ultra);
+  const {replaceScope}=await f.service.status(buyer,proPlan.id,true);
+  assert.ok(replaceScope);
+  f.flags.drift=1;
+  await assert.rejects(f.service.checkout(buyer,proPlan.id,{...terms(proPlan),replaceScope}),/price_review/);
+  assert.equal(f.query('SELECT retired FROM ai_contracts WHERE orderId=?',old.data.metadata.order).retired,0);
+  assert.equal(f.sessions.size,1);
+  assert.equal(f.calls.some(url=>url.endsWith('/expire')),false);
+});
+
+for(const result of ['processing','success','missing-order','missing-upgrade','missing-payment'])
+test('fresh read before another device resumes upgrade · '+result,async t=>{
+  const f=await hostedChange(t,'normal');
+  const p=f.payments.get('pay_upgrade');
+  assert.equal((await f.service.status(buyer,proPlan.id)).management.resumeUrl,f.flags.link);
+  p.status=result==='processing'?'processing':'succeeded';
+  if(result==='missing-payment')f.payments.delete('pay_upgrade');
+  if(result==='missing-order')p.metadata={upgrade:p.metadata.upgrade};
+  if(result==='missing-upgrade')p.metadata={order:p.metadata.order};
+  f.advance(1500);
+  const cold=await f.restart();
+  const state=await cold.status(buyer,proPlan.id);
+  assert.equal(state.management.resumeUrl,undefined);
+  assert.equal(state.resumeUpgrade,undefined);
+  assert.equal(state.upgradePending,true);
+  assert.equal(f.writes.length,1);
+  assert.equal(f.query('SELECT count(*) n FROM grants').n,1);
+});
+
+test('switching to an affordable tier excludes only the reservation being replaced',async t=>{
+  const f=await fixture(t);
+  const old=await f.purchase(buyer,ultra);
+  old.created_at=iso(Date.now()-60000);
+  f.or.options.credits.total_credits=100;
+  f.or.options.limit=100;
+  const cold=await f.init();
+  const {eligible,replaceScope}=await cold.status(buyer,proPlan.id,true);
+  assert.ok(eligible && replaceScope);
+  const next=await cold.checkout(buyer,proPlan.id,{...terms(proPlan),replaceScope});
+  assert.ok(next.url);
+  assert.equal(f.sessions.size,2);
+  assert.equal(f.query('SELECT retired FROM ai_contracts WHERE orderId=?',old.data.metadata.order).retired,1);
+});
+
+for(const lag of [3,60])test('a later observed deadline revokes interrupted expiry recovery · '+lag,async t=>{
+  let now=Date.now();
+  t.mock.method(Date,'now',()=>now);
+  const f=await fixture(t),old=await f.purchase(buyer,ultra);
+  const order=old.data.metadata.order;
+  now+=31000;
+  old.expires_at=iso(now+lag*1000);
+  await f.service.tick();
+  const {replaceScope}=await f.service.status(buyer,proPlan.id,true);
+  assert.ok(replaceScope);
+  const earlier=iso(now+3000),later=iso(now+hour);
+  f.flags.expiring=()=>{old.expires_at=later;throw Error('unconfirmed')};
+  await assert.rejects(f.service.checkout(buyer,proPlan.id,{...terms(proPlan),replaceScope}));
+  now+=61000;
+  await (await f.init()).tick();
+  assert.equal(f.query('SELECT retireAfter FROM hosted_checkout_windows WHERE orderId=?',order).retireAfter,Date.parse(later));
+  now+=310000;
+  old.expires_at=earlier;
+  await (await f.init()).tick();
+  assert.equal(f.query('SELECT retired FROM ai_contracts WHERE orderId=?',order).retired,0);
+});
+
+for(const key of ['order','upgrade'])test('partial success followed by stale unpaid read after restart · '+key,async t=>{
+  const f=await hostedChange(t,'normal');
+  const p=f.payments.get('pay_upgrade'),metadata=p.metadata;
+  p.status='succeeded';
+  p.metadata={[key]:metadata[key]};
+  f.advance(7000);
+  await f.service.tick();
+  p.status='requires_payment_method';
+  p.metadata=metadata;
+  const state=await (await f.restart()).status(buyer,proPlan.id);
+  assert.equal(state.management?.resumeUrl,undefined);
+  assert.equal(state.resumeUpgrade,undefined);
+  assert.equal(f.query('SELECT count(*) n FROM grants').n,1);
+  const receipt=f.settle();
+  f.advance(32000);
+  await f.service.hook(...f.delivery('payment.succeeded',receipt));
+  await f.service.tick();
+  assert.equal(f.query('SELECT count(*) n FROM grants').n,2);
+});
+
+for (const held of [false,true]) for (const latest of ['processing','failed'])
+test('an older link response cannot overwrite a new hold · already held='+held+' · '+latest,async t=>{
+  const f=await hostedChange(t,'normal');
+  f.advance(6000);
+  const payment=f.payments.get('pay_upgrade');
+  if(held){
+    payment.status='processing';
+    assert.equal((await f.service.status(buyer,proPlan.id)).resumeUpgrade,undefined);
+    payment.status='requires_payment_method';
+  }
+  const gate=Promise.withResolvers(),started=Promise.withResolvers();
+  f.flags.onPaymentResponse=async path=>{
+    if(path!=='/payments/pay_upgrade')return;
+    delete f.flags.onPaymentResponse;
+    started.resolve();
+    await gate.promise;
+  };
+  const first=f.service.status(buyer,proPlan.id);
+  await started.promise;
+  if(held){
+    await f.service.tick();
+    assert.equal(f.query('SELECT linkProcessing FROM hosted_upgrades').linkProcessing,0);
+    f.advance(1100);
+  }
+  payment.status=latest;
+  await f.service.tick();
+  const second=f.service.status(buyer,proPlan.id);
+  gate.resolve();
+  for(const state of await Promise.all([first,second])){
+    assert.equal(state.management?.resumeUrl,undefined);
+    assert.equal(state.resumeUpgrade,undefined);
+  }
+  payment.status='requires_payment_method';
+  assert.equal((await f.service.status(buyer,proPlan.id)).management.resumeUrl,f.flags.link);
+});
+
+for (const missing of ['order','upgrade','both','customer','subscription_id','subscription_ids','charge_type'])
+test('a partial success on a lost upgrade link vetoes release until the full receipt arrives · '+missing,async t=>{
+  const f=await hostedChange(t,'lost');
+  const original={...f.sub},p=f.settle(),upgraded={...f.sub},metadata=p.metadata;
+  Object.assign(f.sub,original);
+  // The subscription list and individual payment may converge separately.
+  f.flags.paymentList=[{...p}];
+  const saved={...p};
+  if(missing==='both')p.metadata={};
+  else if(missing==='order')p.metadata={upgrade:metadata.upgrade};
+  else if(missing==='upgrade')p.metadata={order:metadata.order};
+  else delete p[missing];
+  f.advance(61000);
+  await f.service.tick();
+  assert.equal(f.query('SELECT linkPayment FROM hosted_upgrades').linkPayment,'');
+  assert.equal(f.query('SELECT count(*) n FROM grants').n,1);
+  delete f.flags.paymentList;
+  Object.assign(p,saved);
+  p.status='requires_payment_method';
+  f.advance(610000);
+  const cold=await f.restart();
+  await cold.tick();
+  assert.equal(f.query('SELECT state FROM hosted_upgrades').state,'pending');
+  Object.assign(f.sub,upgraded);
+  p.status='succeeded';
+  const event=f.delivery('payment.succeeded',p);
+  await cold.hook(...event);
+  await cold.tick();
+  await cold.hook(...event);
+  await cold.tick();
+  assert.equal(f.query('SELECT count(*) n FROM grants').n,2);
+  assert.equal(f.writes.length,1);
+});
+
+for (const ack of [false,true]) test('a missing prior deadline requires a positive expiry response · '+ack,async t=>{
+  let now=Date.now();
+  t.mock.method(Date,'now',()=>now);
+  const f=await fixture(t),old=await f.purchase(buyer,ultra);
+  old.created_at=iso(now-60000);
+  assert.equal(old.expires_at,undefined);
+  const {replaceScope}=await f.service.status(buyer,proPlan.id,true);
+  assert.ok(replaceScope);
+  f.flags.expiring=()=>{
+    if(!ack)throw Error('response lost');
+    f.flags.limited='/checkouts/'+old.id;
+  };
+  const started=f.service.checkout(buyer,proPlan.id,{...terms(proPlan),replaceScope});
+  if(ack)assert.ok((await started).retryAfter>0);
+  else await assert.rejects(started);
+  delete f.flags.limited;
+  now+=180000;
+  const next=await f.init();
+  await next.tick();
+  assert.equal(f.query('SELECT retired FROM ai_contracts WHERE orderId=?',old.data.metadata.order).retired,Number(ack));
+  assert.equal(f.calls.filter(x=>x.endsWith('/expire')).length,1);
+  assert.equal(f.sessions.size,1);
+});
+
+for(const step of ['POST','GET'])
+test('a later checkout deadline vetoes retiring the first order during '+step,async t=>{
+  let now=Date.now();t.mock.method(Date,'now',()=>now);
+  const f=await fixture(t);
+  const old=await f.purchase(buyer,ultra);
+  old.created_at=iso(now-60000);
+  old.expires_at=iso(now+hour);
+  const {replaceScope}=await f.service.status(buyer,proPlan.id,true);
+  now+=20000;
+  let reads=0;
+  const service=await monthlyService(f.ledger,f.env,async()=>{},async(url,init)=>{
+    const result=await f.transport(url,init);
+    const target='/checkouts/'+old.id;
+    if(url.endsWith(target))reads++;
+    if(step==='GET'?url.endsWith(target)&&reads===2:url.endsWith(target+'/expire')){
+      old.expires_at=iso(now+hour);
+      await service.tick();
+      assert.equal(f.query('SELECT count(*) n FROM hosted_close_requests').n,0);
+    }
+    return result;
+  });
+  await assert.rejects(service.checkout(buyer,proPlan.id,{...terms(proPlan),replaceScope}),/checkout_in_review/);
+  assert.ok(reads>=(step==='POST'?2:3));
+  assert.equal(f.sessions.size,1);
+  assert.equal(f.query('SELECT retired FROM ai_contracts WHERE orderId=?',old.data.metadata.order).retired,0);
+});
+
+for(const link of ['known','lost'])
+test('a delayed upgrade receipt blocks only its contract while a second buyer switches · '+link,async t=>{
+  const f=await managementFixture(t);
+  Object.assign(f.env,{MONTHLY_PLAN_CHANGES:'enabled',MONTHLY_UPGRADE_CHECKOUT:'hosted'});
+  const other=user('other');
+  await f.purchase(other,ultra);
+  if(link==='known')f.flags.link='https://checkout.dodopayments.com/payment/pay_upgrade';
+  else f.flags.ambiguous=true;
+  const input=await f.selection(proPlan);
+  const quote=await f.service.manage(buyer,{...input,action:'quote'});
+  await f.service.manage(buyer,{...input,quote:quote.quote,total:quote.total});
+  assert.equal((await f.service.status(other,starter.id,true)).canReplace,true);
+  const p=f.settle();
+  f.payments.delete(p.payment_id);
+  await f.service.hook(...f.delivery('payment.succeeded',link==='lost'?p:{payment_id:p.payment_id}));
+  await f.service.tick();
+  const notice=()=>f.query('SELECT orderId FROM hosted_payment_notices WHERE payment=?',p.payment_id);
+  assert.equal(notice()?.orderId,f.session.data.metadata.order);
+  const cold=await f.restart();
+  assert.equal((await cold.status(other,starter.id,true)).canReplace,true);
+  assert.equal(f.query('SELECT state FROM hosted_upgrades').state,'pending');
+  f.payments.set(p.payment_id,p);
+  const {linkRecoverAt}=f.query('SELECT linkRecoverAt FROM hosted_upgrades');
+  f.advance(Math.max(3000,linkRecoverAt-Date.now()+1000));
+  await cold.tick();
+  assert.equal(notice(),undefined);
+  assert.equal((await cold.status(buyer)).plan,proPlan.id);
+});
+
+test('a paid checkout spanning a terms revision can confirm the new terms without another order',async t=>{
+  let now=Date.now();t.mock.method(Date,'now',()=>now);
+  const f=await fixture(t,{MONTHLY_HOSTED_TERMS:'enabled'});
+  const intent={atDodo:true,revision:managedTermsRevision,language:'en',cents:starter.amount};
+  const {url}=await f.service.checkout(buyer,starter.id,intent);
+  const session=f.sessions.get(url.split('/').at(-1));
+  const id=session.data.metadata.order;
+  f.ledger.db.prepare("UPDATE monthly_hosted_terms SET revision='older' WHERE orderId=?").run(id);
+  const paid=f.pay(session);
+  Object.assign(paid,{terms_accepted:true,terms_accepted_at:iso(Date.now()),
+    accepted_policies:[{brand_id:'bus_fixture',terms_of_service:'https://startupbot.ai/en/terms/'}]});
+  const cold=await f.init();
+  await cold.hook(...f.delivery('payment.succeeded',{payment_id:paid.payment_id}));
+  await cold.tick();
+  const grantCount=()=>f.query('SELECT count(*) n FROM grants').n;
+  const {termsScope,canReplace}=await cold.status(buyer,starter.id,true);
+  assert.ok(termsScope);
+  assert.equal(canReplace,undefined);
+  assert.equal(grantCount(),0);
+  const retry={...terms(starter),termsScope};
+  await assert.rejects(cold.checkout(buyer,starter.id,{...intent,termsScope}));
+  await assert.rejects(cold.checkout(buyer,starter.id,{...retry,termsScope:'stale'}));
+  await assert.rejects(cold.checkout(user('other'),starter.id,retry));
+  await assert.rejects(cold.checkout(buyer,proPlan.id,{...terms(proPlan),termsScope}));
+  assert.equal(grantCount(),0);
+  assert.equal(f.query('SELECT revision FROM monthly_hosted_terms WHERE orderId=?',id).revision,'older');
+  const again=await f.init();
+  const api={...f.env,PRIVATE_CONFIG:'{}',MONTHLY:{getByName:()=>again}};
+  const invoke=(body,action='checkout',before)=>customerForAccount(api,action,buyer,body,undefined,before);
+  const view=async body=>(await invoke(body,'session')).json();
+  const catalog=await view({});
+  assert.equal(catalog.resumePlan,starter.id);
+  assert.equal(catalog.reviewTerms,true);
+  assert.equal(catalog.termsScope,undefined);
+  const shown=await view({plan:starter.id});
+  assert.equal(shown.termsScope,termsScope);
+  const appStatus=via=>planForUser(routes(api),buyer,'status',{},via);
+  assert.deepEqual(await appStatus('native'),{ready:false,resumePlan:starter.id});
+  assert.equal((await appStatus('web')).termsScope,undefined);
+  assert.equal((await appStatus('web')).resumePlan,undefined);
+  assert.equal(shown.canPay,false);
+  assert.equal(shown.termsCents,starter.amount);
+  const body={...retry,plan:starter.id,monthly:true,email:buyer.email};
+  assert.equal((await invoke({...body,agree:false})).status,409);
+  assert.equal((await invoke({...body,email:'other@example.test'})).status,409);
+  assert.equal((await invoke(body,'checkout',async()=>false)).status,401);
+  assert.deepEqual(await (await invoke(body)).json(),{accepted:true});
+  assert.equal((await invoke(body)).status,409);
+  await assert.rejects(again.checkout(buyer,starter.id,retry));
+  now+=61000;
+  await (await f.init()).tick();
+  assert.equal(grantCount(),1);
+  assert.equal(f.sessions.size,1);
+  assert.equal(f.query('SELECT revision FROM monthly_hosted_terms WHERE orderId=?',id).revision,managedTermsRevision);
+  assert.equal((await again.status(buyer,starter.id,true)).termsScope,undefined);
+});
+
+test('an alarm cannot recover an expiry request which later returns 429',async t=>{
+  let now=Date.now();t.mock.method(Date,'now',()=>now);
+  const f=await fixture(t),old=await f.purchase(buyer,ultra);
+  old.created_at=iso(now-60000);
+  const end=old.expires_at=iso(now+hour);
+  const {replaceScope}=await f.service.status(buyer,proPlan.id,true);
+  now+=20000;
+  const service=await monthlyService(f.ledger,f.env,async()=>{},async(url,init)=>{
+    if(!url.endsWith('/expire'))return f.transport(url,init);
+    old.expires_at=iso(now);
+    await service.tick();
+    old.expires_at=end;
+    return Response.json({error:'limited'},{status:429,headers:{'Retry-After':'120'}});
+  });
+  assert.ok((await service.checkout(buyer,proPlan.id,{...terms(proPlan),replaceScope})).retryAfter>0);
+  now+=150000;
+  await (await f.init()).tick();
+  assert.equal(f.query('SELECT retired FROM ai_contracts WHERE orderId=?',old.data.metadata.order).retired,0);
+  assert.equal(f.query('SELECT count(*) n FROM hosted_close_requests').n,0);
+  assert.equal(f.sessions.size,1);
+});
+
+for(const timing of ['before','after'])test('a renewal crossing terms confirmation goes to receipt review · '+timing,async t=>{
+  let now=Date.now();t.mock.method(Date,'now',()=>now);
+  const f=await fixture(t,{MONTHLY_HOSTED_TERMS:'enabled'});
+  const intent={atDodo:true,revision:managedTermsRevision,language:'en',cents:starter.amount};
+  const {url}=await f.service.checkout(buyer,starter.id,intent);
+  const session=f.sessions.get(url.split('/').at(-1));
+  f.ledger.db.prepare("UPDATE monthly_hosted_terms SET revision='older' WHERE orderId=?").run(session.data.metadata.order);
+  const paid=f.pay(session);
+  Object.assign(paid,{terms_accepted:true,terms_accepted_at:iso(now),
+    accepted_policies:[{brand_id:'bus_fixture',terms_of_service:'https://startupbot.ai/en/terms/'}]});
+  await f.service.hook(...f.delivery('payment.succeeded',{payment_id:paid.payment_id}));
+  await f.service.tick();
+  const {termsScope}=await f.service.status(buyer,starter.id);
+  assert.ok(termsScope);
+  const input={...terms(starter),termsScope};
+  if(timing==='before')assert.deepEqual(await f.service.checkout(buyer,starter.id,input),{accepted:true});
+  now+=month+1;
+  const renewal=f.pay(session,true);
+  const cold=await f.init();
+  await cold.hook(...f.delivery('payment.succeeded',{payment_id:renewal.payment_id}));
+  await cold.tick();
+  await assert.rejects(cold.checkout(buyer,starter.id,input));
+  const next=await cold.status(buyer,starter.id);
+  assert.equal(next.renewalReview,true);
+  assert.equal(next.termsScope,undefined);
+  assert.equal(f.query('SELECT count(*) n FROM grants').n,0);
+  assert.equal(f.sessions.size,1);
+  const api={...f.env,PRIVATE_CONFIG:'{}',MONTHLY:{getByName:()=>cold}};
+  const view=await (await customerForAccount(api,'session',buyer,{})).json();
+  assert.equal(view.review,true);
+  assert.equal(view.orderReview,true);
+  assert.equal(view.canPay,false);
+  assert.deepEqual(await planForUser(routes(api),buyer,'status',{},'native'),{ready:false,resumePlan:starter.id});
+});
+
+async function paidWithOlderTerms(t){
+  let now=Date.now();t.mock.method(Date,'now',()=>now);
+  const f=await fixture(t,{MONTHLY_HOSTED_TERMS:'enabled'});
+  const intent={atDodo:true,revision:managedTermsRevision,language:'en',cents:starter.amount};
+  const {url}=await f.service.checkout(buyer,starter.id,intent);
+  const session=f.sessions.get(url.split('/').at(-1));
+  const id=session.data.metadata.order;
+  f.ledger.db.prepare("UPDATE monthly_hosted_terms SET revision='older' WHERE orderId=?").run(id);
+  const paid=f.pay(session);
+  Object.assign(paid,{terms_accepted:true,terms_accepted_at:iso(Date.now()),
+    accepted_policies:[{brand_id:'bus_fixture',terms_of_service:'https://startupbot.ai/en/terms/'}]});
+  return {f,id,paid,advance:ms=>{now+=ms}};
+}
+
+for(const adjustment of [{refunds:[{refund_id:'rf_1',status:'succeeded'}]},{disputes:[{dispute_id:'dp_1'}]},{refund_status:'succeeded'}])
+for(const missing of ['none','service_periods','subscription_ids','customer','charge_type','metadata','checkout_session_id'])
+test('pending terms keep the first payment hold: '+Object.keys(adjustment)[0]+' without '+missing,async t=>{
+  const {f,paid,advance}=await paidWithOlderTerms(t);
+  const saved={...paid};
+  Object.assign(paid,adjustment);
+  delete paid[missing];
+  const cold=await f.init();
+  await cold.hook(...f.delivery('payment.succeeded',{payment_id:paid.payment_id}));
+  await cold.tick();
+  assert.equal(f.query('SELECT count(*) n FROM ai_adjustment_holds').n,1);
+  const api={...f.env,PRIVATE_CONFIG:'{}',MONTHLY:{getByName:()=>cold}};
+  const during=await (await customerForAccount(api,'session',buyer,{plan:starter.id})).json();
+  assert.equal(during.orderReview,true);
+  assert.equal(during.canPay,false);
+  assert.equal(during.termsScope,undefined);
+  await assert.rejects(cold.checkout(buyer,starter.id,terms(starter)));
+  Object.assign(paid,saved,{refunds:[],disputes:[],refund_status:null});
+  advance(61000);
+  const again=await f.init();
+  await again.tick();
+  const next=await again.status(buyer,starter.id,true);
+  assert.equal(next.termsScope,undefined);
+  assert.equal(next.orderReview,true);
+  await assert.rejects(again.checkout(buyer,starter.id,{...terms(starter),termsScope:'stale'}));
+  assert.equal(f.query('SELECT count(*) n FROM grants').n,0);
+  assert.equal(f.or.keys.length,0);
+  assert.equal(f.sessions.size,1);
+});
+
+for(const adjusted of [false,true])
+test('restoring the originally accepted terms rechecks only unheld paid orders: '+adjusted,async t=>{
+  const {f,id,paid,advance}=await paidWithOlderTerms(t);
+  if(adjusted)paid.disputes=[{dispute_id:'dp_hold'}];
+  await f.service.hook(...f.delivery('payment.succeeded',{payment_id:paid.payment_id}));
+  await f.service.tick();
+  assert.equal(!!(await f.service.status(buyer)).termsScope,!adjusted);
+  f.ledger.db.prepare('UPDATE monthly_hosted_terms SET revision=? WHERE orderId=?').run(managedTermsRevision,id);
+  paid.disputes=[];
+  advance(61000);
+  const again=await f.init();
+  for(let i=0;i<3;i++){await again.tick();advance(60000)}
+  const state=await again.status(buyer);
+  assert.equal(state.ready,!adjusted);
+  assert.equal(f.sessions.size,1);
+  assert.equal(f.or.keys.length,adjusted?0:1);
+  assert.equal(f.query('SELECT count(*) n FROM grants').n,adjusted?0:1);
+});
+
+for(const adjustment of [{refunds:[{refund_id:'rf_status',status:'succeeded'}]},{disputes:[{dispute_id:'dp_status'}]}])
+test('hosted upgrade keeps adjustment evidence across stale settlement: '+Object.keys(adjustment)[0],async t=>{
+  const f=await hostedChange(t,'normal');
+  f.advance(6000);
+  const paid=Object.assign(f.settle(),adjustment);
+  let reads=0;
+  f.flags.onPaymentResponse=async path=>{
+    if(path.endsWith('/'+paid.payment_id)){reads++;paid.refunds=[];paid.disputes=[]}
+  };
+  await f.service.tick();
+  f.advance(61000);
+  const again=await f.restart();
+  await again.tick();
+  assert.ok(reads>=2);
+  assert.equal(f.query('SELECT count(*) n FROM ai_adjustment_holds WHERE payment=?','dodo:'+paid.payment_id).n,1);
+  assert.equal((await again.status(buyer)).ready,false);
+  assert.equal(f.or.keys.length,1);
+});
+
+for(const field of ['business_id','payment_id'])
+test('a mismatched '+field+' cannot flag a different checkout',async t=>{
+  const {f,paid}=await paidWithOlderTerms(t);
+  const payment_id=paid.payment_id;
+  paid[field]+='_other';
+  paid.refunds=[{refund_id:'rf_wrong'}];
+  await f.service.hook(...f.delivery('payment.succeeded',{payment_id}));
+  await f.service.tick();
+  assert.equal(f.query('SELECT count(*) n FROM ai_adjustment_holds').n,0);
+  assert.equal(f.query('SELECT count(*) n FROM dodo_adjustments_seen').n,0);
+  assert.equal(f.or.keys.length,0);
+});
+
+for(const field of ['refunds','disputes'])
+test('an upgrade adjustment arriving after a concurrent grant freezes that grant: '+field,async t=>{
+  const f=await hostedChange(t,'normal');
+  f.advance(6000);
+  const p=f.settle();
+  p[field]=[{refund_id:'rf_1',dispute_id:'dp_1'}];
+  const wait=Promise.withResolvers(),read=Promise.withResolvers();
+  f.flags.onPaymentResponse=async path=>{
+    if(path!=='/payments/pay_upgrade')return;
+    delete f.flags.onPaymentResponse;
+    read.resolve();
+    await wait.promise;
+  };
+  const inflight=f.service.status(buyer,'pro');
+  await read.promise;
+  try {
+    p[field]=[];
+    await f.service.hook(...f.delivery('payment.succeeded',p));
+    await f.service.tick();
+    assert.equal(f.query('SELECT count(*) n FROM grants WHERE payment=?','dodo:pay_upgrade').n,1);
+  } finally { wait.resolve(); }
+  await inflight;
+  await f.service.tick();
+  assert.equal(f.query('SELECT count(*) n FROM ai_adjustment_holds WHERE payment=?','dodo:pay_upgrade').n,1);
+  assert.equal((await f.service.status(buyer)).ready,false);
+});
+
+for(const when of ['before','during'])
+test('a signed adjustment '+when+' a payment read vetoes both resume and release',async t=>{
+  const f=await hostedChange(t,'normal');
+  const adjust=()=>f.service.hook(...f.delivery('refund.succeeded',{payment_id:'pay_upgrade'}));
+  if(when==='before')await adjust();
+  else f.flags.onPaymentResponse=async path=>{
+    if(path!=='/payments/pay_upgrade')return;
+    delete f.flags.onPaymentResponse;
+    await adjust();
+  };
+  const view=await f.service.status(buyer,'pro');
+  assert.ok(!view.resumeUpgrade&&!view.management?.resumeUrl);
+  assert.equal(f.query('SELECT count(*) n FROM ai_adjustment_holds WHERE payment=?','dodo:pay_upgrade').n,1);
+  f.advance(661000);
+  await f.service.tick();
+  assert.equal(f.query('SELECT state FROM hosted_upgrades').state,'pending');
+});
+
+for(const target of ['source','link'])
+test('a '+target+' dispute while creating the upgrade link retains only its payment identity',async t=>{
+  const f=await managementFixture(t);
+  Object.assign(f.env,{MONTHLY_PLAN_CHANGES:'enabled',MONTHLY_UPGRADE_CHECKOUT:'hosted'});
+  f.flags.link='https://checkout.dodopayments.com/payment/pay_upgrade';
+  const input=await f.selection(proPlan);
+  const q=await f.service.manage(buyer,{...input,action:'quote'});
+  f.flags.beforeLink=async()=>{
+    await f.service.hook(...f.delivery('dispute.opened',{payment_id:target==='source'?f.session.payment_id:'pay_upgrade'}));
+  };
+  const result=await f.service.manage(buyer,{...input,quote:q.quote,total:q.total});
+  assert.ok(q.credit>0);
+  assert.equal(result.url,undefined);
+  const row=f.query('SELECT linkPayment,linkUrl FROM hosted_upgrades');
+  assert.equal(row.linkPayment,'pay_upgrade');
+  assert.equal(row.linkUrl,null);
+  f.advance(5000);
+  const p=f.settle();
+  await f.service.hook(...f.delivery('payment.succeeded',p));
+  await f.service.tick();
+  assert.equal(f.query("SELECT frozen FROM ai_periods p JOIN grants g ON g.id=p.grantId WHERE g.payment=?",'dodo:pay_upgrade').frozen,1);
+});
+
+for(const adjustment of [{refund_status:'succeeded'},{disputes:[{dispute_id:'dp_provider',status:'open'}]},
+  {refunds:[{refund_id:'rf_partial'}]}])
+test('an unpaid status alongside '+Object.keys(adjustment)[0]+' cannot reopen or release a hosted link',async t=>{
+  const f=await hostedChange(t,'normal');
+  const p=f.payments.get('pay_upgrade');
+  assert.equal(p.status,'requires_payment_method');
+  Object.assign(p,adjustment);
+  const view=await f.service.status(buyer,'pro');
+  assert.ok(!view.resumeUpgrade&&!view.management?.resumeUrl);
+  assert.equal(f.query('SELECT count(*) n FROM grants').n,1);
+  assert.equal(f.query('SELECT frozen FROM ai_periods').frozen,0);
+  // A later response without flags does not settle a disputed payment.
+  Object.assign(p,{refund_status:null,disputes:[],refunds:[]});
+  const again=await f.restart();
+  assert.ok(!(await again.status(buyer,'pro')).management?.resumeUrl);
+  f.advance(661000);
+  await again.tick();
+  assert.equal(f.query('SELECT state FROM hosted_upgrades').state,'pending');
+  assert.equal(f.query('SELECT count(*) n FROM grants').n,1);
+});
+
+for(const change of ['cancelled','expired','paused','past_due','on_hold','expiry','renewed','product','customer','scheduled'])
+test('a pending hosted link is withheld after a live subscription change: '+change,async t=>{
+  const f=await hostedChange(t,'normal');
+  const original={...f.sub};
+  if(change==='expiry')f.sub.cancel_at_next_billing_date=true;
+  else if(change==='renewed')f.sub.next_billing_date=iso(Date.parse(f.sub.next_billing_date)+month);
+  else if(change==='product')f.sub.product_id='pdt_other';
+  else if(change==='customer')f.sub.customer={customer_id:'cus_other'};
+  else if(change==='scheduled')f.sub.scheduled_change={id:'chg_future',product_id:'pdt_other',quantity:1,addons:[],
+    tax_inclusive:false,payment_frequency_count:1,payment_frequency_interval:'Month',
+    effective_at:f.sub.next_billing_date,recurring_pre_tax_amount:5000};
+  else f.sub.status=change;
+  f.advance(6100);
+  await f.service.hook(...f.delivery(change==='cancelled'?'subscription.cancelled':'subscription.updated',f.sub));
+  await f.service.tick();
+  const s=await f.service.status(buyer,proPlan.id);
+  assert.equal(s.management?.resumeUrl,undefined);
+  assert.equal(s.resumeUpgrade,undefined);
+  if(['cancelled','expired','expiry'].includes(change))assert.equal(s.autoRenew,false);
+  else assert.equal(s.autoRenew,undefined);
+  assert.equal(f.query('SELECT state FROM hosted_upgrades').state,'pending');
+  assert.equal(f.query('SELECT count(*) n FROM grants').n,1);
+  assert.equal(f.writes.length,1);
+  assert.equal(original.status,'active');
+});
+
+test('a pending subscription event during the upgrade POST requires a fresh read before redirect',async t=>{
+  const f=await managementFixture(t);
+  Object.assign(f.env,{MONTHLY_PLAN_CHANGES:'enabled',MONTHLY_UPGRADE_CHECKOUT:'hosted'});
+  f.flags.link='https://checkout.dodopayments.com/payment/pay_upgrade';
+  const input=await f.selection(proPlan);
+  const q=await f.service.manage(buyer,{...input,action:'quote'});
+  f.flags.beforeLink=async()=>{
+    f.sub.cancel_at_next_billing_date=true;
+    await f.service.hook(...f.delivery('subscription.updated',f.sub));
+  };
+  const result=await f.service.manage(buyer,{...input,quote:q.quote,total:q.total});
+  assert.equal(result.url,undefined);
+  assert.equal((await f.service.status(buyer,proPlan.id)).resumeUpgrade,undefined);
+  f.sub.cancel_at_next_billing_date=false;
+  assert.equal((await f.service.status(buyer,proPlan.id)).management.resumeUrl,f.flags.link);
+  assert.equal(f.writes.length,1);
+});
+
+for(const phase of ['processing','failed','429','expired','lost','restored'])
+test('never revive an unverified auto-renew flag during a pending upgrade: '+phase,async t=>{
+  const f=await hostedChange(t,phase==='lost'?'lost':'normal');
+  f.sub.cancel_at_next_billing_date=true;
+  await f.service.hook(...f.delivery('subscription.updated',f.sub));
+  await f.service.tick();
+  const initial=await f.service.status(buyer,proPlan.id);
+  assert.notEqual(initial.autoRenew,true);
+  if(phase==='processing'||phase==='failed')f.payments.get('pay_upgrade').status=phase;
+  if(phase==='429')f.flags.limited='/subscriptions/'+f.sub.subscription_id;
+  if(phase==='expired')f.advance(602000);
+  if(phase==='restored'){
+    f.sub.cancel_at_next_billing_date=false;
+    await f.service.hook(...f.delivery('subscription.updated',f.sub));
+  }
+  const cold=await f.restart();
+  f.advance(7000);
+  const portal=routes({...f.env,PRIVATE_CONFIG:'{}',MONTHLY:{getByName:()=>cold}});
+  for(const via of ['app','native']){
+    const state=await planForUser(portal,buyer,'status',{},via);
+    assert.equal(state.plan,starter.id);
+    assert.equal(state.ready,true);
+    if(phase==='restored')assert.equal(state.autoRenew,true);
+    else {
+      assert.notEqual(state.autoRenew,true);
+      assert.equal(state.resumeUpgrade,undefined);
+    }
+  }
+  assert.equal(f.writes.length,1);
+});
+
+for(const phase of ['cancelled','cancel-scheduled','limited'])
+test('a delayed webhook cannot authorize the first redirect after the source changed: '+phase,async t=>{
+  const f=await managementFixture(t);
+  Object.assign(f.env,{MONTHLY_PLAN_CHANGES:'enabled',MONTHLY_UPGRADE_CHECKOUT:'hosted'});
+  f.flags.link='https://checkout.dodopayments.com/payment/pay_upgrade';
+  const input=await f.selection(proPlan);
+  const q=await f.service.manage(buyer,{...input,action:'quote'});
+  f.flags.beforeLink=async()=>{
+    if(phase==='limited')f.flags.limited='/subscriptions/'+f.sub.subscription_id;
+    else if(phase==='cancelled')f.sub.status='cancelled';
+    else f.sub.cancel_at_next_billing_date=true;
+  };
+  const result=await f.service.manage(buyer,{...input,quote:q.quote,total:q.total});
+  assert.equal(result.submitted,true);
+  assert.equal(result.url,undefined);
+  assert.equal(f.query('SELECT linkPayment FROM hosted_upgrades').linkPayment,'pay_upgrade');
+  assert.equal(f.query('SELECT count(*) n FROM grants').n,1);
+  assert.equal(f.writes.length,1);
+});
+
+for(const evidence of ['list-paid','list-processing','receipt-processing','list-held',
+  'partial-customer','partial-charge_type','partial-metadata','partial-total_amount','partial-subscription_id','partial-subscription_ids','partial-bare'])
+test('lost upgrade remembers '+evidence+' across stale readbacks and restarts',async t=>{
+  const f=await hostedChange(t,'lost');
+  const source={...f.sub},p=f.settle(),upgraded={...f.sub};
+  Object.assign(f.sub,source);
+  const partial=evidence.startsWith('partial-');
+  p.status=evidence==='receipt-processing'||partial?'processing':'requires_payment_method';
+  f.flags.paymentList=[{...p,status:evidence==='list-paid'?'succeeded':
+    evidence==='list-processing'?'processing':'requires_payment_method',
+    refunds:evidence==='list-held'?[{refund_id:'rf_late'}]:[]}];
+  if(partial){
+    const {payment_id,business_id,status}=p;
+    const incomplete=evidence==='partial-bare'?{payment_id,business_id,status}:{...p};
+    delete incomplete[evidence.slice('partial-'.length)];
+    f.payments.set(payment_id,incomplete);
+  }
+  f.advance(61000);
+  await f.service.tick();
+  const attempt=f.query('SELECT * FROM hosted_upgrade_attempts');
+  assert.equal(attempt.payment,p.payment_id);
+  if(partial)assert.equal(attempt.processing,1);
+  f.payments.set(p.payment_id,p);
+  f.flags.listMissing=true;
+  p.status='requires_payment_method';
+  f.advance(660000);
+  const cold=await f.restart();
+  await cold.tick();
+  assert.equal(f.query('SELECT state FROM hosted_upgrades').state,'pending');
+  assert.equal(f.query('SELECT count(*) n FROM grants').n,1);
+  f.flags.listMissing=false;
+  delete f.flags.paymentList;
+  p.status='succeeded';
+  Object.assign(f.sub,upgraded);
+  f.advance(300001);
+  await cold.hook(...f.delivery('payment.succeeded',p));
+  await cold.tick();
+  assert.equal(f.writes.length,1);
+  assert.equal(f.query('SELECT count(*) n FROM grants').n,2);
+  const granted=f.query('SELECT frozen FROM ai_periods p JOIN grants g ON p.grantId=g.id WHERE g.payment=?','dodo:pay_upgrade');
+  assert.equal(granted.frozen,evidence==='list-held'?1:0);
+});
+
+test('a recovered processing charge can close after a verified final decline',async t=>{
+  const f=await hostedChange(t,'lost');
+  const p=f.settle(false);
+  p.status='processing';
+  f.advance(61000);
+  await f.service.tick();
+  p.status='failed';
+  f.flags.listMissing=true;
+  f.advance(661000);
+  const cold=await f.restart();
+  await cold.tick();
+  assert.equal(f.query('SELECT state FROM hosted_upgrades').state,'rejected');
+  assert.equal(f.query('SELECT count(*) n FROM grants').n,1);
+  assert.equal(f.writes.length,1);
+});
+
+test('an older subscription read cannot resume checkout after a hold was imposed and cleared',async t=>{
+  const f=await hostedChange(t,'normal');
+  f.advance(7000);
+  const gate=Promise.withResolvers(),started=Promise.withResolvers();
+  f.flags.onSubResponse=async()=>{
+    delete f.flags.onSubResponse;
+    started.resolve();
+    await gate.promise;
+  };
+  const previous=f.service.status(buyer,'pro');
+  await started.promise;
+  try{
+    f.sub.cancel_at_next_billing_date=true;
+    await f.service.hook(...f.delivery('subscription.updated',f.sub));
+    assert.equal(f.query('SELECT linkProcessing FROM hosted_upgrades').linkProcessing,1);
+    await f.service.tick();
+    assert.equal(f.query('SELECT linkProcessing FROM hosted_upgrades').linkProcessing,0);
+    const fresh=await f.service.status(buyer,'pro');
+    assert.equal(fresh.autoRenew,false);
+    assert.equal(fresh.management?.resumeUrl,undefined);
+  }finally{gate.resolve()}
+  const stale=await previous;
+  assert.equal(stale.resumeUpgrade,undefined);
+  assert.equal(stale.management?.resumeUrl,undefined);
+  assert.equal(stale.autoRenew,undefined);
+  assert.equal(f.writes.length,1);
+});
+
+for(const status of ['processing','succeeded','failed','cancelled'])
+test('two devices cannot reuse unpaid evidence during a subscription GET · '+status,async t=>{
+  const f=await hostedChange(t,'normal');
+  const read=Promise.withResolvers(),release=Promise.withResolvers();
+  f.flags.onSubResponse=async()=>{
+    delete f.flags.onSubResponse;
+    read.resolve();
+    await release.promise;
+  };
+  const first=f.service.status(buyer,'pro');
+  await read.promise;
+  f.payments.get('pay_upgrade').status=status;
+  const second=f.service.status(buyer,'pro');
+  release.resolve();
+  for(const s of await Promise.all([first,second])){
+    assert.equal(s.management?.resumeUrl,undefined);
+    assert.equal(s.resumeUpgrade,undefined);
+    assert.notEqual(s.autoRenew,true);
+  }
+  assert.equal(f.writes.length,1);
+  assert.equal(f.query('SELECT count(*) n FROM grants').n,1);
+});
+
+for(const status of ['failed','cancelled'])
+test('a subscription cancellation during the second '+status+' GET cannot restore eligibility',async t=>{
+  const f=await hostedChange(t,'normal');
+  f.payments.get('pay_upgrade').status=status;
+  f.advance(662000);
+  let reads=0;
+  f.flags.onPaymentResponse=async path=>{
+    if(path!=='/payments/pay_upgrade'||++reads!==2)return;
+    f.sub.status='cancelled';
+    await f.service.hook(...f.delivery('subscription.cancelled',f.sub));
+  };
+  await f.service.tick();
+  assert.equal(reads,2);
+  assert.equal(f.query('SELECT state FROM hosted_upgrades').state,'pending');
+  const s=await f.service.status(buyer,'pro');
+  assert.notEqual(s.autoRenew,true);
+  assert.equal(s.management?.action,undefined);
+  assert.equal(s.management?.resumeUrl,undefined);
+  f.advance(301000);
+  const cold=await f.restart();
+  await cold.tick();
+  const fresh=await cold.status(buyer,'pro');
+  assert.notEqual(fresh.autoRenew,true);
+  assert.equal(fresh.management?.action,undefined);
+  assert.equal(f.query('SELECT state FROM hosted_upgrades').state,'rejected');
+  assert.equal(f.writes.length,1);
+});
+
+test('a verified earlier upgrade payment survives a lost POST and a conflicting success on restart',async t=>{
+  const f=await hostedChange(t,'lost');
+  f.advance(10000);
+  const listed=f.settle(),first={...listed,payment_id:'pay_first'};
+  f.payments.set(first.payment_id,first);
+  f.flags.paymentList=[listed];
+  await f.service.hook(...f.delivery('payment.succeeded',first));
+  await f.service.tick();
+  assert.equal(f.query('SELECT paid FROM hosted_upgrade_attempts WHERE payment=?',first.payment_id).paid,1);
+  f.advance(61000);
+  const cold=await f.restart();
+  await cold.tick();
+  await cold.hook(...f.delivery('payment.succeeded',listed));
+  await cold.tick();
+  assert.equal(f.query('SELECT count(*) n FROM hosted_upgrade_attempts WHERE paid=1').n,2);
+  assert.equal(f.query('SELECT state FROM hosted_upgrades').state,'pending');
+  assert.equal(f.query('SELECT count(*) n FROM grants').n,1);
+  assert.equal(f.writes.length,1);
+});
+
+test('the resumable upgrade and its invoice use one paid session snapshot',async t=>{
+  const f=await hostedChange(t,'normal');
+  let calls=0;
+  const stub={status:(...args)=>{calls++;return f.service.status(...args)},
+    receipt:()=>assert.fail('separate invoice RPC after verifying a payment link')};
+  const env={...f.env,PRIVATE_CONFIG:'{}',MONTHLY:{getByName:()=>stub}};
+  const session=async()=> (await customerForAccount(env,'session',buyer,{plan:'pro'})).json();
+  const before=await session();
+  assert.equal(calls,1);
+  assert.equal(before.management.resumeUrl,f.flags.link);
+  assert.equal(before.invoicePlan,starter.id);
+  assert.ok(before.invoiceScope);
+  assert.equal(before.invoiceReceipt,undefined);
+  assert.equal((await f.service.status(buyer,'pro')).invoiceReceipt,undefined);
+  const paid=f.settle();
+  await f.service.hook(...f.delivery('payment.succeeded',paid));
+  await f.service.tick();
+  const after=await session();
+  assert.equal(calls,2);
+  assert.equal(after.management?.resumeUrl,undefined);
+  assert.equal(after.plan,proPlan.id);
+  assert.equal(after.invoicePlan,proPlan.id);
+  assert.notEqual(before.invoiceScope,after.invoiceScope);
+  assert.equal(after.invoiceReceipt,undefined);
+});
+
+for(const notice of ['payment','dispute','processing'])
+test('a stale cancellation cannot hide an intervening upgrade · '+notice,async t=>{
+  const f=await hostedChange(t,'normal');
+  f.sub.cancel_at_next_billing_date=true;
+  f.flags.onSubResponse=async()=>{
+    delete f.flags.onSubResponse;
+    if(notice==='processing')f.payments.get('pay_upgrade').status=notice;
+    else if(notice==='dispute')await f.service.hook(...f.delivery('dispute.opened',{payment_id:'pay_upgrade'}));
+    else{
+      f.sub.cancel_at_next_billing_date=false;
+      const p=f.settle();
+      await f.service.hook(...f.delivery('payment.succeeded',p));
+    }
+  };
+  const state=await f.service.status(buyer,'pro');
+  assert.equal(state.autoRenew,undefined);
+  assert.equal(state.management?.resumeUrl,undefined);
+  assert.equal(f.writes.length,1);
+  if(notice==='payment'){
+    await f.service.tick();
+    const after=await f.service.status(buyer,'pro');
+    assert.equal(after.plan,proPlan.id);
+    assert.equal(after.autoRenew,true);
+  }
+});
+
+test('a positive balance below one short AI request does not open a seller-managed checkout',async t=>{
+  let now=Date.now();
+  t.mock.method(Date,'now',()=>now);
+  const f=await fixture(t,{MONTHLY_FUNDING_MODE:'seller-managed'});
+  f.or.options.credits.total_credits=1.000001;
+  assert.equal((await f.service.status(buyer,'starter')).eligible,false);
+  await assert.rejects(f.purchase(),/funding_low/);
+  assert.equal(f.sessions.size,0);
+  f.or.options.credits.total_credits=1.004;
+  now+=31000;
+  const p=f.pay(await f.purchase());
+  await f.event('payment.succeeded',{payment_id:p.payment_id});
+  const s=await f.service.status(buyer);
+  assert.equal(s.ready,true);
+  assert.equal((await f.service.draft(buyer,{...bound(s),id:randomUUID(),model:s.defaultModel,text:'Hi'})).reply,'Draft');
+});
+
+test('a verified endpoint price changes seller-managed admission for a new purchase',async t=>{
+  let now=Date.now();
+  t.mock.method(Date,'now',()=>now);
+  const {f,pro,options}=await monthlyAutoFixture(t,'openai/gpt-6.3-astra');
+  f.env.MONTHLY_FUNDING_MODE='seller-managed';
+  options.credits.total_credits=1.005;
+  const service=await f.init();
+  assert.equal((await service.status(buyer,pro.id)).eligible,false);
+  await assert.rejects(service.checkout(buyer,pro.id,terms(pro)),/funding_low/);
+  assert.equal(f.sessions.size,0);
+  options.credits.total_credits=1.10;
+  now+=31000;
+  assert.equal((await service.status(buyer,pro.id)).eligible,true);
+  assert.ok((await service.checkout(buyer,pro.id,terms(pro))).url);
 });

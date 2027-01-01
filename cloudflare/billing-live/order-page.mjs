@@ -1,3 +1,4 @@
+import {invoiceHelp} from './invoice-help.mjs';
 import {purchaseSummary} from './purchase-summary.mjs';
 import {planControls} from './plan-controls.mjs';
 import catalog from './public-catalog.json' with {type:'json'};
@@ -10,7 +11,7 @@ const plan=document.body.dataset.plan,invoice=document.body.dataset.view==='invo
 const inApp=document.body.dataset.hosted==='true';
 const flow=inApp&&document.body.dataset.flow;
 const servicing=invoice&&inApp&&!flow&&document.body.dataset.service==='true';
-let sessionId,sessionEmail,temporaryId;
+let sessionId,sessionEmail,temporaryId,receiptOwner;
 const visible=(id,v)=>el(id).hidden=!v;
 const renewalUnknown=t('Chưa xác minh được trạng thái tự động gia hạn.','Unable to verify auto-renewal.');
 const msg=s=>{el('note').textContent=s;if(s)requestAnimationFrame(()=>el('note').scrollIntoView({block:'nearest'}))};
@@ -33,7 +34,7 @@ const back=()=>{
  el('agree').checked=false;el('who').textContent=el('state').textContent='';
 };
 function auth(next,factor){
- back();count=0;
+ back();count=0;receiptOwner=undefined;
  mode=next;state=null;clearTimeout(refreshTimer);visible('login',true);visible('account',false);
  if(inApp){
    sessionId=sessionEmail=undefined;
@@ -68,7 +69,9 @@ function deferCheckout(seconds){
  if(seconds>0)checkoutWait.set(state.email,Date.now()+seconds*1000);
  state.canPay=false;
  visible('order',false);visible('retry',false);el('agree').checked=false;
- el('state').textContent=t('Kiểm tra trạng thái đơn trước khi thanh toán lại.','Check the order status before paying again.');
+ el('state').textContent=state.termsScope?
+   t('Đang kiểm tra trạng thái xác nhận điều khoản.','Checking your acceptance of the updated terms.'):
+   t('Kiểm tra trạng thái đơn trước khi thanh toán lại.','Check the order status before paying again.');
  pollStatus(seconds);
 }
 async function api(action,body={},pdf=false){
@@ -96,6 +99,10 @@ async function api(action,body={},pdf=false){
    headers['x-startupbot-session']=sessionId;
  }
  const res=await fetch('/billing/'+(flow?'native':path)+'/'+action,{method:'POST',headers,credentials:'same-origin',redirect:'error',cache:'no-store',body:JSON.stringify(path==='acceptance'?{...body,language:vi?'vi':'en'}:body),signal:AbortSignal.timeout(60000)});
+ // Consent can become obsolete while the form is open. Re-read only
+ // this receipt, through the same authenticated session, before showing it.
+ if(res.status===409&&action==='checkout'&&body.termsScope&&receiptOwner===body.email)
+   return {reloadReceipt:true};
  if(res.status===401||res.status===409){
    auth('login');
    throw Object.assign(Error(res.status===401?'login':'changed'),{status:res.status});
@@ -116,7 +123,7 @@ async function api(action,body={},pdf=false){
  return value;
 }
 function syncPay(){
- el('pay').disabled=busy||!state?.canPay||el('order').hidden||!el('agree').checked;
+ el('pay').disabled=busy||!(state?.canPay||state?.termsScope)||el('order').hidden||!el('agree').checked;
 }
 el('agree').onchange=syncPay;
 async function act(work){
@@ -131,6 +138,9 @@ async function act(work){
   code==='check_plan'?t('Hãy cập nhật trạng thái gói trước khi xác nhận lại.','Refresh your plan before confirming again.'):
   code==='missing'?t('Chưa có hóa đơn đã xác minh.','No verified invoice yet.'):
   code==='denied'||code==='signup'?t('Kiểm tra tài khoản và thông tin đăng nhập.','Check your account and sign-in details.'):
+  state?.termsScope?t('Chưa xác nhận được điều khoản. Hãy cập nhật trạng thái đơn.',
+    'Could not confirm acceptance of the terms. Refresh your order status.'):
+  receiptOwner?t('Chưa thể xác minh trạng thái đơn. Hãy cập nhật lại.','Unable to verify your order. Refresh its status.'):
   t('Chưa xác minh được. Hãy kiểm tra lại trạng thái trước khi thanh toán.','Unable to verify. Check the status before paying again.'));
   if(!state&&el('account').hidden){
     if(['verify','register'].includes(mode)&&(['denied','signup'].includes(code)||code.startsWith('wait '))){
@@ -139,13 +149,37 @@ async function act(work){
   }
  }finally{buttons.forEach(b=>b.disabled=false);busy=false;syncPay();changes.syncButton();el('card').removeAttribute('aria-busy')}
 }
+// A plain URL, reload or restored tab must never open a new Dodo order.
+function takeSelection(){
+ if(!inApp||!plan)return;
+ try{
+   const marker=!flow&&location.hash?.startsWith('#purchase-')?location.hash.slice(10):'';
+   if(marker)history.replaceState(null,'',location.pathname+location.search);
+   const raw=sessionStorage.getItem('sb-purchase');
+   sessionStorage.removeItem('sb-purchase');
+   if(!raw)return;
+   const item=JSON.parse(raw),age=Date.now()-item.at;
+   if(!flow&&(!marker||marker!==item.navigation))return;
+   if(item.plan===plan&&Number.isSafeInteger(item.at)&&age>=0&&age<60000)return item;
+ }catch{}
+}
+let selection=takeSelection();
 async function refresh(){
+ const clicked=selection;
+ selection=null;
  clearTimeout(refreshTimer);
  const observed=state?.email;
  const initial=!observed&&el('login').hidden&&el('account').hidden;
  try{
   let next=await api('session',{plan});
   if(typeof next?.email!=='string'||!next.email.trim())throw Error('unavailable');
+  if(receiptOwner&&next.email!==receiptOwner){
+    auth('login');
+    throw Object.assign(Error('changed'),{status:409});
+  }
+  if(receiptOwner&&next.canPay)throw Error('unavailable');
+  if(next.termsScope||next.orderReview)receiptOwner=next.email;
+  else if(next.paid||next.ready)receiptOwner=undefined;
   if(servicing){
     if(next.paid===true&&!next.pass&&!next.pending&&!next.retryAfter&&tiers.some(p=>p.name.toLowerCase()===next.plan)){
       const selected=next.plan;
@@ -160,7 +194,11 @@ async function refresh(){
    if(initial&&e.status===401)return;
    if(e.status!==401&&e.status!==409){
      // A failed read cannot establish the current owner. Offer only a fresh status check.
-     if(plan)el('description').textContent=renewalUnknown;
+     if(receiptOwner&&plan){
+       for(const id of ['checkoutInfo','cost','cycle'])visible(id,false);
+       heading.textContent=t('Trạng thái đơn hàng','Order status');
+       el('description').textContent=t('Hãy cập nhật trạng thái đơn đã trả tiền.','Refresh the status of your paid order.');
+     }else if(plan)el('description').textContent=renewalUnknown;
      visible('login',false);visible('account',true);visible('logout',false);
    }
    throw e;
@@ -176,7 +214,7 @@ async function refresh(){
  changes.show(s);
  if(s.retryAfter>0||s.review||s.paid||s.ready)s.canPay=false;
  const managing=!el('management').hidden;
- if(plan)visible('checkoutInfo',!managing);
+ if(plan)visible('checkoutInfo',!managing||s.management?.action==='upgrade'&&s.management.paymentLink===true);
  if(s.email!==observed)count=0;
  visible('login',false);visible('account',true);
  el('who').textContent=s.email;el('agree').checked=false;
@@ -199,13 +237,13 @@ async function refresh(){
    el('description').textContent=t('Bạn đã mua quyền sử dụng một lần, không tự gia hạn. Giá trên là giá gói tháng hiện tại.','Your one-time purchase does not renew. The price above is the current monthly price.');
  }else if(!invoice&&s.paid&&s.plan===plan){
    const description=el('description');
-   if(s.pending||s.management?.waiting||typeof s.autoRenew!=='boolean'){
+   if(s.pending||typeof s.autoRenew!=='boolean'||(s.management?.waiting&&s.autoRenew)){
      description.textContent=renewalUnknown;
    }else if(s.autoRenew){
      description.textContent=t('Đã bật tự động gia hạn.','Auto-renewal is on.');
    }else{
      description.textContent=t('Đã tắt tự động gia hạn.','Auto-renewal is off.');
-     if(s.ready&&!s.review&&Number.isSafeInteger(s.ends)&&s.ends>Date.now()&&s.ends<=8640000000000000){
+     if(!s.management?.waiting&&s.ready&&!s.review&&Number.isSafeInteger(s.ends)&&s.ends>Date.now()&&s.ends<=8640000000000000){
        const end=new Date(s.ends).toLocaleString(vi?'vi-VN':'en-US',{dateStyle:'medium',timeStyle:'long'});
        description.textContent+=t(' Bạn có thể dùng gói đến ',' You have access until ')+end+'.';
      }
@@ -223,6 +261,34 @@ async function refresh(){
  s.invoiceScope&&invoice?t('Đã có hóa đơn cho ','Invoice available for ')+(s.invoicePlan||label)+'.':invoice?t('Chưa có hóa đơn.','No invoice yet.'):s.canPay?t('Xác nhận tài khoản nhận gói.','Confirm the account receiving the plan.'):
  t('Chưa thể đăng ký gói này bằng tài khoản hiện tại.','This plan is unavailable for this account.');
  showPurchase(s,managing);
+ if(!invoice&&plan&&s.orderReview&&s.review&&s.pending&&!s.canPay){
+   visible('checkoutInfo',false);
+   for(const id of ['cost','cycle','summaryRows','retry','order'])visible(id,false);
+   heading.textContent=t('Đối soát đơn hàng','Order under review');
+   el('description').textContent='Startup AI '+label;
+   el('state').textContent=t('Chúng tôi cần đối soát khoản thanh toán này. Vui lòng không trả tiền lần nữa. Để hủy gia hạn, mở email biên nhận của Dodo hoặc liên hệ support@startupbot.ai.',
+     'We need to review this payment. Do not pay again. To cancel renewal, open your Dodo receipt email or contact support@startupbot.ai.');
+   return;
+ }
+ if(!invoice&&plan&&s.termsScope&&s.plan===plan&&s.pending&&!s.canPay){
+   visible('order',true);visible('checkoutInfo',false);
+   for(const id of ['cost','cycle','summaryRows','retry'])visible(id,false);
+   heading.textContent=t('Xác nhận điều khoản','Confirm updated terms');
+   el('state').textContent=t('Đã nhận thanh toán. Bạn sẽ không bị trừ tiền lần nữa.',
+     'Payment received. You won’t be charged again.');
+   el('description').textContent=t('Để tiếp tục kích hoạt gói ','To continue activating ')+
+     'Startup AI '+label+t(', hãy đọc và chấp nhận điều khoản mới.',', review and accept the updated terms.');
+   el('termsLabel').textContent='';
+   el('pay').textContent=t('Xác nhận điều khoản','Accept updated terms');
+   return;
+ }
+ if(s.canPay&&s.replaceScope&&!invoice){
+   const previous=tiers.find(p=>p.name.toLowerCase()===s.replacePlan);
+   if(!previous)throw Error('changed');
+   el('state').textContent=t('Chỉ tiếp tục nếu bạn chưa thanh toán đơn ','Continue only if you have not paid for ')+previous.name+'.';
+   el('termsLabel').prepend(t('Tôi đồng ý đóng liên kết thanh toán ','I agree to close the unpaid ')+previous.name+
+     t(' chưa dùng để chuyển sang gói này. ',' checkout and switch to this plan. '));
+ }
  if(servicing&&s.paid&&!s.pass&&label){
    el('state').textContent+=' '+t('Gói hiện tại · ','Current plan · ')+'Startup AI '+label+'.';
    if(s.autoRenew===false)el('state').textContent+=t(' Đã tắt tự động gia hạn.',' Auto-renewal is off.');
@@ -239,6 +305,19 @@ async function refresh(){
  }
  if(!s.review&&((!servicing&&!s.ready&&(s.pending||s.paid||s.retryAfter>0))||s.management?.waiting)&&++count<=20)
    pollStatus(s.retryAfter);
+ const selected=clicked&&(flow?clicked.flow===flow:sessionId&&clicked.session===sessionId&&sessionEmail===s.email);
+ if(!initial||!selected||invoice||s.review||s.pending||s.retryAfter||Date.now()-clicked.at>=60000)return;
+ // A current-plan, downgrade or resume click cannot become a purchase on expiry.
+ if(managing&&s.management?.action==='upgrade'&&s.management.paymentLink&&s.autoRenew===true&&
+    clicked.intent==='upgrade:'+s.plan+':'+s.ends&&s.management.ends===s.ends)return changes.preview();
+ if(clicked.intent!=='buy'||s.replaceScope||managing)return;
+ // Dodo cannot disclose the non-renewing pass that this purchase replaces.
+ if(s.hosted===true&&s.canPay&&s.monthly&&!s.priorPass&&s.ready===false&&s.paid===false&&
+    tiers.some(p=>p.name.toLowerCase()===plan&&p.cents===s.cents)){
+   visible('order',false);
+   el('state').textContent=t('Đang mở trang thanh toán Dodo…','Opening Dodo checkout…');
+   await startCheckout({atDodo:true});
+ }
 }
 if(inApp){
  el('temporary').onsubmit=e=>{
@@ -276,17 +355,27 @@ el('download').onclick=()=>act(async()=>{
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='StartupBot-invoice.pdf';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
  msg(t('Đã tải hóa đơn PDF.','Invoice downloaded.'));
 });
-el('order').onsubmit=e=>{e.preventDefault();if(!state?.canPay||el('order').hidden||!el('agree').checked)return;
- act(async()=>{
+async function startCheckout(consent){
  try{
-   const result=await api('checkout',{email:state.email,plan,cents:state.cents,agree:true,revision:state.revision,monthly:state.monthly,language:vi?'vi':'en'});
+   const result=await api('checkout',{email:state.email,plan,cents:state.cents,...consent,...(state.replaceScope&&{replaceScope:state.replaceScope}),revision:state.revision,monthly:state.monthly,language:vi?'vi':'en'});
    if(typeof result?.url!=='string'||!/^https:\/\/checkout\.dodopayments\.com\/session\/cks_[\w-]+$/.test(result.url))throw Error('invalid');
    visible('order',false);location.assign(result.url);
  }catch(error){
    if(state?.canPay)deferCheckout(0);
    throw error;
  }
- })};
+}
+el('order').onsubmit=e=>{
+ e.preventDefault();
+ if(!state||el('order').hidden||!el('agree').checked)return;
+ if(state.termsScope)return act(async()=>{
+   const result=await api('checkout',{email:state.email,plan,termsScope:state.termsScope,cents:state.termsCents,
+     agree:true,monthly:true,revision:state.revision,language:vi?'vi':'en'});
+   if(result?.accepted!==true&&!result?.reloadReceipt)throw Error('changed');
+   await refresh();
+ });
+ if(state.canPay)act(()=>startCheckout({agree:true}));
+};
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 act(refresh);
 `;
@@ -335,7 +424,7 @@ export function orderPage(req){
  <button type="button" id="reviewPlan" hidden></button>
  <form id="confirmPlan" method="post" hidden>
  <label class="consent"><input id="acceptChange" type="checkbox" required><span id="changeConsent"></span></label>
- <button type="submit" id="applyChange"></button>
+ <button type="submit" id="applyChange" disabled></button>
  <button type="button" class="alt" id="returnPlan">${t('Quay lại','Back')}</button>
  </form></div>
  <form id="order" method="post" hidden>
@@ -380,8 +469,8 @@ export function orderPage(req){
  <main><div><h1>${title}</h1>
  ${plan?`<div id="summaryRows" hidden></div><div id="cost">${plan.cents/100} USD</div><p id="cycle">${t('Giá mỗi tháng trước thuế','Monthly price before tax')}</p>`:''}
  ${credit?topup.intro:`<p id="description">${description}</p>`}
- <div id="checkoutInfo"${service?' hidden':''}><details><summary>${t('Hóa đơn doanh nghiệp','Business invoice')}</summary><p>${t('Khi thanh toán tại Dodo, chọn “Mua với tư cách doanh nghiệp”, nhập tên pháp nhân, địa chỉ và mã số thuế trước khi trả tiền. Cá nhân có thể bỏ qua.','In Dodo checkout, select “Purchasing as a business” and enter your legal name, address and tax ID before payment. Individuals can skip this step.')}</p></details>
- ${plan?`<p>${t('Dodo hiển thị thuế áp dụng và tổng tiền trước khi xác nhận.','Dodo shows the tax and total before you pay.')}</p>`:''}</div></div>
+ <div id="checkoutInfo"${service?' hidden':''}>${invoiceHelp(t)}
+ </div></div>
  ${credit?topup.panel:account}
  </main><footer><a href="https://startupbot.ai/${lang}/terms/">${t('Điều khoản','Terms')}</a><a href="https://startupbot.ai/${lang}/privacy/">${t('Quyền riêng tư','Privacy')}</a><a href="mailto:support@startupbot.ai">support@startupbot.ai</a></footer>
  </div><script nonce="${nonce}">try{const x=localStorage.getItem("startupbot-site-theme");if(x==="dark"||x==="light")document.documentElement.dataset.theme=x}catch{}

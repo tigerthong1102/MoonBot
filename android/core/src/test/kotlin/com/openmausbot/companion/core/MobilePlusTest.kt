@@ -157,6 +157,10 @@ class MobilePlusTest {
         assertFalse(session.openMobileBilling(paid, BillingTarget.Max, "en") { fail() })
         val free = assertNotNull(session.mobileBilling(scope))
         assertNull(free.current)
+        assertEquals("buy", free.checkoutIntent(BillingTarget.Max))
+        assertNull(paid.checkoutIntent(BillingTarget.Plus))
+        assertNull(paid.checkoutIntent(BillingTarget.Starter))
+        assertNull(free.checkoutIntent(BillingTarget.Billing))
         assertTrue(BillingTarget.plans.all(free::permits))
         generation++
         assertFalse(session.openMobileBilling(free, BillingTarget.Max, "en") { fail() })
@@ -342,6 +346,23 @@ class MobilePlusTest {
         assertEquals(listOf("""{"target":"ultra","lang":"vi"}""", """{"target":"billing","lang":"vi"}"""),
             starts.filter { it.url.encodedPath.endsWith("/handoff") }.map { it.payload() })
         session.disconnect()
+    }
+
+    @Test fun onlyTheVerifiedMonthlyUpgradeCanResumeWhileSettling() = runTest {
+        val session = session(backgroundScope)
+        val scope = assertNotNull(session.accountWorkspaceScope)
+        val pending = subscription.replace("\"settling\":false", "\"settling\":true")
+            .replaceFirst("{", """{"autoRenew":true,"reconciling":true,"receiptReview":false,"resumeUpgrade":"pro","allowedTiers":["pro"],""")
+        status = pending
+        val view = assertNotNull(session.mobileBilling(scope))
+        assertEquals(BillingTarget.Plus, view.current)
+        assertEquals(BillingTarget.Pro, view.resumePlan)
+        assertEquals(listOf(BillingTarget.Pro, BillingTarget.Billing), BillingTarget.entries.filter(view::permits))
+        for (invalid in listOf(pending.replace("pro", "starter"), pending.replace("[\"pro\"]", "[]"),
+            pending.replace("\"receiptReview\":false", "\"receiptReview\":true"))) {
+            status = invalid
+            assertNull(session.mobileBilling(scope))
+        }
     }
 
     @Test fun pendingUpgradeKeepsPassChatButRestrictsBillingToTheHigherTierAndInvoices() = runTest {

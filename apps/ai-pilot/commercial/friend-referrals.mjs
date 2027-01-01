@@ -3,15 +3,17 @@ import { Fault } from "../ledger.mjs";
 const publicCode = value => typeof value === "string" && /^(?:[A-Z][A-Z0-9]{8}[0-9]|[a-f0-9]{24})$/.test(value);
 export const firstFriendWithdrawalCents = 20_000;
 
-export function friendMinimum(get, owner) {
-  // Recovery blocks new transfers separately. It never undoes the first withdrawal.
-  // Older settlements have a payout reference on the commission, without an item.
-  return owner && get(`SELECT 1 FROM ai_commissions c JOIN ai_friend_rewards r ON r.payment=c.payment
+function hasSettledFriendWithdrawal(get, owner) {
+  return Boolean(get(`SELECT 1 FROM ai_commissions c JOIN ai_friend_rewards r ON r.payment=c.payment
     LEFT JOIN ai_payout_items i ON i.payment=c.payment LEFT JOIN ai_payouts p ON p.reference=i.reference
     WHERE c.affiliate=? AND c.state IN ('paid','recover') AND (
       (p.affiliate=c.affiliate AND p.policy=c.policy AND p.amount>0 AND i.amount>0) OR
       (i.payment IS NULL AND length(trim(c.payout))>0 AND (c.amount>0 OR c.state='recover'))
-    ) LIMIT 1`, owner) ? 0 : firstFriendWithdrawalCents;
+    ) LIMIT 1`, owner));
+}
+
+export function friendMinimum(get, owner) {
+  return owner && hasSettledFriendWithdrawal(get, owner) ? 0 : firstFriendWithdrawalCents;
 }
 
 export const friendGiftPreview = Object.freeze({ enabled: false, members: 10, creditCents: 1000 });

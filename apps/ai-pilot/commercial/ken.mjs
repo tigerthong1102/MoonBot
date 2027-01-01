@@ -50,7 +50,7 @@ function languageExample(request,reply) {
 // Only repeat a supplied, affirmative status as a whole sentence. A question,
 // a negative statement and a quoted example do not verify a transfer.
 function unsupportedState(request,reply) {
-  const sentences=s=>normalizeFigures(s).replace(/[*_\x60]/gu,"").split(/(?<=[.!?;])(?=\s|$)|\n/u).map(s=>s.trim());
+  const sentences=s=>normalizeFigures(s).replace(/\bcan['’]t\b/gu,"cannot").replace(/[*_\x60]/gu,"").split(/(?<=[.!?;])(?=\s|$)|\n/u).map(s=>s.trim());
   const payment=/(?<![\p{L}])(?:payment|transfer|refund|deposit)(?: of (?:[a-z]{3} |[$€£])?\d+(?:[.,]\d+)?)? (?:(?:(?:is|was) )?(?:(?:now|already) )?clear|(?:(?:has|was|is|been|already|now|successfully) ){0,4}(?:completed|sent|made|approved|cleared|confirmed|received|settled|verified|available))(?!\p{L})/u;
   const settled=/(?<!\p{L})(?:(?:khoản )?(?:thanh toán|chuyển khoản|đặt cọc|hoàn tiền) (?:đã )?(?:hoàn tất|hoàn thành|thành công|được xác nhận)|đã (?:thanh toán|chuyển khoản|giải ngân|hoàn tiền))(?!\p{L})/u;
   const subjects=/\b(?:deposit|payment|transfer|refund)\b|thanh toán|chuyển khoản|đặt cọc|hoàn tiền|giải ngân/gu;
@@ -58,7 +58,7 @@ function unsupportedState(request,reply) {
   const denied=/(?:^| )(?:no (?:(?:bank|customer|card|wire|cash|client) )?|(?:no (?:evidence|proof|confirmation|record)|cannot confirm|cannot verify|not sure|do not assume|not true|false) (?:that )?(?:(?:the|a|any|our|your|my|this|their) )?)$/u;
   // Asking for confirmation is not evidence. "I confirm" and "the records
   // confirm" are affirmative statements, even though the verb is the same.
-  const verification=/^(?:please |kindly )?(?:verify|confirm|check)(?: |$)/u;
+  const verification=/^(?:(?:please|kindly) )?(?:(?:(?:we|you|i) (?:need to|must|should)|ask (?:the )?[\p{L}-]+ to) )?(?:verify|confirm|check) (?:that |whether )?(?:(?:your|their|the|a|our|my) )?(?:(?:bank|wire|card) )?(?:payment|deposit|refund|transfer)\b/u;
   const joined=/ (?:but|nhưng|(?<!\b(?:payment|deposit|transfer|refund) )(?:and|và)) (?=(?:(?:the|a) )?(?:deposit|payment|refund|transfer) (?:has|was|is|failed|cleared)\b)/u;
   // Share the status vocabulary for explicit names and pronouns. A direction
   // not to spend money is not a withdrawal of evidence about its arrival.
@@ -67,7 +67,7 @@ function unsupportedState(request,reply) {
   const recorded=new Map();
   for (const sentence of sentences(request)) {
     if (!sentence || sentence.endsWith("?") || /^(?:if |unless |once |nếu |khi )/u.test(sentence)) continue;
-    if (verification.test(sentence)) continue;
+    if (verification.test(sentence) && !withdrawn.test(sentence)) continue;
     for (const line of sentence.split(joined)) {
       // Exclusions and negated reversals never prove a positive event.
       const statusChange=line
@@ -77,11 +77,11 @@ function unsupportedState(request,reply) {
       const assertion=payment.exec(line) || settled.exec(line);
       const prefix=assertion ? line.slice(0,assertion.index) : "";
       if (withdrawn.test(statusChange) || denied.test(prefix) || conditional.test(prefix) ||
-          /\bno (?:bank |customer )?(?:deposit|payment|transfer|refund)\b/u.test(statusChange) ||
+          /\bno (?:bank |customer )?(?:deposit|payment|transfer|refund)(?=$|[,.!;:]| (?:has|was|is|ever|received|made|arrived|came|went|cleared)\b)/u.test(statusChange) ||
           /\b(?:no (?:confirmation|evidence|proof|record)|not true|cannot (?:verify|confirm))\b/u.test(statusChange)) {
         if (keys.length) {
           for (const key of keys) recorded.delete(key);
-        } else if (update.test(line) || /\b(?:it|transaction|funds|receipt|clearance)\b|giao dịch/u.test(line)) recorded.clear();
+        } else if (update.test(line) || /\b(?:it|transaction|funds|receipt|clearance|credit|entry|chargeback|reversal)\b|giao dịch/u.test(line)) recorded.clear();
         continue;
       }
       if (!keys.length || statusChange!==line || /\b(?:not|cannot|no)\b/u.test(line)) continue;
@@ -97,17 +97,21 @@ function unsupportedState(request,reply) {
   for (const line of sentences(reply)) {
     if (line.replace(/[.!;]$/u,"")===recorded.get(line.match(subjects)?.[0])) continue;
     for (const part of line.split(/[,;:]\s+| (?:but|nhưng|and then) /u)) {
-      if (verification.test(part) && !/ (?:because|since|now that|given that) /u.test(part)) continue;
+      // A verification request can govern a list of receipts, but never a
+      // separate instruction to inform someone or act on an asserted fact.
+      let checking=false;
       for (const clause of part.split(/ (?:and|và) /u)) {
+        checking=verification.test(clause) || checking && /^(?:(?:the|a|our|your|their) )?(?:payment|deposit|transfer|refund)\b/u.test(clause);
+        if (checking && !/ (?:because|since|as|now that|given that) /u.test(clause)) continue;
         if (clause.replace(/[.!;]$/u,"")===recorded.get(clause.match(subjects)?.[0])) continue;
         const assertion=payment.exec(clause) || settled.exec(clause);
         if (!assertion) continue;
         const prefix=clause.slice(0,assertion.index);
         const suffix=clause.slice(assertion.index+assertion[0].length);
         if (conditional.test(prefix) || denied.test(prefix)) continue;
-        if (assertion[0].endsWith(" clear") && (suffix==="?" || /(?:terms|conditions|method|type) of (?:the )?$/u.test(prefix) ||
+        if (assertion[0].endsWith(" clear") && (suffix==="?" && /^(?:(?:the|our|your|my|this) )?$/u.test(prefix) || /(?:terms|conditions|method|type) of (?:the )?$/u.test(prefix) ||
             /(?:^| )(?:let|watch|see|will|can|may|might|could|must|would|should|did|does) (?:the |a |our |my |your )?$/u.test(prefix))) continue;
-        const asksStatus=/^(?: (?:hóa đơn|hoá đơn|tiền|đơn hàng|khoản này|khoản đó|đủ|xong|rồi|hay|cho [^,;:?]{1,64})){0,3} (?:chưa|không|phải không|đúng không)\?$/u.test(suffix) &&
+        const asksStatus=/^(?: (?:(?:hóa đơn|hoá đơn|tiền(?: cọc)?|đơn hàng|khoản)(?: này| đó)?|đủ|xong|rồi|hay|cho [^,;:?]{1,64})){0,3} (?:chưa|không|phải không|đúng không)\?$/u.test(suffix) &&
           !/ (?:nên|thì|để|có thể|vậy|sao|cho phép|hãy|cần|được|giao hàng|xuất hàng|gửi hàng) /u.test(suffix);
         if (asksStatus || /^(?:can|could|has|is|was|did|do) .+\?$/u.test(clause) &&
             !/ (?:because|since|now that|given that) /u.test(prefix)) continue;

@@ -487,6 +487,13 @@ describe("Ken operating review", () => {
   it.each([
     "This plan leaves EUR 45 free, and we should check the invoice.",
     "This plan leaves EUR 45 free, should we ask the owner?",
+    "This plan leaves EUR 45 free, should we pay the supplier now?",
+    "It leaves EUR 45 free, should we pay the invoice?",
+    "It leaves EUR 45 free, should we pay the invoice?!",
+    "This plan leaves EUR 45 free, should we pay today, or wait until Friday?",
+    "This plan leaves EUR 45 free, should the payment be made today?",
+    "Is that right?\nThis plan leaves EUR 45 free.",
+    "It leaves EUR 45 free, should the deposit be returned?",
     "This plan leaves EUR 45 free, should the owner wait or proceed?",
     "This plan leaves USD 45 free, should our team call the supplier?",
     "This plan leaves USD 45 free, should we wait for the invoice?",
@@ -504,7 +511,7 @@ describe("Ken operating review", () => {
     const d = host.dispatch();
     ingest(s, unrestrictedStatement(), first);
     await processDue(s, first, { ...host, dispatch: () => ({ ...d, ask: async (who, stage, prompt) =>
-      (await d.ask(who, stage, prompt)).replace("Prioritize 70 cash", claim) }) });
+      (await d.ask(who, stage, prompt)).replace("Prioritize 70 cash", JSON.stringify(claim).slice(1, -1)) }) });
     expect(s).toMatchObject({ state: "blocked", invalidDecision: true, results: [] });
     expect(calls.filter(c => c.stage === "decision")).toHaveLength(1);
   });
@@ -514,6 +521,8 @@ describe("Ken operating review", () => {
     "It leaves EUR 35 free after payroll only if the advance is delayed.",
     "It leaves EUR 35 free should the cost rise by EUR 5.",
     "It leaves EUR 35 free without the advance.",
+    "It leaves EUR 60 free without the EUR 10 advance.",
+    "It leaves EUR 60 free should the buyer withhold the advance.",
     "This plan leaves only 65 EUR free if fees rise by 5 EUR.",
     "It leaves EUR 65 free should the fees rise by EUR 5, but is that enough?",
     "It leaves EUR 35 free should funding be delayed.",

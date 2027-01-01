@@ -14,7 +14,7 @@ function evidenceText(text) {
   return normalizeFigures(text).replace(/(\*\*|__|\*|_|\x60)([^\n]{1,200}?)\1/gu,(original,mark,inside,index,source)=>{
     const left=source[index-1]??"", right=source[index+original.length]??"";
     if (/\d/u.test(left) && /^\d/u.test(inside) || /\d/u.test(right) && /\d$/u.test(inside)) return original;
-    if (mark.includes("_") && /\p{L}/u.test(left) && /^[\p{L}\p{N}]/u.test(inside)) return original;
+    if (mark.includes("_") && /[\p{L}\p{N}]/u.test(left) && /^[\p{L}\p{N}]/u.test(inside)) return original;
     return inside;
   });
 }
@@ -103,11 +103,15 @@ const billingUnits=new Map([
 ]);
 // Keep the complete denominator for restatements. Only collapse a calendar
 // cycle when comparing like quantities, e.g. per user per year vs user/month.
-function priceUnit(after) {
+function priceUnit(after,value) {
+  // "$14 CAD per month" still has a billing cycle. Strip a locally
+  // qualified symbol only for the unit parser. Keep it for currency checks.
+  if (/^[$¥]/u.test(value)) after=after.replace(/^ *[a-z]{3}\b/u, word=>
+    currencyCodes.has(word.trim().toUpperCase()) && !ambiguousCurrencyWord(word.trim()) ? "" : word);
   const units=[];
   let rest=after.replace(/^ once (?=(?:a|an|per|each) )/u," ");
   while (rest) {
-    const quantity=/^ *(?:per |each |\/ *)(\d+)(?![\p{L}\d]|[.,]\d)(?: (?!and\b|or\b|but\b|per\b|each\b)([\p{L}-]+))?/u.exec(rest);
+    const quantity=/^ *(?:per |each |\/ *)(\d+)(?![\p{L}\d]|[.,]\d)(?: (?!and\b|or\b|but\b|per\b|each\b|vs\b|versus\b)(?:calendar )?([\p{L}-]+))?/u.exec(rest);
     const simple=/^ *(?:(?:per |an? |each |\/ *)(?:calendar )?([\p{L}-]+)|(monthly|quarterly|yearly|annually|daily|weekly|once|one-time|one-off))(?!\p{L})/u.exec(rest);
     const match=quantity??simple;
     if (!match) break;
@@ -204,7 +208,7 @@ export function hasNewFigure(goal,reply,statement) {
     if (alias) record(bySubject,key,alias);
     // Multiple quotes for one option need clarification, not a guess.
     if (role==="cost") {
-      const unit=priceUnit(after);
+      const unit=priceUnit(after,value);
       record(terms,key+":"+value,unit);
       if (alias) record(terms,key+":"+alias,unit);
       const price=quotedPrice(alias ?? value,unit,after,goal);
@@ -222,7 +226,7 @@ export function hasNewFigure(goal,reply,statement) {
     // Quoting the right number with a different billing unit is still a
     // different offer. Compare the original terms before annualizing.
     if (matches && role==="cost") {
-      const unit=priceUnit(after);
+      const unit=priceUnit(after,value);
       if (unit && !terms.get(subject+":"+role+":"+value)?.has(unit)) return true;
     }
   }

@@ -846,7 +846,11 @@ test("staff can enter a password immediately or choose an email code in every in
       assert.ok(doc.body.textContent.includes(instruction));
       assert.ok(doc.body.textContent.includes(mail));
       assert.ok(doc.body.textContent.includes(factor));
-      assert.ok(doc.body.textContent.includes(edition.strings.close));
+      const dismiss=doc.querySelector<HTMLButtonElement>("button.ref-dismiss");
+      assert.ok(dismiss && dismiss.querySelector('.ref-icon-close svg[aria-hidden="true"]'));
+      assert.equal(dismiss.textContent,"");
+      assert.equal(dismiss.title,edition.strings.close);
+      assert.equal(dismiss.getAttribute("aria-label"),dismiss.title);
       assert.equal(doc.querySelector("button[type=submit]")?.textContent,verify);
       assert.equal(doc.querySelector("input[name=code]")?.getAttribute("pattern"),"[0-9]{6}");
       assert.equal(f.calls.length,0);
@@ -1002,8 +1006,15 @@ test("only owners and admins see search, countries and organization controls",as
         assert.ok(f.window.document.activeElement===back);
         back.click();
         await f.window.happyDOM.waitUntilComplete();
-        const restored = root.querySelector("button.ref-identity");
+        const restored = root.querySelector<HTMLButtonElement>("button.ref-identity");
         assert.ok(restored && restored!==row && f.window.document.activeElement===restored);
+        const heading = root.querySelector<HTMLElement>("#heading")!;
+        heading.tabIndex=-1;
+        restored.click();
+        heading.focus();
+        await f.window.happyDOM.waitUntilComplete();
+        assert.equal(root.querySelector("button.ref-switch")?.textContent,teamText.en.all);
+        assert.ok(f.window.document.activeElement===heading);
       }
     } finally { await f.close(); }
   }

@@ -126,6 +126,7 @@ function renderStaffPrompt(panel) {
   heading.textContent=title;
   subtitle.dir="ltr";
   subtitle.textContent=user.email;
+  heading.parentElement.append(refClose(close,()=>exitPortal()));
   panel.dir=dir;
   const {email:emailLabel,factor:factorLabel,method}=portal.prompt;
   const [passwordLabel,,sendLabel,,invalid,expired]=method;
@@ -212,7 +213,7 @@ function renderStaffPrompt(panel) {
   }
   choose(false);
   const timerId=setInterval(()=>{if (!panel.isConnected) clearInterval(timerId);else tick();},500);
-  links(panel,[[close,()=>exitPortal()],...(portal.signOut ? [[portal.signOut[portal.lang],signOutLinked]] : [])]);
+  if (portal.signOut) links(panel,[[portal.signOut[portal.lang],signOutLinked]]);
 }
 async function signOutLinked() {
   try {

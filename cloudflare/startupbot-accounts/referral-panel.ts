@@ -198,13 +198,8 @@ async function referrals(panel, mode="report", code, offset=0, draft="", directo
     let focusTarget;
     if (staffConsole && l.staff) {
       subtitle.append(el("span",l.staff[data.role],"ref-role"));
-      const action=button(directory ? "" : l.staff.all,directory ? home : ()=>navigate("directory",undefined,directoryState.page,directoryState.query),"secondary ref-switch");
-      if (directory) {
-        action.classList.add("ref-dismiss");
-        action.title=l.close;
-        action.setAttribute("aria-label",l.close);
-        action.append(refIcon("close"));
-      }
+      const action=directory ? refClose(l.close,home) :
+        button(l.staff.all,()=>navigate("directory",undefined,directoryState.page,directoryState.query),"secondary ref-switch");
       heading.parentElement.append(action);
       if (!directory && focusCode===code) focusTarget=action;
     }
@@ -343,7 +338,6 @@ async function referrals(panel, mode="report", code, offset=0, draft="", directo
     if (offset) nav.append(button(l.back,()=>navigate(mode,code,Math.max(0,offset-20)),"quiet ref-page"));
     if (!offset && !directory && !code) nav.append(button(l.back,home,"quiet"));
     if (portal?.signOut) nav.append(button(portal.signOut[language],signOutLinked,"quiet"));
-    // Leave focus alone if the user moved on while the report was loading.
     if (focusCode && document.activeElement===document.body) {
       if (focusTarget?.isConnected) focusTarget.focus();
       else { heading.tabIndex=-1; heading.focus(); }

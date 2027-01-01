@@ -33,7 +33,7 @@ export const highlightStyles = `
   box-shadow:0 24px 80px #030e382e; overflow-wrap:anywhere }
 .ref-card::backdrop { background:#040c2a77; backdrop-filter:blur(5px) }
 .ref-card header { margin:0 0 12px; padding:0; display:flex; align-items:center; justify-content:space-between; gap:8px }
-.ref-card header button { border-radius:50%; flex:none; width:44px; height:44px; background:var(--soft); font-size:1.3rem; padding:0 }
+.ref-card header button { display:grid; place-items:center; border-radius:50%; flex:none; width:44px; height:44px; background:var(--soft); padding:0 }
 .ref-card canvas { width:100%; display:block; border-radius:16px }
 .ref-card p { font-size:var(--content); white-space:pre-line; user-select:text; line-height:1.55; margin:12px 2px }
 .ref-card p:empty { display:none }
@@ -200,8 +200,7 @@ function shareInvitation(panel, request, data, l, results) {
     launch.disabled=true;
     const dialog=el("dialog",undefined,"ref-card");
     dialog.setAttribute("aria-label",label);
-    const close=button("×",()=>dialog.close(),"quiet");
-    close.setAttribute("aria-label",data.invite.close);
+    const close=refClose(data.invite.close,()=>dialog.close(),"quiet");
     const status=el("p","…");
     status.setAttribute("role","status");
     dialog.append(add(el("header"),el("strong",label),close),status);

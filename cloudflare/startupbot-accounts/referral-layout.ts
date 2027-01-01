@@ -22,6 +22,13 @@ function refIcon(name) {
   svg.append(path);
   return add(el("span",undefined,"ref-icon ref-icon-"+name),svg);
 }
+function refClose(label,handler,style="secondary ref-switch ref-dismiss") {
+  const action=button("",handler,style);
+  action.title=label;
+  action.setAttribute("aria-label",label);
+  action.append(refIcon("close"));
+  return action;
+}
 function directoryHeader(l,{query,draft},identify,submit) {
   const header=el("div",undefined,"ref-find");
   const search=el("input");
@@ -105,8 +112,11 @@ body:not([data-view=referrals]) .invitation-field { font-weight:400 }
 body[data-view=account] .links { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
 body[data-view=account] .links .quiet { background:var(--bg); border-radius:12px }
 body[data-view=account] .links .quiet:hover { background:var(--soft) }
-main:has(.referrals) .intro { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 16px; align-items:center }
+body[data-view=challengeTotp] .intro:has(.ref-dismiss) { text-align:start; overflow-wrap:anywhere }
+body[data-view=challengeTotp] .intro:has(.ref-dismiss) h1,
 main:has(.referrals) .intro h1 { margin:0 }
+body[data-view=challengeTotp] .intro:has(.ref-dismiss),
+main:has(.referrals) .intro { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 16px; align-items:center }
 main:has(.referrals) #subtitle { grid-column:1; display:flex; gap:8px; align-items:center; flex-wrap:wrap; font-size:var(--detail) }
 .ref-switch.ref-dismiss { grid-area:1/2/3/3; display:inline-flex; align-items:center; justify-content:center; width:44px; height:44px; min-width:44px; min-height:44px; padding:0; border-radius:50% }
 .ref-switch { grid-area:1/2/3/3; font-size:var(--detail); color:var(--accent); border:1px solid var(--line); background:var(--panel); max-width:19rem }

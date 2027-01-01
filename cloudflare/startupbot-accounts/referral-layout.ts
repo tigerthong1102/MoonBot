@@ -139,7 +139,7 @@ main:has(.referrals) #subtitle { grid-column:1; display:flex; gap:8px; align-ite
 .ref-dir-head { hyphens:auto; padding-block:15px; font-weight:550 }
 .ref-dir-head span:not(:first-child) { text-align:end }
 .ref-directory { padding-block:10px }
-.ref-directory .ref-identity { padding:4px 0; display:flex; min-width:0; text-align:start; gap:10px; align-items:center }
+.ref-directory .ref-identity { padding:4px 0; border-radius:8px; display:flex; min-width:0; text-align:start; gap:10px; align-items:center }
 .ref-directory .ref-identity span:last-child { min-width:0; display:grid; gap:2px; font-variant-numeric:tabular-nums }
 .ref-directory .ref-identity bdi:first-child { color:var(--ink); font-weight:600; font-size:var(--detail) }
 .ref-directory .ref-identity bdi:last-child { color:var(--accent); font-size:.8125rem; letter-spacing:.03em }

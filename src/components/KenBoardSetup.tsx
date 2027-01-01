@@ -160,8 +160,6 @@ export function KenBoardSetup({ group, close }: { group: Group; close(enabled: b
       if (live.current) setError(reason instanceof Error ? reason.message : t("room.members.changed"));
     } finally { if (live.current) setPending(false); }
   };
-  // Model menus and the team naming prompt are sibling portal layers. A native
-  // showModal() would make both inert. Keep focus and the unsaved roster here.
   return <Layer modal><div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3">
     <dialog open tabIndex={-1} ref={modal} aria-modal="true" aria-labelledby="ken-council-heading"
     className="ui-modal m-auto flex max-h-[88dvh] w-[min(420px,92vw)] flex-col overflow-auto p-0 text-ink text-[length:var(--chat-text-font-size,15px)]"

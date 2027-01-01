@@ -36,7 +36,6 @@ export function planCompanySwitch(bots: readonly Bot[], instances: readonly Inst
   const plan: CompanySwitchPlan = { target, bots: [], needsAsk: [] };
   const driverOf = (instanceId: string) => instances.find((instance) => instance.instanceId === instanceId)?.driverKind;
   for (const bot of bots) {
-    // The visible conversation changes before its model and busy state arrive.
     if (bot.hidden || bot.switchingTo) continue;
     const thread = currentTaskBot(bot);
     if (selectionCanRun(bot.modelSelection, instances) || selectionCanRun(thread.modelSelection, instances)) continue;

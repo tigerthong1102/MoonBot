@@ -55,8 +55,6 @@ function BotModel({ bot, bots, changeBot, instances }: {
     onChange={e=>changeBot(e.target.value)} className="flex-1 min-w-0">
     {bots.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}
   </Select>;
-  // The incoming conversation is already visible. Do not offer edits for the
-  // outgoing snapshot while we wait for the actual pin and busy state.
   if (bot.switchingTo) return <SettingsGroup block="ai-model" label={t("model.simple.botsModel",{name:bot.name})}>
     <SettingsRows>
       <div className="flex min-w-0 flex-wrap items-center gap-2 px-4 py-3">

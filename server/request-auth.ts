@@ -694,8 +694,6 @@ const PAIRED_DEVICE_BOT_PATCH_FIELDS: ReadonlySet<string> = new Set([
   ...CLIENT_BOT_PATCH_FIELDS, "hidden", "approvalMode", "acknowledgeLocalAuto", "fallback", "mcpServers",
 ]);
 export function pairedDeviceBotPatchViolation(body: unknown): string | null {
-  // Only an owner's paired device reaches this check. Keep this a standalone,
-  // thread-bound choice subject to the host's availability and permission checks.
   if (body && typeof body === "object" && !Array.isArray(body)) {
     const patch = body as Record<string, unknown>;
     if (patch.keepThreadModels === true && patch.requireAvailableModel === true &&

@@ -183,7 +183,6 @@ export function otherPlaceDispatch(bot: PlacedBot, store?: Dispatch<Action>): Di
   return opener;
 }
 
-/** Show actual conversation context. The agent role belongs in its tooltip or duplicate-name qualifier. */
 export function placedLine(bot: PlacedBot): string {
   const { preview, chat } = bot.placedFrom;
   if (preview) return plainPreviewText(citationPreviewText(preview));

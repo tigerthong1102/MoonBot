@@ -768,8 +768,6 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         sectionKey(existingBot?.section) !== sectionKey(section);
       let bot: BotRecord | null;
       const freshBrowserBot = store.bot(m[1]);
-      // Recheck after any asynchronous validation and before the first model
-      // write. Never clear a pin another client saved during recovery.
       if (body.recoverySnapshot !== undefined) {
         const snapshot = body.recoverySnapshot;
         if (!normalizedSelection || !body.threadId || !snapshot?.bot || snapshot.thread === undefined ||

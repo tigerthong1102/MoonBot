@@ -103,7 +103,6 @@ export function activePackComplete(): boolean {
   return activePack !== en && Object.keys(en).every((key) => Object.hasOwn(activePack, key));
 }
 
-/** Older catalogs have short model-scope labels. Keep their use local to the picker. */
 export function modelScopeLabel(key: "model.section.default" | "botPanel.thisConversation"): string {
   const short = key === "model.section.default" ? "model.effort.default" : "native.accountChat.threads";
   return activePack[key] ?? activePack[short] ?? t(key);

@@ -4646,12 +4646,10 @@ button:disabled.bg-danger {
   [data-web-finder] > header input { font-size: 16px; }
 }
 
-/* Utility classes such as hidden and responsive display variants take precedence. */
 @layer components {
   :is(button, a):is(:has(> .ui-action-icon), [data-compact-action]) { display: inline-flex; }
 }
 
-/* Standalone actions keep their hit area even in dense settings rows. */
 :root :is(button, a):is(:has(> .ui-action-icon), [data-compact-action]) {
   align-items: center;
   justify-content: center;

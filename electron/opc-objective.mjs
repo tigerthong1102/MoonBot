@@ -221,7 +221,6 @@ export function localObjectives(http,execute,skillRoot) {
             check(gap>0 && actual<target,"opc_invalid");
             const switching=last.model!==model;
             check(last.digest && (switching ? body.switchFrom===last.model : body.switchFrom===undefined),"opc_invalid");
-            // Bind a fresh objective to the selected local installation. Never transfer a prior team's approval.
             digest=switching ? (await installedModel(http,model,signal)).digest : last.digest;
             skillChoice=last.skill?.digest??null;
             check(body.skill===undefined || body.skill===skillChoice,"opc_changed");

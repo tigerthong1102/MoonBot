@@ -315,7 +315,6 @@ export function ModelPicker({
   };
 
   const profile = (state.profile?.id === bot.id ? state.profile : undefined) ?? bot;
-  // A default edit must never clear a thread override, including one just pinned on another device.
   const pinnedThread = !threadId && profile.tasks?.some((task) => task.threadId === bot.threadId && task.followsBotModel === false);
   const follows = threadId ? profile.tasks?.find((task) => task.threadId === threadId)?.followsBotModel : undefined;
   const botModelInstance = state.instances.find((instance) => instance.instanceId === profile.modelSelection.instanceId);
@@ -378,7 +377,6 @@ export function ModelPicker({
     close(true);
   } : undefined;
 
-  // The paired default endpoint only changes the model. Permission resets require the host.
   const needsHost = remote && pendingSwitch?.updateBotDefault === true;
   const official = railInstance ? modelChoices(railInstance, railInstance.models.options.filter((option) => !option.custom)) : [];
   const custom = railInstance?.models.options.filter((option) => option.custom) ?? [];

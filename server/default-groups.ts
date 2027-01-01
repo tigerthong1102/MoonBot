@@ -75,8 +75,6 @@ export function ensureDepartmentDefaultGroup(
   if (memberIds.length === 0) return { error: `No compatible bots available in ${section}`, status: 409 };
 
   if (existing) {
-    // An invited adviser may be outside the department. Keep existing seats
-    // without inviting deleted, hidden or personal agents back on sync.
     const seated = new Set(existing.kenBoardIds);
     const kept = existing.memberIds.filter(id => {
       const bot = deps.store.bot(id);

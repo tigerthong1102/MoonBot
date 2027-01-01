@@ -74,7 +74,6 @@ export type BotUpdatePatch = Partial<
   acknowledgeLocalAuto?: boolean;
   applyToAllThreads?: boolean;
   keepThreadModels?: boolean;
-  /** A Company repair is valid only for the unavailable models the owner saw. */
   recoverySnapshot?: { bot: Bot["modelSelection"]; thread: Bot["modelSelection"] | null };
   /** With modelSelection: the thread this client shows. Body only: Bot.threadId is the server's selection. */
   threadId?: string;
@@ -359,7 +358,6 @@ export function flushWhenLeaving(queue: Pick<BotPatchQueue, "flushAll">, target:
   };
 }
 
-// The paired endpoint accepts the default model only as a standalone, thread-bound choice.
 export function pairedAgentUpdate(patch: BotUpdatePatch) {
   const { modelSelection, threadId, keepThreadModels, recoverySnapshot, ...other } = patch;
   if (!threadId || !keepThreadModels || !modelSelection || recoverySnapshot?.thread || "approvalMode" in other || "applyToAllThreads" in other ||

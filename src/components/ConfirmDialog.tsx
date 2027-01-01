@@ -13,7 +13,6 @@ export interface ConfirmDialogProps {
   open: boolean;
   title: string;
   body: ReactNode;
-  /** A notice with no affirmative action uses only the dismiss button. */
   confirmLabel: string | null;
   /** The way out, "Cancel" unless given. */
   cancelLabel?: string;

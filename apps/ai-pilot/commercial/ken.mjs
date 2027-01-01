@@ -35,8 +35,6 @@ function quoteModels(s,usage,history) {
   return {modelLimits,...(decision && draft ? {recommended:{decision,draft}} : {})};
 }
 
-// A verbatim example is not a decision. Never waive amount, recipient or
-// outreach validation for quoted material, or for an appended second sentence.
 function languageExample(request,reply) {
   const quote=/[“"]([^”"\r\n]{1,180})[”"]/u.exec(request)?.[1];
   if (!quote || !/^[\p{L}\p{M} ’'-]{1,180}[.!?]?$/u.test(reply.trim())) return false;

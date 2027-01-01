@@ -32,7 +32,6 @@ function Setup({ snapshot, group, submit, busy, cancel }: {
   const [council, setCouncil] = useState(Boolean(old?.advisers.length));
   const [advisers, setAdvisers] = useState(() => {
     const pool = available(old?.advisers ?? group.kenBoardIds ?? []);
-    // A large interactive board must never silently opt in a subset for scheduled reviews.
     return !old && pool.length > 12 ? [] : pool;
   });
   const [seatCount, setSeatCount] = useState(old?.seats ?? 2);
@@ -370,8 +369,6 @@ export function KenCycle(props: CycleProps) {
 function TaskCycle({ group, threadId, closed }: CycleProps) {
   const [expanded, open] = useState(false);
   const [snapshot, set] = useState<Snapshot>();
-  // A successful mutation is final even if the following read fails. Keep its old controls
-  // disabled until the refresh loop has observed the new state. Never replay the mutation.
   const [writes, noteWrite] = useState(0);
   const [synced, noteRead] = useState(0);
   const refreshing = synced !== writes;
@@ -433,7 +430,6 @@ function TaskCycle({ group, threadId, closed }: CycleProps) {
       try {
         const value = await api<Snapshot>(url);
         if (!live || id < settled) return;
-        // api() returns {} when a successful response body cannot be decoded.
         if (!Array.isArray(value?.seats)) throw new Error("Incomplete review snapshot");
         settled = id;
         set(value);

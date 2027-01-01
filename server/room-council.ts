@@ -99,8 +99,6 @@ export function boardPatch(body: Record<string, unknown>, room: { memberIds: str
     members.every(id => room.memberIds.includes(id) || ids.includes(id));
   if (valid) {
     const roles = ids.map(read);
-    // Compare the displayed defaults atomically with the roster write. Older
-    // clients have no model editor here and omit this precondition.
     const defaults = body.expectedKenBoardModels;
     if (defaults !== undefined && (!Array.isArray(defaults) || defaults.length !== ids.length ||
         roles.some((role, i) => {
@@ -124,8 +122,6 @@ export function boardPatch(body: Record<string, unknown>, room: { memberIds: str
   throw Object.assign(new Error("Invalid council seats. Check members and models."), { status: 409 });
 }
 
-// Capture by value before waiting for the room. A controller may edit an
-// existing bot or the room in place while this message is queued.
 export function watchBoard(read: () => { memberIds: string[]; kenBoardIds?: string[]; kenBoardTasks?: Record<string, string> } | null | undefined,
   model: (id: string) => { instanceId: string; model: string } | undefined) {
   const revision = () => {

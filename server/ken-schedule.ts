@@ -14,7 +14,6 @@ export type Schedule = {
   failure?: string;
   invalidDecision?: boolean;
   latest?: Books;
-  // Local checkpoint only. Never reconstruct this from headroom or a proposed spend.
   lastStatement?: number;
   followUp?: boolean;
   observations: Review[];
@@ -152,8 +151,6 @@ export async function processDue(s: Schedule, now: number, host: ScheduleHost) {
       dispatch.check();
     };
     check();
-    // A gap may reflect a different period or account. Flag it for reconciliation,
-    // never infer a loss, a receipt or execution of the prior recommendation.
     const verifyOpening = !!(s.results.length || s.observations.length) && s.lastStatement !== b.opening;
     const result = await reviewPeriod(s.config, b, s.results, {
       ...dispatch, check, observations: s.observations, reassign: s.reassign, verifyOpening,

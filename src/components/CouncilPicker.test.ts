@@ -391,6 +391,7 @@ it("counts distinct adviser models against the chosen panel size and shows the p
     expect(chevron.getAttribute("aria-hidden")).toBe("true");
     const basis = document.getElementById(cost.getAttribute("aria-controls")!)!;
     expect(basis.textContent).toContain("Risk control · A");
+    expect(basis.classList.contains("mt-1.5")).toBe(true);
     expect(cost.getAttribute("aria-expanded")).toBe("false");
     expect(basis.hidden).toBe(true);
     for (const expanded of [true, false]) {

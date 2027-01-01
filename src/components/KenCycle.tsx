@@ -126,7 +126,7 @@ function OpportunityCost({ amount, plan }: { amount: React.ReactNode; plan: stri
       <ChevronDown aria-hidden="true" size={12} className={expanded ? "me-1 inline-block rotate-180" : "me-1 inline-block"}/>
       {t("room.review.opportunity")} · {amount}
     </button>
-    <p id={id} hidden={!expanded} className="text-xs">{t("room.review.opportunityBasis")} · <bdi>{plan}</bdi></p>
+    <p id={id} hidden={!expanded} className="mt-1.5 text-xs">{t("room.review.opportunityBasis")} · <bdi>{plan}</bdi></p>
   </div>;
 }
 

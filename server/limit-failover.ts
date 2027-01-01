@@ -70,8 +70,10 @@ export interface LimitFailover {
   at: number;
   /** `from` was signed out, not limited: the conversation goes back once it is signed in again. */
   why?: "signed-out";
-  /** Only the usage meter held `from`, not a refusal: the conversation goes back once the meter no longer holds it. */
+  /** Only the usage meter held `from`. Fresh evidence of recovery can shorten the wait. */
   meter?: true;
+  /** Provider windows that were full at takeover, retained across restarts. */
+  meterWindows?: string[];
 }
 
 /** With no reset time known, a conversation tries its own engine again no sooner than this. */
@@ -84,6 +86,7 @@ export interface LimitFailoverDeps {
   now?: () => number;
   /** Until when this engine refuses work; null when it should be working. */
   blockedUntil: (engine: string, model?: string) => number | null;
+  meterReading?: (engine: string, model: string) => { fetchedAt: number; blocked: boolean; heldUntil?: number; windows: string[] } | undefined;
   /** This engine refused a turn because it is signed out, and has not been signed in again since. */
   signedOut?: (engine: string) => boolean;
   /** The thread's model now, or null when the thread is gone. */
@@ -100,7 +103,8 @@ function load(file: string): LimitFailover[] {
     const rows = JSON.parse(readFileSync(file, "utf8")) as unknown;
     return Array.isArray(rows) ? rows.filter((row): row is LimitFailover => typeof row?.botId === "string" && typeof row?.threadId === "string" &&
       typeof row?.from?.instanceId === "string" && typeof row?.to?.instanceId === "string" && (row.resetsAt === null || Number.isFinite(row.resetsAt)) &&
-      Number.isFinite(row.at) && (row.why === undefined || row.why === "signed-out") && (row.meter === undefined || row.meter === true)) : [];
+      Number.isFinite(row.at) && (row.why === undefined || row.why === "signed-out") && (row.meter === undefined || row.meter === true) &&
+      (row.meterWindows === undefined || (Array.isArray(row.meterWindows) && row.meterWindows.every((key: unknown) => typeof key === "string")))) : [];
   } catch {
     return [];
   }
@@ -119,10 +123,16 @@ export class LimitFailovers {
   record(failover: LimitFailover): void {
     const earlier = this.rows.find((row) => row.threadId === failover.threadId);
     // A second failover keeps the engine the conversation started on, so it still goes back there.
-    const from = earlier && sameModelSelection(earlier.to, failover.from) ? earlier.from : failover.from;
+    const original = earlier && sameModelSelection(earlier.to, failover.from) ? earlier : undefined;
+    const from = original?.from ?? failover.from;
     // A reset already past when the limit refused names no time: the engine's own hold decides when it goes back.
-    const resetsAt = failover.resetsAt !== null && failover.resetsAt > failover.at ? failover.resetsAt : null;
-    this.rows = [...this.rows.filter((row) => row.threadId !== failover.threadId), { ...failover, from, resetsAt }].slice(-500);
+    const named = failover.resetsAt !== null && failover.resetsAt > failover.at ? failover.resetsAt : null;
+    const reading = failover.meter && !original ? this.deps.meterReading?.(from.instanceId, from.model) : undefined;
+    const held = reading?.heldUntil ?? (failover.meter && !original ? this.deps.blockedUntil(from.instanceId, from.model) : null);
+    const resetsAt = held && held > (named ?? failover.at + UNKNOWN_RESET_WAIT_MS) ? held : named;
+    const next = original && (original.meter || failover.meter) ? { ...original, to: failover.to }
+      : { ...failover, from, resetsAt, ...(reading?.blocked ? { meterWindows: reading.windows } : {}) };
+    this.rows = [...this.rows.filter((row) => row.threadId !== failover.threadId), next].slice(-500);
     this.save();
   }
 
@@ -135,13 +145,49 @@ export class LimitFailovers {
     const current = this.deps.threadModel(botId, threadId);
     if (!current || !sameModelSelection(current, row.to)) return this.forget(threadId);
     const blocked = this.deps.blockedUntil(row.from.instanceId, row.from.model) !== null;
-    const waitUntil = row.why === "signed-out" ? row.at : row.meter ? row.at : row.resetsAt ?? row.at + UNKNOWN_RESET_WAIT_MS;
-    if (waitUntil > now || blocked) return false;
+    if (blocked) return false;
+    const waitUntil = row.why === "signed-out" ? row.at : row.resetsAt ?? row.at + UNKNOWN_RESET_WAIT_MS;
+    if (waitUntil > now && !this.meterRecovered(row)) return false;
     if (row.why === "signed-out" && this.deps.signedOut?.(row.from.instanceId)) return false;
     if (!this.deps.switchBack(row)) return false;
     this.forget(threadId);
     this.deps.note(threadId, backLine(this.deps.engineName(row.from.instanceId), row.why), row.why === "signed-out" ? { key: "chat.notice.failoverSignedInAgain", params: { engine: this.deps.engineName(row.from.instanceId) } } : undefined);
     return true;
+  }
+
+  private meterRecovered(row: LimitFailover): boolean {
+    if (!row.meter || !row.meterWindows?.length) return false;
+    const reading = this.deps.meterReading?.(row.from.instanceId, row.from.model);
+    return !!reading && !reading.blocked && reading.fetchedAt >= row.at &&
+      row.meterWindows.every(window => reading.windows.includes(window));
+  }
+
+  refreshMeters(): void {
+    const now = this.deps.now?.() ?? Date.now();
+    let changed = false;
+    for (const row of this.rows) {
+      if (!row.meter) continue;
+      const deadline = row.resetsAt ?? row.at + UNKNOWN_RESET_WAIT_MS;
+      const reading = this.deps.meterReading?.(row.from.instanceId, row.from.model);
+      if (!reading || reading.fetchedAt < row.at) continue;
+      if (reading.blocked) {
+        const held = reading.heldUntil ?? 0;
+        if (held <= now) continue;
+        if (held > deadline) { row.resetsAt = held; changed = true; }
+        const windows = row.meterWindows;
+        if (deadline <= now) {
+          row.meterWindows = [...reading.windows];
+          row.at = reading.fetchedAt;
+        } else if (windows?.length && reading.windows.some(key => !windows.includes(key))) {
+          row.meterWindows = [...new Set([...windows, ...reading.windows])];
+          changed = true;
+        }
+      } else if (deadline > now && this.meterRecovered(row)) {
+        row.resetsAt = now;
+        changed = true;
+      }
+    }
+    if (changed) this.save();
   }
 
   /** Fresh usage showed `engine`'s limit over before the reset it named: the conversations waiting on that same

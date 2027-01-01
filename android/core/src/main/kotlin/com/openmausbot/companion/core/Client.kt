@@ -1651,6 +1651,19 @@ class CompanionClient(
             openaiPending = data["openaiPending"]?.jsonArray?.map { UsageSection.pending(it.jsonObject) }.orEmpty())
     }
 
+    suspend fun engineQuota(mobile: Boolean, refresh: Boolean): EngineQuota {
+        if (!mobile) {
+            val query = if (refresh) listOf("refresh" to "1") else emptyList()
+            return send<EngineQuota>(makeRequest("GET", "/api/limit-resets", query)).also { require(it.account == null) }
+        }
+        val account = mobileHistoryScope().account
+        val request = makeRequest("GET", "/api/account-usage").newBuilder().header("X-StartupBot-Usage", "quota-v1").build()
+        return send<EngineQuota>(request).also { require(account.isNotBlank() && it.account == account && it.unit == "microUSD") }
+    }
+
+    suspend fun dailyTokens(day: String): DailyTokens = send(makeRequest("GET", "/api/usage",
+        listOf("from" to day, "to" to day, "groupBy" to "bot", "splitBy" to "model")))
+
     suspend fun workspaceReview(change: WorkspaceReview? = null): WorkspaceReview = send(makeRequest(
         if (change == null) "GET" else "POST", "/api/workspace-review",
         body = change?.let { CompanionJson.encodeToJsonElement(WorkspaceReview.serializer(), it).jsonObject },

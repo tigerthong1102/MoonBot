@@ -647,6 +647,16 @@
     <string name="settings_always_on">Aktif</string>
     <string name="usage_plan_draft">Buat draf balasan dengan kuota paket</string>
     <string name="usage_detail_tokens">Total token</string>
+    <string name="quota_day">Token per hari</string>
+    <string name="quota_window_monthly">Bulanan</string>
+    <string name="quota_month">Token per bulan</string>
+    <string name="quota_unattended">Saat batas tercapai, hanya tugas tanpa pengawasan yang berhenti.</string>
+    <string name="quota_everything">Saat batas tercapai, semua tugas berhenti, termasuk pengiriman pesan Anda.</string>
+    <string name="quota_title">Penggunaan dan batas</string>
+    <string name="quota_left">Tersisa</string>
+    <string name="quota_all_today">Semua bot hari ini (UTC)</string>
+    <string name="quota_daily_api">Batas pengeluaran API melalui StartupBot hari ini (UTC)</string>
+    <string name="quota_paused">Dijeda</string>
     <string name="usage_detail_input">Input</string>
     <string name="usage_detail_output">Output</string>
     <string name="usage_detail_models">Per model</string>

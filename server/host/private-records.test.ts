@@ -64,7 +64,7 @@ describe("what an admin reads of other people's records on a Team Cloud", () => 
       ["manual", "Not from a routine", 4], ["routine:private", "Private routine", 1], ["routine:r-ana", "Ana's digest", 1], ["routine:r-team", "Standup", 1],
     ]);
     expect(summarizeUsage(seen, "bot").groups.map((group) => [group.key, group.label, group.turns]).sort()).toEqual([["bot:private", "Private bot", 2], ["bot:quotes", "Quotes", 5]]);
-    expect(usageCsv(seen).split("\n")[2]).toBe(`2026-11-10T10:00:00.000Z,Quotes,claude-sonnet-5,claudeAgent,Private routine,10,5,0,0.01,reported,,Sales,${RUI}`);
+    expect(usageCsv(seen).split("\n")[2]).toBe(`2026-11-10T10:00:00.000Z,Quotes,claude-sonnet-5,claudeAgent,Private routine,10,5,,0.01,reported,,Sales,${RUI}`);
     expect(seen[5], "a shared routine's row is untouched").toBe(rows[5]);
   });
 

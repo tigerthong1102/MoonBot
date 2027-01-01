@@ -5,7 +5,7 @@
  * text), so a confirmation survives a restart without asking the model again.
  */
 
-import type { LimitResetRepeat } from "./limit-reset.ts";
+import type { LimitResetSchedule } from "./limit-reset.ts";
 import type { RoutineCronSchedule } from "./routine-schedule.ts";
 import type { RoutineScript } from "./routines.ts";
 
@@ -19,7 +19,7 @@ export interface RoutineRequestIntervalWindow {
 export type RoutineRequestSchedule =
   | { type: "once"; at: number }
   /** The time is the engine's, derived when the routine is saved. */
-  | { type: "limit_reset"; engine: string; repeat: LimitResetRepeat }
+  | Omit<LimitResetSchedule, "at">
   | { type: "daily"; time: string; weekdays: number[] }
   | RoutineCronSchedule
   | {

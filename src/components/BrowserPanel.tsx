@@ -1,4 +1,5 @@
 // Modified for StartupBot.
+import { annotationKey, keyHint, useAnnotationKeys } from "@/lib/annotation-shortcuts";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Crosshair, Globe, Hand, Loader2, LockKeyhole, Moon, X } from "lucide-react";
 import { browserUnavailableReason } from "@/lib/feature-flags";
@@ -105,6 +106,7 @@ export function LiveBrowser({ bot, signIn, page }: { bot: Bot; signIn?: BrowserS
   const [passkeyDismissed, setPasskeyDismissed] = useState("");
   const floating = useBrowserPictureInPicture();
   const pageVisible = usePageVisible();
+  const shortcuts = useAnnotationKeys();
   const panel = useRef<HTMLDivElement>(null);
   const footer = useRef<HTMLDivElement>(null);
   const pageArea = useRef<HTMLDivElement>(null);
@@ -605,9 +607,9 @@ export function LiveBrowser({ bot, signIn, page }: { bot: Bot; signIn?: BrowserS
       onMaximize={toggleMaximize}
       onProfiles={() => { browserControl.current?.handBack(); setShowProfiles(true); }}
       menu={<>{pickerScope && !picking && !annotation.target && <button type="button"
-        className={button} aria-label={t("browser.evidence.pick")} aria-keyshortcuts="A" title={t("browser.evidence.pick") + " · A"}
+        className={button} aria-label={t("browser.evidence.pick")} aria-keyshortcuts={shortcuts.pick} title={keyHint(t("browser.evidence.pick"), shortcuts.pick)}
         onKeyDown={event => {
-          if (event.key.toLowerCase() === "a" && !event.altKey && !event.ctrlKey && !event.metaKey) {
+          if (annotationKey(event) === shortcuts.pick) {
             event.preventDefault(); setPickScope(pickerScope);
           }
         }} onClick={() => setPickScope(pickerScope)}>

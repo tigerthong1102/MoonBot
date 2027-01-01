@@ -49,9 +49,10 @@ export function createProviderDiagnosticsRoutes(deps: DiagnosticDeps): RouteHand
       const stale = usageAt !== null && (usage?.stale !== false || now - usageAt > STALE_MS || (usage?.windows ?? []).some((line) =>
         typeof line.resetsAt === "number" && (!Number.isSafeInteger(line.resetsAt) || line.resetsAt <= now)));
       const windows = usageAt === null || stale ? [] : (usage?.windows ?? []).filter((line) =>
-        ["5-hour", "weekly", "other"].includes(line.window) && Number.isFinite(line.usedPercent) && line.usedPercent >= 0 && line.usedPercent <= 100
+        ["5-hour", "weekly", "monthly", "other"].includes(line.window) && Number.isFinite(line.usedPercent) && line.usedPercent >= 0 && line.usedPercent <= 100
       ).slice(0, 3).map((line) => ({
-        window: line.window, usedPercent: line.usedPercent,
+        // The v1 companion enum has no monthly case.
+        window: line.window === "monthly" ? "other" : line.window, usedPercent: line.usedPercent,
         resetsAt: typeof line.resetsAt === "number" && Number.isSafeInteger(line.resetsAt) && line.resetsAt > now && line.resetsAt <= now + MAX_RESET_MS
           ? line.resetsAt : null,
       }));

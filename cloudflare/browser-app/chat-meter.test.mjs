@@ -68,3 +68,14 @@ test("international Kimi returns only the available dollars and fails closed on 
     assert.deepEqual(await remaining(c),[]);
   }
 });
+
+test("an immediate token reset expires independently from a still-active request window",()=>{
+  const headers=new Headers({
+    "x-ratelimit-limit-tokens":"10000000","x-ratelimit-remaining-tokens":"9999993","x-ratelimit-reset-tokens":"0s",
+    "x-ratelimit-limit-requests":"10000","x-ratelimit-remaining-requests":"9999","x-ratelimit-reset-requests":"6ms",
+  });
+  const at=1700000000000;
+  assert.deepEqual(windows("openai",headers,at),[{unit:"requests",left:9999,cap:10000,until:at+6}]);
+  headers.delete("x-ratelimit-reset-tokens");
+  assert.equal(windows("openai",headers,at).find(x=>x.unit==="tokens").until,null);
+});

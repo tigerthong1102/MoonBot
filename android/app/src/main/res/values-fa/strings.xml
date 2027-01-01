@@ -647,6 +647,16 @@
     <string name="settings_always_on">روشن</string>
     <string name="usage_plan_draft">تهیهٔ پیش‌نویس پاسخ با استفاده از سهمیهٔ طرح</string>
     <string name="usage_detail_tokens">کل توکن‌ها</string>
+    <string name="quota_day">توکن‌های روزانه</string>
+    <string name="quota_window_monthly">ماهانه</string>
+    <string name="quota_month">توکن‌های ماهانه</string>
+    <string name="quota_unattended">با رسیدن به سقف، فقط کارهای بدون نظارت متوقف می‌شوند.</string>
+    <string name="quota_everything">با رسیدن به سقف، همهٔ کارها از جمله ارسال پیام‌های شما متوقف می‌شوند.</string>
+    <string name="quota_title">مصرف و محدودیت‌ها</string>
+    <string name="quota_left">باقی‌مانده</string>
+    <string name="quota_all_today">همهٔ ربات‌ها در امروز (UTC)</string>
+    <string name="quota_daily_api">سقف هزینهٔ امروز API از طریق StartupBot (UTC)</string>
+    <string name="quota_paused">متوقف شده</string>
     <string name="usage_detail_input">ورودی</string>
     <string name="usage_detail_output">خروجی</string>
     <string name="usage_detail_models">بر اساس مدل</string>

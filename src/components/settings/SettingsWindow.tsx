@@ -191,11 +191,12 @@ export function SettingsWindow() {
   // width each side of the centre), the back button says only "Back", and keeps only its chevron when even that can't.
   const backFull = sub ? sub.back : previous ? pageLabel(pageById(previous.page), place, ctx.desktop) : t("settings.title");
   const headTitle = sub ? sub.short ?? sub.title : pageLabel(page, place, ctx.desktop);
+  const phoneUsage = narrow && !showList && !sub && target.page === "usage";
   const backFits = (label: string) => typeof window === "undefined" || window.innerWidth / 2 - 16 - (30 + label.length * 7) >= (headTitle.length * 9) / 2;
-  const backLabel = !narrow || backFits(backFull) ? backFull : backFits(t("rail.back")) ? t("rail.back") : null;
+  const backLabel = phoneUsage ? null : !narrow || backFits(backFull) ? backFull : backFits(t("rail.back")) ? t("rail.back") : null;
   const closeButton = (
     <button type="button" onClick={close} aria-label={t("settings.close")} title={`${t("settings.close")} (${shortcutLabel("close-panel")})`}
-      className={cn("ui-icon-button z-20 size-8 shrink-0 cursor-pointer rounded-full text-ink-secondary hover:bg-menu-hover hover:text-ink", !narrow && "absolute end-3 top-3")}>
+      className={cn("ui-icon-button z-20 shrink-0 cursor-pointer rounded-full text-ink-secondary hover:bg-menu-hover hover:text-ink", phoneUsage ? "size-11" : "size-8", !narrow && "absolute end-3 top-3")}>
       <X size={16} aria-hidden="true" />
     </button>
   );
@@ -212,16 +213,20 @@ export function SettingsWindow() {
             {narrow && (
               <div className="flex shrink-0 flex-col">
                 <span aria-hidden="true" className="mx-auto mt-2 h-1 w-8 rounded-full bg-ink/15" />
-                <div className="relative flex h-12 items-center justify-between gap-2 px-2">
+                <div className={cn("relative flex items-center justify-between gap-2 px-2", phoneUsage ? "min-h-12" : "h-12")}>
                   {showList ? <h2 className="flex-1 px-2 text-[16px] font-semibold leading-[22px] text-ink">{t("settings.title")}</h2> : (
                     <>
                       <button type="button" data-settings-back="" aria-label={backLabel === null ? sub?.back ?? t("rail.back") : undefined} title={backLabel === backFull ? undefined : backFull}
                         onClick={back}
-                        className={cn("flex h-10 touch:h-11 shrink-0 cursor-pointer items-center gap-0.5 rounded-full text-[13px] font-medium leading-5 text-ink-secondary hover:bg-menu-hover hover:text-ink", backLabel === null ? "w-11 justify-center" : "pl-1 pr-2")}>
+                        className={cn("flex shrink-0 cursor-pointer items-center gap-0.5 rounded-full text-[13px] font-medium leading-5 text-ink-secondary hover:bg-menu-hover hover:text-ink",
+                          phoneUsage ? "h-11" : "h-10 touch:h-11", backLabel === null ? "w-11 justify-center" : "pl-1 pr-2")}>
                         <ChevronLeft size={16} aria-hidden="true" className="rtl:-scale-x-100" />{backLabel}
                       </button>
-                      <h2 className={cn("pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 truncate text-center text-[16px] font-semibold leading-[22px] text-ink",
-                        backLabel === null ? "max-w-[calc(100%-96px)]" : backLabel === backFull ? "max-w-[calc(100%-224px)]" : "max-w-[calc(100%-160px)]")}>{headTitle}</h2>
+                      <h2 className={cn("pointer-events-none text-center text-[16px] font-semibold leading-[22px] text-ink",
+                        phoneUsage ? "min-w-0 flex-1 py-0.5 [overflow-wrap:anywhere]" : cn(
+                          "absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 truncate",
+                          backLabel === null ? "max-w-[calc(100%-96px)]" : backLabel === backFull ? "max-w-[calc(100%-224px)]" : "max-w-[calc(100%-160px)]"
+                        ))}>{headTitle}</h2>
                     </>
                   )}
                   {closeButton}

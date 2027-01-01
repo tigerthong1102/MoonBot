@@ -256,6 +256,28 @@ describe("additive portable team backups", () => {
     }
   });
 
+  it("reads legacy Go windows in a team backup without inventing an unknown reset", () => {
+    const { store, routines, chief } = fixture();
+    routines.create({
+      name: "Wait for Go", prompt: "Continue the report.", botId: chief.id, enabled: false,
+      schedule: { type: "limit_reset", engine: "claude", repeat: "once" },
+    });
+    const backup = portableBackup(store, routines, "Go window migration");
+    const saved = backup.routines.find(routine => routine.name === "Wait for Go")!;
+    const base = { type: "limit_reset", engine: "go", repeat: "once", resetModel: "opencode-go/kimi-k2" };
+    const migrated = (at: number | null, window = "monthly") => parseTeamBackup({ ...backup,
+      routines: [{ ...saved, schedule: { ...base, at, resetWindows: [window] } }],
+    }).routines[0]!.schedule;
+    expect(migrated(null)).toEqual({ ...base, at: null });
+    expect(migrated(KNOWN_RESET_AT + AFTER_RESET_MS)).toEqual({ ...base, at: KNOWN_RESET_AT + AFTER_RESET_MS,
+      resetWindows: [{ window: "monthly", resetsAt: KNOWN_RESET_AT }] });
+    const mixed = { ...base, at: null, resetWindows: [
+      { window: "5-hour", resetsAt: KNOWN_RESET_AT }, { window: "monthly", resetsAt: null },
+    ] };
+    expect(parseTeamBackup({ ...backup, routines: [{ ...saved, schedule: mixed }] }).routines[0]!.schedule).toEqual(mixed);
+    expect(() => migrated(null, "unknown-window")).toThrow();
+  });
+
   it("exports a disabled limit-reset routine and restores it paused on its new owner", () => {
     const { store, routines, chief } = fixture();
     const created = routines.create({

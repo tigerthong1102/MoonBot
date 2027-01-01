@@ -4,7 +4,7 @@ import { cn } from "@/lib/cn";
 import { activeLocale, documentLanguage, t } from "@/lib/i18n";
 import { modelColor, modelFamily } from "@/lib/model-color";
 import { formatTokens, usdText } from "@/lib/usage";
-import { formatCost, formatDuration } from "@/lib/usage-trace";
+import { currentBotName, formatCost, formatDuration, usageRangeQuery } from "@/lib/usage-trace";
 import { api, type Bot, type InstanceInfo } from "@/state/store";
 import { sameFields, useStoreSelector } from "@/state/store-select";
 import type { LocaleKey } from "@/locales";
@@ -32,33 +32,40 @@ const TYPE_COLORS = { input: ink(62), cached: ink(30), output: ink(100) } as con
 const CATEGORICAL = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"];
 const OTHER_COLOR = "#76828F";
 
-function viewerTimeZone(): string {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-  } catch {
-    return "UTC";
-  }
-}
-
-function useUsageInsights(range: { from: string; to: string }, version: number): { data: UsageInsights | null; error: string | null; loading: boolean } {
-  const key = `${range.from}|${range.to}`;
+function useUsageInsights(range: { from: string; to: string }, version: number, background: boolean) {
+  const key = usageRangeQuery(range);
   const [state, setState] = useState<{ data: UsageInsights | null; error: string | null; key: string | null }>({ data: null, error: null, key: null });
   useEffect(() => {
     let current = true;
-    const query = `from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}&tz=${encodeURIComponent(viewerTimeZone())}`;
-    void api(`/api/usage/insights?${query}`)
+    void api(`/api/usage/insights?${key}`, { background })
       .then((data: UsageInsights) => { if (current) setState({ data, error: null, key }); })
-      .catch((cause) => { if (current) setState((prev) => ({ data: prev.key === key ? prev.data : null, error: cause instanceof Error ? cause.message : String(cause), key })); });
+      .catch((cause) => { if (current) setState({ data: null, error: cause instanceof Error ? cause.message : String(cause), key }); });
     return () => { current = false; };
-  }, [range.from, range.to, version, key]);
-  return { data: state.data, error: state.error, loading: state.key !== key };
+  }, [version, key, background]);
+  return state.key === key ? state : { data: null, error: null };
 }
 
 const locale = () => documentLanguage(activeLocale());
 const tokensOf = (value: Pick<InsightTotals, "input" | "cachedInput" | "output">) => value.input + value.cachedInput + value.output;
-const cacheRate = (value: Pick<InsightTotals, "input" | "cachedInput">) => value.input + value.cachedInput > 0 ? value.cachedInput / (value.input + value.cachedInput) : null;
+type Coverage = Pick<InsightTotals, "turns" | "unmeasuredTurns" | "hasPartialTokens">;
+const lowerBound = (count: number) => "≥ " + count.toLocaleString(locale(), { notation: "compact", maximumFractionDigits: 1, roundingMode: "floor" });
+function tokenText(row: Coverage, count: number): string {
+  if (!row.unmeasuredTurns) return formatTokens(count);
+  return row.unmeasuredTurns >= row.turns && !row.hasPartialTokens && count === 0 ? "—" : lowerBound(count);
+}
+const cacheRate = (value: Pick<InsightTotals, "input" | "cachedInput" | "unmeasuredTurns">) =>
+  !value.unmeasuredTurns && value.input + value.cachedInput > 0 ? value.cachedInput / (value.input + value.cachedInput) : null;
 const percent = (share: number) => share > 0 && share < 0.01 ? "<1%" : `${Math.round(share * 100)}%`;
 const metricText = (metric: InsightMetric, value: number) => metric === "cost" ? formatCost(value) : formatTokens(value);
+// A partial spend is only a lower bound. Never round it up or turn an unpriced call into a free one.
+function spendText(usd: number | null, incomplete: boolean) {
+  if (!incomplete) return formatCost(usd);
+  if (usd === null || !(usd > 0)) return "—";
+  return "≥ " + usd.toLocaleString(locale(), {
+    style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 6, roundingMode: "floor",
+  });
+}
+
 const tickText = (metric: InsightMetric, tick: number, step: number) =>
   metric === "cost" && tick > 0 ? usdText(tick, Math.max(2, -Math.floor(Math.log10(step)))) : metricText(metric, tick);
 
@@ -134,7 +141,8 @@ function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] 
   return [ref, width];
 }
 
-interface Provider {
+interface Provider extends Coverage {
+  unpriced?: boolean;
   key: string;
   label: string;
   color: string;
@@ -142,7 +150,6 @@ interface Provider {
   billedCostUsd: number;
   planCostUsd: number;
   tokens: number;
-  turns: number;
   models: string[];
 }
 
@@ -150,16 +157,19 @@ export function providersOf(models: readonly InsightEntry[], metric: InsightMetr
   const found = new Map<string, Provider>();
   for (const entry of models) {
     const family = modelFamily(entry.key);
-    const provider = found.get(family.id) ?? {
+    const provider: Provider = found.get(family.id) ?? {
       key: family.id, label: family.label, color: family.color, costUsd: 0, billedCostUsd: 0, planCostUsd: 0, tokens: 0, turns: 0, models: [],
     };
     const plan = entry.planCostUsd ?? 0;
     const billed = entry.billedCostUsd !== undefined ? (entry.billedCostUsd ?? 0) : Math.max(0, (entry.costUsd ?? 0) - plan);
+    if (entry.unpriced || (entry.costUsd == null && entry.turns > 0)) provider.unpriced = true;
     provider.costUsd += entry.costUsd ?? 0;
     provider.billedCostUsd += billed;
     provider.planCostUsd += plan;
     provider.tokens += tokensOf(entry);
+    if (entry.hasPartialTokens) provider.hasPartialTokens = true;
     provider.turns += entry.turns;
+    if (entry.unmeasuredTurns) provider.unmeasuredTurns = (provider.unmeasuredTurns ?? 0) + entry.unmeasuredTurns;
     provider.models.push(entry.key);
     found.set(family.id, provider);
   }
@@ -168,11 +178,16 @@ export function providersOf(models: readonly InsightEntry[], metric: InsightMetr
   return [...found.values()].sort((a, b) => size(b) - size(a) || tie(b) - tie(a) || b.tokens - a.tokens);
 }
 
-function bucketValue(bucket: InsightBucket, metric: InsightMetric, models: readonly string[]): number {
+function bucketPoint(bucket: InsightBucket, metric: InsightMetric, models: readonly string[]) {
   const source = metric === "cost" ? bucket.modelCosts : bucket.models;
   let value = 0;
   for (const model of models) value += source[model] ?? 0;
-  return value;
+  if (metric === "cost" && bucket.unpriced && (!bucket.unpricedModels || models.some(model => bucket.unpricedModels?.[model]))) {
+    return { value: 0, partial: false, missing: true, measured: false };
+  }
+  const partial = metric === "tokens" && models.some(model => bucket.unmeasuredModels?.[model]);
+  const measured = models.some(model => source[model] !== undefined);
+  return { value, partial, measured, missing: partial && !measured };
 }
 
 function Tooltip({ left, top, children }: { left: number; top: number; children: ReactNode }) {
@@ -215,11 +230,12 @@ function axisAnchor(index: number, count: number): "start" | "end" | "middle" {
 
 function ProviderChart({ data, metric, providers, includesPlan = false }: { data: UsageInsights; metric: InsightMetric; providers: readonly Provider[]; includesPlan?: boolean }) {
   const [ref, width] = useWidth<HTMLDivElement>();
-  const [hover, setHover] = useState<number | null>(null);
+  const [hoverIndex, setHover] = useState<number | null>(null);
   const buckets = data.buckets;
-  const series = providers.map((provider) => ({ ...provider, values: buckets.map((bucket) => bucketValue(bucket, metric, provider.models)) }))
-    .filter((item) => item.values.some((value) => value > 0));
-  const peak = Math.max(0, ...series.flatMap((item) => item.values));
+  const hover = hoverIndex !== null && hoverIndex < buckets.length ? hoverIndex : null;
+  const series = providers.map((provider) => ({ ...provider, points: buckets.map((bucket) => bucketPoint(bucket, metric, provider.models)) }))
+    .filter(item => item.points.some(point => point.measured || point.missing));
+  const peak = Math.max(0, ...series.flatMap(item => item.points.map(point => point.value)));
   const ticks = niceTicks(peak);
   const top = ticks.at(-1) || 1;
   const height = 220;
@@ -228,7 +244,7 @@ function ProviderChart({ data, metric, providers, includesPlan = false }: { data
   const plot = Math.max(1, width - axis - 6);
   const xAt = (index: number) => axis + (buckets.length > 1 ? (index / (buckets.length - 1)) * plot : plot / 2);
   const yAt = (value: number) => 8 + (1 - value / top) * (height - bottom - 8);
-  const totals = buckets.map((_, index) => series.reduce((sum, item) => sum + item.values[index]!, 0));
+  const totals = buckets.map((_, index) => series.reduce((sum, item) => sum + item.points[index]!.value, 0));
   const labelled = buckets.length > 2 ? [0, Math.floor((buckets.length - 1) / 2), buckets.length - 1] : buckets.map((_, index) => index);
 
   const pick = (event: PointerEvent<HTMLDivElement>) => {
@@ -244,6 +260,8 @@ function ProviderChart({ data, metric, providers, includesPlan = false }: { data
   };
 
   const title = t(CHART_TITLES[metric][data.unit]);
+  const pointText = (point: ReturnType<typeof bucketPoint>) =>
+    point.missing ? "—" : point.partial ? lowerBound(point.value) : metricText(metric, point.value);
   return (
     <section className="flex min-w-0 flex-col gap-2" aria-label={title}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -264,13 +282,19 @@ function ProviderChart({ data, metric, providers, includesPlan = false }: { data
               </g>
             ))}
             {[...series].reverse().map((item) => {
-              const line = monotonePath(item.values.map((value, index) => [xAt(index), yAt(value)] as const));
-              return (
-                <g key={item.key}>
-                  <path d={`${line}L${xAt(buckets.length - 1)},${yAt(0)}L${xAt(0)},${yAt(0)}Z`} fill={item.color} fillOpacity={0.12} />
+              const runs: [number, number][][] = [[]];
+              item.points.forEach((point, index) => {
+                if (point.missing) runs.push([]);
+                else runs.at(-1)!.push([xAt(index), yAt(point.value)]);
+              });
+              return runs.filter(run => run.length).map(run => {
+                const line = monotonePath(run);
+                return <g key={item.key + "/" + run[0]![0]}>
+                  <path d={`${line}L${run.at(-1)![0]},${yAt(0)}L${run[0]![0]},${yAt(0)}Z`} fill={item.color} fillOpacity={0.12} />
                   <path d={line} fill="none" stroke={item.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-                </g>
-              );
+                  {run.length === 1 && <circle cx={run[0]![0]} cy={run[0]![1]} r={2} fill={item.color} />}
+                </g>;
+              });
             })}
             {labelled.map((index) => (
               <text key={index} x={xAt(index)} y={height - 4} textAnchor={axisAnchor(index, buckets.length)}
@@ -279,17 +303,17 @@ function ProviderChart({ data, metric, providers, includesPlan = false }: { data
             {hover !== null && (
               <g>
                 <line x1={xAt(hover)} x2={xAt(hover)} y1={8} y2={yAt(0)} stroke="var(--color-ink)" strokeOpacity={0.35} strokeWidth={1} />
-                {series.map((item) => <circle key={item.key} cx={xAt(hover)} cy={yAt(item.values[hover]!)} r={4} fill={item.color} stroke="var(--color-menu)" strokeWidth={2} />)}
+                {series.map((item) => !item.points[hover]!.missing && <circle key={item.key} cx={xAt(hover)} cy={yAt(item.points[hover]!.value)} r={4} fill={item.color} stroke="var(--color-menu)" strokeWidth={2} />)}
               </g>
             )}
           </svg>
         )}
         {series.length === 0 && data.totals.turns === 0 && <p className="absolute inset-x-0 top-1/3 text-center text-[13px] text-ink-secondary">{t("insights.empty")}</p>}
         {hover !== null && series.length > 0 && (
-          <Tooltip left={Math.min(Math.max(xAt(hover) + 12, axis), Math.max(axis, width - 176))} top={Math.max(84, yAt(Math.max(...series.map((item) => item.values[hover]!))) - 8)}>
+          <Tooltip left={Math.min(Math.max(xAt(hover) + 12, axis), Math.max(axis, width - 176))} top={Math.max(84, yAt(Math.max(...series.map((item) => item.points[hover]!.value))) - 8)}>
             <div className="mb-1 text-ink-secondary">{bucketLabel(buckets[hover]!.start, "long")}</div>
-            {series.map((item) => <TooltipRow key={item.key} color={item.color} label={item.label} value={metricText(metric, item.values[hover]!)} />)}
-            {series.length > 1 && <TooltipRow label={t("insights.total")} value={metricText(metric, totals[hover]!)} strong />}
+            {series.map((item) => <TooltipRow key={item.key} color={item.color} label={item.label} value={pointText(item.points[hover]!)} />)}
+            {series.length > 1 && <TooltipRow label={t("insights.total")} value={metric === "cost" ? spendText(buckets[hover]!.costUsd, !!buckets[hover]!.unpriced) : tokenText(buckets[hover]!, totals[hover]!)} strong />}
           </Tooltip>
         )}
         <table className="sr-only">
@@ -297,7 +321,7 @@ function ProviderChart({ data, metric, providers, includesPlan = false }: { data
           <thead><tr><th scope="col">{t("insights.when")}</th>{series.map((item) => <th key={item.key} scope="col">{item.label}</th>)}</tr></thead>
           <tbody>
             {buckets.map((bucket, index) => (
-              <tr key={bucket.start}><th scope="row">{bucketLabel(bucket.start, "long")}</th>{series.map((item) => <td key={item.key}>{metricText(metric, item.values[index]!)}</td>)}</tr>
+              <tr key={bucket.start}><th scope="row">{bucketLabel(bucket.start, "long")}</th>{series.map((item) => <td key={item.key}>{pointText(item.points[index]!)}</td>)}</tr>
             ))}
           </tbody>
         </table>
@@ -315,7 +339,9 @@ export function Overview({ data, metric }: { data: UsageInsights; metric: Insigh
   const beforeBilled = data.previous.billedCostUsd !== undefined ? data.previous.billedCostUsd : data.previous.costUsd;
   const heroCost = hasPlan ? billedTotal : data.totals.costUsd;
   const total = metric === "cost" ? heroCost ?? 0 : tokensOf(data.totals);
-  const totalText = metric === "cost" ? formatCost(heroCost) : formatTokens(total);
+  const incompletePrice = metric === "cost" && (!!data.totals.unpriced || (data.totals.turns > 0 && heroCost === null));
+  const totalText = metric === "cost" ? spendText(heroCost, incompletePrice) : tokenText(data.totals, total);
+  const incomplete = metric === "tokens" && !!data.totals.unmeasuredTurns;
   const before = metric === "cost" ? (hadPlan ? beforeBilled ?? 0 : data.previous.costUsd ?? 0) : tokensOf(data.previous);
   const size = (provider: Provider) => metric === "cost" ? (hasPlan ? provider.billedCostUsd : provider.costUsd) : provider.tokens;
   const whole = providers.reduce((sum, provider) => sum + size(provider), 0);
@@ -333,13 +359,21 @@ export function Overview({ data, metric }: { data: UsageInsights; metric: Insigh
           <span className="text-[12px] leading-4 text-ink-secondary">
             {t("insights.heroSub", { turns: data.totals.turns.toLocaleString(locale()), days: String(data.totals.days) })}
           </span>
-          <Delta now={total} before={before} />
+          {incompletePrice ? (
+            <span className="text-[12px] text-ink-secondary">
+              {t("insights.unpricedTurns")} · {data.totals.unpriced || data.totals.turns}
+            </span>
+          ) : incomplete ? (
+            <span className="text-[12px] text-ink-secondary">
+              {t("chat.usage.captionEngine")} · {data.totals.turns - data.totals.unmeasuredTurns!}/{data.totals.turns}
+            </span>
+          ) : (metric === "cost" ? !data.previous.unpriced : !data.previous.unmeasuredTurns) && <Delta now={total} before={before} />}
         </div>
         <ul className="flex flex-col gap-3" aria-label={t("insights.providers")}>
           {providers.map((provider) => {
-            const planOnly = metric === "cost" && provider.planCostUsd > 0 && provider.billedCostUsd === 0;
+            const planOnly = metric === "cost" && !provider.unpriced && provider.planCostUsd > 0 && provider.billedCostUsd === 0;
             const mixedPlan = metric === "cost" && provider.planCostUsd > 0 && provider.billedCostUsd > 0;
-            const subtext = planOnly
+            const subtext = incomplete || incompletePrice || (metric === "tokens" && !whole) ? null : planOnly
               ? t("insights.onPlanNotBilled")
               : mixedPlan
                 ? `${t("insights.shareOfSpend", { share: whole > 0 ? percent(size(provider) / whole) : "0%" })} · ${t("insights.onPlanAmount", { cost: formatCost(provider.planCostUsd) })}`
@@ -355,12 +389,12 @@ export function Overview({ data, metric }: { data: UsageInsights; metric: Insigh
                     </span>
                   )}
                   <span className={cn("font-medium tabular-nums", planOnly ? "text-ink-secondary" : "text-ink")}>
-                    {planOnly ? formatCost(provider.planCostUsd) : metricText(metric, size(provider))}
+                    {metric === "tokens" ? tokenText(provider, provider.tokens) : spendText(planOnly ? provider.planCostUsd : size(provider), !!provider.unpriced)}
                   </span>
                 </span>
                 <span className="pl-4 text-[11px] leading-4 tabular-nums text-ink-tertiary">
-                  {subtext}
-                  {" · "}{metric === "cost" ? t("insights.tokensCount", { tokens: formatTokens(provider.tokens) }) : t("insights.turnsCount", { count: String(provider.turns) })}
+                  {subtext && <>{subtext} · </>}
+                  {metric === "cost" ? t("insights.tokensCount", { tokens: tokenText(provider, provider.tokens) }) : t("insights.turnsCount", { count: String(provider.turns) })}
                 </span>
               </li>
             );
@@ -400,7 +434,7 @@ function Tile({ label, value, sub, spark }: { label: string; value: string; sub:
       <dd className="flex min-w-0 flex-col gap-1">
         <span className="truncate text-[24px] font-semibold leading-8 tracking-[-0.01em] text-ink">{value}</span>
         <span className="min-h-4 leading-4">{sub}</span>
-        <Sparkline values={spark} />
+        {spark.length > 0 && <Sparkline values={spark} />}
       </dd>
     </div>
   );
@@ -421,13 +455,13 @@ function InsightTiles({ data }: { data: UsageInsights }) {
       <Tile label={t("insights.turns")} value={totals.turns.toLocaleString(locale())}
         sub={<Delta now={totals.turns} before={previous.turns} />} spark={buckets.map((bucket) => bucket.turns)} />
       <Tile label={t("insights.costPerTurn")} value={formatCost(costPerTurn)}
-        sub={<Delta now={costPerTurn ?? Number.NaN} before={perTurn(previous) ?? 0} />}
-        spark={buckets.map((bucket) => perTurn(bucket) ?? 0)} />
+        sub={!totals.unpriced && !previous.unpriced && <Delta now={costPerTurn ?? Number.NaN} before={perTurn(previous) ?? 0} />}
+        spark={totals.unpriced ? [] : buckets.map((bucket) => perTurn(bucket) ?? 0)} />
       <Tile label={t("insights.cacheRate")} value={rate === null ? "—" : percent(rate)}
         sub={before !== null && rate !== null
           ? <span className="text-[12px] tabular-nums text-ink-tertiary">{t("insights.cacheBefore", { rate: percent(before) })}</span>
           : <span className="text-[12px] text-ink-tertiary">{t("insights.cacheHint")}</span>}
-        spark={buckets.map((bucket) => cacheRate(bucket) ?? 0)} />
+        spark={totals.unmeasuredTurns ? [] : buckets.map((bucket) => cacheRate(bucket) ?? 0)} />
       <Tile label={t("insights.avgTurn")} value={totals.timedTurns ? formatDuration(turnTime(totals)) : "—"}
         sub={<Delta now={turnTime(totals)} before={turnTime(previous)} />} spark={buckets.map((bucket) => bucket.timedTurns ? bucket.durationMs / bucket.timedTurns : 0)} />
     </dl>
@@ -440,7 +474,7 @@ function InsightFacts({ data }: { data: UsageInsights }) {
     { label: t("insights.tools"), value: totals.tools.toLocaleString(locale()) },
     { label: t("insights.errors"), value: String(totals.errors), danger: totals.errors > 0 },
     { label: t("insights.activeDays"), value: t("insights.activeDaysValue", { active: String(totals.activeDays), total: String(totals.days) }) },
-    { label: t("insights.reasoningTokens"), value: formatTokens(totals.reasoning) },
+    { label: t("insights.reasoningTokens"), value: tokenText(totals, totals.reasoning) },
     ...(totals.unpriced ? [{ label: t("insights.unpricedTurns"), value: String(totals.unpriced) }] : []),
   ];
   return (
@@ -525,13 +559,13 @@ const billedOf = (value: { costUsd: number | null; billedCostUsd?: number | null
   value.billedCostUsd !== undefined ? (value.billedCostUsd ?? 0) : (value.costUsd ?? 0);
 const planOf = (value: { planCostUsd?: number }) => value.planCostUsd ?? 0;
 
-function SpendValue({ value }: { value: { costUsd: number | null; billedCostUsd?: number | null; planCostUsd?: number } }) {
+function SpendValue({ value }: { value: { costUsd: number | null; billedCostUsd?: number | null; planCostUsd?: number; unpriced?: number } }) {
   const plan = planOf(value);
   const billed = value.billedCostUsd !== undefined ? value.billedCostUsd : value.costUsd;
-  if (plan <= 0) return <>{formatCost(billed)}</>;
+  if (plan <= 0) return <>{spendText(billed, !!value.unpriced)}</>;
   return (
     <span className="inline-flex flex-col items-end">
-      <span>{formatCost(billed ?? 0)}</span>
+      <span>{spendText(billed, !!value.unpriced)}</span>
       <span className="text-[12px] font-normal leading-4 text-ink-tertiary">
         {t("insights.onPlanAmount", { cost: formatCost(plan) })}
       </span>
@@ -539,11 +573,12 @@ function SpendValue({ value }: { value: { costUsd: number | null; billedCostUsd?
   );
 }
 
-interface Part { key: string; label: string; value: number; color: string }
+interface Part { key: string; label: string; value: number; color: string; incomplete?: boolean }
 
-function ShareBar({ title, parts, format, testId, note, empty = t("insights.empty") }: { title: string; parts: Part[]; format: (value: number) => string; testId?: string; note?: string; empty?: string }) {
+function ShareBar({ title, parts, format, testId, note, partial, empty = t("insights.empty") }: { title: string; parts: Part[]; format: (value: number, incomplete?: boolean) => string; testId?: string; note?: string; partial?: boolean; empty?: string }) {
   const whole = parts.reduce((sum, part) => sum + part.value, 0);
   const visible = parts.filter((part) => part.value > 0);
+  const amount = (part: Part) => format(part.value, part.incomplete);
   return (
     <div className="flex flex-col gap-2" data-testid={testId}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -555,24 +590,24 @@ function ShareBar({ title, parts, format, testId, note, empty = t("insights.empt
       </div>
       {whole > 0 ? (
         <>
-          <div className="flex h-2 gap-0.5" role="img" aria-label={visible.map((part) => `${part.label} ${percent(part.value / whole)}`).join(", ")}>
+          {!partial && <div className="flex h-2 gap-0.5" role="img" aria-label={visible.map((part) => `${part.label} ${percent(part.value / whole)}`).join(", ")}>
             {visible.map((part) => (
-              <span key={part.key} title={`${part.label} · ${format(part.value)} · ${percent(part.value / whole)}`}
+              <span key={part.key} title={`${part.label} · ${amount(part)} · ${percent(part.value / whole)}`}
                 className="h-full min-w-1 rounded-[2px] first:rounded-l-full last:rounded-r-full" style={{ flex: `${part.value} 1 0`, backgroundColor: part.color }} />
             ))}
-          </div>
+          </div>}
           <ul className="flex flex-wrap gap-x-4 gap-y-1.5">
             {visible.map((part) => (
               <li key={part.key} className="flex min-w-0 items-center gap-1.5 text-[12px]">
                 <span aria-hidden="true" className="size-2 shrink-0 rounded-[2px]" style={{ backgroundColor: part.color }} />
                 <span className="max-w-[10rem] truncate text-ink-secondary">{part.label}</span>
-                <span className="tabular-nums text-ink">{format(part.value)}</span>
-                <span className="tabular-nums text-ink-tertiary">{percent(part.value / whole)}</span>
+                <span className="tabular-nums text-ink">{amount(part)}</span>
+                {!partial && <span className="tabular-nums text-ink-tertiary">{percent(part.value / whole)}</span>}
               </li>
             ))}
           </ul>
         </>
-      ) : <p className="text-[12px] text-ink-secondary">{empty}</p>}
+      ) : !partial && <p className="text-[12px] text-ink-secondary">{empty}</p>}
     </div>
   );
 }
@@ -584,19 +619,28 @@ export function Shares({ data, metric, groupLabel }: { data: UsageInsights; metr
   const billedPeople = metric === "cost" ? data.people.reduce((sum, entry) => sum + billedOf(entry), 0) : 0;
   const people = [...data.people].sort((a, b) => size(b) - size(a));
   const shown = people.length > CATEGORICAL.length ? people.slice(0, CATEGORICAL.length - 1) : people;
-  const rest = people.slice(shown.length).reduce((sum, entry) => sum + size(entry), 0);
+  const others = people.slice(shown.length);
+  const rest = others.reduce((sum, entry) => sum + size(entry), 0);
+  const incomplete = (entry: InsightEntry) => metric === "cost"
+    ? !!entry.unpriced || (entry.costUsd === null && entry.turns > 0)
+    : !!entry.unmeasuredTurns;
+  const partial = !!totals.unmeasuredTurns;
+  const priceIncomplete = !!totals.unpriced;
+  const tokenFormat = (value: number, missing?: boolean) =>
+    missing === undefined ? tokenText(totals, value) : missing ? lowerBound(value) : formatTokens(value);
+  const costFormat = (value: number, missing = priceIncomplete) => spendText(value, missing);
   return (
     <section className="flex flex-col gap-5 p-4" aria-label={t("insights.mix")}>
-      <ShareBar title={t("insights.tokensByType")} testId="insight-mix" format={formatTokens} parts={[
+      <ShareBar title={t("insights.tokensByType")} testId="insight-mix" format={tokenFormat} partial={partial} empty={totals.turns ? "—" : undefined} parts={[
         { key: "input", label: t("insights.freshInput"), value: totals.input, color: TYPE_COLORS.input },
         { key: "cached", label: t("insights.cachedInput"), value: totals.cachedInput, color: TYPE_COLORS.cached },
         { key: "output", label: t("insights.output"), value: totals.output, color: TYPE_COLORS.output },
       ]} />
-      <ShareBar title={t(metric === "cost" ? "insights.spendByPerson" : "insights.tokensByPerson")} format={(value) => metricText(metric, value)}
+      <ShareBar title={t(metric === "cost" ? "insights.spendByPerson" : "insights.tokensByPerson")} format={metric === "cost" ? costFormat : tokenFormat} partial={metric === "cost" ? priceIncomplete : partial}
         note={planPeople > 0 && billedPeople > 0 ? t("insights.planValue", { cost: formatCost(planPeople) }) : undefined}
         empty={planPeople > 0 && billedPeople === 0 ? t("insights.planValue", { cost: formatCost(planPeople) }) : (totals.turns ? "—" : undefined)} parts={[
-        ...shown.map((entry, index) => ({ key: entry.key, label: groupLabel("user", entry), value: size(entry), color: CATEGORICAL[index]! })),
-        ...(rest > 0 ? [{ key: "rest", label: t("insights.other"), value: rest, color: OTHER_COLOR }] : []),
+        ...shown.map((entry, index) => ({ key: entry.key, label: groupLabel("user", entry), value: size(entry), color: CATEGORICAL[index]!, incomplete: incomplete(entry) })),
+        ...(rest > 0 ? [{ key: "rest", label: t("insights.other"), value: rest, color: OTHER_COLOR, incomplete: others.some(incomplete) }] : []),
       ]} />
     </section>
   );
@@ -650,21 +694,22 @@ export function Breakdown({ data, metric, groupLabel }: { data: UsageInsights; m
         <span role="cell" className="truncate text-ink">{bucketLabel(bucket.start, "long")}</span>
         <span role="cell" className="text-right tabular-nums text-ink-secondary">{bucket.turns}</span>
         <span role="cell" className={cn(wide, "text-right tabular-nums text-ink-secondary")}>{bucket.errors || "—"}</span>
-        <span role="cell" className={cn(wide, "text-right tabular-nums text-ink-secondary")}>{percent(cacheRate(bucket) ?? 0)}</span>
-        <span role="cell" className={cn(wide, "text-right tabular-nums text-ink-secondary")}>{formatTokens(tokensOf(bucket))}</span>
-        <span role="cell" className="text-right font-medium tabular-nums text-ink">{metric === "cost" ? <SpendValue value={bucket} /> : formatCost(bucket.costUsd)}</span>
+        <span role="cell" className={cn(wide, "text-right tabular-nums text-ink-secondary")}>{bucket.unmeasuredTurns ? "—" : percent(cacheRate(bucket) ?? 0)}</span>
+        <span role="cell" className={cn(wide, "text-right tabular-nums text-ink-secondary")}>{tokenText(bucket, tokensOf(bucket))}</span>
+        <span role="cell" className="text-right font-medium tabular-nums text-ink">{metric === "cost" ? <SpendValue value={bucket} /> : spendText(bucket.costUsd, !!bucket.unpriced)}</span>
       </div>
     ));
   } else {
     const entries = [...data[board]]
       .sort((a, b) => metric === "cost" ? (billedOf(b) - billedOf(a) || planOf(b) - planOf(a)) : (tokensOf(b) - tokensOf(a)))
       .slice(0, 10);
-    const peak = Math.max(0, ...entries.map(size));
-    const whole = data[board].reduce((sum, entry) => sum + size(entry), 0);
+    const incomplete = metric === "tokens" ? data.totals.unmeasuredTurns : data.totals.unpriced;
+    const peak = incomplete ? 0 : Math.max(0, ...entries.map(size));
+    const whole = incomplete ? 0 : data[board].reduce((sum, entry) => sum + size(entry), 0);
     rows = entries.map((entry, index) => {
-      const bot = board === "bots" ? bots.find((item) => `bot:${item.id}` === entry.key) : undefined;
+      const bot = board === "bots" && entry.key !== "bot:private" ? bots.find((item) => !item.hidden && `bot:${item.id}` === entry.key) : undefined;
       const color = entryColor(board, entry);
-      const label = bot?.name ?? entryLabel(board, entry, instances, groupLabel);
+      const label = bot ? currentBotName(bots, bot.id, entry.label) : entryLabel(board, entry, instances, groupLabel);
       return (
         <div role="row" key={entry.key} className={cn(header, "rounded-lg px-1 py-2 text-[13px] hover:bg-menu-hover")}>
           <span role="cell" className="text-right text-[11px] tabular-nums text-ink-tertiary">{index + 1}</span>
@@ -672,7 +717,7 @@ export function Breakdown({ data, metric, groupLabel }: { data: UsageInsights; m
             <span className="flex min-w-0 items-center gap-2 text-ink" title={board === "models" ? `${label} · ${modelFamily(entry.key).label}` : label}>
               {bot ? <BotAvatar bot={bot} state="idle" size={18} animated={false} />
                 : board === "models" && <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: color }} />}
-              <span className="truncate">{label}</span>
+              <span className={bot && label !== bot.name ? "min-w-0 [overflow-wrap:anywhere]" : "truncate"}>{label}</span>
             </span>
             <span aria-hidden="true" className="h-0.5 max-w-56">
               <span className="block h-full rounded-full" style={{ width: size(entry) > 0 && peak > 0 ? `max(0.5rem, ${(size(entry) / peak) * 100}%)` : "0%", backgroundColor: color }} />
@@ -681,8 +726,8 @@ export function Breakdown({ data, metric, groupLabel }: { data: UsageInsights; m
           <span role="cell" className="text-right tabular-nums text-ink-secondary">{entry.turns}</span>
           <span role="cell" className={cn(wide, "text-right tabular-nums text-ink-secondary")}>{entry.errors || "—"}</span>
           <span role="cell" className={cn(wide, "text-right tabular-nums text-ink-secondary")}>{whole > 0 ? percent(size(entry) / whole) : "—"}</span>
-          <span role="cell" className={cn(wide, "text-right tabular-nums text-ink-secondary")}>{metric === "cost" ? formatTokens(tokensOf(entry)) : formatCost(entry.costUsd)}</span>
-          <span role="cell" className="text-right font-medium tabular-nums text-ink">{metric === "cost" ? <SpendValue value={entry} /> : formatTokens(tokensOf(entry))}</span>
+          <span role="cell" className={cn(wide, "text-right tabular-nums text-ink-secondary")}>{metric === "cost" ? tokenText(entry, tokensOf(entry)) : spendText(entry.costUsd, !!entry.unpriced)}</span>
+          <span role="cell" className="text-right font-medium tabular-nums text-ink">{metric === "cost" ? <SpendValue value={entry} /> : tokenText(entry, tokensOf(entry))}</span>
         </div>
       );
     });
@@ -712,14 +757,15 @@ export function Breakdown({ data, metric, groupLabel }: { data: UsageInsights; m
   );
 }
 
-export function UsageInsightsPanel({ range, version, metric, groupLabel, card }: {
+export function UsageInsightsPanel({ range, version, metric, groupLabel, card, background = false }: {
+  background?: boolean;
   range: { from: string; to: string };
   version: number;
   metric: InsightMetric;
   groupLabel: GroupLabel;
   card: string;
 }) {
-  const { data, error, loading } = useUsageInsights(range, version);
+  const { data, error } = useUsageInsights(range, version, background);
   if (!data) {
     return (
       <div className={cn(card, "flex items-center gap-2 p-5 text-[13px] text-ink-secondary")}>
@@ -728,7 +774,7 @@ export function UsageInsightsPanel({ range, version, metric, groupLabel, card }:
     );
   }
   return (
-    <div className={cn("@container/insights flex flex-col gap-4 transition-opacity duration-150 motion-reduce:transition-none", loading && "opacity-50 delay-150")} data-testid="usage-insights">
+    <div className="@container/insights flex flex-col gap-4" data-testid="usage-insights">
       <div className={card}><Overview data={data} metric={metric} /></div>
       <div className={card}>
         <InsightTiles data={data} />

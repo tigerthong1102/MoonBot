@@ -3,6 +3,7 @@ import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "@/lib/i18n";
+import * as media from "@/lib/use-media-query";
 import type { AppSettingsSection } from "@/state/store";
 import type { Switch } from "../SettingsPrimitives";
 
@@ -53,6 +54,25 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); setLocale("en"); });
 
 const render = (section: AppSettingsSection = fixture.section) => { fixture.section = section; return renderToStaticMarkup(createElement(SettingsModal)); };
+
+it("keeps a wrapping usage title between two named icon controls on a phone", () => {
+  const narrow = vi.spyOn(media, "useMediaQuery").mockImplementation((query, fallback) => query === media.PHONE_LAYOUT || !!fallback);
+  try {
+    for (const width of [390, 320, 360]) {
+      vi.stubGlobal("window", { ...desktopHere(), innerWidth: width });
+      const html = render("usage");
+      const header = html.slice(html.indexOf("data-settings-back"), html.indexOf("</h2>"));
+      expect(header).toContain('aria-label="Back"');
+      expect(header).toContain("h-11");
+      expect(header).toContain("w-11");
+      expect(header).toContain("Usage and limits");
+      expect(header).not.toContain("truncate");
+      expect(html).toContain('aria-label="Close settings"');
+    }
+  } finally {
+    narrow.mockRestore();
+  }
+});
 const navPages = (html: string) => [...html.matchAll(/data-settings-page="([a-z]+)"/g)].map((match) => match[1]);
 
 describe("AI plan access in Account settings", () => {

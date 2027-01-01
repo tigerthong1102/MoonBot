@@ -647,6 +647,16 @@
     <string name="settings_always_on">चालू</string>
     <string name="usage_plan_draft">प्लान का कोटा इस्तेमाल करके जवाब का ड्राफ़्ट बनाएँ</string>
     <string name="usage_detail_tokens">कुल टोकन</string>
+    <string name="quota_day">प्रतिदिन के टोकन</string>
+    <string name="quota_window_monthly">मासिक</string>
+    <string name="quota_month">प्रति माह के टोकन</string>
+    <string name="quota_unattended">सीमा पूरी होने पर केवल बिना निगरानी के चलने वाले काम रुकते हैं।</string>
+    <string name="quota_everything">सीमा पूरी होने पर आपके संदेशों सहित सभी काम रुकते हैं।</string>
+    <string name="quota_title">उपयोग और सीमाएँ</string>
+    <string name="quota_left">शेष</string>
+    <string name="quota_all_today">आज सभी बॉट (UTC)</string>
+    <string name="quota_daily_api">StartupBot के ज़रिए आज के API खर्च की सीमा (UTC)</string>
+    <string name="quota_paused">रुका हुआ</string>
     <string name="usage_detail_input">इनपुट</string>
     <string name="usage_detail_output">आउटपुट</string>
     <string name="usage_detail_models">मॉडल के अनुसार</string>

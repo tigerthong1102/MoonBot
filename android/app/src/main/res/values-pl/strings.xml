@@ -647,6 +647,16 @@
     <string name="settings_always_on">Włączone</string>
     <string name="usage_plan_draft">Przygotuj szkic odpowiedzi w ramach limitu planu</string>
     <string name="usage_detail_tokens">Łączna liczba tokenów</string>
+    <string name="quota_day">Tokeny dziennie</string>
+    <string name="quota_window_monthly">Miesięcznie</string>
+    <string name="quota_month">Tokeny miesięcznie</string>
+    <string name="quota_unattended">Po osiągnięciu limitu wstrzymane zostaną tylko zadania bez nadzoru.</string>
+    <string name="quota_everything">Po osiągnięciu limitu wstrzymane zostaną wszystkie zadania, w tym wysyłanie wiadomości.</string>
+    <string name="quota_title">Wykorzystanie i limity</string>
+    <string name="quota_left">Pozostało</string>
+    <string name="quota_all_today">Wszystkie boty dzisiaj (UTC)</string>
+    <string name="quota_daily_api">Dzisiejszy limit wydatków na API w StartupBot (UTC)</string>
+    <string name="quota_paused">Wstrzymano</string>
     <string name="usage_detail_input">Wejście</string>
     <string name="usage_detail_output">Wyjście</string>
     <string name="usage_detail_models">Według modelu</string>

@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { formatTokens, hasFiniteCost } from "@/lib/usage";
 import {
-  formatCost, formatDuration, formatTick, groupLabel, runTitle, timeAxis, toolLabel, traceBadges, traceRows, type TraceRow,
+  currentBotName, formatCost, formatDuration, formatTick, groupLabel, runTitle, timeAxis, toolLabel, traceBadges, traceRows, type TraceRow,
 } from "@/lib/usage-trace";
 import type { InstanceInfo } from "@/state/store";
 import { sameFields, useStoreSelector } from "@/state/store-select";
@@ -96,7 +96,7 @@ function tokenLine(node: TraceNode): string | null {
 
 function RowName({ row, models }: { row: TraceRow; models: readonly InstanceInfo[] }) {
   const node = row.node;
-  const bot = useStoreSelector((s) => (node.kind === "turn" ? s.bots.find((entry) => entry.id === node.botId) : undefined));
+  const bots = useStoreSelector((s) => node.kind === "turn" ? s.bots : undefined);
   const catalog = useAppCards();
   const failed = rowFailed(node);
   let icon: ReactNode;
@@ -104,9 +104,9 @@ function RowName({ row, models }: { row: TraceRow; models: readonly InstanceInfo
   let detail: string | undefined;
   switch (node.kind) {
     case "turn": {
-      
-      icon = <TurnAvatar bot={bot} name={node.botName} />;
-      name = (bot?.name ?? node.botName) || t("trace.unknownBot");
+      const bot = node.botId === "private" ? undefined : bots?.find((entry) => !entry.hidden && entry.id === node.botId);
+      name = currentBotName(bots ?? [], node.botId, node.botName) || t("trace.unknownBot");
+      icon = <TurnAvatar bot={bot} name={name} />;
       detail = modelName(node.model, models, node.driverKind);
       break;
     }

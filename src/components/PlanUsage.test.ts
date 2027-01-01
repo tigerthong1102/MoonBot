@@ -12,6 +12,23 @@ vi.mock("@/state/store", () => ({ api: vi.fn() }));
 import { PlanUsage } from "./PlanUsage";
 
 describe("Plan usage presentation", () => {
+  it("preserves fractional endpoints and complementary half points in visible and spoken amounts", () => {
+    fixture.report = {
+      fetchedAt: "2026-10-02T09:00:00Z",
+      providers: [{
+        id: "fixture", name: "Fixture", driver: "opencode", ok: true, error: null,
+        fiveHour: { available: true, remainingPercent: 0.5, usedPercent: 99.5, resetsAt: null },
+        weekly: { available: true, remainingPercent: 99.9, usedPercent: 0.1, resetsAt: null },
+        extra: [], models: [{ name: "Model", windows: [{ label: "Weekly", remainingPercent: 24.5, usedPercent: 75.5, resetsAt: null }] }],
+      }],
+    };
+    const html = renderToStaticMarkup(createElement(PlanUsage));
+    expect(html).toContain("&lt;1% left");
+    expect(html).toContain("&gt;99% left");
+    expect(html).toContain("75% used");
+    expect(html).toContain('aria-valuetext="&lt;1% left"');
+  });
+
   it("distinguishes remaining account allowance, per-model usage, and unavailable windows", () => {
     fixture.report = {
       fetchedAt: "2026-10-02T09:00:00Z", computerName: "Studio Mac",

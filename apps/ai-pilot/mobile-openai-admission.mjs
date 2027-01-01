@@ -1,5 +1,5 @@
 import { digest, Fault } from "./ledger.mjs";
-import { personalUsage } from "./mobile-byok-ledger.mjs";
+import { personalUsage, personalDailyMicros } from "./mobile-byok-ledger.mjs";
 import { openAIPriceSnapshot, requirePinnedOpenAIPrice } from "./mobile-openai-policy.mjs";
 import { openAITextFingerprint } from "./mobile-openai-direct.mjs";
 import { reviewedOpenAISpec } from "./mobile-openai-specs.mjs";
@@ -46,7 +46,7 @@ export function checkOpenAIExposure(ledger,current,fingerprint,reserve) {
     .get(owner,provider,now-60000).n;
   if (recent >= 10) throw new Fault(429,"account_rate_limit");
   const {settled,pending,carried} = personalUsage(db,owner,provider,now);
-  if (settled+pending+carried+reserve > 250000) throw new Fault(429,"provider_daily_limit");
+  if (settled+pending+carried+reserve > personalDailyMicros) throw new Fault(429,"provider_daily_limit");
   return now;
 }
 

@@ -16,6 +16,8 @@ export function migrateMobileProviders(ledger) {
   });
 }
 
+export const personalDailyMicros = 250000;
+
 export function personalUsage(db, owner, provider, now) {
   const start = Math.floor(now / 86400000) * 86400000;
   const usage = db.prepare(`SELECT

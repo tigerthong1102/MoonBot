@@ -58,12 +58,39 @@ function indexBalances(table: readonly ClosingBalance[]) {
   return rows;
 }
 
-function subjectRow(prefix: string, rows: ReturnType<typeof indexBalances>, pick?: ClosingBalance) {
-  const subject = /(?:^|[^\p{L}\p{N}_+])(this plan|the plan|phương án này|[a-z][a-z0-9_]{0,11}(?:(?: *\+ *| with | với )[a-z][a-z0-9_]{0,11})*)$/u.exec(prefix);
-  if (!subject) return;
-  const name = subject[1]!.replace(/ *\+ *| with | với /gu, "+");
-  if (rows.has(name)) return rows.get(name) ?? undefined;
-  if (["it", "this plan", "the plan", "phương án này"].includes(name)) return pick;
+type CashBasis = "ledger" | "scenario";
+
+function clauseBasis(introduction: string, prior: CashBasis, first: boolean): CashBasis {
+  const lead = introduction.trim().replace(/^[,:\s]+/u, "");
+  const join = /^(?:while|whereas|and|but|yet|or|versus|vs\.?|và|nhưng|còn|trong khi)(?:\s+|$)/u.exec(lead);
+  const clause = join ? lead.slice(join[0].length).trim() : lead;
+  if (!clause || /^(?:in|under|with) (?:that|this|the same) (?:case|scenario|assumptions?|conditions?)[,:]?$/u.test(clause))
+    return prior;
+  if ((first || join) && /^(?:if|unless|assuming|provided|should|nếu|giả sử|khi) /u.test(clause)) {
+    const consequent = clause.split(/, +/u).slice(1);
+    return consequent.some(citesPostedBalance) ? "ledger" : "scenario";
+  }
+  return "ledger";
+}
+
+const postedSource = /^(?:(?:according to|per|as (?:recorded|reported|shown) (?:in|on|by)|based on|in|on|from|under) (?:(?:the|our|current|actual|latest|existing|reconciled|bank|today's|today’s) )*(?:ledger|books|records?|statements?|accounts?|balances?|figures|finance)\b|(?:theo|trên) (?:sổ|sao kê)(?=[ ,.!?]|$))/u;
+
+function citesPostedBalance(text: string) {
+  return postedSource.test(text.replace(/^[\s,:(]+/u, ""));
+}
+
+function balanceSubject(prefix: string, rows: ReturnType<typeof indexBalances>, pick?: ClosingBalance) {
+  const inset = /(?:, | \()([^,()]+)[,)]$/u.exec(prefix);
+  const attributed = inset && citesPostedBalance(inset[1]!);
+  const phrase = attributed ? prefix.slice(0, inset.index) : prefix;
+  const subject = /(?:^|[^\p{L}\p{N}_+])(this plan|the plan|phương án này|[a-z][a-z0-9_]{0,11}(?:(?: *\+ *| with | với )[a-z][a-z0-9_]{0,11})*)(?: (currently|actually|now|hiện tại))?$/u.exec(phrase);
+  const name = subject?.[1]?.replace(/ *\+ *| with | với /gu, "+") ?? "";
+  const selected = ["it", "this plan", "the plan", "phương án này"].includes(name);
+  return {
+    row: rows.has(name) ? rows.get(name) ?? undefined : selected ? pick : undefined,
+    introduction: subject ? phrase.slice(0, subject.index) : phrase,
+    current: Boolean(attributed || subject?.[2]),
+  };
 }
 
 function contradictsCash(text: string, currency: string, rows: ReturnType<typeof indexBalances>, pick?: ClosingBalance) {
@@ -71,22 +98,24 @@ function contradictsCash(text: string, currency: string, rows: ReturnType<typeof
   const balance = /(?:^| )(?:will leave|leaves|còn(?: lại)?|(and|but|và|nhưng)(?: (?:will leave|leaves|còn(?: lại)?))?) (?:(?:only|exactly|just|about|roughly|approximately|chỉ|khoảng) )?(?:([\p{L}\p{Sc}]+) ?)?([+−-]?\d+(?:[.,]\d+)*)(?: ?([\p{L}\p{Sc}]+))?? (free(?: cash)?|in free cash|above (?:the )?(?:floor|minimum)|khả dụng|trên mức (?:tối thiểu|sàn))(?!\p{L})/gu;
   const sentences = normalize(text).replace(/([;!?。\n]+|\.(?=\s|$))/gu, "$1\n");
   for (const sentence of sentences.split("\n")) {
-    let sharedScenario = /^(?:if|unless|assuming|provided|should|nếu|giả sử|khi) /u.test(sentence.trimStart());
+    let basis: CashBasis = "ledger";
     let row: ClosingBalance | undefined;
     let end = 0;
     for (const claim of sentence.matchAll(balance)) {
+      const first = end === 0;
       const prefix = sentence.slice(end, claim.index).trim();
       end = claim.index + claim[0].length;
-      if (sharedScenario && /(?:^|[ ,])(?:otherwise|in (?:fact|reality)|actually|currently|at present|in the (?:base|current) case|trên thực tế|hiện tại|nếu không)(?=[ ,:]|$)/u.test(prefix))
-        sharedScenario = false;
       if (claim[1]) {
         if (prefix && prefix !== ",") row = undefined;
       } else {
-        row = subjectRow(prefix, rows, pick);
+        const subject = balanceSubject(prefix, rows, pick);
+        row = subject.row;
+        basis = subject.current ? "ledger" : clauseBasis(subject.introduction, basis, first);
       }
-      if (!row || sharedScenario) continue;
-      if (wrongUnit(claim[2]) || wrongUnit(claim[4])) return true;
       const tail = sentence.slice(end);
+      if (citesPostedBalance(tail)) basis = "ledger";
+      if (!row || basis === "scenario") continue;
+      if (wrongUnit(claim[2]) || wrongUnit(claim[4])) return true;
       const qualifier = tail
         .replace(/^ (?:above (?:the )?(?:floor|minimum)|trên mức (?:tối thiểu|sàn))(?=[ ,]|$)/u, "")
         .replace(/^ after (?:costs|payroll|fees|tax|taxes|expenses|payment)(?=[ ,]|$)/u, "");

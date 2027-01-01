@@ -38,6 +38,69 @@ describe("decision facts before format repair", () => {
     expect(() => check(statement.replace("#", "47"))).toThrow(UnverifiedDecision);
   });
 
+  it.each([
+    "If fees actually rise, OAK leaves EUR 42 free.",
+    "If the currently pending credit clears, OAK+COOL leaves EUR 55 free.",
+    "If the current ledger is incomplete, OAK+COOL leaves EUR 55 free.",
+    "Should costs actually change, OAK leaves EUR 42 free while OAK+COOL leaves EUR 35 free.",
+    "If the bank confirms EUR 2,000 today, OAK leaves EUR 2047 free and OAK+COOL leaves EUR 2040 free.",
+    "Nếu phí hiện tại tăng, OAK còn 42 EUR khả dụng và OAK+COOL còn 35 EUR khả dụng.",
+  ])("treats the premise as one condition in %s", claim => {
+    expect(() => check(claim)).not.toThrow();
+  });
+
+  it.each(["according to the current ledger", "according to our books", "on the bank statement",
+    "as recorded by finance", "based on reconciled cash", "according to today's statement",
+    "in reality", "currently", "actually", "otherwise", "the actual books show"])(
+    "checks the posted amount after %s independently of the premise", source => {
+      for (const premise of ["If fees rise", "If fees actually rise", "If the currently pending credit clears"]) {
+        const compare = (value: number) => () => check(premise + ", OAK leaves EUR 42 free, but " + source +
+          " OAK+COOL leaves EUR " + value + " free.");
+        expect(compare(40)).not.toThrow();
+        expect(compare(35)).toThrow(UnverifiedDecision);
+      }
+    });
+
+  it.each(["according to the current ledger", "on our books", "per the bank statement", "as recorded by finance"])(
+    "binds an attached source only to its own statement for %s", source => {
+      const compare = (value: number) => () => check("If the currently pending credit clears, OAK leaves EUR 62 free, " +
+        "but OAK+COOL leaves EUR " + value + " free " + source + ".");
+      expect(compare(40)).not.toThrow();
+      expect(compare(35)).toThrow(UnverifiedDecision);
+    });
+
+  it.each(["according to the current ledger", "on our books", "per the bank statement", "as recorded by finance"])(
+    "recognizes the same source before, within and after a clause for %s", source => {
+      for (const [plan, actual, wrong] of [["OAK", "47", "42"], ["OAK+COOL", "40", "35"]]) {
+        for (const clause of [
+          source + ", " + plan + " leaves EUR # free",
+          plan + ", " + source + ", leaves EUR # free",
+          plan + " (" + source + ") leaves EUR # free",
+          plan + " leaves EUR # free (" + source + ")",
+          plan + " leaves EUR # free, " + source,
+        ]) {
+          const compare = (value: string) => () => check("If fees actually rise, OAK leaves EUR 42 free, but " +
+            clause.replace("#", value) + ".");
+          expect(compare(actual)).not.toThrow();
+          expect(compare(wrong)).toThrow(UnverifiedDecision);
+        }
+      }
+    });
+
+  it("keeps the condition on the correct side of the claim", () => {
+    expect(() => check("It leaves EUR 35 free if fees rise, but OAK leaves EUR 42 free.")).toThrow(UnverifiedDecision);
+    expect(() => check("If fees actually rise, OAK leaves EUR 42 free, but OAK+COOL currently leaves EUR 35 free.")).toThrow(UnverifiedDecision);
+    expect(() => check("If fees actually rise, OAK leaves EUR 42 free, but OAK+COOL currently leaves EUR 40 free.")).not.toThrow();
+  });
+
+  it("applies changes of basis in both directions within a comparison", () => {
+    const mixed = "If costs rise, OAK leaves EUR 42 free, but according to the current ledger OAK+COOL leaves EUR 40 free";
+    expect(() => check(mixed + " and OAK leaves EUR 42 free.")).toThrow(UnverifiedDecision);
+    expect(() => check(mixed + " and OAK leaves EUR 47 free.")).not.toThrow();
+    expect(() => check(mixed + ", and if premiums fall, OAK+COOL leaves EUR 43 free.")).not.toThrow();
+    expect(() => check("If fees rise, OAK leaves EUR 42 free, but according to the current ledger OAK+COOL leaves EUR 35 free.")).toThrow(UnverifiedDecision);
+  });
+
   it.each(["If fees rise", "Unless credit clears", "Assuming costs increase", "Should funding be delayed"])(
     "keeps a shared premise and stops at an explicit return to current cash for %s", premise => {
       for (const connector of ["while", "whereas", "and", "but"]) {

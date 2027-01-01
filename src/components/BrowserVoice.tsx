@@ -1,8 +1,8 @@
 import { Select } from "./Select";
-import { BrowserDictation, useBrowserDictation } from "./BrowserDictation";
-import { useEffect, useRef, useState } from "react";
+import { BrowserDictation, dictationService, useBrowserDictation } from "./BrowserDictation";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Mic, Phone, X } from "lucide-react";
+import { Mic, Phone, Settings, X } from "lucide-react";
 import { t } from "@/lib/i18n";
 import { browserVoiceRate, listLocalSystemVoices, localSystemVoicesAvailable, remoteSystemVoice, setRemoteSystemVoice } from "@/lib/local-voice";
 import { speaker } from "@/lib/tts";
@@ -77,7 +77,11 @@ export function BrowserVoiceDialog({mode,close,insert,startInline}:{mode:VoiceMo
   const {native,mime,call,tiny}=voiceOptions();
   const settings=useBrowserDictation(tiny && !live);
   const choosing=tiny && !live && settings.catalog===undefined;
-  const [local,setLocal]=useState(false);
+  const [service,setService]=useState<VoiceService>();
+  const [automatic,setAutomatic]=useState(mode==="dictation" && tiny);
+  const spoken=settings.choice || settings.appLanguage;
+  const preferred=dictationService(settings.catalog,spoken,!!native);
+  const pending=automatic && (choosing || !!preferred);
   const title=mode==="dictation"?t("composer.dictation.start"):t("call.mode.menu");
   function stop() {
     action.current?.cancel();
@@ -101,31 +105,47 @@ export function BrowserVoiceDialog({mode,close,insert,startInline}:{mode:VoiceMo
     };
   },[]);
   const begin=(service:VoiceService)=>{
-    if (action.current || choosing) return;
+    if (action.current || choosing || document.hidden || !ref.current?.open) return;
+    setAutomatic(false);
     problem(undefined);display("");setMute(false);
     speaker.stop();
-    setLocal(service==="tiny");
+    setService(service);
     if (!tiny && kind === "dictation" && service === "native" && startInline) {
       close();
       startInline();
       return;
     }
+    show("connecting");
     action.current=startVoice(service,{
-      status:show,preview:display,spoken:tiny && settings.catalog ? settings.choice || settings.appLanguage : undefined,
+      status:show,preview:display,spoken:tiny && settings.catalog ? spoken : undefined,
       continuous:kind==="dictation",
       transcript(text){insert(text,turns && localSystemVoicesAvailable());close();},
       error(e){action.current=null;show(undefined);display("");problem(e);},
     });
   };
+  const startDefault=useEffectEvent(begin);
+  useEffect(()=>{
+    if (automatic && preferred) startDefault(preferred);
+  },[automatic,preferred]);
   const dismiss=()=>{stop();close();};
+  const options=()=>{
+    stop();
+    setAutomatic(false);
+    show(undefined);
+    setService(undefined);
+    display("");
+  };
   return createPortal(<dialog ref={ref} data-web-voice={kind} aria-label={title}
     onCancel={e=>{e.preventDefault();dismiss();}} onKeyDown={e=>e.stopPropagation()}
     className="fixed inset-0 m-auto max-h-[88dvh] w-[min(420px,94vw)] space-y-3 overflow-y-auto rounded-2xl bg-menu p-4 text-sm leading-5 text-ink shadow-2xl backdrop:bg-black/40">
     <div className="flex items-center gap-2">{live?<Phone size={19}/>:<Mic size={19}/>}
       <h2 className="min-w-0 flex-1 text-base font-semibold">{title}</h2>
+      {mode==="dictation" && tiny && !preview && (status==="connecting" || status==="listening") &&
+        <button type="button" data-voice-options="" aria-label={t("voice.hearLanguage")} title={t("voice.hearLanguage")}
+          className="grid size-11 place-items-center rounded-full hover:bg-menu-hover" onClick={options}><Settings size={17}/></button>}
       <button type="button" aria-label={t("common.close")} className="grid size-11 place-items-center rounded-full hover:bg-menu-hover" onClick={dismiss}><X size={17}/></button>
     </div>
-    {!status ? <>
+    {pending ? <p role="status">{t("settings.customThemes.loading")}</p> : !status ? <>
       {mode!=="dictation" && <div className="flex gap-2">{(["turns","live"] as const).map(option=>
         <button key={option} type="button" className={button+" flex-1 aria-pressed:bg-ink aria-pressed:text-app"}
           aria-pressed={kind===option} onClick={()=>{setKind(option);problem(undefined);}}>{t(option==="live"?"call.mode.live":"call.mode.turns")}</button>)}</div>}
@@ -152,7 +172,8 @@ export function BrowserVoiceDialog({mode,close,insert,startInline}:{mode:VoiceMo
       {!loading && !access && (live?call:mime) && <p className="text-ink-secondary">{t("browserVoice.connect")}</p>}
       {issue && <p role="alert" className="text-danger">{notice(issue)}</p>}
     </>:<>
-      <p role="status" className="font-medium">{status==="connecting" && local ? "TinyASR · " + t("settings.customThemes.loading") : status==="connecting"?t("call.live.connecting"):status==="listening"?t("call.turns.listening"):status==="live"?t("call.mode.live"):t("browserVoice.transcribing")}</p>
+      <p role="status" className="font-medium">{status==="connecting" && service==="tiny" ? "TinyASR · " + t("settings.customThemes.loading") : status==="connecting"?t("call.live.connecting"):status==="listening"?(service==="tiny"?"TinyASR · ":"")+t("call.turns.listening"):status==="live"?t("call.mode.live"):t("browserVoice.transcribing")}</p>
+      {service==="native" && <p className="text-ink-secondary">{t("browserVoice.online")}</p>}
       {preview && <p className="max-h-40 overflow-y-auto break-words">{preview}</p>}
       <div className="flex flex-wrap gap-2">
         {status==="listening"&&<button type="button" className={button} onClick={()=>action.current?.finish()}>{t("composer.dictation.stop")}</button>}

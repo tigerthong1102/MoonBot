@@ -54,6 +54,7 @@ it("scopes web limits to the active model and shows exact counts without billing
     await act(async () => percent.click());
     expect(button.getAttribute("aria-expanded")).toBe("true");
     const close = host.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!;
+    expect(close.title).toBe(close.getAttribute("aria-label"));
     close.focus();
     const beforeClose = vi.mocked(api).mock.calls.length;
     await act(async () => {

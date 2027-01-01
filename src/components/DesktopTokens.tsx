@@ -1,3 +1,4 @@
+import { meterTokens } from "./meter-copy";
 import { quotaText, quotaUsedText } from "@/lib/quota-display";
 import { useState, useEffect } from "react";
 import { intlLocale, t } from "@/lib/i18n";
@@ -67,7 +68,7 @@ export function DesktopTokens({ refresh, compact = false }: { refresh: boolean; 
     {nearCap && stopText && <div role="status">{stopText}</div>}
   </div> : measured ? <div className="border-b border-ink/10 pb-2 tabular-nums">
     <strong>StartupBot · {t("usage.allBots")}</strong>
-    <div>{t("chat.day.today")} · UTC · <bdi>{lowerBound && "≥ "}{t("chat.usage.tokens", { tokens: format(row.input + row.output) })}</bdi></div>
+    <div>{t("chat.day.today")} · UTC · <bdi>{meterTokens(row.input + row.output, !!lowerBound, true)}</bdi></div>
   </div> : null;
   return <div className="space-y-1 border-b border-ink/10 pb-2 tabular-nums">
     {caps.length > 0 && <TokenLimits caps={caps} />}
@@ -75,7 +76,7 @@ export function DesktopTokens({ refresh, compact = false }: { refresh: boolean; 
     {measured && <details open={showTokens} onToggle={event => setShowTokens(event.currentTarget.open)}>
       <summary className="cursor-pointer py-1 hover:text-accent-text">
         <span>{t("chat.day.today")} · UTC</span>
-        <bdi className="ms-1 font-semibold">{lowerBound && "≥ "}{t("chat.usage.tokens", {tokens: format(row.input + row.output)})}</bdi>
+        <bdi className="ms-1 font-semibold">{meterTokens(row.input + row.output, !!lowerBound, true)}</bdi>
       </summary>
       {lowerBound && <div>{t("chat.usage.captionEngine")}
         {row.unmeasuredTurns != null && <> · {row.turns - row.unmeasuredTurns} / {row.turns}</>}

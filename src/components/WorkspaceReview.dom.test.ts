@@ -12,6 +12,32 @@ vi.mock("@/lib/i18n", () => ({ t: (s: string) => s }));
 beforeEach(() => { vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); });
 afterEach(() => { vi.unstubAllGlobals(); });
 
+it("uses roster qualifiers for duplicate pin names without saving them into shared labels", async () => {
+  const dom = document.createElement("div");
+  const root = createRoot(dom);
+  const pins = ["a", "b"].map(id => ({ key: "bot:" + id, label: "Lin" }));
+  const board = { ...emptyReview(), pins };
+  const open = vi.fn();
+  call.mockReset().mockResolvedValue(board);
+  try {
+    await act(async () => { root.render(createElement(ReviewShelf, {
+      choices: pins, local: [], folded: false, open, apply: () => true,
+      botNames: new Map([["a", "Lin · #1"], ["b", "Lin · #2"]]),
+    })); });
+    await act(async () => { dom.querySelector("button")!.click(); });
+    const target = dom.querySelector<HTMLButtonElement>('[data-review-pin="bot:b"] button')!;
+    expect(target.textContent).toBe("Lin · #2");
+    expect(dom.querySelector('[aria-label="sidebar.bot.unpin · Lin · #2"]')).toBeTruthy();
+    await act(async () => { target.click(); });
+    expect(open).toHaveBeenCalledWith("bot:b");
+    expect(call).toHaveBeenCalledTimes(1);
+    expect(board.pins[1]?.label).toBe("Lin");
+  } finally {
+    await act(async () => { root.unmount(); });
+    call.mockReset();
+  }
+});
+
 it("never uploads a local pin or a draft on open, keeps failed edits and applies explicit pin order", async () => {
   const dom = document.createElement("div");
   document.body.appendChild(dom);
@@ -55,7 +81,7 @@ it("never uploads a local pin or a draft on open, keeps failed edits and applies
     remote = { ...remote, pins: [] };
     await click("activity.refresh");
     await click("burst.edit");
-    expect(dom.querySelector<HTMLButtonElement>('[aria-label="app.done"]')?.disabled).toBe(true);
+    expect(dom.querySelector<HTMLButtonElement>('[aria-label="common.done"]')?.disabled).toBe(true);
     remote = { ...remote, revision: crypto.randomUUID() };
     await click("common.save");
     expect(dom.querySelector('[role="alert"]')).toBeTruthy();
@@ -64,9 +90,15 @@ it("never uploads a local pin or a draft on open, keeps failed edits and applies
     await click("common.cancel");
     await click("(1) →");
     expect(remote.pins).toEqual([pin]);
+    const unpin = dom.querySelector<HTMLButtonElement>('[aria-label^="sidebar.bot.unpin"]')!;
+    expect(unpin.querySelector("svg.lucide-pin-off")).toBeTruthy();
+    expect(dom.querySelector('[aria-label="common.delete"] svg.lucide-trash-2')).toBeTruthy();
+    for (const control of dom.querySelectorAll<HTMLButtonElement>("button[aria-label]")) {
+      expect(control.title).toBe(control.getAttribute("aria-label"));
+    }
     await click("sidebar.section.pinned →");
     expect(apply).toHaveBeenCalledWith(remote);
-    await click("app.done");
+    await click("common.done");
     expect(remote.notes[0]?.done).toBe(true);
 
     const input = dom.querySelector("textarea")!;
@@ -146,7 +178,7 @@ it.each([
     else await act(async () => { window.dispatchEvent(new Event("startupbot-workspace-review-changed")); });
     expect(dom.querySelector("textarea")?.value).toBe("Saved once and continued");
     expect(button("common.save").disabled).toBe(remoteAction !== "unchanged");
-    if (remoteAction !== "removed") expect(button("app.done").disabled).toBe(true);
+    if (remoteAction !== "removed") expect(button("common.done").disabled).toBe(true);
     await click("common.save");
     if (remoteAction === "unchanged") {
       expect(remote.notes).toEqual([{ ...saved, text: "Saved once and continued" }]);

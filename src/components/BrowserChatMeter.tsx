@@ -4,7 +4,7 @@ import { quotaText, quotaUsedText } from "./QuotaControl";
 import { apiWindowLabel, remainingPercent, useApiWindow } from "./api-window";
 import { ChevronDown, RefreshCw } from "lucide-react";
 import { api } from "@/state/api";
-import { activeLocale, t } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { meterAmount as amount, meterNumber as number, meterTime as time, meterTokens, meterUnit } from "./meter-copy";
 
 export type Amount = {currency:"USD"|"CNY";kind:"credit"|"key";value:number};
@@ -13,8 +13,6 @@ type Limit = {unit:"requests"|"tokens"|"input-tokens"|"output-tokens";cap:number
 export type Model = Counts & {model:string;at:number;limits:Limit[]};
 export type Meter = {id:string;since:number;all:Counts;models:Model[]};
 type Baseline = {usd:number;nanos:number;unpriced:number};
-const vi=()=>activeLocale()==="vi";
-const copy=(en:string,vn:string)=>vi()?vn:en;
 export { amount, time };
 export const available=(id:string)=>["deepseek","openrouter","kimi"].includes(id);
 // A revoked session or removed connection also invalidates the last meter.
@@ -35,7 +33,7 @@ function prior(key:string):Baseline|null {
 
 export function Windows({row}:{row:Model}) {
   return <div className="space-y-1">
-    <span>{copy("Last reply","Phản hồi gần nhất")} · {time(row.at)}</span>
+    <span>{t("usage.web.lastReply")} · {time(row.at)}</span>
     {row.limits.map(x=><div key={x.unit}>
       <div className="flex flex-wrap justify-between gap-x-2">
         <span>{meterUnit(x.unit)} · {t("usage.web.lastRemaining")}</span>
@@ -57,14 +55,14 @@ export function Summary({row,id,summary}:{row:Counts;id:string;summary?:ReactNod
   const tokens = (value: number) => (row.measured < row.calls ? "≥ " : "") + number(value);
   const breakdown = <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-2">
     {[
-      [copy("API responses","Phản hồi API"),number(row.calls)],
+      [t("usage.web.responses"),number(row.calls)],
       ...(row.measured?[[meterUnit("input-tokens"),tokens(row.input)],[meterUnit("output-tokens"),tokens(row.output)]]:[]),
-      ...(row.cached?[[copy("Of which cached","Trong đó đã lưu đệm"),number(row.cached)]]:[]),
-      ...(row.reasoning?[[copy("Reasoning tokens","Token suy luận"),number(row.reasoning)]]:[]),
-      ...(row.searches?[[copy("Web searches","Lượt tìm trên web"),number(row.searches)]]:[]),
-      ...(row.priced?[[id!=="openai"?copy("Reported cost","Phí hãng báo"):copy("Estimated cost","Phí ước tính"),amount(row.nanos/1e9)]]:[]),
+      ...(row.cached?[[t("usage.web.cached"),number(row.cached)]]:[]),
+      ...(row.reasoning?[[t("usage.web.reasoning"),number(row.reasoning)]]:[]),
+      ...(row.searches?[[t("usage.web.searches"),number(row.searches)]]:[]),
+      ...(row.priced?[[id!=="openai"?t("usage.web.reportedCost"):t("usage.web.estimatedCost"),amount(row.nanos/1e9)]]:[]),
     ].map(([k,v])=><div key={k} className="contents"><span>{k}</span><bdi className="text-end font-medium text-ink">{v}</bdi></div>)}
-    {!!unpriced(row) && <span className="col-span-2">{copy("Responses without prices","Phản hồi chưa có giá")} · {number(unpriced(row))}</span>}
+    {!!unpriced(row) && <span className="col-span-2">{t("usage.web.unpriced")} · {number(unpriced(row))}</span>}
   </div>;
   // Keep a missing count visible even when the response breakdown is collapsed.
   return <div>
@@ -95,16 +93,16 @@ function Panel({id,model,meter,balances,balanceAt,reload,open,setOpen,settings,s
   const total=meter?.all;
   const balance=balances?.[0];
   const pending=meter===undefined || (available(id)&&balances===undefined);
-  const cost=id==="openai"?copy("Est. cost","Phí ước tính"):copy("Cost","Chi phí");
-  const title=copy("API usage","Mức dùng API");
+  const cost=id==="openai"?t("usage.web.estimatedCost"):t("usage.colCost");
+  const title=t("usage.web.apiUsage");
   const estimate=start&&total&&start.nanos<=total.nanos&&start.unpriced===unpriced(total)?start.usd-(total.nanos-start.nanos)/1e9:null;
   const keyTokens=total && total.measured > 0 && Number.isSafeInteger(total.input+total.output)
     ? meterTokens(total.input + total.output, total.measured < total.calls) : null;
   const heading=balance?left(balance)+" · "+amount(balance.value,balance.currency):
-    estimate!==null?copy("Est. balance","Số dư ước tính")+" · "+amount(estimate):
-    total?.priced?(unpriced(total)?copy("Partial cost","Phí một phần"):cost)+" · "+amount(total.nanos/1e9):
+    estimate!==null?t("usage.web.estimatedBalance")+" · "+amount(estimate):
+    total?.priced?(unpriced(total)?t("usage.web.partialCost"):cost)+" · "+amount(total.nanos/1e9):
     settings ? t("settings.desktops.details") : keyTokens ?? title;
-  const refresh=copy("Refresh usage","Làm mới mức dùng");
+  const refresh=t("usage.web.refresh");
   return <div inert={suspended} aria-hidden={suspended || undefined} data-chat-meter={id} className="aria-hidden:invisible shrink-0 border-b border-ink/10 px-3 text-[13px] leading-5 text-ink-secondary tabular-nums [overflow-wrap:anywhere]"
     onKeyDown={e=>{if(e.key!=="Escape")e.stopPropagation();}}>
     {settings && meter && <div data-settings-usage="" className="pt-1">
@@ -136,23 +134,23 @@ function Panel({id,model,meter,balances,balanceAt,reload,open,setOpen,settings,s
         {t("limits.checked", { when: time(balanceAt) })}
       </time>}
       {balances?.slice(1).map(b=><div key={b.kind+b.currency}>{left(b)} · <bdi>{amount(b.value,b.currency)}</bdi></div>)}
-      {!(available(id)&&balances?.some(b=>b.kind==="credit")) && <p>{available(id)?(balances===undefined?copy("Checking balance…","Đang kiểm tra số dư…"):copy("Account balance unavailable","Chưa đọc được số dư tài khoản")):
+      {!(available(id)&&balances?.some(b=>b.kind==="credit")) && <p>{available(id)?(balances===undefined?t("usage.web.checkingBalance"):t("usage.web.balanceMissing")):
         t("usage.web.balanceUnsupported")}
         {id==="openai" && <> <a className="text-accent-text underline" href="https://platform.openai.com/account/billing"
           target="_blank" rel="noopener noreferrer">{t("usage.web.openaiBilling")}</a></>}
       </p>}
-      {meter===undefined && <p>{copy("Loading usage…","Đang tải mức dùng…")}</p>}
+      {meter===undefined && <p>{t("usage.web.loading")}</p>}
       {meter && total && <>
         <div className="font-medium text-ink" dir="auto">{model}</div>
         {current?<><Summary row={current} id={id}/>{reading && <Windows row={{...current, limits:reading.limits}}/>}</>:<p>{t("usage.web.noRecent")}</p>}
         <div className="border-t border-ink/10 pt-2">
-          <div className="font-medium text-ink">{copy("This key in web chat","Khóa này trong chat web")}</div>
+          <div className="font-medium text-ink">{t("usage.web.webKey")}</div>
           <div>{t("activity.from")} {time(meter.since)}</div>
           {(!current||current.calls!==total.calls) && <Summary row={total} id={id}/>}
         </div>
         {id==="openai" && <>
           <p>{t("browserNotice.estimate")}</p>
-          {start && estimate===null && <p role="alert">{copy("Incomplete cost data. Update the starting balance.","Thiếu dữ liệu chi phí. Hãy cập nhật số dư ban đầu.")}</p>}
+          {start && estimate===null && <p role="alert">{t("usage.web.incomplete")}</p>}
           {edit?<form className="space-y-1" onSubmit={e=>{
             e.preventDefault();e.stopPropagation();
             const raw=String(new FormData(e.currentTarget).get("usd")).trim().replace(",",".");
@@ -160,20 +158,20 @@ function Panel({id,model,meter,balances,balanceAt,reload,open,setOpen,settings,s
             const b={usd:Number(raw),nanos:total.nanos,unpriced:unpriced(total)};
             try {sessionStorage.setItem(key,JSON.stringify(b));setStart(b);content.current?.scrollTo(0,0);setDraft();setError(false);}catch{setError(true);}
           }}>
-            <label className="block">{copy("Current balance in USD · this tab only","Số dư hiện tại bằng USD · chỉ lưu trong tab này")}
+            <label className="block">{t("usage.web.balanceInput")}
               <input name="usd" defaultValue={draft.value} onInput={event=>setDraft({ledger:meter.id,value:event.currentTarget.value})}
                 inputMode="decimal" autoComplete="off" placeholder="0.00" required maxLength={18} className="mt-1 block min-h-10 w-full min-w-0 rounded-lg border border-ink/20 bg-transparent px-2 text-[16px] text-ink"/>
             </label>
-            {error && <p role="alert">{copy("Could not save. Check the amount and tab storage.","Chưa lưu được. Kiểm tra số tiền và bộ nhớ tab.")}</p>}
-            <button className="min-h-10 pe-4 font-medium text-accent" type="submit">{copy("Save estimate","Lưu ước tính")}</button>
-            <button className="min-h-10" type="button" onClick={()=>setDraft()}>{copy("Cancel","Hủy")}</button>
+            {error && <p role="alert">{t("usage.web.saveError")}</p>}
+            <button className="min-h-10 pe-4 font-medium text-accent" type="submit">{t("usage.web.saveEstimate")}</button>
+            <button className="min-h-10" type="button" onClick={()=>setDraft()}>{t("common.cancel")}</button>
           </form>:<div className="flex flex-wrap gap-x-4">
-            <button className="min-h-10 text-accent" type="button" onClick={()=>{setError(false);setDraft({ledger:meter.id,value:""});}}>{start?copy("Update balance","Cập nhật số dư"):copy("Estimate remaining balance","Ước tính số dư còn lại")}</button>
-            {start && <button type="button" className="min-h-10" onClick={()=>{try{sessionStorage.removeItem(key);setStart(null);}catch{setError(true);}}}>{copy("Clear","Xóa")}</button>}
+            <button className="min-h-10 text-accent" type="button" onClick={()=>{setError(false);setDraft({ledger:meter.id,value:""});}}>{start?t("usage.web.updateBalance"):t("usage.web.estimateBalance")}</button>
+            {start && <button type="button" className="min-h-10" onClick={()=>{try{sessionStorage.removeItem(key);setStart(null);}catch{setError(true);}}}>{t("usage.web.clear")}</button>}
           </div>}
         </>}
       </>}
-      {meter===null && <p role="alert">{copy("Usage unavailable. Try refreshing.","Chưa đọc được mức dùng. Hãy làm mới.")}</p>}
+      {meter===null && <p role="alert">{t("usage.web.unavailable")}</p>}
     </div>}
   </div>;
 }

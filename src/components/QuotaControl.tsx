@@ -81,7 +81,7 @@ export function QuotaControl({ open, setOpen, label, reading, held, heading, mod
           {model && <bdi className="block text-[13px] font-medium leading-4 text-ink-secondary">{model}</bdi>}
         </h2>
         <button type="button" className="grid size-10 touch:size-11 shrink-0 place-items-center rounded-full text-ink-secondary hover:bg-ink/[0.06] focus-visible:outline-2 focus-visible:outline-focus"
-          aria-label={t("common.close")} onClick={() => {
+          title={t("common.close")} aria-label={t("common.close")} onClick={() => {
             button.current?.focus({ preventScroll: true });
             setOpen(false);
           }}><X size={16} aria-hidden="true" /></button>

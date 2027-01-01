@@ -1,11 +1,24 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "@/lib/i18n";
-import { addSettledUsage } from "../../shared/task-usage";
+import { addSettledUsage, tokenCoverage } from "../../shared/task-usage";
 import { taskTokenLabel, tokenTotalLabel } from "./usage";
 
 import { botUsage, cachedInput, cachedUsageNote, headlineTokens, tokensColumnLabel, contextChip, contextDetail, contextShare, costCaption, formatTaskTokens, formatTokens, formatUsd, uncachedInput, lastTurnDetail, sumUsage, usageChip, usageDetail } from "./usage";
 
 describe("usage formatting", () => {
+  it("preserves the registry shape for complete counts and recognizes a measured zero after reload", () => {
+    const turn = { input: 12, output: 3, cachedInput: 2, costUsd: 0.01 };
+    const full = addSettledUsage(undefined, turn);
+    expect(JSON.stringify(full)).toBe(JSON.stringify({ ...turn, turns: 1, lastTurn: turn }));
+    const zero = addSettledUsage(full, { input: 0, output: 0, costUsd: null });
+    expect(tokenCoverage(JSON.parse(JSON.stringify(zero)))).toBe("complete");
+    expect(zero.lastTurn?.tokenCoverage).toBe("complete");
+    const gap = addSettledUsage(full, { costUsd: null });
+    const resumed = addSettledUsage(gap, turn);
+    expect(tokenCoverage(resumed)).toBe("partial");
+    expect(tokenCoverage(resumed.lastTurn!)).toBe("complete");
+  });
+
   it("keeps measured zeros separate from absent turns and never rounds a lower bound up", () => {
     const zero = addSettledUsage(undefined, { input: 0, output: 0, costUsd: null });
     const missing = addSettledUsage(undefined, { costUsd: null });

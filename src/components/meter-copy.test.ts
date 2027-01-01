@@ -1,10 +1,28 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { Summary, Windows } from "./BrowserChatMeter";
 import { loadLocale, setLocale, t } from "@/lib/i18n";
 import { apiWindowLabel } from "./api-window";
 import { meterAmount, meterNumber, meterTime, meterTokens, meterUnit } from "./meter-copy";
 
 vi.mock("@/state/store", () => ({ api: vi.fn() }));
 afterEach(() => { setLocale("en"); });
+
+it.each([
+  ["de", "API-Antworten", "Letzte Antwort"],
+  ["ja", "API の応答数", "直近の返信"],
+  ["fa", "پاسخ‌های API", "آخرین پاسخ"],
+])("localizes the expanded API meter in %s", async (locale, responses, last) => {
+  expect(await loadLocale(locale)).toBe(locale);
+  const row = { calls: 2, measured: 2, input: 30, output: 10, cached: 4, reasoning: 5, searches: 1,
+    priced: 1, nanos: 1000, at: Date.now(), model: "fixture", limits: [] };
+  const html = renderToStaticMarkup(createElement(Summary, { row, id: "openai" }))
+    + renderToStaticMarkup(createElement(Windows, { row }));
+  expect(html).toContain(responses);
+  expect(html).toContain(last);
+  expect(html).not.toMatch(/API responses|Last reply|Responses without prices|Of which cached|Reasoning tokens|Web searches|Estimated cost/);
+});
 
 const label = (unit: Parameters<typeof meterUnit>[0], left: number) =>
   apiWindowLabel({ unit, left, reset: null, limits: [], expires: 1, tone: "fine" });

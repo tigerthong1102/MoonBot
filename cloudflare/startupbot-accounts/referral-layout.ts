@@ -1,6 +1,7 @@
 export const layoutScript = String.raw`
 function refIcon(name) {
   const paths={
+    close:"M6 6l12 12 M18 6L6 18",
     search:"M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6",
     visits:"M10 14l4-4 M9 7l2-2a5 5 0 0 1 7 7l-2 2 M15 17l-2 2a5 5 0 0 1-7-7l2-2",
     joins:"M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M2 20v-2c0-5 11-6 13-1v3 M16 10l2 2 4-5",
@@ -107,6 +108,7 @@ body[data-view=account] .links .quiet:hover { background:var(--soft) }
 main:has(.referrals) .intro { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 16px; align-items:center }
 main:has(.referrals) .intro h1 { margin:0 }
 main:has(.referrals) #subtitle { grid-column:1; display:flex; gap:8px; align-items:center; flex-wrap:wrap; font-size:var(--detail) }
+.ref-switch.ref-dismiss { grid-area:1/2/3/3; display:inline-flex; align-items:center; justify-content:center; width:44px; height:44px; min-width:44px; min-height:44px; padding:0; border-radius:50% }
 .ref-switch { grid-area:1/2/3/3; font-size:var(--detail); color:var(--accent); border:1px solid var(--line); background:var(--panel); max-width:19rem }
 .ref-role { background:var(--soft); color:var(--accent); border-radius:8px; padding:2px 8px; font-size:.8125rem; font-weight:600 }
 .referrals { --gutter:20px; --space:16px }
@@ -185,7 +187,7 @@ body:is([data-view=referrals],[data-view=challengeTotp]) .quiet { min-width:44px
 .referrals button:not(:disabled):hover { filter:brightness(.97) }
 .ref-nav .quiet { color:var(--accent); font-size:var(--detail) }
 @media(max-width:620px) {
-  main:has(.referrals) .intro { grid-template-columns:1fr; gap:8px }
+  main:has(.referrals) .intro:not(:has(.ref-dismiss)) { grid-template-columns:1fr; gap:8px }
   .ref-switch { grid-area:auto; max-width:100%; width:fit-content }
 }
 @container (max-width:42rem) {

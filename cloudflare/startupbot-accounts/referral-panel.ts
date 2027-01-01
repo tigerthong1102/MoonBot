@@ -196,8 +196,14 @@ async function referrals(panel, mode="report", code, offset=0, draft="", directo
     panel.replaceChildren();
     if (staffConsole && l.staff) {
       subtitle.append(el("span",l.staff[data.role],"ref-role"));
-      const target=directory ? l.close : l.staff.all;
-      heading.parentElement.append(button(target,directory ? home : ()=>navigate("directory",undefined,directoryState.page,directoryState.query),"secondary ref-switch"));
+      const action=button(directory ? "" : l.staff.all,directory ? home : ()=>navigate("directory",undefined,directoryState.page,directoryState.query),"secondary ref-switch");
+      if (directory) {
+        action.classList.add("ref-dismiss");
+        action.title=l.close;
+        action.setAttribute("aria-label",l.close);
+        action.append(refIcon("close"));
+      }
+      heading.parentElement.append(action);
     }
     if (data.totals) panel.append(metrics);
     const upper=el("div",undefined,"ref-pair");

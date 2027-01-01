@@ -467,6 +467,30 @@ test("referral reports separate active Ultra, expired access and unrelated buyer
   } finally { s.db.close(); }
 });
 
+test("a documented legacy friend payout removes the first minimum even after recovery", async () => {
+  const { referralReport } = await import("./referral-report.mjs");
+  const { s, pay, code } = fixture();
+  try {
+    s.referrals.friends.sync("affiliate", inviter, true);
+    s.referrals.friends.sync("a", referred, true);
+    s.referrals.attribute("b", code);
+    pay("b");
+    s.run("UPDATE ai_commissions SET state='paid', payout='checkout' WHERE payment='b0'");
+    pay("a");
+    pay("a",1);
+    const minimum = store => referralReport(store,{code:inviter.code,members:[]}).rewards.minimumCents;
+    assert.equal(minimum(s),20000);
+    s.run("UPDATE ai_commissions SET state='paid', payout='legacy-a0' WHERE payment='a0'");
+    const reopened = periods(s.ledger,"sandbox");
+    const rows = reopened.referrals.statement("affiliate").referrals.filter(row=>row.friend);
+    assert.equal(rows.length,2);
+    for (const row of rows) assert.equal(row.minimumCents,0);
+    assert.equal(minimum(reopened),0);
+    reopened.freeze("a0","chargeback");
+    assert.equal(minimum(reopened),0);
+  } finally { s.db.close(); }
+});
+
 test("the first friend payout requires USD 200 and verification, without changing legacy terms", async () => {
   const { s, pay } = fixture();
   try {
@@ -490,6 +514,7 @@ test("the first friend payout requires USD 200 and verification, without changin
     pay("b");
     assert.throws(() => s.referrals.record("admin", { ...payout, payments:["b0"] }), /payout_verification_required/);
     s.freeze("a0","chargeback");
+    assert.equal(minimum(),0);
     assert.throws(() => s.referrals.record("admin", { ...payout, payments:["b0"] }), /commission_recovery/);
   } finally { s.db.close(); }
 });

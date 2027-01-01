@@ -294,7 +294,7 @@ private fun InvitationEmail(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = colors.surfaceContainer, unfocusedContainerColor = colors.surfaceContainer,
-                    unfocusedBorderColor = colors.onSurface.copy(alpha = 0.12f),
+                    unfocusedBorderColor = colors.outline,
                 ),
                 modifier = modifier.semantics { contentDescription = ui["email"] },
             )

@@ -939,7 +939,7 @@ test("only owners and admins see search, countries and organization controls",as
       if (body.action==="enter") return {data:{proof:"synthetic"}};
       assert.equal(body.account,"self");
       if (body.action==="directory") return {data:{
-        role,permissions:role==="mod" ? ["totals"] : Object.keys(rules),labels:{...labels.en,staff:teamText.en},tag:"en",dir:"ltr",totals:{visits:1,joins:4,mail:0},rows:[],
+        role,permissions:role==="mod" ? ["totals"] : Object.keys(rules),labels:{...labels.en,staff:teamText.en,close:editions.find(e=>e.id==="en")!.strings.close},tag:"en",dir:"ltr",totals:{visits:1,joins:4,mail:0},rows:[],
         ...(["owner","admin"].includes(role) && {countries:[{country:"VN",joins:3},{country:null,joins:1}]}),
       }};
       return {data:{role,admin:role==="owner" || role==="admin",link:"https://app.startupbot.ai/K7N3Q8TX52",
@@ -954,10 +954,16 @@ test("only owners and admins see search, countries and organization controls",as
       assert.ok(!root.textContent.includes("Personal API"));
       assert.equal(root.querySelectorAll("#ref-locale option").length,Object.keys(labels).length);
       assert.equal(root.textContent.includes("All referrals"),role!=="member");
+      const dismiss = root.querySelector<HTMLButtonElement>("button.ref-switch");
       if (role==="member") {
+        assert.equal(dismiss,null);
         assert.ok(!root.textContent.includes("Organization API"));
         continue;
       }
+      assert.ok(dismiss && dismiss.querySelector('.ref-icon-close svg[aria-hidden="true"]'));
+      assert.equal(dismiss.textContent,"");
+      assert.equal(dismiss.title,"Close");
+      assert.equal(dismiss.getAttribute("aria-label"),dismiss.title);
       const elevated=role==="owner" || role==="admin";
       assert.equal(!!root.querySelector(".ref-find"),elevated);
       if (elevated) {

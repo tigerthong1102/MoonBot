@@ -7,7 +7,6 @@ export function creditCommitments(s, now) {
   const orders = present(s, "credit_orders"), lots = present(s, "credit_lots");
   if (!orders && !lots) return { pending: 0, paid: 0 };
   if (!orders || !lots) throw new Fault(503, "funding_unknown");
-  // A frozen lot is still an obligation until its disposition is confirmed.
   const { pending, paid, invalid } = s.get(
     `SELECT
        coalesce(sum(CASE WHEN o.state IN ('pending','review') AND l.id IS NULL THEN o.credits ELSE 0 END),0) pending,

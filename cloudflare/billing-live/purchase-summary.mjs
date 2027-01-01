@@ -1,4 +1,3 @@
-// The verified session supplies the estimate. It never authorizes a payment.
 export const purchaseSummary=String.raw`
 function showPurchase(s,managing){
   if(invoice || !plan || s.review || s.pending || s.management?.waiting || s.retryAfter>0)return;

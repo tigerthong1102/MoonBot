@@ -2,7 +2,6 @@ import { Fault } from "../ledger.mjs";
 
 const patches = new WeakMap();
 
-// Only an exact, durably staged grant and key can authorize a limit write.
 export async function sendCreditLimit(s, api, grantId, hash, micros) {
   const path = "keys/" + hash;
   if (!Number.isSafeInteger(micros) || micros <= 0 || !/^[a-f0-9]{64}$/.test(hash) ||

@@ -1588,7 +1588,6 @@ class CompanionClient(
         val response = perform(request, nativeDataClient, maximumBytes = 1_048_576, beforeDispatch = confirm)
         // An uninvited account (403) or unsupported gateway (404) has no available plan entry.
         if (response.code == 403 || response.code == 404) return null
-        // Only a 503 from this endpoint permits invoice recovery. Chat must not fall back to trial.
         if (response.code == 503) throw PlanStatusUnavailable()
         require(response.code == 200 && response.headers["Content-Type"]?.substringBefore(';')?.trim() == "application/json")
         return CompanionJson.decodeFromString<JsonObject>(response.data.toString(Charsets.UTF_8))

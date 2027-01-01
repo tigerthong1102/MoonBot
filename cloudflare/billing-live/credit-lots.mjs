@@ -168,7 +168,6 @@ export function creditLots(s, {api, product, now = Date.now, wake, available, ch
         VALUES(?,?,?,?,?,?,?,?,?)`,id,owner,mail(email),cents,credits,product,revision,now(),now()+60000);
     });
     if (resumed) return recheck(resumed);
-    // A committed intent may have reached Dodo even if no HTTP response reached the Worker.
     try {
       const session = await api.creditCheckout({productId:product,amount:cents,email,
         metadata:{order:id,kind:'extra',version:revision},idempotencyKey:id,returnUrl:'https://app.startupbot.ai/billing/return'});
@@ -206,7 +205,6 @@ export function creditLots(s, {api, product, now = Date.now, wake, available, ch
         freeze(id,pid);
         return {paid:false,review:true};
       }
-      // A checkout creation time and the local reconciliation time are not the payment time.
       const stamp = p.paid_at ?? p.succeeded_at ?? p.settled_at;
       const start = stamp == null ? n?.successAt : instant(stamp);
       if (!start || start < o.created - 60000 || start > now()) return {paid:false};
@@ -222,7 +220,6 @@ export function creditLots(s, {api, product, now = Date.now, wake, available, ch
     return tx(() => {
       const o = order(id), n = notice(pid);
       check((!o.payment || o.payment === pid) && (!n?.orderId || n.orderId === id),'credit_conflict');
-      // A contradictory receipt prevents expiry but cannot supply a verified settlement time.
       recordNotice(pid,id,null,adjusted(p),null);
       if (o.state === 'pending') run('UPDATE credit_orders SET manual=1,url=NULL WHERE id=?',id);
       else bindNotice(id,pid);
@@ -246,8 +243,6 @@ export function creditLots(s, {api, product, now = Date.now, wake, available, ch
     const status = await api.checkoutStatus(session);
     check(status.id === session,'credit_session');
     const pid = status.payment_id;
-    // A stale empty projection cannot erase earlier payment evidence. If
-    // distinct attempts exist, a single failed payment cannot clear them all.
     if (pid != null || status.payment_status != null) tx(() => {
       const current = order(o.id);
       if (current.state !== 'pending') return;
@@ -335,8 +330,6 @@ export function creditLots(s, {api, product, now = Date.now, wake, available, ch
   }
   function bindNotice(id,pid) {
     if (order(id).payment === pid && notice(pid)?.held) freeze(id,pid);
-    // A delayed signed payment contradicts an apparently unused checkout.
-    // Preserve the obligation even when the order was identified by readback.
     run("UPDATE credit_orders SET state='review',manual=1 WHERE id=? AND state='expired'",id);
     run("UPDATE credit_orders SET nextAt=?,attempts=0,manual=CASE WHEN manual=? THEN 0 ELSE manual END WHERE id=? AND state='pending'",
       now(),awaitingNotice,id);
@@ -364,7 +357,6 @@ export function creditLots(s, {api, product, now = Date.now, wake, available, ch
     return true;
   }
 
-  // Only pass events returned by the merchant's signed-webhook verifier.
   async function hook(event) {
     const held = dodoHoldEvent(event.type);
     if (!held && event.type !== 'payment.succeeded') return false;
@@ -413,7 +405,7 @@ export function creditLots(s, {api, product, now = Date.now, wake, available, ch
     for (const {id} of all(`SELECT id ${scheduled} AND nextAt<=? ORDER BY nextAt LIMIT 4`,now())) {
       if (retry()) break;
       try { await reconcile(id); }
-      catch { /* The paid receipt must still pass every check before granting. */ }
+      catch {}
     }
     return next();
   }

@@ -39,7 +39,6 @@ enum AIPlanStatus: Equatable {
     case managed(String, ends: Date, terms: Terms, allowedTiers: [StartupBotPlanTier]? = nil)
 
     static func subscription(_ name: String, ends: Date, autoRenew: Bool?, allowedTiers: [StartupBotPlanTier]? = nil) -> Self {
-        // A pending cancellation may omit renewal. A native tier link also authorizes checkout.
         guard let autoRenew else {
             guard let tier = StartupBotPlanTier(name: name), allowedTiers == [tier] else { return .invoicesOnly(name) }
             return .managed(name, ends: ends, terms: .renewalReview, allowedTiers: allowedTiers)
@@ -88,8 +87,6 @@ enum AIPlanStatus: Equatable {
         }
     }
 
-    // Cancellation recovery must never mint a tier handoff. The web page
-    // verifies its own account and fetches a new, noncharging confirmation.
     func serviceURL(for target: MobileBillingTarget, locale: Locale) -> URL? {
         guard case .managed(_, _, .renewalReview, _) = self, permits(target),
               case .plan = target else { return nil }
@@ -161,8 +158,6 @@ struct StandaloneAccountSection<Profile: View>: View {
     var body: some View {
         Section {
             profile
-                // A Form fans Section modifiers out to its children. Present once
-                // from the stable account row, even when returning from Safari.
                 .sheet(isPresented: $showingPlans, onDismiss: cancelOpening) {
                     if current && link != nil {
                         AIPlanPicker(plan: displayedPlan, canPurchase: eligible, pending: pending, failed: $failed,
@@ -307,7 +302,6 @@ struct StandaloneAccountSection<Profile: View>: View {
             await updateEligibility(link, onTap: true)
             guard allowed() else { return }
             do {
-                // A pending upgrade or scheduled change may have appeared since the picker opened.
                 if case .plan = target {
                     let verified = try await activePlan(checkUsage: selection.name != nil)
                     guard allowed() else { return }
@@ -325,7 +319,7 @@ struct StandaloneAccountSection<Profile: View>: View {
                 }
                 await updateEligibility(link, onTap: true)
                 guard allowed() else { return }
-                billingFrom = plan.name ?? "" // A first purchase may still be settling on return.
+                billingFrom = plan.name ?? ""
                 if !(await UIApplication.shared.open(url)), allowed() {
                     failed = true
                     billingFrom = nil

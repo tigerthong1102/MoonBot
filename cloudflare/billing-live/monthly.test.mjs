@@ -230,8 +230,6 @@ test('abandoned checkout expires after provider reread, unknown checkout stays h
   session.payment_id=session.payment_status=null;
   now += 2*hour;
   await f.service.tick();
-  // The checkout projection can lag the payment. Only retire after
-  // the same attempt is explicitly reported as no longer payable.
   assert.equal((await f.service.status(buyer)).pending,true);
   assert.equal(f.query("SELECT count(*) n FROM orders WHERE state='expired'").n,0);
   Object.assign(session,{payment_id:'pay_processing',payment_status:'failed'});

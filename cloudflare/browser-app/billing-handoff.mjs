@@ -39,9 +39,6 @@ function landing(request){
     'cross-origin-opener-policy':'same-origin','content-security-policy':"default-src 'none'; base-uri 'none'; frame-ancestors 'none'; connect-src 'self'; script-src 'nonce-"+nonce+"'; style-src 'nonce-"+nonce+"'" }});
 }
 
-// The browser's regular login is never issued or replaced here. Keep a second,
-// short-lived, HttpOnly checkout cookie pinned to this browser account and
-// this order. A stale tab's public flow ID cannot spend a newer tab's grant.
 export async function billingHandoff(request,env,action){
   const u=new URL(request.url);
   if(u.origin!==app||u.search||request.headers.has('authorization')||request.headers.has('upgrade'))return fail(404,'Not found');

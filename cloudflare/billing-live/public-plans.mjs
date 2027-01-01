@@ -130,7 +130,6 @@ function resetCatalog(){
   }
   syncContinue();
 }
-// Catalog labels are hints only. Checkout always resolves the current account again.
 async function markCurrent(signal){
   const read={cache:"no-store",credentials:"same-origin",redirect:"error",signal};
   function accepted(response){
@@ -214,7 +213,6 @@ function readAccount(){
 function refreshAccount(){
   clearAccount();
   if(checking&&!document.hidden)suspendChoices(nextCheck>Date.now()+1000);
-  // A single tab activation can deliver visibility, focus and postMessage together.
   if(!document.hidden)refreshTimer=setTimeout(readAccount,Math.max(125,nextCheck-Date.now()));
 }
 const inApp=location.origin==="https://app.startupbot.ai"&&typeof fetch==="function";

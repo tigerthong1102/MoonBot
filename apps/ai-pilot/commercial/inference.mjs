@@ -790,7 +790,6 @@ export function inference(s, config, api = openRouter()) {
     const newer = funds.pending?.();
     if (newer) await newer;
     await authorize();
-    // Only refresh before reservation. Never replay a reservation or dispatch.
     const renewal = credits && funds.refreshExpired?.();
     if (renewal) {
       await renewal;

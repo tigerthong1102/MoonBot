@@ -112,8 +112,6 @@ export function hostedBilling(s, adapter) {
     const order = get("SELECT session FROM hosted_orders WHERE orderId=?", c.orderId);
     check(order?.session && c.session === ref(order.session), "checkout_in_review");
     const status = await readStatus("checkout:" + c.orderId + ":" + order.session, () => adapter.session(order.session));
-    // Persist provider evidence before yielding to the caller. A sparse
-    // checkout projection cannot retract a previous attempt or its expiry.
     tx(() => {
       if (status.expiresAt) run(`INSERT INTO hosted_checkout_windows VALUES(?,?,?)
         ON CONFLICT(orderId) DO UPDATE SET resumeUntil=min(resumeUntil,excluded.resumeUntil),

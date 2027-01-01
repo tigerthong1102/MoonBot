@@ -428,11 +428,7 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
       review:c?.state === 'pending' && inReview(c.orderId),retryAfter:retryAfter(),
       ...(g&&{periodTag:periodTag(g.id)}),plan:g?.plan ?? c?.sku,status:c?.state ?? 'new',renew:c?.renew === 1,autoRenew:c?.renew === 1,ends:g?.end};
     if (!g) {
-      // A suspended or expired subscription must never resurrect a converted pass.
       if (s.get('SELECT 1 FROM grants WHERE owner=? LIMIT 1',owner)) state.hadPaidPeriod=true;
-      // A success with only a payment ID has no buyer yet. Do not promote
-      // an older checkout until its first attribution read. An unrelated
-      // unresolved event must not disable every buyer's session indefinitely.
       if (state.pending && state.eligible && !state.review && !state.retryAfter && plans.has(c.sku) &&
           !s.get(`SELECT 1 FROM hosted_payment_notices n JOIN hosted_events e ON e.resource=n.payment
             WHERE n.orderId IS NULL AND n.observed>=(SELECT created FROM orders WHERE id=?)
@@ -470,7 +466,7 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
       try {
         const {credit,amount,list}=upgradePrice(g,offer,target,Date.now());
         state.estimate={from:g.plan,target:planId,amount,credit,list};
-      } catch { /* Missing or inconsistent inputs never imply zero credit. */ }
+      } catch {}
     }
     return {...state,management:manager.selection(owner,planId),ready,review,upgradePending,cancellationPending,
       ...manager.restrictions(owner,c),

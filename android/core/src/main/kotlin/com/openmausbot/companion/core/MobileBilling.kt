@@ -46,7 +46,6 @@ class MobileBilling internal constructor(
     private fun available() = !statusUnavailable && (plan == null || (plan.ends > System.currentTimeMillis() &&
         !plan.settling && !plan.receiptReview && !plan.reconciling))
 
-    // The web service verifies its own account. This exception never permits a tier handoff.
     fun permitsRenewalService(target: BillingTarget) = available() && renewalOmitted &&
         plan?.chatScope != null && target == current && allowedTiers?.singleOrNull() == target
 
@@ -57,14 +56,12 @@ class MobileBilling internal constructor(
         if (pendingTier != null) return target == resumePlan
         if (plan == null) return target != BillingTarget.Credits
         if (plan.chatScope != null) {
-            // A cancellation in progress can omit autoRenew. A tier handoff can authorize a new order.
             return when (plan.autoRenew) {
                 true -> true
                 false -> target == BillingTarget.Credits
                 null -> false
             }
         }
-        // Only verified Plus and Pro one-time passes can switch to a higher monthly tier.
         if (plan.autoRenew != false || (current != BillingTarget.Plus && current != BillingTarget.Pro)) return false
         val price = current?.monthlyUsd ?: return false
         return (target.monthlyUsd ?: return false) > price
@@ -84,7 +81,6 @@ internal suspend fun CompanionClient.readMobileBilling(
             .takeIf { it.matches(mobileHistoryScope(confirm)) }
     }
     val plan = MobilePlus.read(plusSessionID, scope, owner, status)
-    // Only an absent list leaves all existing choices intact. Malformed lists allow no tier.
     val allowedTiers = status["allowedTiers"]?.let { value ->
         val id = (value as? JsonArray)?.singleOrNull() as? JsonPrimitive
         BillingTarget.plans.filter { id?.isString == true && it.id == id.content }

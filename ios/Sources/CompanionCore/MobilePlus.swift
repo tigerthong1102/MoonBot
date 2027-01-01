@@ -118,7 +118,6 @@ public struct MobilePlusPlan: Sendable, Equatable {
             init(from decoder: Decoder) throws {
                 status = try Status(from: decoder)
                 let fields = try decoder.container(keyedBy: Key.self)
-                // Only omission means unrestricted. Malformed billing metadata must not revoke chat.
                 guard fields.contains(.allowedTiers) else { allowedTiers = nil; return }
                 guard let ids = try? fields.decode([String].self, forKey: .allowedTiers),
                       ids.count == 1, let tier = StartupBotPlanTier(rawValue: ids[0])
@@ -388,7 +387,6 @@ extension CompanionClient {
         case .unavailable, .inactive, .resume: return nil
         case .invoicesOnly: throw URLError(.badServerResponse)
         case .active(var plan):
-            // Chat compares the whole grant before dispatch. Checkout metadata must not invalidate it.
             plan.pendingUpgrade = nil
             plan.allowedTiers = nil
             return plan

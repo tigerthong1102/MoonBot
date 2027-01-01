@@ -38,7 +38,6 @@ apps/docs/**
 !apps/docs/package.json
 cloudflare/**
 !cloudflare/control-plane/package.json
-# Public catalogs imported by the renderer
 !cloudflare/billing-live/public-catalog.json
 !cloudflare/browser-app/featured-apps.json
 !cloudflare/browser-app/referral-entry.json

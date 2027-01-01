@@ -149,7 +149,6 @@ internal fun AiPlansButton(
                 LaunchedEffect(refresh) {
                     if (scope == null || !eligible()) return@LaunchedEffect
                     val expected = checkout.take(scope)
-                    // Provider confirmation can lag the browser return. Never repeat a handoff.
                     for (wait in longArrayOf(0, 2_000, 5_000, 10_000)) {
                         delay(wait)
                         if (!eligible() || busy || failed) return@LaunchedEffect

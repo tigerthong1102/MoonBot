@@ -1207,11 +1207,10 @@ final class SessionRequestTests: XCTestCase {
         let ref = try JSONDecoder().decode(ThreadRef.self, from: Data("{\"botId\":\"bot\",\"threadId\":\"gone\",\"title\":\"Gone\"}".utf8))
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [DeferredResponseProtocol.self]
-        config.timeoutIntervalForRequest = 5
         let transport = URLSession(configuration: config)
         defer { transport.invalidateAndCancel(); DeferredResponseProtocol.started = nil }
         let connection = Connection(id: "old", name: "Old fixture", host: "127.0.0.1", port: 19991)
-        let client = CompanionClient(connection: connection, token: "fixture-only", session: transport)
+        let client = CompanionClient(connection: connection, token: "fixture-only", session: transport, requestTimeout: 5)
         let session = Session(fixtureClient: client, fleet: Fleet(bots: [try bot()], groups: []))
         session.allowAI(true, for: session.clientRevision)
         DeferredResponseProtocol.resetRequests()
@@ -1224,6 +1223,7 @@ final class SessionRequestTests: XCTestCase {
         let requests = DeferredResponseProtocol.requests()
         XCTAssertEqual(requests.count, 1)
         let request = try XCTUnwrap(requests.first)
+        XCTAssertEqual(request.timeoutInterval, 5)
         XCTAssertEqual(request.httpMethod, "POST")
         XCTAssertEqual(request.url?.path, "/api/bots/bot/tasks/gone")
         XCTAssertEqual(request.url?.port, connection.port)

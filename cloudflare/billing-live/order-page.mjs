@@ -147,7 +147,6 @@ async function refresh(){
   let next=await api('session',{plan});
   if(typeof next?.email!=='string'||!next.email.trim())throw Error('unavailable');
   if(servicing){
-    // Resolve the current subscription from this browser login. Never accept a tier from the link.
     if(next.paid===true&&!next.pass&&!next.pending&&!next.retryAfter&&tiers.some(p=>p.name.toLowerCase()===next.plan)){
       const selected=next.plan;
       next=await api('session',{plan:selected});

@@ -143,8 +143,6 @@ export function monthlyCredits(s, {env,merchant,router,extraProduct,account,paym
     const pending = s.get("SELECT id FROM credit_orders WHERE owner=? AND state='pending'",owner);
     const startOrder = latest(owner);
     const unchanged = () => startOrder === latest(owner);
-    // A fresh offer expires after another purchase. A resume must still refer
-    // to the exact order shown, even if the next order has the same amount.
     if (input.resume || !pending) {
       const id = input.resume ? pending?.id : startOrder;
       check((!input.resume || id) && input.creditScope === quoteScope(owner,input.cents,id,input.resume),'credit_unavailable');

@@ -22,8 +22,6 @@ const planById=id=>catalog.find(x=>x.name.toLowerCase()===id);
 const resumable=s=>s.pending===true&&s.paid===false&&s.ready===false&&s.eligible===true&&
  !s.review&&!s.retryAfter&&!s.settling&&!s.reconciling&&!s.receiptReview&&!s.renewalReview&&
  !!planById(s.plan)&&s.resumePlan===s.plan;
-// Only a paid monthly grant supersedes the pass. An open checkout may
-// change the order page, but never the plan used for chat.
 async function accountLedger(env,user,planId,showResume=false) {
  const legacy=resolveOffer(env,user);
  if(!legacy)return {};

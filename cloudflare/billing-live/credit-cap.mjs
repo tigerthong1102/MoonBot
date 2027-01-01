@@ -30,8 +30,6 @@ export function installCreditCap(s, { enabled = () => false, api, router, lots }
     }
   });
 
-  // Only an explicitly purchased, paid extra-v2 lot authorizes extra spending.
-  // An expired/frozen lot contributes its earlier actual spend, never its balance.
   function balance(g) {
     if (!active() || !s.monthlyChat || g.ceiling != null) return 0;
     const plan = s.catalog.read(g.revision).plans.find(p => p.id === g.plan);
@@ -128,8 +126,6 @@ export function installCreditCap(s, { enabled = () => false, api, router, lots }
   }
 
   function reject({ g, k, prior, target }, generation, error) {
-    // The same grant can cycle from A to B to A. A late response belongs
-    // only to its own dispatched write, even if the next target also equals B.
     s.ledger.tx(() => {
       const failures = prior?.rejections ?? 0;
       const delay = Math.min(3600000, 15000 * 2 ** Math.min(8, failures));
@@ -150,8 +146,6 @@ export function installCreditCap(s, { enabled = () => false, api, router, lots }
     if (row.prior?.requested == null && row.target !== row.k.cap && row.prior?.retryAt > Date.now()) return false;
     let actual = await read(row);
     if (row.prior?.requested != null) {
-      // An unacknowledged PATCH stays blocked until readback proves that
-      // exact write. A stale pre-write value never authorizes a second send.
       row = accept(row, actual, row.prior.generation);
     }
     assert(actual === row.k.cap);
@@ -192,7 +186,6 @@ export function installCreditCap(s, { enabled = () => false, api, router, lots }
       row = accept(row, actual, generation);
     }
     const current = snapshot(owner);
-    // A hold or expiry may have arrived while the provider applied an increase.
     if (!shrinkOnly && sameKey(row, current) && current.target < actual) return reconcile(owner, true);
     assert(sameKey(row, current) && actual === current.target && current.prior?.requested == null);
     remember(current);

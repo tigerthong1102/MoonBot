@@ -5,11 +5,8 @@ const TIERS = ["starter", "plus", "pro", "super", "max", "ultra"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const isModel = value => typeof value === "string" && value.length <= 256 && /^~?[\w-][\w.-]*\/[\w-][\w.+~-]*(?::[\w-]+)?$/.test(value);
 const MAX_BODY_BYTES = 65_536;
-// Only a successful, explicit inactive status qualifies for a first purchase.
 const inactivePlan = Object.freeze({ ready: false });
 
-// An invoice handoff never authorizes checkout. Only a scoped monthly
-// entitlement (canPrepare=false) can add credit, even after cancelling renewal.
 function purchaseTargets(status) {
   if (status.settling || status.reconciling || status.receiptReview) return [];
   const permitted = tiers => status.allowedTiers === undefined
@@ -331,8 +328,6 @@ export function installPaidPlanChat({ ipcMain, guard, session, openExternal, acc
     return promise;
   }
 
-  // Bind even a first purchase to the exact verified session shown in Settings.
-  // The renderer gets a local label, never the issuer session ID, bearer or handoff.
   const billingScopes = new WeakMap();
   ipcMain.handle("paid-plan:status", guard("paid-plan:status", async (_event, billing) => {
     await session?.restore();

@@ -1262,7 +1262,6 @@ public struct CompanionClient: Sendable {
         if case .status = operation, let http = response as? HTTPURLResponse, http.url == request.url,
            [403, 404, 503].contains(http.statusCode) {
             bytes.task.cancel()
-            // A paid grant under review may still have invoices. Only an absent offer permits trial chat.
             if http.statusCode == 503 { throw MobilePlusStatusError.temporarilyUnavailable }
             throw MobilePlusStatusError.notOffered
         }

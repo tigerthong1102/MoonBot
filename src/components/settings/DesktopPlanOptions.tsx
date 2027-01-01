@@ -27,14 +27,10 @@ export function DesktopPlanOptions({ state, comparePlans, openAccount }: {
   const current = offers.findIndex(offer => offer.id === snapshot?.plan);
   const resume = billingAccount?.resumePlan;
   const settled = snapshot?.ready && !snapshot.settling && !snapshot.reconciling && !snapshot.receiptReview;
-  // The desktop bridge marks monthly grants with canPrepare=false. A one-time
-  // Plus or Pro pass has no monthly grant, even when its renewal flag is false.
   const monthly = settled && snapshot.canPrepare === false;
   const renewing = monthly && snapshot.autoRenew === true;
   const pass = settled && !monthly && snapshot.autoRenew === false && (snapshot.plan === "plus" || snapshot.plan === "pro");
   const credit = monthly && typeof snapshot.autoRenew === "boolean" && !resume;
-  // A cancellation awaiting confirmation can leave chat active and renewal unknown.
-  // Its invoice handoff cannot authorize a fresh cancellation.
   const recovery = !!billingAccount && !failed && !resume && settled && snapshot.autoRenew === undefined;
   const service = (recovery || (failed && !billingAccount)) && !requiresSignIn && !window.ogb?.remoteClient?.active
     ? window.ogb?.openExternal : undefined;

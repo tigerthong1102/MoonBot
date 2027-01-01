@@ -22,12 +22,8 @@ export async function issueHandoff(env,user,token,body){
   return json({code});
 }
 
-// Only the billing DO can open the issuer credential. Store a digest of the
-// link for up to one minute, then atomically replace it with a different key.
-// Nothing in the URL is a native bearer or a reusable browser credential.
 export function handoffStore(storage,secret){
   const sql=storage.sql;
-  // Alarm cleanup must never depend on the presence of an optional credential.
   const master=()=>Buffer.from(secret,'base64');
   const context=key=>'native-checkout/v1/'+key;
   const pack=(key,grant)=>seal(master(),context(key),JSON.stringify(grant)).toString('base64url');
@@ -104,7 +100,6 @@ export async function nativeCustomer(env,proof,browserUser,action,input,deadline
   const grant=await ledger(env).readLink(digest(proof));
   if(!grant)return json({error:'expired'},401);
   if(!permits(grant.target,action,input))return json({error:'selection'},403);
-  // A matching browser login may expire earlier than the app-issued grant.
   const order={...grant,ends:Math.min(grant.ends,deadline)};
   const again=()=>verify(env,order,browserUser);
   const user=await again();

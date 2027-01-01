@@ -1,4 +1,24 @@
 import Foundation
+import CryptoKit
+
+struct AnalyticsIdentity: Equatable {
+    let userID: String?
+    let detailScope: String
+
+    init(connectionID: String?, mobile: Bool) {
+        guard let id = connectionID else {
+            userID = nil
+            detailScope = "local"
+            return
+        }
+        func digest(_ prefix: String) -> String {
+            SHA256.hash(data: Data((prefix + id).utf8)).map { String(format: "%02x", $0) }.joined()
+        }
+        detailScope = digest(mobile ? "startupbot-ai-consent-v1:" : "startupbot-paired-consent-v1:")
+        userID = mobile && id.count == 71 && id.range(of: "^mobile-[a-f0-9]{64}$", options: .regularExpression) != nil
+            ? digest("startupbot-ga4-v1:") : nil
+    }
+}
 
 enum AnalyticsBuild {
     static func environment(

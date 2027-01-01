@@ -32,6 +32,15 @@ struct AIUsageCounts: Equatable, Sendable {
         } else {
             result.input = tokens(usage["prompt_tokens"])
             result.output = tokens(usage["completion_tokens"])
+            if let raw = usage["total_tokens"], !(raw is NSNull) {
+                let total = number(raw, limit: 2_000_000_000).flatMap { Int(exactly: $0) }
+                let known = (result.input ?? 0) + (result.output ?? 0)
+                if total == nil || (total ?? 0) < known ||
+                    (result.input != nil && result.output != nil && total != known) {
+                    result.input = nil
+                    result.output = nil
+                }
+            }
             let details = usage["prompt_tokens_details"] as? [String: Any]
             if let cached = tokens(details?["cached_tokens"] ?? usage["prompt_cache_hit_tokens"]),
                let input = result.input, cached <= input { result.cached = cached }

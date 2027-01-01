@@ -1,7 +1,6 @@
 import Foundation
 import FirebaseCore
 import FirebaseAnalytics
-import CryptoKit
 
 @MainActor
 enum ProductAnalytics {
@@ -34,15 +33,10 @@ enum ProductAnalytics {
         )
     }
 
-    static func updateAccount(_ id: String?) {
+    static func updateAccount(_ identity: AnalyticsIdentity) {
         consent.invalidate()
-        if let id, id.count == 71, id.range(of: "^mobile-[a-f0-9]{64}$", options: .regularExpression) != nil {
-            account = SHA256.hash(data: Data(("startupbot-ga4-v1:" + id).utf8)).map { String(format: "%02x", $0) }.joined()
-            detailScope = SHA256.hash(data: Data(("startupbot-ai-consent-v1:" + id).utf8)).map { String(format: "%02x", $0) }.joined()
-        } else {
-            account = nil
-            detailScope = "local"
-        }
+        account = identity.userID
+        detailScope = identity.detailScope
         if !detailsAllowed { setAIUsage(false) }
         if active { Analytics.setUserID(account) }
     }

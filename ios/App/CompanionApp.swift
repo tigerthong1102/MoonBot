@@ -68,8 +68,9 @@ struct CompanionApp: App {
                             }
                     }
                 }
-                .onChange(of: session.connection?.id, initial: true) { _, id in
-                    ProductAnalytics.updateAccount(session.isMobileAccount ? id : nil)
+                .onChange(of: AnalyticsIdentity(connectionID: session.connection?.id, mobile: session.isMobileAccount),
+                          initial: true) { _, identity in
+                    ProductAnalytics.updateAccount(identity)
                     ProductAnalytics.configure(UserDefaults.standard.bool(forKey: ProductAnalytics.preference))
                 }
                 .onChange(of: scenePhase) { _, phase in

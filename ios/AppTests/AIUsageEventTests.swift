@@ -2,6 +2,16 @@ import XCTest
 @testable import StartupBot
 
 final class AIUsageEventTests: XCTestCase {
+    func testInconsistentTotalDiscardsTokenCountsButPreservesReportedPrice() {
+        for total: Any in [8, -1, 4.5, true, "5"] as [Any] {
+            let usage: [String: Any] = ["prompt_tokens": 2, "completion_tokens": 3, "total_tokens": total,
+                                        "prompt_cache_hit_tokens": 1, "cost": 0.000003]
+            XCTAssertEqual(AIUsageCounts.parse(usage, anthropic: false, router: true), AIUsageCounts(microUSD: 3))
+        }
+        XCTAssertEqual(AIUsageCounts.parse(["prompt_tokens": 2, "total_tokens": 5], anthropic: false, router: false),
+                       AIUsageCounts(input: 2))
+    }
+
     func testPairedMessageNeedsContinuousGeneralConsentOnly() throws {
         var consent = AIUsageConsent()
         consent.set(true)

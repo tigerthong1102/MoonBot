@@ -2,6 +2,21 @@ import XCTest
 @testable import StartupBot
 
 final class AnalyticsBuildTests: XCTestCase {
+    func testPairedComputersHaveSeparateConsentButNoAnalyticsUserID() throws {
+        let local = AnalyticsIdentity(connectionID: nil, mobile: false)
+        let id = "mobile-" + String(repeating: "a", count: 64)
+        let first = AnalyticsIdentity(connectionID: id, mobile: false)
+        let second = AnalyticsIdentity(connectionID: "other", mobile: false)
+        let mobile = AnalyticsIdentity(connectionID: id, mobile: true)
+        XCTAssertEqual(Set([first, second, local, mobile].map(\.detailScope)).count, 4)
+        XCTAssertEqual(first, AnalyticsIdentity(connectionID: id, mobile: false))
+        XCTAssertNil(first.userID)
+        XCTAssertNil(second.userID)
+        XCTAssertNil(local.userID)
+        XCTAssertNotEqual(try XCTUnwrap(mobile.userID), mobile.detailScope)
+        XCTAssertNil(AnalyticsIdentity(connectionID: "not-an-account", mobile: true).userID)
+    }
+
     func testOnlyStoreBuildsCanSendToProduction() {
         func route(_ variables: [String: String] = [:], receipt: String? = "receipt",
                    bundleID: String = "ai.startupbot.ios", development: Bool = false) -> String? {

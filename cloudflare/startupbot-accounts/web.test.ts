@@ -1068,7 +1068,15 @@ test("only owners and admins see search, countries and organization controls",as
           await f.window.happyDOM.waitUntilComplete();
           assert.ok(f.window.document.activeElement===root.querySelector(".ref-find input"));
           assert.equal(root.querySelector(".ref-clear"),null);
-          assert.equal(root.querySelector<HTMLInputElement>(".ref-find input")?.value,"");
+          const next=root.querySelector<HTMLInputElement>(".ref-find input")!;
+          assert.equal(next.value,"");
+          next.focus();
+          next.value="K7N3Q8TX52";
+          root.querySelector<HTMLButtonElement>(".ref-find button[type=submit]")!.click();
+          f.window.document.hasFocus=()=>false;
+          await f.window.happyDOM.waitUntilComplete();
+          assert.ok(root.querySelector(".ref-find .ref-clear"));
+          assert.ok(f.window.document.activeElement===f.window.document.body);
         }
       }
       assert.equal(root.textContent.includes("Team access"),elevated);

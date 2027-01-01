@@ -342,7 +342,7 @@ async function referrals(panel, mode="report", code, offset=0, draft="", directo
     if (offset) nav.append(button(l.back,()=>navigate(mode,code,Math.max(0,offset-20)),"quiet ref-page"));
     if (!offset && !directory && !code) nav.append(button(l.back,home,"quiet"));
     if (portal?.signOut) nav.append(button(portal.signOut[language],signOutLinked,"quiet"));
-    if ((focusCode || restoreSearch) && document.activeElement===document.body) {
+    if ((focusCode || restoreSearch) && document.activeElement===document.body && document.hasFocus()) {
       if (restoreSearch) focusTarget=panel.querySelector(".ref-find input");
       if (focusTarget?.isConnected) focusTarget.focus();
       else { heading.tabIndex=-1; heading.focus(); }

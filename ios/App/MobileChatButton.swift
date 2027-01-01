@@ -541,7 +541,6 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
                 if !passwordMode, try await client.usesPrivateEmailCodes() {
                     try Task.checkCancellation()
                     // Private legacy codes cannot carry an issuer referral.
-                    // Never silently register without the entered attribution.
                     guard referral.isEmpty else {
                         error = (invitation?["refLabel"] ?? "") + " — " + NativeAccountLogin.Failure.unavailable.message
                         return

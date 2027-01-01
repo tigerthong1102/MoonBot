@@ -103,6 +103,36 @@ describe("trace service", () => {
   const dirs: string[] = [];
   afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
+  it("lists a finished turn on its ledger day and retains its actual start time across midnight", async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), "omb-trace-midnight-"));
+    dirs.push(dataDir);
+    mkdirSync(join(dataDir, "usage"));
+    const midnight = Date.parse("2026-12-31T17:00:00Z");
+    const at = (ms: number) => new Date(midnight + ms).toISOString();
+    const turn = row({ threadId: "t", botId: "b", turnId: "turn", startedAt: at(-60_000), endedAt: at(-1), at: at(1) });
+    appendFileSync(join(dataDir, "usage", "2026-12.jsonl"), JSON.stringify(turn) + "\n");
+    const service = createTraceService({ dataDir, recorder: { liveTurns: () => [] }, liveBot: noBot, messages: () => [], now: () => midnight + 60_000 });
+    const list = (start: number) => service.list({ from: new Date(start), to: new Date(start + 86_400_000 - 1) }, { offset: 0, limit: 50 }, () => true);
+    expect((await list(midnight - 86_400_000)).roots).toHaveLength(0);
+    expect((await list(midnight)).roots).toMatchObject([{ id: "t~turn", startedAt: midnight - 60_000 }]);
+    expect((await service.detail("t~turn", midnight - 60_000, () => true))?.root.id).toBe("t~turn");
+  });
+
+  it("opens a listed trace that was booked five days after it started", async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), "omb-trace-resumed-"));
+    dirs.push(dataDir);
+    mkdirSync(join(dataDir, "usage"));
+    const bookedAt = T0 + 5 * 86_400_000;
+    const turn = timed("bot", "bot", "long", 0, bookedAt - T0);
+    appendFileSync(join(dataDir, "usage", "2026-10.jsonl"), JSON.stringify(turn) + "\n");
+    const service = createTraceService({ dataDir, recorder: { liveTurns: () => [] }, liveBot: noBot, messages: () => [], now: () => bookedAt + 1 });
+    const list = await service.list({ from: new Date(bookedAt), to: new Date(bookedAt + 1) }, { offset: 0, limit: 1 }, () => true);
+    const root = list.roots[0]!;
+    expect(root).toMatchObject({ id: "bot~long", startedAt: T0, bookedAt });
+    expect((await service.detail(root.id, root.bookedAt ?? root.startedAt, () => true))?.root).toEqual(root);
+    expect(await service.detail(root.id, bookedAt, () => false)).toBeNull();
+  });
+
   it("reads only the ledger lines added since the last read, once, however many requests overlap", async () => {
     const dataDir = mkdtempSync(join(tmpdir(), "omb-trace-ledger-"));
     dirs.push(dataDir);

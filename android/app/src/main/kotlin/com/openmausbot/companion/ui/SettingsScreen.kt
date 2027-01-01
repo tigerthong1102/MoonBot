@@ -285,6 +285,15 @@ internal fun SettingsScreen(
 
             SettingsSection(null) {
                 if (!mobileAccount && accountKey != null) ConnectAIRow { showingProvider = true }
+                connection?.let { current ->
+                    val allowed = if (current.isMobileAccount) !accountState.planOnly
+                        else !current.pairedWithServer || current.serverScopes?.contains("admin") == true
+                    if (allowed && status != Session.Status.Unauthorized) {
+                        key(current.id, current.serverEnvironmentId, current.localPairingId, epoch) {
+                            EngineQuotaButton(session, current.id, current.isMobileAccount, accountState)
+                        }
+                    }
+                }
                 val context = LocalContext.current
                 val origin = mobileChatOrigin()?.toString()?.trimEnd('/')
                 InviteFriendsButton(session, connection?.takeIf {

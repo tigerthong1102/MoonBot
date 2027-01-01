@@ -16,7 +16,7 @@ import { startDueTimer, type DueTimer } from "./due-timer.ts";
 import type { GroupGoalRunStatus } from "../shared/group-goal-run.ts";
 import type { ModelSelection } from "../shared/wire.ts";
 import { intervalAllowsOccurrence, intervalHasRestrictions, isSameLocalDay, latestIntervalOccurrence } from "./routine-intervals.ts";
-import { limitResetOccurrence, mergeScheduleUpdate, nextOccurrence, RoutineScheduleError, type RoutineSchedule } from "./routine-schedules.ts";
+import { limitResetOccurrence, mergeScheduleUpdate, nextOccurrence, RoutineScheduleError, savedContinuationReset, type RoutineSchedule } from "./routine-schedules.ts";
 import { runsOnce } from "../shared/limit-reset.ts"; import { limitResetRunOwed } from "./limit-reset-owed.ts";
 import {
   ROUTINE_HANDOFF_WAIT, isRoutineProblemRun, type RoutineAccess, type RoutineCheck, type RoutineCheckAccounts, type RoutineScript, type RoutineScriptRun, type RoutineContextAttachment, type RoutineDelivery, type RoutineIntervalWindow, type RoutineRetryCause,
@@ -514,7 +514,7 @@ export class RoutineManager {
     const refusedScope = clean.script && scriptScopeRefusal({ ...clean, twinAssignment: routine.twinAssignment });
     if (refusedScope) throw Object.assign(new Error(refusedScope), { status: 400 });
     if (request && clean.enabled) this.assertHandoffRoutineSafe({ ...request, botId: clean.botId });
-    clean.schedule = this.timedSchedule(clean.schedule, routine.id);
+    clean.schedule = this.timedSchedule(clean.schedule, routine);
     checkStaffingWatch(clean, this.routines, routine.id);
     if (routineBots(clean).some((botId) => this.targetState({ ...clean, botId }) === "missing")) throw new Error(this.missingTargetMessage(clean.target)); if (patch.computer || clean.botId !== routine.botId || patch.botIds) for (const botId of routineBots(clean)) refuseKeptComputer({ ...clean, botId }, this.options.teamComputer);
     const scheduleChanged = JSON.stringify(clean.schedule) !== JSON.stringify(routine.schedule);
@@ -822,8 +822,8 @@ export class RoutineManager {
   retimeLimitResets(): number {
     const moved = this.routines.filter((routine) => {
       if (!routine.enabled || routine.schedule.type !== "limit_reset" || limitResetRunOwed(routine, this.runs, this.now())) return false;
-      const schedule = this.timedSchedule(routine.schedule, routine.id);
-      if (schedule.type !== "limit_reset" || (schedule.at === routine.schedule.at && schedule.at === routine.nextRunAt)) return false;
+      const schedule = this.timedSchedule(routine.schedule, routine);
+      if (schedule.type !== "limit_reset" || (schedule.at === routine.schedule.at && schedule.at === routine.nextRunAt && JSON.stringify(schedule.resetWindows) === JSON.stringify(routine.schedule.resetWindows))) return false;
       routine.schedule = schedule;
       routine.nextRunAt = schedule.at;
       return true;
@@ -856,11 +856,14 @@ export class RoutineManager {
     this.emitRoutine(routine);
     return this.routineWithHealth(routine);
   }
-
-  private timedSchedule(schedule: RoutineSchedule, routineId?: string, ranFor?: number): RoutineSchedule {
+  lastScheduledFor(id: string): number | undefined { return this.runs.findLast(run => run.routineId === id && run.triggerSource === "schedule")?.scheduledFor; }
+  private timedSchedule(schedule: RoutineSchedule, routine?: Routine, ranFor?: number): RoutineSchedule {
     if (schedule.type !== "limit_reset") return schedule;
-    const last = ranFor ?? (routineId ? this.runs.findLast((run) => run.routineId === routineId && run.triggerSource === "schedule")?.scheduledFor : undefined);
-    return { ...schedule, at: limitResetOccurrence(this.options.limitResetAt?.(schedule.engine) ?? null, last) };
+    const last = ranFor ?? (routine ? this.lastScheduledFor(routine.id) : undefined);
+    const previous = savedContinuationReset(schedule, routine?.schedule);
+    const windows = schedule.resetModel && schedule.repeat === "once" ? this.options.limitResetWindows?.(schedule.engine, schedule.resetModel, previous) : undefined;
+    const { resetWindows: _input, ...base } = schedule;
+    return { ...base, ...(windows?.length ? { resetWindows: windows } : {}), at: limitResetOccurrence(this.options.limitResetAt?.(schedule.engine, schedule.resetModel, previous) ?? null, last) };
   }
 
   get isTicking(): boolean { return this.ticking; }
@@ -1386,7 +1389,7 @@ export class RoutineManager {
   }
 
   private advancePastOccurrence(routine: Routine, now: number, occurrence: number) {
-    if (routine.schedule.type === "limit_reset" && routine.schedule.repeat === "every_reset") routine.schedule = this.timedSchedule(routine.schedule, routine.id, occurrence);
+    if (routine.schedule.type === "limit_reset" && routine.schedule.repeat === "every_reset") routine.schedule = this.timedSchedule(routine.schedule, routine, occurrence);
     routine.nextRunAt =
       runsOnce(routine.schedule) ? null : nextOccurrence(routine.schedule, Math.max(now, occurrence));
     // Not a definition edit: bumping updatedAt here would stale a pending confirmation card.

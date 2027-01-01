@@ -647,6 +647,16 @@
     <string name="settings_always_on">Activée</string>
     <string name="usage_plan_draft">Rédiger une réponse avec le quota du forfait</string>
     <string name="usage_detail_tokens">Total des tokens</string>
+    <string name="quota_day">Tokens par jour</string>
+    <string name="quota_window_monthly">Mensuel</string>
+    <string name="quota_month">Tokens par mois</string>
+    <string name="quota_unattended">À la limite, seules les tâches sans supervision sont suspendues.</string>
+    <string name="quota_everything">À la limite, toutes les tâches sont suspendues, y compris vos messages.</string>
+    <string name="quota_title">Utilisation et limites</string>
+    <string name="quota_left">Restant</string>
+    <string name="quota_all_today">Tous les bots aujourd’hui (UTC)</string>
+    <string name="quota_daily_api">Plafond de dépenses API via StartupBot aujourd’hui (UTC)</string>
+    <string name="quota_paused">En pause</string>
     <string name="usage_detail_input">Entrée</string>
     <string name="usage_detail_output">Sortie</string>
     <string name="usage_detail_models">Par modèle</string>

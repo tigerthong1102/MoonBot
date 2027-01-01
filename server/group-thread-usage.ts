@@ -1,9 +1,10 @@
 import { closeSync, openSync, readdirSync, readFileSync, readSync, statSync, type Stats } from "node:fs";
 import { join } from "node:path";
 import type { GroupThreadUsage } from "../shared/wire.ts";
+import { combinedCoverage, tokenCoverage } from "../shared/task-usage.ts";
 import { writeFileAtomic } from "./atomic.ts";
 
-type Row = { at: string; threadId: string; botId: string; botName?: string; input: number; output: number; cachedInput?: number; costUsd?: number | null };
+type Row = { tokensReported?: boolean; tokensPartial?: boolean; at: string; threadId: string; botId: string; botName?: string; input: number; output: number; cachedInput?: number; costUsd?: number | null };
 const finite = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0;
 const valid = (row: Partial<Row> | null): row is Row => Boolean(row && typeof row.threadId === "string" && typeof row.botId === "string" && typeof row.at === "string" && Number.isFinite(Date.parse(row.at)) && finite(row.input) && finite(row.output));
 
@@ -13,6 +14,9 @@ function addRow(totals: Map<string, Summary>, row: Row) {
   const total = summary.usage;
   const input = Math.trunc(row.input), output = Math.trunc(row.output);
   const cached = finite(row.cachedInput) ? Math.min(input, Math.trunc(row.cachedInput)) : undefined;
+  const coverage = row.tokensReported === false ? "missing" : row.tokensPartial ? "partial"
+    : row.tokensReported ? "complete" : tokenCoverage({ input, output });
+  total.tokenCoverage = combinedCoverage(total, { input, output, tokenCoverage: coverage });
   total.input += input; total.output += output; total.turns++;
   if (cached === undefined) delete total.cachedInput;
   else if (total.cachedInput !== undefined) total.cachedInput += cached;
@@ -21,7 +25,7 @@ function addRow(totals: Map<string, Summary>, row: Row) {
   const at = Date.parse(row.at);
   if (at >= summary.lastAt) {
     summary.lastAt = at;
-    total.lastTurn = { input, output, ...(cached === undefined ? {} : { cachedInput: cached }), costUsd: finite(row.costUsd) ? row.costUsd : null };
+    total.lastTurn = { input, output, tokenCoverage: coverage, ...(cached === undefined ? {} : { cachedInput: cached }), costUsd: finite(row.costUsd) ? row.costUsd : null };
     total.lastSpeaker = { botId: row.botId, name: typeof row.botName === "string" && row.botName ? row.botName : row.botId };
   }
   totals.set(row.threadId, summary);
@@ -29,6 +33,7 @@ function addRow(totals: Map<string, Summary>, row: Row) {
 
 /** Adds `part`, rows that came after `total`'s, into `total`: the same sums and last turn as adding its rows one by one. */
 function combine(total: Summary, part: Summary) {
+  total.usage.tokenCoverage = combinedCoverage(total.usage, part.usage);
   total.usage.input += part.usage.input;
   total.usage.output += part.usage.output;
   total.usage.turns += part.usage.turns;
@@ -105,7 +110,7 @@ function readMonth(file: string, stat: Stats, stamp: string, entry: FileState | 
 export const ROOM_USAGE_FILE = "room-usage.json";
 /** A month read on from its saved place is saved again at most this often; one read whole is saved at once. */
 export const ROOM_USAGE_SAVE_MS = 5 * 60_000;
-type Saved = { v: 2; files: Array<{ name: string; ino: number; offset: number; tail: string; totals: Array<[string, Summary]> }> };
+type Saved = { v: 3; files: Array<{ name: string; ino: number; offset: number; tail: string; totals: Array<[string, Summary]> }> };
 
 const count = (value: unknown) => typeof value === "number" && Number.isFinite(value) && value >= 0;
 const savedSummary = (value: unknown): value is [string, Summary] => {
@@ -118,14 +123,14 @@ const savedSummary = (value: unknown): value is [string, Summary] => {
 function loadSaved(file: string): Map<string, FileState> {
   try {
     const saved = JSON.parse(readFileSync(file, "utf8")) as Saved;
-    if (saved?.v !== 2 || !Array.isArray(saved.files)) return new Map();
+    if (saved?.v !== 3 || !Array.isArray(saved.files)) return new Map();
     if (!saved.files.every((one) => typeof one?.name === "string" && count(one.ino) && count(one.offset) && typeof one.tail === "string" && Array.isArray(one.totals) && one.totals.every(savedSummary))) return new Map();
     return new Map(saved.files.map((one) => [one.name, { stamp: "", ino: one.ino, offset: one.offset, tail: Buffer.from(one.tail, "base64"), totals: new Map(one.totals), fragment: new Map() }]));
   } catch { return new Map(); }
 }
 
 function save(file: string, files: ReadonlyMap<string, FileState>): void {
-  const saved: Saved = { v: 2, files: [...files].map(([name, entry]) => ({ name, ino: entry.ino, offset: entry.offset, tail: entry.tail.toString("base64"), totals: [...entry.totals] })) };
+  const saved: Saved = { v: 3, files: [...files].map(([name, entry]) => ({ name, ino: entry.ino, offset: entry.offset, tail: entry.tail.toString("base64"), totals: [...entry.totals] })) };
   try { writeFileAtomic(file, JSON.stringify(saved), { mode: 0o600, durable: false }); } catch {}
 }
 

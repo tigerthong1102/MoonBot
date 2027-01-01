@@ -21,6 +21,16 @@
     <string name="usage_prior">Các khoản OpenRouter tạm giữ từ trước hôm nay (UTC) vẫn chờ xử lý</string>
     <string name="usage_missing">Không xem được dữ liệu</string>
     <string name="usage_detail_tokens">Tổng số token</string>
+    <string name="quota_day">Token theo ngày</string>
+    <string name="quota_window_monthly">Hàng tháng</string>
+    <string name="quota_month">Token theo tháng</string>
+    <string name="quota_unattended">Khi hết hạn mức, chỉ tác vụ tự động dừng lại.</string>
+    <string name="quota_everything">Khi hết hạn mức, mọi tác vụ đều dừng, kể cả việc gửi tin nhắn của bạn.</string>
+    <string name="quota_title">Mức sử dụng và giới hạn</string>
+    <string name="quota_left">Còn lại</string>
+    <string name="quota_all_today">Tất cả bot hôm nay (UTC)</string>
+    <string name="quota_daily_api">Hạn mức chi API qua StartupBot hôm nay (UTC)</string>
+    <string name="quota_paused">Tạm dừng</string>
     <string name="usage_detail_input">Đầu vào</string>
     <string name="usage_detail_output">Đầu ra</string>
     <string name="usage_detail_models">Theo mô hình</string>

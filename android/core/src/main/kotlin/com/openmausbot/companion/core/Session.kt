@@ -1466,9 +1466,32 @@ class Session(
         }
     }
 
-    suspend fun workspaceReview(connectionId: String, change: WorkspaceReview? = null): WorkspaceReview? {
+    suspend fun workspaceReview(
+        connectionId: String,
+        change: WorkspaceReview? = null,
+        onDenied: () -> Unit = {},
+    ): WorkspaceReview? {
         val origin = client?.takeIf { it.connection.id == connectionId } ?: return null
-        return requestCurrent(origin, quietly = true) { it.workspaceReview(change) }
+        return requestCurrent<WorkspaceReview?>(origin, quietly = true, apply = { if (it == null) onDenied() }) {
+            try {
+                it.workspaceReview(change)
+            } catch (error: APIError.Status) {
+                if (error.code != 403) throw error
+                null
+            }
+        }
+    }
+
+    suspend fun engineQuota(connectionId: String, refresh: Boolean): EngineQuota? {
+        val origin = client?.takeIf { it.connection.id == connectionId } ?: return null
+        val current = origin.connection
+        if (current.pairedWithServer && !current.isMobileAccount && current.serverScopes?.contains("admin") != true) return null
+        return requestCurrent(origin, quietly = true) { it.engineQuota(current.isMobileAccount, refresh) }
+    }
+
+    suspend fun dailyTokens(connectionId: String, day: String): DailyTokens? {
+        val origin = client?.takeIf { it.connection.id == connectionId && !it.connection.isMobileAccount } ?: return null
+        return requestCurrent(origin, quietly = true) { it.dailyTokens(day) }
     }
 
     suspend fun mobileToday(connectionId: String, since: Long): TodaySnapshot? {

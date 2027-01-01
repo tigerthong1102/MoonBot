@@ -280,15 +280,7 @@ export interface ThreadCloser {
   at: number;
 }
 
-export interface TaskUsage {
-  input: number;
-  output: number;
-  cachedInput?: number;
-  costUsd: number | null;
-  turns: number;
-  lastTurn?: { input: number; output: number; cachedInput?: number; costUsd: number | null };
-  context?: { tokens: number; window?: number };
-}
+export type TaskUsage = import("../../shared/wire").TaskUsage;
 
 export interface Bot extends DefaultBotFields, Pick<WireBot, "councilRole" | "mascotFaceColor" | "mascotBodyColor" | "mascotMaterial" | "access" | "yourAccess" | "onlyPeopleAdded" | "departmentShared" | "departmentPlusPeople" | "voicePlaybackRate" | "liveOverride" | "newThreadModel" | "groupUsername"> {
   toolScope?: ToolScope;

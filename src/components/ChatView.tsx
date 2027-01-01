@@ -999,7 +999,7 @@ export const ChatView = memo(function ChatView({ bot: profile, inForkPanel = fal
             </button>
           )}
           {!transcript.paidMode && <ThreadContextWarning bot={bot} messages={messages} />}
-          {!transcript.paidMode && phone && <UsageAlert engine={bot.modelSelection?.instanceId} />}
+          {!transcript.paidMode && phone && <UsageAlert engine={bot.modelSelection?.instanceId} model={bot.modelSelection?.model} />}
           {!transcript.paidMode && (!phone || (webApp && bot.id !== "welcome")) && (isPlaceId(bot.id)
             ? <PlacedModelPill bot={bot} chatHeader />
             : <ModelPicker key={bot.threadId} bot={bot} threadId={bot.threadId} chatHeader compact={webApp && phone} folded={phone || state.settingsOpen || state.computerOpen} />)}

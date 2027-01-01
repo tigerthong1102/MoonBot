@@ -647,6 +647,16 @@
     <string name="settings_always_on">Увімкнено</string>
     <string name="usage_plan_draft">Створити чернетку відповіді в межах ліміту тарифного плану</string>
     <string name="usage_detail_tokens">Усього токенів</string>
+    <string name="quota_day">Токени за день</string>
+    <string name="quota_window_monthly">Щомісяця</string>
+    <string name="quota_month">Токени за місяць</string>
+    <string name="quota_unattended">Після вичерпання ліміту зупиняються лише завдання без нагляду.</string>
+    <string name="quota_everything">Після вичерпання ліміту зупиняються всі завдання, зокрема надсилання ваших повідомлень.</string>
+    <string name="quota_title">Використання та ліміти</string>
+    <string name="quota_left">Залишок</string>
+    <string name="quota_all_today">Усі боти сьогодні (UTC)</string>
+    <string name="quota_daily_api">Ліміт витрат на API через StartupBot сьогодні (UTC)</string>
+    <string name="quota_paused">Призупинено</string>
     <string name="usage_detail_input">Вхід</string>
     <string name="usage_detail_output">Вихід</string>
     <string name="usage_detail_models">За моделлю</string>

@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { UsdTotal } from "./prices.ts";
 import { capsFromEnv, capStates, capTokens, effectiveCaps, noteUsage, periodEnd, personWaiting, personWaitingInRoom, reachedCap, resetUsageTotalsForTests, usageCapsSchema, usageTotals, type ThreadStanding } from "./usage-caps.ts";
-import { appendUsage, flushUsageLedger, usageFileFor } from "./usage-ledger.ts";
+import { ledgerCost } from "./model-prices.ts";
+import { appendUsage, flushUsageLedger, summarizeUsage, usageFileFor } from "./usage-ledger.ts";
 
 const NO_ENV = {};
 it("keeps small receipts and distinct neighboring limits separate", () => {
@@ -31,6 +32,41 @@ describe("what has been used", () => {
   const now = new Date("2026-09-15T12:00:00Z");
   beforeEach(() => { dataDir = mkdtempSync(join(tmpdir(), "omb-caps-")); resetUsageTotalsForTests(); });
   afterEach(async () => { await removeTempDir(dataDir); });
+
+  it("honors per-call charges ahead of a whole-turn estimate even with complete token counts", async () => {
+    const prices = { m: { inputPerMillion: 1, outputPerMillion: 2 } };
+    const turn = { ...row(now.toISOString(), "a", null, 20_000, 0), capCostUsd: 0.60 + 0.01 };
+    const booked = { ...turn, ...ledgerCost(turn, prices) };
+    expect(booked.costUsd).toBeCloseTo(0.02);
+    const written = appendUsage(dataDir, booked);
+    noteUsage(dataDir, booked, written);
+    expect(usageTotals(dataDir, now).server.day.usd).toBeCloseTo(0.61);
+    expect(await written).toBe(true);
+    resetUsageTotalsForTests();
+    expect(usageTotals(dataDir, now).bots.get("a")?.month.usd).toBeCloseTo(0.61);
+  });
+
+  it("keeps partial spend against day and bot caps in memory and after reload without double counting", async () => {
+    const prices = { m: { inputPerMillion: 1, outputPerMillion: 2 } };
+    const caps = { server: { dailyUsd: 1 } };
+    const gate = () => reachedCap(caps, dataDir, { botId: "a", personWaiting: false }, now, NO_ENV);
+    for (const second of [1, 2]) {
+      const turn = { ...row(`2026-09-15T11:00:0${second}.000Z`, "a", null, 600_000, 0), tokensPartial: true };
+      const booked = { ...turn, ...ledgerCost(turn, prices) };
+      expect(booked).toMatchObject({ costUsd: null, capCostUsd: 0.6 });
+      expect(summarizeUsage([booked], "bot", prices).total).toMatchObject({ costUsd: null, billableUsd: null, unpriced: 1 });
+      const written = appendUsage(dataDir, booked);
+      noteUsage(dataDir, booked, written);
+      expect(usageTotals(dataDir, now).server.day.usd).toBeCloseTo(second * 0.6);
+      if (second === 1) expect(gate()).toBeNull();
+      else expect(gate()?.id).toBe("server:day:usd");
+      expect(await written).toBe(true);
+    }
+    expect(usageTotals(dataDir, now).server.day.usd).toBeCloseTo(1.2);
+    resetUsageTotalsForTests();
+    expect(gate()?.id).toBe("server:day:usd");
+    expect(usageTotals(dataDir, now).bots.get("a")?.day.usd).toBeCloseTo(1.2);
+  });
 
   it("adds up the UTC day and month for the server and for each bot, in dollars and in fresh tokens", async () => {
     appendUsage(dataDir, row("2026-08-31T23:59:59.000Z", "a", 9));

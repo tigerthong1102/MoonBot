@@ -34,7 +34,8 @@ const { setLocale } = await import("@/lib/i18n");
 const limits = await import("@/lib/limit-resets");
 const { automationSentence, isDone, statusLine } = await import("@/lib/automations");
 const { LimitWarnings } = await import("./automations/LimitWarnings");
-const { UsageAlert, UsageBars, UsageRows } = await import("./EngineUsage");
+const { LimitResetFields } = await import("./routines/LimitResetFields");
+const { UsageAlert, UsageBars, UsageRows, UsageMenuRows } = await import("./EngineUsage");
 const { FailedTurnRow } = await import("./ChatView");
 const { CalendarGrid } = await import("./RoutineCalendarPage");
 
@@ -44,6 +45,9 @@ const MONDAY = new Date(2026, 9, 26, 9, 0, 0).getTime();
 const HOVER_MS = 300;
 const HOUR = 3_600_000;
 const codex = (used: number, blocked = false): EngineLimit => ({ engine: "codex", name: "Codex", driver: "codex", window: "5-hour", usedPercent: used, resetsAt: RESET, blocked });
+const go: EngineLimit = { engine: "go", name: "OpenCode", driver: "opencode", window: "monthly", usedPercent: 100, resetsAt: MONDAY, blocked: true };
+const zenModel = { instanceId: "go", model: "opencode/big-pickle" };
+const goModel = { instanceId: "go", model: "opencode-go/kimi-k2" };
 const bot = { id: "scout", name: "Scout", hidden: false, threadId: "t-main", modelSelection: { instanceId: "codex", model: "gpt-5" }, tasks: [] } as unknown as Bot;
 const routine = (id: string, nextRunAt: number, extra: Partial<Routine> = {}): Routine => ({
   id, name: id, prompt: "Finish the report.", target: "bot", botId: "scout", runOn: "maus", enabled: true,
@@ -117,7 +121,7 @@ describe("the words", () => {
     const due = limits.dueBeforeReset([
       routine("before", NOW + HOUR), routine("after", RESET + 2 * 60_000), routine("paused", NOW + HOUR, { enabled: false }),
       routine("other-bot", NOW + HOUR, { botId: "grok-bot" }), routine("limit", NOW + HOUR, { schedule: { type: "limit_reset", engine: "codex", repeat: "once", at: null } }),
-    ], (botId) => botId === "scout" ? "codex" : "grok", codex(92), NOW);
+    ], (botId) => ({ instanceId: botId === "scout" ? "codex" : "grok", model: "gpt-5" }), codex(92), NOW);
     expect(due.map((candidate) => candidate.id)).toEqual(["before"]);
   });
 
@@ -133,9 +137,56 @@ describe("the words", () => {
       .toEqual([{ engine: "codex", name: "Codex", at: RESET }]);
     expect(limits.resetMarkers([codex(92)], RESET + 1, RESET + HOUR, NOW)).toEqual([]);
   });
+
+  it("shows the automation reset in the calendar and editor while keeping the account pause time", () => {
+    const pause = { ...go, held: true, resetsAt: RESET, automationResetsAt: MONDAY };
+    serve([pause]);
+    expect(limits.limitLine(pause)).toContain(limits.resetTime(RESET));
+    expect(limits.resetMarkers([pause], NOW, MONDAY + HOUR)).toEqual([{ engine: "go", name: "OpenCode", at: MONDAY }]);
+    expect(limits.resetMarkers([{ ...pause, automationResetsAt: null }], NOW, MONDAY + HOUR)).toEqual([]);
+    const container = mount(createElement(LimitResetFields, { value: { engine: "go", repeat: "once" }, onChange: vi.fn() }));
+    expect(container.textContent).toContain(limits.resetTime(MONDAY));
+    expect(container.textContent).not.toContain(limits.resetTime(RESET));
+  });
 });
 
 describe("the Automations page warning", () => {
+  it("offers the Go reset only for Go, respecting automation and continued thread models", async () => {
+    const near = { ...go, blocked: false, usedPercent: 95 };
+    serve([near]);
+    const zen = routine("zen", NOW + HOUR);
+    const plan = routine("plan", NOW + HOUR, { modelSelection: goModel });
+    const continued = routine("continued", NOW + HOUR, { modelSelection: goModel, sameConversation: true });
+    fixture.state = { ...fixture.state, routines: [zen, plan, continued],
+      bots: [{ ...bot, modelSelection: zenModel, tasks: [{ threadId: "last", modelSelection: zenModel }] }],
+      routineRuns: [{ routineId: continued.id, botId: bot.id, threadId: "last" }] };
+    fixture.api.mockImplementation(async (path: unknown) => String(path).endsWith("/after-reset") ? { routine: plan } : { checkedAt: NOW, engines: [near] });
+    const container = mount(createElement(LimitWarnings));
+    expect(container.textContent).toContain("1 automation runs before then");
+    flushSync(() => button(container, "Move to after reset").click());
+    await settle();
+    expect(fixture.api.mock.calls.filter(([path]) => String(path).endsWith("/after-reset"))).toEqual([
+      ["/api/limit-resets/after-reset", { method: "POST", body: JSON.stringify({ routineId: plan.id, engine: "go" }) }],
+    ]);
+  });
+
+  it("keeps Zen and shared runs on the shorter account pause when Go is full", () => {
+    const pause = { ...go, held: true, resetsAt: RESET, automationResetsAt: MONDAY };
+    const select = (botId: string) => botId === "scout" ? goModel : zenModel;
+    const mixed = routine("mixed", RESET + HOUR, { botIds: ["scout", "zen"] });
+    expect(limits.routineResetAt(go, mixed, select)).toBeNull();
+    expect(limits.routineResetAt(pause, mixed, select)).toBe(RESET);
+    expect(limits.dueBeforeReset([mixed, routine("zen", RESET + HOUR, { botId: "zen" })], select, pause)).toEqual([]);
+    serve([pause]);
+    fixture.state = { ...fixture.state, bots: [{ ...bot, modelSelection: zenModel }],
+      routines: [routine("zen", NOW + HOUR), routine("go", RESET + HOUR, { modelSelection: goModel })] };
+    const warnings = mount(createElement(LimitWarnings)).querySelectorAll('[data-limit-warning="go"]');
+    expect(warnings).toHaveLength(2);
+    expect(warnings[0]?.textContent).toContain(limits.resetTime(RESET));
+    expect(warnings[1]?.textContent).toContain(limits.resetTime(MONDAY));
+    for (const warning of warnings) expect(warning.textContent).toContain("1 automation runs before then");
+  });
+
   it("shows the engine near its limit and moves just the next run of what is due before the reset", async () => {
     fixture.state = { ...fixture.state, routines: [routine("brief", NOW + HOUR)] };
     const moved = routine("brief", RESET + 60_000);
@@ -176,8 +227,10 @@ describe("the bars", () => {
     expect(limits.reportsUsage({ ...codex(0), usedPercent: null })).toBe(false);
     expect(limits.reportsUsage({ ...codex(0), usedPercent: null, blocked: true })).toBe(true);
     serve([{ ...codex(0), engine: "grok", name: "Grok", usedPercent: null, window: null, resetsAt: null }]);
-    expect(mount(createElement(UsageBars, { engine: "grok" })).innerHTML).toBe("");
-    expect(mount(createElement(UsageBars, { engine: "openai" })).innerHTML).toBe("");
+    const bars = mount(createElement(UsageBars, { engine: "grok" }));
+    expect(bars.innerHTML).toBe("");
+    flushSync(() => root!.render(createElement(UsageBars, { engine: "openai" })));
+    expect(bars.innerHTML).toBe("");
   });
 
   it("list each window, or the deciding one alone from a server that sends no list", () => {
@@ -186,6 +239,17 @@ describe("the bars", () => {
     ]);
     expect(limits.usageRows(codex(92))).toEqual([{ window: "5-hour", left: 8, resetsAt: RESET, tone: "near" }]);
     expect(limits.usageRows({ ...codex(0), usedPercent: null })).toEqual([]);
+  });
+
+  it("keeps a temporary account hold separate from both measured windows", () => {
+    const pause = windows(10, 100, { held: true, blocked: true, window: null, usedPercent: null, resetsAt: RESET + HOUR });
+    expect(limits.usageRows(pause)).toEqual([
+      { window: "5-hour", left: 90, resetsAt: RESET, tone: "fine" },
+      { window: "weekly", left: 0, resetsAt: MONDAY, tone: "out" },
+    ]);
+    expect(limits.usageRows({ ...pause, windows: [] })).toEqual([
+      { window: "other", left: 0, resetsAt: RESET + HOUR, tone: "out" },
+    ]);
   });
 
   it("put a blocked engine's deciding window at its limit until the engine's own reset", () => {
@@ -307,6 +371,47 @@ describe("the bars", () => {
     root!.unmount();
     serve([codex(60)]);
     expect(mount(createElement(UsageAlert, { engine: "codex" })).innerHTML).toBe("");
+  });
+
+  it("drops the previous account from the open picker, model button and phone warning during a failed switch", async () => {
+    const select = (email: string) => {
+      fixture.state.instances = [{ instanceId: "codex", snapshot: { state: "available", authenticated: true, account: { email } } }];
+      const props = { engine: "codex", model: "gpt" };
+      return createElement("div", null, createElement(UsageBars, props), createElement(UsageMenuRows, props), createElement(UsageAlert, props));
+    };
+    const view = mount(select("first@example.invalid"));
+    await settle();
+    const indicators = () => view.querySelectorAll("[data-usage-bars], [data-usage-menu], [data-usage-alert]").length;
+    expect(indicators()).toBe(3);
+    let late!: (value: unknown) => void;
+    let fail!: (error: Error) => void;
+    fixture.api.mockImplementationOnce(() => new Promise(resolve => { late = resolve; }))
+      .mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
+    const pending = limits.loadLimits();
+    flushSync(() => root!.render(select("second@example.invalid")));
+    expect(indicators()).toBe(0);
+    await act(async () => {
+      late({ checkedAt: NOW, engines: [codex(99)] });
+      await pending;
+    });
+    expect(indicators()).toBe(0);
+    await act(async () => fail(Object.assign(new Error("offline"), { status: 500 })));
+    expect(indicators()).toBe(0);
+    fixture.api.mockResolvedValue({ checkedAt: NOW, engines: [{ ...codex(94), resetsAt: NOW + 1_000 }] });
+    await act(async () => { await limits.loadLimits(true); });
+    expect(indicators()).toBe(3);
+    expect(view.textContent).toContain("94% used");
+    await act(async () => { await vi.advanceTimersByTimeAsync(1_001); });
+    expect(indicators()).toBe(0);
+  });
+
+  it("shows only the current model's warning in the phone header", () => {
+    const header = mount(createElement(UsageAlert, { engine: "codex", model: "ollama::qwen" }));
+    expect(header.querySelector("[data-usage-alert]")).toBeNull();
+    flushSync(() => root!.render(createElement(UsageAlert, { engine: "codex", model: "magpie::m1" })));
+    expect(header.querySelector("[data-usage-alert]")).toBeNull();
+    flushSync(() => root!.render(createElement(UsageAlert, { engine: "codex", model: "openai::gpt" })));
+    expect(header.querySelector("[data-usage-alert]")?.getAttribute("aria-label")).toContain("92% used");
   });
 });
 

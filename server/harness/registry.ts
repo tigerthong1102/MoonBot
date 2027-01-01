@@ -458,6 +458,11 @@ export class ProviderRegistry {
     return reading && reading.generation === this.snapshotGeneration ? { state: reading.state, checkedAt: reading.at } : null;
   }
 
+  planUsageSince(instanceId: InstanceId): number | undefined {
+    const instance = this.byId.get(instanceId)?.live;
+    return instance && this.diagnosticUsageSince.get(instance);
+  }
+
   // Reports from a previous sign-in cannot authorize access to plan data.
   cachedDiagnosticUsageAuthority(instanceId: InstanceId): { driverKind: string; notBefore: number } | null {
     const instance = this.byId.get(instanceId)?.live;

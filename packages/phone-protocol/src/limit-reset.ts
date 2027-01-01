@@ -9,6 +9,10 @@ export interface LimitResetSchedule {
   /** The engine instance id whose limit it waits for, e.g. "claude" or "codex". */
   engine: string;
   repeat: LimitResetRepeat;
+  /** The stopped thread's model, only for deciding which subscription reset applies. */
+  resetModel?: string;
+  /** Server-observed subscription windows that must be rechecked before advancing a continuation. */
+  resetWindows?: ResetWindowDeadline[];
   /** Derived by the server, never taken from input: the reset plus a short buffer, or null while the time is not known. */
   at: number | null;
 }
@@ -22,7 +26,10 @@ export const AFTER_RESET_MS = 60_000;
 /** From this share of a window used, an engine is shown as near its limit. */
 export const NEAR_LIMIT_PERCENT = 90;
 
-export type LimitWindowName = "5-hour" | "weekly" | "other";
+export type LimitWindowName = "5-hour" | "weekly" | "monthly" | "other";
+
+/** Each full window has its own deadline. Null means it was observed full without a known reset. */
+export interface ResetWindowDeadline { window: LimitWindowName; resetsAt: number | null }
 
 /** One usage window as the engine reported it. */
 export interface LimitWindowUsage {
@@ -46,6 +53,8 @@ export interface EngineLimit {
   usedPercent: number | null;
   /** Epoch ms when that window resets; null when not known. */
   resetsAt: number | null;
+  /** Engine reset for automations when an account pause has its own deadline. Null means unknown. */
+  automationResetsAt?: number | null;
   /** The engine refuses work until resetsAt. */
   blocked: boolean;
   /** Blocked only by a refusal's hold, which "Try again now" can end; absent when a window at its limit blocks it. */

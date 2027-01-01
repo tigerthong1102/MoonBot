@@ -1232,6 +1232,15 @@ final class Session: ObservableObject {
         return ScopedAccountUsage(usage: result, historyGeneration: scope.historyGeneration)
     }
 
+    func readQuota<T: Sendable>(connectionID: String, operation: (CompanionClient) async throws -> T) async throws -> T {
+        guard connection?.id == connectionID, let client, isMobileAccount || canAdminister else { throw CancellationError() }
+        let generation = runtimeGeneration
+        let result = try await operation(client)
+        try requireCurrent(client, generation: generation)
+        try Task.checkCancellation()
+        return result
+    }
+
     func workspaceReview(connectionID: String, change: WorkspaceReview? = nil) async throws -> WorkspaceReview {
         guard connection?.id == connectionID, let client else { throw CancellationError() }
         let generation = runtimeGeneration

@@ -1,3 +1,4 @@
+import { personalDailyMicros, personalUsage } from "./mobile-byok-ledger.mjs";
 import { Fault } from "./ledger.mjs";
 
 function amount(value) {
@@ -64,4 +65,31 @@ export function openAIPending(db, owner) {
     model,reserved:amount(reserved),input:amount(input),output:amount(output),
     tokens:input == null || output == null ? null : amount(input + output),
   }));
+}
+
+export function personalQuota(db, owner, checkedAt, disabled) {
+  const resetsAt = (Math.floor(checkedAt / 86400000) + 1) * 86400000;
+  const totals = disabled ? [] : db.prepare(`WITH calls AS (
+    SELECT provider,input,output,
+      (typeof(input)='integer' AND input>=0 AND typeof(output)='integer' AND output>=0) AS measured
+    FROM mobile_byok_usage WHERE owner=? AND provider IN ('openrouter','openai-direct')
+      AND created>=? AND created<? AND cost IS NOT NULL
+  ) SELECT provider,count(*) AS calls,sum(measured) AS measured,
+    sum(input) FILTER (WHERE measured) AS input,sum(output) FILTER (WHERE measured) AS output
+    FROM calls GROUP BY provider`).all(owner, resetsAt - 86400000, resetsAt);
+  const engines = disabled ? [] : ["openrouter", "openai-direct"].flatMap(engine => {
+    const {settled, pending, carried} = personalUsage(db, owner, engine, checkedAt);
+    const row = totals.find(part => part.provider === engine);
+    if (!row && !pending && !carried) return [];
+    const {input, output} = metrics(null, row?.input, row?.output);
+    const reserved = pending + carried;
+    const available = Math.max(0, personalDailyMicros - settled - reserved);
+    return [{
+      engine, name: engine === "openrouter" ? "OpenRouter" : "OpenAI", driver: "byok",
+      window: "utc", resetsAt, blocked: available === 0, usedPercent: Math.min(100, 100 * (settled + reserved) / personalDailyMicros),
+      available, cap: personalDailyMicros, reserved, input, output,
+      partial: !!row && row.measured > 0 && row.measured < row.calls,
+    }];
+  });
+  return {account: owner, unit: "microUSD", checkedAt, engines};
 }

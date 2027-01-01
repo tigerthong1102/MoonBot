@@ -36,9 +36,11 @@ function canNotify() {
 
 export function ZaloOwnerNotice({web,review}:{web:boolean;review:(item:ZaloAttention)=>void}) {
   const [item,setItem]=useState<ZaloAttention>();
+  const [accountRevision,setAccountRevision]=useState(0);
   const onReview=useRef(review);
   onReview.current=review;
   useEffect(()=>{
+    const account=web?undefined:window.ogb?.personalAccount;
     let connected=false;
     let banner:Notification|undefined;
     const clear=()=>{banner?.close();banner=undefined;};
@@ -55,9 +57,12 @@ export function ZaloOwnerNotice({web,review}:{web:boolean;review:(item:ZaloAtten
       try {
         if(document.hidden && (!connected || !canNotify())){delay=60000;return;}
         if(!binding){
+          if(!web && !await account?.state?.()){delay=60000;return;}
+          if(signal.aborted)return;
           const response=await request(web,{action:"identity"},signal);
           if(!response.ok)throw Error("session");
           binding=(await response.json()).binding;
+          if(signal.aborted)return;
         }
         if(!binding)throw Error("account");
         const response=await request(web,{action:"attention",binding},signal);
@@ -106,15 +111,23 @@ export function ZaloOwnerNotice({web,review}:{web:boolean;review:(item:ZaloAtten
       }
     };
     const resume=()=>{if(!document.hidden)void check();};
+    const off=account?.onChange?.(()=>{
+      controller.abort();
+      clear();
+      if(last?.binding===binding)last=undefined;
+      setItem(undefined);
+      setAccountRevision(revision=>revision+1);
+    });
     document.addEventListener("visibilitychange",resume);
     void check();
     return ()=>{
+      off?.();
       controller.abort();
       clear();
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange",resume);
     };
-  },[web]);
+  },[web,accountRevision]);
   if(!item)return null;
   return <div role="status" className="pointer-events-auto mx-auto mb-2 max-w-3xl">
     <button type="button" data-zalo-attention="" onClick={()=>review(item)}

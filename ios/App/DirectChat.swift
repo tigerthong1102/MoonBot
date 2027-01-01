@@ -255,10 +255,34 @@ struct DirectKeychain {
     }
 }
 
+struct DirectTokens: Decodable {
+    let input: Int64
+    let output: Int64
+
+    private enum CodingKeys: String, CodingKey {
+        case input = "prompt_tokens", output = "completion_tokens", total = "total_tokens"
+    }
+
+    init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        input = try fields.decode(Int64.self, forKey: .input)
+        output = try fields.decode(Int64.self, forKey: .output)
+        let total = try fields.decodeIfPresent(Int64.self, forKey: .total)
+        guard input >= 0, output >= 0, input <= Int64.max - output,
+              total == nil || total == input + output else { throw DirectChatError.invalid }
+    }
+
+    static func read(_ data: Data) -> DirectTokens? {
+        struct Response: Decodable { let usage: DirectTokens }
+        return try? JSONDecoder().decode(Response.self, from: data).usage
+    }
+}
+
 struct DirectMessage: Identifiable {
     let id = UUID()
     let fromUser: Bool
     let text: String
+    var usage: DirectTokens?
 }
 
 struct DirectTranscript {
@@ -282,18 +306,38 @@ struct DirectTranscript {
         newThread || pendingNewThread ? [turn] : Array(visible[start...]) + [turn]
     }
 
-    mutating func accept(_ turn: DirectMessage, reply: String, newThread: Bool) {
+    mutating func accept(_ turn: DirectMessage, reply: String, newThread: Bool, usage: DirectTokens? = nil) {
         if (newThread || pendingNewThread) && !visible.isEmpty {
             boundaries.insert(turn.id)
             start = visible.count
         }
         pendingNewThread = false
         visible.append(turn)
-        visible.append(DirectMessage(fromUser: false, text: reply))
+        visible.append(DirectMessage(fromUser: false, text: reply, usage: usage))
     }
 }
 
 final class DirectChatTransport: NSObject, URLSessionTaskDelegate {
+    struct Answer {
+        let text: String
+        let incomplete: Bool
+        let usage: DirectTokens?
+        let metrics: AIUsageCounts
+    }
+
+    struct Prepared {
+        fileprivate let credential: DirectCredential
+        fileprivate let request: URLRequest
+    }
+
+    struct EmptyLimit: Error {
+        let usage: AIUsageCounts
+    }
+
+    func prepare(_ credential: DirectCredential, messages: [DirectMessage]) throws -> Prepared {
+        try Prepared(credential: credential, request: request(credential, messages: messages))
+    }
+
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
         completionHandler(nil)
@@ -326,7 +370,8 @@ final class DirectChatTransport: NSObject, URLSessionTaskDelegate {
         return request
     }
 
-    func reply(_ data: Data, status: Int, credential: DirectCredential) throws -> (text: String, incomplete: Bool) {
+    func reply(_ data: Data, status: Int, credential: DirectCredential, includeUsage: Bool = false)
+        throws -> DirectChatTransport.Answer {
         if [400, 403, 404, 410, 422].contains(status) { throw DirectChatError.refreshModels }
         if status == 401 { throw DirectChatError.rejected }
         guard status == 200, let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -347,19 +392,30 @@ final class DirectChatTransport: NSObject, URLSessionTaskDelegate {
             incomplete = stop == "length"
             if let text = message["content"] as? String {
                 answer = text
+            } else if incomplete && (message["content"] == nil || message["content"] is NSNull) {
+                answer = ""
             } else if credential.provider == .mistral, let blocks = message["content"] as? [[String: Any]] {
                 answer = blocks.compactMap {
                     ($0["type"] as? String) == "text" ? $0["text"] as? String : nil
                 }.joined(separator: "\n")
             } else { throw DirectChatError.incomplete }
         }
-        guard !answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              !answer.contains(credential.key) else { throw DirectChatError.failed }
-        return (answer, incomplete)
+        guard !answer.contains(credential.key) else { throw DirectChatError.failed }
+        var counts = AIUsageCounts()
+        if includeUsage, let usage = body["usage"] as? [String: Any] {
+            counts = .parse(usage, anthropic: credential.provider == .claude, router: credential.provider == .openRouter)
+        }
+        if answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            if incomplete { throw EmptyLimit(usage: counts) }
+            throw DirectChatError.failed
+        }
+        return Answer(text: answer, incomplete: incomplete,
+                      usage: credential.provider == .openAI ? DirectTokens.read(data) : nil, metrics: counts)
     }
 
-    func send(_ credential: DirectCredential, messages: [DirectMessage]) async throws -> (text: String, incomplete: Bool) {
-        let request = try request(credential, messages: messages)
+    func send(_ prepared: Prepared, includeUsage: Bool = false)
+        async throws -> DirectChatTransport.Answer {
+        let request = prepared.request
         let config = URLSessionConfiguration.ephemeral
         config.urlCache = nil
         config.httpCookieStorage = nil
@@ -379,7 +435,9 @@ final class DirectChatTransport: NSObject, URLSessionTaskDelegate {
                     data.append(byte)
                 }
             }
-            return try reply(data, status: http.statusCode, credential: credential)
+            return try reply(data, status: http.statusCode, credential: prepared.credential, includeUsage: includeUsage)
+        } catch let limit as EmptyLimit {
+            throw limit
         } catch let failure as DirectChatError {
             throw failure
         } catch {

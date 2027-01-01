@@ -36,7 +36,7 @@ export function planCompanySwitch(bots: readonly Bot[], instances: readonly Inst
   const plan: CompanySwitchPlan = { target, bots: [], needsAsk: [] };
   const driverOf = (instanceId: string) => instances.find((instance) => instance.instanceId === instanceId)?.driverKind;
   for (const bot of bots) {
-    if (bot.hidden) continue;
+    if (bot.hidden || bot.switchingTo) continue;
     const thread = currentTaskBot(bot);
     if (selectionCanRun(bot.modelSelection, instances) || selectionCanRun(thread.modelSelection, instances)) continue;
     const elevated = [bot, thread].some((owner) =>

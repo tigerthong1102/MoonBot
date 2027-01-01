@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
@@ -150,7 +151,7 @@ export function TeamSettingsDialog({ team, onClose }: { team: string; onClose: (
             </p>
             <TeamSettingsRows rows={results} />
             <div className="mt-4 flex justify-end">
-              <button type="button" onClick={onClose} className="rounded-lg bg-accent px-4 py-2 text-[13px] font-medium text-white">{t("teamSettings.done")}</button>
+              <button type="button" onClick={onClose} className="rounded-lg bg-accent px-4 py-2 text-[13px] font-medium text-white" title={t("teamSettings.done")}><ActionIcon label={t("teamSettings.done")} name="Check" /></button>
             </div>
           </>
         ) : (

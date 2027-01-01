@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { Film, ImageOff, LoaderCircle, Play, RotateCcw } from "lucide-react";
 
@@ -283,7 +284,7 @@ function VideoStage({ item }: { item: Extract<MediaPaneItem, { kind: "video" }> 
           <Film size={28} />
           <span className="text-[13px]">{entry.error}</span>
           {entry.undecodable && entry.source ? (
-            <a href={entry.source} download={item.file.name} className="ui-button inline-flex items-center gap-1.5 text-[12px]">{t("attach.download")}</a>
+            <a href={entry.source} download={item.file.name} className="ui-button inline-flex items-center gap-1.5 text-[12px]" title={t("attach.download")}><ActionIcon label={t("attach.download")} name="Download" /></a>
           ) : !entry.tooLarge && (
             <button type="button" className="ui-button inline-flex items-center gap-1.5 text-[12px]" onClick={() => ensureVideo(key, item.file, item.message, loadMessageVideo)}>
               <RotateCcw size={13} /> {t("chat.retry")}

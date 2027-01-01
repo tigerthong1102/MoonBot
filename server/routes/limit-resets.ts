@@ -6,8 +6,10 @@
 //   POST /api/limit-resets/after-reset  {routineId, engine}: move only that automation's next run past the reset
 //   POST /api/limit-resets/release      {engine}: "Try again now", end the engine's limit hold at once
 import { AFTER_RESET_MS, type LimitResetSchedule } from "../../shared/limit-reset.ts";
+import type { ModelSelection } from "../../shared/wire.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import type { LimitResetClock } from "../limit-resets.ts";
+import { routineBots } from "../routine-lanes.ts";
 import type { RoutineRequestService } from "../routine-requests.ts";
 import type { Routine, RoutineManager } from "../routines.ts";
 import { PASS, type RouteHandler } from "./table.ts";
@@ -19,8 +21,8 @@ export interface LimitResetRouteDeps {
   requests: Pick<RoutineRequestService, "submit">;
   /** The conversation's title, or null when the bot has no such conversation. */
   threadTitle(botId: string, threadId: string): string | null;
-  /** The engine this conversation runs on now. */
-  threadEngine(botId: string, threadId: string): string | undefined;
+  threadSelection(botId: string, threadId: string): ModelSelection | undefined;
+  routineSelection(routine: Routine): ModelSelection | undefined;
   engineName(engine: string): string;
   /** The automation made, for whoever's it is (a Cloud home's authors); no auth when the setting made it. */
   created?(routineId: string, auth?: RequestAuth): void;
@@ -64,7 +66,8 @@ export type ContinueAfterReset =
 export async function continueAfterReset(deps: LimitResetRouteDeps, botId: string, threadId: string, auth?: RequestAuth, wait?: ResetWait): Promise<ContinueAfterReset> {
   const title = deps.threadTitle(botId, threadId);
   if (title === null) return { ok: false, status: 404, error: "no such conversation" };
-  const engine = wait?.engine ?? deps.threadEngine(botId, threadId);
+  const selection = wait ? undefined : deps.threadSelection(botId, threadId);
+  const engine = wait?.engine ?? selection?.instanceId;
   const existing = waitingIn(deps.routines.listRoutines(), botId, threadId, engine);
   if (existing) return { ok: true, status: 200, routine: existing };
   if (!engine) return { ok: false, status: 409, error: "This conversation has no engine to wait for." };
@@ -74,7 +77,8 @@ export async function continueAfterReset(deps: LimitResetRouteDeps, botId: strin
     ? { name: `Pick up “${short}”`.slice(0, 80), instructions: pickUpInstructions(short, wait.who, deps.engineName(engine)) }
     : { name: `Continue “${short}”`.slice(0, 80), instructions: continueInstructions(short, deps.engineName(engine)) };
   try {
-    const submitted = await deps.requests.submit({ botId, threadId, proposal: { action: "create", routine: { ...routine, schedule } } });
+    const submitted = await deps.requests.submit({ botId, threadId, continuationModel: selection?.model,
+      proposal: { action: "create", routine: { ...routine, schedule } } });
     const routineId = submitted.result?.resultId;
     const made = routineId ? deps.routines.listRoutines().find((candidate) => candidate.id === routineId) : undefined;
     if (made) deps.created?.(made.id, auth);
@@ -89,8 +93,8 @@ export function createLimitResetRoutes(deps: LimitResetRouteDeps): RouteHandler 
   return async ({ req, res, url, path, method, auth, json, readBody }) => {
     if (path === "/api/limit-resets" && method === "GET") {
       res.setHeader("cache-control", "no-store");
-      const fresh = deps.clock.ensureFresh();
-      if (url.searchParams.get("refresh") === "1" || deps.clock.report().checkedAt === 0) await fresh;
+      if (url.searchParams.get("refresh") === "1") await deps.clock.refresh(true);
+      else await deps.clock.ensureFresh();
       return json(res, 200, deps.clock.report());
     }
     if (path === "/api/limit-resets/release" && method === "POST") {
@@ -111,9 +115,18 @@ export function createLimitResetRoutes(deps: LimitResetRouteDeps): RouteHandler 
       const body = await readBody(req, 4096) as Record<string, unknown> | null;
       const routineId = text(body?.routineId, 200), engine = text(body?.engine, 128);
       if (!routineId || !engine) return json(res, 400, { error: "routineId and engine are required" });
-      const reset = deps.clock.resetAt(engine);
-      if (reset === null) return json(res, 409, { error: "That limit's reset time is not known yet." });
-      const routine = deps.routines.deferNextRun(routineId, Math.max(reset + AFTER_RESET_MS, (deps.now ?? Date.now)()));
+      const current = deps.routines.routineHeld(routineId);
+      if (!current) return json(res, 404, { error: "no such automation" });
+      const now = (deps.now ?? Date.now)();
+      let reset = Infinity;
+      for (const botId of routineBots(current)) {
+        const selection = deps.routineSelection({ ...current, botId });
+        if (!selection?.model || selection.instanceId !== engine) return json(res, 409, { error: "This automation uses another engine." });
+        const at = deps.clock.resetAt(engine, selection.model);
+        if (at === null || at <= now) return json(res, 409, { error: "No upcoming reset applies to this model." });
+        reset = Math.min(reset, at);
+      }
+      const routine = deps.routines.deferNextRun(routineId, reset + AFTER_RESET_MS);
       return routine ? json(res, 200, { routine }) : json(res, 404, { error: "no such automation" });
     }
     return PASS;

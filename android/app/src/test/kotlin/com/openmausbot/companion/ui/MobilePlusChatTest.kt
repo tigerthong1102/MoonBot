@@ -1,6 +1,7 @@
 package com.openmausbot.companion.ui
 
 import androidx.activity.ComponentActivity
+import com.openmausbot.companion.R
 import androidx.lifecycle.lifecycleScope
 import com.openmausbot.companion.core.AttachmentPolicy
 import com.openmausbot.companion.core.PendingMessageAttachment
@@ -328,12 +329,12 @@ class MobilePlusChatTest {
         mount(sources = PlusSources(null, { switches += "api" }, { switches += "directory" }))
         approve()
         compose.onNodeWithText("Message").performScrollTo().performTextInput("Keep on this plan")
-        compose.onNodeWithText("Settings").performScrollTo().performClick()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_settings)).performScrollTo().performClick()
         compose.onNodeWithText("API key").assertIsNotEnabled()
         compose.onNodeWithText("Connect AI").assertIsNotEnabled()
-        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_done)).performClick()
         compose.onNodeWithText("Keep on this plan").performTextClearance()
-        compose.onNodeWithText("Settings").performScrollTo().performClick()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_settings)).performScrollTo().performClick()
         compose.onNodeWithText("API key").performScrollTo().performClick()
         assertEquals(listOf("api"), switches)
         assertTrue(drafts.isEmpty())
@@ -342,10 +343,10 @@ class MobilePlusChatTest {
     private val api = PhoneModelSummary(PhoneProvider.OPENAI, "gpt-test", connection.id, "revision-1")
     private val fallbackName = "API fallback · OpenAI · gpt-test"
     private fun enableFallback() {
-        compose.onNodeWithText("Settings").performScrollTo().performClick()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_settings)).performScrollTo().performClick()
         compose.onNodeWithContentDescription(fallbackName).performScrollTo().assertIsOff().performClick()
         compose.onNodeWithContentDescription(fallbackName).assertIsOn()
-        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_done)).performClick()
     }
 
     @Test fun onlyExplicitExhaustionWithOptInAndAVerifiedAccountCanOpenAnEmptyProvider() {
@@ -377,7 +378,7 @@ class MobilePlusChatTest {
         mount(sources = PlusSources(api.copy(account = "other"), {}, {},
             verify = { _, _ -> fail("Cross-account verification") }, openVerified = { fail("Cross-account API") }))
         approve()
-        compose.onNodeWithText("Settings").performScrollTo().performClick()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_settings)).performScrollTo().performClick()
         compose.onNodeWithContentDescription(fallbackName).assertDoesNotExist()
         assertTrue(drafts.isEmpty())
     }
@@ -405,15 +406,15 @@ class MobilePlusChatTest {
         await("Your entire allowance is used or reserved.")
         compose.waitForIdle()
         assertTrue(events.isEmpty())
-        compose.onNodeWithText("Settings").performScrollTo().performClick()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_settings)).performScrollTo().performClick()
         compose.onNodeWithContentDescription(fallbackName).assertDoesNotExist()
         compose.onNodeWithText("New thread › Settings › API fallback").performScrollTo().assertExists()
         compose.onNodeWithText("Connect AI").assertIsEnabled()
-        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_done)).performClick()
         compose.onNodeWithText("New thread").performScrollTo().performClick()
-        compose.onNodeWithText("Settings").performScrollTo().performClick()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_settings)).performScrollTo().performClick()
         compose.onNodeWithContentDescription(fallbackName).performScrollTo().assertIsOff().assertIsEnabled()
-        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_done)).performClick()
         refresh()
         compose.waitForIdle()
         assertEquals(1, drafts.size)
@@ -508,10 +509,10 @@ class MobilePlusChatTest {
         compose.waitUntil(10_000) { !home.hasUnsentContent() }
         awaitCommittedFixtureReply()
         compose.onNodeWithText("GPT-6.2 Sol", substring = true).assertDoesNotExist()
-        compose.onNodeWithText("Settings").performScrollTo().performClick()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_settings)).performScrollTo().performClick()
         compose.onNodeWithText("Model · GPT-6.2 Sol").assertExists()
         compose.onNodeWithText("openai/gpt-6.2-sol").assertExists()
-        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_done)).performClick()
         compose.onNodeWithText("GPT-6.2 Sol", substring = true).assertDoesNotExist()
         assertEquals("openrouter/auto", drafts.single().getString("model"))
         assertEquals("Hello", drafts.single().getString("text"))
@@ -644,17 +645,17 @@ class MobilePlusChatTest {
         compose.waitForIdle()
         assertEquals(listOf("Keep draft", "Edited draft"), drafts.map { it.getString("text") })
         assertTrue(drafts.all { it.getString("model") == "example/small" })
-        compose.onNodeWithText("Settings").performScrollTo().performClick()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_settings)).performScrollTo().performClick()
         compose.onNodeWithText("New thread › Settings › API fallback").assertDoesNotExist()
         compose.onNodeWithContentDescription(fallbackName).assertDoesNotExist()
-        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_done)).performClick()
         compose.onNodeWithText("New thread").performScrollTo().performClick()
         compose.onNodeWithText("Edited draft").assertExists()
-        compose.onNodeWithText("Settings").performScrollTo().performClick()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_settings)).performScrollTo().performClick()
         compose.onNodeWithContentDescription(fallbackName).assertDoesNotExist()
-        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_done)).performClick()
         compose.onNodeWithText("Edited draft").performScrollTo().performTextClearance()
-        compose.onNodeWithText("Settings").performScrollTo().performClick()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_settings)).performScrollTo().performClick()
         compose.onNodeWithContentDescription(fallbackName).performScrollTo().assertIsOff().assertIsEnabled()
     }
 }

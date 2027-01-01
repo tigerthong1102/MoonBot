@@ -17,6 +17,33 @@ function Apps({web,initial}:{web:boolean;initial?:string}){
   return useBusinessApps({web,initial,enabled:true,connected:false,category:null,search:""}).cards;
 }
 const dialog=()=>document.querySelector<HTMLElement>('[aria-labelledby="counter-title"]');
+it("skips an automatic inventory read when signed out or the account changes during a read",async()=>{
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
+  const deferred=Promise.withResolvers<string|null>();
+  const state=vi.fn().mockResolvedValueOnce(null).mockReturnValueOnce(deferred.promise).mockResolvedValue(null);
+  const businessApi=vi.fn();
+  let change:(()=>void)|undefined;
+  vi.stubGlobal("ogb",{personalAccount:{state,businessApi,onChange:(fn:()=>void)=>{
+    change=fn;
+    return ()=>{change=undefined;};
+  }}});
+  const root=createRoot(document.body.appendChild(document.createElement("div")));
+  try{
+    await act(async()=>root.render(createElement(Apps,{web:false})));
+    expect(businessApi).not.toHaveBeenCalled();
+    await act(async()=>change!());
+    expect(state).toHaveBeenCalledTimes(2);
+    await act(async()=>change!());
+    await act(async()=>deferred.resolve("previous@example.test"));
+    expect(businessApi).not.toHaveBeenCalled();
+    state.mockResolvedValue("new@example.test");
+    businessApi.mockResolvedValueOnce({status:200,data:{binding:"new"}}).mockResolvedValueOnce({status:200,data:{links:[],sources:[]}});
+    await act(async()=>change!());
+    expect(businessApi.mock.calls.map(([body])=>body.action)).toEqual(["identity","list"]);
+    expect(businessApi.mock.calls[1]![0].binding).toBe("new");
+  } finally {await act(async()=>root.unmount());}
+  expect(change).toBeUndefined();
+});
 async function panel(web:boolean,lang:string,initial?:string){
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
   setLocale(lang);
@@ -38,7 +65,7 @@ async function panel(web:boolean,lang:string,initial?:string){
     }
     return {status:200,data:{...store,printer:paired?{enabled:true,remembered:true,automatic:b.action!=="posMode",waiting:0,uncertain:[]}:undefined}};
   });
-  vi.stubGlobal("ogb",web?undefined:{personalAccount:{businessApi:invoke}});
+  vi.stubGlobal("ogb",web?undefined:{personalAccount:{state:async()=>"owner@example.test",businessApi:invoke}});
   send.mockImplementation(async (path:string,options:RequestInit)=>{
     expect(path).toBe("/api/connections/business");
     const result=await invoke(JSON.parse(String(options.body)));
@@ -194,7 +221,7 @@ it.each([true,false])("uses the saved POS reference alongside the iOS shop label
     const data=command.action==="identity"?{binding:"owner"}:command.action==="list"?{sources,links:[]}:{...source,orders};
     return {status:200,data};
   };
-  vi.stubGlobal("ogb",web?undefined:{personalAccount:{businessApi:invoke}});
+  vi.stubGlobal("ogb",web?undefined:{personalAccount:{state:async()=>"owner@example.test",businessApi:invoke}});
   send.mockImplementation(async (_:string,options:RequestInit)=>{
     const result=await invoke(JSON.parse(String(options.body)));
     return {status:result.status,json:async()=>result.data};

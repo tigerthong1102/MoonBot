@@ -35,6 +35,11 @@ struct SettingsView: View {
                 .id(session.clientRevision)
             }
             AIConnectionsLink()
+            if let connection = session.connection, session.status != .unauthorized,
+               session.isMobileAccount ? !session.state.planOnly : session.canAdminister {
+                EngineQuotaButton(connectionID: connection.id)
+                    .id(session.clientRevision)
+            }
             if let ui = FriendInvitation.resolve(locale.identifier) {
                 NavigationLink {
                     FriendInviteView(ui: ui, connectionID: session.connection.flatMap { connection in
@@ -328,7 +333,7 @@ struct SettingsView: View {
                 PrivacySettingsView()
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
-                            Button("Done") { showingPrivacy = false }
+                            SheetDoneButton { showingPrivacy = false }
                         }
                     }
             }
@@ -598,14 +603,10 @@ struct ConnectionSecurityView: View {
                                 Button(showingFullAddress ? "Hide full address" : "Show full address") {
                                     showingFullAddress.toggle()
                                 }
-                                Button(copiedAddress ? "Copied" : "Copy") {
+                                Button {
                                     UIPasteboard.general.string = connection.displayAddress
                                     copiedAddress = true
-                                    Task {
-                                        try? await Task.sleep(for: .seconds(2))
-                                        copiedAddress = false
-                                    }
-                                }
+                                } label: { CopyActionLabel(copied: $copiedAddress) }
                             }
                             .font(CompanionType.content.weight(.medium))
                         }
@@ -781,6 +782,7 @@ struct PrivacySettingsView: View {
     @Environment(\.locale) private var locale
     @EnvironmentObject private var session: Session
     @AppStorage(ProductAnalytics.preference) private var shareAnalytics = false
+    @AppStorage(ProductAnalytics.detailPreference) private var sharedAIScope: String?
 
     @State private var draftScope: CompanionClient.MobileHistoryScope?
     @State private var draftRevision: UUID?
@@ -872,6 +874,18 @@ struct PrivacySettingsView: View {
                     Text("Google Analytics receives feature usage, a random installation ID and a coded account ID when signed in. No messages, files or keys.")
                 }
                 .foregroundStyle(Color.primary.opacity(0.82))
+            }
+            if shareAnalytics && ProductAnalytics.isAvailable {
+                Section {
+                    Toggle("Share AI usage statistics", isOn: Binding(
+                        get: { sharedAIScope == ProductAnalytics.detailScope },
+                        set: { ProductAnalytics.setAIUsage($0) }
+                    ))
+                    .accessibilityIdentifier("privacy-ai-usage")
+                } footer: {
+                    Text("Share AI usage details with Google Analytics")
+                        .foregroundStyle(Color.primary.opacity(0.82))
+                }
             }
             Section { ProductPrivacyLinks() }
             if deletionRevision == session.clientRevision, let destination = deletionURL {

@@ -160,12 +160,12 @@ fun NativeDraftBlockCard(
                     }
                     if (saving) CircularProgressIndicator()
                 }
-                TextButton(onClick = {
+                androidx.compose.material3.IconButton(onClick = {
                     scope.launch {
                         clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Draft", if (writable) text else edit.saved)))
                         copied = true
                     }
-                }) { Text(stringResource(if (copied) R.string.ui_copied else R.string.ui_copy)) }
+                }) { CopyGlyph(copied, R.string.ui_copy) { copied = false } }
                 if (writable && useText != null) {
                     TextButton(enabled = valid && !saving, onClick = { useText(text) },
                         modifier = Modifier.testTag("native-draft-block-use")) {

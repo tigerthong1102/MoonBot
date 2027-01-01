@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { useEffect, useId, useRef, useState } from "react";
 import { useStoreDispatch } from "@/state/store-select";
 import { FolderOpen, Loader2, Trash2 } from "lucide-react";
@@ -121,7 +122,7 @@ export function ImportDialog({ initialUrl, onClose, onAdded }: { initialUrl?: st
   return (
     <TemplateModal title={details ? details.name : t("templateImport.title")} labelledBy={titleId} onClose={() => { if (busy !== "add") onClose(); }}
       footer={details ? <>
-        <button type="button" className="ui-button ui-button-md" onClick={back} disabled={busy !== null}>{t("templateImport.back")}</button>
+        <button type="button" className="ui-button ui-button-md" onClick={back} disabled={busy !== null} title={t("templateImport.back")}><ActionIcon label={t("templateImport.back")} name="ArrowLeft" /></button>
         <button type="button" data-import-add className="ui-button ui-button-md ui-button-primary" onClick={() => void add()} disabled={busy !== null}>
           {busy === "add" && spinner}{t(busy === "add" ? "templateImport.adding" : "templateImport.add")}
         </button>

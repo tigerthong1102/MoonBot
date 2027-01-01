@@ -70,7 +70,7 @@ struct CompanyWorkspaceView: View {
                     .navigationTitle("Business profiles")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
-                        ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                        ToolbarItem(placement: .confirmationAction) { SheetDoneButton { dismiss() } }
                     }
             }
         }
@@ -128,6 +128,7 @@ private struct LiveCompanyWorkspace: View {
                         if busy { ProgressView() }
                     }
                 }
+                .font(CompanionType.content)
                 .scrollDismissesKeyboard(.immediately)
                 .onChange(of: preparedID) { _, id in
                     if let id { reader.scrollTo(id, anchor: .top) }
@@ -148,7 +149,7 @@ private struct LiveCompanyWorkspace: View {
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { close() }.disabled(busy && account != nil)
+                    SheetDoneButton { close() }.disabled(busy && account != nil)
                 }
             }
         }
@@ -185,8 +186,13 @@ private struct LiveCompanyWorkspace: View {
                     .textInputAutocapitalization(.never)
                     .accessibilityIdentifier("company-search")
                 if !companyQuery.isEmpty {
-                    Button("Clear", systemImage: "xmark.circle.fill") { companyQuery = "" }
-                        .labelStyle(.iconOnly).buttonStyle(.borderless)
+                    Button { companyQuery = "" } label: {
+                        Label("Clear", systemImage: "xmark.circle.fill")
+                            .labelStyle(.iconOnly)
+                            .frame(width: CompanionSpacing.tapTarget, height: CompanionSpacing.tapTarget)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
                 }
             }
         }
@@ -263,9 +269,9 @@ private struct LiveCompanyWorkspace: View {
     @ViewBuilder private func company(_ value: CompanyRecord) -> some View {
         Section {
             if let selection, selection.id == value.id, selection.item.name == value.name {
-                Text(verbatim: selection.title).font(.headline)
+                Text(verbatim: selection.title).font(CompanionType.content.weight(.semibold))
             } else {
-                Text(verbatim: value.name).font(.headline)
+                Text(verbatim: value.name).font(CompanionType.content.weight(.semibold))
             }
             if let language = AppLanguage.companyChoices.first(where: { $0.companyCode == value.locale }) {
                 LabeledContent("Language") { Text(language.label) }
@@ -606,6 +612,7 @@ private struct KenPlanSection: View {
         if let request { return CompanyAction.validQuestion(request) && (offer.slots ?? 0) > 0 }
         return offer.after == nil
     }
+    @State private var restoredModel = false
     @State private var manualModel: String?
     private var automatic: String? {
         offer.automaticModel(question: request, sharing: contextFrom != nil || sharedOutcome != nil)
@@ -714,6 +721,8 @@ private struct KenPlanSection: View {
             PlanWindowRows(windows: offer.windows)
             Picker("Model", selection: Binding(get: { manualModel }, set: { model in
                 if model != manualModel {
+                    confirming = false
+                    includeBusiness = false
                     includePrevious = false
                     includeOutcome = false
                 }
@@ -771,6 +780,8 @@ private struct KenPlanSection: View {
             if let current = manualModel, !offer.models.contains(current) { manualModel = "" }
         }
         .onAppear {
+            guard !restoredModel else { return }
+            restoredModel = true
             if manualModel == nil, let previousModel = previous?.model {
                 manualModel = offer.models.contains(previousModel) ? previousModel : ""
             }

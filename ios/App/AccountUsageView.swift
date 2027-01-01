@@ -638,6 +638,7 @@ private struct PlanDraft: View {
             defer { if submission == request { request = nil } }
             guard revision == session.clientRevision, session.allowsAI, model == submission.model, !model.isEmpty else { return }
             if prior == nil { reply = "" }
+            let ticket = ProductAnalytics.startAI(submission.chatting ? .plan : .planDraft)
             do {
                 try Task.checkCancellation()
                 if submission.chatting {
@@ -650,6 +651,7 @@ private struct PlanDraft: View {
                                                          beforeDispatch: authorize)
                     }
                     guard revision == session.clientRevision, !Task.isCancelled else { return }
+                    ProductAnalytics.finishAI(ticket, model: submission.model, outcome: .ok)
                     latest = result.commercial
                     unconfirmed = nil
                     prior = result
@@ -665,6 +667,7 @@ private struct PlanDraft: View {
                                                       id: submission.id.uuidString, historyGeneration: generation, beforeDispatch: authorize)
                 }
                 guard revision == session.clientRevision, !Task.isCancelled else { return }
+                ProductAnalytics.finishAI(ticket, model: submission.model, outcome: .ok)
                 latest = result.commercial
                 unconfirmed = nil
                 reply = result.reply

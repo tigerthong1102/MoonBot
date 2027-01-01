@@ -45,7 +45,8 @@ function fixture(options: { newBotComputer?: BotCreateRouteDeps["newBotComputer"
     wireBot: (record: BotRecord) => record as unknown as WireBot,
     ...(options.newBotComputer ? { newBotComputer: (selection: ModelSelection) => { asked.push(selection); return options.newBotComputer!(selection); } } : {}),
   } as unknown as BotCreateRouteDeps;
-  const handler = createBotCreateRoutes(deps);
+  const personalise = vi.fn();
+  const handler = createBotCreateRoutes({ ...deps, personaliseSetupCard: personalise });
   const post = async (body: Record<string, unknown>) => {
     const sent: Array<{ status: number; body: any }> = [];
     const out = await handler({
@@ -67,7 +68,7 @@ function fixture(options: { newBotComputer?: BotCreateRouteDeps["newBotComputer"
     expect(sent.status, JSON.stringify(sent.body)).toBe(201);
     return store.bot(sent.body.bot.id)!;
   };
-  return { create, post, asked, store };
+  return { create, post, asked, store, personalise };
 }
 
 it("creates same-name bots past 100 and delivers an @mention only to the picked ID", async () => {
@@ -85,6 +86,17 @@ it("creates same-name bots past 100 and delivers an @mention only to the picked 
   expect(roomResponders(line, store.bots, { kind: "mentions" }, [second.id]).map(bot => bot.id)).toEqual([second.id]);
   expect((await post({ name: "Third", id: second.id.toUpperCase() })).status).toBe(409);
   expect(store.bots).toHaveLength(102);
+});
+
+it("never installs routine defaults, makes a chief or spends a setup suggestion when adding a council adviser", async () => {
+  const routine = { name: "Check", prompt: "Review status", schedule: { type: "daily", time: "09:00", weekdays: [1] }, enabled: true };
+  const fx = fixture({ cfg: { newBotDefaults: { profile: { chiefOfStaff: true }, memory: {}, skills: [], routines: [routine] } } as Partial<AppConfig> });
+  const bot = await fx.create({ name: "Reviewer", councilAdvisor: true });
+  expect(bot.chiefOfStaff).not.toBe(true);
+  expect(fx.personalise).not.toHaveBeenCalled();
+  const regular = fixture();
+  await regular.create({ name: "Regular" });
+  expect(regular.personalise).toHaveBeenCalledTimes(1);
 });
 
 describe("where a new bot works", () => {

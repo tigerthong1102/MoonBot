@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { useEffect, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
 import { localSetupImport } from "@/lib/setup-import";
@@ -245,9 +246,7 @@ export default function BrainDialog({ threadId, selection, initialQuery = "", za
         className="ui-modal max-h-[88dvh] w-full max-w-2xl overflow-auto p-5 text-sm text-ink">
       <header className="flex items-center justify-between gap-3">
         <h2 className="text-lg font-semibold">{t("brain.name")}</h2>
-        <button className="ui-button ui-button-sm" onClick={close}>
-          {t("reconcile.close")}
-        </button>
+        <button className="ui-button ui-button-sm" onClick={close} title={t("reconcile.close")}><ActionIcon label={t("reconcile.close")} name="X" /></button>
       </header>
       {ready && !draft && account.current === "local" && localSetupImport(state.config?.cloudHome === true) && <ZaloPrivateKnowledge query={query} open={shelfOpen} setOpen={setShelfOpen} />}
       {error && (

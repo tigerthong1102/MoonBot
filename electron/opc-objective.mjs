@@ -208,7 +208,7 @@ export function localObjectives(http,execute,skillRoot) {
       else if (planning) {
         const {roles,goal,model}=body;
         if (auto) {
-          check((!objective || (body.followUp && body.followUp===objective.id && objective.model===model)) && roles===undefined && plain(goal,400) && localName(model),"opc_invalid");
+          check((!objective || (body.followUp && body.followUp===objective.id && (objective.model===model || body.switchFrom===objective.model))) && roles===undefined && plain(goal,400) && localName(model),"opc_invalid");
           if (!body.followUp && /(?:^|[.!?;\n])\s*(?:chỉ tư vấn|chỉ hỏi ý kiến|advice only|only advise me)(?=\s*[,.;!?\n]|\s*$)/iu.test(goal.normalize("NFC"))) direct=true;
           let outcome,priorVariable,baseline,reuse,campaignBaseline,heldFilm,digest;
           if (body.followUp!==undefined) {
@@ -219,8 +219,9 @@ export function localObjectives(http,execute,skillRoot) {
             const {metric,actual,target,gap}=measurement;
             check(!needsReach(measurement),"opc_invalid");
             check(gap>0 && actual<target,"opc_invalid");
-            check(last.model===model && last.digest,"opc_invalid");
-            digest=last.digest;
+            const switching=last.model!==model;
+            check(last.digest && (switching ? body.switchFrom===last.model : body.switchFrom===undefined),"opc_invalid");
+            digest=switching ? (await installedModel(http,model,signal)).digest : last.digest;
             skillChoice=last.skill?.digest??null;
             check(body.skill===undefined || body.skill===skillChoice,"opc_changed");
             outcome=reportedOutcome(measurement);
@@ -228,7 +229,7 @@ export function localObjectives(http,execute,skillRoot) {
             direct=privateAdvice || (last.direct===true && last.advisory===true);
             if (last.advisory && !last.summary?.replaced?.length) previousDecision=trackedDecision(last);
             priorVariable=last.variable;
-            reuse=reusableTeam(last);
+            if (!switching) reuse=reusableTeam(last);
             const campaign=last.answers.find(a=>a.key==="marketing" && !a.warnings.length);
             const title=last.answers.find(a=>a.key==="film")?.film?.captions?.[0];
             if (campaign && title && metric==="leads") check(usableFilmCopy(campaign.deliverable.split("\n").slice(0,-1).join(" "),title),"opc_invalid");
@@ -237,13 +238,13 @@ export function localObjectives(http,execute,skillRoot) {
             baseline=film?.film;
             if (baseline && reuse && campaignBaseline) heldFilm={task:film.task,objective:last.id};
           }
-          if (digest) {
+          if (digest && body.switchFrom===undefined) {
             const activeModel=await installedModel(http,model,signal);
             check(digest===activeModel.digest,"opc_local_failed");
             check(!closed && !signal.aborted);
           }
           objective={id:randomUUID(),goal,roles:[],model,digest,locality:localBrief(record.location,record.profile.locale),source:record.profile.updatedAt,createdAt:Date.now(),
-            autoTeam:true,outcome,priorVariable,baseline,reuse,campaignBaseline,heldFilm,replaces:body.followUp,status:"planning",calls:[],limit:reuse || direct?1:2,answers:[],providerCostMicros:0};
+            autoTeam:true,outcome,priorVariable,baseline,reuse,campaignBaseline,heldFilm,replaces:body.followUp,...(body.followUp && body.switchFrom ? {switchedFrom:body.switchFrom} : {}),status:"planning",calls:[],limit:reuse || direct?1:2,answers:[],providerCostMicros:0};
         } else {
           check(!objective && plain(goal,400) && Array.isArray(roles) && roles.length>0 && roles.length<=5 &&
             new Set(roles).size===roles.length && roles.every(k=>specialistIds.includes(k) && objectiveContract(k,record.profile).ready) &&

@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { serverFetch } from "@/lib/relay-server";
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { citationLocation } from "./citation";
@@ -307,7 +308,7 @@ function OpenLibrary({ bot, close, lastReader, unsaved, submission, query, setQu
   return <dialog ref={node => { if (node && !node.open) node.showModal(); }} onCancel={close} aria-label={t("knowledge.title")}
     className="m-auto max-h-[88vh] w-[min(46rem,96vw)] overflow-y-auto rounded-xl border border-hairline/40 bg-card p-5 text-sm text-ink backdrop:bg-black/30">
     <header className="mb-3 flex items-center justify-between"><h2 className="font-semibold">{t("knowledge.title")}</h2>
-      <button type="button" className="ui-button ui-button-sm" onClick={close}>{t("reconcile.close")}</button></header>
+      <button type="button" className="ui-button ui-button-sm" onClick={close} title={t("reconcile.close")}><ActionIcon label={t("reconcile.close")} name="X" /></button></header>
     <p className="mb-3 text-xs text-ink-secondary">{t("knowledge.formats")}</p>
     <div className="flex flex-wrap gap-2">
       <button className="ui-button ui-button-sm" disabled={busy || starting || !renderedOwner} onClick={() => { ++pickerRequest.current; filesInput.current?.click(); }}>{t("knowledge.files")}</button>

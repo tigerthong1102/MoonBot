@@ -361,7 +361,7 @@ struct ChatView: View {
                                 if startsANewStretch(at: index, in: transcript) {
                                     Text(RelativeStamp.separator(row.head.date))
                                         .font(CompanionType.detail.weight(.medium))
-                                        .foregroundStyle(Color.secondary.opacity(0.7))
+                                        .foregroundStyle(CompanionType.detailColor)
                                         .frame(maxWidth: .infinity)
                                         .padding(.top, 10)
                                         .padding(.bottom, 4)
@@ -866,14 +866,14 @@ struct ChatView: View {
             } label: {
                 HStack(spacing: 6) {
                     Text(current.name)
-                        .font(CompanionType.title)
+                        .font(CompanionType.content.weight(.semibold))
                         .foregroundStyle(Color.primary)
                         .lineLimit(1)
-                    let detail = current.supportsTasks ? displayedThreadTitle : current.subtitle
+                    let detail = current.supportsTasks ? displayedThreadTitle : current.rosterDetail
                     if !detail.isEmpty && detail != current.name {
                         Text(detail)
                             .font(CompanionType.detail)
-                            .foregroundStyle(Color.secondary)
+                            .foregroundStyle(CompanionType.detailColor)
                             .lineLimit(1)
                     }
                     Image(systemName: current.supportsTasks ? "chevron.down" : "ellipsis")
@@ -1418,6 +1418,7 @@ struct ChatView: View {
         attachmentError = nil
         showCommandHUD = false
         showingPlus = false
+        let analytics = ProductAnalytics.startMessage()
         Task {
             var excludedSubmission: UUID?
             let sent = await session.send(
@@ -1467,7 +1468,7 @@ struct ChatView: View {
                chatAtSend.threadId == launch.context.threadID, let submittedDraft {
                 launch.payload.acknowledgeSend(submitted: submittedDraft, ordinary: explicitText == nil && modeAtSend == .off)
             }
-            ProductAnalytics.log(.message)
+            if !Task.isCancelled { ProductAnalytics.finishMessage(analytics) }
             if threadId != chatAtSend.threadId {
                 if let submittedDraft { threadDrafts[chatAtSend.threadId]?.acknowledge(submittedDraft) }
                 if threadDrafts[chatAtSend.threadId]?.attachments.map(\.id) == outgoingAttachments.map(\.id) {
@@ -1992,14 +1993,13 @@ struct ChatView: View {
                             } label: {
                                 Image(systemName: "command")
                                     .font(CompanionType.detail.weight(.bold))
-                                    .foregroundStyle(showCommandHUD ? Color.primary : Color.secondary)
-                                    .frame(width: 30, height: 32)
+                                    .foregroundStyle(showCommandHUD ? Color.primary : CompanionType.detailColor)
+                                    .frame(width: 44, height: 44)
+                                    .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .disabled(preparingAttachments || sendingMessage)
                             .accessibilityLabel("Slash commands")
-                            .padding(.leading, 6)
-                            .padding(.bottom, 6)
                         }
 
                         TextField(
@@ -2046,10 +2046,11 @@ struct ChatView: View {
                                     )
                                 )
                                 .symbolEffect(.pulse, isActive: dictation.isListening)
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .disabled(preparingAttachments || sendingMessage)
-                        .padding(.bottom, 6)
                         .accessibilityLabel((dictation.isListening || dictation.isStarting) ? "Stop dictation" : "Start dictation")
 
                         if !showsSharingAction {

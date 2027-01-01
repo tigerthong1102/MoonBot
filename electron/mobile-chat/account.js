@@ -1,3 +1,4 @@
+import { compactAction } from "../../apps/ai-pilot/commercial/compact-action.js";
 import { accountSignIn } from "./sign-in.js";
 import { showAccountUsage } from "../../apps/ai-pilot/usage-view.js";
 import { installAccountTools, threadLabel } from "./tools.js";
@@ -479,6 +480,12 @@ call("info").then(({ inApp, language, host, settingsLabel, toolLabels, labels: c
   }
   $("reportHeading").textContent = t("reportTitle");
   $("refreshReport").textContent = t("refresh");
+  for (const [id,kind] of Object.entries({
+    closeTools:"close", closeReport:"close", refreshReport:"refresh", refresh:"refresh", copyChat:"copy",
+  })) {
+    const button = $(id);
+    if (button) compactAction(button,kind,button.textContent);
+  }
   const preferenceLabel = inApp && tools.privacy ? tools.privacy : settingsLabel;
   $("preferences").title = preferenceLabel;
   $("preferences").setAttribute("aria-label", preferenceLabel);

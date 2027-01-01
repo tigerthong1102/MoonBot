@@ -1,4 +1,5 @@
 // Screen 6 until more Clouds per account are sold: a calm word and the way to the one there is, never an error box.
+import { ActionIcon } from "@/components/ActionIcon";
 import { Loader2 } from "lucide-react";
 import type { CloudColor } from "../../../electron/cloud-buy.mjs";
 import { t } from "@/lib/i18n";
@@ -31,7 +32,7 @@ export function StatusScreen({ kind, line, onRetry, onClose }: { kind: string; l
     {line ? <p role="alert" className="text-[14px] leading-5 text-ink">{line}</p>
       : <p role="status" className="flex items-center gap-2 text-[13px] leading-[18px] text-ink-secondary"><Loader2 size={14} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />{t("cloudAdd.checking")}</p>}
     <div className={ACTIONS}>
-      <button type="button" className={QUIET} onClick={onClose}>{t("cloudAdd.close")}</button>
+      <button type="button" className={QUIET} onClick={onClose} title={t("cloudAdd.close")}><ActionIcon label={t("cloudAdd.close")} name="X" /></button>
       {onRetry && <button type="button" className={PRIMARY} onClick={onRetry}>{t("cloudAdd.tryAgain")}</button>}
     </div>
   </div>;

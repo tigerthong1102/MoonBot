@@ -1,7 +1,7 @@
 import { DesktopRow } from "../BrowserDesktopRows";
 import { Sparkles } from "lucide-react";
 
-import { t } from "@/lib/i18n";
+import { modelScopeLabel, t } from "@/lib/i18n";
 import { currentTaskBot, type Bot } from "@/state/store";
 import { EffortRow, ModelPicker } from "../ModelPicker";
 import type { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerived";
@@ -33,7 +33,8 @@ export function ModelRows({ bot, show }: { bot: Bot; show: "model" | "reasoning"
         bot={thread}
         contained
         threadId={thread.threadId}
-        label={<span className="flex shrink-0 items-center gap-2.5"><RowIcon icon={Sparkles} /><RowText title={t("model.simple.model")} /></span>}
+        scopeLabel={modelScopeLabel("botPanel.thisConversation")}
+        label={<div className="flex min-w-0 items-center gap-2.5"><RowIcon icon={Sparkles} /><RowText title={modelScopeLabel("botPanel.thisConversation")} /></div>}
       />
     </div>
   );

@@ -303,34 +303,32 @@ export function MermaidDiagram({ code }: MermaidDiagramProps) {
             type="button"
             onClick={saveDiagram}
             disabled={!canSave}
-            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-ink-secondary transition-colors hover:bg-raised hover:text-ink disabled:opacity-40"
+            className="inline-flex size-8 touch:size-11 items-center justify-center rounded text-ink-secondary transition-colors hover:bg-raised hover:text-ink disabled:opacity-40"
             title={t("code.saveAsFile")}
             aria-label={t("code.saveAsFile")}
           >
-            <Download size={12} aria-hidden="true" />
-            <span className="hidden sm:inline">{t("code.saveAsFile")}</span>
+            <Download size={16} aria-hidden="true" />
           </button>
           <button
             type="button"
             onClick={copy}
-            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-ink-secondary hover:bg-raised hover:text-ink transition-colors"
+            className="inline-flex size-8 touch:size-11 items-center justify-center rounded text-ink-secondary hover:bg-raised hover:text-ink transition-colors"
             title={copied === "copied" ? t("chat.code.copied") : copied === "failed" ? t("common.copyFailed") : t("chat.mermaid.copy")}
             aria-label={copied === "copied" ? t("chat.mermaid.copiedLabel") : copied === "failed" ? t("common.copyFailed") : t("chat.mermaid.copyLabel")}
           >
             {copied === "failed" ? (
               <>
-                <CopyFeedbackIcon state="failed" size={12} />
-                <span className="text-danger font-medium hidden sm:inline">{t("common.copyFailed")}</span>
+                <CopyFeedbackIcon state="failed" size={16} />
+                <span className="sr-only">{t("common.copyFailed")}</span>
               </>
             ) : copied === "copied" ? (
               <>
-                <CopyFeedbackIcon state="copied" size={12} />
-                <span className="text-success font-medium hidden sm:inline">{t("chat.code.copiedShort")}</span>
+                <CopyFeedbackIcon state="copied" size={16} />
+                <span className="sr-only">{t("chat.code.copiedShort")}</span>
               </>
             ) : (
               <>
-                <CopyFeedbackIcon state="idle" size={12} />
-                <span className="hidden sm:inline">{t("common.copy")}</span>
+                <CopyFeedbackIcon state="idle" size={16} />
               </>
             )}
           </button>

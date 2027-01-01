@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { useEffect, useRef, useState, type ComponentType, type SelectHTMLAttributes } from "react";
 import { checkMapping, fields, guess, table, type Source } from "./compare";
 import { authorizeExportReconciliation, runBusinessOperation } from "./operations";
@@ -148,7 +149,7 @@ function ReconcileSession({ close, dropdown: Dropdown, t, threadId }: Options) {
     try { checkMapping(input.source.data, input.source.mapping); return true; } catch { return false; }
   });
   return <section className="reconciliation" aria-label={t("reconcile.title")}>
-    <header><h1>{t("reconcile.title")}</h1>{close && <button className="ui-button ui-button-md" onClick={close}>{t("reconcile.close")}</button>}</header>
+    <header><h1>{t("reconcile.title")}</h1>{close && <button className="ui-button ui-button-md" onClick={close} title={t("reconcile.close")}><ActionIcon label={t("reconcile.close")} name="X" /></button>}</header>
     <p>{t("reconcile.intro")}</p>
     {saved.length > 0 && <label>{t("reconcile.review.saved")}<Dropdown value="" onChange={e => void reopen(e.target.value)}><option value="">{t("reconcile.review.saved")}</option>{saved.map(item =>
       <option key={item.key} value={item.key}>{item.company} · {item.period} · {new Date(item.at).toLocaleString()}</option>)}</Dropdown></label>}

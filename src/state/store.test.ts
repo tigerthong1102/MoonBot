@@ -105,6 +105,14 @@ describe("composer thread approval persistence", () => {
     expect(await persistTaskApproval("bot", "thread", { approvalMode: "full" }, undefined, request)).toBe(bot);
     expect(request).toHaveBeenCalledExactlyOnceWith("/api/bots/bot/tasks/thread", { method: "PATCH", body: JSON.stringify({ approvalMode: "full" }) });
   });
+  it("protects against a new pin when a default switch resets permissions over HTTP", async () => {
+    const request = vi.fn().mockResolvedValue({ bot: { id: "bot" } });
+    const patch = { modelSelection: { instanceId: "claude", model: "sonnet" }, updateBotDefault: true, resetApprovalToAsk: true };
+    await persistTaskApproval("bot", "thread", patch, undefined, request);
+    expect(request).toHaveBeenCalledExactlyOnceWith("/api/bots/bot/tasks/thread", {
+      method: "PATCH", body: JSON.stringify({ ...patch, requireFollowing: true }),
+    });
+  });
   it("never falls back to HTTP for Custom", async () => {
     const request = vi.fn();
     await expect(persistTaskApproval("bot", "thread", { approvalMode: "custom" }, undefined, request)).rejects.toThrow("packaged desktop");
@@ -180,6 +188,15 @@ describe("independent bot threads", () => {
     expect(updated.bots[0]?.modelSelection).toEqual(selection);
     expect(currentTaskBot(updated.bots[0]!, "third").modelSelection).toEqual(selection);
     expect(updated.bots[0]?.tasks?.[0]).toEqual(own);
+  });
+
+  it("reflects an acknowledged Ask reset before a council save, keeping explicit thread models", () => {
+    const prior = { ...bot, approvalMode: "edits" as const, autoApprove: true, alwaysAllow: ["Read"] };
+    const selection = { instanceId: "codex", model: "new-default" };
+    const updated = reducer({ ...start(), bots: [prior] }, { type: "setModel", botId: bot.id, selection, resetApprovalToAsk: true });
+    expect(updated.bots[0]).toMatchObject({ modelSelection: selection, approvalMode: "ask", autoApprove: false, alwaysAllow: [] });
+    expect(updated.bots[0]?.tasks?.map(t => t.modelSelection)).toEqual(prior.tasks?.map(t => t.modelSelection));
+    expect(reducer({ ...start(), bots: [prior] }, { type: "setModel", botId: bot.id, selection }).bots[0]?.approvalMode).toBe("edits");
   });
 
   it("does not persist request-only model scope on a task", () => {
@@ -459,6 +476,33 @@ describe("connector grants persistence", () => {
     };
     await persistBotUpdate("bot-1", { connectorTools: grants }, new AbortController().signal, request);
     expect(JSON.parse(String(request.mock.calls[0]?.[1]?.body))).toEqual({ connectorTools: grants });
+  });
+
+  it("isolates the paired agent model from coalesced profile edits and refuses approval changes", async () => {
+    const request = vi.fn(async (_path: string, _init?: RequestInit) => ({ bot: announcement() }));
+    const signal = new AbortController().signal;
+    const patch = { threadId: "pinned", keepThreadModels: true, modelSelection: { instanceId: "codex", model: "new" } };
+    vi.stubGlobal("ogb", { remoteClient: { active: true } });
+    try {
+      await persistBotUpdate("bot-1", { ...patch, pinned: true }, signal, request);
+      expect(request.mock.calls.map(([, init]) => JSON.parse(String(init?.body)))).toEqual([
+        { pinned: true }, { ...patch, requireAvailableModel: true },
+      ]);
+      request.mockClear();
+      const recoverySnapshot = { bot: { instanceId: "codex", model: "old" }, thread: null };
+      await persistBotUpdate("bot-1", { ...patch, recoverySnapshot }, signal, request);
+      expect(request.mock.calls.map(([, init]) => JSON.parse(String(init?.body)))).toEqual([
+        { ...patch, recoverySnapshot, requireAvailableModel: true },
+      ]);
+      request.mockClear();
+      const rejected = vi.fn(async () => { throw new Error("Profile update denied"); });
+      await expect(persistBotUpdate("bot-1", { ...patch, title: "Scout" }, signal, rejected)).rejects.toThrow("Profile update denied");
+      expect(rejected).toHaveBeenCalledTimes(1);
+      await expect(persistBotUpdate("bot-1", { ...patch, approvalMode: "ask" }, signal, request)).rejects.toThrow();
+      expect(request).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("sends null to drop the record and return to the legacy boolean", async () => {

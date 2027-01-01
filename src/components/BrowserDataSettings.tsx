@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { BrowserAccountHistory } from "./BrowserAccountHistory";
 import { AttachmentStorageSettings } from "./AttachmentStorageSettings";
 import { BrowserProfileImport } from "./BrowserProfileImport";
@@ -23,7 +24,7 @@ export function WebData(){
   },[request]);
   return <>
     <SettingsGroup label={t("settings.data.storage")} block="storage" actions={
-      <button type="button" className="settings-quiet" onClick={()=>{setStats(undefined);refresh(v=>v+1);}}>{t("planUsage.refresh")}</button>}>
+      <button type="button" className="settings-quiet" onClick={()=>{setStats(undefined);refresh(v=>v+1);}} title={t("planUsage.refresh")}><ActionIcon label={t("planUsage.refresh")} name="RefreshCw" /></button>}>
       {stats===null?<p role="alert">{t("settings.account.connectionFailed")}</p>:!stats?"…":<SettingsRows>
         <SettingRow title={copy("Messages","Tin nhắn")}>{stats.messages.toLocaleString()}</SettingRow>
         <SettingRow title={copy("Message data","Dung lượng tin nhắn")}>{stats.bytes.toLocaleString()} B</SettingRow>

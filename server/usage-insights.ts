@@ -1,5 +1,5 @@
 import type { InsightBucket, InsightEntry, InsightTokens, InsightTotals, UsageInsights } from "../shared/usage-insights.ts";
-import { isOnPlanRow, usageGroupOf, type UsageRow } from "./usage-ledger.ts";
+import { hasTokenMeasurement, isOnPlanRow, parseUsageRange, usageGroupOf, type UsageRow } from "./usage-ledger.ts";
 
 const DAY_MS = 24 * 60 * 60_000;
 const WEEKDAYS: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
@@ -29,6 +29,30 @@ function localClock(timeZone: string): (at: number) => LocalTime {
   };
 }
 
+export function usageReportRange(params: URLSearchParams) {
+  const from = params.get("from"), to = params.get("to");
+  const range = parseUsageRange(from, to);
+  if (!range) return null;
+  const zone = validTimeZone(params.get("tz") ?? "UTC");
+  if (!zone) return null;
+  if (zone === "UTC") return { ...range, localDay: undefined };
+  if (!from || !to) return null;
+  const clock = localClock(zone);
+  // Civil days can start after midnight or last 23 or 25 hours.
+  function boundary(guess: number, before: (day: string) => boolean) {
+    let low = guess - DAY_MS, high = guess + DAY_MS;
+    while (low < high) {
+      const mid = Math.floor((low + high) / 2);
+      if (before(clock(mid).day)) low = mid + 1;
+      else high = mid;
+    }
+    return low;
+  }
+  const first = boundary(range.from.getTime(), day => day < from);
+  const end = boundary(range.to.getTime() + 1, day => day <= to);
+  return { from: new Date(first), to: new Date(end - 1), localDay: (at: string) => clock(Date.parse(at)).day };
+}
+
 export function daysBetween(from: string, to: string): string[] {
   const days: string[] = [];
   for (let at = Date.parse(`${from}T00:00:00Z`); at <= Date.parse(`${to}T00:00:00Z`); at += DAY_MS) {
@@ -47,6 +71,10 @@ export function insightReadRange(from: string, to: string): { from: Date; to: Da
 const freshInput = (row: UsageRow) => Math.max(0, count(row.input) - Math.min(count(row.cachedInput), count(row.input)));
 
 function addTokens(into: InsightTokens, row: UsageRow): void {
+  const measured = hasTokenMeasurement(row);
+  if (!measured || row.tokensPartial) into.unmeasuredTurns = (into.unmeasuredTurns ?? 0) + 1;
+  if (!measured) return;
+  if (row.tokensPartial) into.hasPartialTokens = true;
   into.input += freshInput(row);
   into.cachedInput += Math.min(count(row.cachedInput), count(row.input));
   into.output += count(row.output);
@@ -108,7 +136,8 @@ function entries(
     addTokens(entry, row);
     entry.turns += 1;
     const cost = price(row.costUsd);
-    if (cost !== null) {
+    if (cost === null) entry.unpriced = (entry.unpriced ?? 0) + 1;
+    else {
       entry.costUsd = (entry.costUsd ?? 0) + cost;
       if (isPlan(row)) {
         entry.planCostUsd = (entry.planCostUsd ?? 0) + cost;
@@ -142,7 +171,7 @@ export function summarizeInsights(
   for (const row of rows) {
     const at = Date.parse(row.at);
     if (!Number.isFinite(at)) continue;
-    const local = clock(row.startedAt && Number.isFinite(Date.parse(row.startedAt)) ? Date.parse(row.startedAt) : at);
+    const local = clock(at);
     if (local.day >= range.from && local.day <= range.to) current.push({ row, local });
     else if (local.day >= previousFrom && local.day <= previousTo) before.push({ row, local });
   }
@@ -168,8 +197,11 @@ export function summarizeInsights(
     const duration = rowDuration(row);
     if (duration !== null) { day.durationMs += duration; day.timedTurns += 1; }
     const model = usageGroupOf(row, "model").key;
-    day.models[model] = (day.models[model] ?? 0) + freshInput(row) + count(row.output);
-    day.modelCosts[model] = (day.modelCosts[model] ?? 0) + (cost ?? 0);
+    const measured = hasTokenMeasurement(row);
+    if (measured) day.models[model] = (day.models[model] ?? 0) + freshInput(row) + count(row.output);
+    if (!measured || row.tokensPartial) (day.unmeasuredModels ??= {})[model] = true;
+    if (cost === null) (day.unpricedModels ??= {})[model] = true;
+    else day.modelCosts[model] = (day.modelCosts[model] ?? 0) + cost;
     hours[local.weekday]![local.hour]! += 1;
   }
 

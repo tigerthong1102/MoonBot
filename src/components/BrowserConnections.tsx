@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import {copyText} from "@/lib/clipboard-write";
 import { Select } from "./Select";
 import { linkedAccountName } from "./AppTile";
@@ -79,6 +80,11 @@ function ReviewAction({account,initial}:{account:Account;initial:boolean}){
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [copied,setCopied]=useState(false);
+  useEffect(()=>{
+    if (!copied) return;
+    const timer = setTimeout(()=>setCopied(false),1500);
+    return ()=>clearTimeout(timer);
+  },[copied]);
   async function run(confirmed:boolean){
     if(busy|| (confirmed&&!review))return;
     setBusy(true);setError("");setResult("");setCopied(false);
@@ -111,7 +117,7 @@ function ReviewAction({account,initial}:{account:Account;initial:boolean}){
     {error&&<p role="alert" className="text-danger">{error}</p>}
     {result&&<div className="min-w-0 rounded-lg bg-menu p-2">
       <pre className="max-h-60 overflow-auto whitespace-pre-wrap break-all text-xs" dir="auto">{result}</pre>
-      <button className={minor} onClick={async()=>{if(await copyText(result)==="copied")setCopied(true);else{setError(t("apps.browser.copyFailed"));}}}>{copied?"✓ ":null}{t("common.copy")}</button>
+      <button className={minor} onClick={async()=>{setCopied(false);setError("");if(await copyText(result)==="copied")setCopied(true);else{setError(t("apps.browser.copyFailed"));}}} title={t("common.copy")}><ActionIcon label={t("common.copy")} name={copied ? "Check" : "Copy"} /></button>
     </div>}
   </>;
 }

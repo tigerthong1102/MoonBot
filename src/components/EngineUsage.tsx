@@ -1,11 +1,12 @@
 // Modified for StartupBot.
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type SyntheticEvent } from "react";
 import { createPortal } from "react-dom";
-import { CircleDashed } from "lucide-react";
+import { CircleDashed, Pause } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import { planDisplayName } from "@/lib/engine-name";
 import { useComposerLayout } from "@/lib/composer-layout";
+import { isLocalSelection, modelLimit, quotaText } from "@/lib/quota-display";
 import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
@@ -77,8 +78,12 @@ export function usePastLimitNotice(tool: NonNullable<Message["tool"]>, messageAt
   );
 }
 
-function useEngineUsage(engine: string | undefined): EngineLimit | undefined {
-  const limit = useEngineLimits().find((candidate) => candidate.engine === engine);
+interface UsageSelection { engine: string | undefined; model?: string }
+
+function useEngineUsage(engine: string | undefined, model: string | undefined): EngineLimit | undefined {
+  const instance = useStoreSelector(state => state.instances?.find(item => item.instanceId === engine));
+  const reading = useEngineLimits("current").find((candidate) => candidate.engine === engine);
+  const limit = modelLimit(reading, model, isLocalSelection(instance, model) || instance?.snapshot?.chatgptPlan);
   return reportsUsage(limit) ? limit : undefined;
 }
 
@@ -92,8 +97,13 @@ const GLYPH_WIDTH = BAR_STEP * USAGE_BARS - (BAR_STEP - BAR_WIDTH);
 const TONE_INK: Record<UsageTone, string> = { fine: "text-ink-tertiary", near: "text-warning", out: "text-danger" };
 const TONE_TRACK: Record<UsageTone, string> = { fine: "bg-ink-tertiary", near: "bg-warning", out: "bg-danger" };
 
+function UsagePause({ className }: { className?: string }) {
+  return <Pause aria-hidden="true" data-usage-pause="" size={GLYPH_HEIGHT} className={cn("shrink-0 text-warning", className)} />;
+}
+
 /** Four rising bars on whole pixels, filled for the usage left; at the limit every bar is empty and struck through. */
 export function UsageGlyph({ limit, className }: { limit: EngineLimit; className?: string }) {
+  if (limit.held) return <UsagePause className={className} />;
   const filled = usageBars(limit);
   const tone = usageTone(limit);
   const step = Math.round(TALLEST / 2 / (USAGE_BARS - 1));
@@ -117,6 +127,7 @@ const RING_INK: Record<UsageTone, string> = { fine: "text-success", near: "text-
 
 /** A ring drawn clockwise from the top for the usage left; at the limit it is empty and struck through. */
 export function UsageRing({ limit, className }: { limit: EngineLimit; className?: string }) {
+  if (limit.held) return <UsagePause className={className} />;
   const tone = usageTone(limit);
   const left = tone === "out" ? 0 : Math.max(0, 100 - (limit.usedPercent ?? 0));
   const middle = RING / 2;
@@ -182,12 +193,13 @@ export function UsageRows({ limit }: { limit: EngineLimit }) {
         </p>
       ) : (
         <>
-          {usageRows(limit).map((row) => (
+          {limit.held && <span className="text-[12px] text-ink-secondary">{limitLine(limit, now)}</span>}
+          {(!limit.held || !!limit.windows?.length) && usageRows(limit).map((row) => (
             <div key={row.window} data-usage-row={row.window} className="flex flex-col gap-1.5">
               <div className="flex items-baseline gap-3 text-[12px] leading-4">
                 <span className="shrink-0 text-ink-secondary">{windowLabel(row.window, limit.meter)}</span>
                 <span className={cn("ms-auto min-w-0 truncate text-end tabular-nums", row.tone === "fine" ? "text-ink" : TONE_INK[row.tone])}>
-                  <span className="font-medium">{row.tone === "out" ? t("limits.windowAtLimit") : t("planUsage.left", { remaining: row.left })}</span>
+                  <span className="font-medium">{row.tone === "out" ? t("limits.windowAtLimit") : t("planUsage.left", { remaining: quotaText(row.left) })}</span>
                   {row.resetsAt !== null && row.resetsAt > now && ` · ${t("limits.resets", { time: resetTime(row.resetsAt, now) })}`}
                 </span>
               </div>
@@ -226,17 +238,20 @@ export function UsageRows({ limit }: { limit: EngineLimit }) {
 
 /** One AI's rows, the bot's own to begin with. When another connected AI reports usage too, a ring for each sits above
  * the rows, and pressing a ring shows that AI's rows. */
-function UsageOverview({ engine }: { engine: string | undefined }) {
+function UsageOverview({ engine, model, menu }: UsageSelection & { menu?: boolean }) {
   const instances = useStoreSelector((state) => state.instances);
-  const reported = useEngineLimits().filter(reportsUsage).map(limit => ({
-    ...limit, name: planDisplayName(limit.engine, limit.name),
-  }));
-  const unavailable = unavailableUsage(instances, reported);
+  const instance = instances.find(item => item.instanceId === engine);
+  const local = isLocalSelection(instance, model);
+  const reported = useEngineLimits("current").map(limit => limit.engine === engine
+    ? modelLimit(limit, model, local || instance?.snapshot?.chatgptPlan) : limit).filter(reportsUsage)
+    .map(limit => ({ ...limit, name: planDisplayName(limit.engine, limit.name) }));
+  const unavailable = unavailableUsage(instances, reported).filter(item => !local || item.engine !== engine);
   const limits: EngineLimit[] = [...reported, ...unavailable];
   const [picked, setPicked] = useState<string>();
+  if (!limits.length) return null;
   const shown = limits.find((limit) => limit.engine === picked) ?? limits.find((limit) => limit.engine === engine);
   const now = Date.now();
-  return (
+  const overview = (
     <div className="flex flex-col gap-2.5">
       {(limits.some((limit) => limit.engine !== engine) || unavailable.length > 0) && (
         <div data-usage-rings role="group" aria-label={t("limits.title")} className="-mx-1.5 flex flex-wrap gap-1">
@@ -258,6 +273,7 @@ function UsageOverview({ engine }: { engine: string | undefined }) {
       {shown && <UsageRows limit={shown} />}
     </div>
   );
+  return menu ? <div data-usage-menu className="shrink-0 border-b-[0.5px] border-ink/10 px-3.5 py-2.5">{overview}</div> : overview;
 }
 
 const HOVER_OPEN_MS = 250;
@@ -266,7 +282,7 @@ const CARD_WIDTH = 272;
 const CARD_GAP = 8;
 const keep = (event: SyntheticEvent) => event.stopPropagation();
 
-function UsageCard({ limit, anchor, onEnter, onLeave }: { limit: EngineLimit; anchor: DOMRect; onEnter: () => void; onLeave: () => void }) {
+function UsageCard({ engine, model, anchor, onEnter, onLeave, name }: UsageSelection & { name: string; anchor: DOMRect; onEnter: () => void; onLeave: () => void }) {
   const below = anchor.top < window.innerHeight / 2;
   const style: CSSProperties = {
     position: "fixed", width: CARD_WIDTH,
@@ -275,9 +291,9 @@ function UsageCard({ limit, anchor, onEnter, onLeave }: { limit: EngineLimit; an
   };
   // A portal still bubbles React events to the model button it was opened from, which would open the model menu.
   return (
-    <div data-usage-card role="group" aria-label={limit.name} style={style} className="menu-surface z-[90] px-3 py-2.5"
+    <div data-usage-card role="group" aria-label={name} style={style} className="menu-surface z-[90] px-3 py-2.5"
       onPointerEnter={onEnter} onPointerLeave={onLeave} onPointerDown={keep} onMouseDown={keep} onClick={keep} onKeyDown={keep}>
-      <UsageOverview engine={limit.engine} />
+      <UsageOverview engine={engine} model={model} />
     </div>
   );
 }
@@ -285,8 +301,8 @@ function UsageCard({ limit, anchor, onEnter, onLeave }: { limit: EngineLimit; an
 /** The usage left as bars inside the model button, with every window in a card on hover. `compact` hides the bars in
  * the narrow chat header while there is plenty left. The words are in the button's name for screen readers, and the
  * same rows open at the top of the model menu for keyboard and touch. */
-export function UsageBars({ engine, compact = false, hover = true, className }: { engine: string | undefined; compact?: boolean; hover?: boolean; className?: string }) {
-  const limit = useEngineUsage(engine);
+export function UsageBars({ engine, model, compact = false, hover = true, className }: UsageSelection & { compact?: boolean; hover?: boolean; className?: string }) {
+  const limit = useEngineUsage(engine, model);
   // The person may ask a bot for one ring instead (src/lib/composer-layout.ts); a click on it opens Spending.
   const ring = useComposerLayout().usage === "ring", dispatch = useStoreDispatch();
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
@@ -312,7 +328,7 @@ export function UsageBars({ engine, compact = false, hover = true, className }: 
       {ring ? <UsageRing limit={limit} className={compact && tone === "fine" ? "@max-4xl/chathead:hidden" : undefined} />
         : <UsageGlyph limit={limit} className={compact && tone === "fine" ? "@max-4xl/chathead:hidden" : undefined} />}
       <span className="sr-only">{limitLine(limit, Date.now(), ", ")}</span>
-      {anchor && createPortal(<UsageCard limit={limit} anchor={anchor} onEnter={() => enter()} onLeave={leave} />, document.body)}
+      {anchor && createPortal(<UsageCard engine={limit.engine} model={model} name={limit.name} anchor={anchor} onEnter={() => enter()} onLeave={leave} />, document.body)}
     </span>
   );
 }
@@ -321,17 +337,14 @@ export function UsageBars({ engine, compact = false, hover = true, className }: 
 export const USAGE_WARN_WIDENS = "@max-4xl/chathead:has-[[data-usage-warn]]:w-auto @max-4xl/chathead:has-[[data-usage-warn]]:gap-1.5 @max-4xl/chathead:has-[[data-usage-warn]]:px-2";
 
 /** The rows at the top of the open model menu, with a ring for every connected AI that reports usage. */
-export function UsageMenuRows({ engine }: { engine: string | undefined }) {
-  const instances = useStoreSelector((state) => state.instances);
-  const limits = useEngineLimits();
-  if (!limits.some(reportsUsage) && !unavailableUsage(instances, limits).length) return null;
-  return <div data-usage-menu className="shrink-0 border-b-[0.5px] border-ink/10 px-3.5 py-2.5"><UsageOverview engine={engine} /></div>;
+export function UsageMenuRows(selection: UsageSelection) {
+  return <UsageOverview {...selection} menu />;
 }
 
 /** A phone's header has no model button: near or at the limit, the bars stand alone and open the bot's model. */
-export function UsageAlert({ engine }: { engine: string | undefined }) {
+export function UsageAlert({ engine, model }: UsageSelection) {
   const dispatch = useStoreDispatch();
-  const limit = useEngineUsage(engine);
+  const limit = useEngineUsage(engine, model);
   if (!limit || usageTone(limit) === "fine") return null;
   const line = limitLine(limit, Date.now(), ", ");
   return (

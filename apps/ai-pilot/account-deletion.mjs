@@ -1,7 +1,7 @@
 import {randomBytes,randomUUID} from "node:crypto";
 import {digest,Fault} from "./ledger.mjs";
 
-const pending=["issuer-and-devices","shared-inbox-and-files","connected-apps","provider-keys","backups","financial-retention-review"];
+const pending=["issuer-and-devices","web-pins-and-notes","shared-inbox-and-files","connected-apps","provider-keys","backups","financial-retention-review"];
 const confirmation="erase-personal-gateway-data-and-request-account-review";
 
 function proof(value) {

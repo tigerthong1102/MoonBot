@@ -416,3 +416,15 @@ dialog summary { min-height: 44px; padding-block: .65rem; cursor: pointer; }
 }
 #zaloShop:not([hidden]) { display:inline-flex; align-items:center; justify-content:center; gap:5px; min-height:44px; }
 #zaloShop .zalo-symbol { flex:none; }
+
+.ui-button.compact-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 6px;
+}
+@media (pointer: coarse) {
+  .ui-button.compact-action { min-width: 44px; min-height: 44px; }
+}

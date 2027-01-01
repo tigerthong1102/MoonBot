@@ -5,6 +5,7 @@
 // first press takes the browser, Shift+Escape returns to the address bar, a larger frame cap is sent in place rather
 // than by reconnecting, so the person keeps the browser they hold, and the page's dropdown lists, cursor shape and HTTP
 // sign-in are drawn here.
+import { ActionIcon } from "@/components/ActionIcon";
 import { Download, FileUp, Loader2, X } from "lucide-react";
 import {
   type FormEvent,
@@ -864,7 +865,7 @@ export function StreamSurface(props: {
                 ) : notice.kind === "clipboard" ? (
                   <>
                     <span className="min-w-0 truncate">{t("browser.notice.copied")}</span>
-                    <button type="button" className="shrink-0 rounded-md bg-accent px-2 py-0.5 text-accent-ink" onClick={() => { void copyText(notice.text); dismiss(notice.id); }}>{t("common.copy")}</button>
+                    <button type="button" className="shrink-0 rounded-md bg-accent px-2 py-0.5 text-accent-ink" onClick={() => { void copyText(notice.text); dismiss(notice.id); }} title={t("common.copy")}><ActionIcon label={t("common.copy")} name="Copy" /></button>
                   </>
                 ) : <span role="alert" className="min-w-0 text-danger">{notice.message}</span>}
                 <button type="button" aria-label={t("browser.dialog.dismiss")} className="shrink-0 rounded-md p-0.5 text-ink-secondary hover:bg-inset" onClick={() => dismiss(notice.id)}><X size={12} /></button>

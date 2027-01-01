@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { KenFigures } from "./KenFigures";
 import { KenCycle } from "./KenCycle";
 import { Activity, ArrowRight, CircleAlert, ClipboardList, MessageSquareText } from "lucide-react";
@@ -5,7 +6,7 @@ import { roomQuestion } from "@/lib/replies";
 import { useStoreDispatch } from "@/state/store-select";
 import { useModalDialog } from "@/hooks/use-modal-dialog";
 import { Layer } from "./Layer";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
 import type { Group, GroupTask, Message } from "@/state/store";
 import { api } from "@/state/api";
@@ -36,7 +37,7 @@ function KenReport({ messages, task, close }: { messages: readonly Message[]; ta
     close();
     dispatch({ type: "focusMessage", threadId: task.threadId, messageId: report.id });
   };
-  return <section className="mt-4 rounded-xl border border-hairline p-4 text-sm">
+  return <section className="mt-4 rounded-xl border border-hairline p-4 text-[length:var(--chat-text-font-size,15px)]">
     <div className="flex flex-wrap items-center justify-between gap-1">
       <h3 className="font-semibold">Ken</h3>
       <time className="text-xs text-ink-secondary">{new Date(report.at).toLocaleString()}</time>
@@ -47,7 +48,7 @@ function KenReport({ messages, task, close }: { messages: readonly Message[]; ta
         {heading && <strong><KenFigures text={heading}/> </strong>}<KenFigures text={(body ?? line).replaceAll("**", "")}/>
       </p>;
     })}
-    <button type="button" onClick={jump} className="mt-2 ui-button touch:min-h-11 touch:min-w-11 gap-1">
+    <button type="button" onClick={jump} className="mt-2 ui-button min-h-9 min-w-9 touch:min-h-11 touch:min-w-11 gap-1">
       <MessageSquareText size={15} aria-hidden/>{t("room.kenSource")}
     </button>
   </section>;
@@ -80,6 +81,14 @@ export function KenTaskStatus({ group, task, messages, close, onSource }: { grou
   const archived = task.archivedAt !== undefined;
   const [edit, setEditing] = useState(false);
   const editing = edit && !archived;
+  const scopeId = useId();
+  const scopeNote = useRef<HTMLParagraphElement>(null);
+  const firstField = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (!editing) return;
+    firstField.current?.focus({ preventScroll: true });
+    scopeNote.current?.scrollIntoView?.({ block: "start" });
+  }, [editing]);
   useModalDialog(ref, () => { if (!pending) close(); });
   useEffect(() => {
     const dialog = ref.current!;
@@ -108,47 +117,48 @@ export function KenTaskStatus({ group, task, messages, close, onSource }: { grou
     className="ui-modal m-auto max-h-[88dvh] w-[min(524px,94vw)] flex-col overflow-auto text-ink open:flex"
     onCancel={e => { e.preventDefault(); if (!pending) close(); }}>
     <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-4">
-      <h2 id="ken-status-title" className="min-w-0 break-words text-xl font-semibold tracking-[-0.01em]">{t("room.kenStatus")}</h2>
-      <strong role="status" className="ui-chip bg-control">
+      <h2 id="ken-status-title" className="min-w-0 break-words text-[length:max(20px,var(--chat-text-font-size,15px))] font-semibold">{t("room.kenStatus")}</h2>
+      <strong role="status" title={t(phase)} className="ui-chip bg-control">
         {warning ? <CircleAlert size={15} className="text-warning" aria-hidden/> :
-          <Activity size={15} aria-hidden/>}{t(phase)}
+          <Activity size={15} aria-hidden/>}
+        <span>{t(phase)}</span>
       </strong>
     </header>
-    <div className="min-h-0 overflow-auto break-words px-5 py-4 text-sm">
-      <div dir="auto" className="text-xs font-medium text-ink-secondary">{group.name}{group.description && " · " + group.description}</div>
-      <div className="mt-1 text-base font-semibold" dir="auto">{roomQuestion(task.title)}</div>
+    <div className="relative min-h-0 overflow-auto overscroll-contain break-words px-5 py-4 text-[length:var(--chat-text-font-size,15px)]">
+      <div dir="auto" className="font-medium text-ink-secondary">{group.name}{group.description && " · " + group.description}</div>
+      <div className="mt-1 font-semibold" dir="auto">{roomQuestion(task.title)}</div>
       {!editing && <KenReport messages={messages} task={task} close={() => { close(); onSource?.(); }}/>}
       {!editing && group.kenReviewsAvailable === true && <KenCycle closed={archived || task.closedAt !== undefined} key={group.id + "/" + task.threadId} group={group} threadId={task.threadId}/>}
       <div className="mt-4 flex flex-wrap items-baseline justify-between gap-1 border-b border-hairline pb-2">
         <h3 className="font-semibold">{t("room.kenNotes")}</h3>
         {task.kenBrief && <time className="text-xs text-ink-secondary">{t("chat.preview.updated")} · {new Date(task.kenBrief.at).toLocaleString()}</time>}
       </div>
-      {editing && <p className="mt-3 text-xs leading-relaxed text-ink-secondary">{t("room.kenStatusScope")}</p>}
+      {editing && <p ref={scopeNote} id={scopeId} dir="auto" className="mt-3 scroll-mt-2 text-xs leading-relaxed text-ink-secondary">{t("room.kenStatusScope")}</p>}
       {fields.map(([key, label]) => {
         const Icon = key === "progress" ? ClipboardList : key === "blocker" ? CircleAlert : ArrowRight;
         const highlight = key === "blocker" && show?.blocker;
-        const caption = <span className="flex items-center gap-2 text-sm font-semibold">
-          <Icon size={16} className={highlight ? "text-warning" : "text-ink-secondary"} aria-hidden/>{t(label)}
+        const caption = <span className="flex items-center gap-2 text-[length:var(--chat-text-font-size,15px)] font-semibold">
+          <Icon size={16} className={highlight ? "text-warning" : Icon === ArrowRight ? "text-ink-secondary rtl:-scale-x-100" : "text-ink-secondary"} aria-hidden/>{t(label)}
         </span>;
         return editing ? <label key={key} className="mt-4 block">
           {caption}
-          <textarea rows={3} maxLength={160} dir="auto" disabled={pending || changed}
-            className="mt-1.5 block w-full resize-y rounded-lg border border-hairline bg-control px-3 py-2 text-sm leading-relaxed"
+          <textarea ref={key === "progress" ? firstField : undefined} aria-describedby={scopeId} rows={3} maxLength={160} dir="auto" disabled={pending || changed}
+            className="mt-1.5 block w-full resize-y rounded-lg border border-ink-tertiary bg-control px-3 py-2 text-[length:var(--chat-text-font-size,15px)] touch:text-[length:max(16px,var(--chat-text-font-size,15px))] leading-relaxed"
             value={draft[key]} onChange={event => { setFailed(false); setDraft({ ...draft, [key]: event.target.value }); }} />
         </label> : <section key={key} className="mt-4">{caption}
           <p className="mt-1 ps-6 leading-relaxed" dir="auto">{show?.[key] || "—"}</p>
         </section>;
       })}
-      {editing && (changed || failed) && <p role="alert" className="mt-2 text-sm">{t("room.kenStatusRefresh")}</p>}
+      {editing && (changed || failed) && <p role="alert" className="mt-2 text-[length:var(--chat-text-font-size,15px)]">{t("room.kenStatusRefresh")}</p>}
     </div>
-    <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-hairline px-5 py-3 text-sm">
-      <button type="button" className="ui-button touch:min-h-11 touch:min-w-11" disabled={pending} onClick={close}>{t("common.close")}</button>
-      {archived ? null : editing ? <button type="button" className="ui-button touch:min-h-11 touch:min-w-11 ui-button-primary"
-        disabled={pending || changed || !dirty} onClick={() => void save()}>{t("common.save")}</button> :
-        <button type="button" className="ui-button touch:min-h-11 touch:min-w-11" onClick={() => {
+    <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-hairline px-4 py-1.5 text-[length:var(--chat-text-font-size,15px)]">
+      <button type="button" className="ui-button min-h-9 min-w-9 touch:min-h-11 touch:min-w-11" disabled={pending} onClick={close} title={t("common.close")}><ActionIcon label={t("common.close")} name="X" /></button>
+      {archived ? null : editing ? <button type="button" className="ui-button min-h-9 min-w-9 touch:min-h-11 touch:min-w-11 ui-button-primary"
+        disabled={pending || changed || !dirty} onClick={() => void save()} title={t("common.save")}><ActionIcon label={t("common.save")} name="Check" /></button> :
+        <button type="button" className="ui-button min-h-9 min-w-9 touch:min-h-11 touch:min-w-11" onClick={() => {
           setDraft(task.kenBrief ?? { progress: "", blocker: "", next: "", at: 0 });
           setEditing(true);
-        }}>{t("kenGoal.company.edit")}</button>}
+        }} title={t("kenGoal.company.edit")}><ActionIcon label={t("kenGoal.company.edit")} name="Pencil" /></button>}
     </footer>
   </dialog></Layer>;
 }

@@ -94,8 +94,10 @@ export interface TaskUsage {
   /** null until any turn reported a cost — most engines never do */
   costUsd: number | null;
   turns: number;
+  /** Missing counts are stored as zero. A partial count is a lower bound. Older records omit this field. */
+  tokenCoverage?: "complete" | "partial" | "missing";
   /** the most recent settled turn on its own */
-  lastTurn?: { input: number; output: number; cachedInput?: number; costUsd: number | null };
+  lastTurn?: Pick<TaskUsage, "input" | "output" | "cachedInput" | "costUsd" | "tokenCoverage">;
   /** what filled the model's window on the last model call, and the window's size when known */
   context?: { tokens: number; window?: number };
 }
@@ -261,7 +263,7 @@ export const helperModelAllowed = (bot: { helperModel?: unknown }): boolean => b
 /** A bot as a client may see it. avatarUrl is always present (null when the
  * bot has none). */
 export interface WireBot extends DefaultBotFields, BotAccessFields {
-  councilRole?: "Ken" | "Claude" | "GPT" | "Grok" | "Gemini" | "DeepSeek" | "Qwen" | null;
+  councilRole?: "Ken" | "Claude" | "GPT" | "Grok" | "Gemini" | "DeepSeek" | "Qwen" | "Advisor" | null;
   /** Public identifier for group invitations, when assigned. */
   groupUsername?: string;
   waitingForTeammates?: boolean;
@@ -832,6 +834,7 @@ export interface WireGroup {
   kenBoardAvailable?: boolean;
   kenReviewsAvailable?: boolean;
   kenBoardIds?: string[];
+  kenBoardTasks?: Record<string, string>;
   kenBoardState?: "none" | "setup" | "ready";
   /** Computed from the usage ledger, not stored in groups.json. */
   usage?: GroupThreadUsage | null; /** Transient: the department's Chief of Staff, when this room is without it. Null clears an earlier value. */ chiefAbsent?: { botId: string; name: string } | null; /** The room's members that live in another of the person's places: who each is, where it lives, and whether it can be reached now ("off": the link is off or its place is unlinked; "missing": its place no longer has it). Only on a room that has one. */ farMembers?: Array<{ id: string; name: string; place: string; state: "ok" | "off" | "missing" }>;

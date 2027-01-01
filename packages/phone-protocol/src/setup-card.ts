@@ -1,5 +1,7 @@
 /** What clients draw the setup card under a new bot's greeting from. */
 export interface SetupCardFields {
+  /** Set by the server for the automatic welcome, including bots created with a role. Survives setup dismissal. */
+  initialGreeting?: true;
   /** A new bot's greeting while it has no role or instructions: clients that know it draw the setup card under the
    * text; `text` reads on its own for older ones. It stays once the card is answered, so the card can show the answer;
    * closing the card clears it. */

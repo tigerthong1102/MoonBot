@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Check, CircleAlert, ExternalLink, Eye, EyeOff, Loader2, TriangleAlert } from "lucide-react";
 import { sameFields, useStoreActions, useStoreSelector } from "@/state/store-select";
@@ -400,9 +401,7 @@ export function KeyRow({
       )}
       <span className="flex items-center justify-end gap-2">
         {replacing && <button type="button" className="settings-quiet cursor-pointer" onClick={cancelReplace}>{t("common.cancel")}</button>}
-        <button type="button" data-key-save className="ui-button ui-button-md rounded-full" disabled={!draft.trim() || busy !== null} onClick={() => void save(draft)}>
-          {t("common.save")}
-        </button>
+        <button type="button" data-key-save className="ui-button ui-button-md rounded-full" disabled={!draft.trim() || busy !== null} onClick={() => void save(draft)} title={t("common.save")}><ActionIcon label={t("common.save")} name="Check" /></button>
       </span>
     </div>
   );
@@ -443,9 +442,7 @@ export function KeyRow({
         </button>
       </div>
       <span className="flex shrink-0 items-center gap-2">
-        <button type="button" data-key-save className="ui-button" disabled={!draft.trim() || busy !== null} onClick={() => void save(draft)}>
-          {t("common.save")}
-        </button>
+        <button type="button" data-key-save className="ui-button" disabled={!draft.trim() || busy !== null} onClick={() => void save(draft)} title={t("common.save")}><ActionIcon label={t("common.save")} name="Check" /></button>
         {replacing && <button type="button" className="ui-button" onClick={cancelReplace}>{t("common.cancel")}</button>}
       </span>
     </div>

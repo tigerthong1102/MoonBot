@@ -35,6 +35,7 @@ export const storedCronScheduleSchema = z.object({
 export const storedLimitResetDefinition = {
   engine: z.string().regex(ENGINE_ID),
   repeat: z.enum(["once", "every_reset"]),
+  resetModel: z.string().trim().min(1).optional(),
 };
 export const storedLimitResetAtSchema = z.number().int().positive().max(MAX_DATE_MS).nullable();
 

@@ -14,7 +14,7 @@ struct KenStatusView: View {
 
     private func statusRow(_ label: LocalizedStringKey, _ icon: String, _ content: String?) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Label(label, systemImage: icon).font(.subheadline.weight(.semibold))
+            Label(label, systemImage: icon).font(CompanionType.content.weight(.semibold))
             Text(verbatim: value(content)).fixedSize(horizontal: false, vertical: true)
         }
         .padding(.vertical, 4)
@@ -33,11 +33,11 @@ struct KenStatusView: View {
     var body: some View {
         List {
             Section {
-                Text(verbatim: room.name).font(.subheadline).foregroundStyle(.secondary)
-                Text(verbatim: task.title).font(.headline)
-                if let scope = room.description, !scope.isEmpty { Text(verbatim: scope).font(.subheadline) }
+                Text(verbatim: room.name).font(CompanionType.content).foregroundStyle(.secondary)
+                Text(verbatim: task.title).font(CompanionType.content.weight(.semibold))
+                if let scope = room.description, !scope.isEmpty { Text(verbatim: scope).font(CompanionType.content) }
                 Label(phase, systemImage: task.kenBrief?.blocker.isEmpty == false || task.kenPulse == "issue"
-                    ? "exclamationmark.circle" : "waveform.path.ecg").font(.subheadline.bold())
+                    ? "exclamationmark.circle" : "waveform.path.ecg").font(CompanionType.content.bold())
             }
             if let report, let body = report.text {
                 Section {

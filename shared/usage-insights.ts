@@ -1,5 +1,8 @@
 /** Token counts as the insights page shows them: `input` is fresh input, without the cached part. */
 export interface InsightTokens {
+  /** Turns without measured tokens, including zero placeholders from older ledgers. */
+  unmeasuredTurns?: number;
+  hasPartialTokens?: boolean;
   input: number;
   cachedInput: number;
   output: number;
@@ -42,11 +45,17 @@ export interface InsightBucket extends InsightTokens {
   durationMs: number;
   timedTurns: number;
   models: Record<string, number>;
+  /** Models with unmeasured turns. A measured zero still has its own entry in `models`. */
+  unmeasuredModels?: Record<string, true>;
+  /** Model keys with at least one unpriced turn. Measured zero and no price are distinct. */
+  unpricedModels?: Record<string, true>;
   modelCosts: Record<string, number>;
 }
 
 /** A series or a leaderboard entry: a bot, a model, an engine or a person. */
 export interface InsightEntry extends InsightTokens {
+  /** Count of turns omitted from the priced subtotal. */
+  unpriced?: number;
   key: string;
   label: string;
   turns: number;
@@ -70,7 +79,7 @@ export interface UsageInsights {
   previous: InsightTotals;
   unit: "day" | "hour";
   buckets: InsightBucket[];
-  /** Turns started in each hour of each weekday, Sunday first: `hours[weekday][hour]`. */
+  /** Turns booked in each hour of each weekday, Sunday first: `hours[weekday][hour]`. */
   hours: number[][];
   models: InsightEntry[];
   bots: InsightEntry[];

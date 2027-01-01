@@ -235,9 +235,7 @@ export function ShareComputerPanel({ network, advanced, onBack, onShareTailnet, 
         <div data-share-address={chosen?.kind ?? (picked === CUSTOM ? CUSTOM : "none")} className="flex flex-col gap-2">
           <span className="flex flex-wrap items-center justify-between gap-3">
             <span className={LABEL}>{t("devices.share.address")}</span>
-            {(showPicker || loading) && <button type="button" data-share-refresh="" disabled={loading} onClick={() => void load()} className="settings-quiet max-w-full whitespace-normal text-[13px] max-sm:min-h-11 max-sm:min-w-11 inline-flex cursor-pointer items-center gap-1">
-              <RotateCw size={12} aria-hidden="true" className={cn(loading && "motion-safe:animate-spin")} />{t("devices.share.refresh")}
-            </button>}
+            {(showPicker || loading) && <button type="button" data-share-refresh="" disabled={loading} onClick={() => void load()} className="settings-quiet max-w-full whitespace-normal text-[13px] max-sm:min-h-11 max-sm:min-w-11 inline-flex cursor-pointer items-center gap-1" title={t("devices.share.refresh")} data-compact-action=""><RotateCw size={12} aria-hidden="true" className={cn(loading && "motion-safe:animate-spin")} /><span className="sr-only">{t("devices.share.refresh")}</span></button>}
           </span>
           {loading && !listed ? <p aria-busy="true" className={cn(BODY, "flex items-center gap-2")}><Loader2 size={14} aria-hidden="true" className="motion-safe:animate-spin" />{t("common.checking")}</p>
             : options.length === 0 && !customUsable ? <div data-share-none="" className="flex flex-col gap-1">

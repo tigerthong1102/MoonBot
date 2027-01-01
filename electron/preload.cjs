@@ -818,7 +818,9 @@ const bridge = {
     onChanged: subscribeToSignal("two-places:changed"),
   },
   paidPlanChat: sharedAccountEnabled && !desktopRemoteClient && process.argv.includes("--omb-company-desktop=1") ? {
-    status: () => ipcRenderer.invoke("paid-plan:status"),
+    status: billing => ipcRenderer.invoke("paid-plan:status", billing === true),
+    openBilling: (target, lang, scope) => navigator.userActivation?.isActive === true
+      ? ipcRenderer.invoke("paid-plan:billing", { target, lang, scope }) : Promise.resolve("failed"),
     prepare: model => ipcRenderer.invoke("paid-plan:prepare", { model: String(model) }),
     start: input => invokeWithPlainError("paid-plan:start", input),
     cancel: streamId => ipcRenderer.invoke("paid-plan:cancel", String(streamId)),

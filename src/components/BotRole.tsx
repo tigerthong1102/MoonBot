@@ -8,6 +8,33 @@ export function distinctRole(bot: Pick<Bot, "title" | "name">): string {
   return title.normalize().toLowerCase() === bot.name.trim().normalize().toLowerCase() ? "" : title;
 }
 
+export function botQualifiers(bots: readonly Pick<Bot, "id" | "name" | "title">[]) {
+  const normalize = (value: string) => value.trim().normalize().toLowerCase();
+  const groups = new Map<string, (typeof bots)[number][]>();
+  const result = new Map<string, string>();
+  for (const bot of bots) {
+    const name = normalize(bot.name);
+    const group = groups.get(name);
+    if (group) group.push(bot);
+    else groups.set(name, [bot]);
+  }
+  for (const group of groups.values()) {
+    if (group.length === 1) continue;
+    const counts = new Map<string, number>();
+    const roles = group.map(distinctRole);
+    for (const role of roles) {
+      const key = normalize(role);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    group.forEach((bot, index) => {
+      const role = roles[index];
+      const unique = role && counts.get(normalize(role)) === 1 && !/^#[0-9]+$/.test(role);
+      result.set(bot.id, unique ? role : "#" + (index + 1));
+    });
+  }
+  return result;
+}
+
 export function SidebarBotRole({ role }: { role: string }) {
   return (
     <span data-testid="bot-role" className="@container -ms-1.5 min-w-0 grow">

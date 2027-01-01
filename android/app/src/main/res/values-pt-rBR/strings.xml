@@ -485,7 +485,7 @@
     <string name="twin_profile_review">Salvar para revisão</string>
     <string name="phone_twin_sensitive">Remova credenciais ou dados de pagamento antes de salvar. O conteúdo bloqueado não foi salvo.</string>
     <string name="usage_account">Conta</string>
-    <string name="usage_add_ai_credits">Créditos do StartupBot</string>
+    <string name="usage_add_ai_credits">Comprar Startup AI Credit</string>
     <string name="usage_billing">Faturamento</string>
     <string name="usage_plan_period_end">Fim do período atual</string>
     <string name="usage_plan_auto_renew">Renovação automática</string>
@@ -554,9 +554,9 @@
     <string name="always_on_notification_title">O StartupBot está em segundo plano</string>
     <string name="always_on_notification_text">A conexão em segundo plano está ativada.</string>
     <string name="ui_room_council">Conselho de IA</string>
-    <string name="ui_council_setup">Escolha um CEO e 2 a 3 consultores com modelos distintos. Ao salvar, os bots entrarão no grupo.</string>
+    <string name="ui_council_setup">Escolha um CEO e pelo menos dois consultores com modelos distintos. Ao salvar, os bots entrarão no grupo.</string>
     <string name="ui_council_twin">O AI Twin só usa respostas aprovadas para este grupo. Configure-as no AI Twin pelo computador.</string>
-    <string name="ui_council_missing">Escolha um CEO e 2 a 3 consultores. Cada bot deve usar um modelo ativo diferente. Nenhuma chamada de IA foi feita.</string>
+    <string name="ui_council_missing">Escolha um CEO e pelo menos dois consultores. Cada bot deve usar um modelo ativo diferente. Nenhuma chamada de IA foi feita.</string>
     <string name="ui_ken_status_notes">Notas</string>
     <string name="ui_ken_status_source">Fonte</string>
     <string name="ui_ken_status_title">Status</string>
@@ -572,7 +572,7 @@
     <string name="ui_ken_status_reply">Respondida</string>
     <string name="ui_ken_status_open">Aberta</string>
     <string name="ui_ken_status_close">Fechar</string>
-    <string name="ui_room_ken_board">Conselho do Ken · 5 a 7 chamadas de IA, tokens extras</string>
+    <string name="ui_room_ken_board">Conselho do Ken · %1$s chamadas de IA, tokens extras</string>
     <string name="ui_room_council_critique">Incluir rodada de críticas</string>
     <string name="ai_twin_title">AI Twin</string>
     <string name="ai_twin_question">Perguntar ao AI Twin</string>
@@ -602,6 +602,16 @@
     <string name="settings_always_on">Ativada</string>
     <string name="usage_plan_draft">Criar rascunho de resposta usando a franquia do plano</string>
     <string name="usage_detail_tokens">Total de tokens</string>
+    <string name="quota_day">Tokens por dia</string>
+    <string name="quota_window_monthly">Mensalmente</string>
+    <string name="quota_month">Tokens por mês</string>
+    <string name="quota_unattended">Ao atingir o limite, só as tarefas sem supervisão param.</string>
+    <string name="quota_everything">Ao atingir o limite, todas as tarefas param, inclusive o envio de mensagens.</string>
+    <string name="quota_title">Uso e limites</string>
+    <string name="quota_left">Restante</string>
+    <string name="quota_all_today">Todos os bots hoje (UTC)</string>
+    <string name="quota_daily_api">Limite de gastos com API hoje no StartupBot (UTC)</string>
+    <string name="quota_paused">Em pausa</string>
     <string name="usage_detail_input">Entrada</string>
     <string name="usage_detail_output">Saída</string>
     <string name="usage_detail_models">Por modelo</string>

@@ -40,7 +40,6 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -87,7 +86,7 @@ import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun AgentProfileSheet(bot: Bot, modelOnly: Boolean = false, onDismiss: () -> Unit, onOpenOverview: (String) -> Unit) {
+internal fun AgentProfileSheet(bot: Bot, modelOnly: Boolean = false, councilDefault: Boolean = false, onDismiss: () -> Unit, onOpenOverview: (String) -> Unit) {
     androidx.compose.runtime.LaunchedEffect(Unit) { ProductAnalytics.log(ProductAnalytics.Event.Agent) }
     val environment = LocalCompanion.current
     val session = environment.session
@@ -97,9 +96,13 @@ internal fun AgentProfileSheet(bot: Bot, modelOnly: Boolean = false, onDismiss: 
     val lifecycleOwner = LocalLifecycleOwner.current
     val player = environment.voicePreview
 
-    val opened = remember { bot.forTask(bot.threadId) ?: bot }
+    val connection by session.connection.collectAsState()
+    val paired = connection?.isMobileAccount == false
+    val canEditDefault = connection?.canAdministerComputer == true
+    var editsBotDefault by rememberSaveable(bot.id, councilDefault) { mutableStateOf(councilDefault) }
+    val opened = remember(bot.id, councilDefault) { if (councilDefault) bot else bot.forTask(bot.threadId) ?: bot }
     val current = state.bot(opened.id) ?: opened
-    val currentTask = current.forTask(opened.threadId)
+    val currentTask = if (editsBotDefault) current else current.forTask(opened.threadId)
 
     var form by rememberSaveable(stateSaver = ProfileFormSaver) {
         mutableStateOf(ProfileForm.of(opened))
@@ -115,7 +118,9 @@ internal fun AgentProfileSheet(bot: Bot, modelOnly: Boolean = false, onDismiss: 
 
     var instances by remember { mutableStateOf<List<Instance>>(emptyList()) }
     var modelsLoaded by remember { mutableStateOf(false) }
-    var savedModel by remember { mutableStateOf(opened.modelSelection) }
+    var savedModel by remember(opened.id, opened.threadId, editsBotDefault) {
+        mutableStateOf(currentTask?.modelSelection ?: opened.modelSelection)
+    }
     var selectedInstanceId by rememberSaveable { mutableStateOf(opened.modelSelection.instanceId) }
     var selectedModelId by rememberSaveable { mutableStateOf(opened.modelSelection.model) }
     var selectedEffort by rememberSaveable { mutableStateOf((opened.modelSelection.variant ?: opened.modelSelection.effort).orEmpty()) }
@@ -203,18 +208,18 @@ internal fun AgentProfileSheet(bot: Bot, modelOnly: Boolean = false, onDismiss: 
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
                 Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-                    TextButton(
+                    androidx.compose.material3.IconButton(
                         onClick = onDismiss,
                         enabled = !savingPortrait,
                         modifier = Modifier.align(Alignment.CenterStart),
-                    ) {
-                        Text(stringResource(R.string.ui_done))
-                    }
+                    ) { CompactGlyph(R.string.ui_close) }
                     Text(
-                        text = stringResource(if (modelOnly && owner == null) R.string.ui_model else R.string.ui_bot_settings),
-                        fontSize = CompanionType.title,
+                        text = if (councilDefault && current.name.isNotBlank()) {
+                            listOfNotNull(current.name, directoryBotQualifiers(state.bots)[current.id]).joinToString(" · ")
+                        } else stringResource(if (modelOnly && owner == null) R.string.ui_model else R.string.ui_bot_settings),
+                        fontSize = if (councilDefault) CompanionType.content else CompanionType.title,
                         fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.align(Alignment.Center),
+                        modifier = Modifier.align(Alignment.Center).padding(horizontal = MIN_TOUCH_TARGET),
                     )
                 }
 
@@ -226,7 +231,7 @@ internal fun AgentProfileSheet(bot: Bot, modelOnly: Boolean = false, onDismiss: 
                     )
                 }
 
-                FormSection(header = stringResource(R.string.ui_model), footer = if (modelOnly) null else ModelRules.FOOTER) {
+                FormSection(header = stringResource(if (councilDefault) R.string.ui_agent else R.string.ui_model), footer = if (modelOnly) null else ModelRules.FOOTER) {
                     val instanceChoices = ModelRules.instanceChoices(instances, savedModel)
                     if (!modelsLoaded) {
                         Row(
@@ -261,7 +266,28 @@ internal fun AgentProfileSheet(bot: Bot, modelOnly: Boolean = false, onDismiss: 
                                 )
                             }
                         }
-                        if (!modelOnly) ChoicePicker(
+                        if (canEditDefault && !councilDefault) {
+                            ChoicePicker(
+                                label = stringResource(R.string.ui_model),
+                                choices = listOf(
+                                    VoiceChoice(id = "chat", label = stringResource(R.string.ui_chat), detail = null, enabled = !busy),
+                                    VoiceChoice(id = "agent", label = stringResource(R.string.ui_agent), detail = null, enabled = !busy),
+                                ),
+                                selected = if (editsBotDefault) "agent" else "chat",
+                                onSelect = { scopeId ->
+                                    if (!busy && editsBotDefault != (scopeId == "agent")) {
+                                        val profile = liveBot()
+                                        val target = if (scopeId == "agent") profile else profile.forTask(opened.threadId)
+                                        if (target != null) {
+                                            editsBotDefault = scopeId == "agent"
+                                            savedModel = target.modelSelection
+                                            showModel(savedModel)
+                                        }
+                                    }
+                                },
+                            )
+                        }
+                        if (paired) ChoicePicker(
                             label = stringResource(R.string.ui_provider),
                             choices = providerRows,
                             selected = selectedInstanceId,
@@ -307,7 +333,7 @@ internal fun AgentProfileSheet(bot: Bot, modelOnly: Boolean = false, onDismiss: 
                         ActionRow(
                             text = stringResource(R.string.ui_apply_model),
                             icon = Icons.Filled.Check,
-                            enabled = !busy && currentTask != null && ModelRules.canApply(
+                            enabled = !busy && (!editsBotDefault || canEditDefault) && currentTask != null && ModelRules.canApply(
                                 loaded = modelsLoaded,
                                 botBusy = currentTask?.busy,
                                 instance = selectedInstance,
@@ -318,8 +344,8 @@ internal fun AgentProfileSheet(bot: Bot, modelOnly: Boolean = false, onDismiss: 
                                 scope.launch {
                                     busy = true
                                     try {
-                                        val target = liveBot().forTask(opened.threadId) ?: return@launch
-                                        val updated = session.updateModel(modelDraft, target)
+                                        val target = if (editsBotDefault) opened else liveBot().forTask(opened.threadId) ?: return@launch
+                                        val updated = session.updateModel(modelDraft, target, botDefault = editsBotDefault)
                                         if (updated != null) {
                                             savedModel = updated.modelSelection
                                             showModel(updated.modelSelection)

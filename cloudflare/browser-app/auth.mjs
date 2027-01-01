@@ -190,7 +190,7 @@ export async function authorize(request, env, dispatch) {
     let revoked = false;
     if (!auth.temporary) try { revoked = (await account("/api/auth/sign-out",{},auth.token)).ok; } catch {}
     const res = json({signedOut:true,revoked},200,{"clear-site-data":'"cache", "storage"'});
-    for(const name of [session,login,provider,flowCookie,"__Host-sb-apps","__Host-sb-app-link"])cookie(res,name);
+    for(const name of [session,login,provider,flowCookie,"__Host-sb-order","__Host-sb-apps","__Host-sb-app-link"])cookie(res,name);
     return clearExtra(request,res);
   }
   if (write && !(await env.MUTATE.limit({key:auth.userId})).success) return fail(429,"Try again later");

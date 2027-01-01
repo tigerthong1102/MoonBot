@@ -5,7 +5,7 @@ import type { ComputerHelpRef } from "../../shared/wire";
 import { appSwitchPatch, botAppScope } from "@/lib/bot-app-access";
 import { loadAppCatalog } from "@/lib/app-catalog-cache";
 import { cn } from "@/lib/cn";
-import { copyText } from "@/lib/copy-text";
+import { useCopyFeedback } from "@/lib/copy-text";
 import { pollConnector } from "@/lib/connector-poll";
 import { reserveConnectionPage } from "@/lib/connector-oauth";
 import type { ConnectorStatus } from "@/lib/connector-status";
@@ -96,6 +96,7 @@ export function HandoffSuggestion({ app, status, request, botName, initialPhase 
   const admin = useOwnerOrAdmin();
   const [phase, setPhase] = useState<SuggestionPhase>(initialPhase);
   const [link, setLink] = useState<string | null>(null);
+  const feedback = useCopyFeedback(link ?? "");
   const [gone, setGone] = useState(() => dismissedBefore(request.messageId));
   const stopPoll = useRef<(() => void) | null>(null);
   useEffect(() => () => stopPoll.current?.(), []);
@@ -161,7 +162,12 @@ export function HandoffSuggestion({ app, status, request, botName, initialPhase 
       </div>
       {phase === "waiting" && <button type="button" onClick={reopen} className={ASK_QUIET_BUTTON}>{t("handoff.suggest.reopen")}</button>}
       {phase === "blocked" && link && (
-        <button type="button" onClick={() => void copyText(link)} className={ASK_QUIET_BUTTON}><Copy size={13} aria-hidden="true" />{t("handoff.suggest.copy")}</button>
+        <button type="button" onClick={feedback.copy} className={ASK_QUIET_BUTTON} title={t("handoff.suggest.copy")} data-compact-action="">
+          {feedback.state === "copied" ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
+          <span aria-live="polite" className={feedback.state === "failed" ? "text-danger" : "sr-only"}>
+            {t(feedback.state === "copied" ? "chat.code.copiedShort" : feedback.state === "failed" ? "common.copyFailed" : "handoff.suggest.copy")}
+          </span>
+        </button>
       )}
       {(phase === "ready" || phase === "checking" || phase === "starting" || trouble) && (
         <button type="button" onClick={() => void connect()} disabled={phase === "checking" || phase === "starting"} aria-busy={phase === "starting" || undefined}

@@ -3,6 +3,7 @@ const metric = /^(?:\p{L}[\p{L}\p{M}\d]{0,15}(?: *\+ *\p{L}[\p{L}\p{M}\d]{0,15})
 const currencies = new Set([...Intl.supportedValuesOf("currency"), "USDT", "USDC"]);
 
 const ambiguousWords = new Set(["ALL", "TOP", "TRY", "CUP", "PEN", "COP", "GEL", "MAD", "BOB"]);
+export const ambiguousCurrencyWord = token => ambiguousWords.has(token.toUpperCase());
 function labelUnits(label) {
   const units = new Set();
   const name = label.replace(/ *= *$/u, "");

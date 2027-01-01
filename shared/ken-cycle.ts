@@ -83,6 +83,7 @@ type Report = {
   structured?: boolean;
   reviewRows?: { offers: string[]; covers: string[] };
   treasuryCheck?: boolean;
+  verifyOpening?: boolean;
   asOf: number; source: string; headroom: number;
   decision: { pick: number | null; basis: string; next: string; reverse: string };
   analysis: {

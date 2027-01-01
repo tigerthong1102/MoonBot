@@ -4,7 +4,7 @@ import {BrowserVoiceSettings} from "./BrowserVoice";
 import {BrowserMedia} from "./BrowserMedia";
 import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
-import { activeLocale, t } from "@/lib/i18n";
+import { activeLocale, modelScopeLabel, t } from "@/lib/i18n";
 import { serverFetch } from "@/lib/relay-server";
 import { api } from "@/state/api";
 import type { Bot, BotAnnouncement, InstanceInfo } from "@/state/store";
@@ -42,6 +42,8 @@ function BotModel({ bot, bots, changeBot, instances }: {
   const value=pending || current;
   const instance=instances.find(i=>value.startsWith(i.instanceId+":"));
   const option=instance?.models.options.find(o=>instance.instanceId+":"+o.id===value);
+  const scope=threadOnly && task ? t("memoryPage.thisThread")+" · "+task.title : modelScopeLabel("model.section.default");
+  const modelName=instance && option ? instance.displayName+" · "+(option.label || option.id) : value+" · "+t("model.simple.unavailable");
   const [nextLevel,changeLevel]=useState<string>();
   const levels=option?.effortLevels??[];
   const level=nextLevel ?? (value===current?selected.effort:"") ?? "";
@@ -49,8 +51,20 @@ function BotModel({ bot, bots, changeBot, instances }: {
   const changeProvider=instance && selected.instanceId!==instance.instanceId;
   const busy=state==="busy";
   const search={label:t("model.search"), empty:t("model.simple.noModels"), terms:new Map<string, string[]>()};
+  const botPicker=bots.length>1 && <Select aria-label={t("usage.history.byBot")} value={bot.id} disabled={busy}
+    onChange={e=>changeBot(e.target.value)} className="flex-1 min-w-0">
+    {bots.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}
+  </Select>;
+  if (bot.switchingTo) return <SettingsGroup block="ai-model" label={t("model.simple.botsModel",{name:bot.name})}>
+    <SettingsRows>
+      <div className="flex min-w-0 flex-wrap items-center gap-2 px-4 py-3">
+        <SettingsLook.Provider value={false}>{botPicker}</SettingsLook.Provider>
+        <p role="status" className="text-sm text-ink-secondary">{t("botOverview.loading")}</p>
+      </div>
+    </SettingsRows>
+  </SettingsGroup>;
   async function save() {
-    if (!instance || !option || busy || unchanged) return;
+    if (!instance || !option || busy || unchanged || bot.busy || (threadOnly && !task)) return;
     setState("busy");
     try {
       await flushBotPatches(bot.id);
@@ -68,21 +82,18 @@ function BotModel({ bot, bots, changeBot, instances }: {
       <div className="grid min-w-0 gap-3 px-4 py-3">
         <SettingsLook.Provider value={false}>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          {bots.length>1 && <Select aria-label={t("usage.history.byBot")} value={bot.id} disabled={busy}
-            onChange={e=>changeBot(e.target.value)} className="flex-1 min-w-0">
-            {bots.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}
-          </Select>}
-          {task && <Select aria-label={t("model.section.default")} data-model-scope="" className="flex-1 min-w-0"
+          {botPicker}
+          {task && <Select aria-label={scope} data-model-scope="" className="flex-1 min-w-0"
             value={threadOnly?"thread":"bot"} disabled={busy}
             onChange={e=>{setThreadOnly(e.target.value==="thread");setPending("");changeLevel(undefined);setState("idle");}}>
-            <option value="bot">{t("model.section.default")}</option>
+            <option value="bot">{modelScopeLabel("model.section.default")}</option>
             <option value="thread">{t("memoryPage.thisThread")} · {task.title}</option>
           </Select>}
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <Select aria-label={t("model.simple.model")} data-web-model="" search={search} dir="ltr" className="flex-1 min-w-0" disabled={busy}
+          <Select aria-label={[scope, t("model.simple.model"), modelName].join(" · ")} data-web-model="" search={search} dir="ltr" className="flex-1 min-w-0" disabled={busy}
             value={value} onChange={e=>{setPending(e.target.value);changeLevel(undefined);setState("idle");}}>
-            {!option && <option disabled value={value}>{value} · {t("model.simple.unavailable")}</option>}
+            {!option && <option disabled value={value}>{modelName}</option>}
             {instances.map(i=><optgroup key={i.instanceId} label={i.displayName}>
               {i.models.options.map(o=><option key={o.id} value={i.instanceId+":"+o.id}>{i.displayName} · {o.label || o.id}</option>)}
             </optgroup>)}
@@ -98,7 +109,7 @@ function BotModel({ bot, bots, changeBot, instances }: {
             </span>
           </label>}
           <button type="button" data-model-save="" className="ui-button ui-button-lg min-h-10" onClick={()=>void save()}
-             disabled={!option || busy || unchanged || bot.busy}>{busy?"…":t("common.save")}</button>
+             disabled={!option || busy || unchanged || bot.busy || (threadOnly && !task)}>{busy?"…":t("common.save")}</button>
         </div>
         </SettingsLook.Provider>
         {instance && <div className="flex flex-wrap items-center justify-between gap-x-3">
@@ -206,12 +217,12 @@ export function ProviderSettings({vault=false}:{vault?:boolean}={}) {
     </ProviderSettingsRow>;
   };
   return <>
-    {!vault && bot && <BotModel key={bot.id+bot.threadId} bot={bot} bots={bots} changeBot={changeBot} instances={instances}/>}
+    {!vault && bot && <BotModel key={JSON.stringify([bot.id,bot.threadId])} bot={bot} bots={bots} changeBot={changeBot} instances={instances}/>}
     <SettingsGroup block="providers" label={t("settings.ai.providers")} actions={
       <button type="button" className="settings-quiet flex items-center gap-1.5" disabled={refresh==="busy"} onClick={async()=>{
         setRefresh("busy");
         try {await refreshInstances({reportErrors:true});setRefresh("idle");} catch {setRefresh("failed");}
-      }}><RefreshCw size={14} className={refresh==="busy"?"animate-spin":""}/>{t("planUsage.refresh")}</button>}>
+      }} title={t("planUsage.refresh")} data-compact-action=""><RefreshCw size={14} className={refresh==="busy"?"animate-spin":""} aria-hidden="true" /><span className="sr-only">{t("planUsage.refresh")}</span></button>}>
       {refresh==="failed" && <p role="alert" className="text-sm text-danger">{t("settings.account.connectionFailed")}</p>}
       <SettingsRows icons>
         {featured.filter(connected).map(p=>row(p))}

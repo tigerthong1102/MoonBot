@@ -55,9 +55,13 @@ export function useBusinessApps({web,enabled,search,category,connected,initial}:
     const c=new AbortController();
     const reset=()=>{c.abort();setOpen(undefined);setInventory(blank);setVersion(n=>n+1);};
     const off=window.ogb?.personalAccount?.onChange?.(reset);
-    void businessRequest<{binding:string}>(web,"identity",{},c.signal)
-      .then(({binding})=>businessRequest<Inventory>(web,"list",{binding},c.signal))
-      .then(data=>{if(!c.signal.aborted)setInventory(data);}).catch(()=>{if(!c.signal.aborted)setInventory(blank);});
+    const loadInventory=async()=>{
+      if(!web && !await window.ogb?.personalAccount?.state())return blank;
+      if(c.signal.aborted)return blank;
+      const {binding}=await businessRequest<{binding:string}>(web,"identity",{},c.signal);
+      return businessRequest<Inventory>(web,"list",{binding},c.signal);
+    };
+    void loadInventory().catch(()=>blank).then(data=>{if(!c.signal.aborted)setInventory(data);});
     return ()=>{c.abort();off?.();};
   },[available,version,web]);
   const linked=(key:AppKey)=>key==="printer"?inventory.sources.some(s=>s.printing):

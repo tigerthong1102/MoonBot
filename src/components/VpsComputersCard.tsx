@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { AlertTriangle, Loader2, Server, Trash2 } from "lucide-react";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
@@ -51,9 +52,7 @@ export function VpsComputersCard({
           disabled={loading || removingName !== null}
           aria-label={t("vm.vps.refreshAria")}
           className="settings-quiet flex shrink-0 cursor-pointer items-center disabled:opacity-40"
-        >
-          {t("vm.refresh")}
-        </button>
+         title={t("vm.refresh")}><ActionIcon label={t("vm.refresh")} name="RefreshCw" /></button>
       </div>
 
       {error && <div role="alert" className="mt-2 text-[12px] leading-4 text-danger">{error}</div>}

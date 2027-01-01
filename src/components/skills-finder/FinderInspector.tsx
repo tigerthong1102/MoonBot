@@ -244,10 +244,7 @@ export function FinderInspector({
                 data-finder-edit
                 onClick={() => setEditing(true)}
                 className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[12px] text-ink-secondary hover:bg-ink/[0.06] hover:text-ink"
-              >
-                <Pencil size={12} aria-hidden="true" />
-                {t("botSettings.simple.edit")}
-              </button>
+               title={t("botSettings.simple.edit")} data-compact-action=""><Pencil size={12} aria-hidden="true" /><span className="sr-only">{t("botSettings.simple.edit")}</span></button>
             )}
             {editing && (
               <div className="flex items-center gap-1">

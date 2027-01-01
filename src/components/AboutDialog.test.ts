@@ -26,7 +26,9 @@ describe("About", () => {
     expect(html).toContain("Xây dựng đội ngũ AI của bạn");
     expect(html).not.toMatch(/GitHub|Tài liệu|Phát hành|Apache 2\.0|<a\b/);
     expect(html.match(/<button\b/g)).toHaveLength(1);
-    expect(html).toContain(">Đóng</button>");
+    expect(html).toContain('title="Đóng"');
+    expect(html).toContain("ui-action-icon");
+    expect(html).toContain('<span class="sr-only">Đóng</span></button>');
   });
 
   it("in the app on this computer, shows the app's own version on one line", () => {

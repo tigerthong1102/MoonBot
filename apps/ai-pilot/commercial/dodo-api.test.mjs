@@ -187,12 +187,14 @@ test("resubscription pins the existing Dodo customer without sending an updated 
   assert.equal(calls[0].body.includes(order.email), false);
 });
 
-test("checkout status returns only authenticated payment and creation fields, including a session with no payment", async () => {
+test("checkout status returns only authenticated payment and session timing fields, including a session with no payment", async () => {
   const info = { id: "cks_A", created_at: "2026-12-19T17:21:09.345+00:00" };
   const paid = { ...info, payment_id: "pay_A", payment_status: "succeeded" };
   const { api, calls } = fixtureFor(live, info, { ...paid, customer_email: order.email, customer_name: "Buyer" });
   assert.deepEqual(await api.checkoutStatus(info.id), { ...info, payment_id: null, payment_status: null });
   assert.deepEqual(await api.checkoutStatus(info.id), paid);
+  const timed = { ...paid, expires_at: "2026-12-21T02:00:00.000Z" };
+  assert.deepEqual(await fixture({ ...timed, customer_email: order.email }).api.checkoutStatus(info.id), timed);
   for (const call of calls) {
     assert.equal(call.url, "https://live.dodopayments.com/checkouts/cks_A");
     assert.equal(call.headers.Authorization, "Bearer " + live.apiKey);
@@ -212,6 +214,7 @@ test("checkout status fails closed on swapped sessions, malformed timestamps and
     await assert.rejects(api.checkoutStatus(id), /invalid_dodo_request/);
   assert.equal(calls.length, 0);
   for (const patch of [
+    { expires_at: "tomorrow" }, { expires_at: "2026-12-19T16:00:00Z" },
     { id: "cks_B" }, { created_at: null }, { created_at: "2026-12-19" },
     { created_at: "2026-02-30T10:30:00Z" }, { created_at: "2026-01-01T25:00:00Z" },
     { payment_id: "pay_A" }, { payment_status: "succeeded" }, { payment_id: "pay_A", payment_status: "unknown" },

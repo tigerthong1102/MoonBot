@@ -126,7 +126,7 @@ type ScenarioPlan = { pick: number; cash: number; delayedCash: number; expected:
 type Condition = { days: number; byPick: number[] };
 
 // A cash-only switch never establishes permission to commit.
-export function cashSteps(table: ScenarioPlan[], conditions: Condition[], warningAt: number) {
+export function cashSteps(table: ScenarioPlan[], conditions: Condition[], warningAt: number, recommendations?: ReadonlySet<number>) {
   const rows = table.filter(p => p.delayedCash > warningAt);
   if (rows.length < 2) return [];
   return horizons.flatMap((days, i) => {
@@ -134,12 +134,20 @@ export function cashSteps(table: ScenarioPlan[], conditions: Condition[], warnin
     const net = (p: ScenarioPlan) => local?.byPick[p.pick] ?? p.expected[i]!;
     const best = (a: ScenarioPlan, b: ScenarioPlan) =>
       net(b) > net(a) || (net(b) === net(a) && b.delayedCash > a.delayedCash) ? b : a;
+    const transition = (from: ScenarioPlan, to: ScenarioPlan) => ({
+      days, from: from.pick, to: to.pick,
+      dropFrom: from.delayedCash - warningAt, dropBelow: to.delayedCash - warningAt,
+    });
     const leader = rows.reduce(best);
     const alternatives = rows.filter(p => p.delayedCash > leader.delayedCash);
     if (!alternatives.length) return [];
     const next = alternatives.reduce(best);
-    return [{ days, from: leader.pick, to: next.pick,
-      dropFrom: leader.delayedCash - warningAt, dropBelow: next.delayedCash - warningAt }];
+    const steps = [transition(leader, next)];
+    if (recommendations?.has(next.pick)) {
+      const remaining = alternatives.filter(p => p.delayedCash > next.delayedCash);
+      if (remaining.length) steps.push(transition(next, remaining.reduce(best)));
+    }
+    return steps;
   });
 }
 

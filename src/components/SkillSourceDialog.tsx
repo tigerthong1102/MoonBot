@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { useRef, type ReactNode } from "react";
 import { t } from "@/lib/i18n";
 import { useModalDialog } from "@/hooks/use-modal-dialog";
@@ -32,9 +33,7 @@ export function SkillSourceDialog({ viewing, error, working, onClose, onEnable, 
                 disabled={working}
                 onClick={onClose}
                 className="rounded-md px-2 py-1 text-[13px] text-ink-secondary hover:bg-control hover:text-ink"
-              >
-                {t("skills.library.close")}
-              </button>
+               title={t("skills.library.close")}><ActionIcon label={t("skills.library.close")} name="X" /></button>
             </div>
             {details}
             {viewing.skill.warnings.length > 0 && <div className="mt-2 text-[12px] text-warning">{viewing.skill.warnings.join(" · ")}</div>}

@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { SettingsFoldRow, SettingsRows } from "../SettingsPrimitives";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ChevronRight, Search } from "lucide-react";
@@ -72,9 +73,7 @@ function ElsewhereRow({ entry }: { entry: KeyEntry }) {
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           {entry.whereKey && <span className="min-w-0 flex-1 text-[12px] leading-4 text-ink-secondary">{t(entry.whereKey)}</span>}
           {opens && (
-            <button type="button" data-key-open className="ui-button shrink-0" onClick={() => dispatch({ type: "toggleAppSettings", open: true, section: opens })}>
-              {t("keys.row.open")}
-            </button>
+            <button type="button" data-key-open className="ui-button shrink-0" onClick={() => dispatch({ type: "toggleAppSettings", open: true, section: opens })} title={t("keys.row.open")}><ActionIcon label={t("keys.row.open")} name="ArrowUpRight" /></button>
           )}
         </div>
       </div>

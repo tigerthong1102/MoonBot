@@ -31,7 +31,7 @@ Workflow Internal package verification chỉ lấy bốn GitHub Actions Secrets 
 | app_opened | Khởi động đo lường trong ứng dụng. Có thể xảy ra khi vừa cấp quyền. |
 | desktop_engagement | Thời gian cửa sổ có focus, đo theo từng đoạn tối đa 60 giây. |
 | first_visit, first_open, app_update, session_start, user_engagement | Google tag và Firebase tự ghi theo điều kiện của SDK và nền tảng. |
-| message_sent | Gửi tin từ luồng chat. Không có nội dung, tên, người nhận hay mã tin. |
+| message_sent | Gửi tin từ luồng chat. Tạo bản nháp bằng gói StartupBot chỉ tính vào `ai_turn` nếu đã bật thống kê AI. Không có nội dung, tên, người nhận hay mã tin. |
 | bot_created, connector_connect | Tạo bot và kết quả luồng kết nối desktop. Sự kiện kết nối có thể bao gồm lần thử thất bại. |
 | call_started, group_call_started, room_created, onboarding_completed | Bắt đầu cuộc gọi, cuộc gọi nhóm, tạo phòng, hoàn tất hướng dẫn trên desktop. |
 | mcp_connected, mcp_apps_changed | Kiểm tra và bật máy chủ MCP thành công, thay đổi thiết lập MCP Apps. |
@@ -60,9 +60,17 @@ Kiểm tra Realtime hoặc DebugView trên property QA. Thử từ chối, bật
 - Chọn đúng stream Desktop hoặc iOS trong GA4 và tách theo hệ điều hành. Đọc Active users của cả kỳ, tổng User engagement tính bằng giây chia 60 ra phút. Không cộng thời gian từ các dòng khác vào tổng. Kiểm tra cửa sổ hoạt động, mất tiêu điểm, quay lại, nền và tắt chia sẻ. Chạy thử với dự án QA riêng và kiểm tra DebugView. Không bắn sự kiện giả vào production.
 - Báo cáo là phần đo được từ thiết bị đồng ý. Một người có thể có nhiều thiết bị. Cài lại, xóa hồ sơ, mất mạng, thoát đột ngột, thiết bị ngủ hoặc đổi lựa chọn chia sẻ có thể ảnh hưởng số đo. Không truy ngược dữ liệu trước khi có quyền chia sẻ.
 
-## Báo cáo nội bộ về model AI trên desktop
+## Báo cáo nội bộ về model AI trên desktop và iOS
 
-Trong Admin → Custom definitions, dùng các trường cấp sự kiện dưới đây cho `ai_turn`. Tạo riêng trên QA trước khi cấu hình property thật. Chỉ cho người cần phân tích truy cập. Không cấp quyền GA4 cho bên nhận bản tin.
+Trên iOS, cả hai tùy chọn chỉ nằm trong Settings → Privacy. Màn hình chào, đăng nhập và ghép máy không hỏi quyền thống kê. Trên thiết bị mới, ứng dụng chỉ gửi dữ liệu sau khi người dùng đồng ý. Những lần mở sau tự áp dụng lựa chọn đã lưu. Người dùng phải bật riêng quyền chia sẻ chi tiết AI. Tắt thống kê chung cũng xóa lựa chọn chia sẻ AI. Không ghi nhận lượt AI đang xử lý khi người dùng đổi tài khoản hoặc tắt rồi bật lại quyền. Không gửi bù lịch sử.
+
+Tách theo luồng và phiên bản trước khi so sánh. Bản iOS 1.1.8 build 28 chưa gửi `ai_turn`. Với bản có hỗ trợ, các lượt dùng API riêng ghi nhận phản hồi, lỗi hoặc ngắt. Chỉ ghi nhận token khi nhà cung cấp trả số hợp lệ và chỉ dùng chi phí do OpenRouter trả về. Các gói Mobile Plus và StartupBot ghi nhận kết quả đã xác nhận, không suy ra token, chi phí hay số lần gọi công cụ từ số dư. Không so sánh tỷ lệ lỗi của các gói này với API trực tiếp. Lượt gửi từ điện thoại qua máy tính ghép nối được đo ở nơi thực thi để tránh đếm đôi.
+
+Khi kiểm tra trên máy giả lập mới, dùng cấu hình Firebase QA đã xác minh, kiểm tra lần đầu khi chưa bật chia sẻ rồi bật từng quyền. Xác nhận không có `ai_turn` khi chỉ bật thống kê chung. Thử rút quyền giữa lượt và kiểm tra lại sau khi mở ứng dụng. Không dùng hội thoại thật để chạy thử.
+
+Trên iOS, quyền thống kê AI chi tiết gắn với tài khoản đang dùng trên thiết bị. Khi đăng xuất hoặc đổi tài khoản, phải bật lại quyền này. Kiểm tra tin bị chặn tại máy không phát sự kiện, bản nháp không phát `message_sent` và phản hồi hết giới hạn dù chưa có chữ vẫn được tính là `interrupted`. Với API riêng và gói StartupBot, tên model thể hiện lựa chọn trong ứng dụng. Bộ định tuyến có thể dùng model khác khi xử lý.
+
+Trong Admin → Custom definitions, dùng các trường cấp sự kiện dưới đây cho `ai_turn`. Tạo riêng trên QA trước khi cấu hình property thật. Dùng lại 7 chiều và 7 chỉ số này khi nâng phiên bản. Chỉ cho người cần phân tích truy cập. Không cấp quyền GA4 cho bên nhận bản tin.
 
 | Trường | Ý nghĩa |
 |---|---|

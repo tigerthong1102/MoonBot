@@ -30,8 +30,8 @@ it.each(["vi", "en"] as const)("opens the three %s menu links with no customer i
   const open = vi.spyOn(window, "open").mockReturnValue(null);
   const items = browserPlanItems();
   expect(items.map(i => i.label)).toEqual(lang === "vi"
-    ? ["Startup AI Plan", "Thanh toán và hóa đơn", "Credit StartupBot"]
-    : ["Startup AI Plan", "Billing and invoices", "StartupBot credits"]);
+    ? ["Startup AI Plan", "Thanh toán và hóa đơn", "Mua thêm Startup AI Credit"]
+    : ["Startup AI Plan", "Billing and invoices", "Buy Startup AI Credit"]);
   items.forEach(i => i.onSelect());
   expect(open.mock.calls).toEqual(expected(lang).map(url => [url, "_blank", "noopener,noreferrer"]));
 });
@@ -55,6 +55,7 @@ it.each(["purchase", "app"])("shows the prepaid Pro name and portal links via %s
   expect(dialog.textContent).not.toContain("Plus");
   const links = [...dialog.querySelectorAll("a")];
   expect(links.map(a => a.href)).toEqual([...expected("en"), "https://app.startupbot.ai/?chat=startupbot"]);
+  expect(links[2].textContent).toBe("Buy Startup AI Credit ↗");
   expect(links.every(a => a.target === "_blank" && a.rel === "noopener noreferrer")).toBe(true);
   const urls = vi.mocked(serverFetch).mock.calls.map(([url]) => url);
   expect(urls.includes("https://startupbot.ai/billing/plan/status")).toBe(via === "purchase");
@@ -73,7 +74,7 @@ it("uses a single account row for the active plan and restores the catalog on ex
   root = createRoot(document.body.appendChild(document.createElement("div")));
   await act(async () => root!.render(createElement(StartupBotPlan, {onMenuPlan: entry => {current = entry}})));
   const items = browserPlanItems(current, compare);
-  expect(items.map(i => i.label)).toEqual(["Startup AI Pro", "Billing and invoices", "StartupBot credits"]);
+  expect(items.map(i => i.label)).toEqual(["Startup AI Pro", "Billing and invoices", "Buy Startup AI Credit"]);
   expect(document.querySelector("[data-startupbot-plan]")).toBeNull();
   await act(async () => items[0]!.onSelect());
   expect(document.querySelectorAll("dialog")).toHaveLength(1);

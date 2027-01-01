@@ -8,6 +8,34 @@ struct SheetCloseButton: View {
     }
 }
 
+struct SheetDoneButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        SheetNavigationButton(symbol: "checkmark", label: "Done", action: action)
+    }
+}
+
+struct CopyActionLabel: View {
+    @Binding var copied: Bool
+    var all = false
+
+    var body: some View {
+        let title: LocalizedStringKey = all ? "Copy All" : "Copy"
+        Label(title, systemImage: copied ? "checkmark" : "doc.on.doc")
+            .labelStyle(.iconOnly)
+            .frame(minWidth: CompanionSpacing.tapTarget, minHeight: CompanionSpacing.tapTarget)
+            .contentShape(Rectangle())
+            .accessibilityLabel(Text(title))
+            .accessibilityValue(copied ? Text("Copied") : Text(""))
+            .task(id: copied) {
+                guard copied else { return }
+                try? await Task.sleep(for: .milliseconds(1200))
+                if !Task.isCancelled { copied = false }
+            }
+    }
+}
+
 struct SheetBackButton: View {
     let back: () -> Void
 

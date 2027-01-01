@@ -46,6 +46,7 @@ afterEach(() => flushSync(()=>root.unmount()));
 
 it("only accepts a verified final limit with no unsettled work", () => {
   expect(confirmedLimit(plan)).toBe(true);
+  expect(confirmedLimit({...plan,creditAvailable:true})).toBe(false);
   for (const extra of [{remaining:0.01},{exhausted:undefined},{exhausted:false},{settling:true},{pending:true},{receiptReview:true},{reconciling:true},{ready:false},{ends:1},{next:1}])
     expect(confirmedLimit({...plan,...extra})).toBe(false);
 });

@@ -14,7 +14,7 @@ it("runs independent ballots, the optional critique and the chair from a real ro
   let firstUnmeteredRequests: typeof calls | undefined;
   const provider = createServer(async (req, res) => {
     res.setHeader("content-type", "application/json");
-    if (req.url === "/v1/models") return res.end(JSON.stringify({ data: [...models, "claude-second"].map(id => ({ id })) }));
+    if (req.url === "/v1/models") return res.end(JSON.stringify({ data: [...models, "claude-second", "custom-text"].map(id => ({ id })) }));
     if (req.url !== "/v1/chat/completions") return res.writeHead(404).end();
     let raw = "";
     for await (const chunk of req) raw += chunk;
@@ -156,6 +156,25 @@ it("runs independent ballots, the optional critique and the chair from a real ro
     expect(boardRows.every(row => row.usageId && row.input === 10 && row.output === 5)).toBe(true);
     expect(new Set(boardRows.map(row => row.usageId)).size).toBe(5);
     expect(boardRows.map(row => row.model).sort()).toEqual(boardCalls.map(c => c.model).sort());
+    const { bot: specialist } = await api("POST", "/api/bots", { name: "Specialist", councilAdvisor: true, useDefaults: false,
+      modelSelection: { instanceId: "openaiCompat", model: "custom-text" } });
+    const wider = [...members, specialist.id];
+    const assignments = { [specialist.id]: "Stress test creditors", [ids[2]!]: "Assess backlog" };
+    const expand = { expectedMemberIds: members, memberIds: wider, expectedKenBoardIds: seats, kenBoardIds: wider,
+      expectedKenBoardTasks: {}, kenBoardTasks: assignments };
+    const revised = await api("PATCH", "/api/groups/" + board.id, expand);
+    expect(revised.group).toMatchObject({ kenBoardIds: wider, kenBoardTasks: assignments, kenBoardState: "ready" });
+    const reopened = (await api("GET", "/api/bots?messages=0")).groups.find((room: { id: string }) => room.id === board.id);
+    expect(reopened.kenBoardTasks).toEqual(assignments);
+    await expect(api("PATCH", "/api/groups/" + board.id, { ...expand, expectedMemberIds: wider, expectedKenBoardIds: wider,
+      kenBoardTasks: {} })).rejects.toThrow();
+    await phone("POST", "/api/groups/" + board.id + "/messages", { text: "/council --board Review margins?",
+      threadId: board.threadId, sendId: "board_expanded_review" });
+    await events.until(frame => frame.kind === "group" && frame.group.id === board.id && !frame.group.working && frame.group.usage?.turns === 14);
+    const expanded = calls.filter(c => c.prompt.includes("Review margins?"));
+    expect(expanded).toHaveLength(9);
+    expect(expanded.filter(c => c.prompt.includes("Stress test creditors")).map(c => c.model)).toEqual(["custom-text", "custom-text", models[0]]);
+    expect(expanded.filter(c => c.prompt.includes("Assess backlog")).map(c => c.model)).toEqual([models[2], models[2], models[0]]);
     const { bot: second } = await api("POST", "/api/bots", { name: "Studio lead", modelSelection: { instanceId: "openaiCompat", model: models[0] } });
     await api("PATCH", `/api/bots/${second.id}`, { title: "CEO" });
     const studio = { kind: "member", botId: second.id };
@@ -167,6 +186,7 @@ it("runs independent ballots, the optional critique and the chair from a real ro
       (m: { text?: string; from?: { botId: string } }) => m.from?.botId === second.id && m.text?.includes("final from gpt-council")), { timeout: 10000 }).toBe(true);
     const studioCalls = calls.filter(c => c.prompt.includes("Studio workload?"));
     expect(studioCalls).toHaveLength(5);
+    expect(studioCalls.every(c => !c.prompt.includes("Assess backlog"))).toBe(true);
     expect(studioCalls.every(c => !c.prompt.includes("Expired certificate"))).toBe(true);
     expect(studioCalls.every(c => !c.prompt.includes("Reassign the work?"))).toBe(true);
     onBallot = () => api("PATCH", statusPath, { kenBrief: { ...saved.task.kenBrief, blocker: "Replacement quote pending" } });

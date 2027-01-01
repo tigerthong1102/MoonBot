@@ -1,4 +1,5 @@
 // Modified for StartupBot.
+import { ActionIcon } from "@/components/ActionIcon";
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { ChevronDown, Database, History, Loader2, Maximize2, Minimize2, Pin } from "lucide-react";
 import { DATA_ROUTES, type DataRunRequest } from "../../../shared/data-surface";
@@ -270,7 +271,7 @@ function BotDataPanel({ bot, requestedCard }: { bot: Bot; requestedCard?: { id: 
       {knowledgeUsed && <Suspense><SourceLibrary bot={bot} open={knowledgeOpen} close={() => setKnowledgeOpen(false)} /></Suspense>}
       {reconcileOpen && <dialog ref={node => { if (node && !node.open) node.showModal(); }} onCancel={() => setReconcileOpen(false)}
         className="m-auto max-h-[90vh] w-[min(64rem,96vw)] overflow-auto rounded-xl bg-card text-ink backdrop:bg-black/30" aria-label={t("reconcile.title")}>
-        <Suspense fallback={<button className="ui-button" onClick={() => setReconcileOpen(false)}>{t("reconcile.close")}</button>}><ReconcileFiles threadId={bot.threadId} t={t} dropdown={Select} close={() => setReconcileOpen(false)} /></Suspense>
+        <Suspense fallback={<button className="ui-button" onClick={() => setReconcileOpen(false)} title={t("reconcile.close")}><ActionIcon label={t("reconcile.close")} name="X" /></button>}><ReconcileFiles threadId={bot.threadId} t={t} dropdown={Select} close={() => setReconcileOpen(false)} /></Suspense>
       </dialog>}
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden [container-type:size]" data-testid="data-result">
         {!sheet && !loadError && (

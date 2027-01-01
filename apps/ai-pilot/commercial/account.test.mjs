@@ -62,6 +62,9 @@ test("account session, sign out, revoked issuer and administrator boundaries", a
       body: JSON.stringify({ view: views.get(cookie), ...data }),
     });
   assert.match(await (await fetch(url)).text(), /Startup AI Plan/);
+  const icons = await fetch(url + "/compact-action.js");
+  assert.match(icons.headers.get("content-type"), /javascript/);
+  assert.match(await icons.text(), /export function compactAction/);
   assert.match(await (await fetch(url + "/checkout.js")).text(), /test_fixture/);
   const txn = "txn_" + "a".repeat(26);
   const checkout = await fetch(url + "/?_ptxn=" + txn);

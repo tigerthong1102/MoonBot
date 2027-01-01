@@ -1,4 +1,5 @@
 // Modified for StartupBot.
+import { ActionIcon } from "@/components/ActionIcon";
 import { Today } from "./Today";
 import { useSharedClock } from "@/lib/shared-clock";
 import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
@@ -270,7 +271,7 @@ export const InboxPanel = memo(function InboxPanel() {
         {marked && (
           <p role="status" data-inbox-marked className="flex shrink-0 items-center justify-center gap-1.5 border-t border-hairline/40 px-3 py-2 text-[12px] text-ink-tertiary">
             {t("inbox.markedRead")}<span aria-hidden="true">·</span>
-            <button type="button" data-inbox-undo onClick={undo} className="font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">{t("common.undo")}</button>
+            <button type="button" data-inbox-undo onClick={undo} className="font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus" title={t("common.undo")}><ActionIcon label={t("common.undo")} name="Undo2" /></button>
           </p>
         )}
       </div>

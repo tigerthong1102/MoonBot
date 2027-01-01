@@ -208,7 +208,9 @@ export function createDodoApi({ environment = "sandbox", apiKey, webhookSecret, 
           (payment_id === null ? payment_status !== null :
             !matches(payment_id, paymentIdPattern) || !paymentStatuses.has(payment_status)))
         throw new Fault(503, "dodo_response");
-      return { id, created_at, payment_id, payment_status };
+      if (info.expires_at != null && (!timestamp(info.expires_at) || Date.parse(info.expires_at) <= Date.parse(created_at)))
+        throw new Fault(503, "dodo_response");
+      return { id, created_at, payment_id, payment_status, ...(info.expires_at != null && { expires_at: info.expires_at }) };
     },
     product: (id) => retrieve("product", id, productIdPattern),
     payment: (id) => retrieve("payment", id, paymentIdPattern),

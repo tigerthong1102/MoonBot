@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { serverFetch } from "@/lib/relay-server";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { t } from "@/lib/i18n";
@@ -157,8 +158,8 @@ export function ZaloPersonalRuntime({ accounts }: { accounts: string[] }) {
     <button type="button" className="ui-button justify-self-start" disabled={busy || !directoryConsent || state !== "stopped"} onClick={() => void loadDirectory(1)}>{t("zaloPersonalRuntime.directoryLoad")}</button>
     {friends && <><ul className="grid max-h-48 gap-1 overflow-auto">{friends.map(friend => <li key={friend.id}><button type="button" className="ui-button" disabled={busy || state !== "stopped"}
       onClick={() => { setKind("direct"); setConversationId(friend.id); setSenderId(""); setConfirmed(false); }}>{friend.name} ({friend.id})</button></li>)}</ul>
-      <div className="flex flex-wrap items-center gap-2"><button type="button" className="ui-button" disabled={busy || state !== "stopped" || page <= 1} onClick={() => void loadDirectory(page - 1)}>{t("zaloPersonalRuntime.previous")}</button>
-        <span>{t("zaloPersonalRuntime.page")} {page}</span><button type="button" className="ui-button" disabled={busy || state !== "stopped" || !hasMore || page >= 200} onClick={() => void loadDirectory(page + 1)}>{t("zaloPersonalRuntime.next")}</button></div></>}
+      <div className="flex flex-wrap items-center gap-2"><button type="button" className="ui-button" disabled={busy || state !== "stopped" || page <= 1} onClick={() => void loadDirectory(page - 1)} title={t("zaloPersonalRuntime.previous")}><ActionIcon label={t("zaloPersonalRuntime.previous")} name="ArrowLeft" /></button>
+        <span>{t("zaloPersonalRuntime.page")} {page}</span><button type="button" className="ui-button" disabled={busy || state !== "stopped" || !hasMore || page >= 200} onClick={() => void loadDirectory(page + 1)} title={t("zaloPersonalRuntime.next")}><ActionIcon label={t("zaloPersonalRuntime.next")} name="ArrowRight" /></button></div></>}
     <form className="grid gap-2" onSubmit={event => void enroll(event)}>
       <label>{t("zaloPersonalRuntime.kind")} <Select value={kind} onChange={event => setKind(event.target.value === "group" ? "group" : "direct")}>
         <option value="direct">{t("zaloPersonalRuntime.direct")}</option><option value="group">{t("zaloPersonalRuntime.group")}</option></Select></label>

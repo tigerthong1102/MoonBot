@@ -34,7 +34,7 @@ import { createControlPlaneClient, ControlPlaneError } from "../../electron/cont
 import { revokeWalletSessions } from "./accounts.mjs";
 import { inboxSkinCSS } from "../../cloudflare/control-plane/inbox/skin-css.mjs";
 import { personalReconciliation } from "./mobile-byok-reconcile.mjs";
-import { openAIPending, personalBreakdown, settledUsage } from "./account-usage.mjs";
+import { openAIPending, personalBreakdown, personalQuota, settledUsage } from "./account-usage.mjs";
 import { personalUsage } from "./mobile-byok-ledger.mjs";
 import { accountOpenAI } from "./account-openai.mjs";
 import { personalText } from "./mobile-personal-text.mjs";
@@ -96,6 +96,7 @@ const assets = new Map([
   ["/mobile/opc-today.js", ["./opc-today.js", "application/javascript"]],
   ["/mobile/opc-ui.js", ["./opc-ui.js", "application/javascript"]],
   ["/mobile/opc-copy.js", ["./opc-copy.js", "application/javascript"]],
+  ["/mobile/commercial/compact-action.js", ["./commercial/compact-action.js", "application/javascript"]],
   ["/mobile/mobile-reminder-ui.js", ["./mobile-reminder-ui.js", "application/javascript"]],
   ["/mobile/mobile-model-picker.js", ["./mobile-model-picker.js", "application/javascript"]],
   ["/mobile/usage-view.js", ["./usage-view.js", "application/javascript"]],
@@ -635,6 +636,13 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
             return json(error.status,{error:"refresh_required"});
           throw error;
         }
+      }
+      if (companion && path === "/api/account-usage" && method === "GET" && req.headers["x-startupbot-usage"] === "quota-v1") {
+        res.setHeader("Cache-Control", "private, no-store");
+        return json(200, withSession(() => {
+          ledger.requireOpen(owner);
+          return personalQuota(db, owner, Date.now(), settings.commercialOnly || settings.reviewAccounts);
+        }));
       }
       if (settings.commercialOnly && method === "GET") {
         // This endpoint has no paired computers, wallet, or personal providers.

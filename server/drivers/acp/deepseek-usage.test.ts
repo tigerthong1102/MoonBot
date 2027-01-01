@@ -204,8 +204,9 @@ describe("DeepSeek turns", () => {
     const { usage, events, completed } = await run({});
     expect(completed).toMatchObject({ ok: true });
     expect(usage).toHaveLength(2);
-    expect(usage[0]).toMatchObject({ contextTokens: 13101, contextWindow: 262144 });
+    expect(usage[0]).toMatchObject({ contextOnly: true, contextTokens: 13101, contextWindow: 262144 });
     expect(usage[1]).toMatchObject({ input: 26020, output: 155, cachedInput: 24800 });
+    expect(usage[1]?.contextOnly).toBeUndefined();
     expect(usage[1]?.contextTokens).toBeUndefined();
     expect(events.indexOf(usage[1]!)).toBeLessThan(events.indexOf(completed));
   });
@@ -213,6 +214,7 @@ describe("DeepSeek turns", () => {
   it("uses the main session's last call for the meter when dsh sent no usage_update", async () => {
     const { usage } = await run({ FAKE_ACP_DSH_USAGE_UPDATE: "0" });
     expect(usage.at(-1)).toMatchObject({ input: 26020, output: 155, cachedInput: 24800, contextTokens: 13290 });
+    expect(usage.at(-1)?.contextOnly).toBeUndefined();
   });
 
   it("books nothing after a turn stopped while its log was being read", async () => {
@@ -223,7 +225,7 @@ describe("DeepSeek turns", () => {
       await delay(2500);
     });
     expect(usage).toHaveLength(1);
-    expect(usage[0]).toMatchObject({ contextTokens: 13101, input: 0, output: 0 });
+    expect(usage[0]).toMatchObject({ contextOnly: true, contextTokens: 13101, input: 0, output: 0 });
     expect(events.indexOf(usage[0]!)).toBeLessThan(events.indexOf(completed));
   });
 });

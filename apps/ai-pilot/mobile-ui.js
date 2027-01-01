@@ -1,3 +1,4 @@
+import { compactAction } from "./commercial/compact-action.js";
 import {shopText as tr} from "./zalo-language.js";
 import { installZaloShop } from "./zalo-shop-ui.js";
 import { showAccountUsage } from "./usage-view.js";
@@ -237,9 +238,11 @@ function formatAnswer(element, text) {
   const copy = document.createElement("button");
   copy.className = "ui-button";
   copy.type = "button";
-  copy.textContent = t("copy");
+  const copied = compactAction(copy,"copy",t("copy"));
   copy.onclick = async () => {
-    if (await copyText(text) === "failed") status(t("error"));
+    const result = await copyText(text);
+    if (result === "copied") copied?.();
+    if (result === "failed") status(t("error"));
   };
   element.parentElement.append(copy);
 }
@@ -291,9 +294,10 @@ function computerOptions(answer, source) {
   const copy = document.createElement("button");
   copy.className = "ui-button";
   copy.type = "button";
-  copy.textContent = t("copyLink");
+  const copied = compactAction(copy,"link",t("copyLink"));
   copy.onclick = async () => {
     const result = await copyText(url);
+    if (result === "copied") copied?.();
     if (copy.isConnected && result === "failed") status(t("error"));
   };
   controls.append(link,copy);

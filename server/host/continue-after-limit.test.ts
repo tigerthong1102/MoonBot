@@ -15,7 +15,7 @@ function setup(options: { on?: boolean; ready?: boolean; title?: string | null; 
   const warned: unknown[] = [];
   const limits = {
     clock: {}, routines: { listRoutines: () => [] }, requests: { submit }, engineName: (engine: string) => engine === "helper" ? "Helper Claude" : "Claude",
-    threadTitle: () => options.title === undefined ? "Quarterly report" : options.title, threadEngine: () => "claude",
+    threadTitle: () => options.title === undefined ? "Quarterly report" : options.title, threadSelection: () => ({ instanceId: "claude", model: "sonnet" }),
   } as unknown as LimitResetRouteDeps;
   const host = createContinueAfterLimit({
     cfg: () => ({ features: { continueAfterLimit: options.on ?? true } }),
@@ -37,7 +37,7 @@ describe("a direct turn the usage limit stopped", () => {
     on.host.turnStopped("scout", "thread-1", { limit: "engine", limitResetsAt: NOW + HOUR });
     on.host.turnStopped("scout", "thread-1", { limitResetsAt: NOW + HOUR });
     expect(on.submit).toHaveBeenCalledTimes(2);
-    expect(on.submit).toHaveBeenCalledWith(expect.objectContaining({ botId: "scout", threadId: "thread-1",
+    expect(on.submit).toHaveBeenCalledWith(expect.objectContaining({ botId: "scout", threadId: "thread-1", continuationModel: "sonnet",
       proposal: expect.objectContaining({ routine: expect.objectContaining({ schedule: { type: "limit_reset", engine: "claude", repeat: "once" } }) }) }));
     for (const [options, flags] of [
       [{ on: false }, { limit: "engine", limitResetsAt: NOW + HOUR }],
@@ -70,7 +70,7 @@ describe("a hand-off the usage limit stopped", () => {
   it("wakes only the person's own conversation, on the teammate's engine, with the setting on and the reset ahead", async () => {
     const woken = setup();
     expect(await woken.host.usageLimited(view({}), view({ botId: "builder", parentId: "n" }), { engine: "helper", resetsAt: NOW + HOUR })).toBe(true);
-    expect(woken.submit).toHaveBeenCalledWith(expect.objectContaining({ botId: "chief", threadId: "chief-1", proposal: expect.objectContaining({
+    expect(woken.submit).toHaveBeenCalledWith(expect.objectContaining({ botId: "chief", threadId: "chief-1", continuationModel: undefined, proposal: expect.objectContaining({
       routine: expect.objectContaining({ name: "Pick up “Quarterly report”", schedule: { type: "limit_reset", engine: "helper", repeat: "once" } }) }) }));
     expect(JSON.stringify(woken.submit.mock.calls[0])).toContain("Builder stopped on Helper Claude's usage limit");
     const builder = view({ botId: "builder", parentId: "n" });

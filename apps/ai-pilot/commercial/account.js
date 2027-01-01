@@ -1201,7 +1201,7 @@ async function refresh(checkedUpgrade) {
       " mỗi đợt. Không trả tiền tự động. Đơn payOS chưa áp dụng hoa hồng.",
   );
   if (a.referrals.some(row => !row.friend)) node(ref, "p", "Mỗi đợt chi chỉ cộng các khoản đã duyệt cùng phiên bản chính sách.");
-  for (const row of a.referrals) commissionRow(ref, row, copy);
+  for (const row of a.commissionSummary ?? a.referrals) commissionRow(ref, row, copy);
   const code = new URLSearchParams(location.search).get("ref");
   if (a.code && code && !a.attributed && a.state === "none")
     action(ref, "Xác nhận người giới thiệu", async () => {

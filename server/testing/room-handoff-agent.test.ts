@@ -81,6 +81,15 @@ it("reads completed fixture turns while another turn is being appended and rejec
     expect(recordedRoomTurns(plan)).toEqual([{ botId: "a" }]);
     appendFileSync(path, 'b"}\n');
     expect(recordedRoomTurns(plan)).toEqual([{ botId: "a" }, { botId: "b" }]);
+    const largeTurn = { botId: "c", prompt: "x".repeat(68_000) + "Đơn hàng" };
+    const bytes = Buffer.from(JSON.stringify(largeTurn));
+    const split = bytes.indexOf("Đ") + 1;
+    appendFileSync(path, bytes.subarray(0, split));
+    expect(recordedRoomTurns(plan)).toHaveLength(2);
+    appendFileSync(path, bytes.subarray(split));
+    expect(recordedRoomTurns(plan)).toHaveLength(2);
+    appendFileSync(path, "\n");
+    expect(recordedRoomTurns(plan)).toEqual([{ botId: "a" }, { botId: "b" }, largeTurn]);
     appendFileSync(path, 'broken\n');
     expect(() => recordedRoomTurns(plan)).toThrow(SyntaxError);
   } finally {

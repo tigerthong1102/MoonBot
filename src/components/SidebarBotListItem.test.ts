@@ -1,4 +1,5 @@
 // Modified for StartupBot.
+import { botQualifiers } from "./BotRole";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -34,8 +35,8 @@ const bot = (overrides: Partial<Bot> = {}): Bot => ({
   ...overrides,
 });
 
-function renderRow(candidate: Bot, density: "comfortable" | "icons" = "comfortable") {
-  return renderToStaticMarkup(createElement(BotListItem, botRowProps(initialState, vi.fn(), candidate, { density, query: "", onMenu: vi.fn() })));
+function renderRow(candidate: Bot, density: "comfortable" | "icons" = "comfortable", qualifier?: string) {
+  return renderToStaticMarkup(createElement(BotListItem, botRowProps(initialState, vi.fn(), candidate, { qualifier, density, query: "", onMenu: vi.fn() })));
 }
 
 afterEach(() => {
@@ -238,7 +239,7 @@ describe("BotListItem", () => {
   });
 
   it("marks the Chief of Staff with one crown after the name, not a line of its own", () => {
-    const markup = renderRow(bot({ chiefOfStaff: true, title: "Developer" }));
+    const markup = renderRow(bot({ chiefOfStaff: true, title: "Developer" }), "comfortable", "Developer");
     expect(markup).toContain('data-testid="chief-crown"');
     expect(markup).toContain('aria-label="Chief of Staff"');
     expect(markup.indexOf('data-testid="chief-crown"')).toBeGreaterThan(markup.indexOf(">Atlas<"));
@@ -261,8 +262,8 @@ describe("BotListItem", () => {
   const titleLine = /<div class="truncate text-\[11px\][^"]*">([^<]*)<\/div>/;
   const roleOf = (markup: string) => /<span data-testid="bot-role"[^>]*><span title="([^"]*)" class="([^"]*)"><span class="sr-only">, <\/span>([^<]*)<\/span>/.exec(markup);
 
-  it("shows the bot's role beside its name as one muted, truncated line, read out after the name", () => {
-    const markup = renderRow(bot({ title: "  Developer ", messages: [{ id: "b1", role: "bot", kind: "text", text: "All set.", at: 1 }] as Bot["messages"] }));
+  it("shows a disambiguating role beside a duplicate name as one muted, truncated line, read out after the name", () => {
+    const markup = renderRow(bot({ title: "  Developer ", messages: [{ id: "b1", role: "bot", kind: "text", text: "All set.", at: 1 }] as Bot["messages"] }), "comfortable", "Developer");
     const role = roleOf(markup);
     expect(role?.[1]).toBe("Developer");
     expect(role?.[3]).toBe("Developer");
@@ -275,9 +276,9 @@ describe("BotListItem", () => {
   });
 
   it("gives way to the name: the role takes only the room left and steps aside below a word's width", () => {
-    const wrapper = /<span data-testid="bot-role" class="([^"]*)"/.exec(renderRow(bot({ title: "Developer" })))?.[1].split(" ");
+    const wrapper = /<span data-testid="bot-role" class="([^"]*)"/.exec(renderRow(bot({ title: "Developer" }), "comfortable", "Developer"))?.[1].split(" ");
     expect(wrapper).toEqual(expect.arrayContaining(["@container", "min-w-0", "grow"]));
-    expect(roleOf(renderRow(bot({ title: "Developer" })))?.[2]).toContain("@max-[3rem]:sr-only");
+    expect(roleOf(renderRow(bot({ title: "Developer" }), "comfortable", "Developer"))?.[2]).toContain("@max-[3rem]:sr-only");
   });
 
   it("draws no role for a bot without one", () => {
@@ -297,9 +298,15 @@ describe("BotListItem", () => {
     expect(rowClass(chief)).toBe(rowClass(plain));
   });
 
-  it("reads the name at 14px medium and the preview at 13px", () => {
+  it("keeps a duplicate's qualifier accessible when the list collapses", () => {
+    const row = renderRow(bot({ title: "Operations" }), "icons", "#2");
+    expect(row).toContain('aria-label="Atlas · #2"');
+    expect(row).toContain('title="Atlas · #2"');
+  });
+
+  it("reads the name at the chosen content size and the preview at 13px", () => {
     const markup = renderRow(bot({ messages: [{ id: "b1", role: "bot", kind: "text", text: "All set.", at: 1 }] as Bot["messages"] }));
-    expect(markup).toMatch(/class="[^"]*text-\[14px\] font-medium[^"]*"/);
+    expect(markup).toMatch(/class="[^"]*ui-agent-name font-medium[^"]*"/);
     expect(markup).toMatch(/class="[^"]*truncate text-\[13px\][^"]*text-ink-secondary[^"]*"/);
   });
 
@@ -476,4 +483,15 @@ describe("bot deletion feedback", () => {
     expect(markup).toContain(">Delete</button>");
     expect(markup).not.toContain('disabled=""');
   });
+});
+
+it("only disambiguates matching names and never repeats a role or title", () => {
+  const labels = botQualifiers([
+    bot({ id: "a", name: "Ken", title: "Ken" }),
+    bot({ id: "b", name: "Kai", title: "Director" }),
+    bot({ id: "c", name: " KAI ", title: "Design" }),
+    bot({ id: "d", name: "Kai", title: " DESIGN " }),
+    bot({ id: "e", name: "Kai", title: "Kai" }),
+  ]);
+  expect(Object.fromEntries(labels)).toEqual({ b: "Director", c: "#2", d: "#3", e: "#4" });
 });

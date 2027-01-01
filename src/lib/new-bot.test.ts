@@ -154,6 +154,12 @@ describe("New bot", () => {
     ]);
   });
 
+  it("creates a blank council adviser without fetching or activating the standard template", async () => {
+    const { calls, request } = server();
+    await newBot(request, { councilAdvisor: true, preserveSelection: true });
+    expect(calls).toEqual([{ method: "POST", path: "/api/bots", body: { useDefaults: false, councilAdvisor: true } }]);
+  });
+
   it("off a team, never asks: the bot is made at once with a suggested name", async () => {
     const ask = vi.fn(async () => ({ name: "Quotes", audience: "me" as const }));
     setNewBotNameAsker(ask);

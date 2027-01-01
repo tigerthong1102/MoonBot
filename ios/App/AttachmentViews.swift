@@ -500,7 +500,7 @@ struct FilePreviewView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Done", action: close)
+                    SheetDoneButton(action: close)
                 }
                 if let scope = item.reviewScope, session.nativeFileReviewIsCurrent(scope) {
                     ToolbarItem(placement: .topBarTrailing) {

@@ -41,6 +41,27 @@ export function installCompany({el,api,owner,locale,languageNames,companySelect,
     control.onclick = run;
     return control;
   }
+  function editButton(run) {
+    const control=button("edit",run);
+    control.title=t("edit");
+    control.setAttribute("aria-label",control.title);
+    const label=node("span",control.title);
+    label.hidden=true;
+    const svg="http://www.w3.org/2000/svg";
+    const icon=document.createElementNS(svg,"svg");
+    icon.setAttribute("width","16");
+    icon.setAttribute("height","16");
+    icon.setAttribute("viewBox","0 0 24 24");
+    icon.setAttribute("aria-hidden","true");
+    const path=document.createElementNS(svg,"path");
+    path.setAttribute("d","M4 16L17 3L21 7L8 20L3 21Z M14 6L18 10");
+    path.setAttribute("stroke","currentColor");
+    path.setAttribute("stroke-width","2");
+    path.setAttribute("fill","none");
+    icon.append(path);
+    control.replaceChildren(label,icon);
+    return control;
+  }
   async function confirmChange(body) {
     // A timeout says nothing about whether the server already committed.
     const controller=new AbortController();
@@ -304,7 +325,7 @@ export function installCompany({el,api,owner,locale,languageNames,companySelect,
         label.prepend(checked);
         preview.append(label);
       }
-      preview.append(button("edit",()=>edit(scope,proposed,original)),save);
+      preview.append(editButton(()=>edit(scope,proposed,original)),save);
       preview.dataset.preview = "true";
       content.replaceChildren(preview);
       panel.scrollTop = 0;
@@ -399,7 +420,7 @@ export function installCompany({el,api,owner,locale,languageNames,companySelect,
       content.append(summary);
     }
     if (access === "pilot") {
-      content.append(button("edit",()=>edit(scope,profile)));
+      content.append(editButton(()=>edit(scope,profile)));
       if (!profile.revoked) {
         const change = paused ? "resume" : "pause";
         content.append(button(change,()=>request(change,scope)));

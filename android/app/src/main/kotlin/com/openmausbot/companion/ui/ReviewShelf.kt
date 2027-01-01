@@ -135,7 +135,7 @@ private fun ReviewDialog(session: Session, id: String, state: CompanionState, cl
                                     else Text(pin.label)
                                 }
                                 Box {
-                                    TextButton(onClick = { menu = true }, enabled = ready) { Text(stringResource(R.string.ui_edit)) }
+                                    androidx.compose.material3.IconButton(onClick = { menu = true }, enabled = ready) { CompactGlyph(R.string.ui_edit) }
                                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                         listOf(-1, 1).forEach { step ->
                                             val moved = current.moving(pin, step)
@@ -176,9 +176,7 @@ private fun ReviewDialog(session: Session, id: String, state: CompanionState, cl
                                 Checkbox(note.done, { done ->
                                     sync(current.copy(notes = current.notes.map { if (it == note) it.copy(done = done) else it }))
                                 }, modifier = Modifier.semantics { contentDescription = doneLabel }, enabled = ready && editing?.id != note.id)
-                                TextButton(onClick = { editing = note; draft = note.text }, enabled = ready && !hasDraft) {
-                                    Text(stringResource(R.string.ui_edit))
-                                }
+                                androidx.compose.material3.IconButton(onClick = { editing = note; draft = note.text }, enabled = ready && !hasDraft) { CompactGlyph(R.string.ui_edit) }
                                 TextButton(onClick = { sync(current.copy(notes = current.notes - note)) }, enabled = ready && editing?.id != note.id) {
                                     Text(stringResource(R.string.ui_delete_9))
                                 }

@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { useEffect, useRef, useState } from "react";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from "pdfjs-dist/types/src/display/api";
 import { t } from "@/lib/i18n";
@@ -46,9 +47,9 @@ function LocalPdfViewer({ file, path, initialPage, close }: { file: File; path: 
   const label = pdf ? `${path} · ${number} / ${pdf.numPages}` : path;
   return <section aria-label={path} className="my-2 space-y-2">
     <div className="flex flex-wrap items-center gap-2"><output className="min-w-0 flex-1 break-all">{label}</output>
-      {pdf && <><button type="button" className="ui-button ui-button-sm" disabled={number <= 1} onClick={() => setNumber(number - 1)}>{t("reconcile.review.previous")}</button>
-        <button type="button" className="ui-button ui-button-sm" disabled={number >= pdf.numPages} onClick={() => setNumber(number + 1)}>{t("reconcile.review.next")}</button></>}
-      <button type="button" className="ui-button ui-button-sm" onClick={close}>{t("reconcile.close")}</button>
+      {pdf && <><button type="button" className="ui-button ui-button-sm" disabled={number <= 1} onClick={() => setNumber(number - 1)} title={t("reconcile.review.previous")}><ActionIcon label={t("reconcile.review.previous")} name="ArrowLeft" /></button>
+        <button type="button" className="ui-button ui-button-sm" disabled={number >= pdf.numPages} onClick={() => setNumber(number + 1)} title={t("reconcile.review.next")}><ActionIcon label={t("reconcile.review.next")} name="ArrowRight" /></button></>}
+      <button type="button" className="ui-button ui-button-sm" onClick={close} title={t("reconcile.close")}><ActionIcon label={t("reconcile.close")} name="X" /></button>
     </div>
     {pdf ? <PdfPage key={number} pdf={pdf} number={number} label={label} /> :
       <p role={failed ? "alert" : "status"}>{t(failed ? "knowledge.errorFile" : "knowledge.reading")}</p>}

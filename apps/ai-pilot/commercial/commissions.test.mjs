@@ -1,3 +1,4 @@
+import { refreshFriendSources } from "./friend-referrals.mjs";
 import { adjustments } from "./adjustments.mjs";
 import { once } from "node:events";
 import { accountServer } from "./account.mjs";
@@ -193,7 +194,121 @@ test("rate changes only affect new attributions and cents are rounded down after
 });
 
 const inviter = { code: "K7N3Q8TX52", invitedBy: null, joined: null, review: false };
-const referred = { code: "A94M8DHB83", invitedBy: inviter.code, joined: Date.now(), review: true };
+const legacyProfile = { code: "A94M8DHB83", invitedBy: inviter.code, joined: Date.now(), review: true };
+const referred = { ...legacyProfile, inviterOwner: "affiliate" };
+
+test("retiring an unsynced inviter closes outstanding credit and blocks renewals", () => {
+  const { s, pay } = fixture();
+  const { friends } = s.referrals;
+  try {
+    friends.sync("a", referred, true);
+    pay("a");
+    assert.equal(s.get("SELECT amount FROM ai_commissions WHERE state='approved'").amount, 190);
+    assert.throws(() => friends.sync("a", { ...legacyProfile, inviterRetired: "false" }, true));
+    friends.sync("a", { ...legacyProfile, inviterRetired: true }, false);
+    friends.sync("a", referred, true);
+    pay("a", 1);
+    assert.deepEqual(s.all("SELECT state FROM ai_commissions").map(r => r.state), ["withheld"]);
+    assert.throws(() => friends.sync("affiliate", inviter, true), /referral_identity_changed/);
+    friends.sync("b", { ...legacyProfile, code: "Q7N3Q8TX52", inviterRetired: true }, true);
+    assert.equal(s.get("SELECT count(*) AS n FROM opc_referrals WHERE buyer='b'").n, 0);
+  } finally { s.db.close(); }
+});
+
+test("account deletion stops an unsynced inviter before the next automatic renewal", () => {
+  const { s, pay } = fixture();
+  try {
+    s.referrals.friends.sync("a", { ...referred, inviterOwner: "affiliate" }, true);
+    pay("a");
+    assert.equal(s.get("SELECT state FROM ai_commissions").state, "approved");
+    s.run("INSERT INTO account_deletions VALUES(?,?,?,?)", "affiliate", "deleted", "proof", Date.now());
+    pay("a", 1);
+    assert.deepEqual(s.all("SELECT state FROM ai_commissions").map(r => r.state), ["withheld"]);
+    assert.equal(s.get("SELECT count(*) n FROM ai_friend_sources").n, 0);
+  } finally { s.db.close(); }
+});
+
+test("legacy referrals reconcile against the issuer without a buyer session", async () => {
+  const { s, pay } = fixture();
+  try {
+    s.referrals.friends.sync("a", legacyProfile, true);
+    s.run("INSERT INTO account_deletions VALUES(?,?,?,?)", "affiliate", "deleted", "proof", Date.now());
+    const check = rows => refreshFriendSources(s, "https://issuer.example.test", {}, AbortSignal.timeout(5000), async (url, init) => {
+      assert.equal(url, "https://issuer.example.test/v1/referral-sources");
+      assert.equal(init.redirect, "error");
+      assert.deepEqual(JSON.parse(init.body), [inviter.code]);
+      return Response.json(rows);
+    });
+    await assert.rejects(check([{ code: referred.code, owner: null }]), /identity_unavailable/);
+    assert.equal(s.get("SELECT count(*) n FROM ai_retired_friend_codes").n, 0);
+    await check([{ code: inviter.code, owner: "affiliate" }]);
+    pay("a");
+    assert.equal(s.get("SELECT count(*) n FROM ai_commissions").n, 0);
+    assert.equal(s.get("SELECT count(*) n FROM ai_retired_friend_codes").n, 1);
+  } finally { s.db.close(); }
+});
+
+test("unresolved legacy sources earn only after confirmation, even across renewals", async () => {
+  const { s, pay } = fixture();
+  try {
+    s.referrals.friends.sync("a", legacyProfile, true);
+    pay("a");
+    assert.equal(s.get("SELECT state FROM ai_commissions").state, "pending");
+    const upgraded = periods(s.ledger, "sandbox");
+    const states = () => upgraded.all("SELECT state FROM ai_commissions ORDER BY payment").map(r=>r.state);
+    const refresh = response => refreshFriendSources(upgraded, "https://issuer.example.test", {},
+      AbortSignal.timeout(5000), async () => response);
+    assert.deepEqual(states(), ["pending"]);
+    await assert.rejects(refresh(new Response(null, { status: 503 })), /identity_unavailable/);
+    pay("a", 1);
+    assert.deepEqual(states(), ["pending", "pending"]);
+    await refresh(Response.json([{ code: inviter.code, owner: "affiliate" }]));
+    assert.deepEqual(states(), ["approved", "approved"]);
+    assert.equal(upgraded.get("SELECT sum(amount) n FROM ai_commissions").n, 380);
+  } finally { s.db.close(); }
+});
+
+test("issuer retirement also reconciles a referrer who opened Billing", async () => {
+  const { s, pay } = fixture();
+  try {
+    s.referrals.friends.sync("affiliate", inviter, true);
+    s.referrals.friends.sync("a", referred, true);
+    pay("a");
+    await refreshFriendSources(s, "https://issuer.example.test", {}, AbortSignal.timeout(5000), async (_,init) => {
+      assert.deepEqual(JSON.parse(init.body), [inviter.code]);
+      return Response.json([{ code: inviter.code, owner: null }]);
+    });
+    pay("a", 1);
+    assert.deepEqual(s.all("SELECT state FROM ai_commissions").map(r => r.state), ["withheld"]);
+  } finally { s.db.close(); }
+});
+
+test("friend balances combine policies for display and retain payout detail", () => {
+  const { s, pay } = fixture();
+  const { friends } = s.referrals;
+  try {
+    friends.sync("affiliate", inviter, true);
+    friends.sync("a", referred, true);
+    const policy = s.referrals.policy();
+    s.referrals.publish("admin", policy.version, { ...policy, minimumCents: 100 });
+    friends.sync("b", { ...referred, code: "Q7N3Q8TX52" }, true);
+    pay("a");
+    pay("b");
+    const { referrals, commissionSummary } = s.referrals.statement("affiliate");
+    assert.equal(referrals.length, 2);
+    assert.notEqual(referrals[0].policy, referrals[1].policy);
+    assert.deepEqual(commissionSummary, [
+      { friend: true, state: "approved", amount: 380, recorded: null, minimumCents: 20000 },
+    ]);
+    pay("b", 1);
+    s.run("INSERT INTO ai_payouts VALUES('recent','affiliate',2,190,'bank_transfer','admin',?)",Date.now());
+    s.run("INSERT INTO ai_payout_items VALUES('b1','recent',190)");
+    s.run("UPDATE ai_commissions SET state='paid',payout=CASE payment WHEN 'b1' THEN 'recent' ELSE 'legacy-' || payment END");
+    const paid = s.referrals.statement("affiliate").commissionSummary;
+    assert.equal(paid.length, 1);
+    assert.equal(paid[0].recorded, 570);
+  } finally { s.db.close(); }
+});
 
 test("friend attribution survives a late inviter, automatically credits each payment once even for a flagged network", () => {
   const { s, pay, code } = fixture();
@@ -324,7 +439,7 @@ test("referral reports separate active Ultra, expired access and unrelated buyer
   try {
     const code = "K7N3Q8TX52", member = "A94M8DHB83";
     const before = Date.now() - 60_000, end = before + 30 * 86_400_000;
-    s.referrals.friends.sync("b", {code:member, invitedBy:code, joined:before-1, review:false}, true);
+    s.referrals.friends.sync("b", {code:member, invitedBy:code, inviterOwner:"affiliate", joined:before-1, review:false}, true);
     const data = {code, members:[member]};
     assert.deepEqual(referralReport(s,data), {paid:0,rows:[{plan:"free",commission:"noCommission",amountCents:0}],rewards:{earnedCents:0,balanceCents:0,minimumCents:20000}});
     s.order("b","ultra");
@@ -489,7 +604,7 @@ test("only real friend earnings rank, with viewer-specific markers, ties and rot
     s.referrals.friends.sync("affiliate", inviter, true);
     s.referrals.friends.sync("a", referred, true);
     s.referrals.friends.sync("other", { ...inviter, code:other }, true);
-    s.referrals.friends.sync("b", { ...referred, code:"C123456789", invitedBy:other }, true);
+    s.referrals.friends.sync("b", { ...referred, code:"C123456789", invitedBy:other, inviterOwner:"other" }, true);
     s.referrals.attribute("admin",code);
     pay("admin");
     s.run("UPDATE ai_commissions SET state='approved' WHERE payment='admin0'");

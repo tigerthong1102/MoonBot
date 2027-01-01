@@ -1,4 +1,5 @@
 // Modified for StartupBot.
+import { ActionIcon } from "@/components/ActionIcon";
 import { Phone as DesktopCallIcon } from "lucide-react";
 import { useState } from "react";
 import { ZaloOwnerNotice } from "./ZaloOwnerNotice";
@@ -346,7 +347,7 @@ export function Composer(props: ComposerProps) {
         {transcript?.plan.requiresSignIn ? <PlanSignInAgain openAccount={() => dispatch({type:"toggleAppSettings",open:true,section:"account"})} />
         : paidPlan.unavailable && <div role="status" className="mb-1 px-2 text-xs text-ink-secondary">
           {paidPlan.exhausted ? t("limits.windowAtLimit") : paidPlan.failed ? t("planUsage.fetchError") : paidPlan.receiptReview ? t("paidChat.usageReview") : paidPlan.settling ? t("planUsage.loading") : t("model.chooseThreadHint")}
-          <button type="button" className="ms-2 underline" onClick={paidPlan.refresh}>{t("planUsage.refresh")}</button>
+          <button type="button" className="ms-2 underline" onClick={paidPlan.refresh} title={t("planUsage.refresh")}><ActionIcon label={t("planUsage.refresh")} name="RefreshCw" /></button>
         </div>}
         {paidPlan.draft.held && <div role="status" data-paid-held="" className="mb-1 px-2 text-xs text-ink-secondary">
           {paidPlan.draft.held.unconfirmed ? t("browserMedia.unknown") : t("chat.draftBlock.title")}

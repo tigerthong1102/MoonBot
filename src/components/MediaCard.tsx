@@ -154,14 +154,10 @@ export function MediaCard({ message, threadId }: { message: Row; threadId: strin
         {image && (
           <div className="flex shrink-0 items-center gap-2">
             {file && rows && (
-              <button type="button" data-media-edit className="ui-button ui-button-sm" onClick={() => editInComposer(rows.botId, threadId, file, mediaFileName(card))}>
-                <Pencil size={14} aria-hidden="true" />{t("media.edit")}
-              </button>
+              <button type="button" data-media-edit className="ui-button ui-button-sm" onClick={() => editInComposer(rows.botId, threadId, file, mediaFileName(card))} title={t("media.edit")} data-compact-action=""><Pencil size={14} aria-hidden="true" /><span className="sr-only">{t("media.edit")}</span></button>
             )}
             {image.downloadUrl && (
-              <a href={image.downloadUrl} download={image.downloadName} className="ui-button ui-button-sm">
-                <Download size={14} aria-hidden="true" />{t("attach.download")}
-              </a>
+              <a href={image.downloadUrl} download={image.downloadName} className="ui-button ui-button-sm" title={t("attach.download")} data-compact-action=""><Download size={14} aria-hidden="true" /><span className="sr-only">{t("attach.download")}</span></a>
             )}
           </div>
         )}

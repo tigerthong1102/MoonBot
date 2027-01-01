@@ -599,9 +599,9 @@
     <string name="always_on_notification_title">StartupBot działa w tle</string>
     <string name="always_on_notification_text">Połączenie w tle jest włączone.</string>
     <string name="ui_room_council">Rada AI</string>
-    <string name="ui_council_setup">Wybierz prezesa i 2–3 doradców z różnymi modelami. Zapisanie doda boty do grupy.</string>
+    <string name="ui_council_setup">Wybierz prezesa i co najmniej dwóch doradców z różnymi modelami. Zapisanie doda boty do grupy.</string>
     <string name="ui_council_twin">AI Twin używa tylko odpowiedzi zatwierdzonych dla tej grupy. Skonfiguruj je w AI Twin na komputerze.</string>
-    <string name="ui_council_missing">Wybierz jednego prezesa i 2–3 doradców. Każdy bot musi używać innego aktywnego modelu. Nie wywołano AI.</string>
+    <string name="ui_council_missing">Wybierz jednego prezesa i co najmniej dwóch doradców. Każdy bot musi używać innego aktywnego modelu. Nie wywołano AI.</string>
     <string name="ui_ken_status_notes">Notatki</string>
     <string name="ui_ken_status_source">Źródło</string>
     <string name="ui_ken_status_title">Status</string>
@@ -617,7 +617,7 @@
     <string name="ui_ken_status_reply">Odpowiedziano</string>
     <string name="ui_ken_status_open">Otwarte</string>
     <string name="ui_ken_status_close">Zamknij</string>
-    <string name="ui_room_ken_board">Rada Kena · 5–7 wywołań AI, dodatkowe tokeny</string>
+    <string name="ui_room_ken_board">Rada Kena · %1$s wywołań AI, dodatkowe tokeny</string>
     <string name="ui_room_council_critique">Dodaj rundę krytycznej oceny</string>
     <string name="ai_twin_title">AI Twin</string>
     <string name="ai_twin_question">Zapytaj AI Twin</string>

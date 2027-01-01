@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { useEffect, useState, type ReactNode } from "react";
 import { AppWindow, CircleAlert, CircleCheck, Info, Loader2, Maximize2, RotateCw, X } from "lucide-react";
 import { cn } from "@/lib/cn";
@@ -168,7 +169,7 @@ export function AppDone({ done, bordered }: { done: AppDoneState; bordered: bool
     <div role="status" data-app-done className={cn("flex items-center gap-2 border-t border-ink/[0.12] py-2.5 text-[13px] leading-[18px] text-ink-secondary", bordered ? "mx-4" : "mt-2")}>
       <CircleCheck aria-hidden="true" size={14} className="shrink-0 text-success" />
       <span dir="auto" className="min-w-0 flex-1 break-words">{t("app.done", { tool: done.tool })}{done.text ? ` · ${done.text}` : ""}</span>
-      {done.url && <button type="button" onClick={() => openExternalLink(done.url!)} className={ASK_QUIET_BUTTON}>{t("app.doneOpen")}</button>}
+      {done.url && <button type="button" onClick={() => openExternalLink(done.url!)} className={ASK_QUIET_BUTTON} title={t("app.doneOpen")}><ActionIcon label={t("app.doneOpen")} name="ArrowUpRight" /></button>}
     </div>
   );
 }

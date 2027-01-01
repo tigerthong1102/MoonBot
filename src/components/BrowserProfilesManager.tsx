@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { useContext, useEffect, useId, useState } from "react";
 import { SETTINGS_INPUT, SettingRow, SettingsEmptyRow, SettingsField, SettingsGroup, SettingsLook, SettingsRows } from "./SettingsPrimitives";
 import { SettingsDialog } from "./settings/SettingsDialog";
@@ -181,7 +182,7 @@ export function BrowserProfilesManager({ bot, onProfileChanged, disabled = false
               <form key={profile.id} className="flex items-center gap-2 px-4 py-3" onSubmit={(event) => { event.preventDefault(); void rename(); }}>
                 <input autoFocus value={renaming.name} onChange={(event) => setRenaming({ id: profile.id, name: event.target.value })} maxLength={40} required disabled={locked} className={SETTINGS_INPUT} aria-label={t("settings.profiles.nameAria")} />
                 <button type="button" disabled={busy} onClick={() => setRenaming(null)} className="ui-button shrink-0">{t("common.cancel")}</button>
-                <button type="submit" disabled={locked || !renaming.name.trim()} className="ui-button shrink-0">{t("common.save")}</button>
+                <button type="submit" disabled={locked || !renaming.name.trim()} className="ui-button shrink-0" title={t("common.save")}><ActionIcon label={t("common.save")} name="Check" /></button>
               </form>
             ) : (
               <SettingRow key={profile.id} title={profile.name} subtitle={users.length ? t("settings.profiles.usedBy", { names: users.join(", ") }) : t("settings.profiles.notInUse")}
@@ -194,7 +195,7 @@ export function BrowserProfilesManager({ bot, onProfileChanged, disabled = false
                   </span>
                   {chrome ? chromeNote(profile) : <SignedInSites target={{ profile: profile.id }} sharedBy={users} disabled={locked} />}
                 </span>}>
-                <button type="button" disabled={locked} onClick={() => { setRenaming({ id: profile.id, name: profile.name }); setError(""); }} className="settings-quiet cursor-pointer">{t("settings.profiles.rename")}</button>
+                <button type="button" disabled={locked} onClick={() => { setRenaming({ id: profile.id, name: profile.name }); setError(""); }} className="settings-quiet cursor-pointer" title={t("settings.profiles.rename")}><ActionIcon label={t("settings.profiles.rename")} name="Pencil" /></button>
                 <button type="button" onClick={() => void remove(profile)} disabled={locked || Boolean(blocked)} title={blocked ?? t("settings.profiles.deleteTitle")} aria-label={`${t("common.delete")} ${profile.name}`} data-danger="" className="settings-quiet cursor-pointer">{t("common.delete")}</button>
               </SettingRow>
             );
@@ -272,7 +273,7 @@ export function BrowserProfilesManager({ bot, onProfileChanged, disabled = false
                     {renaming?.id === profile.id ? (
                       <form className="flex min-w-0 flex-1 flex-wrap gap-2" onSubmit={(event) => { event.preventDefault(); void rename(); }}>
                         <input autoFocus value={renaming.name} onChange={(event) => setRenaming({ id: profile.id, name: event.target.value })} maxLength={40} required disabled={locked} className={inputClass} aria-label={t("settings.profiles.nameAria")} />
-                        <button type="submit" disabled={locked || !renaming.name.trim()} className={buttonClass}>{t("common.save")}</button>
+                        <button type="submit" disabled={locked || !renaming.name.trim()} className={buttonClass} title={t("common.save")}><ActionIcon label={t("common.save")} name="Check" /></button>
                         <button type="button" disabled={busy} onClick={() => setRenaming(null)} className={buttonClass}>{t("common.cancel")}</button>
                       </form>
                     ) : (

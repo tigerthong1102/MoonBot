@@ -1,4 +1,5 @@
 // Modified for StartupBot.
+import { ActionIcon } from "@/components/ActionIcon";
 import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import type { Result } from "vega-embed";
@@ -173,10 +174,10 @@ export function DataChart({ botId, cardId, spec, rowCount, theme, revision, inli
         <div className="flex items-center justify-between gap-2"><strong aria-live="polite">{mark.sourceRow ? t("knowledge.chartRow", { row: mark.sourceRow }) : t("knowledge.chartMark")}</strong>
           <div className="flex gap-1">
             <button type="button" className="ui-button ui-button-sm" disabled={inspection.index === 0}
-              onClick={() => setInspection({ ...inspection, index: inspection.index - 1 })}>{t("reconcile.review.previous")}</button>
+              onClick={() => setInspection({ ...inspection, index: inspection.index - 1 })} title={t("reconcile.review.previous")}><ActionIcon label={t("reconcile.review.previous")} name="ArrowLeft" /></button>
             <button type="button" className="ui-button ui-button-sm" disabled={inspection.index + 1 >= inspection.marks.length}
-              onClick={() => setInspection({ ...inspection, index: inspection.index + 1 })}>{t("reconcile.review.next")}</button>
-            <button type="button" className="ui-button ui-button-sm" onClick={() => { setInspection(null); requestAnimationFrame(() => inspectButton.current?.focus()); }}>{t("reconcile.close")}</button>
+              onClick={() => setInspection({ ...inspection, index: inspection.index + 1 })} title={t("reconcile.review.next")}><ActionIcon label={t("reconcile.review.next")} name="ArrowRight" /></button>
+            <button type="button" className="ui-button ui-button-sm" onClick={() => { setInspection(null); requestAnimationFrame(() => inspectButton.current?.focus()); }} title={t("reconcile.close")}><ActionIcon label={t("reconcile.close")} name="X" /></button>
           </div></div>
         <dl aria-live="polite">{mark.values.map(([key, value]) => <div key={key} className="flex flex-wrap gap-2"><dt>{key}</dt><dd>{String(value ?? "")}</dd></div>)}</dl>
       </aside>}

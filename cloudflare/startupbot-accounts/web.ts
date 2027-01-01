@@ -476,8 +476,10 @@ function invitationLanguage() {
   return lang;
 }
 const dashboardLanguages = ${JSON.stringify(invitations.map(({id,native,tag})=>[id,native,tag])).replaceAll("<", "\\u003c")};
-let referralLocale = portal?.lang || invitation.get("referrals");
-if (!Object.hasOwn(refCopy,referralLocale) || (!portal && (invitation.has("code") || invitation.has("ref")))) referralLocale = "";
+const savedRoute = !portal && !location.hash ? history.state : null;
+const overviewRequested = savedRoute?.overview === true || invitation.get("view") === "overview";
+let referralLocale = portal?.lang || invitation.get("referrals") || savedRoute?.referrals;
+if (typeof referralLocale !== "string" || !Object.hasOwn(refCopy,referralLocale) || (!portal && (invitation.has("code") || invitation.has("ref")))) referralLocale = "";
 if (referralLocale) {
   returnPage = "referrals";
   if (["vi","en"].includes(referralLocale)) lang=referralLocale;
@@ -488,14 +490,15 @@ const normalizeRef = raw => {
   const value = (raw || "").trim();
   return value.length === 10 ? value.toUpperCase() : value.toLowerCase();
 };
-let ref = "", lockedRef = "", lockExpires = 0;
+let ref = "", lockedRef = "", refExpires = 0;
 function rememberRef(value) {
-  ref = validRef(value) ? value : "";
-  if (lockedRef && !lockExpires) lockExpires = Date.now() + 30 * 60 * 1000;
+  const next = validRef(value) ? value : "";
+  if (ref !== next) refExpires = next ? Date.now() + 30 * 60 * 1000 : 0;
+  ref = next;
   try {
     if (!ref) sessionStorage.removeItem(pendingInvite);
     else sessionStorage.setItem(pendingInvite, JSON.stringify({
-      ref, locked: !!lockedRef, locale: invitation.get("lang"), expires: lockedRef ? lockExpires : Date.now() + 30 * 60 * 1000,
+      ref, locked: !!lockedRef, locale: invitation.get("lang"), expires: refExpires,
     }));
   } catch {}
 }
@@ -508,7 +511,8 @@ if (location.hash) {
     const saved = JSON.parse(sessionStorage.getItem(pendingInvite) || "null");
     if (validRef(saved?.ref) && Number.isFinite(saved.expires) && saved.expires > Date.now()) {
       ref = saved.ref;
-      if (saved.locked !== false) { lockedRef = ref; lockExpires = saved.expires; }
+      refExpires = saved.expires;
+      if (saved.locked !== false) lockedRef = ref;
       if (Object.hasOwn(refLabels, saved.locale)) invitation.set("lang", saved.locale);
     } else rememberRef("");
   } catch { rememberRef(""); }
@@ -545,8 +549,11 @@ try {
 } catch {}
 ${browserSignIn}
 const webReady = portal ? Promise.resolve() : beginWebLogin();
-if (location.hash)
-  history.replaceState(null, "", location.pathname + location.search);
+function keepReferralRoute() {
+  const route = referralLocale && !portal ? {referrals:referralLocale, overview:overviewRequested} : null;
+  history.replaceState(route, "", location.pathname + location.search);
+}
+if (location.hash) keepReferralRoute();
 const t = (en, vi) => (lang === "vi" ? vi : en);
 const el = (tag, txt, cls) => {
   const n = document.createElement(tag);
@@ -729,6 +736,7 @@ function form(label, fn) {
     if (submit.disabled || (page==="factor" && factorPending)) return;
     const epoch = ++viewEpoch;
     const factor=page==="factor";
+    langButton.disabled = true;
     if (factor) lockFactor(true);
     const data = Object.fromEntries(new FormData(f));
     const invitationField = f.elements.namedItem("ref");
@@ -740,6 +748,7 @@ function form(label, fn) {
     } catch (err) {
       if (epoch === viewEpoch) showError(err);
     } finally {
+      if (epoch === viewEpoch && !factorPending) langButton.disabled = false;
       if (factor) lockFactor(false);
       if (invitationField) invitationField.disabled = false;
       submit.disabled = f.querySelector(".save-check input")?.checked===false;
@@ -885,17 +894,19 @@ async function signed(staffVerified=false) {
   lockedRef = "";
   rememberRef("");
   const accountSecurity = await api("/api/auth/security");
+  const keepDestination = !accountSecurity.hasPassword && returnPage === "referrals";
+  if (!keepDestination && history.state?.referrals) history.replaceState(null, "");
   user = me.user;
   security = accountSecurity;
   setup = null;
   if (security.hasPassword && !webLogin && !deviceCode && !deviceExpired &&
       ((staffVerified && security.referralStaff && !returnPage) || returnPage==="referrals")) {
-    location.replace(overviewURL(security.referralStaff && (returnPage!=="referrals" || invitation.get("view")==="overview"),referralLocale || lang));
+    location.replace(overviewURL(security.referralStaff && (returnPage!=="referrals" || overviewRequested),referralLocale || lang));
     return;
   }
   const next = !security.hasPassword ? "password" : webLogin ? "web" : deviceCode ? "device" : deviceExpired ? "deviceExpired" : returnPage || "account";
   if (next === "deviceExpired") deviceExpired = false;
-  returnPage = "";
+  if (!keepDestination) returnPage = "";
   go(next);
 }
 function links(panel, items) {
@@ -994,7 +1005,7 @@ function render() {
       t("Send email code", "Gửi mã qua email"),
       async (d) => {
         email = d.email;
-        if ((signup || legacy) && lockedRef && Date.now() >= lockExpires) {
+        if ((signup || legacy) && lockedRef && Date.now() >= refExpires) {
           lockedRef = "";
           rememberRef("");
           go("signup");
@@ -1322,7 +1333,14 @@ function render() {
     );
     if (security.twoFactorEnabled) codeField(f, "totp");
     finish(p, f, end);
-    back(p);
+    back(p, () => {
+      if (returnPage === "referrals") {
+        referralLocale = "";
+        returnPage = "";
+        keepReferralRoute();
+      }
+      go("account");
+    });
   } else if (page === "factor") {
     p.append(el("h2", t("Authenticator", "Ứng dụng xác thực")));
     if (setup && !security.twoFactorEnabled) {
@@ -1665,9 +1683,11 @@ langButton.onclick = () => {
   const values = [...root.querySelectorAll("form")].map(f =>
     [...f.querySelectorAll("input")].map(i => [i.name, i.value]));
   viewEpoch++;
-  referralLocale = "";
   lang = lang === "vi" ? "en" : "vi";
+  referralLocale = returnPage === "referrals" ? lang : "";
+  if (referralLocale) keepReferralRoute();
   invitation.set("lang",lang);
+  if (ref) rememberRef(ref);
   render();
   const forms = [...root.querySelectorAll("form")];
   for (const [index, fields] of values.entries()) {

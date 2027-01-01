@@ -83,7 +83,7 @@ async function fixture(
     body: Record<string, string>,
   ) => { status?: number; data: unknown } | Promise<{ status?: number; data: unknown }>,
   fragment = "",
-  options: { onRedirect?:(url:string)=>void; browserLanguage?:string; portal?:boolean; linked?:boolean; lang?:string; protectedAccount?:boolean; poll?: (tick:()=>Promise<void>,ms:number)=>void; savedDevice?: string; savedInvite?: string; web?: {address:string; replies:string[]} } = {},
+  options: { onRedirect?:(url:string)=>void; browserLanguage?:string; portal?:boolean; linked?:boolean; lang?:string; protectedAccount?:boolean; poll?: (tick:()=>Promise<void>,ms:number)=>void; savedDevice?: string; savedInvite?: string; savedRoute?: object; web?: {address:string; replies:string[]} } = {},
 ) {
   const window = new Window({
     url: "https://accounts.example/account" + fragment,
@@ -133,6 +133,7 @@ async function fixture(
     Object.defineProperty(window,"setTimeout",{value:(tick:()=>Promise<void>,ms:number) =>
       ms>=10000 ? options.poll!(tick,ms) : timer(tick,ms)});
   }
+  if (options.savedRoute) window.history.replaceState(options.savedRoute, "");
   if (options.savedInvite) window.sessionStorage.setItem("startupbot.pending-invitation", options.savedInvite);
   if (options.savedDevice) window.sessionStorage.setItem("startupbot.pending-device", options.savedDevice);
   const script = html.match(/<script[^>]*>([\s\S]*?)<\/script>/)![1];
@@ -494,6 +495,58 @@ test("short invitation links resolve browser aliases and preserve explicit editi
       assert.ok(text.includes(labels[expected].notice),browser);
     } finally { await f.close(); }
   }
+});
+
+test("changing the signup language survives reload without renewing or unlocking the invitation", async () => {
+  const key = "startupbot.pending-invitation";
+  for (const locked of [true, false]) {
+    const saved = {ref:"K7N3Q8TX52", locked, locale:"vi", expires:Date.now()+60000};
+    const f = await fixture(()=>({data:null}), "", {savedInvite:JSON.stringify(saved),browserLanguage:"vi"});
+    try {
+      await f.click("English");
+      const savedInvite = f.window.sessionStorage.getItem(key)!;
+      assert.deepEqual(JSON.parse(savedInvite), {...saved, locale:"en"});
+      const reload = await fixture(()=>({data:null}), "", {savedInvite,browserLanguage:"vi"});
+      try {
+        assert.equal(reload.window.document.documentElement.lang, "en");
+        const field = reload.window.document.querySelector('input[name="ref"]');
+        assert.ok(field instanceof reload.window.HTMLInputElement);
+        assert.equal(field.value, saved.ref);
+        assert.equal(field.readOnly, locked);
+      } finally { await reload.close(); }
+    } finally { await f.close(); }
+  }
+});
+
+test("language changes cannot discard a pending invitation email or its confirmation", async () => {
+  const ref = "K7N3Q8TX52";
+  let resolveRequest!: () => void;
+  const f = await fixture(async path => {
+    if (!path.includes("otp")) return {data:null};
+    await new Promise<void>(resolve => { resolveRequest=resolve; });
+    return path.endsWith("/email-otp") ? {status:400,data:{error:"invalid_code"}} : {data:{success:true}};
+  }, "#ref="+ref+"&lang=en");
+  try {
+    const doc = f.window.document;
+    const language = doc.querySelector("button#language")!;
+    for (const step of ["signup","signupCode"]) {
+      const data:Record<string,string> = step==="signup" ? {email:"guest@example.test"} : {code:"12345678", password:"sample QA password"};
+      if (step==="signupCode") doc.querySelector('input[name="terms"]')!.click();
+      const pending = f.submit(data);
+      assert.ok(language instanceof f.window.HTMLButtonElement);
+      assert.equal(language.disabled, true);
+      language.click();
+      resolveRequest();
+      await pending;
+      await f.window.happyDOM.waitUntilComplete();
+      assert.equal(language.disabled, false);
+      assert.equal(doc.documentElement.lang, "en");
+      assert.ok(doc.querySelector('input[name="code"]'));
+    }
+    assert.deepEqual(f.calls.filter(c=>c.path.includes("otp")).map(c=>c.body.ref), [ref,ref]);
+    await f.click("Tiếng Việt");
+    assert.equal(doc.documentElement.lang,"vi");
+  } finally { await f.close(); }
 });
 
 test("returning to signup cannot extend a locked link or silently drop it at submission", async () => {
@@ -1065,6 +1118,54 @@ test("switching from Vietnamese to English preserves that choice on either repor
       const link = f.window.document.querySelector<HTMLAnchorElement>(staff ? "a.staff-overview" : "a.secondary");
       const report = staff ? "/admin/ref" : "/referrals";
       assert.equal(link?.href, "https://app.startupbot.ai" + report + "?connect=start&lang=en");
+    } finally { await f.close(); }
+  }
+});
+
+test("reloading sign-in retains only the requested referral destination and language", async () => {
+  for (const staff of [false,true]) for (const overview of [false,true]) {
+    const route = "#referrals=vi" + (overview ? "&view=overview" : "");
+    const guest = await fixture(()=>({data:null}), route+"&unrelated=value", {browserLanguage:"en-US"});
+    const savedRoute = guest.window.history.state;
+    try {
+      assert.equal(guest.window.location.hash, "");
+      assert.deepEqual({...savedRoute}, {referrals:"vi", overview});
+    } finally { await guest.close(); }
+    const redirects: string[] = [];
+    const f = await fixture(path => path.endsWith("/get-session") ?
+      {data:{user:{email:"qa@example.test"}}} : {data:{hasPassword:true,referralStaff:staff}},
+      "", {savedRoute, browserLanguage:"en-US", onRedirect:url=>redirects.push(url)});
+    try {
+      const page = staff && overview ? "/admin/ref" : "/referrals";
+      assert.deepEqual(redirects, ["https://app.startupbot.ai"+page+"?connect=start&lang=vi"]);
+      assert.equal(f.window.history.state, null);
+    } finally { await f.close(); }
+  }
+});
+
+test("first password setup keeps the referral destination until completion or cancellation", async () => {
+  for (const staff of [false,true]) for (const cancel of [false,true]) {
+    const redirects: string[]=[];
+    let hasPassword=false;
+    function respond(path:string) {
+      if (path.endsWith("/get-session")) return {data:{user:{email:"qa@example.test"}}};
+      if (path.endsWith("/set-password")) hasPassword=true;
+      return {data:{hasPassword,referralStaff:staff}};
+    }
+    const first=await fixture(respond,"#referrals=vi&view=overview");
+    let savedRoute;
+    try {
+      await first.click("English");
+      savedRoute=first.window.history.state;
+    } finally { await first.close(); }
+    assert.deepEqual({...savedRoute},{referrals:"en",overview:true});
+    const f=await fixture(respond,"",{savedRoute,onRedirect:url=>redirects.push(url)});
+    try {
+      if (cancel) await f.click("Back to account");
+      else await f.submit({newPassword:"a long test password",confirm:"a long test password"});
+      assert.equal(f.window.history.state,null);
+      const page=staff?"/admin/ref":"/referrals";
+      assert.deepEqual(redirects,cancel?[]:["https://app.startupbot.ai"+page+"?connect=start&lang=en"]);
     } finally { await f.close(); }
   }
 });

@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { Select } from "./Select";
 import { useRef, useEffect, useState, useSyncExternalStore } from "react";
 import {createPortal} from "react-dom";
@@ -103,7 +104,7 @@ function MediaRow({type,providers,connect,draft,applyImage}:{applyImage?:(file:F
             const content=Uint8Array.from(atob(base64!),c=>c.charCodeAt(0));
             applyImage(new File([content],"avatar",{type:header!.slice(5).split(";")[0]}));
           }}>{t("botIdentity.avatar")} · {t("common.save")}</button>}
-          <a className="ui-button min-h-11!" download={"StartupBot."+(type==="video"?"mp4":result.src.split(";")[0]?.slice(11))} href={result.src}>{t("attach.download")}</a>
+          <a className="ui-button min-h-11!" download={"StartupBot."+(type==="video"?"mp4":result.src.split(";")[0]?.slice(11))} href={result.src} title={t("attach.download")}><ActionIcon label={t("attach.download")} name="Download" /></a>
           <p className="text-ink-secondary">{t("browserMedia.save")}</p>
         </>}
         {!result.busy&&result.job&&result.choice&&<button type="button" className="ui-button" onClick={()=>void current.run(selected,"",result.job)}>{t("browserMedia.status")}</button>}

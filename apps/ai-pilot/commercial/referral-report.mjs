@@ -16,6 +16,7 @@ const earnedRewards = `WITH awards AS (
     FROM ai_friend_rewards r JOIN ai_commissions c ON c.payment=r.payment
     JOIN ai_friend_profiles a ON a.owner=c.affiliate
     WHERE c.state IN ('approved','paid') AND c.amount>0
+      AND a.code NOT IN (SELECT code FROM ai_retired_friend_codes)
   UNION ALL
   SELECT f.invitedBy, c.state, c.amount
     FROM ai_friend_rewards r JOIN ai_commissions c ON c.payment=r.payment
@@ -26,19 +27,27 @@ const earnedRewards = `WITH awards AS (
 
 // Viewer-specific markers and aliases must never enter the shared cache.
 const snapshots = new WeakMap();
-function leaders(s, code, now, key, forOwner) {
+function leaders(s, code, now, key, forOwner, candidates, after) {
   if (!valid(code) || typeof key !== "string" || key.length < 32) throw new Fault(400, "invalid_request");
   let snapshot = snapshots.get(s.db);
-  if (!snapshot || now < snapshot.at || now - snapshot.at >= 15000) {
+  if (after) {
+    if (!forOwner || !candidates || !valid(after.source) || !Number.isSafeInteger(after.cents) || after.cents <= 0)
+      throw new Fault(400, "invalid_request");
+    const totals = s.all(`${earnedRewards}
+      SELECT source, sum(amount) AS cents FROM awards GROUP BY source
+      HAVING sum(amount) < ? OR (sum(amount) = ? AND source > ?)
+      ORDER BY cents DESC, source LIMIT 50`, after.cents, after.cents, after.source);
+    snapshot = {at:now, totals};
+  } else if (!snapshot || now < snapshot.at || now - snapshot.at >= 15000) {
     const totals = s.all(`${earnedRewards}
       SELECT source, sum(amount) AS cents FROM awards
-      GROUP BY source ORDER BY cents DESC, source LIMIT 10`);
+      GROUP BY source ORDER BY cents DESC, source LIMIT 50`);
     snapshot = {at:now, totals};
     snapshots.set(s.db, snapshot);
   }
   const month = new Date(now).toISOString().slice(0, 7);
   let rank = 0;
-  return { leaders: snapshot.totals.map(({source, cents}, index) => {
+  return { leaders: snapshot.totals.slice(0, forOwner && candidates ? 50 : 10).map(({source, cents}, index) => {
     if (cents !== snapshot.totals[index-1]?.cents) rank = index+1;
     const alias = createHmac("sha256",key).update("friend-rank/"+month+"/"+source)
       .digest("hex").slice(0,8).toUpperCase();
@@ -48,7 +57,7 @@ function leaders(s, code, now, key, forOwner) {
 
 export function referralReport(s, body, now = Date.now(), reportKey) {
   if (body?.action === "leaders" || body?.action === "ownerLeaders")
-    return leaders(s, body.code, now, reportKey, body.action === "ownerLeaders");
+    return leaders(s, body.code, now, reportKey, body.action === "ownerLeaders", body.candidates === true, body.after);
   const { code, members } = body ?? {};
   if (!valid(code) || !Array.isArray(members) || members.length > 20 || !members.every(valid))
     throw new Fault(400, "invalid_request");

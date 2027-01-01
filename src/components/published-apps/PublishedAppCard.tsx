@@ -66,7 +66,7 @@ export function PublishedAppCard({ app, onOpen, onPreview, onAsk, onDelete }: {
         </div>
         <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-1">
           {online && <button type="button" className="ui-button ui-button-md" onClick={onPreview}><Eye size={14} aria-hidden="true" />{t("publishedApps.card.preview")}</button>}
-          {online && <button type="button" className="ui-button ui-button-md" onClick={() => onOpen(app.url)}><ArrowUpRight size={14} aria-hidden="true" />{t("chat.page.open")}</button>}
+          {online && <button type="button" className="ui-button ui-button-md" onClick={() => onOpen(app.url)} title={t("chat.page.open")} data-compact-action=""><ArrowUpRight size={14} aria-hidden="true" /><span className="sr-only">{t("chat.page.open")}</span></button>}
           <span className="ml-auto flex items-center">
             {online && (
               <button type="button" className={icon} onClick={copy} aria-label={t("chat.page.copyLink")} title={t(copied === "copied" ? "chat.page.copied" : "chat.page.copyLink")}>

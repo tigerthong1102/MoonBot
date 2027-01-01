@@ -118,8 +118,8 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
       }
       // A bot arriving by a move (bot-moves.ts) is made held, hidden and taking no turn, so it is never live here beside
       // the place it comes from, not even until the move holds it.
-      const { arriving: askedArrival, ...unmarked } = body as Record<string, unknown>;
-      body = unmarked;
+      const { arriving: askedArrival, councilAdvisor, ...unmarked } = body as Record<string, unknown>;
+      body = councilAdvisor === true ? { ...unmarked, useDefaults: false } : unmarked;
       let arriving: z.infer<typeof arrivingSchema> | null = null;
       if (askedArrival !== undefined) {
         if (!deps.movesIn?.(auth)) return json(res, 403, { error: "forbidden: only a move makes a bot that arrives" });
@@ -308,7 +308,7 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
         try { routines!.update(routine.id, { enabled: true }); }
         catch { warnings.push(`Bot created; routine ${routine.id} could not be activated.`); }
       }
-      deps.personaliseSetupCard?.(bot);
+      if (councilAdvisor !== true) deps.personaliseSetupCard?.(bot);
       return json(res, 201, {
         ...(warnings.length ? { warnings } : {}), ...(deps.paused(bot.id) ? { paused: true } : {}),
         bot: {

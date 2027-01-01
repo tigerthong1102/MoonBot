@@ -160,7 +160,10 @@ private struct ReviewShelf: View {
                         .accessibilityIdentifier("review-note-completion")
                         .accessibilityAddTraits(note.done ? .isSelected : [])
                         Spacer()
-                        Button("Edit") { editing = note; draft = note.text }.disabled(hasDraft)
+                        Button { editing = note; draft = note.text } label: {
+                            Label("Edit", systemImage: "pencil").labelStyle(.iconOnly)
+                                .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                        }.disabled(hasDraft)
                         Button("Delete", role: .destructive) {
                             update(current) { $0.notes.removeAll { $0.id == note.id } }
                         }

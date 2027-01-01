@@ -16,6 +16,7 @@ export function verifyDesktopRuntime(archive, sourceRoot) {
     "electron/mobile-chat/index.html", "electron/mobile-chat/account.css",
     "electron/mobile-chat/account.js", "electron/mobile-chat/tools.js", "electron/mobile-chat/transcript.js", "electron/mobile-chat/preload.cjs",
     "apps/ai-pilot/usage-view.js", "apps/ai-pilot/mobile-ai-routine-ui.js", "apps/ai-pilot/mobile-reminder-ui.js",
+    "apps/ai-pilot/commercial/compact-action.js",
     "cloudflare/control-plane/inbox/skin-css.mjs", "src/styles.css",
     "shared/localization/registry.json",
     ...registry.filter(row => row.shipping).map(row => `src/locales/${row.id}.json`),

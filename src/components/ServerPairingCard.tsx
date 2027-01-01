@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { useEffect, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 
@@ -285,7 +286,7 @@ export function ServerPairingCard({ initialSession = null, initialPairingCodes =
               </button>
             )}
             {expired && <button type="button" className="ui-button" onClick={() => void create()}>{t("remote.serverPairing.create")}</button>}
-            <button type="button" className={cn("ui-button", (expired || !forOtherComputer) && "ui-button-primary")} onClick={() => setOffer(null)}>{t("devices.pair.done")}</button>
+            <button type="button" className={cn("ui-button", (expired || !forOtherComputer) && "ui-button-primary")} onClick={() => setOffer(null)} title={t("devices.pair.done")}><ActionIcon label={t("devices.pair.done")} name="Check" /></button>
             {!expired && forOtherComputer && (
               <button type="button" onClick={() => void copyLink()} className="ui-button ui-button-primary" data-copy-link="">
                 {t(copied === "copied" ? "remote.serverPairing.copied" : copied === "failed" ? "common.copyFailed" : "remote.serverPairing.copyLink")}

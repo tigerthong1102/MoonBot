@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { useCallback, useEffect, useState } from "react";
 import { t } from "@/lib/i18n";
 import { api } from "@/state/store";
@@ -72,7 +73,7 @@ export function OfficeNetworkSection() {
             </ol>
             <div className="text-[12px] leading-4 text-ink-secondary">{t("officeNetwork.install.once")}</div>
           </div>
-          <SettingsFormFoot><button type="button" className="ui-button ui-button-sm" onClick={() => setInstall(null)}>{t("common.done")}</button></SettingsFormFoot>
+          <SettingsFormFoot><button type="button" className="ui-button ui-button-sm" onClick={() => setInstall(null)} title={t("common.done")}><ActionIcon label={t("common.done")} name="Check" /></button></SettingsFormFoot>
         </SettingsRows>
       )}
       {adding && (

@@ -76,7 +76,9 @@ describe("the chat card a bot-made automation leaves", () => {
     expect(html).toMatch(/First run (today|tomorrow|[A-Z][a-z]+day) \d/);
     expect(html).not.toContain("Next: ");
     expect(html).not.toMatch(/hasn(&#x27;|')t run yet/);
-    for (const label of ["Pause", "Edit", "Undo"]) expect(html).toContain(`${label}</button>`);
+    expect(html).toContain('title="Edit"');
+    expect(html).toContain('<span class="sr-only">Edit</span></button>');
+    for (const label of ["Pause", "Undo"]) expect(html).toContain(`${label}</button>`);
     expect(html).not.toMatch(/TRIGGER ON|Trigger on|Open in Triggers|Confirm/);
   });
 

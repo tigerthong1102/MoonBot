@@ -10,7 +10,7 @@ struct KenReference: View {
         VStack(alignment: .leading, spacing: 5) {
             Text(title).font(.caption.bold()).foregroundStyle(.secondary)
                 .textCase(.uppercase).tracking(0.5).accessibilityAddTraits(.isHeader)
-            Text(verbatim: value).font(.callout).lineSpacing(3).textSelection(.enabled)
+            Text(verbatim: value).font(CompanionType.content).lineSpacing(3).textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -42,8 +42,7 @@ struct KenReading: View {
                 PlatformBridge.copyToPasteboard(source)
                 copied = true
             } label: {
-                Label(copied ? "Copied" : "Copy All", systemImage: copied ? "checkmark" : "doc.on.doc")
-                    .font(.footnote.weight(.medium)).frame(minHeight: 44)
+                CopyActionLabel(copied: $copied, all: true)
             }.buttonStyle(.borderless)
         }
         .onChange(of: source) { copied = false }
@@ -67,7 +66,7 @@ struct KenReading: View {
                 .background(i == 0 ? Color.accentColor.opacity(0.10) : Color.secondary.opacity(i.isMultiple(of: 2) ? 0.06 : 0))
             }
         }
-        .font(.subheadline.monospacedDigit())
+        .font(CompanionType.content.monospacedDigit())
         .fixedSize()
     }
 
@@ -77,7 +76,7 @@ struct KenReading: View {
         let line = label.appending(KenFormula(part.body))
         if line.display == line.source {
             (Text(verbatim: part.label).bold() + Text(verbatim: part.body))
-                .font(.callout)
+                .font(CompanionType.content)
                 .lineSpacing(3)
         } else {
             FormulaParagraph(line: line, labelLength: label.display.utf16.count)
@@ -124,7 +123,7 @@ private struct FormulaParagraph: UIViewRepresentable {
     }
 
     func updateUIView(_ view: KenFormulaTextView, context: Context) {
-        let font = UIFont.preferredFont(forTextStyle: .callout, compatibleWith: view.traitCollection)
+        let font = UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: view.traitCollection)
         let style = NSMutableParagraphStyle()
         style.lineSpacing = 3
         let text = NSMutableAttributedString(string: line.display, attributes: [
@@ -172,10 +171,10 @@ struct KenReport: View {
                 .background((latest ? Color.accentColor : Color.secondary).opacity(0.10), in: RoundedRectangle(cornerRadius: 8))
             VStack(alignment: .leading, spacing: 3) {
                 if let name = answer.department {
-                    Text(verbatim: name).font(.headline)
+                    Text(verbatim: name).font(CompanionType.content.weight(.semibold))
                 } else {
                     Text(title, tableName: "StartupBotMobile")
-                        .font(.subheadline.bold()).textCase(.uppercase).tracking(0.6)
+                        .font(CompanionType.content.bold()).textCase(.uppercase).tracking(0.6)
                 }
                 if let model = answer.usedModel {
                     Text(verbatim: model).font(.caption).foregroundStyle(.secondary)

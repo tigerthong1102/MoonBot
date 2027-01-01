@@ -454,11 +454,13 @@ it.each(["en","vi"])("labels private test inputs separately from actual work in 
   expect(draw("marketing").textContent).not.toContain(syntheticExamples);
 });
 
-it.each(["en","vi"])("lets the owner opt into measuring a direct decision without dispatch in %s",locale=>{
+it.each(["en","vi"])("lets the owner opt into measuring a direct decision without dispatch in %s",async locale=>{
+  let available=true;
+  const api=vi.fn(async()=>({json:async()=>[{id:"chosen",available}]}));
   const request=vi.fn(),labels=key=>goalText(locale,"kenGoal."+key);
   const objective={id:"decision",direct:true,advisory:true,autoTeam:true,status:"review",model:"chosen",goal:"Question",
     calls:[],roles:[],answers:[],summary:{decision:"Original answer"}};
-  const render=(o=objective,flags={})=>goalView({id:"co",revision:5,objective:o,...flags},{node,locale,request,t:key=>key});
+  const render=(o=objective,flags={})=>goalView({id:"co",revision:5,objective:o,...flags},{node,locale,request,api,t:key=>key});
   const tracking=view=>[...view.querySelectorAll("summary")].find(s=>s.textContent===labels("trackDecision"))?.parentElement;
   const panel=tracking(render());
   expect(panel.open).toBe(false);
@@ -471,9 +473,16 @@ it.each(["en","vi"])("lets the owner opt into measuring a direct decision withou
   expect(tracking(render({...objective,summary:{replaced:["decision"]}}))).toBeUndefined();
   const accepted=render({...objective,status:"accepted",measurements:[{metric:"tests",actual:3,target:5,gap:2,source:"QA"}]});
   expect(accepted.querySelector("h3").textContent).toBe(labels("tracking"));
-  expect(accepted.textContent).toContain(labels("adaptDirect"));
+  await vi.waitFor(()=>expect(accepted.textContent).toContain(labels("adaptDirect")));
   expect(accepted.querySelector("select").closest("details").open).toBe(true);
   expect(tracking(accepted)).toBeUndefined();
+  available=false;
+  const missing=render({...objective,status:"accepted",measurements:[{metric:"tests",actual:3,target:5,gap:2,source:"QA"}]});
+  await vi.waitFor(()=>expect(missing.textContent).toContain(labels("localUnavailable")));
+  expect(missing.textContent).not.toContain(labels("adaptDirect"));
+  const adapt=[...missing.querySelectorAll("button")].find(el=>el.textContent===labels("adapt"));
+  expect(adapt.disabled).toBe(true);
+  adapt.click();
   expect(request).toHaveBeenCalledTimes(1);
 });
 

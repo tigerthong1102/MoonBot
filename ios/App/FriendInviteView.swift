@@ -45,6 +45,12 @@ struct FriendInvitation: Decodable, Identifiable {
     }
 
     subscript(_ key: String) -> String { strings[key] ?? "" }
+    var displayTitle: String {
+        let title = self["title"]
+        guard id == "vi" else { return title }
+        return title.replacingOccurrences(of: "sử dụng", with: "sử\u{00a0}dụng")
+    }
+
     func link(_ code: String?) -> String {
         guard let code, code.range(of: #"\A(?:[A-Z][A-Z0-9]{8}[0-9]|[a-f0-9]{24})\z"#, options: .regularExpression) != nil else { return "" }
         return "https://app.startupbot.ai/" + (code.count == 10 ? code : "invite/\(code)/en")
@@ -95,12 +101,30 @@ private struct ActiveFriendInvite: View {
     }
 }
 
+struct FriendInviteEmailLayout {
+    let stacked: Bool
+    let placeholder: String
+
+    init(width: CGFloat, typeSize: DynamicTypeSize, send: String) {
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(typeSize))
+        let body = UIFont.preferredFont(forTextStyle: .body, compatibleWith: traits)
+        let label = UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: traits)
+        let button = UIFont.systemFont(ofSize: label.pointSize, weight: .semibold)
+        let example = "alex@example.com"
+        let fieldWidth = ceil((example as NSString).size(withAttributes: [.font: body]).width) + 26
+        let buttonWidth = max(48, ceil((send as NSString).size(withAttributes: [.font: button]).width) + 34)
+        stacked = typeSize.isAccessibilitySize || fieldWidth + 10 + buttonWidth + 8 > width
+        placeholder = fieldWidth + 8 <= width ? example : "a@x.test"
+    }
+}
+
 struct FriendInviteView: View {
     @EnvironmentObject private var session: Session
     @Environment(\.dismiss) private var dismiss
     private var direction: LayoutDirection { ui.dir == "rtl" ? .rightToLeft : .leftToRight }
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .title3) private var myanmarTitleSpacing: CGFloat = 11
     @FocusState private var editing: Bool
     let ui: FriendInvitation
     let connectionID: String?
@@ -114,6 +138,10 @@ struct FriendInviteView: View {
     @State private var sending = false
     @State private var loading = true
     @State private var attempt = 0
+    private var hintColor: Color {
+        scheme == .dark ? Color(white: 0.74) : Color(white: 0.35)
+    }
+
     private var fieldColor: Color {
         Color(uiColor: scheme == .dark ? .tertiarySystemBackground : .secondarySystemBackground)
     }
@@ -143,12 +171,15 @@ struct FriendInviteView: View {
         GeometryReader { viewport in
             let inset: CGFloat = viewport.size.width < 375 ? 12 : 16
             let width = min(484, max(0, viewport.size.width - 2 * inset))
+            let padding: CGFloat = width < 340 ? 16 : 22
             ScrollView {
                 VStack(spacing: 0) {
                     banner(compact: viewport.size.height < 440, wide: width >= 440)
                     VStack(spacing: 20) {
-                        Text(verbatim: ui["title"])
+                        Text(verbatim: ui.displayTitle)
                             .font(.title3.bold())
+                            .lineSpacing(ui.id == "my" ? myanmarTitleSpacing : 0)
+                            .accessibilityLabel(Text(verbatim: ui["title"]))
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityAddTraits(.isHeader)
                         if response == "accepted" {
@@ -162,7 +193,7 @@ struct FriendInviteView: View {
                             Text(verbatim: ui["signedOut"]).foregroundStyle(.secondary)
                             MobileChatButton(prominent: true, offerSavedAccounts: true)
                         } else {
-                            emailForm(width: width)
+                            emailForm(width: width - 2 * padding)
                             Divider()
                             if loading {
                                 ProgressView()
@@ -176,7 +207,7 @@ struct FriendInviteView: View {
                         }
                     }
                     .multilineTextAlignment(.center)
-                    .padding(width < 340 ? 16 : 22)
+                    .padding(padding)
                     .padding(.bottom, 2)
                 }
                 .frame(width: width)
@@ -269,15 +300,17 @@ struct FriendInviteView: View {
     }
 
     private func emailForm(width: CGFloat) -> some View {
-        let stacked = typeSize.isAccessibilitySize || (width < 350 && ui["send"].count > 7)
-        let row = stacked ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+        let layout = FriendInviteEmailLayout(width: width, typeSize: typeSize, send: ui["send"])
+        let row = layout.stacked ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
         return VStack(alignment: .leading, spacing: 9) {
             Text(verbatim: ui["email"])
                 .font(.subheadline.weight(.medium))
                 .multilineTextAlignment(.leading)
                 .accessibilityHidden(true)
             row {
-                TextField(text: $address, prompt: Text(verbatim: "alex@example.com")) { Text(verbatim: ui["email"]) }
+                TextField(text: $address, prompt: Text(verbatim: layout.placeholder).foregroundColor(hintColor)) {
+                    Text(verbatim: ui["email"])
+                }
                     .keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
                     .textFieldStyle(.plain).multilineTextAlignment(.leading)
                     .environment(\.layoutDirection, .leftToRight)
@@ -287,7 +320,7 @@ struct FriendInviteView: View {
                     .background(fieldColor, in: .rect(cornerRadius: 12))
                     .overlay {
                         RoundedRectangle(cornerRadius: 12)
-                            .strokeBorder(editing ? Color.accentColor : .primary.opacity(0.12), lineWidth: editing ? 2 : 1)
+                            .strokeBorder(editing ? Color.accentColor : Color(white: 0.50), lineWidth: editing ? 2 : 1)
                     }
                     .contentShape(Rectangle())
                     .onTapGesture { editing = true }
@@ -325,7 +358,7 @@ struct FriendInviteView: View {
             VStack(spacing: 16) {
                 Text(displayLink(url.absoluteString, code: referral))
                     .font(.system(.footnote, design: .monospaced))
-                    .foregroundStyle(Color(uiColor: .secondaryLabel))
+                    .foregroundStyle(hintColor)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, minHeight: 44)
@@ -406,8 +439,8 @@ private struct InviteActionStyle: ButtonStyle {
             .padding(.horizontal, 17)
             .padding(.vertical, 8)
             .frame(minWidth: 48, minHeight: 48)
-            .foregroundStyle(Color(uiColor: .systemBackground))
-            .background(Color(uiColor: .label), in: Capsule())
-            .opacity(enabled ? (configuration.isPressed ? 0.78 : 1) : 0.40)
+            .foregroundStyle(enabled ? Color(uiColor: .systemBackground) : Color.primary.opacity(0.72))
+            .background(Color(uiColor: enabled ? .label : .systemGray5), in: Capsule())
+            .opacity(enabled && configuration.isPressed ? 0.78 : 1)
     }
 }

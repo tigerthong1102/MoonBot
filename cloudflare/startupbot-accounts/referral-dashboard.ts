@@ -21,7 +21,7 @@ type Plan = {plan:string; commission:string; amountCents:number};
 type Rewards = {earnedCents:number; balanceCents:number; minimumCents:number};
 const money = (value:number) => Number.isSafeInteger(value) && value >= 0;
 
-type Leader = {rank:number; alias:string; mine:boolean; cents:number; source?:string};
+type Leader = {rank:number; alias:string; mine:boolean; cents:number; source:string};
 
 async function billingRequest(env: InviteEnv, body: object) {
   const { STARTUPBOT_FRIEND_REPORT_ORIGIN:origin, STARTUPBOT_FRIEND_REPORT_KEY:key } = env;
@@ -38,27 +38,46 @@ async function billingRequest(env: InviteEnv, body: object) {
 
 async function ranking(env: InviteEnv, code: string, tag: string, ownerView=false, identify=false, codes=false) {
   try {
-    const response = await billingRequest(env, { action:ownerView ? "ownerLeaders" : "leaders", code });
-    const data = await response?.json<{leaders: Leader[]}>();
-    const rows = data?.leaders;
-    if (!Array.isArray(rows) || rows.length > 10 || rows.some((row,i) =>
-      !money(row.cents) || !row.cents || (i>0 && row.cents>rows[i-1].cents) ||
-      row.rank !== (i && row.cents===rows[i-1].cents ? rows[i-1].rank : i+1) ||
-      typeof row.mine !== "boolean" || typeof row.alias !== "string" || !/^[A-F0-9]{8}$/.test(row.alias)) ||
-      rows.filter(row=>row.mine).length>1) return null;
-    const amounts = referralAmounts(tag,rows.map(row=>row.cents));
-    if (ownerView && codes && rows.length) {
-      if (rows.some(row=>!valid(row.source))) return null;
-      const result=await env.DB.prepare(`SELECT c.code,u.email FROM sb_friend_codes c
+    const showCodes = ownerView && codes;
+    const active: Leader[] = [];
+    const names = new Map<string,string|null>();
+    let after: {source:string;cents:number}|undefined;
+    const seen = new Set<string>();
+    for (let page=0; active.length<10; page++) {
+      if (page>=10) return null;
+      const response = await billingRequest(env, {action:"ownerLeaders", code, candidates:true, after});
+      const rows = (await response?.json<{leaders: Leader[]}>())?.leaders;
+      if (!Array.isArray(rows) || rows.length>50) return null;
+      if (!rows.length) break;
+      for (const [i,row] of rows.entries()) {
+        if (!valid(row.source) || seen.has(row.source) || !money(row.cents) || !row.cents ||
+            (after && row.cents>after.cents) || (i && row.cents>rows[i-1].cents) ||
+            row.rank !== (i && row.cents===rows[i-1].cents ? rows[i-1].rank : i+1) ||
+            typeof row.mine !== "boolean" || typeof row.alias !== "string" || !/^[A-F0-9]{8}$/.test(row.alias)) return null;
+        seen.add(row.source);
+      }
+      const result = await env.DB.prepare(`SELECT c.code,CASE WHEN ? THEN u.email END AS email FROM sb_friend_codes c
         JOIN "user" u ON u.id=c.owner WHERE c.code IN (${rows.map(()=>"?").join(",")})`)
-        .bind(...rows.map(row=>row.source)).all<{code:string;email:string}>();
-      const names=new Map(result.results.map(row=>[row.code,row.email]));
-      return rows.flatMap(({rank,cents,source})=>{
-        const email=source && names.get(source);
-        return email ? [{rank,source,email:identify ? email : maskedMailbox(email),amount:amounts[cents]}] : [];
-      });
+        .bind(Number(showCodes),...rows.map(row=>row.source)).all<{code:string;email:string|null}>();
+      for (const row of result.results) names.set(row.code,row.email);
+      active.push(...rows.filter(row=>names.has(row.source)).slice(0,10-active.length));
+      if (rows.length<50) break;
+      const last=rows[rows.length-1];
+      after={source:last.source,cents:last.cents};
     }
-    return rows.map(({rank,alias,mine,cents}) => ({rank,alias:alias.slice(-4),mine,amount:amounts[cents]}));
+    if (active.filter(row=>row.mine).length>1) return null;
+    const amounts = referralAmounts(tag,active.map(row=>row.cents));
+    let rank=0;
+    const ranked=active.map((row,i)=>{
+      if (!i || row.cents!==active[i-1].cents) rank=i+1;
+      return {...row,rank,amount:amounts[row.cents]};
+    });
+    if (showCodes) return ranked.map(({rank,source,amount})=>{
+      const email=names.get(source);
+      if (!email) throw Error("Missing referral owner");
+      return {rank,source,email:identify ? email : maskedMailbox(email),amount};
+    });
+    return ranked.map(({rank,alias,mine,amount})=>({rank,alias:alias.slice(-4),mine,amount}));
   } catch { return null; }
 }
 

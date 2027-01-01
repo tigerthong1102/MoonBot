@@ -34,11 +34,14 @@ export function maskedMailbox(email: string) {
 }
 
 export async function referralProfile(env: Env, owner: string) {
-  const row = await env.DB.prepare(`SELECT c.code, j.code AS invitedBy, j.joined, j.review
+  const row = await env.DB.prepare(`SELECT c.code, j.code AS invitedBy, j.joined, j.review,
+      inviter.owner AS inviterOwner
     FROM sb_friend_codes c LEFT JOIN sb_friend_joins j ON j.buyer=c.owner
-    WHERE c.owner=?`).bind(owner).first<{code:string; invitedBy:string|null; joined:number|null; review:number|null}>();
+    LEFT JOIN sb_friend_codes inviter ON inviter.code=j.code
+    WHERE c.owner=?`).bind(owner).first<{code:string; invitedBy:string|null; joined:number|null; review:number|null; inviterOwner:string|null}>();
   if (!row) throw Error("Missing referral profile");
-  return { code: row.code, invitedBy: row.invitedBy, joined: row.joined, review: !!row.review };
+  return { code: row.code, invitedBy: row.invitedBy, joined: row.joined, review: !!row.review,
+    ...(row.inviterOwner ? { inviterOwner:row.inviterOwner } : row.invitedBy ? { inviterRetired:true } : {}) };
 }
 
 // Bind both steps to a single OTP challenge. A forwarded OTP request cannot silently

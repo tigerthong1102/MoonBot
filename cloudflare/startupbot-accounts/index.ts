@@ -16,7 +16,7 @@ const methods = new Map([
   ["/api/auth/sign-out","POST"], ["/api/auth/revoke-sessions","POST"],
   ["/api/auth/get-session","GET"], ["/api/auth/list-sessions","GET"],
   ["/api/auth/revoke-session","POST"], ["/api/auth/revoke-other-sessions","POST"],
-  ["/v1/referrals","POST"], ["/v1/connections/zalo","POST"], ["/v1/connections/business","POST"],
+  ["/v1/referral-sources","POST"], ["/v1/referrals","POST"], ["/v1/connections/zalo","POST"], ["/v1/connections/business","POST"],
   ["/account/referrals","POST"],
   ["/v1/friend-referral","POST"], ["/v1/friend-invites","POST"], ["/v1/discovery","POST"], ["/v1/me","GET"], ["/v1/mobile-schedule-proof","POST"], ["/v1/mobile-schedule-proof/check","POST"],
 ]);
@@ -41,6 +41,21 @@ export default {
           !isSecurityRoute(url.pathname, input.method) && !isExtensionRoute(url.pathname, input.method))
         return errorResponse(404, "not_found");
       const req = await withBoundedRequestBody(input);
+      if (url.pathname === "/v1/referral-sources") {
+        if (url.search || ["origin","authorization","cookie"].some(name=>req.headers.has(name)) ||
+            !serviceKey(env.STARTUPBOT_REFERRAL_SERVICE_KEY,req.headers.get("x-startupbot-referral")) ||
+            !serviceKey(env.STARTUPBOT_FRIEND_REPORT_KEY,req.headers.get("x-startupbot-friend-report")))
+          return errorResponse(404,"not_found");
+        const codes = await readBoundedJSON(req,2048);
+        if (!Array.isArray(codes) || !codes.length || codes.length>50 ||
+            !codes.every(code=>typeof code==="string" && /^(?:[A-Z][A-Z0-9]{8}[0-9]|[a-f0-9]{24})$/.test(code)))
+          return errorResponse(400,"invalid_request");
+        const rows = await env.DB.prepare(`SELECT code,owner FROM sb_friend_codes
+          WHERE code IN (${codes.map(()=>"?").join(",")}) AND EXISTS
+            (SELECT 1 FROM sb_friend_joins j WHERE j.code=sb_friend_codes.code)`)
+          .bind(...codes).all<{code:string;owner:string|null}>();
+        return json(rows.results);
+      }
       const language = req.headers.get("x-inbox-language") === "en" ? "en" : "vi";
       const auth = createAuth(env,ctx,{authBaseURL:url.origin,allowedOrigins:new Set([url.origin]),emailFrom:env.EMAIL_FROM},crypto.randomUUID(),"StartupBot",language);
       if (url.pathname === "/account/referrals") return await issueHandoff(req,env,auth);

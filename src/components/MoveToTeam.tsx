@@ -2,6 +2,7 @@
 // goes and what stays, the line that says how it goes (in CloudSendStrip), and the line a moved bot leaves in the
 // sidebar, which opens it in the team. Main runs the move (electron/team-move-main.mjs); the teams come from the
 // MausBot Cloud sign-in it verified, never from this page.
+import { ActionIcon } from "@/components/ActionIcon";
 import { useEffect, useState, type ReactNode } from "react";
 import { ArrowRightLeft, Loader2, Users } from "lucide-react";
 import type { TeamMoveView } from "../../electron/team-move.mjs";
@@ -121,6 +122,6 @@ export function TeamMoveLine({ move, onChange }: { move: TeamMoveView; onChange(
       <button type="button" data-team-move-retry className={link} onClick={retry}>{t("cloudSend.strip.retry")}</button>
       <span aria-hidden="true">·</span>
     </>}
-    {line.kind !== "sending" && <button type="button" className="hover:text-ink" onClick={close}>{t("cloudSend.strip.close")}</button>}
+    {line.kind !== "sending" && <button type="button" className="hover:text-ink" onClick={close} title={t("cloudSend.strip.close")}><ActionIcon label={t("cloudSend.strip.close")} name="X" /></button>}
   </div>;
 }

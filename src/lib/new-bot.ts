@@ -131,7 +131,7 @@ export async function makeNewBot(action: Extract<Action, { type: "newBot" }>, bo
     dispatch({ type: "botCreationPending", on: false });
     let template: NewBotDefaults | undefined;
     try {
-      if (team.admin !== false && !remoteClient()) template = await defaultsTemplate(request);
+      if (!action.councilAdvisor && team.admin !== false && !remoteClient()) template = await defaultsTemplate(request);
     } catch (cause) {
       failed(action, dispatch, cause);
       return;
@@ -144,7 +144,12 @@ export async function makeNewBot(action: Extract<Action, { type: "newBot" }>, bo
   }
   let made: Awaited<ReturnType<typeof createNewBot>>;
   try {
-    made = await createNewBot(action.section, bots, team, request, asked ?? {});
+    if (action.councilAdvisor) {
+      const { bot, paused } = await request<{ bot: Bot; paused?: true }>("/api/bots", {
+        method: "POST", body: JSON.stringify({ councilAdvisor: true, useDefaults: false, ...asked?.chosen, name: asked?.name }),
+      });
+      made = { bot, warnings: [], startsOnAsk: false, ...(paused ? { paused } : {}) };
+    } else made = await createNewBot(action.section, bots, team, request, asked ?? {});
   } catch (cause) {
     failed(action, dispatch, cause);
     return;

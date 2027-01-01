@@ -339,7 +339,17 @@ checkout links remain redeemable, subject to the same single-buyer slot.
 
 Use this private query for reconciliation. The inviter ID appears when the
 owner of the code opens Billing. A payment received earlier stays associated
-with the code and is credited immediately. A payout needs a verified owner.
+with the code. Billing credits each eligible payment once the issuer confirms
+that the code is active. A payout needs a verified owner.
+
+Deploy the account Worker before Billing. The private POST endpoint
+`/v1/referral-sources` uses both the profile and report keys. It resolves
+up to 50 codes with confirmed joins to internal account IDs. Keep its body
+and headers out of logs. Billing checks unconfirmed codes at startup and
+every five minutes, then reconciles previously confirmed codes hourly.
+Deletion in the gateway stops accrual immediately. Issuer-only deletion is
+applied on synchronization. A missing response keeps unconfirmed rewards out
+of the available balance without interrupting plan access.
 
 ```sql
 SELECT invitedBy, inviter, buyer, joined, review, payment, eligible, amount,

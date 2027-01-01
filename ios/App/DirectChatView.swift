@@ -326,7 +326,7 @@ struct DirectChatView: View {
             .sheet(isPresented: $showPrivacy) {
                 NavigationStack {
                     PrivacySettingsView()
-                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showPrivacy = false } } }
+                        .toolbar { ToolbarItem(placement: .confirmationAction) { SheetDoneButton { showPrivacy = false } } }
                 }
             }
     }

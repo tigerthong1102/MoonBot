@@ -1446,6 +1446,9 @@ private fun BackPill(unreadElsewhere: Int?, onBack: () -> Unit) {
     }
 }
 
+internal val Chat.rosterDetail: String
+    get() = if (this is Chat.BotChat) "" else subtitle
+
 internal fun Chat.namePillSubtitle(title: String, mobile: Boolean): String {
     if (!mobile || this !is Chat.BotChat || bot.chiefOfStaff != true || id != threadId) return title
     val task = bot.tasks?.firstOrNull { it.threadId == threadId } ?: return title
@@ -1482,7 +1485,7 @@ private fun NamePill(chat: Chat, mobile: Boolean, onOpen: () -> Unit) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
         )
-        val subtitle = chat.namePillSubtitle(if (hasThreads) chat.localizedThreadTitle() else chat.subtitle, mobile)
+        val subtitle = chat.namePillSubtitle(if (hasThreads) chat.localizedThreadTitle() else chat.rosterDetail, mobile)
         if (subtitle.isNotEmpty()) {
             Text(
                 text = subtitle,

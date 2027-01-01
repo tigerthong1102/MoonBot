@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Check, Link2, Share2 } from "lucide-react";
 import { useCopyFeedback } from "@/lib/copy-text";
 import { activeLocale } from "@/lib/i18n";
@@ -21,8 +21,9 @@ export function InviteSharing({ link, code }: { link: string; code: string }) {
     }
   }
   return <div className="flex min-w-0 flex-col gap-3 border-t border-hairline pt-4">
-    <code dir="ltr" className="select-all rounded-lg bg-inset px-2 py-2.5 text-center font-mono text-[13px] leading-5 text-ink-secondary [overflow-wrap:anywhere]">
-      {link.slice(0, offset)}<wbr /><strong className="inline-block max-w-full font-semibold text-ink">{code}</strong>{link.slice(offset + code.length)}
+    <code dir="ltr" className="select-all rounded-lg bg-inset px-2 py-2.5 text-center font-mono text-[13px] leading-[1.5] text-ink-secondary [overflow-wrap:anywhere]">
+      {link.slice(0, offset).split(/(?<=\.|\/\/)/).map((part, i) => <Fragment key={i}>{part}<wbr /></Fragment>)}
+      <strong className="inline-block max-w-full font-semibold text-ink">{code}</strong>{link.slice(offset + code.length)}
     </code>
     <div className="flex flex-wrap items-center justify-center gap-2">
       <button type="button" title={copyLabel} className={button + " bg-ink text-card"} onClick={() => { setFailed(false); copy(); }}>

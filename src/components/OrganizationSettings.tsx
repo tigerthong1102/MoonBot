@@ -1,4 +1,5 @@
 // Modified for StartupBot.
+import { ActionIcon } from "@/components/ActionIcon";
 import { useEffect, useRef, useState } from "react";
 import type { ManagedDesktopState, ManagedMessageCode } from "../../electron/managed-desktop.mjs";
 import { DEFAULT_ADMIN_ORIGIN } from "@/lib/onboarding";
@@ -177,14 +178,14 @@ export function OrganizationSettings() {
             <button type="button" disabled={busy} className="ui-button text-danger" onClick={() => void perform(() => bridge.disconnect())}>{t("organization.disconnectConfirm")}</button>
           </div>
         </div> : <div className="flex flex-wrap gap-2">
-          {connection.status !== "reauth-required" && <button type="button" disabled={busy} className="ui-button" onClick={() => void perform(() => bridge.refresh())}>{t("organization.refresh")}</button>}
+          {connection.status !== "reauth-required" && <button type="button" disabled={busy} className="ui-button" onClick={() => void perform(() => bridge.refresh())} title={t("organization.refresh")}><ActionIcon label={t("organization.refresh")} name="RefreshCw" /></button>}
           <button type="button" disabled={busy} className="ui-button" onClick={() => setConfirmDisconnect(true)}>{t("organization.disconnect")}</button>
         </div>}
       </div>}
       {connection?.status === "unavailable" && <p role="status" className="text-[13px] text-ink-secondary">{t("organization.unavailable")}</p>}
       {dateLabel && <p className="mt-3 text-[12px] text-ink-secondary">{t("organization.expires", { date: dateLabel })}</p>}
       {error && connection && <p role="alert" className="mt-3 text-[13px] text-danger">{error}</p>}
-      {!connection && <button type="button" disabled={busy} className="ui-button mt-3" onClick={() => void perform(() => bridge.refresh())}>{t("organization.refresh")}</button>}
+      {!connection && <button type="button" disabled={busy} className="ui-button mt-3" onClick={() => void perform(() => bridge.refresh())} title={t("organization.refresh")}><ActionIcon label={t("organization.refresh")} name="RefreshCw" /></button>}
     </Card>
   </>;
 }

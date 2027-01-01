@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import setupVi from "@/assets/retail/printer-setup-vi.png";
@@ -120,7 +121,7 @@ export default function ZaloShopPanel({web, intent, review, close}: {web:boolean
     {failed && <div className="ui-scrim fixed inset-0 z-[90] grid place-items-center p-4">
       <div role="alertdialog" aria-modal="true" aria-labelledby="zalo-error" className="ui-modal p-5">
         <p id="zalo-error">{t("zaloConnect.failed")}</p>
-        <button type="button" className="ui-button mt-3" onClick={close}>{t("common.close")}</button>
+        <button type="button" className="ui-button mt-3" onClick={close} title={t("common.close")}><ActionIcon label={t("common.close")} name="X" /></button>
       </div>
     </div>}
   </>,document.body);
@@ -137,7 +138,7 @@ function OaDialog({close}:{close:()=>void}) {
     className="ui-modal m-auto max-h-[90dvh] w-[min(94vw,36rem)] overflow-y-auto p-5">
     <div className="flex items-center justify-between gap-3">
       <h2 className="font-semibold">{t("zaloOaPilot.title")}</h2>
-      <button className="ui-button min-h-11" type="button" onClick={close}>{t("common.close")}</button>
+      <button className="ui-button min-h-11" type="button" onClick={close} title={t("common.close")}><ActionIcon label={t("common.close")} name="X" /></button>
     </div>
     <ZaloOaPilot embedded />
   </dialog>;

@@ -939,7 +939,7 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
     if (patch && !action) {
       const invalid=choose(a,null,data) || saveRoutes(a,data);
       if (invalid) return invalid;
-      if (data.modelSelection && data.threadId) {
+      if (data.modelSelection && data.threadId && data.keepThreadModels !== true) {
         const task=a.tasks.find(t=>t.threadId===data.threadId);
         clearPick(task);
       }

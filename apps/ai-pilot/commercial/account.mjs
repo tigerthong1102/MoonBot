@@ -14,6 +14,7 @@ import { checkoutGeneration, checkoutView, paymentReported } from "./unpaid-chec
 import { createServer } from "node:http";
 import { referralAmounts } from "../../../shared/friend-invites/currency.mjs";
 import { referralLabels } from "../../../shared/friend-invites/rewards.mjs";
+import { reconcileOnStart } from "./friend-referrals.mjs";
 import { checkReportKey, referralReport } from "./referral-report.mjs";
 import { readFileSync } from "node:fs";
 import { ControlPlaneError, createControlPlaneClient, validDeviceGrant } from "../../../electron/control-plane-client.mjs";
@@ -217,7 +218,9 @@ export async function liveAccountServer(s, raw, env, ai, { client, http } = {}) 
   const authority = client ?? createControlPlaneClient({
     baseURL: config.accounts, referralKey: env.STARTUPBOT_REFERRAL_SERVICE_KEY,
   });
-  return { server: createAccount(s, config, payments, ai, authority, env.STARTUPBOT_FRIEND_REPORT_KEY), payments, owners: config.owners };
+  const server = createAccount(s, config, payments, ai, authority, env.STARTUPBOT_FRIEND_REPORT_KEY);
+  reconcileOnStart(server, s, config.accounts, env);
+  return { server, payments, owners: config.owners };
 }
 
 export function invoiceDownloads() {
@@ -281,6 +284,7 @@ function createAccount(
     ["/rate-ui.js", "rate-ui.js"],
     ["/economics.js", "economics.js"],
     ["/usage-ui.js", "usage-ui.js"],
+    ["/compact-action.js", "compact-action.js"],
     ["/work-ui.js", "work-ui.js"],
     ["/memory-ui.js", "memory-ui.js"],
     ["/recurring-ui.js", "recurring-ui.js"],
@@ -548,7 +552,7 @@ function createAccount(
         const managed = contract?.subscription && !s.restartable(contract);
         const details = account(s, owner, billing, view);
         const labels = referralLabels(body.referralLocale);
-        const amounts = referralAmounts(labels.tag, details.referrals.filter(r=>r.friend)
+        const amounts = referralAmounts(labels.tag, details.commissionSummary.filter(r=>r.friend)
           .flatMap(r=>[r.amount,r.recorded,r.minimumCents]));
         return json({
           environment: s.environment,

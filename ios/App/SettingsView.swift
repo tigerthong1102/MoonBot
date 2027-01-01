@@ -331,7 +331,7 @@ struct SettingsView: View {
                 PrivacySettingsView()
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
-                            Button("Done") { showingPrivacy = false }
+                            SheetDoneButton { showingPrivacy = false }
                         }
                     }
             }
@@ -601,14 +601,10 @@ struct ConnectionSecurityView: View {
                                 Button(showingFullAddress ? "Hide full address" : "Show full address") {
                                     showingFullAddress.toggle()
                                 }
-                                Button(copiedAddress ? "Copied" : "Copy") {
+                                Button {
                                     UIPasteboard.general.string = connection.displayAddress
                                     copiedAddress = true
-                                    Task {
-                                        try? await Task.sleep(for: .seconds(2))
-                                        copiedAddress = false
-                                    }
-                                }
+                                } label: { CopyActionLabel(copied: $copiedAddress) }
                             }
                             .font(CompanionType.content.weight(.medium))
                         }

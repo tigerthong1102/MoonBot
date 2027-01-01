@@ -333,6 +333,24 @@ it("counts a landing separately, masks the signup and claims a single invitation
   expect((await post(owner,"directory",{search:alice})).status).toBe(403);
   expect((await post(owner,"ownerLeaders")).status).toBe(403);
   expect((await post(staff,"directory",{search:"x".repeat(255)})).status).toBe(400);
+  expect(await referralProfile(fixtureEnv,person.id)).toMatchObject({inviterOwner:owner.id});
+  const reportKey="r".repeat(40);
+  const sources = async (headers:Record<string,string>={}) => {
+    const ctx=createExecutionContext();
+    const response=await worker.fetch(new Request(origin+"/v1/referral-sources", {
+      method:"POST", headers:{"content-type":"application/json","x-startupbot-referral":serviceKey,
+        "x-startupbot-friend-report":reportKey,...headers},body:JSON.stringify([code]),
+    }),{...fixtureEnv,STARTUPBOT_FRIEND_REPORT_KEY:reportKey},ctx);
+    await waitOnExecutionContext(ctx);
+    return response;
+  };
+  expect((await sources({origin})).status).toBe(404);
+  expect((await sources({"x-startupbot-referral":""})).status).toBe(404);
+  expect((await sources({"x-startupbot-friend-report":""})).status).toBe(404);
+  expect(await (await sources()).json()).toEqual([{code,owner:owner.id}]);
+  await env.DB.prepare('DELETE FROM "user" WHERE id=?').bind(owner.id).run();
+  expect(await referralProfile(fixtureEnv,person.id)).toMatchObject({invitedBy:code,inviterRetired:true});
+  expect(await (await sources()).json()).toEqual([{code,owner:null}]);
 });
 
 it("keeps ties, global signup counts and country totals when the directory is filtered", async () => {
@@ -557,7 +575,10 @@ it("keeps identified commission rankings separate from the member leaderboard",a
   const {code}=await referralProfile(fixtureEnv,member.id);
   const {post}=management(owner,true);
   const remote=vi.spyOn(globalThis,"fetch").mockImplementation(async()=>Response.json({
-    leaders:[{source:code,mine:false,cents:2000,rank:1,alias:"ABCD1234"}],
+    leaders:[
+      {source:"A12B34C567",mine:false,cents:3000,rank:1,alias:"ABCD5678"},
+      {source:code,mine:false,cents:2000,rank:2,alias:"ABCD1234"},
+    ],
   }));
   try {
     expect((await post(member,"ownerLeaders")).status).toBe(403);

@@ -136,6 +136,7 @@ final class DirectChatUITests: XCTestCase {
 
     @MainActor
     func testSavedKeyOpensHomeAndUnchangedModelKeepsDraft() async throws {
+        continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-startupbot.ga4.optIn", "NO", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
                                "-companion.prefs.language", "en", "--startupbot-test-fresh-welcome", "--isolated-api-home-test"]
@@ -148,7 +149,14 @@ final class DirectChatUITests: XCTestCase {
         let key = app.secureTextFields["direct-chat-key"]
         XCTAssertTrue(key.waitForExistence(timeout: 6))
         XCTAssertFalse(app.staticTexts["No StartupBot account or computer needed."].exists)
-        key.tap()
+        // The field can appear in the accessibility tree while its sheet is still moving.
+        func focusKey() async throws -> Bool {
+            guard try await app.hasStableVisibleFrame(key),
+                  try await app.waitForHitTarget(key) else { return false }
+            key.tap()
+            return key.hasFocus || app.keyboards.firstMatch.waitForExistence(timeout: 5) || key.hasFocus
+        }
+        guard try await focusKey() else { return XCTFail("API key field was not ready for input") }
         key.typeText("fixture-local-only")
         let save = app.buttons["direct-chat-save"]
         if UIDevice.current.userInterfaceIdiom == .pad {
@@ -196,7 +204,7 @@ final class DirectChatUITests: XCTestCase {
         XCTAssertTrue(editModel.waitForExistence(timeout: 5))
         app.buttons["Replace key"].tap()
         XCTAssertTrue(key.waitForExistence(timeout: 5))
-        key.tap()
+        guard try await focusKey() else { return XCTFail("Replacement key field was not ready for input") }
         key.typeText("sk-ant-local-fixture")
         key.typeText("\n")
         guard app.keyboards.firstMatch.waitForNonExistence(timeout: 5) else {

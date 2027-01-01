@@ -599,9 +599,9 @@
     <string name="always_on_notification_title">StartupBot fonctionne en arrière-plan</string>
     <string name="always_on_notification_text">La connexion en arrière-plan est activée.</string>
     <string name="ui_room_council">Conseil d’IA</string>
-    <string name="ui_council_setup">Choisissez un PDG et 2 à 3 conseillers avec des modèles distincts. Enregistrer ajoute les bots au groupe.</string>
+    <string name="ui_council_setup">Choisissez un PDG et au moins deux conseillers avec des modèles distincts. Enregistrer ajoute les bots au groupe.</string>
     <string name="ui_council_twin">AI Twin utilise uniquement les réponses approuvées pour ce groupe. Configurez-les dans AI Twin sur votre ordinateur.</string>
-    <string name="ui_council_missing">Choisissez un PDG et 2 à 3 conseillers. Chaque bot doit utiliser un modèle actif différent. Aucun appel à l’IA n’a été effectué.</string>
+    <string name="ui_council_missing">Choisissez un PDG et au moins deux conseillers. Chaque bot doit utiliser un modèle actif différent. Aucun appel à l’IA n’a été effectué.</string>
     <string name="ui_ken_status_notes">Notes</string>
     <string name="ui_ken_status_source">Source</string>
     <string name="ui_ken_status_title">Statut</string>
@@ -617,7 +617,7 @@
     <string name="ui_ken_status_reply">Répondu</string>
     <string name="ui_ken_status_open">Ouvert</string>
     <string name="ui_ken_status_close">Fermer</string>
-    <string name="ui_room_ken_board">Conseil de Ken · 5 à 7 appels IA, jetons en plus</string>
+    <string name="ui_room_ken_board">Conseil de Ken · %1$s appels IA, jetons en plus</string>
     <string name="ui_room_council_critique">Inclure une phase de critique</string>
     <string name="ai_twin_title">AI Twin</string>
     <string name="ai_twin_question">Demander à AI Twin</string>

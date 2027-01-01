@@ -132,8 +132,8 @@ function contradictsCash(text: string, unit: string, selected?: { jobs: string[]
   const currency = normalize(unit);
   const symbols: Record<string, string> = { "€": "eur", "$": "usd", "£": "gbp", "¥": "jpy", "₫": "vnd" };
   const wrongUnit = (value?: string) => value && value !== currency && symbols[value] !== currency;
-  for (const clause of normalize(text).split(/(?<=\?)|[;!。\n]|\.(?=\s|$)/u)) {
-    const claim = /^(.{1,180}?) (?:leaves|will leave|còn(?: lại)?) (?:([\p{L}\p{Sc}]+) ?)?([+−-]?\d+(?:[.,]\d+)*)(?: ?([\p{L}\p{Sc}]+))?? (free(?: cash)?|in free cash|above (?:the )?(?:floor|minimum)|khả dụng|trên mức (?:tối thiểu|sàn))(?!\p{L})/u.exec(clause.trim());
+  for (const clause of normalize(text).split(/[;!?。\n]|\.(?=\s|$)/u)) {
+    const claim = /^(.{1,180}?) (?:leaves|will leave|còn(?: lại)?) (?:(?:only|exactly|just|about|roughly|approximately|chỉ|khoảng) )?(?:([\p{L}\p{Sc}]+) ?)?([+−-]?\d+(?:[.,]\d+)*)(?: ?([\p{L}\p{Sc}]+))?? (free(?: cash)?|in free cash|above (?:the )?(?:floor|minimum)|khả dụng|trên mức (?:tối thiểu|sàn))(?!\p{L})/u.exec(clause.trim());
     if (!claim || !labels.has(claim[1]!.replace(/\s*\+\s*/gu, " + "))) continue;
     const tail = clause.trim().slice(claim[0].length);
     // Only a condition attached to the amount qualifies it. Later advice
@@ -142,10 +142,17 @@ function contradictsCash(text: string, unit: string, selected?: { jobs: string[]
     const qualifier = tail
       .replace(/^ (?:above (?:the )?(?:floor|minimum)|trên mức (?:tối thiểu|sàn))(?=[ ,]|$)/u, "")
       .replace(/^ after (?:costs|payroll|fees|tax|taxes|expenses|payment)(?=[ ,]|$)/u, "");
-    if (/^,? (?:only )?(?:if|unless|assuming|provided|without|nếu|giả sử|khi) /u.test(qualifier)) continue;
-    // Preserve the question mark. "Should the cost rise" introduces a
-    // scenario, while "should the owner wait?" asks for advice on today's cash.
-    if (!qualifier.endsWith("?") && /^,? should (?:the|a|an|our|this) /u.test(qualifier)) continue;
+    if (/^,? (?:only )?(?:if|unless|assuming|provided|nếu|giả sử|khi) /u.test(qualifier)) continue;
+    // "Without" can modify the tone, not the balance. Require an omitted
+    // financial input. Inverted conditions need a change, not a request.
+    const financialInput = /^(?:(?:the|a|an|our|any|this|that|extra|expected|new|additional|customer|buyer|supplier) )*(?:advance|deposit|payments?|receipts?|sales|loans?|fees?|costs?|expenses?|funding|payroll|cover|protection|financing|refunds?|revenue|income|tax|taxes|discounts?|orders?|investment|cash|insurance|reserves?|credit|debt|profits?|invoices?)\b/u;
+    const omitted = /^,? without (.+)$/u.exec(qualifier);
+    if (omitted && (financialInput.test(omitted[1]!) ||
+        /^(?:paying|receiving|collecting|losing|cutting|reducing|including|counting) /u.test(omitted[1]!) &&
+        financialInput.test(omitted[1]!.slice(omitted[1]!.indexOf(" ") + 1)))) continue;
+    const scenario = /^,? should (.+)$/u.exec(qualifier);
+    if (scenario &&
+        (financialInput.test(scenario[1]!) || /^(?:we|they) (?:lose|receive|pay|miss|incur) /u.test(scenario[1]!))) continue;
     const headroom = /^(?:above|trên)/u.test(claim[5]!) ||
       /^ (?:above (?:the )?(?:floor|minimum)|trên mức (?:tối thiểu|sàn))(?!\p{L})/u.test(tail);
     const expected = headroom ? selected.cashAboveFloor : selected.cash;

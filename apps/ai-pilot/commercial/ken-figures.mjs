@@ -14,8 +14,7 @@ function evidenceText(text) {
   return normalizeFigures(text).replace(/(\*\*|__|\*|_|\x60)([^\n]{1,200}?)\1/gu,(original,mark,inside,index,source)=>{
     const left=source[index-1]??"", right=source[index+original.length]??"";
     if (/\d/u.test(left) && /^\d/u.test(inside) || /\d/u.test(right) && /\d$/u.test(inside)) return original;
-    if (mark.includes("_") && (/[\p{L}\p{N}]/u.test(left) && /^[\p{L}\p{N}]/u.test(inside) ||
-        /[\p{L}\p{N}]$/u.test(inside) && /[\p{L}\p{N}]/u.test(right))) return original;
+    if (mark.includes("_") && /\p{L}/u.test(left) && /^[\p{L}\p{N}]/u.test(inside)) return original;
     return inside;
   });
 }
@@ -106,28 +105,51 @@ const billingUnits=new Map([
 // cycle when comparing like quantities, e.g. per user per year vs user/month.
 function priceUnit(after) {
   const units=[];
-  let rest=after;
+  let rest=after.replace(/^ once (?=(?:a|an|per|each) )/u," ");
   while (rest) {
-    const match=/^ *(?:(?:per |an? |each |\/ *)(?:(\d+) )?(?:calendar )?([\p{L}-]+)|(monthly|quarterly|yearly|annually|daily|weekly|once|one-time|one-off))(?!\p{L})/u.exec(rest);
+    const quantity=/^ *(?:per |each |\/ *)(\d+)(?![\p{L}\d]|[.,]\d)(?: (?!and\b|or\b|but\b|per\b|each\b)([\p{L}-]+))?/u.exec(rest);
+    const simple=/^ *(?:(?:per |an? |each |\/ *)(?:calendar )?([\p{L}-]+)|(monthly|quarterly|yearly|annually|daily|weekly|once|one-time|one-off))(?!\p{L})/u.exec(rest);
+    const match=quantity??simple;
     if (!match) break;
-    const name=match[2]??match[3];
-    units.push((match[1] ? match[1]+" " : "")+(billingUnits.get(name)??name));
+    const name=quantity ? (quantity[2]??"unit") : (match[1]??match[2]);
+    units.push((quantity ? quantity[1]+" " : "")+(billingUnits.get(name)??name));
     rest=rest.slice(match[0].length);
   }
-  return units.join("/");
+  return units.sort().join("/");
 }
-function quotedPrice(raw,unit,ambiguous) {
+function quoteCurrency(symbol,after,context) {
+  if (symbol!=="$" && symbol!=="¥") return ({"€":"eur","£":"gbp","₫":"vnd"})[symbol]??symbol;
+  // Prefer the denomination on the price itself. A budget elsewhere in the
+  // brief cannot change it. Unqualified symbols with competing meanings are
+  // not a basis for comparing ISO amounts.
+  const explicit=/^ *([a-z]{3})\b/u.exec(after)?.[1];
+  if (explicit && currencyCodes.has(explicit.toUpperCase()) && !ambiguousCurrencyWord(explicit)) return explicit;
+  if (symbol==="$") return /\b(?:cad|aud|sgd|hkd|nzd|twd|mxn|ars|clp|bzd|bbd|bsd|jmd|nad|bnd|xcd)\b/iu.test(context) ? undefined : "usd";
+  return /\b(?:cny|rmb|yuan)\b/iu.test(context) ? undefined : "jpy";
+}
+function quotedPrice(raw,unit,after,context) {
   const amount=/^(usd|eur|gbp|jpy|vnd|[$€£₫¥])(\d{1,12}(?:[.,]\d{1,2})?)$/u.exec(
     raw.replace(/^(\d+(?:[.,]\d+)?)(usd|eur|gbp|jpy|vnd|[$€£₫¥])$/u,"$2$1"));
-  if (!amount || ambiguous.has(amount[1])) return;
-  const currency=({"€":"eur","$":"usd","£":"gbp","₫":"vnd","¥":"jpy"})[amount[1]] ?? amount[1];
-  const cents=Math.round(Number(amount[2].replace(",","."))*100);
-  const parts=unit.split("/");
-  const cycle=parts.pop();
-  if (cycle==="month" || cycle==="quarter" || cycle==="year")
-    return {currency,basis:[...parts,"year"].join("/"),value:cents*(cycle==="month"?12:cycle==="quarter"?4:1)};
-  if (cycle==="day" || cycle==="week") return {currency,basis:[...parts,"week"].join("/"),value:cents*(cycle==="day"?7:1)};
-  return {currency,basis:unit||"once",value:cents};
+  if (!amount) return;
+  const currency=quoteCurrency(amount[1],after,context);
+  if (!currency) return;
+  // Keep exact integer ratios. Never compare a price per 100 with the
+  // sticker price per 1000, or approximate days in a calendar month.
+  let value=BigInt(Math.round(Number(amount[2].replace(",","."))*100)), divisor=1n;
+  const parts=[];
+  for (const term of unit.split("/")) {
+    const [count,name]=term.includes(" ") ? term.split(" ") : ["1",term];
+    divisor*=BigInt(count);
+    if (divisor===0n) return;
+    if (name==="month" || name==="quarter" || name==="year") {
+      parts.push("year");
+      value*=name==="month"?12n:name==="quarter"?4n:1n;
+    } else if (name==="day" || name==="week") {
+      parts.push("week");
+      if (name==="day") value*=7n;
+    } else parts.push(name||"once");
+  }
+  return {currency,basis:parts.sort().join("/"),value,divisor};
 }
 function contradictsPrice(text,bySubject) {
   const claims=evidenceText(text).split(/[;!。\n]|\.(?=\s|$)/u);
@@ -146,7 +168,7 @@ function contradictsPrice(text,bySubject) {
     const b=price(other);
     if (!b || a.currency!==b.currency || a.basis!==b.basis) continue;
     const higher=/^(?:more|đắt)/u.test(m[2] || m[3]);
-    if (higher ? a.value<=b.value : a.value>=b.value) return true;
+    if (higher ? a.value*b.divisor<=b.value*a.divisor : a.value*b.divisor>=b.value*a.divisor) return true;
   }
   return false;
 }
@@ -167,14 +189,6 @@ export function hasNewFigure(goal,reply,statement) {
     if (!map.has(key)) map.set(key,new Set());
     map.get(key).add(value);
   }
-  // Never infer USD or JPY from a shared symbol against a conflicting
-  // denomination. An exchange rate is outside this direct comparison.
-  const ambiguous=new Set();
-  for (const code of goal.toUpperCase().match(/\b[A-Z]{3}\b/gu)??[]) {
-    if (!currencyCodes.has(code) || ambiguousCurrencyWord(code)) continue;
-    if (code!=="USD") ambiguous.add("$");
-    if (code!=="JPY") ambiguous.add("¥");
-  }
   const inherited=new Set();
   for (const {value,role,subject,index,after} of moneyReferences(statement)) {
     if (!role) continue;
@@ -193,10 +207,10 @@ export function hasNewFigure(goal,reply,statement) {
       const unit=priceUnit(after);
       record(terms,key+":"+value,unit);
       if (alias) record(terms,key+":"+alias,unit);
-      const price=quotedPrice(alias ?? value,unit,ambiguous);
+      const price=quotedPrice(alias ?? value,unit,after,goal);
       const prior=prices.get(subject);
       if (!prices.has(subject)) prices.set(subject,price);
-      else if (!price || prior?.currency!==price.currency || prior.basis!==price.basis || prior.value!==price.value)
+      else if (!price || prior?.currency!==price.currency || prior.basis!==price.basis || prior.value*price.divisor!==price.value*prior.divisor)
         prices.set(subject,undefined);
     }
   }

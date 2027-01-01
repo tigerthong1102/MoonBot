@@ -1578,6 +1578,8 @@ class CompanionClient(
 
     internal val plusSessionID = UUID.randomUUID()
 
+    internal class PlanStatusUnavailable : IOException()
+
     internal suspend fun plusStatus(generation: Long, confirm: suspend () -> Unit): JsonObject? {
         require(hasAccountExportSession && generation >= 0)
         val request = makeRequest("POST", "/api/mobile-plan/status", body = JsonObject(emptyMap())).newBuilder()
@@ -1586,8 +1588,30 @@ class CompanionClient(
         val response = perform(request, nativeDataClient, maximumBytes = 1_048_576, beforeDispatch = confirm)
         // An uninvited account (403) or unsupported gateway (404) has no available plan entry.
         if (response.code == 403 || response.code == 404) return null
+        // Only a 503 from this endpoint permits invoice recovery. Chat must not fall back to trial.
+        if (response.code == 503) throw PlanStatusUnavailable()
         require(response.code == 200 && response.headers["Content-Type"]?.substringBefore(';')?.trim() == "application/json")
         return CompanionJson.decodeFromString<JsonObject>(response.data.toString(Charsets.UTF_8))
+    }
+
+    internal suspend fun billingHandoff(
+        snapshot: MobileBilling, target: BillingTarget, language: String, confirm: suspend () -> Unit,
+    ): String {
+        require(hasAccountExportSession && plusSessionID == snapshot.clientID && snapshot.permits(target))
+        val request = makeRequest("POST", "/api/mobile-plan/handoff", rawBody = BillingRequest(target, language))
+            .newBuilder().header("X-StartupBot-History-Generation", snapshot.generation.toString())
+            .header("Cache-Control", "no-store").header("Accept", "application/json").build()
+        val response = perform(request, nativeDataClient, maximumBytes = 4096) {
+            confirm()
+            check(snapshot.permits(target))
+        }
+        if (response.code == 401) throw APIError.Status(401)
+        require(response.code == 200 && response.headers["Content-Type"]?.substringBefore(';')?.trim() == "application/json")
+        val body = kotlinx.serialization.json.Json.decodeFromString<JsonObject>(response.data.toString(Charsets.UTF_8))
+        require(body.keys == setOf("code"))
+        val code = body.getValue("code") as JsonPrimitive
+        require(code.isString && code.content.matches(Regex("[0-9a-f]{64}")))
+        return code.content
     }
 
     internal suspend fun plusDraft(

@@ -38,6 +38,10 @@ export function hostedBilling(s, adapter) {
         provider TEXT NOT NULL,merchant TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS hosted_orders(orderId TEXT PRIMARY KEY REFERENCES orders(id),
         product TEXT NOT NULL,session TEXT UNIQUE);
+      CREATE TABLE IF NOT EXISTS hosted_open_attempts(orderId TEXT NOT NULL REFERENCES hosted_orders(orderId),
+        payment TEXT NOT NULL,PRIMARY KEY(orderId,payment));
+      CREATE TABLE IF NOT EXISTS hosted_checkout_windows(orderId TEXT PRIMARY KEY REFERENCES hosted_orders(orderId),
+        resumeUntil INTEGER NOT NULL,retireAfter INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS hosted_plan_changes(orderId TEXT PRIMARY KEY REFERENCES hosted_orders(orderId),
         grantId TEXT NOT NULL REFERENCES grants(id),plan TEXT NOT NULL,product TEXT NOT NULL,
         changeId TEXT,request TEXT UNIQUE);
@@ -108,7 +112,16 @@ export function hostedBilling(s, adapter) {
     const order = get("SELECT session FROM hosted_orders WHERE orderId=?", c.orderId);
     check(order?.session && c.session === ref(order.session), "checkout_in_review");
     const status = await readStatus("checkout:" + c.orderId + ":" + order.session, () => adapter.session(order.session));
-    await authorize();
+    // Persist provider evidence before yielding to the caller. A sparse
+    // checkout projection cannot retract a previous attempt or its expiry.
+    tx(() => {
+      if (status.expiresAt) run(`INSERT INTO hosted_checkout_windows VALUES(?,?,?)
+        ON CONFLICT(orderId) DO UPDATE SET resumeUntil=min(resumeUntil,excluded.resumeUntil),
+        retireAfter=max(retireAfter,excluded.retireAfter)`, c.orderId, status.expiresAt, status.expiresAt);
+      if (status.terminal) run("DELETE FROM hosted_open_attempts WHERE orderId=? AND payment=?", c.orderId, status.terminal);
+      else if (status.processing && !status.paid)
+        run("INSERT OR IGNORE INTO hosted_open_attempts VALUES(?,?)", c.orderId, status.processing);
+    });
     if (status.paid) {
       const id = "readback:" + status.paid;
       tx(() => {
@@ -118,11 +131,15 @@ export function hostedBilling(s, adapter) {
       });
       listener?.queued();
     }
-    check(!status.paid && !status.processing, "checkout_in_review");
-    if (status.expired) {
+    await authorize();
+    check(!status.paid && !status.processing &&
+      !get("SELECT 1 FROM hosted_open_attempts WHERE orderId=?", c.orderId), "checkout_in_review");
+    const window = get("SELECT resumeUntil,retireAfter FROM hosted_checkout_windows WHERE orderId=?", c.orderId);
+    if (status.expired && (!window || Date.now() >= window.retireAfter)) {
       tx(() => expireOrder(c.orderId));
       check(false, "checkout_expired");
     }
+    check(!window || Date.now() < window.resumeUntil, "checkout_in_review");
     ensureUnpaid(c.orderId);
     const current = s.contract(c.owner);
     check(current?.orderId === c.orderId && current.state === "pending" && current.session === c.session,

@@ -54,7 +54,7 @@ export function recoveryRoute(bot:Bot, instances:InstanceInfo[], config:ConfigSt
 
 export function confirmedLimit(status?:Status) {
   if (status && ["review","pending","receiptReview","reconciling"].some(flag => flag in status && Reflect.get(status,flag) !== false)) return false;
-  return status?.ready === true && status.exhausted === true && status.remaining === 0 && !status.settling &&
+  return status?.ready === true && status.exhausted === true && status.creditAvailable !== true && status.remaining === 0 && !status.settling &&
     !!status.ends && status.ends > Date.now() && (!status.next || status.next > Date.now());
 }
 

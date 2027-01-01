@@ -1,4 +1,5 @@
 import {routes,customerAction,customerForAccount,returnToApp} from './customer.mjs';
+import {claimHandoff,nativeCustomer} from './native-handoff.mjs';
 import {nativePlan} from './native-plan.mjs';
 import {WorkerEntrypoint} from 'cloudflare:workers';
 import {planForUser,purchasePlan} from './app-plan.mjs';
@@ -9,10 +10,11 @@ import {handle,handleWebhook,json} from './access.mjs';
 export {Acceptance};
 export {Monthly} from './monthly.mjs';
 const refused=()=>json({error:'closed'},404);
-const ledger=env=>env.ACCEPT.getByName('acceptance-pass-v1');
 // A private service binding on the web app calls this only after verifying the issuer identity.
 // No HTTP handler accepts a caller-provided account, owner ID or entitlement.
 export class AccountPlans extends WorkerEntrypoint {
+ async claimCheckout(code,browserUser){return claimHandoff(this.env,code,browserUser)}
+ async linkedOrder(proof,browserUser,action,input,deadline){return nativeCustomer(this.env,proof,browserUser,action,input,deadline)}
  async customer(user,action,input,again){
    if(user?.emailVerified!==true||!user.id||typeof user.email!=='string'||!admitted(this.env,user.email))return refused();
    return customerForAccount(this.env,action,user,input,again);
@@ -29,7 +31,7 @@ export default {
    const primary=u.origin==='https://startupbot.ai';
    if(!primary&&u.origin!=='https://billing.startupbot.ai')return refused();
    if(!primary&&u.pathname==='/'&&u.searchParams.get('checkout')==='returned')return returnToApp();
-   const native=!primary&&!u.search&&u.pathname.match(/^\/v1\/plan\/(status|draft)$/);
+   const native=!primary&&!u.search&&u.pathname.match(/^\/v1\/plan\/(status|draft|handoff)$/);
    if(native)return nativePlan(req,env,routes(env),native[1]);
    const hook=!primary&&u.pathname==='/webhooks/dodo';
    const bridge=primary&&u.pathname.match(/^\/billing\/plan\/(status|draft)$/);
@@ -42,9 +44,8 @@ export default {
    const match=primary&&u.pathname.match(/^\/billing\/acceptance\/(start|register|login|logout|verify|status|purchase|draft)$/);
    if(!match&&!hook)return primary?refused():page.fetch(req,env);
    if(!env.PRIVATE_CONFIG||!env.SEAL)return json({error:'closed'},503);
-   const stub=ledger(env);
    if(hook)return await handleWebhook(req,routes(env));
-   return await handle(req,env,stub,match[1]);
+   return await handle(req,env,routes(env,{passOnly:true}),match[1]);
   }catch{return json({error:'not_ready'},503)}
  }
 };

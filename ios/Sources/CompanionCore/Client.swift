@@ -1259,11 +1259,12 @@ public struct CompanionClient: Sendable {
         try Task.checkCancellation()
         try operation.requireUnexpired()
         let (bytes, response) = try await session.bytes(for: request, delegate: CompanionRedirectPolicy.shared)
-        // An uninvited account or a gateway without the plan route can still use trial chat.
         if case .status = operation, let http = response as? HTTPURLResponse, http.url == request.url,
-           http.statusCode == 403 || http.statusCode == 404 {
+           [403, 404, 503].contains(http.statusCode) {
             bytes.task.cancel()
-            throw MobilePlusNotOffered()
+            // A paid grant under review may still have invoices. Only an absent offer permits trial chat.
+            if http.statusCode == 503 { throw MobilePlusStatusError.temporarilyUnavailable }
+            throw MobilePlusStatusError.notOffered
         }
         guard let http = response as? HTTPURLResponse, http.url == request.url, http.statusCode == 200,
               http.mimeType == operation.contentType, http.expectedContentLength <= operation.limit else {

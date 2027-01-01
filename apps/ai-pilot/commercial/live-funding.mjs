@@ -1,4 +1,5 @@
 import { heldExposure } from "./cost-risk.mjs";
+import { creditCommitments } from "./credit-usage.mjs";
 import { Fault } from "../ledger.mjs";
 import { settled, usdMicros, fundingHistory, fundingDebit, providerAmounts } from "./funding.mjs";
 
@@ -48,14 +49,15 @@ function commitments(s, now) {
      FROM ai_contracts c JOIN orders o ON o.id=c.orderId
      WHERE c.retired=0 AND c.subscription IS NULL AND c.state='pending'`,
   );
-  const paid = s.get(
+  const credits = creditCommitments(s, now);
+  const paid = credits.paid + s.get(
     `SELECT coalesce(sum(max(0,g.credits-g.spent)),0) n
      FROM grants g JOIN ai_periods p ON p.grantId=g.id WHERE g.end>?`,
     now,
   ).n;
   const held = heldExposure(s);
   const reserves = subscriptionReserves(s);
-  const pending = orders + reserves.pendingUpgrades;
+  const pending = orders + reserves.pendingUpgrades + credits.pending;
   const committed = pending + paid + held;
   // A verified single-use pass has no future collection or renewal.
   const renewals = (s.prepaidPass===true && s.passSku==='pro' ? 0 : recurring) + reserves.renewals;
@@ -75,11 +77,12 @@ export function liveFunding(s, api, management, workspace, policy) {
 
   const remember = fundingHistory(s, workspace);
   let sample, running, previous;
+  const expired = now => sample && now - sample.at > 30000;
   function snapshot(now = Date.now()) {
     const usage = commitments(s, now);
     const cost = settled(s);
     const at = sample?.at ?? null;
-    if (!sample || !valid(now) || now < at || now - at > 30000 || !valid(cost) || cost < sample.baseline)
+    if (!sample || !valid(now) || now < at || expired(now) || !valid(cost) || cost < sample.baseline)
       return { ...usage, at, status: "unknown", capacity: null, headroom: null, shortfall: null };
 
     const debit = fundingDebit(sample, cost);
@@ -132,5 +135,10 @@ export function liveFunding(s, api, management, workspace, policy) {
     if (shortfall && (action === "checkout" || action === "upgrade"))
       throw new Fault(409, "renewal_shortfall");
   }
-  return { refresh, snapshot, requireCoverage, pending: () => running };
+  // Key or offer validation may outlast a successful balance sample. Join
+  // an in-flight read or renew an aged sample only. Failed reads clear sample.
+  function refreshExpired() {
+    return running ?? (expired(Date.now()) ? refresh() : undefined);
+  }
+  return { refresh, refreshExpired, snapshot, requireCoverage, pending: () => running };
 }

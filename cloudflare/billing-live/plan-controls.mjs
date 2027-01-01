@@ -42,12 +42,14 @@ export const planControls=String.raw`const changes=(()=>{
     el('acceptChange').checked=false;
     explanation.textContent='';
   }
-  const data=(s,m)=>({plan,email:s.email,cents:m.cents,revision:s.revision,scope:m.scope});
+  const data=(s,m)=>({plan:m.target,email:s.email,cents:m.cents,revision:s.revision,scope:m.scope});
   function show(session){
     reset();
     const m=session?.management;
-    if(invoice||!m||!plan||!session.paid||session.canPay||session.pending||
+    const selected=servicing?session?.plan:plan;
+    if((invoice&&!servicing)||!m||!selected||!session.paid||session.canPay||session.pending||
        (session.review&&!['change','keep','cancel'].includes(m.action)))return;
+    if(servicing&&(session.pass||session.autoRenew===false||!['cancel','keep'].includes(m.action)&&!m.waiting))return;
     if(session.retryAfter>0){
       visible('management',true);
       explanation.textContent=t('Kiểm tra lại sau ','Check again in ')+session.retryAfter+t(' giây.',' seconds.');
@@ -58,8 +60,9 @@ export const planControls=String.raw`const changes=(()=>{
       explanation.textContent=t('Đang xác minh thay đổi. Đừng thanh toán lại.','Verifying the change. Please do not pay again.');
       return;
     }
-    if(typeof m.scope!=='string'||!m.scope.trim()||!session.email||!session.revision||typeof m.from!=='string'||!m.from||m.from!==session.plan||m.target!==plan||
-       !cents(m.cents)||m.cents!==Number(document.body.dataset.cents)||!future(m.ends)||
+    const expected=servicing?tiers.find(p=>p.name.toLowerCase()===selected)?.cents:Number(document.body.dataset.cents);
+    if(typeof m.scope!=='string'||!m.scope.trim()||!session.email||!session.revision||typeof m.from!=='string'||!m.from||m.from!==session.plan||m.target!==selected||
+       !cents(m.cents)||m.cents!==expected||!future(m.ends)||
        !['upgrade','change','keep','cancel'].includes(m.action)||(m.action==='keep'&&(typeof m.scheduled!=='string'||!m.scheduled)))return;
     current=session;
     visible('management',true);
@@ -67,6 +70,7 @@ export const planControls=String.raw`const changes=(()=>{
     el('changeConsent').textContent=m.action==='upgrade'
       ? t('Tôi xác nhận nâng gói và thanh toán số tiền trên.','I confirm the upgrade and the amount due now.')
       : t('Tôi xác nhận thay đổi này. Hôm nay không thu tiền.','I confirm this change. Nothing is due today.');
+    if(servicing)el('changeConsent').textContent+=t(' Thay đổi áp dụng cho ',' This change applies to ')+session.email+'.';
     const price=money(m.cents);
     const day=when(m.ends);
     const next=title(m.target);
@@ -90,7 +94,7 @@ export const planControls=String.raw`const changes=(()=>{
       button.textContent=t('Giữ gói ','Keep ')+prior;
       el('applyChange').textContent=t('Xác nhận giữ gói','Confirm keeping plan');
     }else{
-      explanation.textContent=session.review
+      explanation.textContent=session.review||(servicing&&!session.ready)
         ? t('Huỷ gia hạn để ngừng thu phí kỳ sau. Quyền sử dụng vẫn đang được kiểm tra.',
           'Cancel renewal to stop the next charge. Access remains under review.')
         : t('Nếu huỷ gia hạn, bạn vẫn dùng được ','If you cancel renewal, you keep ')+prior+t(' đến ',' until ')+day+'.';
@@ -144,7 +148,7 @@ export const planControls=String.raw`const changes=(()=>{
       const s=current,m=s.management,q=offer;
       if(m.action==='upgrade'&&(!q||!future(q.expiresAt)))return expire(s);
       reset();
-      if(m.action==='cancel')el('description').textContent=renewalUnknown;
+      if(m.action==='cancel'&&!servicing)el('description').textContent=renewalUnknown;
       const result=await api('manage',{...data(s,m),action:m.action,agree:true,...(q&&{quote:q.quote,total:q.total})});
       if(result.submitted!==true)throw Error('check_plan');
       await refresh();

@@ -1,9 +1,42 @@
 import Foundation
 
-enum StartupBotPlanTier: String, Sendable {
+public enum StartupBotPlanTier: String, Sendable, CaseIterable {
     case starter, plus, pro, `super`, max, ultra
 
-    var displayName: String { "Startup AI " + rawValue.capitalized }
+    public var displayName: String { "Startup AI " + rawValue.capitalized }
+
+    public init?(name: String) {
+        let lower = name.lowercased()
+        let prefix = lower.hasPrefix("startup ai ") ? "startup ai " : "startupbot "
+        self.init(rawValue: String(lower.trimmingPrefix(prefix)))
+    }
+
+    public var monthlyUSD: Int {
+        switch self {
+        case .starter: 10
+        case .plus: 20
+        case .pro: 50
+        case .super: 100
+        case .max: 200
+        case .ultra: 500
+        }
+    }
+}
+
+public enum MobileBillingTarget: Sendable, Equatable {
+    case plan(StartupBotPlanTier), billing, credits
+
+    public var identifier: String {
+        switch self {
+        case .plan(let tier): tier.rawValue
+        case .billing: "billing"
+        case .credits: "credits"
+        }
+    }
+}
+
+public enum MobileBillingStatus: Sendable, Equatable {
+    case unavailable, invoicesOnly, inactive, resume(StartupBotPlanTier), active(MobilePlusPlan)
 }
 
 /// A private plan grant is measured in percent. It is independent of the pilot wallet.
@@ -20,6 +53,8 @@ public struct MobilePlusPlan: Sendable, Equatable {
     public let remaining: Double
     public let ends: Date
     public let autoRenew: Bool?
+    public fileprivate(set) var pendingUpgrade: StartupBotPlanTier?
+    public fileprivate(set) var allowedTiers: [StartupBotPlanTier]?
     public let next: Date?
     public let settling: Bool
     public let reconciling: Bool
@@ -27,6 +62,7 @@ public struct MobilePlusPlan: Sendable, Equatable {
     public let attachments: Bool
     public let images: Bool
     private let exhausted: Bool
+    private let creditAvailable: Bool
     private let imageModels: Set<String>?
 
     public func supportsImages(_ model: String) -> Bool {
@@ -40,11 +76,14 @@ public struct MobilePlusPlan: Sendable, Equatable {
     }
 
     func hasConfirmedExhaustion(at now: Date) -> Bool {
-        ends > now && (next ?? ends) > now && exhausted && remaining == 0 &&
+        ends > now && (next ?? ends) > now && exhausted && !creditAvailable && remaining == 0 &&
             !reconciling && !settling && !receiptReview
     }
 
-    public var canSend: Bool { ends > .now && remaining > 0 && !settling && !receiptReview }
+    public var canSend: Bool {
+        let extra = creditAvailable && chatScope != nil && !exhausted && !reconciling
+        return ends > .now && (remaining > 0 || extra) && !settling && !receiptReview
+    }
 
     /// A saved draft and its transcript may remain in memory while offline,
     /// but only a matching, currently valid grant can make them visible.
@@ -58,23 +97,46 @@ public struct MobilePlusPlan: Sendable, Equatable {
             historyGeneration == prior.historyGeneration && chatScope == prior.chatScope
     }
 
-    fileprivate static func read(_ data: Data, sessionID: UUID, owner: CompanionClient.MobileHistoryScope) throws -> Self? {
+    fileprivate static func read(_ data: Data, sessionID: UUID, owner: CompanionClient.MobileHistoryScope) throws -> MobileBillingStatus {
         struct Status: Decodable {
             let ready: Bool
             let chatScope: String?
-            let plan: String?
+            let plan, resumePlan, pendingUpgrade: String?
             let models: [String]?
             let imageModels: [String]?
             let remaining: Double?
             let ends, next: Int64?
             let autoRenew: Bool?
             let settling, reconciling, receiptReview, attachments, images: Bool?
-            let exhausted, paid, pending, review: Bool?
+            let exhausted, creditAvailable, paid, pending, review: Bool?
         }
-        let value = try JSONDecoder().decode(Status.self, from: data)
+        struct Payload: Decodable {
+            enum Key: CodingKey { case allowedTiers }
+            let status: Status
+            let allowedTiers: [StartupBotPlanTier]?
+
+            init(from decoder: Decoder) throws {
+                status = try Status(from: decoder)
+                let fields = try decoder.container(keyedBy: Key.self)
+                // Only omission means unrestricted. Malformed billing metadata must not revoke chat.
+                guard fields.contains(.allowedTiers) else { allowedTiers = nil; return }
+                guard let ids = try? fields.decode([String].self, forKey: .allowedTiers),
+                      ids.count == 1, let tier = StartupBotPlanTier(rawValue: ids[0])
+                else { allowedTiers = []; return }
+                allowedTiers = [tier]
+            }
+        }
+        let payload = try JSONDecoder().decode(Payload.self, from: data)
+        let value = payload.status
+        if let resume = value.resumePlan {
+            guard !value.ready, let tier = StartupBotPlanTier(rawValue: resume),
+                  let fields = try JSONSerialization.jsonObject(with: data) as? [String: Any], fields.count == 2
+            else { throw URLError(.cannotParseResponse) }
+            return .resume(tier)
+        }
         guard value.ready else {
             if value.paid == true || value.pending == true || value.review == true { throw URLError(.resourceUnavailable) }
-            return nil
+            return .inactive
         }
         if let scope = value.chatScope {
             guard scope.utf8.count == 64, scope.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) })
@@ -85,12 +147,18 @@ public struct MobilePlusPlan: Sendable, Equatable {
               let ends = value.ends, ends > 0, ends <= 9_007_199_254_740_991,
               let models = value.models, models.count <= 4096, !models.isEmpty else { throw URLError(.cannotParseResponse) }
         let expiry = Date(timeIntervalSince1970: Double(ends) / 1000)
-        guard expiry > .now else { return nil }
+        guard expiry > .now else { return .inactive }
         var seen = Set<String>()
         let ids = models.filter { seen.insert($0).inserted }
         guard (value.imageModels?.count ?? 0) <= 4096, ids.allSatisfy(validModel) else { throw URLError(.cannotParseResponse) }
-        return Self(sessionID: sessionID, account: owner.account, tier: tier, chatScope: value.chatScope, historyGeneration: owner.historyGeneration,
+        let pendingUpgrade = value.pendingUpgrade.flatMap(StartupBotPlanTier.init(rawValue:)).flatMap { choice in
+            (tier == .plus || tier == .pro) && value.chatScope == nil && value.autoRenew == false &&
+                value.settling != true && value.reconciling != true && value.receiptReview != true &&
+                value.pending != true && value.review != true && choice.monthlyUSD > tier.monthlyUSD ? choice : nil
+        }
+        return .active(Self(sessionID: sessionID, account: owner.account, tier: tier, chatScope: value.chatScope, historyGeneration: owner.historyGeneration,
                     models: ids, remaining: remaining, ends: expiry, autoRenew: value.autoRenew,
+                    pendingUpgrade: pendingUpgrade, allowedTiers: payload.allowedTiers,
                     next: value.next.flatMap { (1..<ends).contains($0) ? Date(timeIntervalSince1970: Double($0) / 1000) : nil },
                     settling: value.settling == true || value.pending == true || value.review == true ||
                         (value.reconciling == true && (value.settling != false || value.receiptReview != false || remaining == 0)),
@@ -98,7 +166,8 @@ public struct MobilePlusPlan: Sendable, Equatable {
                     receiptReview: value.receiptReview == true,
                     attachments: value.attachments == true, images: value.images == true,
                     exhausted: value.exhausted == true && value.pending != true && value.review != true && (value.next ?? ends) > 0,
-                    imageModels: value.imageModels.map { Set($0) })
+                    creditAvailable: value.creditAvailable == true,
+                    imageModels: value.imageModels.map { Set($0) }))
     }
 
     fileprivate static func validModel(_ id: String) -> Bool {
@@ -185,22 +254,26 @@ public enum MobilePlusDispatchError: Error {
     case expired, tooLarge
 }
 
-struct MobilePlusNotOffered: Error {}
+enum MobilePlusStatusError: Error {
+    case notOffered, temporarilyUnavailable
+}
 
 enum MobilePlusOperation {
     case status(Int)
+    case handoff(Int, MobileBillingTarget, Locale)
     case prepare(MobilePlusPlan, String)
     case draft(MobilePlusPlan, String, String, UUID, [MobilePlusTurn], [PendingMessageAttachment])
 
     var generation: Int {
         switch self {
-        case let .status(generation): return generation
+        case let .status(generation), let .handoff(generation, _, _): return generation
         case let .prepare(plan, _), let .draft(plan, _, _, _, _, _): return plan.historyGeneration
         }
     }
 
     var path: String {
         if case .status = self { return "/api/mobile-plan/status" }
+        if case .handoff = self { return "/api/mobile-plan/handoff" }
         return "/api/mobile-plan/draft"
     }
 
@@ -210,11 +283,14 @@ enum MobilePlusOperation {
     }
 
     var contentType: String { stream ? "application/x-ndjson" : "application/json" }
-    var limit: Int { stream ? 4_194_304 : 1_048_576 }
+    var limit: Int {
+        if case .handoff = self { return 1024 }
+        return stream ? 4_194_304 : 1_048_576
+    }
 
     func requireUnexpired(at now: Date = .now) throws {
         switch self {
-        case .status: return
+        case .status, .handoff: return
         case let .prepare(plan, _), let .draft(plan, _, _, _, _, _):
             guard plan.ends > now else { throw MobilePlusDispatchError.expired }
         }
@@ -226,6 +302,9 @@ enum MobilePlusOperation {
         }
         switch self {
         case .status: return (Data("{}".utf8), false)
+        case let .handoff(_, target, locale):
+            let lang = locale.language.languageCode?.identifier == "vi" ? "vi" : "en"
+            return (try JSONEncoder().encode(["target": target.identifier, "lang": lang]), false)
         case let .prepare(plan, model):
             try verify(plan, model)
             return (try JSONSerialization.data(withJSONObject: ["prepare": true, "model": model]), false)
@@ -283,23 +362,57 @@ extension CompanionClient {
         return data
     }
 
+    public func mobileBillingHandoff(_ target: MobileBillingTarget, locale: Locale,
+                                     beforeDispatch: @Sendable () async throws -> Void) async throws -> URL {
+        guard hasAccountExportSession else { throw APIError.badURL }
+        try await beforeDispatch()
+        let owner = try await mobileHistoryScope()
+        guard !owner.account.isEmpty, owner.historyGeneration >= 0 else { throw URLError(.cannotParseResponse) }
+        let data = try await plusJSON(.handoff(owner.historyGeneration, target, locale), beforeDispatch: beforeDispatch)
+        guard let reply = try? JSONDecoder().decode([String: String].self, from: data),
+              reply.count == 1, let code = reply["code"], code.utf8.count == 64,
+              code.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }),
+              let url = URL(string: "https://app.startupbot.ai/billing/handoff#" + code)
+        else { throw URLError(.cannotParseResponse) }
+        try await beforeDispatch()
+        let current = try await mobileHistoryScope()
+        guard owner.account == current.account, owner.historyGeneration == current.historyGeneration else {
+            throw CancellationError()
+        }
+        try Task.checkCancellation()
+        return url
+    }
+
     public func mobilePlusStatus(beforeDispatch: @Sendable () async throws -> Void) async throws -> MobilePlusPlan? {
+        switch try await mobileBillingStatus(beforeDispatch: beforeDispatch) {
+        case .unavailable, .inactive, .resume: return nil
+        case .invoicesOnly: throw URLError(.badServerResponse)
+        case .active(var plan):
+            // Chat compares the whole grant before dispatch. Checkout metadata must not invalidate it.
+            plan.pendingUpgrade = nil
+            plan.allowedTiers = nil
+            return plan
+        }
+    }
+
+    public func mobileBillingStatus(beforeDispatch: @Sendable () async throws -> Void) async throws -> MobileBillingStatus {
         guard hasAccountExportSession else { throw APIError.badURL }
         try await beforeDispatch()
         let owner = try await mobileHistoryScope()
         guard !owner.account.isEmpty, owner.historyGeneration >= 0 else { throw URLError(.cannotParseResponse) }
         let data: Data
         do { data = try await plusJSON(.status(owner.historyGeneration), beforeDispatch: beforeDispatch) }
-        catch is MobilePlusNotOffered { return nil }
-        let plan = try MobilePlusPlan.read(data, sessionID: plusSessionID, owner: owner)
-        if let plan, plan.hasConfirmedExhaustion(at: .now) {
+        catch MobilePlusStatusError.notOffered { return .unavailable }
+        catch MobilePlusStatusError.temporarilyUnavailable { return .invoicesOnly }
+        let status = try MobilePlusPlan.read(data, sessionID: plusSessionID, owner: owner)
+        if case let .active(plan) = status, plan.hasConfirmedExhaustion(at: .now) {
             try await beforeDispatch()
             let current = try await mobileHistoryScope()
             guard current.account == owner.account, current.historyGeneration == owner.historyGeneration else {
                 throw CancellationError()
             }
         }
-        return plan
+        return status
     }
 
     public func prepareMobilePlus(_ plan: MobilePlusPlan, model: String,

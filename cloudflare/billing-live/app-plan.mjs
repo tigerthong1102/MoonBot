@@ -19,6 +19,10 @@ export async function planForUser(stub,user,action,input,via){
  const fast=action==='draft'&&(input?.stream===true||input?.prepare===true);
  const s=fast?null:await stub.request('status',user,{});
  if(action==='status'&&s?.kind==='subscription'&&!s.ready&&(s.pending||s.review||s.paid)){
+   if(via==='native' && s.paid===false && s.pending===true && !s.review && !s.retryAfter &&
+      !s.settling && !s.reconciling && !s.receiptReview && !s.renewalReview &&
+      s.eligible===true && s.resumePlan && s.resumePlan===s.plan)
+     return {ready:false,resumePlan:s.plan};
    return {ready:false,paid:s.paid===true,pending:s.pending===true,review:s.review===true};
  }
  if(!fast&&(!s.ready||s.review||!s.paid||!['pass50','pro50','subscription'].includes(s.kind)||s.ends<=Date.now()))return inactive();
@@ -43,9 +47,17 @@ export async function planForUser(stub,user,action,input,via){
    return {reply:d.reply,settling:d.settling===true,...replyInfo(d)};
  }
  const autoRenew = !recurring ? false : s.cancellationPending ? undefined : s.autoRenew ?? s.renew;
+ const creditAvailable = recurring && s.creditAvailable === true && !s.exhausted &&
+   !s.reconciling && !s.settling && !s.receiptReview && !s.pending;
  return {via,...(via!=='native'?{canPrepare:!recurring}:{}),...(via!=='native'||recurring?{chatScope}:{}),ready:true,...(typeof autoRenew==='boolean'?{autoRenew}:{}),attachments:s.attachments===true,images:!!s.imageModels?.length,imageModels:s.imageModels??[],plan:s.kind==='pro50'?'pro':s.kind==='subscription'?s.plan:'plus',email:s.email,ends:s.ends,next:s.next,remaining:s.remaining,
     // Never infer depletion from a rounded percentage or an outstanding hold.
-    exhausted:s.exhausted===true && s.remaining===0 && !s.reconciling && !s.settling && !s.receiptReview && !s.pending,
+    // Only affects billing controls. Pending verification and a scheduled
+    // downgrade never revoke chat access to an otherwise valid period.
+    ...(via==='native' && (s.allowedTiers
+      ? {allowedTiers:s.allowedTiers}
+      : !recurring && s.pendingUpgrade && {pendingUpgrade:s.pendingUpgrade})),
+    ...(creditAvailable && {creditAvailable:true}),
+    exhausted:s.exhausted===true && s.creditAvailable!==true && s.remaining===0 && !s.reconciling && !s.settling && !s.receiptReview && !s.pending,
     reconciling:s.reconciling===true,settling:s.settling===true,receiptReview:s.receiptReview===true,models:s.models,directory:s.directory,defaultModel:s.defaultModel??paidDefault(s.models)};
 }
 

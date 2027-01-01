@@ -993,6 +993,17 @@ test("only owners and admins see search, countries and organization controls",as
         assert.ok(locations[0].textContent.includes("🇻🇳"));
         assert.equal(locations[0].querySelector("small").textContent,"75%");
         assert.equal(locations[1].querySelector("bdi").textContent,teamText.en.unknown);
+        const row = root.querySelector<HTMLButtonElement>("button.ref-identity")!;
+        row.focus();
+        row.click();
+        await f.window.happyDOM.waitUntilComplete();
+        const back = root.querySelector<HTMLButtonElement>("button.ref-switch")!;
+        assert.equal(back.textContent,teamText.en.all);
+        assert.ok(f.window.document.activeElement===back);
+        back.click();
+        await f.window.happyDOM.waitUntilComplete();
+        const restored = root.querySelector("button.ref-identity");
+        assert.ok(restored && restored!==row && f.window.document.activeElement===restored);
       }
     } finally { await f.close(); }
   }

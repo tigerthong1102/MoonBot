@@ -121,7 +121,7 @@ function mailInvite(invite, l, language, sender, draft, setBusy) {
   };
   invite.append(add(form,label,add(el("div",undefined,"ref-link"),address,send),result));
 }
-async function referrals(panel, mode="report", code, offset=0, draft="", directoryState={query:"",page:0}) {
+async function referrals(panel, mode="report", code, offset=0, draft="", directoryState={query:"",page:0}, focusCode) {
   const epoch = viewEpoch;
   const language = referralLocale || lang;
   const account=user.id;
@@ -137,8 +137,9 @@ async function referrals(panel, mode="report", code, offset=0, draft="", directo
   const home = () => portal ? exitPortal() : go("account");
   const navigate = (target, nextCode, nextOffset, query=directoryState.query) => {
     const page=target==="directory" ? nextOffset ?? directoryState.page : directoryState.page;
+    const restore=document.activeElement?.matches("button.ref-switch,button.ref-identity") ? code || nextCode : undefined;
     viewEpoch++;
-    referrals(panel,target,nextCode,target==="directory" ? page : nextOffset,"",{query,page});
+    referrals(panel,target,nextCode,target==="directory" ? page : nextOffset,"",{query,page},restore);
   };
   try {
     const data = await request({action:mode,code,offset,...(directory && directoryState.query && {search:directoryState.query})});
@@ -194,6 +195,7 @@ async function referrals(panel, mode="report", code, offset=0, draft="", directo
     subtitle.replaceChildren(el("bdi",code || user.email));
     document.title=heading.textContent+" · StartupBot";
     panel.replaceChildren();
+    let focusTarget;
     if (staffConsole && l.staff) {
       subtitle.append(el("span",l.staff[data.role],"ref-role"));
       const action=button(directory ? "" : l.staff.all,directory ? home : ()=>navigate("directory",undefined,directoryState.page,directoryState.query),"secondary ref-switch");
@@ -204,6 +206,7 @@ async function referrals(panel, mode="report", code, offset=0, draft="", directo
         action.append(refIcon("close"));
       }
       heading.parentElement.append(action);
+      if (!directory && focusCode===code) focusTarget=action;
     }
     if (data.totals) panel.append(metrics);
     const upper=el("div",undefined,"ref-pair");
@@ -314,6 +317,7 @@ async function referrals(panel, mode="report", code, offset=0, draft="", directo
       const cell = (key, value) => add(el("div",undefined,directory ? "ref-stat" : undefined),el("span",l[key]),el("bdi",value));
       if (directory) {
         const identity=can("details") ? button("",()=>navigate("report",r.code),"quiet ref-identity") : el("span",undefined,"ref-identity");
+        if (focusCode===r.code && can("details")) focusTarget=identity;
         const position=el("span",r.position ? r.position.toLocaleString(panel.lang) : "–","ref-rank");
         if (r.position) {
           position.dataset.rank=String(r.position);
@@ -339,6 +343,11 @@ async function referrals(panel, mode="report", code, offset=0, draft="", directo
     if (offset) nav.append(button(l.back,()=>navigate(mode,code,Math.max(0,offset-20)),"quiet ref-page"));
     if (!offset && !directory && !code) nav.append(button(l.back,home,"quiet"));
     if (portal?.signOut) nav.append(button(portal.signOut[language],signOutLinked,"quiet"));
+    // Leave focus alone if the user moved on while the report was loading.
+    if (focusCode && document.activeElement===document.body) {
+      if (focusTarget?.isConnected) focusTarget.focus();
+      else { heading.tabIndex=-1; heading.focus(); }
+    }
   } catch (error) {
     if (epoch!==viewEpoch) return;
     panel.replaceChildren(button(t("Back","Quay lại"),home));

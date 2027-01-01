@@ -358,6 +358,13 @@ export function orderPage(req){
  .checkout input:not([type=checkbox]){width:100%;padding:11px;font:inherit;font-size:16px;color:inherit;background:var(--paper);border:1px solid var(--line);border-radius:10px;margin-top:5px}
  .checkout #changeConsent{min-width:0;overflow-wrap:anywhere}
  .consent,.tools{display:flex;gap:9px;align-items:baseline}.checkout button{min-height:44px;background:var(--accent);color:var(--panel)}.checkout .alt,.tools button{background:var(--soft);color:var(--ink)}.tools button{flex:1}
+ .consent input[type=checkbox]{flex-shrink:0;width:18px;height:18px;align-self:start;accent-color:var(--accent)}
+ /* WebKit lightens native fills in dark mode but leaves the tick white.
+    Preserve the native control for forced colors, focus and interaction. */
+ @media(forced-colors:none){
+  .consent input[type=checkbox]:checked{appearance:none;border:0;padding:0;border-radius:4px;background:#526bd2;background:light-dark(var(--accent),#526bd2)}
+  .consent input[type=checkbox]:checked::after{display:block;content:"";width:5px;height:9px;border:solid #fff;border-width:0 2px 2px 0;transform:translate(6px,2px) rotate(45deg)}
+ }
  #summaryRows{margin:16px 0;max-width:420px}
  #summaryRows>div{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:15px;padding:6px 0}
  #summaryRows>div:last-child{border-top:1px solid var(--line);margin-top:6px;padding-top:12px;font-size:17px;font-weight:620}

@@ -101,6 +101,24 @@ test('touch selection keeps the chosen credit amount legible without enabling pu
  assert.equal(Number(win.getComputedStyle(pick).opacity||1),1);
 });
 
+test('reselecting the quoted amount keeps consent without another lookup, changing it clears consent immediately',async t=>{
+ const {get,calls,navigations}=await browser(t,true);
+ const pick=n=>get('amountPicks').querySelector('[data-pick="'+n+'"]').click();
+ pick(10);
+ assert.equal(get('creditPay').disabled,true);
+ get('creditAgree').click();
+ assert.equal(get('creditPay').disabled,false);
+ pick(10);
+ assert.equal(get('creditAgree').checked,true);
+ assert.equal(get('creditPay').disabled,false);
+ assert.equal(calls.length,1);
+ pick(25);
+ assert.equal(get('creditAgree').checked,false);
+ assert.equal(get('creditPay').disabled,true);
+ assert.equal(get('creditConsent').hidden,true);
+ assert.deepEqual(navigations,[]);
+});
+
 test('compiled form checks custom price, requires consent and dispatches only one hosted checkout',async t=>{
  const {win,get,calls,navigations}=await browser(t,true);
  assert.equal(get('creditPay').hidden,false);

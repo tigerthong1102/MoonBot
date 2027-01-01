@@ -38,7 +38,6 @@ export const creditStyles=`
 .creditTotal{padding-top:16px;border-top:1px solid var(--line)}#subtotal{font-variant-numeric:tabular-nums}
 #creditStatus:empty{display:none}#creditStatus,#creditIdentity,#creditConsent{overflow-wrap:anywhere;font-size:14px}
 #creditStatus{padding:10px 12px;border-radius:10px;background:var(--soft)}#creditCard .btn{min-height:44px}
-#creditConsent input{flex-shrink:0;width:18px;height:18px;accent-color:var(--accent);align-self:start}
 .checkout .creditIntro{font-weight:600}
 `;
 export function amountCents(text,vi){
@@ -177,7 +176,13 @@ function refresh(now=false){
  if(now)check(n,token);else timer=setTimeout(()=>check(n,token),550);
 }
 field.addEventListener('input',()=>refresh());
-for(const b of picks)b.onclick=()=>{if(busy||field.readOnly)return;field.value=b.dataset.pick;refresh()};
+for(const b of picks)b.onclick=()=>{
+ if(busy||field.readOnly)return;
+ const value=b.dataset.pick;
+ // A second tap on the current quote is not a price change.
+ if(order&&order.cents===Number(value)*100&&order.cents===cents())return;
+ field.value=value;refresh();
+};
 el('creditRetry').onclick=()=>refresh(true);
 agree.onchange=()=>{pay.disabled=!agree.checked||!order||busy};
 el('creditLogin').onclick=()=>{try{if(!field.readOnly&&cents())sessionStorage.setItem(stored,JSON.stringify([Date.now(),field.value,vi]))}catch{}};

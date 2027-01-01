@@ -112,9 +112,6 @@ export async function nativeCustomer(env,proof,browserUser,action,input,deadline
   return customerForAccount(env,action,user,input,again,again);
 }
 
-// One alarm services monthly reconciliation and link expiry. Read both the
-// current alarm and the next expiry after tick, which can wait on a provider.
-// Do not yield between the final expiry read and scheduling the next alarm.
 export async function scheduleMonthly(storage,tick,clean){
   const fallback=Date.now()+60000;
   await storage.setAlarm(fallback);

@@ -84,7 +84,6 @@ private fun Context.openPlanIntent(intent: Intent): Boolean {
     }
 }
 
-// Keep only the selected tier and its owner across a browser visit. Resume is a one-shot signal.
 private class CheckoutRefresh {
     var inBrowser: Pair<AccountWorkspaceScope, BillingTarget>? = null
     private var returned: Pair<AccountWorkspaceScope, BillingTarget>? = null

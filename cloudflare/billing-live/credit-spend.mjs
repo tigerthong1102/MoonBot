@@ -6,8 +6,6 @@ import { expiresAt } from "./credit-policy.mjs";
 const off = () => false;
 const safe = n => Number.isSafeInteger(n) && n >= 0;
 
-// All three decisions are synchronous, server-owned, and checked again inside
-// admission. A larger local cap alone is never evidence of provider capacity.
 export function creditSpend(s, { enabled = off, optedIn = off, verifiedCap = off } = {}) {
   check(s.environment === "live" && !s.prepaidPass, "credit_config");
   s.ledger.tx(() => {

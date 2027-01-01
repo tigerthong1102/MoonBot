@@ -791,7 +791,6 @@ export function inference(s, config, api = openRouter()) {
     if (newer) await newer;
     await authorize();
     // Only refresh before reservation. Never replay a reservation or dispatch.
-    // Recheck the same grant after the final asynchronous balance read.
     const renewal = credits && funds.refreshExpired?.();
     if (renewal) {
       await renewal;

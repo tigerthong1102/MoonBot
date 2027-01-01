@@ -41,8 +41,6 @@ async function accountLedger(env,user,planId,showResume=false) {
      return {...subscription,status:{...active,eligible:false},servicingOnly:true};
    return {...subscription,status:active,previous:stub};
  }
- // The pass still authorizes chat. Only advertise a pending upgrade if
- // checkout would recognize the same receipt. Never wait on it for a draft.
  const resume=showResume&&env.MONTHLY_ENROLL==='open'&&resumable(active);
  const target=resume?active.plan:planId;
  if(!held&&status.ready===true&&status.paid===true&&status.plan===legacy&&status.cents===50&&

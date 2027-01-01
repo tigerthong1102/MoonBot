@@ -34,9 +34,6 @@ export function creditOnKey(s, g) {
   return used;
 }
 
-// Run inside the same transaction as the ledger settlement, including recovery
-// after a restart with new credit spending disabled. The request records the full
-// provider cost. Only the weekly portion belongs to the subscription grant.
 export function settleInference(s, owner, id, generation, cost, tokens) {
   if (!s.db.isTransaction || !valid(cost)) throw new Fault(409, "pending_reconciliation");
   if (present(s, "credit_spend")) {
@@ -64,8 +61,6 @@ export function settleInference(s, owner, id, generation, cost, tokens) {
           throw new Fault(409, "pending_reconciliation");
         left -= used;
       }
-      // The common ledger releases total held minus actual cost. Restore the
-      // credit-funded part of that release so it is never returned twice.
       if (left || s.run("UPDATE grants SET spent=spent+? WHERE id=? AND owner=?", release, grantId, owner).changes !== 1)
         throw new Fault(409, "pending_reconciliation");
     }

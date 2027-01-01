@@ -92,7 +92,6 @@ function pendingOrder(state,index,tier){
   }
   syncContinue();
 }
-// The app reuses this tab. Restore its public labels before any async account check.
 let request,refreshTimer,nextCheck=0,checking=false;
 function suspendChoices(failed=false){
   checking=true;

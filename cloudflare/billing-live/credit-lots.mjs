@@ -141,8 +141,6 @@ export function creditLots(s, {api, product, now = Date.now, wake, available, ch
       return {id,url:o.url};
     }
     if (retry()) return {retryAfter:retry()};
-    // A retried request is also a resume. The webhook may not have arrived
-    // yet, so read back the hosted session before returning its URL.
     async function recheck(existing) {
       const result = await reconcile(existing.id);
       if (result.retryAfter) return {retryAfter:result.retryAfter};
@@ -264,8 +262,6 @@ export function creditLots(s, {api, product, now = Date.now, wake, available, ch
       if (status.expires_at != null) {
         const end = instant(status.expires_at);
         check(created && end && end > created,'credit_session');
-        // A stale read may omit or change a deadline. Stop linking at the
-        // earliest known end, but reserve the order through the latest.
         run(`INSERT INTO credit_checkout_deadlines VALUES(?,?,?) ON CONFLICT(orderId) DO UPDATE SET
           earliest=min(earliest,excluded.earliest),latest=max(latest,excluded.latest)`,o.id,end,end);
       }

@@ -135,8 +135,6 @@ export function liveFunding(s, api, management, workspace, policy) {
     if (shortfall && (action === "checkout" || action === "upgrade"))
       throw new Fault(409, "renewal_shortfall");
   }
-  // Key or offer validation may outlast a successful balance sample. Join
-  // an in-flight read or renew an aged sample only. Failed reads clear sample.
   function refreshExpired() {
     return running ?? (expired(Date.now()) ? refresh() : undefined);
   }

@@ -51,8 +51,6 @@ export async function planForUser(stub,user,action,input,via){
    !s.reconciling && !s.settling && !s.receiptReview && !s.pending;
  return {via,...(via!=='native'?{canPrepare:!recurring}:{}),...(via!=='native'||recurring?{chatScope}:{}),ready:true,...(typeof autoRenew==='boolean'?{autoRenew}:{}),attachments:s.attachments===true,images:!!s.imageModels?.length,imageModels:s.imageModels??[],plan:s.kind==='pro50'?'pro':s.kind==='subscription'?s.plan:'plus',email:s.email,ends:s.ends,next:s.next,remaining:s.remaining,
     // Never infer depletion from a rounded percentage or an outstanding hold.
-    // Only affects billing controls. Pending verification and a scheduled
-    // downgrade never revoke chat access to an otherwise valid period.
     ...(via==='native' && (s.allowedTiers
       ? {allowedTiers:s.allowedTiers}
       : !recurring && s.pendingUpgrade && {pendingUpgrade:s.pendingUpgrade})),

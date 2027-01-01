@@ -90,9 +90,6 @@ export function planManager(s,env,payments,account,wake,verified,credits) {
   async function manage(user,input) {
     const owner=verified(user);
     s.ledger.requireOpen(owner);
-    // A quote can outlive the proof for a key carrying additional credit.
-    // Pin before the first await. Never renew a proof for a different grant,
-    // or make servicing a cancellation depend on the AI provider.
     let recheck;
     if (credits && (input.action==='quote' || input.action==='upgrade') &&
         input.email===user.email && input.revision===managedTermsRevision &&

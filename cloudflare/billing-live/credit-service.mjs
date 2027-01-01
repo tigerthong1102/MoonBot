@@ -26,7 +26,6 @@ export function monthlyCredits(s, {env,merchant,router,extraProduct,account,paym
   const api = creditDodo(s,{verifier,product,env,dispatch,authorize});
   const lots = creditLots(s,{api,product,wake,available,changed});
   const routerRequest = openRouter(http);
-  // Keep receipt and hold processing available even if AI cannot start.
   const cap = account ? installCreditCap(s,{enabled,router,lots,
     api:(path,body,method) => routerRequest(path,env.MONTHLY_OR_MANAGER,body,method)})
     : {ready:() => false, sync:async () => false};
@@ -74,8 +73,6 @@ export function monthlyCredits(s, {env,merchant,router,extraProduct,account,paym
     const ok = await sync(owner);
     const expires = s.get('SELECT min(end) at FROM credit_lots WHERE owner=? AND end>? AND spent<credits AND frozen=0',
       owner,Date.now()).at;
-    // The cap records rejected dispatches itself. Waiting for its deadline must
-    // not consume the job's failure budget or postpone a lot or grant expiry.
     const grant = !ok && account && s.current(owner);
     const cooldown = grant && s.get(`SELECT retryAt FROM credit_caps WHERE grantId=? AND owner=?
       AND requested IS NULL AND dispatched=0 AND retryAt>?`,grant.id,owner,Date.now());
@@ -143,8 +140,6 @@ export function monthlyCredits(s, {env,merchant,router,extraProduct,account,paym
       Number.isSafeInteger(input.cents) && input.cents >= 1000 && Number.isSafeInteger(input.cents*8000),'credit_confirmation');
     check(enabled() && active(owner),'credit_unavailable');
     if (retryAfter()) return {retryAfter:retryAfter()};
-    // Bind the decision before the first await. A pending order may settle
-    // while checking the account, but must never turn a retry into a sale.
     const pending = s.get("SELECT id FROM credit_orders WHERE owner=? AND state='pending'",owner);
     const startOrder = latest(owner);
     const unchanged = () => startOrder === latest(owner);

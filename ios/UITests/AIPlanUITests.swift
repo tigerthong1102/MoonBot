@@ -62,8 +62,6 @@ final class AIPlanUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(frame.width, 44, file: file, line: line)
     }
 
-    // Start the browser on an unrelated loopback page before measuring the
-    // handoff. The first-purchase test still exercises a cold browser.
     private func prepareBrowser(_ server: PlanServer) throws -> UInt16 {
         continueAfterFailure = false
         let port = try server.start()

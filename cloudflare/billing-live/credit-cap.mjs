@@ -187,7 +187,6 @@ export function installCreditCap(s, { enabled = () => false, api, router, lots }
           reject(row, generation, error);
           return false;
         }
-        // Every ambiguous write stays dispatched until exact readback.
       }
       actual = await read(row);
       row = accept(row, actual, generation);
@@ -205,8 +204,6 @@ export function installCreditCap(s, { enabled = () => false, api, router, lots }
     proofs.set(g.owner, {grantId:g.id,hash:k.hash,cap:k.cap,at:Date.now()});
   }
 
-  // A slow route, funding or offer read can outlive the 30s proof. Only
-  // refresh by GET. Never resize a key or replay a purchase or generation.
   function pin(owner) {
     const before = snapshot(owner);
     return async function recheck() {

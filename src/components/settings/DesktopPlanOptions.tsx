@@ -52,7 +52,6 @@ export function DesktopPlanOptions({ state, comparePlans, openAccount }: {
     try {
       const lang = activeLocale() === "vi" ? "vi" : "en";
       if (target === "service" || (target === "billing" && failed)) {
-        // The web app verifies its own login and offers only server-approved servicing.
         if (!service || !await service(`${billingPage}?lang=${lang}&view=invoices&entry=service`)) setError("failed");
         else window.dispatchEvent(new Event(planBrowserOpened));
         return;

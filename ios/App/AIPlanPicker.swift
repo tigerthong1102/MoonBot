@@ -1,8 +1,6 @@
 import CompanionCore
 import SwiftUI
 
-// Match the billing page's accent, muted text and capsule in both appearances.
-// The system accent on its own translucent tint can lose contrast at caption sizes.
 struct AIPlanPalette {
     let scheme: ColorScheme
 
@@ -73,8 +71,6 @@ struct AIPlanPicker: View {
             .contentMargins(.top, 12, for: .scrollContent)
             .listSectionSpacing(.compact)
             .disabled(pending != nil)
-            // The system toolbar can shrink a confirmation button to 36 pt.
-            // Keep the full tap target, even at large accessibility sizes.
             .toolbar(.hidden, for: .navigationBar)
             .safeAreaInset(edge: .top, spacing: 0) {
                 HStack(spacing: 12) {

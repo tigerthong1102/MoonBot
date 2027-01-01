@@ -79,8 +79,6 @@ export async function billingHandoff(request,env,action){
   if(request.signal.aborted||receipt.exp<=Date.now())return stale();
   const response=await env.ACCOUNT_PLANS.linkedOrder(receipt.proof,user,action,body,receipt.exp);
   const bytes=await response.arrayBuffer();
-  // Preserve the result of an order accepted before expiry. Never discard a
-  // successful payment action and prompt the customer to submit it again.
   if(receipt.exp<=Date.now() && !['checkout','manage'].includes(action))return stale();
   return new Response(bytes,response);
 }

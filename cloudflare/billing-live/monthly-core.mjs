@@ -337,8 +337,6 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
       const pass = event.type === 'payment.succeeded' && ['pass50','pro50'].includes(event.data.metadata?.kind);
       const oneTime = !recorded && event.type === 'payment.succeeded' && (pass || credits?.ownsPayment(event.data)) &&
         !s.get('SELECT 1 FROM hosted_payment_notices WHERE payment=? AND orderId IS NULL',pid ?? null);
-      // Freeze grants and protect unpaid orders from expiry before any provider
-      // read. An ID-only success stays unbound until the verified receipt arrives.
       if (!oneTime) payments.accept(bytes,h);
       if (credits && !recorded && !pass) await credits.hook(event);
       if (oneTime) return 202;
@@ -432,8 +430,6 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
     if (!g) {
       // A suspended or expired subscription must never resurrect a converted pass.
       if (s.get('SELECT 1 FROM grants WHERE owner=? LIMIT 1',owner)) state.hadPaidPeriod=true;
-      // A past grant blocks legacy pass fallback, but does not belong to the
-      // new unpaid order. Only resume that order's verified hosted session.
       // A success with only a payment ID has no buyer yet. Do not promote
       // an older checkout until its first attribution read. An unrelated
       // unresolved event must not disable every buyer's session indefinitely.
@@ -467,8 +463,6 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
     const reconciling = !!g.pending || upgradePending;
     const creditAvailable = !!(ready && !reconciling && credits?.spendable(owner));
     const cancellationPending = !!c?.subscription && payments.cancellationPending(c);
-    // Read-only estimate. The same calculation is repeated against the paid
-    // grant at quote and confirmation. Only Dodo can supply the final tax.
     const target = plans.get(planId);
     if (target && target.amount>offer.amount && ready && !review && !reconciling &&
         !c.nextPlan && !c.scheduledAction && !cancellationPending && c.state==='active' &&

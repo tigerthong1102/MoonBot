@@ -94,7 +94,6 @@ test('touch selection keeps the chosen credit amount legible without enabling pu
  pick.click();
  assert.equal(pick.getAttribute('aria-pressed'),'true');
  assert.equal(get('creditPay').disabled,true);
- // Simulate a touch browser retaining :hover after the finger lifts.
  const style=win.document.querySelector('style');
  style.textContent=style.textContent.replaceAll(':hover','.heldHover');
  pick.classList.add('heldHover');

@@ -21,7 +21,7 @@ import { cn } from "@/lib/cn";
 import { searchMatchesThreads, useSearchDisclosure } from "@/lib/search-disclosure";
 import { useHeldMenuMotion, useMenuMotion } from "./MenuMotion";
 import { lastNonReceipt } from "@/lib/receipts";
-import { useWelcomePreviews } from "@/lib/ken-welcome"; import { botPreview, groupPreview, lastLine, waitingPreview } from "./sidebar-preview";
+import { useWelcomePreviews } from "@/lib/ken-welcome"; import { agentListPreview, botPreview, groupPreview, lastLine, lastPreviewable, waitingPreview } from "./sidebar-preview";
 import { activeLocale, t } from "@/lib/i18n"; import { isBotHeld } from "@/lib/bot-pause";
 import { copyText } from "@/lib/copy-text";
 import type { LocaleKey } from "@/locales";
@@ -708,6 +708,8 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
   const tooltip = simpleList ? botTooltip(bot, instances, props.qualifier) : undefined;
   const visible = useVisibleMessages(bot);
   const last = lastNonReceipt(visible); useWelcomePreviews();
+  const preview = simpleList ? agentListPreview(visible) : visible;
+  const timestamp = preview === visible ? last : lastPreviewable(preview);
   const title = props.qualifier || distinctRole(bot);
   const details = [props.held ? t("pause.badge") : "", title, bot.chiefOfStaff && title !== chiefRole(bot) ? chiefRole(bot) : ""].filter(Boolean);
   const rowClass = cn(
@@ -798,13 +800,13 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
             )}
             {!renaming && <BotPlaceMark mark={placeMark} />}{props.qualifier && !renaming && <SidebarBotRole role={props.qualifier} />}
           </span>
-          {last && !renaming && !expanded && (
+          {timestamp && !renaming && !expanded && (
             <span className={cn(
               "shrink-0 text-[12px] tabular-nums text-ink-secondary transition-opacity",
               // Phones show the time on every row; elsewhere only the selected row, until its actions appear.
               selected && !simpleList ? "group-hover:opacity-0 group-focus-within:opacity-0 touch:opacity-0 max-md:touch:opacity-100" : "hidden max-md:inline",
             )}>
-              {formatTime(last.at)}
+              {formatTime(timestamp.at)}
             </span>
           )}
           {expanded && unread && <span className="size-1.5 shrink-0 rounded-full bg-accent" aria-label={t("task.unreadMany")} />}
@@ -821,7 +823,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
               <RowMoveLine bot={bot}>{working ? (
                 <SidebarWorkingStep bot={bot} last={last} subagentMessages={workingThreadId(bot) === bot.threadId ? visible : []} />
               ) : (
-                <FadeLine>{waiting ? waitingPreview(visible) : teammateWait ? t("sidebar.preview.waitingOnTeammate") : queued && !failed ? t("task.queued") : failed ? lastLine(bot, visible, instances, advanced) : placed ? placedLine(bot) : botPreview(bot, visible, instances, advanced)}</FadeLine>
+                <FadeLine>{waiting ? waitingPreview(visible) : teammateWait ? t("sidebar.preview.waitingOnTeammate") : queued && !failed ? t("task.queued") : failed ? lastLine(bot, visible, instances, advanced) : placed ? placedLine(bot) : botPreview(bot, preview, instances, advanced)}</FadeLine>
               )}</RowMoveLine>
             </span>
           )}

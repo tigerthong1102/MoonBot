@@ -139,6 +139,26 @@ describe("bot-first sidebar", () => {
     expect(markup).toContain("truncate text-[13px] leading-[18px]");
   });
 
+  it.each(["screen", "digest"] as const)("hides only the Simple agent intro across a trailing %s", kind => {
+    fixture.showThreads = false;
+    const intro: Bot["messages"] = [
+      { id: "intro", kind: "options", helperIntro: true, role: "bot", at: 7, card: { title: "Hi", subtitle: "", options: [] } },
+      { id: "tail", kind, role: "bot", at: 8 },
+    ];
+    const render = (messages: Bot["messages"]) => renderToStaticMarkup(createElement(BotListItem,
+      rowProps("comfortable", { ...quiet, messages, tasks: [], projects: [] })));
+    const activity = render([...intro, { id: "step", kind: "activity", role: "bot", at: 9, tool: { name: "mcp__omb__computer_batch", ok: true } }]);
+    expect(activity).toContain("Use the screen");
+    expect(activity).not.toContain("your helper");
+    const empty = render(intro);
+    expect(empty).not.toContain("your helper");
+    expect(empty).not.toContain("tabular-nums text-ink-secondary");
+    expect(render([{ id: "first", kind: "text", role: "user", at: 5, text: "Keep my message" }, ...intro])).toContain("Keep my message");
+    expect(render([...intro, { id: "next", kind: "text", role: "bot", at: 9, text: "Hi, your helper" }])).toContain("Hi, your helper");
+    fixture.advanced = true;
+    expect(render(intro)).toContain("your helper");
+  });
+
   it.each([false, true])("only qualifies matching agent names (advanced %s)", (advanced) => {
     fixture.advanced = advanced;
     const row = rowProps("comfortable", { ...bot, title: "Research" });

@@ -124,7 +124,7 @@ export function KenTaskStatus({ group, task, messages, close, onSource }: { grou
         <span>{t(phase)}</span>
       </strong>
     </header>
-    <div className="min-h-0 overflow-auto break-words px-5 py-4 text-[length:var(--chat-text-font-size,15px)]">
+    <div className="relative min-h-0 overflow-auto overscroll-contain break-words px-5 py-4 text-[length:var(--chat-text-font-size,15px)]">
       <div dir="auto" className="font-medium text-ink-secondary">{group.name}{group.description && " · " + group.description}</div>
       <div className="mt-1 font-semibold" dir="auto">{roomQuestion(task.title)}</div>
       {!editing && <KenReport messages={messages} task={task} close={() => { close(); onSource?.(); }}/>}

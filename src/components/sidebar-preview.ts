@@ -25,6 +25,12 @@ export function lastPreviewable<T extends { kind: string }>(messages: readonly T
   return messages?.findLast((message) => !isReceipt(message) && message.kind !== "screen" && !isSavedToThreadLine(message as { tool?: { nameCode?: string } }));
 }
 
+/** Skip generated greetings only in the simple agent list. Keep the timeline and activity intact. */
+export function agentListPreview(messages: Message[]): Message[] {
+  const last = lastPreviewable(messages);
+  return last && quotedLine(messages, last, false).helperIntro ? messages.filter(m => !m.helperIntro) : messages;
+}
+
 export function botPreview(bot: Bot, visible: Message[], instances: InstanceInfo[], advanced: boolean): string {
   if (bot.activity === "waiting-on-you") return waitingPreview(visible);
   if (bot.waitingForTeammates) return t("sidebar.preview.waitingOnTeammate");

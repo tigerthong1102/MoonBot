@@ -2,7 +2,7 @@ import { KenReviewScope, previewReview, type PendingReview } from "./KenReviewSc
 import { KenFigures } from "./KenFigures";
 import { ViewerBoundary } from "./file-viewers/ViewerBoundary";
 import { CalendarClock, ChevronDown, Upload } from "lucide-react";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { intlLocale, t } from "@/lib/i18n";
 import { Select } from "./Select";
 import { api } from "@/state/api";
@@ -10,7 +10,8 @@ import type { Group } from "@/state/store";
 import { hasReviewPicks, hasReviewTable, isAggregateHistory, type Adviser, type Inaction, type Mandate, type ReviewScope, type Snapshot } from "../../shared/ken-cycle";
 
 const chip = "ui-button max-w-full whitespace-normal [overflow-wrap:anywhere] touch:min-h-11 text-sm";
-const field = "ui-input block w-full min-w-0 mt-1 p-2 bg-control rounded-lg";
+const field = "ui-input block w-full min-w-0 mt-1 p-2 bg-control rounded-lg border border-ink-tertiary";
+const localTime = (ms: number) => new Date(ms).toLocaleString(intlLocale(), { dateStyle: "medium", timeStyle: "medium" });
 const stateLabel = { waiting: "personalInbox.waiting", paused: "settings.aiTwin.paused", running: "kenGoal.running", blocked: "kenGoal.blocked" } as const;
 function toggle(list: string[], id: string) {
   return list.includes(id) ? list.filter(s => s !== id) : [...list, id];
@@ -365,14 +366,22 @@ export function KenCycle(props: CycleProps) {
 function TaskCycle({ group, threadId, closed }: CycleProps) {
   const [expanded, open] = useState(false);
   const [snapshot, set] = useState<Snapshot>();
+  // A successful mutation is final even if the following read fails. Keep its old controls
+  // disabled until the refresh loop has observed the new state. Never replay the mutation.
+  const [writes, noteWrite] = useState(0);
+  const [synced, noteRead] = useState(0);
+  const refreshing = synced !== writes;
   const [edit, editing] = useState(false);
-  const [busy, pending] = useState(false);
+  const [posting, pending] = useState(false);
+  const busy = posting || refreshing;
   const [preview, stage] = useState<PendingReview>();
   const [refreshError, setRefreshError] = useState(false);
   const generation = useRef(0);
   const panel = useRef<HTMLDetailsElement>(null);
   const returnUpload = useRef<string>(undefined);
-  const [error, fail] = useState(false);
+  const [error, fail] = useState<{ file?: string }>();
+  const alertId = useId();
+  const alertRef = useRef<HTMLParagraphElement>(null);
   const [confirm, removing] = useState<"remove" | "discard" | "retry">();
   const confirmationId = useId();
   const pendingId = useId();
@@ -390,6 +399,7 @@ function TaskCycle({ group, threadId, closed }: CycleProps) {
     removing(undefined);
     returnUpload.current = undefined;
     stage(undefined);
+    fail(undefined);
     return () => { generation.current++; };
   }, [s?.key, s?.revision, expanded, archived]);
   useLayoutEffect(() => {
@@ -398,14 +408,20 @@ function TaskCycle({ group, threadId, closed }: CycleProps) {
     if (trigger) actions.current?.querySelector<HTMLButtonElement>(`[data-review-action="${trigger}"]`)?.focus();
   }, [confirm]);
   useLayoutEffect(() => {
-    const kind = returnUpload.current;
+    const kind = returnUpload.current ?? error?.file;
     returnUpload.current = undefined;
-    if (kind) panel.current?.querySelector<HTMLInputElement>(`[data-review-file="${kind}"]`)?.focus();
-  }, [preview]);
+    const host = panel.current;
+    if (kind && host && (!error || document.activeElement === document.body)) {
+      const control = host.querySelector<HTMLInputElement>(`[data-review-file="${kind}"]`)
+        ?? host.querySelector<HTMLInputElement>('[data-review-file="statement"]')
+        ?? host.querySelector("summary");
+      control?.focus();
+    }
+    if (error || (refreshing && refreshError)) alertRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [preview, error, refreshing, refreshError]);
   const url = "/api/ken-reviews/" + group.id + "/" + threadId;
-  const load = async () => set(await api<Snapshot>(url));
   useEffect(() => {
-    if (!expanded || (edit && !closed) || busy) return;
+    if (!expanded || (edit && !closed) || posting) return;
     let live = true;
     let sent = 0, settled = 0;
     const read = async () => {
@@ -413,8 +429,11 @@ function TaskCycle({ group, threadId, closed }: CycleProps) {
       try {
         const value = await api<Snapshot>(url);
         if (!live || id < settled) return;
+        // api() returns {} when a successful response body cannot be decoded.
+        if (!Array.isArray(value?.seats)) throw new Error("Incomplete review snapshot");
         settled = id;
         set(value);
+        noteRead(writes);
         setRefreshError(false);
       } catch {
         if (!live || id < settled) return;
@@ -425,40 +444,51 @@ function TaskCycle({ group, threadId, closed }: CycleProps) {
     read();
     const handle = setInterval(read, 15000);
     return () => { live = false; clearInterval(handle); };
-  }, [expanded, url, edit, busy, closed]);
+  }, [expanded, url, edit, posting, closed, writes]);
   async function post(action: string, data?: unknown, approval?: Adviser[], reviewScope?: ReviewScope) {
     if (busy) return;
-    pending(true); fail(false); setRefreshError(false);
+    pending(true); fail(undefined); setRefreshError(false);
+    const version = generation.current;
+    let parsing = data instanceof File;
     try {
-      const version = generation.current;
       const payload = data instanceof File ? JSON.parse(await data.text()) : data;
       if (version !== generation.current) return;
       if (data instanceof File && action !== "close" && s) {
         const selection = previewReview(action, payload, s.config.unit);
         if (selection) { stage(selection); return; }
       }
+      parsing = false;
       await api(url, { method: "POST", body: JSON.stringify({
         key: s?.key ?? "", revision: s?.revision ?? 0, action, data: payload, reviewScope,
         approval: approval?.map(({ id, instance, model, connection }) => ({ id, instance, model, connection })),
       }) });
       editing(false); removing(undefined); stage(undefined);
-      await load();
-    } catch { fail(true); } finally { pending(false); }
+      noteWrite(n => n + 1);
+    } catch {
+      if (version === generation.current) fail(parsing ? { file: action } : {});
+    } finally { pending(false); }
   }
   if (!window.ogb?.platform || window.ogb.remoteClient?.active) return null;
+  const uploads = !s || archived || s.state === "running" || (s.pending && s.state === "waiting") ? [] :
+    (["statement", "correct", "close"] as const).filter(kind =>
+      kind === "close" ? !s.pending && !!s.last : kind === "correct" ? correct : s.statementOpensAt === undefined);
+  const inlineError = !edit && uploads.some(kind => kind === error?.file);
+  const warning = <p ref={alertRef} id={alertId} role="alert" className="mt-2 scroll-my-2 text-warning">{t("room.review.check")}</p>;
   return <details ref={panel} className="mt-4 border-t border-hairline pt-3" onToggle={e => open(e.currentTarget.open)}>
     <summary className="cursor-pointer font-medium touch:min-h-11 touch:py-2">{t("room.review.cycle")}</summary>
-    {expanded && !preview && refreshError && !error && <p role="status" className="mt-2 text-warning">{t("room.review.check")}</p>}
-    {error && !preview && <p role="alert" className="mt-2 text-warning">{t("room.review.check")}</p>}
-    {expanded && snapshot && (preview && !archived ? <KenReviewScope {...preview} busy={busy} error={error} refreshError={refreshError}
-      cancel={() => { returnUpload.current = preview.action; fail(false); stage(undefined); }} confirm={scope => void post(preview.action, preview.statement, undefined, scope)}/>
+    {expanded && !preview && refreshError && <p ref={refreshing ? alertRef : undefined} role="status" className="mt-2 text-warning">
+      {refreshing && t("common.saved") + " · "}{t(snapshot ? "botOverview.refreshError" : "room.review.check")}
+    </p>}
+    {error && !inlineError && !preview && warning}
+    {expanded && snapshot && (preview && !archived ? <KenReviewScope {...preview} busy={busy} error={!!error} refreshError={refreshError}
+      cancel={() => { returnUpload.current = preview.action; fail(undefined); stage(undefined); }} confirm={scope => void post(preview.action, preview.statement, undefined, scope)}/>
       : edit && !archived ? <Setup group={group} snapshot={snapshot} busy={busy} cancel={() => editing(false)}
       submit={config => void post(s ? "update" : "setup", config, snapshot.seats.filter(p => [config.chair, ...config.advisers, ...config.staff].includes(p.id)))}/>
       : <fieldset disabled={busy} className="mt-3 min-w-0 space-y-3">
         {archived && !s && <p>{t("task.closed")}</p>}
         {s && <>
           {!archived && <p>{t(stateLabel[s.state])}
-            {s.state === "waiting" && <> · {!s.pending && s.due <= Date.now() ? t("room.review.ledger") : t("mobileChat.aiState_planned") + " · " + new Date(s.due).toLocaleString(intlLocale())}</>}
+            {s.state === "waiting" && <> · {!s.pending && s.due <= Date.now() ? t("room.review.ledger") : t("mobileChat.aiState_planned") + " · " + localTime(s.due)}</>}
           </p>}
           {!archived && s.state === "blocked" && <p role="alert" className="text-sm text-warning">
             {s.invalidDecision ? [t("kenGoal.answer"), t("kenGoal.rejected"), t("kenGoal.review")].join(" · ") : blockedReason(s.failure)}
@@ -466,7 +496,7 @@ function TaskCycle({ group, threadId, closed }: CycleProps) {
           {!archived && s.selectionRequired && (s.state !== "blocked" || s.failure !== "approval") &&
             <p role="alert" className="text-sm text-warning">{t("room.review.scope")}</p>}
           {!archived && s.pendingStatement && <p id={pendingId} className="text-sm [overflow-wrap:anywhere]">
-            {t("room.review.ledger")} · <bdi>{s.pendingStatement.source}</bdi> · <bdi>{new Date(s.pendingStatement.asOf).toLocaleString(intlLocale())}</bdi>
+            {t("room.review.ledger")} · <bdi>{s.pendingStatement.source}</bdi> · <bdi>{localTime(s.pendingStatement.asOf)}</bdi>
           </p>}
           {s.last && (s.superseded || s.pending || s.state === "blocked" ? <details key={s.key}>
             <summary className="cursor-pointer text-sm touch:min-h-11 touch:py-2">{t("room.review.previous")} · {new Date(s.last.asOf).toLocaleDateString(intlLocale())}</summary>
@@ -475,14 +505,15 @@ function TaskCycle({ group, threadId, closed }: CycleProps) {
           {!archived && !s.pending && s.state !== "running" && s.statementOpensAt !== undefined &&
             <p className="flex items-start gap-2 text-sm text-ink-secondary">
               <CalendarClock aria-hidden="true" className="mt-0.5 size-4 shrink-0"/>
-              <span>{t("room.review.ledger")} · <bdi>{new Date(s.statementOpensAt).toLocaleString(intlLocale())}</bdi></span>
+              <span>{t("room.review.ledger")} · <bdi>{localTime(s.statementOpensAt)}</bdi></span>
             </p>}
-          {!archived && s.state !== "running" && (!s.pending || s.state !== "waiting") && (["statement", "correct", "close"] as const).map(kind =>
-            (kind === "close" && (s.pending || !s.last)) || (kind === "correct" && !correct) ||
-            (kind === "statement" && s.statementOpensAt !== undefined) ? null : <label className="block w-fit max-w-full" key={kind}>
-              <input className="peer sr-only" disabled={busy} data-review-file={kind} type="file" accept=".json" onChange={e => {
+          {uploads.map(kind => <Fragment key={kind}>
+            <label className="relative block w-fit max-w-full">
+              <input className="peer sr-only" disabled={busy} data-review-file={kind} type="file" accept=".json"
+                aria-invalid={error?.file === kind || undefined} aria-describedby={error?.file === kind ? alertId : undefined} onChange={e => {
                 const file = e.target.files?.[0]; e.target.value = "";
-                if (file && file.size <= 60000) void post(kind, file); else fail(true);
+                if (!file) return;
+                if (file.size <= 60000) void post(kind, file); else fail({ file: kind });
               }}/>
               <span className={chip + " max-w-full whitespace-normal peer-focus-visible:ring-2 peer-enabled:cursor-pointer peer-enabled:hover:bg-raised-hover peer-enabled:hover:text-ink peer-enabled:active:bg-raised peer-disabled:cursor-not-allowed peer-disabled:opacity-45"}>
                 <Upload aria-hidden="true" className="size-4 shrink-0"/>
@@ -490,12 +521,14 @@ function TaskCycle({ group, threadId, closed }: CycleProps) {
                   {kind === "correct" && t("room.review.retry") + " · "}
                   {t(kind === "close" ? "room.review.closing" : "room.review.ledger")} · JSON
                   {kind === "statement" && correct && <span className="block text-xs text-ink-secondary">
-                    {t("mobileChat.aiState_planned")} · <bdi>{new Date(s.due).toLocaleString(intlLocale())}</bdi>
+                    {t("mobileChat.aiState_planned")} · <bdi>{localTime(s.due)}</bdi>
                   </span>}
                 </span>
               </span>
               {kind === "close" && <code dir="ltr" className="mt-1 block text-xs text-ink-secondary">{"\"offers\": [], \"risks\": []"}</code>}
-            </label>)}
+            </label>
+            {error?.file === kind && warning}
+          </Fragment>)}
           {!archived && s.state !== "running" && (!s.pending || s.state !== "waiting") &&
             <details className="text-xs text-ink-secondary">
               <summary className="cursor-pointer py-2 touch:min-h-11">{t("room.review.ledger")} · JSON · {"{…}"}</summary>

@@ -431,7 +431,7 @@ it("shows the opening time instead of an unusable statement upload", async () =>
     flushSync(() => root.render(createElement(KenCycle, { group: { id: "team" } as Group, threadId: "job", closed: false })));
     const review = node.querySelector("details")!;
     flushSync(() => { review.open = true; review.dispatchEvent(new Event("toggle")); });
-    await vi.waitFor(() => expect(node.querySelector("p bdi")?.textContent).toBe(new Date(opens).toLocaleString(intlLocale())));
+    await vi.waitFor(() => expect(node.querySelector("p bdi")?.textContent).toBe(new Date(opens).toLocaleString(intlLocale(), { dateStyle: "medium", timeStyle: "medium" })));
     expect(node.querySelector("input[type=file]")).toBeNull();
   } finally {
     flushSync(() => root.unmount());
@@ -440,7 +440,9 @@ it("shows the opening time instead of an unusable statement upload", async () =>
   }
 });
 
-it.each(["statement", "correct"])("allows a paused owner to choose %s without starting a paid review", async action => {
+it.each(["statement", "correct", "expired", "cancel", "refused"])("handles a paused owner's %s upload without a paid review", async action => {
+  const time = vi.spyOn(Date, "now");
+  const intervals = vi.spyOn(globalThis, "setInterval");
   const node = document.body.appendChild(document.createElement("div"));
   const root = createRoot(node);
   try {
@@ -462,6 +464,40 @@ it.each(["statement", "correct"])("allows a paused owner to choose %s without st
     const input = [...node.querySelectorAll<HTMLInputElement>("input[type=file]")]
       .find(el => el.closest("label")?.textContent?.includes(label))!;
     expect(input.disabled).toBe(false);
+    expect(input.closest("label")?.classList.contains("relative")).toBe(true);
+    if (action === "expired" || action === "cancel" || action === "refused") {
+      const data = { source: "Corrected", asOf: Date.now(), context: "Late edit", unit: "USD", risks: [],
+        offers: [{ id: "WORK", cost: 5, eligible: true }] };
+      if (action === "expired") time.mockReturnValue(Date.now() + 13 * 3_600_000);
+      if (action === "refused") save.mockRejectedValueOnce(new Error("Conflicting revision"));
+      const body = action === "expired" ? "{" : JSON.stringify(action === "cancel" ? data : { source: "new" });
+      Object.defineProperty(input, "files", { value: [new File([body], "correction.json")] });
+      flushSync(() => input.dispatchEvent(new Event("change", { bubbles: true })));
+      if (action === "cancel") {
+        await vi.waitFor(() => expect(node.textContent).toContain("Late edit"));
+        time.mockReturnValue(Date.now() + 13 * 3_600_000);
+        flushSync(() => [...node.querySelectorAll("button")].find(b => b.textContent === "Cancel")!.click());
+        expect(document.activeElement).toBe(node.querySelector('[data-review-file="statement"]'));
+      } else {
+        await vi.waitFor(() => expect(node.querySelector('[role="alert"]')).not.toBeNull());
+        expect(node.querySelector('[aria-invalid="true"]')).toBeNull();
+      }
+      expect(input.isConnected).toBe(action === "refused");
+      expect(save.mock.calls.filter(call => call[1]?.method === "POST")).toHaveLength(action === "refused" ? 1 : 0);
+      return;
+    }
+    const raw = action === "correct" ? "{" : JSON.stringify({ source: "x".repeat(60000) });
+    Object.defineProperty(input, "files", { configurable: true, value: [new File([raw], "invalid.json")] });
+    flushSync(() => input.dispatchEvent(new Event("change", { bubbles: true })));
+    await vi.waitFor(() => expect(input.getAttribute("aria-invalid")).toBe("true"));
+    const warning = input.closest("label")?.nextElementSibling;
+    expect(warning?.getAttribute("role")).toBe("alert");
+    expect(input.getAttribute("aria-describedby")).toBe(warning?.id);
+    expect(node.querySelectorAll('[aria-invalid="true"]')).toHaveLength(1);
+    expect(save.mock.calls.some(call => call[1]?.method === "POST")).toBe(false);
+    if (action === "correct") {
+      save.mockResolvedValueOnce({ ok: true }).mockRejectedValueOnce(new Error("Read unavailable"));
+    }
     Object.defineProperty(input, "files", { value: [new File(['{"source":"new"}'], "statement.json")] });
     flushSync(() => input.dispatchEvent(new Event("change", { bubbles: true })));
     expect(input.disabled).toBe(true);
@@ -470,8 +506,25 @@ it.each(["statement", "correct"])("allows a paused owner to choose %s without st
     const posts = () => save.mock.calls.filter(call => call[1]?.method === "POST");
     await vi.waitFor(() => expect(posts()).toHaveLength(1));
     expect(JSON.parse(posts()[0]![1].body)).toEqual({ key: "paused", revision: 7, action, data: { source: "new" } });
+    if (action === "correct") {
+      await vi.waitFor(() => expect(node.querySelector('[role="status"]')?.textContent).toContain("Saved"));
+      expect(input.disabled).toBe(true);
+      const read = intervals.mock.calls.findLast(([, ms]) => ms === 15000)?.[0];
+      if (typeof read !== "function") throw new Error("Missing refresh");
+      save.mockResolvedValueOnce({});
+      await read();
+      await new Promise(resolve => setTimeout(resolve, 0));
+      expect(input.isConnected && input.disabled).toBe(true);
+      expect(node.querySelector('[role="status"]')?.textContent).toContain("Saved");
+      await read();
+    }
     await vi.waitFor(() => expect(input.disabled).toBe(false));
+    expect(posts()).toHaveLength(1);
+    expect(input.hasAttribute("aria-invalid")).toBe(false);
+    expect(node.querySelector('[role="alert"]')).toBeNull();
   } finally {
+    time.mockRestore();
+    intervals.mockRestore();
     flushSync(() => root.unmount());
     node.remove();
     vi.unstubAllGlobals();

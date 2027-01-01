@@ -39,6 +39,7 @@ export interface Dispatch {
   priorAdvice?: { at: string; proposal: string[] };
   shared?: string;
   observations?: Review[];
+  verifyOpening?: boolean;
   reassign?: boolean;
   ask(person: Adviser, stage: Stage, prompt: string): Promise<string>;
   check(): void;
@@ -114,6 +115,23 @@ function usableHistory(r: Result) {
 
 export class UnverifiedDecision extends Error {}
 
+// Free cash and cash above the minimum are distinct. A direct assertion about
+// the selected option must agree with its ledger row. Do not grade scenarios
+// or attribute another named option's cash to the selection.
+function contradictsCash(text: string, unit: string, selected?: { jobs: string[]; cash: number; cashAboveFloor: number }) {
+  if (!selected) return false;
+  const normalize = (s: string) => s.normalize("NFKC").toLowerCase().trim();
+  const labels = new Set(["it", "this plan", "the plan", "phương án này", selected.jobs.join(" + ")].map(normalize));
+  for (const clause of normalize(text).split(/[;!?。]|\.(?=\s|$)/u)) {
+    const claim = /^(.{1,180}?) (?:leaves|will leave|còn|còn lại) (?:([\p{L}\p{Sc}]+) )?([+−-]?[0-9]+)(?: ([\p{L}\p{Sc}]+))? (free|in free cash|above (?:the )?(?:floor|minimum)|khả dụng|trên mức tối thiểu)$/u.exec(clause.trim());
+    if (!claim || !labels.has(claim[1]!)) continue;
+    if (claim[2] && claim[2] !== normalize(unit) || claim[4] && claim[4] !== normalize(unit)) return true;
+    const expected = /^(?:above|trên)/u.test(claim[5]!) ? selected.cashAboveFloor : selected.cash;
+    if (Number(claim[3]!.replace("−", "-")) !== expected) return true;
+  }
+  return false;
+}
+
 export async function reviewPeriod(m: Mandate, b: Books, history: Result[], dispatch: Dispatch): Promise<Result> {
   if (!clearedForReview(b)) throw new Error("Review scope missing");
   if (m.twin?.sharedId && !dispatch.shared) throw new Error("Approved lesson missing");
@@ -161,6 +179,7 @@ export async function reviewPeriod(m: Mandate, b: Books, history: Result[], disp
     return net == null ? [] : [{ days, ids, net }];
   });
   const context = {
+    verifyOpening: dispatch.verifyOpening || undefined,
     cashWarning: numbers.headroom <= m.warning, warningThresholdAboveFloor: m.warning,
     warningAt: b.floor + m.warning, aboveWarningBy: numbers.headroom - m.warning,
     reviewIntervalDays: m.everyDays, goal: m.goal, unit: m.unit, day: new Date(b.asOf).toISOString().slice(0, 10), status: dispatch.status,
@@ -235,9 +254,12 @@ export async function reviewPeriod(m: Mandate, b: Books, history: Result[], disp
   const promptTable = data.table;
   const staffView = publicCount === table.length ? full : packetFor(table.slice(0, publicCount));
   const valid = (p: { pick: number }) => p.pick < table.length;
+  const openingCheck = dispatch.verifyOpening
+    ? "Opening balance is not linked to the last close. Verify the account, period and intervening entries before commitment. Do not infer profit or execution. "
+    : "";
   const [accounts, operations] = await complete([
     call(person(team.finance), "finance", account,
-      'Send Ken the treasury report. Compute variance = statement - (opening + receipts - payments), available = statement - restricted - due. Do not add receivables. Report only reconciliation and treasury issues. No operational judgments from the partial ledger. No inferred classification. warningAt is the cash threshold. aboveWarningBy is the signed difference. Leave warning empty unless there is an issue. Describe the issue without restating amounts. {"available":0,"variance":0,"warning":"under 180 characters"}',
+      openingCheck + 'Send Ken the treasury report. Compute variance = statement - (opening + receipts - payments), available = statement - restricted - due. Do not add receivables. Report only reconciliation and treasury issues. No operational judgments from the partial ledger. No inferred classification. warningAt is the cash threshold. aboveWarningBy is the signed difference. Leave warning empty unless there is an issue. Describe the issue without restating amounts. {"available":0,"variance":0,"warning":"under 180 characters"}',
       { ledger, duty }, a => a.variance === numbers.variance && a.available === numbers.available),
     call(person(team.operations), "operations", operating,
       continuity + staffView.liquidity + authorityCheck + single + joint + 'Report the bottleneck, risk of delay and a feasible option to Ken. Choose one numeric pick from table (expected = net contribution after cumulative expected losses and prevention). {"pick":0,"constraint":"under 180 characters"}',
@@ -314,11 +336,11 @@ export async function reviewPeriod(m: Mandate, b: Books, history: Result[], disp
   const steps = m.warning > 0 ? cashSteps(table, conditions, context.warningAt, recommendations) : [];
   const idlePlan = table.find(p => !p.jobs.length && !p.cover);
   const explicitIdle = (table.length > 1 || b.offers.length > 0 || b.risks.length > 0) && idlePlan != null;
-  const { idle, ...decision } = await call(chair, "decision", ruling.extend({ idle: z.union([z.literal("cleared"), z.boolean()]).optional() }), continuity + policy + chairMandate + chairHistory +
+  const { idle, ...decision } = await call(chair, "decision", ruling.extend({ idle: z.union([z.literal("cleared"), z.boolean()]).optional() }), openingCheck + continuity + policy + chairMandate + chairHistory +
     (steps.length ? " cashSteps: a cash drop in [dropFrom,dropBelow) shifts best net from→to strictly above warningAt without funding. " +
       (conditions.length ? "Use single or combined rates for matching days only. " : "") +
       "For cash alone, use the matching interval over unsupported advice. Re-rank separately for capacity changes. Recheck cover, safety and authority. " : "") +
-    " Price waiting against your selected plan, not the theoretical maximum. Use plan names in prose. " +
+    " Price waiting against your selected plan, not the theoretical maximum. Use plan names in prose. The table shows projected balances. Do not repeat them. " +
     (pivots.length ? " Pivots compare best net by pick ID at one horizon. Local replaces only confirmed rates. Delayed removes advances and credit. extraCost is the additional net forgone to clear the cash warning. These are financial comparisons only. Verify authority before switching. Explain material departures. " : "") +
     (explicitIdle ? ' No safe alternative and a binding rule fails or proof is pending: "pick":null, even if waiting is profitable. Only for a voluntary wait with no unresolved blocker through next review use pick ' + idlePlan.pick + ' with "idle":"cleared".' : "") +
     ' Escalate to the human owner. Name the human owner as approver in next when required. Use each event date for its governing rule. context.day dates the review only. Ignore the system date. Use relative deadlines. ' +
@@ -329,7 +351,9 @@ export async function reviewPeriod(m: Mandate, b: Books, history: Result[], disp
       pivots: pivots.length ? pivots : undefined, cashSteps: steps.length ? steps : undefined, operations, advice, performance: panel.map(p => ({ id: p.person.id,
         record: p.record.filter(r => r.samples || r.abstained || r.pending || r.missed) })) },
     d => d.pick === null || d.pick < table.length && (!d.idle || d.pick === idlePlan?.pick));
-  if ([decision.basis, decision.next, decision.reverse].some(invalidConclusion))
+  const selected = decision.pick == null ? undefined : table[decision.pick];
+  if ([decision.basis, decision.next, decision.reverse].some(text =>
+    invalidConclusion(text) || contradictsCash(text, m.unit, selected)))
     throw new UnverifiedDecision("Unverified decision");
   if (explicitIdle && decision.pick === idlePlan.pick && idle !== "cleared") decision.pick = null;
   const from = table[operations.pick]!, to = decision.pick === null ? null : table[decision.pick]!;
@@ -340,7 +364,7 @@ export async function reviewPeriod(m: Mandate, b: Books, history: Result[], disp
     advice: advice.map(v => ({ ...v, reason: "", critique: v.critique && { pick: v.critique.pick, reason: "" } })),
     decision: { pick: decision.pick, basis: "", next: "", reverse: "" },
   } : { assignment: team, accounts, operations, advice, decision };
-  return { ...current, ...report, reviewRows, analysis, evidence,
+  return { ...current, ...report, ...(dispatch.verifyOpening ? { treasuryCheck: true } : {}), reviewRows, analysis, evidence,
     delay: fundingDelay(to, table, conditions, b.floor, m.warning),
     change: to && from.pick !== to.pick ? { from: from.pick, to: to.pick, cashDelta: to.cash - from.cash,
       expectedDelta: to.expected.map((v, i) => Number((v - from.expected[i]!).toFixed(6))) } : undefined,

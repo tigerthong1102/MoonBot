@@ -92,7 +92,7 @@ export function ModelPicker({
   const ownerOrAdmin = useOwnerOrAdmin();
   const [fullView, setFullView] = useState(false);
   const [pendingSwitch, setPendingSwitch] = useState<{ botId: string; threadId: string;
-    selection: ModelSelection; updateBotDefault: boolean; name: string } | null>(null);
+    selection: ModelSelection; updateBotDefault: boolean; pinned?: boolean; name: string } | null>(null);
   const [placement, setPlacement] = useState<PickerPlacement | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -356,7 +356,7 @@ export function ModelPicker({
       state.instances.find((candidate) => candidate.instanceId === target.modelSelection.instanceId)?.driverKind,
       instance.driverKind))) {
       setPendingSwitch({ botId: bot.id, threadId: threadId ?? bot.threadId,
-        selection: nextSelection, updateBotDefault, name: modelLabel(instance, model) });
+        selection: nextSelection, updateBotDefault, pinned: !!pinnedThread, name: modelLabel(instance, model) });
       close(false);
       return;
     }
@@ -379,6 +379,8 @@ export function ModelPicker({
     close(true);
   } : undefined;
 
+  // The paired default endpoint only changes the model. Permission resets require the host.
+  const needsHost = remote && pendingSwitch?.updateBotDefault === true;
   const official = railInstance ? modelChoices(railInstance, railInstance.models.options.filter((option) => !option.custom)) : [];
   const custom = railInstance?.models.options.filter((option) => option.custom) ?? [];
   const currentModel = selection.instanceId === railInstance?.instanceId
@@ -864,17 +866,19 @@ export function ModelPicker({
       <ConfirmDialog
         open={pendingSwitch !== null}
         title={t("model.providerSwitch.title")}
-        body={t(pendingSwitch?.updateBotDefault ? "model.providerSwitch.botBody" : "model.providerSwitch.threadBody", {
+        body={needsHost ? t("approvalMode.levelNeedsDesktopApp") : t(pendingSwitch?.updateBotDefault ? "model.providerSwitch.botBody" : "model.providerSwitch.threadBody", {
           model: pendingSwitch?.name ?? "",
         })}
         tone="neutral"
-        confirmLabel={t("model.providerSwitch.confirm")}
+        confirmLabel={needsHost ? t("common.close") : t("model.providerSwitch.confirm")}
         onCancel={() => setPendingSwitch(null)}
         onConfirm={() => {
-          if (!pendingSwitch || bot.busy || pendingSwitch.botId !== bot.id || pendingSwitch.threadId !== (threadId ?? bot.threadId)) {
+          if (!pendingSwitch || needsHost || bot.busy || pendingSwitch.botId !== bot.id ||
+              pendingSwitch.threadId !== (threadId ?? bot.threadId) ||
+              (pendingSwitch.updateBotDefault && pendingSwitch.pinned !== !!pinnedThread)) {
             setPendingSwitch(null); return;
           }
-          dispatch({ type: "setModel", botId: pendingSwitch.botId, threadId: pendingSwitch.updateBotDefault ? undefined : pendingSwitch.threadId,
+          dispatch({ type: "setModel", botId: pendingSwitch.botId, threadId: pendingSwitch.pinned ? undefined : pendingSwitch.threadId,
             selection: pendingSwitch.selection, updateBotDefault: pendingSwitch.updateBotDefault,
             resetApprovalToAsk: true });
           setPendingSwitch(null);

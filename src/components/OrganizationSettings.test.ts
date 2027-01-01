@@ -34,7 +34,7 @@ vi.mock("@/state/store", async (original) => ({ ...await original<typeof import(
 import { OrganizationSettings } from "./OrganizationSettings";
 import { CompanyModels } from "./CompanyModels";
 
-type Node = ReactElement<{ children?: ReactNode; disabled?: boolean; value?: string; onChange?: (event: unknown) => void; onSubmit?: (event: unknown) => void; onClick?: () => void }>;
+type Node = ReactElement<{ title?: string; children?: ReactNode; disabled?: boolean; value?: string; onChange?: (event: unknown) => void; onSubmit?: (event: unknown) => void; onClick?: () => void }>;
 function nodes(value: ReactNode): Node[] {
   if (!isValidElement(value)) return [];
   const node = value as Node;
@@ -50,7 +50,7 @@ function render() {
   return { html, nodes: nodes(tree) };
 }
 const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
-const button = (label: string) => render().nodes.find(node => node.type === "button" && node.props.children === label)!;
+const button = (label: string) => render().nodes.find(node => node.type === "button" && (node.props.children === label || node.props.title === label))!;
 const connected: ManagedDesktopState = {
   status: "connected", organization: { id: "fixture-org", name: "Fixture Company" }, email: "employee@example.test",
   providers: [{ id: "anthropic", configured: true, models: ["model-a", "model-b"] }, { id: "openai", configured: false, models: [] }],

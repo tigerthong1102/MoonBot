@@ -1194,7 +1194,7 @@ private fun ChatRow(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        val line = if (narrowActions) Modifier.fillMaxWidth() else Modifier.align(Alignment.CenterVertically)
+                        val line = if (subtitle.isEmpty() || narrowActions) Modifier.fillMaxWidth() else Modifier.align(Alignment.CenterVertically)
                         Text(
                             text = chat.name,
                             fontSize = CompanionType.content,

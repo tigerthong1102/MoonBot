@@ -14,6 +14,8 @@ export type Schedule = {
   failure?: string;
   invalidDecision?: boolean;
   latest?: Books;
+  // Local checkpoint only. Never reconstruct this from headroom or a proposed spend.
+  lastStatement?: number;
   followUp?: boolean;
   observations: Review[];
   results: Result[];
@@ -44,6 +46,7 @@ export function recordClose(s: Schedule, input: unknown, now: number) {
   const prior = records(s);
   if (b.asOf > now || now - b.asOf > DAY || b.asOf <= prior.at(-1)!.asOf || variance || b.restricted > b.statement ||
       b.unit !== s.config.unit || prior.some(r => r.source === b.source)) throw new Error("Invalid close");
+  s.lastStatement = b.statement;
   s.observations.push({ asOf: b.asOf, source: b.source, headroom, forecasts: [] });
   s.revision++;
 }
@@ -149,9 +152,15 @@ export async function processDue(s: Schedule, now: number, host: ScheduleHost) {
       dispatch.check();
     };
     check();
-    const result = await reviewPeriod(s.config, b, s.results, { ...dispatch, check, observations: s.observations, reassign: s.reassign });
+    // A gap may reflect a different period or account. Flag it for reconciliation,
+    // never infer a loss, a receipt or execution of the prior recommendation.
+    const verifyOpening = !!(s.results.length || s.observations.length) && s.lastStatement !== b.opening;
+    const result = await reviewPeriod(s.config, b, s.results, {
+      ...dispatch, check, observations: s.observations, reassign: s.reassign, verifyOpening,
+    });
     check();
-    const before = { ...s, reassign: s.reassign };
+    const before = { ...s, reassign: s.reassign, lastStatement: s.lastStatement };
+    s.lastStatement = b.statement;
     s.results = [...s.results, result];
     s.latest = undefined;
     s.followUp = false;

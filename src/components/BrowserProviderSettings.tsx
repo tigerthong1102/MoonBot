@@ -4,7 +4,7 @@ import {BrowserVoiceSettings} from "./BrowserVoice";
 import {BrowserMedia} from "./BrowserMedia";
 import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
-import { activeLocale, t } from "@/lib/i18n";
+import { activeLocale, modelScopeLabel, t } from "@/lib/i18n";
 import { serverFetch } from "@/lib/relay-server";
 import { api } from "@/state/api";
 import type { Bot, BotAnnouncement, InstanceInfo } from "@/state/store";
@@ -72,10 +72,10 @@ function BotModel({ bot, bots, changeBot, instances }: {
             onChange={e=>changeBot(e.target.value)} className="flex-1 min-w-0">
             {bots.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}
           </Select>}
-          {task && <Select aria-label={t("model.section.default")} data-model-scope="" className="flex-1 min-w-0"
+          {task && <Select aria-label={modelScopeLabel("model.section.default")} data-model-scope="" className="flex-1 min-w-0"
             value={threadOnly?"thread":"bot"} disabled={busy}
             onChange={e=>{setThreadOnly(e.target.value==="thread");setPending("");changeLevel(undefined);setState("idle");}}>
-            <option value="bot">{t("model.section.default")}</option>
+            <option value="bot">{modelScopeLabel("model.section.default")}</option>
             <option value="thread">{t("memoryPage.thisThread")} · {task.title}</option>
           </Select>}
         </div>

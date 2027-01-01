@@ -36,6 +36,7 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
@@ -2382,11 +2383,11 @@ class AndroidThreadNavigationTest {
         val sharing = compose.onNodeWithText(compose.activity.getString(R.string.startupbot_sharing))
         sharing.assertIsDisplayed()
         assertEquals(expected, saved())
-        compose.onNodeWithText(compose.activity.getString(R.string.ui_done)).performClick()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_done)).assertIsDisplayed().performClick()
         assertTrue(requests.none { it.method == "POST" })
         send.performClick()
         sharing.performClick()
-        compose.onNodeWithText(compose.activity.getString(R.string.ui_done)).performClick()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_done)).assertIsDisplayed().performClick()
         assertTrue(requests.none { it.method == "POST" })
         send.performClick()
         compose.waitUntil(5_000) { requests.any { it.method == "POST" } && scene.httpIdle }
@@ -2414,11 +2415,11 @@ class AndroidThreadNavigationTest {
         compose.onNodeWithText(compose.activity.getString(R.string.startupbot_paired_examples)).assertIsDisplayed()
         compose.onNodeWithText("Allow and send").assertDoesNotExist()
         toggle.assertIsOff()
-        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_done)).assertIsDisplayed().performClick()
         assertFalse(checkNotNull(sharing.choice.value).allowed)
         call.performClick()
         toggle.performClick().assertIsOn()
-        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_done)).assertIsDisplayed().performClick()
         end.assertDoesNotExist()
         assertTrue(listeners.isEmpty())
         call.performClick()
@@ -2761,7 +2762,7 @@ class AndroidThreadNavigationTest {
         val ken = agent("bot-1", "Ken", "CEO", "animal-owl", preview, 5).copy(chiefOfStaff = true)
         val others = listOf(
             agent("bot-2", "An", "Thiết kế", "animal-fox", "Bản thiết kế đã sẵn sàng để bạn xem."),
-            agent("bot-3", "Minh", "Tiếp thị", "animal-dog", "Đã chuẩn bị nội dung cho tuần tới.", 2),
+            agent("bot-3", "An", "Tiếp thị", "animal-dog", "Đã chuẩn bị nội dung cho tuần tới.", 2),
             agent("bot-4", "Lan", "Tài chính", "animal-panda", "Báo cáo tháng này đã hoàn tất."),
         )
         mount(bot = ken, others = others, rooms = listOf(room().copy(name = "Dự án"))) {
@@ -2793,13 +2794,27 @@ class AndroidThreadNavigationTest {
             assertTrue(layout.single().size.width >= 150)
             val toggle = compose.onNodeWithTag("threads-toggle.bot-1").getUnclippedBoundsInRoot()
             assertTrue(toggle.bottom - toggle.top >= 48.dp)
+            compose.onNodeWithText("CEO", useUnmergedTree = true).assertDoesNotExist()
+            val nameLayout = mutableListOf<TextLayoutResult>()
+            val nameNode = compose.onNodeWithText("Ken", useUnmergedTree = true).assertIsDisplayed()
+            nameNode.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(nameLayout) }
+            with(nameLayout.single()) {
+                assertFalse(hasVisualOverflow || isLineEllipsized(0),
+                    "scale=$value dark=$night size=$size width=$didOverflowWidth height=$didOverflowHeight end=${getLineRight(0)}")
+            }
+            val title = nameNode.getUnclippedBoundsInRoot()
+            assertTrue(toggle.top <= title.top && toggle.bottom >= title.bottom)
             if (value == 1f) {
                 compose.onNodeWithText("1", useUnmergedTree = true).assertDoesNotExist()
                 compose.onNodeWithContentDescription("Các luồng của Ken").assertIsDisplayed()
-                val title = compose.onNodeWithText("Ken", useUnmergedTree = true).getUnclippedBoundsInRoot()
-                val role = compose.onNodeWithText("CEO", useUnmergedTree = true).getUnclippedBoundsInRoot()
-                assertTrue(role.left > title.right && role.top < title.bottom && role.bottom > title.top)
-                assertTrue(toggle.top <= title.top && toggle.bottom >= title.bottom)
+                val role = compose.onNodeWithText("#1 · Thiết kế", useUnmergedTree = true).assertIsDisplayed().getUnclippedBoundsInRoot()
+                val names = compose.onAllNodesWithText("An", useUnmergedTree = true)
+                names.assertCountEquals(2)
+                assertTrue((0..1).any { index ->
+                    val name = names[index].getUnclippedBoundsInRoot()
+                    role.left > name.right && role.top < name.bottom && role.bottom > name.top
+                })
+                compose.onNodeWithText("#2 · Tiếp thị", useUnmergedTree = true).assertIsDisplayed()
                 compose.onNodeWithTag("threads-toggle.bot-1").performClick()
                 compose.onNodeWithTag("thread.thread-bot-1").assertIsDisplayed()
                 compose.onNodeWithText(preview, useUnmergedTree = true).assertIsDisplayed()
@@ -2848,17 +2863,17 @@ class AndroidThreadNavigationTest {
             assertTrue(bounds.right - bounds.left >= 48.dp && bounds.bottom - bounds.top >= 48.dp)
         }
         compose.runOnIdle { compose.activity.renderFixture("ai-agents-vi-narrow") }
-        val lines = listOf(source.name, source.title).map { label ->
-            val layout = mutableListOf<TextLayoutResult>()
-            val node = compose.onNodeWithText(label, useUnmergedTree = true).assertIsDisplayed()
-            node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layout) }
-            val result = layout.single()
-            assertEquals(1, result.lineCount)
-            assertFalse(result.hasVisualOverflow || result.isLineEllipsized(0),
-                "$label: size=${result.size} width=${result.didOverflowWidth} height=${result.didOverflowHeight} end=${result.getLineRight(0)}")
-            node.getUnclippedBoundsInRoot()
-        }
-        assertTrue(lines.first().bottom <= lines.last().top)
+        compose.onNodeWithText(source.title, useUnmergedTree = true).assertDoesNotExist()
+        val layout = mutableListOf<TextLayoutResult>()
+        val node = compose.onNodeWithText(source.name, useUnmergedTree = true).assertIsDisplayed()
+        node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layout) }
+        val result = layout.single()
+        assertEquals(1, result.lineCount)
+        assertFalse(result.hasVisualOverflow || result.isLineEllipsized(0))
+        val title = node.getUnclippedBoundsInRoot()
+        val button = toggle.getUnclippedBoundsInRoot()
+        assertTrue(button.top <= title.top && title.bottom <= button.bottom)
+        assertTrue(title.bottom <= compose.onNodeWithTag("thread.first").getUnclippedBoundsInRoot().top)
         compose.onNodeWithText("Kế hoạch").assertIsDisplayed()
         assertEquals(Destination.Roster, navigator.current)
         toggle.performClick()

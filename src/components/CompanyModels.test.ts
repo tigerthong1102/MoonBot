@@ -97,6 +97,24 @@ describe("Company models in the connected Organisation panel", () => {
     expect(render().html).toContain("Now using Company · Fixture Company · Claude: Scout, Maus");
   });
 
+  it("recovers a pinned unavailable chat and does not announce a partial switch", async () => {
+    const current = bot("b1", "Scout", "claude");
+    const selected = { threadId: current.threadId, followsBotModel: false, modelSelection: { instanceId: "missing", model: "old" } };
+    const other = { ...selected, threadId: "other", modelSelection: { instanceId: "grok", model: "grok-4" } };
+    fixture.bots = [{ ...current, tasks: [selected, other] }];
+    const target = { instanceId: "company.fixture.anthropic", model: "company-claude" };
+    const use = () => buttons().find(node => String(node.props.children).startsWith("Use "))!.props.onClick!();
+    fixture.flushBotPatches.mockResolvedValueOnce({ ...current, modelSelection: target, tasks: [selected, other] });
+    use(); await flush();
+    expect(fixture.dispatch).toHaveBeenCalledExactlyOnceWith({
+      type: "setModel", botId: "b1", selection: target, recoverThreadId: current.threadId,
+    });
+    expect(render().html).not.toContain("Now using");
+    fixture.flushBotPatches.mockResolvedValueOnce({ ...current, modelSelection: target, tasks: [{ ...selected, modelSelection: target }, other] });
+    use(); await flush();
+    expect(render().html).toContain("Now using Company · Fixture Company · Claude: Scout");
+  });
+
   it("names only bots the server kept on the Company model", async () => {
     fixture.kept = new Set(["b3"]);
     const use = () => render().nodes.find((node) => node.type === "button" && String(node.props.children).startsWith("Use "))!;

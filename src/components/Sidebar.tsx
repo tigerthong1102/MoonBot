@@ -1117,7 +1117,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, collapseToIcons = 
   const attention = showAttention ? crossBotAttentionThreads(state.bots, state.pendingQueued, undefined, state.groups) : [];
   const inboxRunning = showAttention ? attentionHasRunningWork(attention) : hasCrossBotRunningWork(state.bots, state.pendingQueued, state.groups);
   const restoreBot = teamFeedback?.restoreBot, pendingUndo = teamFeedback?.undo ?? (restoreBot ? () => void undoBotArchive(restoreBot) : undefined);
-  const qualifiers = botQualifiers(oneList?.bots ?? matchingBots);
+  const qualifiers = botQualifiers(oneList?.bots ?? [...matchingBots, ...placed]);
   const botRow = (bot: Bot) => isPlacedBot(bot) ? botRowProps(state, otherPlaceDispatch(bot, dispatch), bot, { qualifier: qualifiers.get(bot.id), density, query: q, onMenu: openPlacedMenu, placeHere, ...drops.row(bot.id) }) : botRowProps(state, dispatch, bot, { qualifier: qualifiers.get(bot.id), density, query: q, onMenu: setMenu, placeHere, renameRequest: renameRequest?.botId === bot.id ? renameRequest.nonce : 0, ...drops.row(bot.id) });
   const pinnedRoster = (bots: Bot[]) => <PinnedBotRoster bots={bots} density={density} circles={pinnedCircles} row={botRow} listItem={BotListItem} />;
   const railSearch = () => {

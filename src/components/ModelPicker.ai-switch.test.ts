@@ -127,6 +127,31 @@ describe("the header model chip and Switch AI", () => {
     expect(setModels()).toEqual([[expect.objectContaining({ threadId: "thread-1", resetApprovalToAsk: true })]]);
   });
 
+  it.each([false, true])("preserves the atomic Ask switch or directs the paired owner to the host (remote=%s)", async remote => {
+    const bot = { ...busyBot, busy: false, approvalMode: "ask",
+      tasks: [{ threadId: "thread-1", followsBotModel: true, approvalMode: "custom", modelSelection: busyBot.modelSelection }] } as unknown as Bot;
+    const previous = window.ogb;
+    try {
+      Object.defineProperty(window, "ogb", { configurable: true, value: { ...previous, remoteClient: { active: remote } } });
+      act(() => root.render(createElement(ModelPicker, { bot })));
+      await act(async () => trigger().click());
+      act(() => buttonNamed("OpenAI")!.click());
+      act(() => buttonNamed("GPT-5.6")!.click());
+      if (remote) {
+        expect(document.body.textContent).toContain("requires the packaged desktop app");
+        expect(buttonNamed("Switch with Ask")).toBeUndefined();
+        expect(fixture.dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: "setModel" }));
+      } else {
+        act(() => buttonNamed("Switch with Ask")!.click());
+        expect(fixture.dispatch).toHaveBeenCalledWith(expect.objectContaining({
+          type: "setModel", threadId: "thread-1", updateBotDefault: true, resetApprovalToAsk: true,
+        }));
+      }
+    } finally {
+      Object.defineProperty(window, "ogb", { configurable: true, value: previous });
+    }
+  });
+
   it("ignores an intent for another place", async () => {
     await openSwitch("panel");
     expect(trigger().disabled).toBe(true);

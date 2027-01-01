@@ -223,6 +223,7 @@ function ReportBody({ data }: ReportProps) {
     <p><strong>{t("kenGoal.next")}</strong> · {r.structured
       ? <>{t("kenGoal.checkFirst")} · <bdi>{r.decision.pick == null ? t("kenGoal.review") : describePlan(r.decision.pick)}</bdi></>
       : <bdi><KenFigures text={r.decision.next}/></bdi>}</p>
+    <p className="break-words tabular-nums">{t("room.review.recordedHeadroom")} · {money(fmt(r.headroom))}</p>
     {r.treasuryCheck && <p role="status" className="text-warning">{t("room.review.reconcile")}</p>}
     {r.headroom <= data.config.warning && <p role="status" className="text-warning">
       {t("room.review.warning")} · {money(fmt(r.headroom) + " ≤ " + fmt(data.config.warning))}

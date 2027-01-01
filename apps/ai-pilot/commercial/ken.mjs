@@ -1,7 +1,9 @@
+import {figures,hasNewFigure,normalizeFigures} from "./ken-figures.mjs";
 import {marketGuidance} from "../opc-market-guidance.mjs";
 import {businessContext,businessGuidance,outsideBusinessLabel} from "../opc-roles.js";
 import {kenOutput,kenRecommendation} from "./ken-routing.mjs";
 import {companyLanguageName} from "../opc-language.mjs";
+import {invalidConclusion} from "./ken-conclusion.mjs";
 import {randomUUID} from "node:crypto";
 import {requireState as check} from "./periods.mjs";
 
@@ -33,61 +35,23 @@ function quoteModels(s,usage,history) {
   return {modelLimits,...(decision && draft ? {recommended:{decision,draft}} : {})};
 }
 
-const scale="nghìn|ngàn|triệu|tỷ|tỉ|thousand|million|billion|trillion|[kmb]";
-const unit="đồng|vnd|vnđ|usd|eur|gbp|jpy|dollars?|euros?|giờ|ngày|tuần|tháng|năm|hours?|days?|weeks?|months?|years?|h";
-const number=/[+\-−]?[ \t]?(?:(?:\p{Sc}|usd|eur|vnd|vnđ|gbp|jpy)[ \t]?)?[+\-−]?[ \t]?[.,]?\p{Nd}+(?:[.,]\p{Nd}+)*/u;
-const suffix=String.raw`(?:[ \t]?(?:${scale})(?!\p{L}))?(?:[ \t]?(?:[%‰\p{Sc}]|(?:${unit})(?!\p{L})))?`;
-const writtenFigure=new RegExp(number.source+suffix,"giu");
-function normalizeFigures(text) {
-  return text.normalize("NFKC").toLowerCase().replace(/[ \t]+/gu," ").replace(/−/gu,"-")
-    .replace(/([0-9])[ ‐‑-](hour|day|week|month|year)s?(?![\p{L}\p{N}])/gu,"$1 $2s");
+// A verbatim example is not a decision. Never waive amount, recipient or
+// outreach validation for quoted material, or for an appended second sentence.
+function languageExample(request,reply) {
+  const quote=/[“"]([^”"\r\n]{1,180})[”"]/u.exec(request)?.[1];
+  if (!quote || !/^[\p{L}\p{M} ’'-]{1,180}[.!?]?$/u.test(reply.trim())) return false;
+  if (/\b(?:write exactly|copy verbatim|repeat exactly)\b|chép nguyên văn/iu.test(request)) return reply.trim()===quote;
+  if (!/(?:\btranslate\b|dịch (?:đúng )?câu)/iu.test(request) || !/grammar example|ví dụ ngữ pháp/iu.test(request)) return false;
+  // Limit the exception to a bare, equivalent first-person example. No
+  // added parties, spending, authorizations, or additional clauses.
+  const paymentExample=/^(?:i(?: have|'ve)? paid|tôi đã thanh toán)[.!?]?$/iu;
+  return paymentExample.test(quote.trim()) && paymentExample.test(reply.trim());
 }
-function figures(text) {
-  return (normalizeFigures(text).match(writtenFigure) ?? []).map(value=>value.replaceAll(" ",""));
-}
-// Only inherit the opening cash denomination within the same owner statement.
-// A bare ID, count, duration, signed amount or scaled amount is not a money alias.
-function sharedCashAmounts(facts,statement,allowed) {
-  const text=normalizeFigures(statement).trim();
-  const code=/^(usd|eur|gbp|jpy|vnd) [0-9]+(?:[.,][0-9]+)? (?:cash|balance|budget|tiền mặt)(?!\p{L})/u.exec(text)?.[1];
-  if (!code || !currencyCodes.size || /[\r\n\p{Zl}\p{Zp}]/u.test(text)) return;
-  const context=facts.normalize("NFKC");
-  if (/\p{Sc}|(?<!\p{L})(?:dollars?|euros?|pounds?|yen|vnđ|yuan|renminbi|rmb|rupees?|francs?|pesos?|baht|nhân dân tệ|tệ|đô la|bảng anh|credits?|points?|tín dụng|điểm)(?!\p{L})|\d\s*đồng/iu.test(context)) return;
-  if (/(?<!\p{L})(?:prices?|amounts?|fees?|costs?|rates?|paid|quoted|priced|measured|denominated|invoiced|billed|payable)\s+(?:(?:are|is|all)\s+)*in\s+\p{L}|tính bằng|(?:currency|currencies|đơn vị|loại tiền)\s*(?:[:=]|(?:is|are|was|will be|là)(?![\p{L}\p{M}\p{N}]))/iu.test(context)) return;
-  if (/(?:\d\s*|\bin\s+|\bkorean\s+)won(?!\p{L})|(?<!\p{L})won\s*\d/iu.test(context)) return;
-  for (const match of context.matchAll(/(?<!\p{L})[a-z]{3}(?!\p{L})/giu)) {
-    const token=match[0];
-    if (token.toLowerCase()===code || !currencyCodes.has(token.toUpperCase())) continue;
-    if (token===token.toUpperCase() || /(?:\d|\bin|currency[:=]?|đơn vị[:=]?)\s*$/iu.test(context.slice(0,match.index)) ||
-        /^\s*[+−-]?\d/u.test(context.slice(match.index+3))) return;
-  }
-  for (const match of text.matchAll(writtenFigure)) {
-    const value=match[0].trim();
-    if (!/^[0-9]+(?:[.,][0-9]+)?$/u.test(value)) continue;
-    const before=text.slice(0,match.index).trimEnd();
-    const after=text.slice(match.index+match[0].length);
-    const end=/^(?: (?:now|today|tomorrow))?(?:$|[.!?,;](?!\p{N}))/u.test(after);
-    const money=/(?<!\p{L})(?:costs?|payroll|cash floor|deposit of|chi phí|lương|dự phòng|đặt cọc)$/u.test(before);
-    const payout=/(?<!\p{L})pays$/u.test(before) && (end || /^ in \d+ (?:days|weeks|months|years)(?:$|[.!?,;](?!\p{N}))/u.test(after));
-    const floor=/(?<!\p{L})(?:cash|payroll) \d+(?:[.,]\d+)?(?: today| tomorrow)?, floor$/u.test(before) && end;
-    const deposit=/(?<!\p{L})deposit of$/u.test(before) && /^ is (?:only )?(?:a screenshot|unverified|pending|unconfirmed)(?:$|[.!?,;])/u.test(after);
-    const restricted=/(?:cash|balance|tiền mặt) (?:incl|including|trong đó)$/u.test(before) &&
-      /^ (?:restricted(?: funds)?|bị phong tỏa)(?:$|[.,;!])/u.test(after);
-    if ((money && end) || payout || floor || deposit || restricted) allowed.add(code+value);
-  }
-}
-const currencyCodes=new Set(Intl.supportedValuesOf?.("currency") ?? []);
-function hasNewFigure(goal,reply,statement) {
-  const source=figures(goal);
-  const allowed=new Set(source);
-  for (const value of source) {
-    if (/(?:nghìn|ngàn|triệu|tỷ|tỉ)đồng$/u.test(value)) allowed.add(value.slice(0,-4));
-  }
-  const prose=reply.replace(/^[ \t]*(?:[1-5][.)]|(?:step|bước)[ \t]+[1-5][.):])[ \t]+/gimu,"");
-  const proposed=figures(prose);
-  if (proposed.every(value=>allowed.has(value))) return false;
-  sharedCashAmounts(goal,statement,allowed);
-  return proposed.some(value=>!allowed.has(value));
+function unsupportedState(request,reply) {
+  const text=normalizeFigures(reply).trim().replace(/[*_`]/gu,"");
+  if (/(?:^|[.!?\n] *)(?:(?:the )?(?:payment|transfer|refund) (?:is|was|has been) (?:already )?(?:completed|sent|made|approved)|đã (?:thanh toán|chuyển khoản|giải ngân|hoàn tiền))(?!\p{L})/u.test(text)) return true;
+  return /\bdeposit\b[^.!?\n]{0,90}\b(?:pending|unconfirmed|unverified|screenshot)\b/iu.test(request) &&
+    /\bdeposit (?:is|was|has)(?: been)? (?:already )?(?:clear(?:ed)?|confirmed|available|verified|received)\b/u.test(text);
 }
 
 function contactText(text) {
@@ -276,6 +240,10 @@ export function kenPlanning(s,ai,usage) {
           delivery={incomplete:true,output:locale==="vi"
             ? "Bản nháp tự thêm điều kiện dùng thử hoặc danh tính người gửi nên không thể duyệt. Đã tính phí, Ken không tự gọi lại."
             : "This draft added unsupported trial terms or a sender identity. Approval is blocked. Cost recorded without retrying."};
+        } else if ((invalidConclusion(reply) || unsupportedState(question || goal,reply)) && !languageExample(question || goal,reply)) {
+          delivery={incomplete:true,output:locale==="vi"
+            ? "Ken không xác minh được kết luận hoặc quyền thực hiện. Đã ghi nhận phí và không tự gọi lại AI."
+            : "Ken could not verify the conclusion or authority to act. Cost recorded without retrying."};
         } else if (hasNewFigure(facts,outsideBusinessLabel(reply,businessType),question || goal)) {
           delivery={incomplete:true,output:locale==="vi"
             ? "Kế hoạch có số liệu ngoài mục tiêu nên không thể duyệt. Đã ghi nhận chi phí của lượt này. Ken không tự gọi lại."

@@ -484,6 +484,35 @@ describe("Ken operating review", () => {
     expect(calls.filter(c => c.stage === "decision")).toHaveLength(1);
   });
 
+  it("checks a stated closing amount against the selected ledger row without retrying", async () => {
+    const { s, calls, host } = fixture();
+    const d = host.dispatch();
+    ingest(s, unrestrictedStatement(), first);
+    await processDue(s, first, { ...host, dispatch: () => ({ ...d, ask: async (who, stage, prompt) =>
+      (await d.ask(who, stage, prompt)).replace("Prioritize 70 cash", "This plan leaves EUR 104 free.") }) });
+    expect(s).toMatchObject({ state: "blocked", invalidDecision: true, results: [] });
+    expect(calls.filter(c => c.stage === "decision")).toHaveLength(1);
+  });
+
+  it.each([true, false])("checks the opening balance against actual closing cash, linked=%s", async linked => {
+    const { s, calls, host } = fixture();
+    ingest(s, unrestrictedStatement(), first);
+    await processDue(s, first, host);
+    expect(s.lastStatement).toBe(120);
+    const next = unrestrictedStatement(1);
+    if (linked) { next.opening = 120; next.receipts = 20; }
+    ingest(s, next, next.asOf);
+    calls.length = 0;
+    const result = await processDue(s, next.asOf, host);
+    expect(result?.decision.pick).toBe(1);
+    expect(!!result?.treasuryCheck).toBe(!linked);
+    for (const stage of ["finance", "decision"]) {
+      const prompts = calls.filter(c => c.stage === stage);
+      expect(prompts).toHaveLength(1);
+      expect(prompts[0]!.prompt.includes("Verify the account")).toBe(!linked);
+    }
+  });
+
   it("checks cash, authority, capacity, probability and inaction separately for each horizon", () => {
     const b = statement();
     const a = opportunities(b);

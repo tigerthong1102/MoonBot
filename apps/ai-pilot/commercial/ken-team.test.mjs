@@ -515,7 +515,8 @@ test("use partial reasoning headroom on the last analysis without spending the r
   const input = Buffer.byteLength(JSON.stringify(last.body)) + 1200;
   const reserve = 2 * (14200 * 0.1 + 768);
   const remaining = reserve + 2 * input + 4500 * 15;
-  assert.deepEqual(chooseTeamModel(s,"a",remaining,first),{model,output:3072});
+  const nextReserve = first.laterInputs[0] * 2 + 1536 * 15;
+  assert.deepEqual(chooseTeamModel(s,"a",remaining+nextReserve,first),{model,output:3072});
   assert.deepEqual(chooseTeamModel(s,"a",remaining,last),{model,output:4500});
   assert.equal(chooseTeamModel(s,"a",remaining-1,last).output,4499);
   assert.equal(chooseTeamModel(s,"a",remaining,{...last,job:{...job,level:"draft"}}).output,3072);
@@ -929,6 +930,28 @@ test("stopping an approved team during the account wait prevents any new charge"
   assert.equal(calls.length,10);
   assert.equal(s.active("a").spent,40);
   assert.equal(s.active("a").pending,0);
+});
+
+test("reserve every remaining peer and both reviews before starting parallel work",async t=>{
+  const {s}=await setup(t);
+  const basic="vendor/basic", model="vendor/large";
+  s.modelRates=()=>[{id:basic,prompt:0.5,completion:1},{id:model,prompt:2,completion:10}];
+  const jobs=[basic,model,model,undefined].map((id,i)=>({...roles[0],independent:true,model:id,name:"Lead "+i}));
+  const state={text:"Rank bids.",history:[],roles:jobs};
+  const first=kenTurn(state,1);
+  assert.deepEqual(first.laterModels,[model,model,undefined]);
+  const sizes=jobs.map((_,i)=>{
+    const history=Array(i).fill({role:"specialist",answer:"Private report"});
+    return Buffer.byteLength(JSON.stringify(kenTurn({...state,history},i+1).body))+1200;
+  });
+  assert.deepEqual(first.laterInputs,sizes.slice(1));
+  assert.ok(sizes.every(input=>input<14200));
+  const required=2*(14200*0.5+768)+sizes.reduce((sum,input,i)=>sum+
+    (jobs[i].model===model ? input*2+1536*10 : Math.ceil(input*0.5+768)),0);
+  assert.throws(()=>chooseTeamModel(s,"a",required-1,first),/model_unavailable/);
+  assert.equal(chooseTeamModel(s,"a",required,first).model,basic);
+  s.modelRates=()=>[{id:basic,prompt:0.5,completion:1}];
+  assert.throws(()=>chooseTeamModel(s,"a",200000,first),/model_unavailable/);
 });
 
 test("reserve the approved lead's actual rate and both reviews before paying an analyst",async t=>{

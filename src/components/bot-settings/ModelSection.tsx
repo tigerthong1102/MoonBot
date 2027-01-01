@@ -9,7 +9,7 @@ import { ProposalStatus } from "./ProposalStatus";
 import { CheckWorkSetting } from "./CheckWorkSetting";
 import { ThreadModelsLine } from "../ThreadModelsLine";
 import { modelName } from "@/lib/simple-model-menu";
-import { t } from "@/lib/i18n";
+import { modelScopeLabel, t } from "@/lib/i18n";
 import { engineDisplayName } from "@/lib/engine-name";
 import { Select } from "../Select";
 import { BackupReasoning } from "../BackupReasoning";
@@ -26,10 +26,10 @@ export function ModelSection({ bot }: { bot: Bot }) {
         <ModelPicker
           bot={bot}
           contained
-          scopeLabel={t("model.section.default")}
+          scopeLabel={modelScopeLabel("model.section.default")}
           label={
             <div>
-              <div className="text-[15px] font-medium text-ink">{t("model.section.default")}</div>
+              <div className="text-[15px] font-medium text-ink">{modelScopeLabel("model.section.default")}</div>
               <div className="mt-0.5 text-[13px] text-ink-secondary">
                 {draft ? t("model.section.starting") : t("model.section.threads")}
               </div>

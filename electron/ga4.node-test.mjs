@@ -91,6 +91,11 @@ test("local owner and automation exclusions survive packaged launches without di
     "PLAYWRIGHT_WORKER_INDEX","TEST_WORKER_INDEX","VITEST","XCTestConfigurationFilePath","XCTestBundlePath"]) {
     assert.equal(analyticsSilenced({packaged:true,env:{[key]:"1"},home}),true);
   }
+  for (const key of ["PLAYWRIGHT_WORKER_INDEX", "TEST_WORKER_INDEX", "VITEST", "XCTestConfigurationFilePath", "XCTestBundlePath"]) {
+    for (const value of ["", "0"]) {
+      assert.equal(analyticsSilenced({ packaged: true, env: { [key]: value }, home }), true, key);
+    }
+  }
   assert.equal(analyticsSilenced({packaged:true,env:{},home}),false);
   writeFileSync(join(home, ".startupbot-exclude-analytics"), "");
   let reads = 0;

@@ -239,23 +239,36 @@ it("shows the current model in Settings without a ring or a second request and e
   }
 });
 
-it("names the API key scope for spend across models even with one selected", async () => {
+it.each([
+  { settings: false, measured: 2, priced: 2 },
+  { settings: false, measured: 1, priced: 1 },
+  { settings: false, measured: 2, priced: 0 },
+  { settings: true, measured: 2, priced: 2 },
+  { settings: true, measured: 0, priced: 2 },
+])("shows key-wide totals with one model selected (%o)", async ({ settings, measured, priced }) => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const media = Object.assign(new EventTarget(), { matches: false });
+  const screen = vi.spyOn(window, "matchMedia").mockReturnValue(media as MediaQueryList);
   const host = document.createElement("div");
   const root = createRoot(host);
   const models = ["alpha", "beta"].map((name, i) => ({
-    ...model, model: name, limits: [], priced: 1, nanos: (i ? 9 : 1) * 1e9,
+    ...model, model: name, limits: [], measured: Number(i < measured),
+    priced: Number(i < priced), nanos: i < priced ? (i ? 9 : 1) * 1e9 : 0,
   }));
   vi.mocked(api).mockReset().mockResolvedValue({ id: "shared", models, all: {
-    ...model, input: 200, output: 400, calls: 2, measured: 2, cached: 160, priced: 2, nanos: 10e9,
+    ...model, input: 100 * measured, output: 200 * measured, calls: 2, measured, cached: 80 * measured,
+    priced, nanos: models.reduce((sum, m) => sum + m.nanos, 0),
   } });
   try {
-    await act(async () => root.render(createElement(BrowserChatMeter, { id: "openai", model: "alpha", settings: true })));
+    await act(async () => root.render(createElement(BrowserChatMeter, { id: "openai", model: "alpha", settings })));
     const toggle = host.querySelector("[data-chat-meter-toggle]")!;
-    expect(toggle.textContent).toContain("10.00");
-    expect(toggle.getAttribute("aria-label")).toBe(toggle.textContent + " · All models on this key");
+    expect(toggle.textContent).toContain(priced === 2 ? "10.00" : priced ? "1.00" : "600");
+    expect(toggle.getAttribute("aria-label")).toMatch(/ · All models on this key$/);
+    expect(host.textContent?.match(/All models on this key/g)).toHaveLength(1);
+    if (!settings || !measured) expect(toggle.textContent).toContain("All models on this key");
   } finally {
     await act(async () => root.unmount());
+    screen.mockRestore();
     vi.unstubAllGlobals();
   }
 });

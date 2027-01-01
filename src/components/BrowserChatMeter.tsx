@@ -101,8 +101,9 @@ function Panel({id,model,meter,balances,balanceAt,reload,open,setOpen,settings,s
     estimate!==null?t("usage.web.estimatedBalance")+" · "+amount(estimate):
     total?.priced?(unpriced(total)?t("usage.web.partialCost"):cost)+" · "+amount(total.nanos/1e9):
     settings ? t("settings.desktops.details") : keyTokens ?? title;
-  const scope = balance || estimate !== null ? null :
-    total?.priced || (!settings && keyTokens) ? t("usage.web.keyModels") : settings ? model : null;
+  const reportsUsage = !balance && estimate === null;
+  const keyScope = reportsUsage && (total?.priced || (!settings && keyTokens)) ? t("usage.web.keyModels") : null;
+  const scope = keyScope ?? (settings && reportsUsage ? model : null);
   const refresh=t("usage.web.refresh");
   return <div inert={suspended} aria-hidden={suspended || undefined} data-chat-meter={id} className="aria-hidden:invisible shrink-0 border-b border-ink/10 px-3 text-[13px] leading-5 text-ink-secondary tabular-nums [overflow-wrap:anywhere]"
     onKeyDown={e=>{if(e.key!=="Escape")e.stopPropagation();}}>
@@ -124,7 +125,12 @@ function Panel({id,model,meter,balances,balanceAt,reload,open,setOpen,settings,s
     <div className="flex items-center gap-1">
       <button type="button" aria-expanded={open} aria-label={scope ? heading+" · "+scope : heading}
         data-chat-meter-toggle className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-1 text-start hover:text-ink" onClick={()=>setOpen(!open)}>
-        <span className="font-medium text-ink" role="status">{heading}</span>
+        <span className="min-w-0 font-medium text-ink [overflow-wrap:anywhere]" role="status">
+          {heading}
+          {keyScope && !(settings && keyTokens) && (
+            <span className="block text-xs font-normal text-ink-secondary">{keyScope}</span>
+          )}
+        </span>
         <ChevronDown size={15} aria-hidden className={open?"shrink-0 rotate-180":"shrink-0"}/>
       </button>
       <button type="button" title={refresh} aria-label={refresh} disabled={pending} onClick={reload} className="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-ink/5">

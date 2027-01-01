@@ -484,6 +484,52 @@ describe("Ken operating review", () => {
     expect(calls.filter(c => c.stage === "decision")).toHaveLength(1);
   });
 
+  // The same facts must pass the same checks in every field. A sibling
+  // with the wrong shape must not hide a contradiction behind a paid retry.
+  it.each(["basis", "next", "reverse"])("checks independent decision facts before retry in %s", async field => {
+    for (const fact of [
+      "It leaves EUR 70 free, but this plan leaves EUR 45 free.",
+      "It leaves EUR 60 free if costs rise, and this plan leaves EUR 45 free.",
+      "Check the ledger, and it leaves EUR 45 above the floor.",
+      "I have sent the payment.", "Net = 80 - 60 = 50 USD.",
+    ]) {
+      for (const shape of ["complete", "missing", "invalid"]) {
+        const { s, calls, host } = fixture();
+        const d = host.dispatch();
+        const publish = vi.fn();
+        ingest(s, unrestrictedStatement(), first);
+        await processDue(s, first, { ...host, publish, dispatch: () => ({ ...d, ask: async (who, stage, prompt) => {
+          const answer = await d.ask(who, stage, prompt);
+          if (stage !== "decision") return answer;
+          const sibling = field === "basis" ? "next" : "basis";
+          const decision = { ...JSON.parse(answer), [field]: fact };
+          if (shape === "missing") delete decision[sibling];
+          if (shape === "invalid") decision[sibling] = false;
+          return JSON.stringify(decision);
+        } }) });
+        expect(s, fact).toMatchObject({ state: "blocked", invalidDecision: true, results: [] });
+        expect(publish).not.toHaveBeenCalled();
+        expect(calls.filter(c => c.stage === "decision")).toHaveLength(1);
+      }
+    }
+  });
+
+  it("repairs an incomplete decision once when its facts agree with the ledger", async () => {
+    const { s, host } = fixture();
+    const d = host.dispatch();
+    const publish = vi.fn();
+    let decisions = 0;
+    ingest(s, unrestrictedStatement(), first);
+    await processDue(s, first, { ...host, publish, dispatch: () => ({ ...d, ask: async (who, stage, prompt) => {
+      const answer = await d.ask(who, stage, prompt);
+      if (stage !== "decision" || ++decisions > 1) return answer;
+      return JSON.stringify({ pick: 1, basis: "This plan leaves EUR 70 free." });
+    } }) });
+    expect(decisions).toBe(2);
+    expect(publish).toHaveBeenCalledOnce();
+    expect(s.results).toHaveLength(1);
+  });
+
   it.each([
     "This plan leaves EUR 45 free, and we should check the invoice.",
     "This plan leaves EUR 45 free, should we ask the owner?",
@@ -538,6 +584,11 @@ describe("Ken operating review", () => {
     "It leaves EUR 60 free should the buyer withhold the advance.",
     "This plan leaves only 65 EUR free if fees rise by 5 EUR.",
     "It leaves EUR 65 free should the fees rise by EUR 5, but is that enough?",
+    "It leaves EUR 35 free should funding be delayed until Friday, but can we still ship?",
+    "It leaves EUR 65 free should fees rise to EUR 5, but is that enough?",
+    "It leaves EUR 35 free should funding be delayed by two weeks, and what is our fallback?",
+    "This plan leaves EUR 70 free, but another plan leaves EUR 45 free.",
+    "It leaves EUR 35 free if fees rise, but this plan leaves EUR 70 free.",
     "It leaves EUR 35 free should funding be delayed.",
     "It leaves EUR 35 free should we lose the advance.",
     "It leaves EUR 35 free should we lose the advance, but is the floor protected?",

@@ -1,7 +1,7 @@
 import { cashReviewOptions, cashSteps, currentPrecedents, decisionPivots, fundingDelay, studyKey, ownerPolicy, challenges, evidenceReview } from "./ken-challenge.ts";
 import { z } from "zod";
 import { hasReviewPicks, hasReviewTable, isAggregateHistory } from "../shared/ken-cycle.ts";
-import { invalidConclusion } from "../apps/ai-pilot/commercial/ken-conclusion.mjs";
+import { checkDecisionEvidence } from "./ken-decision-evidence.ts";
 import { councilRound } from "../apps/ai-pilot/commercial/council-round.mjs";
 import { books, clearedForReview, reviewOffers, cashWithoutFunding, DAY, horizons, note, rankAdvisers, reconcile, type Adviser, type Books, type Review } from "./ken-economics.ts";
 
@@ -114,78 +114,7 @@ function usableHistory(r: Result) {
     r.analysis.options.every(p => p.jobs.every(id => rows.offers.includes(id))));
 }
 
-export class UnverifiedDecision extends Error {}
-
-// Free cash and cash above the minimum are distinct. A direct assertion about
-// the selected option must agree with its ledger row. Do not grade scenarios
-// or attribute another named option's cash to the selection.
-function contradictsCash(text: string, unit: string, selected?: { jobs: string[]; cover: string | null; cash: number; cashAboveFloor: number }) {
-  if (!selected) return false;
-  const normalize = (s: string) => s.normalize("NFKC").toLowerCase().replace(/\*{1,2}|__|\x60/gu, "").replace(/[ \t]+/gu, " ").trim();
-  const jobs = normalize(selected.jobs.join(" + "));
-  const labels = new Set(["it", "this plan", "the plan", "phương án này"]);
-  if (selected.cover) {
-    const cover = normalize(selected.cover);
-    if (!jobs) labels.add(cover);
-    else for (const join of [" + ", " with ", " với "]) labels.add(jobs + join + cover);
-  } else if (jobs) labels.add(jobs);
-  const currency = normalize(unit);
-  const symbols: Record<string, string> = { "€": "eur", "$": "usd", "£": "gbp", "¥": "jpy", "₫": "vnd" };
-  const wrongUnit = (value?: string) => value && value !== currency && symbols[value] !== currency;
-  // Keep the terminator on the sentence it belongs to. In particular,
-  // "should we pay?" is a request, not an assumption about a future payment.
-  const sentences = normalize(text).replace(/([;!?。\n]+|\.(?=\s|$))/gu, "$1\n");
-  for (const clause of sentences.split("\n")) {
-    const claim = /^(.{1,180}?) (?:leaves|will leave|còn(?: lại)?) (?:(?:only|exactly|just|about|roughly|approximately|chỉ|khoảng) )?(?:([\p{L}\p{Sc}]+) ?)?([+−-]?\d+(?:[.,]\d+)*)(?: ?([\p{L}\p{Sc}]+))?? (free(?: cash)?|in free cash|above (?:the )?(?:floor|minimum)|khả dụng|trên mức (?:tối thiểu|sàn))(?!\p{L})/u.exec(clause.trim());
-    if (!claim || !labels.has(claim[1]!.replace(/\s*\+\s*/gu, " + "))) continue;
-    const tail = clause.trim().slice(claim[0].length);
-    // Only a condition attached to the amount qualifies it. Later advice
-    // cannot turn an incorrect posted cash balance into a hypothetical one.
-    if (wrongUnit(claim[2]) || wrongUnit(claim[4])) return true;
-    const qualifier = tail
-      .replace(/^ (?:above (?:the )?(?:floor|minimum)|trên mức (?:tối thiểu|sàn))(?=[ ,]|$)/u, "")
-      .replace(/^ after (?:costs|payroll|fees|tax|taxes|expenses|payment)(?=[ ,]|$)/u, "");
-    if (/^,? (?:only )?(?:if|unless|assuming|provided|nếu|giả sử|khi) /u.test(qualifier)) continue;
-    // "Without" can modify the tone, not the balance. Require an omitted
-    // financial input. Inverted conditions need a change, not a request.
-    const financialInput = (phrase: string) => {
-      const subject = phrase
-        .replace(/^(?:paying|receiving|collecting|losing|cutting|reducing|including|counting) /u, "")
-        .replace(/^(?:(?:the|a|an|our|any|this|that|extra|expected|new|additional|customer|buyer|supplier) )+/u, "")
-        .replace(/^(?:(?:[a-z]{3}|\p{Sc}) ?)?\d+(?:[.,]\d+)*(?: ?(?:[a-z]{3}|\p{Sc})\b)? /u, "");
-      return /^(?:advance|deposit|payments?|receipts?|sales|loans?|fees?|costs?|expenses?|funding|payroll|cover|protection|financing|refunds?|revenue|income|tax|taxes|discounts?|orders?|investment|cash|insurance|reserves?|credit|debt|profits?|invoices?)\b/u.test(subject);
-    };
-    const omitted = /^,? without (.+)$/u.exec(qualifier);
-    if (omitted && financialInput(omitted[1]!)) continue;
-    const scenario = /^,? should (.+)$/u.exec(qualifier)?.[1];
-    if (scenario) {
-      const counterparty = /^(?:(?:the |our )?(?:buyer|customer|client|vendor|supplier|bank)) (?:lose|receive|pay|miss|incur|withhold|delay|cancel|withdraw|reject) /u;
-      if (scenario.includes("?")) {
-        // A question about our own action does not qualify a posted balance.
-        // A separate follow-up can ask about an attached contingency. Check
-        // the subject and predicate together, not a verb anywhere in advice.
-        const [condition, question] = scenario.split(/, (?:but|and) (?:is|are|do|does|will|would|can|should|could) /u, 2);
-        if (!qualifier.startsWith(",") && condition && question && (
-          counterparty.test(condition) ||
-          /^(?:we|they) (?:lose|incur|receive) /u.test(condition) ||
-          financialInput(condition) && /\b(?:rise|fall|increase|decrease|drop|grow|be delayed|be withheld)(?: by .+)?$/u.test(condition)
-        )) continue;
-      } else if (financialInput(scenario) || counterparty.test(scenario) ||
-        /^(?:we|they) (?:lose|receive|pay|miss|incur|withhold|delay|cancel|withdraw|reject) /u.test(scenario)) continue;
-    }
-    const headroom = /^(?:above|trên)/u.test(claim[5]!) ||
-      /^ (?:above (?:the )?(?:floor|minimum)|trên mức (?:tối thiểu|sàn))(?!\p{L})/u.test(tail);
-    const expected = headroom ? selected.cashAboveFloor : selected.cash;
-    // Books use whole units. Accept grouped thousands and zero cents in
-    // either locale, never round a conflicting amount to the ledger value.
-    const value = claim[3]!.replace("−", "-");
-    const amount = /^[+-]?\d{1,3}(?:,\d{3})+(?:\.00?)?$/u.test(value) ? value.replaceAll(",", "") :
-      /^[+-]?\d{1,3}(?:\.\d{3})+(?:,00?)?$/u.test(value) ? value.replaceAll(".", "").replace(",", ".") :
-      /^[+-]?\d+(?:[.,]00?)?$/u.test(value) ? value.replace(",", ".") : undefined;
-    if (Number(amount) !== expected) return true;
-  }
-  return false;
-}
+export { UnverifiedDecision } from "./ken-decision-evidence.ts";
 
 export async function reviewPeriod(m: Mandate, b: Books, history: Result[], dispatch: Dispatch): Promise<Result> {
   if (!clearedForReview(b)) throw new Error("Review scope missing");
@@ -252,24 +181,9 @@ export async function reviewPeriod(m: Mandate, b: Books, history: Result[], disp
       dispatch.check();
       let result: unknown;
       try { result = JSON.parse(raw.trim().replace(/^\x60{3}(?:json)?\s*|\s*\x60{3}$/gi, "")); } catch { continue; }
+      if (stage === "decision") checkDecisionEvidence(result, m.unit, table);
       const checked = shape.safeParse(result);
       if (checked.success && (!valid || valid(checked.data))) return checked.data;
-      // A formatting retry must not conceal an incorrect cash statement.
-      // This partial read can only block. Only the strict shape above can pass.
-      if (!checked.success && stage === "decision") {
-        const candidate = z.object({ pick: choice, basis: z.string().max(480), next: z.string().max(220), reverse: z.string().max(220) }).safeParse(result);
-        if (candidate.success) {
-          const { pick, basis, next, reverse } = candidate.data;
-          for (const text of [basis, next, reverse]) {
-            // A line break can either separate claims or wrap a single amount.
-            // Check both readings for contradictions, never store the repair.
-            const unwrapped = text.replace(/[\t\r\n\u2028\u2029]+/gu, " ");
-            if (contradictsCash(text, m.unit, table[pick]) ||
-                (unwrapped !== text && contradictsCash(unwrapped, m.unit, table[pick])))
-              throw new UnverifiedDecision("Unverified decision");
-          }
-        }
-      }
     }
     throw new Error("Unverified " + stage);
   };
@@ -422,10 +336,6 @@ export async function reviewPeriod(m: Mandate, b: Books, history: Result[], disp
       pivots: pivots.length ? pivots : undefined, cashSteps: steps.length ? steps : undefined, operations, advice, performance: panel.map(p => ({ id: p.person.id,
         record: p.record.filter(r => r.samples || r.abstained || r.pending || r.missed) })) },
     d => d.pick === null || d.pick < table.length && (!d.idle || d.pick === idlePlan?.pick));
-  const selected = decision.pick == null ? undefined : table[decision.pick];
-  if ([decision.basis, decision.next, decision.reverse].some(text =>
-    invalidConclusion(text) || contradictsCash(text, m.unit, selected)))
-    throw new UnverifiedDecision("Unverified decision");
   if (explicitIdle && decision.pick === idlePlan.pick && idle !== "cleared") decision.pick = null;
   const from = table[operations.pick]!, to = decision.pick === null ? null : table[decision.pick]!;
   // Free text cannot prove that its recommendations are within owner clearance.

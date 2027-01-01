@@ -1,5 +1,7 @@
+import { browserSignIn } from "./browser-signin.ts";
 import brandMark from "../control-plane/src/inbox-logo.json" with { type: "json" };
-import dashboardText from "./referral-dashboard.json" with { type: "json" };
+import invitations from "../../shared/friend-invites/invitations.json" with { type: "json" };
+import dashboardText from "../../shared/friend-invites/referral-dashboard.json" with { type: "json" };
 import { referralPanel, referralStyles } from "./referral-panel.ts";
 import referralText from "./referral-text.json" with { type: "json" };
 
@@ -19,10 +21,10 @@ const styles = `
   --control-line: #7986a2;
   --confirmed: #146447;
   --confirmed-bg: #e2f6ed;
-  --detail: 0.8125rem;
-  --content: 0.9375rem;
+  --detail: 0.875rem;
+  --content: 1rem;
   --title: 1.0625rem;
-  --control: 3.125rem;
+  --control: 3rem;
 }
 * {
   box-sizing: border-box;
@@ -32,10 +34,11 @@ body {
   background: var(--bg);
   color: var(--ink);
   font:
-    415 var(--content)/1.5 system-ui,
+    400 var(--content)/1.5
     -apple-system,
     BlinkMacSystemFont,
     "Segoe UI",
+    Arial,
     sans-serif;
 }
 button,
@@ -59,11 +62,11 @@ a:focus-visible {
   outline-offset: 3px;
 }
 header {
-  max-width: 1120px;
-  min-height:76px;
+  max-width: 1000px;
+  min-height:68px;
   flex-wrap:wrap;
   margin: auto;
-  padding: 13px 21px;
+  padding: 12px 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -101,7 +104,7 @@ header {
   color: var(--ink);
 }
 main {
-  max-width: 480px;
+  max-width: 492px;
   margin: 24px auto 48px;
   padding: 0 16px;
 }
@@ -133,7 +136,7 @@ h2 {
   border: 1px solid var(--line);
   border-radius: 18px;
   padding: 21px;
-  box-shadow:0 8px 34px #12285b08;
+  box-shadow:0 12px 40px #12285b08;
   overflow-wrap: anywhere;
 }
 .stack,
@@ -151,7 +154,7 @@ form {
 input {
   width: 100%;
   min-width: 0;
-  border: 1px solid var(--control-line);
+  border: 1px solid color-mix(in srgb,var(--control-line) 68%,var(--line));
   border-radius: 12px;
   background: var(--panel);
   color: var(--ink);
@@ -159,6 +162,22 @@ input {
   min-height: var(--control);
   font-size: max(16px, var(--content));
 }
+.invitation-field {
+  color:var(--muted); font-size:var(--detail); font-weight:400; gap:6px;
+}
+.invitation-field input { min-height:44px; padding-block:9px; }
+.invitation-field input:not(:focus) { background:var(--bg); color:var(--muted) }
+.invitation-field input[readonly] {
+  font-weight:500; color:var(--muted); border-color:var(--line);
+  background:var(--bg); cursor:text;
+}
+.invitation-field:has([readonly]) span { display:flex; align-items:center; gap:7px }
+.invitation-field:has([readonly]) span::before {
+  content:""; box-sizing:border-box; flex:none; width:11px; height:9px; margin-top:3px;
+  border:1.4px solid currentColor; border-radius:2px;
+  box-shadow:0 -4px 0 -2px var(--panel), 0 -4px 0 -0.7px currentColor;
+}
+#invite-notice { font-size:var(--detail); line-height:1.5; margin-top:-7px }
 .terms {
   display: flex;
   align-items: center;
@@ -192,7 +211,7 @@ input:focus {
 .secondary {
   min-height: 44px;
   padding: 10px 16px;
-  border-radius: 99px;
+  border-radius: 12px;
   font-weight: 600;
 }
 .primary {
@@ -206,9 +225,16 @@ input:focus {
 }
 .secondary {
   background: var(--panel);
-  border: 1px solid var(--control-line);
+  border: 1px solid color-mix(in srgb,var(--control-line) 68%,var(--line));
   color: var(--ink);
 }
+a.secondary {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+a.secondary:hover { background: var(--soft); }
 .actions {
   display: flex;
   gap: 8px;
@@ -263,6 +289,110 @@ input:focus {
   user-select: all;
   overflow-wrap: anywhere;
 }
+.auth-qr {
+  display:block;
+  margin-inline:auto;
+  width:100%;
+  max-width:204px;
+  height:auto;
+  aspect-ratio:1;
+  background:white;
+  image-rendering:pixelated;
+  user-select:none;
+}
+.auth-qr[hidden] { display:none }
+body:is([data-view="factor"],[data-view="codes"]) .intro {
+  position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+}
+body:is([data-view="factor"],[data-view="codes"]) main { margin-block:10px 16px }
+.setup-grid {
+  display:grid;
+  grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);
+  align-items:center;
+  gap:12px;
+}
+.qr-save { display:grid; gap:6px; font-size:var(--detail); line-height:1.35 }
+.qr-save :is(a,button) { padding:9px 5px; min-height:44px; display:grid; place-items:center; font-weight:600 }
+.qr-save .secondary, .copy-recovery { color:var(--accent) }
+.qr-save .copy-key { color:var(--accent); background:var(--soft); border:1px solid transparent; border-radius:12px }
+.qr-save .copy-key.copy-ok, .copy-recovery.copy-ok { background:var(--confirmed-bg); color:var(--confirmed) }
+.setup-grid:has(img[hidden]) { grid-template-columns:1fr }
+.setup-panel > .muted { margin-top:-5px }
+.setup-panel form { grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); gap:12px }
+.setup-panel form > :not(.field) { grid-column:1/-1 }
+.setup-panel .field { grid-template-columns:minmax(0,1fr); align-content:end }
+.setup-panel .field input[name=code] { font-variant-numeric:tabular-nums; letter-spacing:.1em }
+.setup-panel .field input[name=code]::placeholder { letter-spacing:normal }
+.setup-panel, .codes-panel { gap:12px; line-height:1.4 }
+.setup-panel .notice, .codes-panel .notice { font-size:var(--detail); padding:10px 12px }
+.setup-panel .secret { font:500 1rem/1.5 ui-monospace,monospace; letter-spacing:.02em; color:var(--ink); background:var(--bg); padding:10px; border-radius:10px }
+.copy-hint { font-size:var(--detail); color:var(--muted) }
+.copy-hint:empty { display:none }
+.staff-overview { color:var(--accent); font-weight:600; padding-block:10px; min-height:44px; justify-self:start }
+.staff-overview::after { content:" ↗" }
+.staff-time { color:var(--accent); font-variant-numeric:tabular-nums; font-weight:600; white-space:nowrap; margin-inline-start:8px }
+[dir=rtl] .staff-time { margin-left:0; margin-right:8px }
+.staff-time.expired { color:var(--danger) }
+.staff-pair input { letter-spacing:.18em; font-variant-numeric:tabular-nums }
+.staff-pair .field>span { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px }
+.staff-send { font-size:14px; min-height:48px; width:auto; padding:8px 14px; line-height:1.25 }
+.ref-methods { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; background:var(--soft); padding:4px; border-radius:15px }
+.ref-methods button { padding:9px; min-height:44px; font-size:var(--detail); background:none; border:none; border-radius:12px; color:var(--muted); line-height:1.3 }
+.ref-methods button[aria-pressed=true] { background:var(--panel); color:var(--accent); box-shadow:0 1px 5px #07113c19 }
+.ref-hint { color:var(--muted); font-size:var(--detail); line-height:1.45; margin:0 }
+.ref-email-row { display:flex; align-items:end; gap:10px; flex-wrap:wrap }
+.ref-email-row .field { flex:1 1 145px; min-width:0 }
+.ref-email-row .staff-send { flex:1 0 min-content; max-width:100% }
+.ref-email-row .staff-send:not(:disabled) { background:var(--accent); color:var(--panel); border-color:transparent }
+body[data-view="challengeTotp"] input[inputmode="numeric"] { font-variant-numeric:tabular-nums; letter-spacing:.13em }
+.ref-email-row[hidden],.ref-hint[hidden],.ref-methods ~ [hidden],.ref-email-row .staff-send[hidden] { display:none }
+@media (max-width:540px) {
+  body[data-view="staffLogin"] .panel, body[data-view="challengeTotp"] .panel:has(.staff-pair) { padding:16px; gap:12px }
+  .staff-pair { gap:12px }
+  .staff-pair input { min-height:44px; padding-block:10px; font-size:16px }
+}
+.save-check { border:0; padding:0; margin:0; min-width:0 }
+.save-check legend { font-size:var(--content); padding:0; font-weight:600 }
+.save-check .terms input { accent-color:#14804a }
+.save-check .terms:has(input:checked) { color:var(--confirmed); font-weight:600 }
+.save-check:has(input:not(:checked)) + button:disabled { cursor:not-allowed }
+.recovery-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,142px),1fr)); gap:10px }
+.recovery-list .mono { font-size:1rem; text-align:center; padding:8px; border:1px solid var(--line); border-radius:10px }
+@media(max-width:540px), (max-height:780px) {
+  body:is([data-view="factor"],[data-view="codes"]) { --control:44px; --content:.9375rem }
+  body:is([data-view="factor"],[data-view="codes"]) header { min-height:50px; padding:3px 12px }
+  body:is([data-view="factor"],[data-view="codes"]) .mark { width:32px; height:32px }
+  body:is([data-view="factor"],[data-view="codes"]) main { padding-inline:10px; margin-block:4px 8px }
+  .panel:is(.setup-panel,.codes-panel) { padding:14px; gap:9px; border-radius:16px }
+  .setup-panel .muted, .setup-panel .field, .save-check :is(legend,.terms) { font-size:var(--detail) }
+  .setup-panel form { gap:9px }
+  .setup-panel input:not([type=checkbox]) { padding:8px 9px }
+  .setup-grid { gap:8px; grid-template-columns:minmax(0,1.18fr) minmax(0,1fr) }
+  .auth-qr { max-width:180px }
+  .recovery-list { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px }
+  .recovery-list .mono { font-size:clamp(.75rem,3.65vw,1rem); padding:9px 2px; letter-spacing:0 }
+}
+@media (max-width:359px), (max-height:680px) {
+  .panel:is(.setup-panel,.codes-panel) { padding:10px; gap:7px }
+  .setup-panel .notice { padding:7px 9px }
+  .setup-panel .field { gap:3px }
+  .setup-panel form, .qr-save { gap:5px }
+  .auth-qr { max-width:150px }
+  .setup-panel .primary { font-size:var(--detail) }
+  .setup-panel .notice, .setup-panel .muted, .save-check legend { line-height:1.3 }
+  .setup-panel .qr-save { font-size:.8125rem }
+}
+@media(max-height:610px) and (min-width:301px) {
+  body[data-view="factor"] main { margin-block:0 }
+  .panel.setup-panel { padding:8px 10px; gap:5px }
+  .setup-panel > .muted { margin-top:0 }
+  .setup-panel .notice { padding:5px 8px }
+  .setup-panel .auth-qr { max-width:143px }
+  .setup-panel > .quiet { font-size:var(--detail) }
+}
+@media (max-width:300px) {
+  .setup-grid, .setup-panel form, .recovery-list { grid-template-columns:minmax(0,1fr) }
+}
 .divider {
   border-top: 1px solid var(--line);
   margin: 4px 0;
@@ -282,7 +412,7 @@ input:focus {
     margin-top: clamp(34px,6vh,64px);
   }
   .panel {
-    padding: 34px;
+    padding: 28px;
   }
 }
 @media (prefers-color-scheme: dark) {
@@ -311,8 +441,9 @@ input:focus {
 const refCopy = JSON.stringify(Object.fromEntries(Object.entries(dashboardText)
   .map(([id, text]) => [id, [text.dashboard, text.notice]]))).replaceAll("<", "\\u003c");
 const refLabels = JSON.stringify(Object.fromEntries(Object.entries(referralText)
-  .map(([id, text]) => [id, text.refLabel]))).replaceAll("<", "\\u003c");
-const script = String.raw`
+  .map(([id, text]) => [id, [text.refLabel, text.lockedLabel]]))).replaceAll("<", "\\u003c");
+type PortalPage = {script:string;styles:string};
+const script = (extension?:PortalPage) => String.raw`
 const root = document.getElementById("content"),
   status = document.getElementById("status"),
   heading = document.getElementById("heading"),
@@ -330,9 +461,23 @@ let page = "login",
 const refLabels = ${refLabels};
 const invitation = new URLSearchParams(location.hash.slice(1));
 const refCopy = ${refCopy};
-let referralLabels;
-let referralLocale = invitation.get("referrals");
-if (!Object.hasOwn(refCopy,referralLocale) || invitation.has("code") || invitation.has("ref")) referralLocale = "";
+${extension?.script ?? "const portal=null, staffConsole=false;"}
+const inviteAliases = ${JSON.stringify(Object.fromEntries(invitations.flatMap(({id,tag,aliases})=>
+  [id,tag,...aliases].map(name=>[name.toLowerCase(),id])))).replaceAll("<", "\\u003c")};
+function invitationLanguage() {
+  const explicit = invitation.get("lang");
+  if (Object.hasOwn(refLabels,explicit)) return explicit;
+  const parts = navigator.language.toLowerCase().replaceAll("_","-").split("-");
+  while (parts.length) {
+    const tag = parts.join("-");
+    if (Object.hasOwn(inviteAliases,tag)) return inviteAliases[tag];
+    parts.pop();
+  }
+  return lang;
+}
+const dashboardLanguages = ${JSON.stringify(invitations.map(({id,native,tag})=>[id,native,tag])).replaceAll("<", "\\u003c")};
+let referralLocale = portal?.lang || invitation.get("referrals");
+if (!Object.hasOwn(refCopy,referralLocale) || (!portal && (invitation.has("code") || invitation.has("ref")))) referralLocale = "";
 if (referralLocale) {
   returnPage = "referrals";
   if (["vi","en"].includes(referralLocale)) lang=referralLocale;
@@ -343,23 +488,27 @@ const normalizeRef = raw => {
   const value = (raw || "").trim();
   return value.length === 10 ? value.toUpperCase() : value.toLowerCase();
 };
-let ref = "";
+let ref = "", lockedRef = "", lockExpires = 0;
 function rememberRef(value) {
   ref = validRef(value) ? value : "";
+  if (lockedRef && !lockExpires) lockExpires = Date.now() + 30 * 60 * 1000;
   try {
     if (!ref) sessionStorage.removeItem(pendingInvite);
     else sessionStorage.setItem(pendingInvite, JSON.stringify({
-      ref, locale: invitation.get("lang"), expires: Date.now() + 30 * 60 * 1000,
+      ref, locked: !!lockedRef, locale: invitation.get("lang"), expires: lockedRef ? lockExpires : Date.now() + 30 * 60 * 1000,
     }));
   } catch {}
 }
 if (location.hash) {
-  rememberRef(invitation.has("code") ? "" : invitation.get("ref"));
+  const linked = invitation.get("ref");
+  lockedRef = !invitation.has("code") && validRef(linked) ? linked : "";
+  rememberRef(lockedRef);
 } else {
   try {
     const saved = JSON.parse(sessionStorage.getItem(pendingInvite) || "null");
     if (validRef(saved?.ref) && Number.isFinite(saved.expires) && saved.expires > Date.now()) {
       ref = saved.ref;
+      if (saved.locked !== false) { lockedRef = ref; lockExpires = saved.expires; }
       if (Object.hasOwn(refLabels, saved.locale)) invitation.set("lang", saved.locale);
     } else rememberRef("");
   } catch { rememberRef(""); }
@@ -394,6 +543,8 @@ try {
     } else if (saved) clearDevice();
   }
 } catch {}
+${browserSignIn}
+const webReady = portal ? Promise.resolve() : beginWebLogin();
 if (location.hash)
   history.replaceState(null, "", location.pathname + location.search);
 const t = (en, vi) => (lang === "vi" ? vi : en);
@@ -413,13 +564,39 @@ function button(label, fn, cls = "secondary") {
   b.onclick = fn;
   return b;
 }
+// Keep enrollment material out of URLs and storage. Write only on an explicit tap.
+function copySecret(label, kind, text, reveal, hint) {
+  let reset;
+  const copy=button(label,async ()=>{
+    if (!copy.isConnected || root.hidden || document.hidden || factorPending) return;
+    clearTimeout(reset);
+    try {
+      await navigator.clipboard.writeText(text());
+      if (!copy.isConnected) return;
+      hint.textContent="";
+      copy.textContent=t("Copied","Đã sao chép");
+      copy.classList.add("copy-ok");
+      reset=setTimeout(()=>{ copy.textContent=label; copy.classList.remove("copy-ok"); },2500);
+    } catch {
+      if (!copy.isConnected || root.hidden || document.hidden) return;
+      copy.textContent=label;
+      copy.classList.remove("copy-ok");
+      reveal();
+      hint.textContent=t("Select the text and copy it manually.","Chọn văn bản và sao chép thủ công.");
+    }
+  },kind);
+  copy.setAttribute("aria-live","polite");
+  return copy;
+}
 let viewEpoch = 0;
 const staleOperation = new Error("Stale view");
 function current(epoch) {
   if (epoch !== viewEpoch) throw staleOperation;
 }
 function go(next) {
-  if (next !== "signup" && next !== "signupCode") rememberRef("");
+  // Going back to sign-in is not permission to replace an invitation.
+  if (next === "signup" && lockedRef) rememberRef(lockedRef);
+  if (next !== "signup" && next !== "signupCode" && !lockedRef) rememberRef("");
   viewEpoch++;
   page = next;
   status.textContent = "";
@@ -510,14 +687,53 @@ function codeField(f, kind) {
     },
   );
 }
+let factorPending=false;
+let visibilityCheck=0;
+let accountWindowBlurred=false;
+async function verifyVisibleAccount() {
+  const check=++visibilityCheck;
+  if (page!=="factor" && page!=="codes") return;
+  root.hidden=true;
+  // Confirmation rotates the session. Check only after the new view ID is installed.
+  if (document.hidden || accountWindowBlurred || factorPending) return;
+  let view;
+  try {
+    // A stale response must never change the live UI, even if it is a 401.
+    const result=await fetch("/api/auth/security",{
+      credentials:"same-origin",cache:"no-store",redirect:"error",headers:{"X-StartupBot-Web":"1"},
+    });
+    if (result.ok) view=(await result.json()).viewId;
+  } catch {}
+  if (check!==visibilityCheck || (page!=="factor" && page!=="codes")) return;
+  if (view && view===security.viewId) root.hidden=false;
+  else {
+    viewEpoch++;
+    setup=null;
+    recoveryCodes=[];
+    root.replaceChildren();
+    location.reload();
+  }
+}
+function lockFactor(pending) {
+  factorPending=pending;
+  if (pending) visibilityCheck++;
+  else if (root.hidden && !document.hidden) void verifyVisibleAccount();
+  langButton.disabled=pending;
+  if (page==="factor") for (const control of root.querySelectorAll("button, .save-check input")) control.disabled=pending;
+}
 function form(label, fn) {
   const f = el("form");
   const submit = el("button", label, "primary");
   submit.type = "submit";
   f.onsubmit = async (e) => {
     e.preventDefault();
+    if (submit.disabled || (page==="factor" && factorPending)) return;
     const epoch = ++viewEpoch;
+    const factor=page==="factor";
+    if (factor) lockFactor(true);
     const data = Object.fromEntries(new FormData(f));
+    const invitationField = f.elements.namedItem("ref");
+    if (invitationField) invitationField.disabled = true;
     submit.disabled = true;
     status.textContent = "";
     try {
@@ -525,24 +741,29 @@ function form(label, fn) {
     } catch (err) {
       if (epoch === viewEpoch) showError(err);
     } finally {
-      submit.disabled = false;
+      if (factor) lockFactor(false);
+      if (invitationField) invitationField.disabled = false;
+      submit.disabled = f.querySelector(".save-check input")?.checked===false;
     }
   };
   return [f, () => f.append(submit)];
 }
 async function api(path, body, guard = true) {
+  if (portal && path!=="/v1/referrals") throw staleOperation;
   const epoch = viewEpoch;
   let r;
   try {
-    r = await fetch(path, {
+    r = await fetch(portal ? location.pathname : path, {
       method: body === undefined ? "GET" : "POST",
       credentials: "same-origin",
-      headers: { "X-StartupBot-Web": "1", "X-Inbox-Language": lang, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+      redirect:"error",
+      headers: { ...(portal && sessionHeaders()), "X-StartupBot-Web": "1", "X-Inbox-Language": lang, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
       body: body === undefined ? undefined : JSON.stringify(body),
       cache: "no-store",
     });
   } catch {
     if (guard) current(epoch);
+    if (staffConsole && body?.action!=="unlock" && body?.action!=="sendCode") exitPortal();
     throw Error(
       t(
         "Could not connect. Check your connection and try again.",
@@ -550,12 +771,20 @@ async function api(path, body, guard = true) {
       ),
     );
   }
+  if (portal && [401,403,404,410].includes(r.status) && body?.action!=="unlock") {
+    exitPortal();throw staleOperation;
+  }
   let data = {};
   try {
     data = await r.json();
   } catch {}
   if (guard) current(epoch);
+  if (portal && data?.error==="account_changed") { exitPortal();throw staleOperation; }
   if (!r.ok) {
+    if (data.error==="mail_unavailable")
+      throw Error(t("We couldn't send the email. Try again in a minute.","Chưa gửi được email. Vui lòng thử lại sau một phút."));
+    if (staffConsole && (body?.action==="unlock" || body?.action==="sendCode"))
+      throw Error(r.status===429 ? portal.prompt.text[3] : portal.prompt.method[4]);
     if (r.status === 410 && path === "/v1/device/approve") {
       const error = Error(t("This device request expired. Start a new request in StartupBot.", "Yêu cầu thiết bị này đã hết hạn. Hãy tạo yêu cầu mới trong StartupBot."));
       error.deviceExpired = true;
@@ -565,7 +794,7 @@ async function api(path, body, guard = true) {
       throw Error(t("Use a unique password of at least 15 characters. Common or exposed passwords are rejected.", "Hãy chọn mật khẩu riêng dài ít nhất 15 ký tự. Không dùng mật khẩu phổ biến hoặc đã bị lộ."));
     if (data.error === "password_check_unavailable")
       throw Error(t("Security checks are temporarily unavailable. Try again later.", "Chưa thể kiểm tra bảo mật. Vui lòng thử lại sau."));
-    if (data.error === "unauthorized" && user) {
+    if (user && (data.error === "unauthorized" || (path === "/v1/referrals" && (data.error === "account_changed" || r.status === 403)))) {
       user = null;
       security = {};
       setup = null;
@@ -573,6 +802,11 @@ async function api(path, body, guard = true) {
       go("login");
       showError(Error(t("Your session ended. Sign in again.", "Phiên đã kết thúc. Hãy đăng nhập lại.")));
       throw staleOperation;
+    }
+    if (path === "/v1/referrals" && ["key_changed","key_exists"].includes(data.error)) {
+      const error = Error(data.error);
+      error.refreshKey = true;
+      throw error;
     }
     if (data.error === "reauthenticate" || data.error === "reauth_required") {
       const error = Error(t("Sign in again to make this change.", "Hãy đăng nhập lại để thực hiện thay đổi này."));
@@ -602,7 +836,44 @@ async function api(path, body, guard = true) {
   }
   return data;
 }
-async function signed() {
+let staffUntil=0;
+function overviewURL(staff,language,explicit=false) {
+  const base="https://app.startupbot.ai"+(staff ? "/admin/ref" : "/referrals");
+  return base+"?connect=start"+(!explicit && language==="en" ? "" : "&lang="+encodeURIComponent(language));
+}
+function staffFields(f,label,factorLabel,until,send) {
+  f.classList.add("staff-pair");
+  const numeric={inputmode:"numeric",dir:"ltr"};
+  const mail=field(f,label,"otp","text",{...numeric,autocomplete:"one-time-code",pattern:"[0-9]{8}",maxlength:"8",placeholder:"00000000"});
+  const row=mail.parentElement.querySelector("span");
+  const clock=el("span","","staff-time");
+  clock.dir="ltr";
+  clock.setAttribute("role","timer");
+  row.append(clock);
+  if (send) row.append(send);
+  const factor=field(f,factorLabel,"code","text",{...numeric,autocomplete:"off",pattern:"[0-9]{6}",maxlength:"6",placeholder:"000000"});
+  function tick() {
+    const submit=f.querySelector("button[type=submit]");
+    const seconds=Math.max(0,Math.ceil((until()-Date.now())/1000));
+    clock.hidden=!until();
+    clock.classList.toggle("expired",!seconds);
+    clock.textContent=String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");
+    if (send) send.hidden=seconds>0;
+    mail.disabled=factor.disabled=!seconds;
+    if (!seconds) {
+      submit.disabled=true;
+      if (!send) submit.textContent=t("Code expired. Sign in again.","Mã đã hết hạn. Hãy đăng nhập lại.");
+    }
+  }
+  const interval=setInterval(()=>{ if (!f.isConnected) clearInterval(interval); else tick(); },500);
+  return ()=>{
+    tick();
+    f.querySelector("button[type=submit]").disabled=mail.disabled;
+    mail.value=factor.value="";
+    if (!mail.disabled) mail.focus();
+  };
+}
+async function signed(staffVerified=false) {
   const me = await api("/api/auth/get-session");
   if (!me?.user)
     throw Error(
@@ -611,12 +882,18 @@ async function signed() {
         "Phiên đã kết thúc. Hãy đăng nhập lại.",
       ),
     );
+  lockedRef = "";
   rememberRef("");
   const accountSecurity = await api("/api/auth/security");
   user = me.user;
   security = accountSecurity;
   setup = null;
-  const next = !security.hasPassword ? "password" : deviceCode ? "device" : deviceExpired ? "deviceExpired" : returnPage || "account";
+  if (security.hasPassword && !webLogin && !deviceCode && !deviceExpired &&
+      ((staffVerified && security.referralStaff && !returnPage) || returnPage==="referrals")) {
+    location.replace(overviewURL(security.referralStaff && (returnPage!=="referrals" || invitation.get("view")==="overview"),referralLocale || lang,!!referralLocale));
+    return;
+  }
+  const next = !security.hasPassword ? "password" : webLogin ? "web" : deviceCode ? "device" : deviceExpired ? "deviceExpired" : returnPage || "account";
   if (next === "deviceExpired") deviceExpired = false;
   returnPage = "";
   go(next);
@@ -648,11 +925,16 @@ function protection(panel) {
 }
 ${referralPanel}
 function render() {
+  document.body.dataset.view=page;
+  heading.parentElement.querySelector(".ref-switch")?.remove();
   document.documentElement.lang = lang;
   document.title=t("StartupBot account","Tài khoản StartupBot");
   heading.removeAttribute("lang");
   heading.parentElement.removeAttribute("dir");
   subtitle.removeAttribute("dir");
+  document.getElementById("ref-locale")?.remove();
+  langButton.hidden=!!portal || page==="referrals";
+  langButton.disabled=factorPending;
   langButton.textContent = lang === "vi" ? "English" : "Tiếng Việt";
   heading.textContent =
     page === "account"
@@ -664,9 +946,12 @@ function render() {
     page === "account"
       ? t("Manage your sign-in and security.", "Quản lý đăng nhập và bảo mật.")
       : t("Build Your AI Team", "Xây dựng đội ngũ AI của bạn");
+  if (page!=="factor" && page!=="codes") root.hidden=false;
+  else if (document.hidden || accountWindowBlurred) root.hidden=true;
   root.replaceChildren();
   const p = el("section", undefined, "panel stack");
   root.append(p);
+  if (staffConsole && page==="challengeTotp") return renderStaffPrompt(p);
   if (page === "login") {
     p.append(el("h2", t("Sign in", "Đăng nhập")));
     p.append(
@@ -680,7 +965,10 @@ function render() {
       const r = await api("/api/auth/sign-in/email", d);
       if (r.challenge) {
         challenge = r.challengeId;
-        go(r.challenge === "email-otp" ? "challengeEmail" : "challengeTotp");
+        if (r.challenge==="staff") {
+          staffUntil=Date.now()+r.expiresIn;
+          go("staffLogin");
+        } else go(r.challenge === "email-otp" ? "challengeEmail" : "challengeTotp");
       } else await signed();
     });
     emailField(f);
@@ -706,7 +994,16 @@ function render() {
       t("Send email code", "Gửi mã qua email"),
       async (d) => {
         email = d.email;
-        rememberRef(signup ? normalizeRef(d.ref) : "");
+        if ((signup || legacy) && lockedRef && Date.now() >= lockExpires) {
+          lockedRef = "";
+          rememberRef("");
+          go("signup");
+          root.querySelector("input[name=email]").value = email;
+          status.textContent = t("Invitation expired. Reopen the link or continue without a code.",
+            "Lời mời đã hết hạn. Hãy mở lại liên kết hoặc tiếp tục mà không nhập mã.");
+          return;
+        }
+        rememberRef(lockedRef || (signup ? normalizeRef(d.ref) : ""));
         await api(
           signup || legacy
             ? "/api/auth/email-otp/send-verification-otp"
@@ -717,21 +1014,37 @@ function render() {
       },
     );
     emailField(f);
-    if (signup && ref) {
-      const locale = invitation.get("lang");
-      const label = Object.hasOwn(refLabels, locale) ? refLabels[locale] : refLabels[lang];
+    if (signup) {
+      const locale = invitationLanguage();
+      const label = refLabels[locale][lockedRef ? 1 : 0];
       const referral = field(f, label, "ref", "text",
         { required: false, autocomplete: "off", maxlength: "24", pattern: "[A-Za-z][A-Za-z0-9]{8}[0-9]|[a-fA-F0-9]{24}", dir:"ltr" });
+      referral.parentElement.classList.add("invitation-field");
       referral.value = ref;
-      const info = el("p",refCopy[Object.hasOwn(refCopy,locale) ? locale : lang][1],"muted");
-      const tag = Object.hasOwn(refCopy,locale) ? locale : lang;
+      referral.readOnly = !!lockedRef;
+      if (lockedRef) referral.addEventListener("keydown", e => {
+        // Prevent Backspace from leaving the page on read-only inputs.
+        if (e.key === "Backspace" || e.key === "Delete") e.preventDefault();
+      });
+      referral.autocapitalize = "characters";
+      referral.spellcheck = false;
+      const info = el("p",refCopy[locale][1],"muted");
+      const tag = dashboardLanguages.find(([id])=>id===locale)[2];
       for (const label of [referral.parentElement.firstElementChild,info]) {
         label.lang=tag;
         label.dir="auto";
       }
       f.append(info);
-      referral.addEventListener("input",()=>{ info.hidden=!referral.value.trim(); });
-      referral.addEventListener("input", () => rememberRef(normalizeRef(referral.value)));
+      info.id = "invite-notice";
+      info.hidden = !ref;
+      if (ref) referral.setAttribute("aria-describedby",info.id);
+      if (!lockedRef) referral.addEventListener("input", () => {
+        const value = normalizeRef(referral.value);
+        info.hidden = !value;
+        if (value) referral.setAttribute("aria-describedby",info.id);
+        else referral.removeAttribute("aria-describedby");
+        rememberRef(value);
+      });
     }
     finish(p, f, end);
     links(p, [[t("Back to sign in", "Quay lại đăng nhập"), () => go("login")]]);
@@ -818,6 +1131,20 @@ function render() {
         () => go(signup ? "signup" : "forgot"),
       ],
     ]);
+  } else if (page==="staffLogin") {
+    p.append(el("h2",t("Verify your sign-in","Xác minh đăng nhập")));
+    note(p,t("Enter the code sent to "+email+" and the current code from your authenticator app within 2 minutes.",
+      "Trong 2 phút, nhập mã đã gửi đến "+email+" và mã hiện tại từ ứng dụng xác thực."));
+    const [f,end]=form(t("Verify","Xác minh"),async d=>{
+      if (Date.now()>=staffUntil) return;
+      const result=await api("/api/auth/two-factor/verify",{challengeId:challenge,otp:d.otp,code:d.code});
+      challenge="";
+      await signed(result.staffVerified===true);
+    });
+    const start=staffFields(f,t("Email code","Mã email"),t("Authenticator code","Mã ứng dụng xác thực"),()=>staffUntil);
+    finish(p,f,end);
+    start();
+    links(p,[[t("Back to sign in","Quay lại đăng nhập"),()=>{ challenge="";go("login"); }]]);
   } else if (page === "challengeEmail" || page === "challengeTotp") {
     const isEmail = page === "challengeEmail";
     p.append(
@@ -859,6 +1186,8 @@ function render() {
         },
       ],
     ]);
+  } else if (page === "web") {
+    confirmWebLogin(p);
   } else if (page === "device") {
     p.append(el("h2", t("Confirm device code", "Xác nhận mã thiết bị")), el("p", user.email, "muted"));
     note(
@@ -915,13 +1244,21 @@ function render() {
     note(p, t("Return to StartupBot and start a new device request.", "Quay lại StartupBot và tạo yêu cầu thiết bị mới."));
     back(p);
   } else if (page === "referrals") {
-    void referrals(p);
+    void referrals(p,staffConsole ? "directory":"report");
   } else if (page === "account") {
     p.append(
       el("h2", t("Account", "Tài khoản")),
       el("p", user?.email || "", "muted"),
     );
-    p.append(button(refCopy[referralLocale || lang][0],()=>go("referrals")));
+    const language=referralLocale || lang;
+    // Enter through the session bridge. It routes staff straight to the
+    // private gateway even on a cross-site first visit without an app cookie.
+    const report=security.referralStaff
+      ? el("a",t("Referral overview","Tổng quan giới thiệu"),"staff-overview")
+      : el("a",refCopy[language][0],"secondary");
+    report.href=overviewURL(security.referralStaff,language);
+    report.rel="noreferrer";
+    p.append(report);
     protection(p);
     if (!security.twoFactorEnabled && security.hasPassword)
       note(p, t("Add an authenticator to protect your account and save your recovery codes.",
@@ -990,39 +1327,73 @@ function render() {
     back(p);
   } else if (page === "factor") {
     p.append(el("h2", t("Authenticator", "Ứng dụng xác thực")));
-    if (setup) {
-      note(
-        p,
-        t(
-          "Add this key to your authenticator and save your recovery codes securely.",
-          "Thêm khóa này vào ứng dụng xác thực và lưu mã khôi phục an toàn.",
-        ),
-      );
-      let secret = "";
-      try {
-        secret = new URL(setup.totpURI).searchParams.get("secret") || "";
-      } catch {}
-      if (secret)
-        p.append(
-          el("p", t("Manual setup key", "Khóa thiết lập thủ công"), "muted"),
-          el("p", secret, "mono secret"),
-        );
-      for (const c of setup.backupCodes || []) p.append(el("p", c, "mono"));
-      const [f, end] = form(
-        t("Verify authenticator", "Xác minh ứng dụng"),
-        async (d) => {
-          await api("/api/auth/two-factor/verify-totp", d);
-          setup = null;
-          security.twoFactorEnabled = true;
-          go("account");
-        },
-      );
-      field(f, t("Authenticator code", "Mã xác thực"), "code", "text", {
-        inputmode: "numeric",
-        pattern: "[0-9]{6}",
-        autocomplete: "one-time-code",
+    if (setup && !security.twoFactorEnabled) {
+      const active=setup;
+      p.classList.add("setup-panel");
+      p.append(el("p",t("Scan the QR or paste the key in your app.",
+        "Quét QR hoặc dán khóa vào ứng dụng."),"muted"));
+      const image=el("img",undefined,"auth-qr");
+      image.alt=t("Authenticator setup QR code","Mã QR thiết lập ứng dụng xác thực");
+      image.draggable=false;
+      image.src="data:image/png;base64,"+active.qr;
+      const key=el("p",active.secret,"mono secret");
+      key.dir="ltr";
+      key.id="setup-key";
+      key.hidden=true;
+      const hint=el("p",undefined,"copy-hint");
+      hint.setAttribute("role","status");
+      const toggle=button("",()=>showKey(key.hidden),"quiet");
+      toggle.setAttribute("aria-controls",key.id);
+      function showKey(visible) {
+        key.hidden=!visible;
+        toggle.setAttribute("aria-expanded",String(visible));
+        toggle.textContent=visible ? t("Hide key","Ẩn khóa") : t("Show key","Hiện khóa");
+        if (!visible) hint.textContent="";
+      }
+      showKey(false);
+      const copy=copySecret(t("Copy setup key","Sao chép khóa"),"copy-key",()=>active.secret,()=>showKey(true),hint);
+      const download=el("a",t("Download QR","Tải ảnh QR"),"secondary");
+      download.href=image.src;
+      download.download="StartupBot-2FA.png";
+      download.rel="noreferrer";
+      image.onerror=()=>{image.hidden=true;download.remove();showKey(true);};
+      const warning=el("p",t(
+        "Anyone with a copy can generate your codes. Keep the key private.",
+        "Giữ kín mã QR và khóa thiết lập. Ai có bản sao cũng tạo được mã xác thực."
+      ),"notice");
+      p.append(add(el("div",undefined,"setup-grid"),image,add(el("div",undefined,"qr-save"),copy,download,toggle)),key,hint,warning);
+      const saved=el("input");
+      saved.type="checkbox";
+      saved.name="saved";
+      saved.required=true;
+      saved.autocomplete="off";
+      saved.checked=active.saved===true;
+      const [f,end]=form(t("Enable two-step verification","Bật xác thực hai bước"),async d=>{
+        if (!saved.checked || setup!==active) return;
+        const result=await api("/api/auth/two-factor/confirm",{
+          password:d.password,code:d.code,challengeId:active.challengeId,saved:saved.checked,
+        });
+        setup=null;
+        security.viewId=result.viewId;
+        security.twoFactorEnabled=true;
+        recoveryCodes=result.backupCodes;
+        go("codes");
       });
-      finish(p, f, end);
+      passwordField(f);
+      field(f,t("App code","Mã ứng dụng"),"code","text",{
+        inputmode:"numeric",pattern:"[0-9]{6}",maxlength:"6",autocomplete:"one-time-code",dir:"ltr",
+        placeholder:t("6 digits","6 chữ số"),
+      });
+      f.append(add(el("fieldset",undefined,"save-check"),
+        el("legend",t("Have you saved the QR code or key?","Bạn đã lưu mã QR hoặc khóa chưa?")),
+        add(el("label",undefined,"terms"),saved,el("span",t("Yes, I’ve saved it securely.","Tôi đã lưu ở nơi an toàn.")))));
+      finish(p,f,end);
+      const submit=f.querySelector("button[type=submit]");
+      saved.onchange=()=>{
+        active.saved=saved.checked;
+        submit.disabled=!saved.checked || factorPending;
+      };
+      submit.disabled=!saved.checked;
     } else if (security.twoFactorEnabled) {
       note(
         p,
@@ -1039,6 +1410,7 @@ function render() {
                 (action === "codes" ? "generate-backup-codes" : "disable"),
               d,
             );
+            security.viewId=r.viewId;
             if (action === "codes") {
               recoveryCodes = r.backupCodes || [];
               go("codes");
@@ -1053,15 +1425,22 @@ function render() {
         finish(p, f, end);
       }
     } else {
-      const [f, end] = form(
-        t("Set up authenticator", "Thiết lập ứng dụng xác thực"),
-        async (d) => {
-          setup = await api("/api/auth/two-factor/enable", d);
-          go("factor");
-        },
-      );
-      passwordField(f);
-      finish(p, f, end);
+      const loading=el("p",t("Preparing your QR code…","Đang tạo mã QR…"),"muted");
+      loading.setAttribute("role","status");
+      p.append(loading);
+      const epoch=viewEpoch;
+      langButton.disabled=true;
+      void api("/api/auth/two-factor/prepare",{viewId:security.viewId}).then(data=>{
+        current(epoch);
+        if (!data.qr || !data.secret || !data.challengeId) throw Error(t("Could not prepare your QR code.","Không tạo được mã QR."));
+        setup=data;
+        go("factor");
+      }).catch(error=>{
+        if (epoch!==viewEpoch) return;
+        loading.remove();
+        showError(error);
+        if (!error.reauthenticate) p.prepend(button(t("Try again","Thử lại"),()=>location.reload(),"quiet"));
+      }).finally(()=>{if (page==="factor" && !factorPending) langButton.disabled=false;});
     }
     back(p, () => {
       setup = null;
@@ -1073,7 +1452,14 @@ function render() {
       p,
       t("Save these codes in a safe place.", "Lưu các mã này ở nơi an toàn."),
     );
-    for (const c of recoveryCodes) p.append(el("p", c, "mono secret"));
+    const codes=el("div",undefined,"recovery-list");
+    codes.dir="ltr";
+    for (const c of recoveryCodes) codes.append(el("p",c,"mono secret"));
+    p.classList.add("codes-panel");
+    const hint=el("p",undefined,"copy-hint");
+    hint.setAttribute("role","status");
+    p.append(codes,copySecret(t("Copy recovery codes","Sao chép mã khôi phục"),"secondary copy-recovery",
+      ()=>recoveryCodes.join("\n"),()=>{},hint),hint);
     back(p, () => {
       recoveryCodes = [];
       go("account");
@@ -1245,6 +1631,12 @@ async function loadManage(p, view) {
 }
 function showError(error) {
   if (error === staleOperation) return;
+  if (error.deviceExpired && webLogin) {
+    cancelWebLogin();
+    go("account");
+    status.textContent = t("Sign-in expired. Try again in the app.", "Yêu cầu đăng nhập đã hết hạn. Vui lòng thử lại trong ứng dụng.");
+    return;
+  }
   if (error.deviceExpired) {
     clearDevice();
     go("deviceExpired");
@@ -1277,6 +1669,7 @@ langButton.onclick = () => {
   viewEpoch++;
   referralLocale = "";
   lang = lang === "vi" ? "en" : "vi";
+  invitation.set("lang",lang);
   render();
   const forms = [...root.querySelectorAll("form")];
   for (const [index, fields] of values.entries()) {
@@ -1284,13 +1677,36 @@ langButton.onclick = () => {
     for (const [name, value] of fields) {
       const input = inputs.find(i => i.name === name);
       if (input) {
-        input.value = value;
+        input.value = name === "ref" && lockedRef ? lockedRef : value;
         input.updatePasswordGuidance?.();
       }
     }
   }
 };
 async function init() {
+  if (portal) return openPortal();
+  document.addEventListener("visibilitychange",verifyVisibleAccount);
+  // A second browser window can switch accounts while this one stays visible.
+  window.addEventListener("blur",()=>{
+    accountWindowBlurred=true;
+    void verifyVisibleAccount();
+  });
+  window.addEventListener("focus",()=>{
+    if (!accountWindowBlurred) return;
+    accountWindowBlurred=false;
+    void verifyVisibleAccount();
+  });
+  window.addEventListener("pagehide",()=>{
+    if (page!=="factor" && page!=="codes") return;
+    visibilityCheck++;
+    viewEpoch++;
+    setup=null;
+    recoveryCodes=[];
+    root.replaceChildren();
+  });
+  window.addEventListener("pageshow",event=>{
+    if (event.persisted && (page==="factor" || page==="codes")) location.reload();
+  });
   if (ref && invitation.get("ref") === ref && navigator.doNotTrack !== "1" && !navigator.globalPrivacyControl) {
     const code = ref;
     function visit() {
@@ -1310,18 +1726,18 @@ async function init() {
   } catch {}
   render();
 }
-init();
+webReady.then(init, init);
 `;
 
-const html = (nonce: string) => `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>StartupBot account</title><style nonce="${nonce}">${styles}</style></head>
+const html = (nonce: string,extension?:PortalPage) => `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>StartupBot account</title><style nonce="${nonce}">${styles}${extension?.styles ?? ""}</style></head>
 <body><header><div class="brand"><img class="mark" alt="" width="42" height="42" src="data:image/png;base64,${brandMark.png}">StartupBot</div><button id="language" class="lang" type="button">Tiếng Việt</button></header>
 <main><div class="intro"><h1 id="heading">StartupBot account</h1><p class="muted" id="subtitle">Build Your AI Team</p></div><div id="status" role="status" aria-live="polite"></div><div id="content"></div></main>
-<script nonce="${nonce}">${script}</script></body></html>`;
+<script nonce="${nonce}">${script(extension)}</script></body></html>`;
 
-export function accountPage(): Response {
+export function accountPage(extension?:PortalPage): Response {
   const nonce = crypto.randomUUID();
-  return new Response(html(nonce), {
+  return new Response(html(nonce,extension), {
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store",

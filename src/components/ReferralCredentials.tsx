@@ -1,9 +1,9 @@
 import { serverFetch } from "@/lib/relay-server";
 import { useEffect, useRef, useState } from "react";
-import labels from "../../cloudflare/startupbot-accounts/referral-login.json";
-import factors from "../../cloudflare/startupbot-accounts/referral-factor.json";
-import entry from "../../cloudflare/browser-app/referral-entry.json";
-import dashboard from "../../cloudflare/startupbot-accounts/referral-dashboard.json";
+import labels from "../../shared/friend-invites/referral-login.json";
+import factors from "../../shared/friend-invites/referral-factor.json";
+import entry from "../../shared/friend-invites/referral-entry.json";
+import dashboard from "../../shared/friend-invites/referral-dashboard.json";
 import { locales } from "@/locales";
 import { decimalDigits } from "@/lib/decimal-digits";
 import { FIELD } from "./cloud-buy/parts";
@@ -13,8 +13,8 @@ const action = "ui-button ui-button-primary ui-button-lg min-h-12 whitespace-nor
 type Method = "email" | "password";
 type Challenge = { id: string; email: string; factor: boolean; until: number };
 
-export function ReferralCredentials({ lang, route, accountChanged }: {
-  lang: string; route: string; accountChanged: boolean;
+export function ReferralCredentials({ lang, route, destination, accountChanged }: {
+  lang: string; route: string; destination: string; accountChanged: boolean;
 }) {
   const locale = lang as keyof typeof labels;
   const [password, address, send, signIn, retry, expired] = labels[locale];
@@ -99,7 +99,7 @@ export function ReferralCredentials({ lang, route, accountChanged }: {
       const result = await res.json();
       if (controller.signal.aborted) return;
       if (result.ok === true) {
-        location.replace(result.staff ? route.replace("/referrals", "/admin/ref") : route);
+        location.replace(result.staff ? destination : route);
         return;
       }
       if (typeof result.challengeId !== "string" || result.challengeId.length !== 40) {

@@ -1,4 +1,4 @@
-import copy from "./referral-dashboard.json";
+import copy from "../../shared/friend-invites/referral-dashboard.json";
 import { inviteEdition } from "../../shared/friend-invite";
 
 const escape = (s: string) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
@@ -25,7 +25,7 @@ export async function notifyInviter(env: Env, buyer: string) {
     const text = copy[id as keyof typeof copy];
     const friend = dir === "rtl" ? "\u2066" + row.masked + "\u2069" : row.masked;
     const subject = text.subject.replace("{friend}", () => friend);
-    const url = env.BETTER_AUTH_URL + "/account#referrals=" + id;
+    const url = "https://app.startupbot.ai/referrals" + (id === "en" ? "" : "?lang=" + encodeURIComponent(id));
     const html = `<!doctype html><html lang="${tag}" dir="${dir}"><body style="background:#f6f7fb;margin:0;padding:24px">
       <div style="max-width:480px;margin:auto;background:#fff;color:#161923;padding:28px;border-radius:18px;font:16px/1.6 Arial,sans-serif">
       <strong>StartupBot</strong><h1 style="font-size:22px;overflow-wrap:anywhere">${escape(subject)}</h1>

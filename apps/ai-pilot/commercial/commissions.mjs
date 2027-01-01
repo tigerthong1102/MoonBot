@@ -1,5 +1,5 @@
 import { Fault } from "../ledger.mjs";
-import { friendReferrals } from "./friend-referrals.mjs";
+import { friendMinimum, friendReferrals } from "./friend-referrals.mjs";
 import { opcReferrals } from "../opc-commercial.mjs";
 import { commercialPlans, plans } from "./catalog.mjs";
 
@@ -100,7 +100,8 @@ export function commissions({ ledger, get, run, audit }) {
       LEFT JOIN opc_referral_codes k ON k.code=r.code
       LEFT JOIN ai_friend_profiles f ON f.owner=r.buyer AND f.policy=r.policy AND r.code IS NULL
       LEFT JOIN ai_friend_profiles a ON a.code=f.invitedBy
-      WHERE r.buyer=? AND r.catalog='ai-v1' AND (k.owner IS NOT NULL OR f.invitedBy IS NOT NULL)`,
+      WHERE r.buyer=? AND r.catalog='ai-v1' AND (k.owner IS NOT NULL OR
+        (f.invitedBy IS NOT NULL AND f.invitedBy NOT IN (SELECT code FROM ai_retired_friend_codes)))`,
       buyer,
     );
     if (!row) return;
@@ -109,19 +110,25 @@ export function commissions({ ledger, get, run, audit }) {
     const ordinal = row.friend
       ? get("SELECT count(*) AS n FROM grants g JOIN ai_periods p ON p.grantId=g.id WHERE g.owner=?", buyer).n
       : get("SELECT count(*) AS n FROM grants WHERE owner=?", buyer).n;
-    if (!terms.eligiblePlans.includes(plan.id) || ordinal > terms.periods || (!terms.renewals && ordinal !== 1))
+    // Only checkout affiliates have a period limit. A verified friend
+    // earns on each distinct eligible charge, including a renewal. Both
+    // the grant and the award are keyed by the provider payment ID.
+    if (!terms.eligiblePlans.includes(plan.id) ||
+        (!row.friend && (ordinal > terms.periods || (!terms.renewals && ordinal !== 1))))
       return;
     const amount = commissionAmount(plan.amount, terms.basisPoints);
     if (!amount) return;
     run(
-      "INSERT INTO ai_commissions VALUES(?,?,?,?,?,'pending',?,NULL)",
+      "INSERT INTO ai_commissions VALUES(?,?,?,?,?,?,?,NULL)",
       payment,
       row.owner,
       row.policy,
       plan.amount,
       amount,
-      Date.now() + terms.holdDays * 86400000,
+      row.friend ? "approved" : "pending",
+      Date.now() + (row.friend ? 0 : terms.holdDays * 86400000),
     );
+    if (row.friend) run("INSERT INTO ai_friend_rewards VALUES(?)", payment);
     audit("commission", payment, { amount, ordinal, policy: row.policy });
   }
   function queue({ state, cursor }) {
@@ -168,16 +175,18 @@ export function commissions({ ledger, get, run, audit }) {
     const current = policy();
     const groups = db
       .prepare(
-        `SELECT c.policy,c.state,count(*) n,sum(c.amount) amount,sum(i.amount) recorded,t.settings
+        `SELECT c.policy,c.state,count(*) n,sum(c.amount) amount,sum(i.amount) recorded,t.settings,r.payment IS NOT NULL AS friend
          FROM ai_commissions c LEFT JOIN ai_payout_items i ON i.payment=c.payment
+         LEFT JOIN ai_friend_rewards r ON r.payment=c.payment
          LEFT JOIN ai_referral_terms t ON t.version=c.policy
-         WHERE c.affiliate=? GROUP BY c.policy,c.state ORDER BY c.policy DESC,c.state`,
+         WHERE c.affiliate=? GROUP BY c.policy,c.state,friend ORDER BY c.policy DESC,c.state,friend`,
       )
       .all(affiliate);
-    const referrals = groups.map(({ settings, ...row }) => {
+    const minimum = friendMinimum(get, affiliate);
+    const referrals = groups.map(({ settings, friend, ...row }) => {
       if (!settings) return row;
       const terms = validate(JSON.parse(settings));
-      return { ...row, minimumCents: terms.minimumCents, methods: effectiveMethods(terms, current) };
+      return { ...row, ...(friend && { friend: true }), minimumCents: friend ? minimum : terms.minimumCents, methods: effectiveMethods(terms, current) };
     });
     return { referrals, referralTerms: current };
   }
@@ -193,7 +202,8 @@ export function commissions({ ledger, get, run, audit }) {
         Number.isSafeInteger(amount),
     );
     ledger.tx(() => {
-      const rows = payments.map((p) => get("SELECT * FROM ai_commissions WHERE payment=?", p));
+      const rows = payments.map((p) => get(`SELECT c.*,r.payment IS NOT NULL AS friend FROM ai_commissions c
+        LEFT JOIN ai_friend_rewards r ON r.payment=c.payment WHERE c.payment=?`, p));
       const first = rows[0];
       requireValid(
         first &&
@@ -204,6 +214,7 @@ export function commissions({ ledger, get, run, audit }) {
               !r.payout &&
               r.affiliate === first.affiliate &&
               r.policy === first.policy &&
+              r.friend === first.friend &&
               r.releaseAt <= Date.now() &&
               r.amount > 0,
           ),
@@ -212,10 +223,16 @@ export function commissions({ ledger, get, run, audit }) {
       for (const payment of payments) friends.checkPayment(payment, actor);
       const terms = policy(first.policy);
       requireValid(effectiveMethods(terms, policy()).includes(method), "payout_method");
+      const minimum = first.friend ? friendMinimum(get, first.affiliate) : terms.minimumCents;
+      if (first.friend) requireValid(!get("SELECT 1 FROM ai_commissions WHERE affiliate=? AND state='recover'", first.affiliate),
+        "commission_recovery");
       requireValid(
-        rows.reduce((sum, r) => sum + r.amount, 0) === amount && amount >= terms.minimumCents,
+        rows.reduce((sum, r) => sum + r.amount, 0) === amount && amount >= minimum,
         "payout_amount",
       );
+      // No KYC/AML source is connected yet. The external payment recorder
+      // cannot accept a browser claim of verification or a 2FA flag.
+      requireValid(!first.friend, "payout_verification_required");
       requireValid(
         !get("SELECT 1 FROM ai_payouts WHERE reference=?", reference) &&
           !get("SELECT 1 FROM ai_commissions WHERE payout=?", reference),

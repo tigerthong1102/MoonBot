@@ -281,7 +281,7 @@ test("the account link still navigates after a confirmed referral handoff cannot
 
 test("human navigation to a private address offers only fixed public links in all editions",async()=>{
   const {accountEntry}=await import("./referral-entry.mjs");
-  const {default:labels}=await import("./referral-entry.json",{with:{type:"json"}});
+  const {default:labels}=await import("../../shared/friend-invites/referral-entry.json",{with:{type:"json"}});
   assert.equal(Object.keys(labels).length,69);
   for (const [locale,words] of Object.entries(labels)) {
     const page=accountEntry(new Request(origin+staff+"?lang="+locale+"&next=https://external.invalid"));
@@ -295,7 +295,7 @@ test("human navigation to a private address offers only fixed public links in al
     assert.doesNotMatch(html,/external.invalid|admin\/referrals|teamControls|staffProof|owner@/);
     assert.equal((html.match(/<a href=/g)||[]).length,1);
     const link=personal+"?lang="+encodeURIComponent(locale);
-    assert.ok(html.includes('<a href="'+link+'">'));
+    assert.ok(html.includes('<a href="'+link+'&view=overview">'));
     assert.ok(connected.includes('<a href="'+link+'">'));
     assert.ok(connected.includes('const route='+JSON.stringify(link)+';'));
     for (const word of words.slice(0,2)) {
@@ -613,4 +613,19 @@ test("a revoked staff handoff cannot mask the same signed-in workspace or replay
   assert.equal((await request(staff,{...write,cookie:both},{action:"enter"})).status,200);
   assert.equal((await request(staff,{...write,cookie:both,"x-startupbot-session":"stale"},{action:"unlock"})).status,404);
   assert.deepEqual(actions,[["GET",false],["POST",false],["POST",true]]);
+});
+
+test("a same-site overview navigation uses the role-aware entry even with an active workspace",async()=>{
+  const {env,calls,cookie,request}=await fixture();
+  for (const path of [personal,personal+"/"]) {
+    const entry=path+"?lang=vi&view=overview";
+    assert.equal(await request(entry,{cookie}),null);
+    assert.equal((await request(entry,{cookie,authorization:"Bearer unexpected"})).status,404);
+  }
+  assert.equal(calls.length,0);
+  const check=await referralGateway(new Request(origin+personal+"?lang=vi",{method:"HEAD",headers:{cookie}}),env);
+  assert.equal(check.headers.get("x-startupbot-referrals"),"authenticated");
+  assert.equal((await request(personal,{cookie})).status,200);
+  assert.equal((await request("/admin/ref",{cookie})).status,200);
+  assert.deepEqual(calls.map(r=>new URL(r.url).pathname),["/personal","/personal","/staff"]);
 });

@@ -37,6 +37,7 @@ Use one stable HTTPS issuer for desktop, gateway and phone. The exact hostname i
 ### Session and recovery boundaries
 
 - A new browser needs the password and an email code unless TOTP is enabled. Trusted browser records expire after 30 days. A changed browser agent or three password failures within 15 minutes triggers additional verification. Removing trust affects the next login. Revoke the active session separately for immediate sign-out.
+- Opening Authenticator during a fresh browser session prepares a QR for an account without a second factor. The image is made inside the account Worker and returned with the manual key in the no-store response. Keep both out of telemetry, logs and screenshots. The image download is local and optional. Before entering a code, a user on the same phone can copy the manual setup key directly into an authenticator. If the browser denies clipboard access, the page reveals the key for manual selection. Recovery codes have a separate copy action after activation. No copy action checks the storage acknowledgment. Store the image or key as a secret. A new QR starts unchecked. The web UI and confirmation endpoint require explicit acknowledgment of safe storage, the account password and a valid six-digit code in the original session. The new session receives recovery codes only after activation. Native clients retain the password-first endpoints. A pending browser QR cannot be activated by those endpoints.
 - Password login with TOTP enabled requires a fresh authenticator or recovery code. Reset requires email proof and the enrolled factor. Recovery revokes sessions and passkeys. A discoverable passkey with local user verification is an independent sign-in method.
 - A client keeps a 256-bit secret outside the browser URL. An approved code is valid for ten minutes, bound to the expected account, and consumable once. Type the code from your own app in the browser. A delegated session cannot authorize another device or change authentication factors. Clients retrying a dropped poll response may send a random UUID v4 in `Idempotency-Key` on the first request and its retry. Keep it in memory and out of URLs and logs. For at most 30 seconds, the original key and poll secret together can recover the same live session. The original secret alone cannot recover a completed exchange. A retry on the same gateway process can recover the existing mobile session after a lost response. It must use the same client type and draft consent. The gateway checks the issuer again and refuses recovery after local revocation or pending logout. Route retries to the same process. After a restart, a client may need to approve again. The Worker limits polls to 120 per minute per connecting IP per Cloudflare location. Monitor aggregate traffic behind shared gateways before a general rollout.
 - A normal sign-out can preserve explicitly approved automation. Revoking a session also withdraws its schedule grant. Password or factor rotation invalidates outstanding grants and remembered browsers. When changing authenticator settings or replacing recovery codes, use the newly issued session cookie or signed bearer and discard the old one.
@@ -204,21 +205,147 @@ placement, replies and opt-out separately before enabling public delivery.
 
 Open **My referrals** from the web profile menu or the account page.
 The account page requires its own authenticated browser session. No login token or account
-identifier travels in dashboard links. A new signup sees a notice at the
-optional code field about sharing their masked address and current plan.
+identifier travels in dashboard links. The dashboard can also send a single invitation from the verified user's own report.
+Entering a referral code shows a notice about sharing the masked address and current plan.
 The app locale selects the inviter’s report and receipt language independently
 of the language selected for a friend. The account page supports the same 69
-editions for this report. The recipient can remove the code before requesting
-the OTP.
+editions for this report. Direct signup accepts an optional invitation code.
+Following a referral link opens signup with a read-only code. Reloading or
+switching between signup and sign-in retains that invitation for the current
+session (30 minutes in this tab). Successful login clears it. Browser and
+native OTP registration bind the chosen code to the challenge. Changing or
+omitting a bound code cannot complete a new registration. Existing accounts
+cannot be credited again. A link visit alone never creates a referral.
 
-The read-only report and mail preference use POST /v1/referrals and the
-issuer session. Only a configured STARTUPBOT_REFERRAL_ADMIN_ID matching a
-verified, non-device session less than ten minutes old with TOTP enabled
-can open **All referrals** and inspect another code. Configure the immutable
-issuer account ID privately. No client flag grants admin privileges.
+Web sign-in from app.startupbot.ai uses a dedicated account window. Only the
+originating app window receives its reply port, and the user confirms the
+matching email before the app can complete sign-in. The account page never
+accepts a device grant from the web sign-in URL. Desktop device sign-in still
+requires the original device confirmation.
+
+### Referral access and automation
+
+The private dashboard at `/referrals` on the app domain defaults to English.
+The app passes a supported language using `?lang=`. Public invitation codes
+stay on their own short paths. Reading a personal report requires an active
+session for the same verified account. The public visit action returns no report.
+
+Apply 0032 and 0033 in order after 0031 and before deploying the account
+Worker. The account Worker exports a separate service binding named
+`ReferralPortal`. Deploy it before the web app that consumes it. The
+public issuer always serves a personal report, including for the Owner.
+
+An existing app login takes precedence. If a browser has only a verified
+account login, the app checks it by a first-party round trip. The return
+destination is fixed to `https://app.startupbot.ai/referrals`. The issuer
+binds each single-use ticket to a tab verifier and expires it in 60 seconds.
+The private binding exchanges it for a referrals-only HttpOnly cookie lasting
+up to 180 days, capped by the parent session expiry. Every read and write rechecks the parent login. No device
+grant, workspace login or staff unlock is issued. Signing out from this
+linked view revokes the parent login. Explicit logout also blocks silent
+reconnection on that browser until the next app login or 30 days.
+
+The staff gateway at `/admin/ref` (also reachable from older `/admin/referrals` bookmarks) requires a verified StartupBot web
+session for a registered staff account. Authorized staff see Referral overview in their account menu.
+The browser links the issuer session to the app and checks that any active workspace belongs to the same account. Other visitors receive 404. Browser navigations show
+only public sign-in and personal links, with no staff metadata. Pin
+the Owner by verified immutable issuer ID in the private account Worker
+secret `STARTUPBOT_REFERRAL_ADMIN_ID` only after confirming the exact
+company address, enrolled authenticator and mandatory MFA policy. The
+gateway denies all staff access while the pin is missing. Revoke grants
+and keys before transferring ownership.
+
+Every privileged request checks the browser login, verified company email,
+mandatory MFA, current Owner and the exact role grant. At staff password sign-in,
+enter the eight-digit email code and current six-digit authenticator code on one screen
+within two minutes. A freshly verified issuer session may bind one tab within two
+minutes without another code. Other sessions request both codes together before access.
+The personal dashboard at `/referrals` shows only the current user’s own masked report, including for staff. An explicit overview navigation returns to `/admin/ref` after staff sign-in. The navigation hint grants no permissions.
+The short-lived tab credential expires
+after three idle minutes or ten minutes total. Signing out or revoking
+access invalidates it. Background reads and reloads cannot extend it.
+Reloading or navigating in the same tab rotates the proof using the tab handle
+and a sealed HttpOnly cookie, bound to the same browser and member. An explicit
+exit closes the grant. The invitation card and the results card both encode
+the signed-in member’s own invitation link. Only the results card includes earnings.
+The headline in `referral-titles.json` is an exact projection of `brand.slogan` from
+`src/locales` and `src/locales/browser`. The account suite compares all 69 entries.
+
+Open **All referrals → Team access**. The Owner and Admins with team access
+can add Admins and Moderators. Only the Owner can remove an Admin.
+The Owner cannot be removed through this interface. The recipient must already have verified
+their corporate account and enrolled an authenticator. Enforcing the
+policy clears prior sessions and remembered browser trust. Removing a
+role leaves MFA protection in place. To change roles remove the previous
+grant first. Moderators see organization totals only.
+
+The Owner starts with all eight Admin permissions selected. Clear any
+unneeded permissions before granting access. Delegated administrators
+can grant only a subset of their own permissions, including team access.
+The service validates each grant and each report request. Totals are
+required for the country breakdown and the aggregate API. Directory
+access is required for full emails and account details. Without email
+permission, the directory masks addresses and only searches codes.
+Commission access is independent of seeing a referred account's plan.
+
+The Owner and fully privileged Admins
+can search by code or full referrer email and see the verified signup ranking.
+Ties keep the same rank. Searching does not change ranks or country totals.
+Commission leaders show the full referrer email and code to these roles.
+Members see only a rotating four-character alias and cannot search.
+Individual referred buyers remain masked in each per-code report.
+
+**Organization API** provides one read-only credential for an automated
+consumer such as a reporting agent. There is no personal API. The Owner and
+Admins with API permission can manage this shared key. The key is shown once. Store it in the agent's
+secret manager. Set a separate randomly generated gateway secret of at least
+32 bytes in `STARTUPBOT_REFERRAL_AGENT_GATE` on the issuer and in the agent's
+secret manager. Without both credentials the machine endpoint denies access.
+Never put credentials in browser storage, prompts, URLs or logs.
+It expires after 30 days unless the creator selects **No expiration**.
+Revoke it before issuing a replacement. Revocation takes effect on the
+next request. An Admin-issued key is also revoked when that Admin loses
+access, including a key without an expiration date. Owner-issued keys
+survive changes in team membership. Removing the Owner's mandatory MFA
+policy invalidates all grants and the key.
+
+```http
+GET /admin/referrals/summary HTTP/1.1
+Host: app.startupbot.ai
+X-Agent-Gate: <GATE_TOKEN>
+Authorization: Bearer <API_KEY>
+```
+
+Successful responses are JSON with `scope` equal to `aggregate`, an ISO UTC
+`asOf` timestamp, and integer lifetime `totals.visits`, `totals.joins` and
+`totals.mail`. Joins count verified registrations. Mail counts provider
+acceptance, not inbox placement. The endpoint exposes no user identifiers,
+email addresses, referral codes, payment details or write operations.
+Send no query string, Origin or cookies. Stop on 401 and wait at least
+one minute on 429. The limit is 12 authorized reads per minute.
+
+The Owner and Admins with country access see the overall distribution of verified referred signups
+by country. The issuer records the region supplied by Cloudflare at signup.
+This approximates the network location, which can differ from residence.
+Missing and pre-migration regions are grouped as Unknown. No raw IP address,
+client-provided country or individual location is included in the report.
+
 The directory shows accepted mail, link visits and verified signups by code.
 Select a code for active plan counts and the commission status of each join.
-Review suspicious traffic and payments in the existing billing admin queue.
+The referrer earns 10% on each eligible AI plan payment by a verified friend, including each
+paid renewal. A reversal affects its own payment. The per-person figure
+is cumulative. Signup anomalies do not delay earned commissions. The report shows the ledger amount in USD and the first withdrawal minimum. Withdrawals remain disabled until 2FA and KYC/AML checks can be enforced.
+
+The signed-in dashboard requests the top ten by lifetime earned commission
+every 30 seconds while visible. Billing caches the aggregate for up to 15
+seconds. Only rank, a monthly pseudonym, the viewer's own marker and a
+localized total leave the Worker. Identical totals share a rank. Free plans
+and recoveries do not count. Never seed or simulate changes in production.
+
+Card previews are opt-in and bind a fresh amount and QR to the signed-in
+account. The generic QR card has no financial data. A results card shows the
+cumulative amount, not the balance. The browser draws the card locally.
+No third-party QR service, tracking pixel or screenshot of the account is used.
 
 The account page records a foreground invitation landing only on an explicit
 referral fragment, with a rate limit and browser tracking opt-outs. A restored
@@ -256,9 +383,8 @@ All 69 editions share the same https://app.startupbot.ai/{code} URL. The
 recipient's browser supplies the language. The sender's selection applies to
 email. Legacy /invite/{24-hex-code}/{language} paths stay valid. The web
 Worker redirects only to the account issuer, with the optional code in the
-fragment. A recipient may clear the code before requesting their email OTP.
-The signup tab keeps the code for up to 30 minutes across reloads. Clearing
-the field, leaving signup or signing in removes it.
+fragment. The read-only code survives reloads for up to 30 minutes in the signup tab.
+Signing in clears the invitation. Only direct signup offers an editable field.
 The issuer binds the code to that OTP and conditionally attributes the new
 user in the same batch that spends the OTP and creates the verified account.
 

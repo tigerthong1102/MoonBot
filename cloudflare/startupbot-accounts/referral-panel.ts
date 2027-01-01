@@ -1,34 +1,48 @@
+import { layoutScript, layoutStyles } from "./referral-layout.ts";
+import { highlightStyles, referralHighlights } from "./referral-highlights.ts";
+
 export const referralStyles = `
-main:has(.referrals) { max-width: 840px; margin-top:clamp(24px,5vh,55px) }
+main:has(.referrals) { max-width: 1000px; margin-top:clamp(16px,3vh,28px) }
 main:has(.referrals) .intro { margin-inline: 0 }
-main:has(.referrals) h1 { font-size:clamp(1.45rem,4vw,2rem); text-wrap:balance; overflow-wrap:anywhere }
+main:has(.referrals) h1 { font-size:clamp(1.5rem,4vw,2rem); text-wrap:balance; overflow-wrap:anywhere }
 main:has(.referrals) .intro p { overflow-wrap:anywhere }
-.stack.referrals { container-type:inline-size; padding:0; background:none; border:0; box-shadow:none; gap:21px; grid-template-columns:minmax(0,1fr) }
+.stack.referrals { container-type:inline-size; padding:0; background:none; border:0; box-shadow:none; gap:16px; grid-template-columns:minmax(0,1fr) }
 .referrals :where(span,small,.muted) { font-size:var(--detail) }
 .referrals :where(span,small) { color:var(--muted) }
-.referrals :where(.ref-list,.ref-invite,.ref-metrics) {
+.referrals :where(.ref-list,.ref-invite,.ref-metrics,.ref-balance,.ref-leaders,.ref-regions,.ref-tools) {
   border-radius:18px; border:1px solid var(--line); background:var(--panel);
-  box-shadow:0 4px 20px #17245406; min-width:0
+  box-shadow:0 4px 16px #12285b05; min-width:0; overflow-wrap:anywhere
 }
-.ref-invite { padding:21px; display:grid; grid-template-columns:minmax(0,1fr); gap:13px }
+.ref-invite { container-type:inline-size; padding:21px; display:grid; grid-template-columns:minmax(0,1fr); gap:13px }
 .ref-invite strong { font-weight:600 }
-.ref-link { display:flex; align-items:center; gap:13px; flex-wrap:wrap }
+.ref-link { display:grid; gap:13px; grid-template-columns:minmax(0,1fr) }
+@container (min-width:29rem) {
+  .ref-link { grid-template-columns:minmax(0,1fr) minmax(8rem,32%) }
+}
 .ref-link code {
-  flex:1 1 310px; min-width:0; display:block; user-select:all; font:0.875rem/1.5 ui-monospace,monospace;
-  text-align:left; padding:12px 14px; border-radius:12px; background:var(--bg); color:var(--muted);
+  min-width:0; display:block; align-content:center; user-select:all; font-size:var(--detail); font-variant-numeric:tabular-nums; font-family:inherit;
+  text-align:left; padding:10px 14px; border-radius:12px; background:var(--bg); color:var(--muted);
   border:1px solid var(--line); overflow-wrap:anywhere
 }
 .ref-link code strong { color:var(--accent); white-space:nowrap; font-weight:700 }
 .ref-link code:focus-visible { outline:3px solid var(--focus); outline-offset:2px }
-.ref-link button { flex:0 1 auto; max-width:100%; min-width:min(34%,100%); min-height:47px; padding-inline:21px; border-radius:13px }
+.ref-link button { min-width:0; min-height:var(--control); font-weight:600; padding:10px 12px; border-radius:12px }
+.ref-link .primary { border:1px solid #8381fc; box-shadow:0 3px 10px #4146ca21 }
+.ref-mail { margin:0; display:grid; gap:8px; min-width:0 }
+.ref-mail input { min-width:0; min-height:var(--control) }
+.ref-mail [role=status] { font-size:var(--detail); margin:0; overflow-wrap:anywhere }
+.ref-mail [role=status]:empty { display:none }
+.ref-mail button { color:var(--accent); background:var(--soft); border:1px solid var(--line) }
+.ref-mail button:disabled { opacity:0.65; cursor:not-allowed }
+.ref-balance { padding:21px; display:grid; gap:10px }
+.ref-balance div { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 18px }
+.ref-balance bdi { font-variant-numeric:tabular-nums; font-weight:600 }
+.ref-balance div:first-child { padding-bottom:10px; border-bottom:1px solid var(--line) }
+.ref-balance div:first-child span { color:var(--ink); font-size:var(--title); font-weight:600 }
+.ref-balance div:first-child bdi { color:var(--confirmed); font-size:1.5rem }
+.ref-balance p { font-size:var(--detail); line-height:1.55 }
 .ref-toggle { display:flex; align-items:center; gap:10px; cursor:pointer; min-height:44px; margin-block:-8px }
 .ref-toggle input { margin:0; width:19px; min-height:19px; height:19px; flex-shrink:0; accent-color:var(--action) }
-.ref-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); padding:21px 0 }
-.ref-metrics > div { padding-inline:21px; display:flex; flex-direction:column; gap:8px; justify-content:space-between }
-.ref-metrics > div+div { border-inline-start:1px solid var(--line) }
-.ref-metrics strong { font-size:clamp(1.35rem,3.5vw,1.875rem); font-weight:650; line-height:1.18;
-  font-variant-numeric:tabular-nums; letter-spacing:-0.03em }
-.ref-metrics > div:last-child strong { color:var(--accent) }
 .ref-head,.ref-row { display:grid; gap:16px; grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1.2fr); align-items:center }
 .ref-list { padding:0 21px }
 .ref-head { padding-block:15px; font-weight:550 }
@@ -43,12 +57,6 @@ main:has(.referrals) .intro p { overflow-wrap:anywhere }
 .ref-row[data-state=noCommission] > div:last-child bdi,
 .ref-row[data-state=unavailable] > div:last-child bdi { background:var(--bg); color:var(--muted) }
 .ref-row:is([data-state=approved],[data-state=settled]) > div:last-child bdi { background:var(--confirmed-bg); color:var(--confirmed) }
-.ref-directory { grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px 16px }
-.ref-directory button { grid-column:1/-1; width:100%; text-align:start; border-radius:10px;
-  color:var(--accent); font-weight:600; padding-inline:0; display:flex; align-items:center; gap:8px; justify-content:space-between }
-.ref-directory button::after { content:""; width:7px; height:7px; flex:none; margin-inline-end:8px;
-  border-block-start:2px solid; border-inline-end:2px solid; transform:rotate(45deg) }
-.ref-directory:dir(rtl) button::after { transform:rotate(-45deg) }
 .ref-footer { padding-block:16px; border-top:1px solid var(--line); font-size:var(--detail) }
 .ref-empty { padding-block:34px; text-align:center }
 .referrals .ref-nav { display:flex; flex-wrap:wrap; gap:8px; justify-content:center }
@@ -62,47 +70,121 @@ main:has(.referrals) .intro p { overflow-wrap:anywhere }
   .ref-row > div:first-child { grid-column:1/-1 }
   .ref-head + .ref-row { border:0 }
   .ref-list { padding-inline:16px }
-  .ref-invite { padding:16px }
-  .ref-link code { font-size:0.8125rem; padding-inline:10px }
-  .ref-directory { grid-template-columns:1fr 1fr }
-  .ref-directory > div:last-child { grid-column:1/-1 }
+  .ref-invite,.ref-balance,.ref-pair .ref-leaders { padding:16px }
+  .ref-link code { font-size:var(--detail); padding-inline:10px }
 }
-@container (max-width:42rem) {
-  .ref-link button { flex-basis:100% }
-  .ref-metrics { display:flex; flex-direction:column; padding:3px 16px }
-  .ref-metrics > div { flex-direction:row; flex-wrap:wrap; align-items:center; padding:10px 0 }
-  .ref-metrics span { flex:1 1 7em }
-  .ref-metrics > div+div { border-inline-start:0; border-top:1px solid var(--line) }
-  .ref-metrics strong { font-size:1.15rem; margin-inline-start:auto; max-width:100% }
-}
-`;
+` + highlightStyles + layoutStyles;
 
-export const referralPanel = String.raw`
-async function referrals(panel, mode="report", code, offset=0) {
+export const referralPanel = layoutScript + referralHighlights + String.raw`
+function mailInvite(invite, l, language, sender, draft, setBusy) {
+  const form = el("form",undefined,"ref-mail");
+  const address = el("input");
+  address.type = "email";
+  address.autocomplete = "off";
+  address.dir = "ltr";
+  address.required = true;
+  address.maxLength = 254;
+  address.id = "friend-email";
+  address.value = draft;
+  const label = el("label",l.email);
+  label.htmlFor = address.id;
+  const send = el("button",l.send);
+  send.type = "submit";
+  const result = el("p");
+  result.setAttribute("role","status");
+  const update = () => { send.disabled = !address.value.trim() || !address.validity.valid; };
+  address.oninput = () => { result.textContent = ""; update(); };
+  update();
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (send.disabled || address.disabled || form.inert) return;
+    const email = address.value.trim().toLowerCase();
+    if (sender === email) { result.textContent = l.self; return; }
+    setBusy(true);
+    send.disabled = address.disabled = true;
+    send.textContent = l.sending;
+    result.textContent = "";
+    try {
+      const response = await fetch(portal ? location.pathname : "/v1/friend-invites",{
+        method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(20000),
+        headers:{...(portal && sessionHeaders()),"Content-Type":"application/json","X-StartupBot-Web":"1"},
+        body:JSON.stringify({sender,email,lang:language,...(portal && {action:"invite"})})
+      });
+      if (portal && (response.status===401 || response.status===403 || response.headers.get("x-session-ended")==="1"))
+        return exitPortal();
+      if (response.status === 202 && (await response.json()).accepted === true) {
+        result.textContent = l.accepted.replace("{email}", () => email);
+        address.value = "";
+      } else result.textContent = ({400:l.invalid,401:l.signedOut,403:l.signedOut,429:l.limit})[response.status] || l.failed;
+    } catch { result.textContent=l.failed; }
+    finally { setBusy(false); address.disabled=false; send.textContent=l.send; update(); }
+  };
+  invite.append(add(form,label,add(el("div",undefined,"ref-link"),address,send),result));
+}
+async function referrals(panel, mode="report", code, offset=0, draft="", directoryState={query:"",page:0}) {
   const epoch = viewEpoch;
   const language = referralLocale || lang;
-  const request = body => api("/v1/referrals", {account:user.id, lang:language, ...body});
+  const account=user.id;
+  const request = body => {
+    current(epoch);
+    return api("/v1/referrals", {account, lang:language, ...body});
+  };
+  heading.parentElement.querySelector(".ref-switch")?.remove();
+  document.getElementById("ref-locale")?.remove();
   panel.classList.add("referrals");
   panel.replaceChildren(el("p", "…", "muted"));
   const directory = mode === "directory";
-  const home = () => go("account");
-  const navigate = (mode, code, offset) => {
+  const home = () => portal ? exitPortal() : go("account");
+  const navigate = (target, nextCode, nextOffset, query=directoryState.query) => {
+    const page=target==="directory" ? nextOffset ?? directoryState.page : directoryState.page;
     viewEpoch++;
-    referrals(panel,mode,code,offset);
+    referrals(panel,target,nextCode,target==="directory" ? page : nextOffset,"",{query,page});
   };
   try {
-    const data = await request({action:mode,code,offset});
+    const data = await request({action:mode,code,offset,...(directory && directoryState.query && {search:directoryState.query})});
     current(epoch);
-    const labels = data.labels || referralLabels;
-    referralLabels = labels;
-    const l = { ...labels, mail:t("Emails accepted", "Thư đã tiếp nhận") };
+    if ((directory || code) && Number.isFinite(data.privilegedMs)) {
+      setTimeout(()=>{ if (viewEpoch===epoch && panel.isConnected) home(); },data.privilegedMs);
+    }
+    const labels = data.labels;
+    const l = { ...labels, mail:labels.staff?.mail };
+    const permissions=data.permissions ?? [];
+    const can=key=>permissions.includes(key);
+    const showMoney=!code || can("commissions");
     const metrics = el("div",undefined,"ref-metrics");
     for (const key of ["visits","joins", directory ? "mail" : "paid"]) {
-      const amount = data.totals[key]?.toLocaleString(data.tag);
-      metrics.append(add(el("div"),el("span",l[key]),el("strong",amount ?? "—")));
+      const amount = data.totals?.[key]?.toLocaleString(data.tag);
+      metrics.append(add(el("div"),refIcon(key),el("span",l[key]),el("strong",amount ?? "—")));
     }
-    heading.textContent = directory ? t("All referrals","Tất cả lượt giới thiệu") : l.dashboard;
+    const codeLabel=refLabels[language][1];
+    heading.textContent = code ? codeLabel : directory ? l.staff.all : l.dashboard;
+    const picker=el("select");
+    const locale=add(el("label",undefined,"ref-locale"),refIcon("globe"),picker);
+    locale.id="ref-locale";
+    for (const [id,native,tag] of dashboardLanguages) {
+      const option=el("option",native);
+      option.value=id;
+      option.lang=tag;
+      picker.append(option);
+    }
+    picker.value=language;
+    picker.setAttribute("aria-label",picker.selectedOptions[0].textContent);
+    picker.onchange=()=>{
+      if (picker.disabled) return;
+      referralLocale=picker.value;
+      if (["en","vi"].includes(referralLocale)) lang=referralLocale;
+      viewEpoch++;
+      referrals(panel,mode,code,offset,panel.querySelector("#friend-email")?.value,
+        {...directoryState,draft:panel.querySelector(".ref-find input")?.value});
+    };
+    langButton.after(locale);
     if (data.tag) {
+      document.documentElement.lang=data.tag;
+      document.documentElement.dir=data.dir;
+      if (portal) {
+        const query=language==="en" ? "" : "?lang="+encodeURIComponent(language);
+        history.replaceState(null,"",location.pathname+query);
+      }
       panel.lang=data.tag;
       panel.dir=data.dir;
     }
@@ -112,6 +194,14 @@ async function referrals(panel, mode="report", code, offset=0) {
     subtitle.replaceChildren(el("bdi",code || user.email));
     document.title=heading.textContent+" · StartupBot";
     panel.replaceChildren();
+    if (staffConsole && l.staff) {
+      subtitle.append(el("span",l.staff[data.role],"ref-role"));
+      const target=directory ? l.close : l.staff.all;
+      heading.parentElement.append(button(target,directory ? home : ()=>navigate("directory",undefined,directoryState.page,directoryState.query),"secondary ref-switch"));
+    }
+    if (data.totals) panel.append(metrics);
+    const upper=el("div",undefined,"ref-pair");
+    const lower=el("div",undefined,"ref-pair");
     if (data.link) {
       const invite = el("div",undefined,"ref-invite");
       const input = el("code",data.link);
@@ -137,24 +227,80 @@ async function referrals(panel, mode="report", code, offset=0) {
         timer=setTimeout(()=>{copy.textContent=l.copy;},3000);
       }, "primary");
       copy.setAttribute("aria-live","polite");
-      invite.append(el("strong",l.link),add(el("div",undefined,"ref-link"),input,copy));
+      const title = add(el("div",undefined,"ref-title"),add(el("h2",l.link),refIcon("visits")));
+      if (data.invite && !code) title.append(shareInvitation(panel,request,data,l,false));
+      invite.append(title,add(el("div",undefined,"ref-link"),input,copy));
+      if (data.enrolling) invite.append(el("p",l.freeNote,"ref-rule"));
       const toggle = el("input");
+      // Keep a single form alive until the send or preference write settles.
+      const setBusy = busy => {
+        picker.disabled=toggle.disabled=busy;
+        const form = invite.querySelector(".ref-mail");
+        if (form) form.inert=busy;
+        for (const control of panel.querySelectorAll(".ref-nav .ref-page")) control.disabled=busy;
+      };
+      if (data.invite && !code && !directory) mailInvite(invite, data.invite, language, user.email.trim().toLowerCase(),draft,setBusy);
       toggle.type = "checkbox";
       toggle.checked = data.notify;
       toggle.onchange = async () => {
-        toggle.disabled=true;
+        setBusy(true);
         try { await request({action:"notify", enabled:toggle.checked}); }
         catch (error) { toggle.checked=!toggle.checked; showError(error); }
-        finally { toggle.disabled=false; }
+        finally { setBusy(false); }
       };
       invite.append(add(el("label",undefined,"ref-toggle"),toggle,el("span",l.notify)));
-      panel.append(invite);
+      upper.append(invite);
     }
-    const list = el("div",undefined,"ref-list");
-    panel.append(metrics,list);
-    if (!data.rows.length) list.append(el("p",l.empty,"ref-empty muted"));
+    const list = el("section",undefined,"ref-list");
+    const usd = cents => data.amounts?.[cents] ?? new Intl.NumberFormat(data.tag,{style:"currency",currency:"USD"}).format(cents / 100);
+    if (!directory && data.rewards) {
+      const {earnedCents,balanceCents,minimumCents} = data.rewards;
+      const block = el("section",undefined,"ref-balance");
+      const amount = (label,cents) => add(el("div"),el("span",label),el("bdi",usd(cents)));
+      block.append(amount(l.balance,balanceCents),amount(l.earned,earnedCents));
+      if (!code && minimumCents) block.append(amount(l.firstMinimum,minimumCents));
+      if (!code) block.append(el("p",l.noMinimum,"muted"));
+      if (!code && earnedCents>0) {
+        if (data.invite && data.link) block.append(shareInvitation(panel,request,data,l,true));
+        block.append(el("p",l.payoutRequirements,"muted"));
+        if (!security.twoFactorEnabled) block.append(button("2FA",()=>portal
+          ? location.assign("https://startupbot-accounts.startupbot-pilot-038904.workers.dev/account")
+          : go("factor"),"secondary"));
+      }
+      upper.append(block);
+    }
+    const ranked = data.ranking && !code && !directory;
+    if (upper.childElementCount) panel.append(upper);
+    if (!directory || can("directory")) lower.append(list);
+    const staffReport=directory && (data.role==="owner" || data.role==="admin");
+    if (staffReport && can("directory")) {
+      list.classList.add("ref-top");
+      list.append(directoryHeader(l,directoryState,can("emails"),value=>navigate("directory",undefined,0,value)));
+    }
+    const side=el("div",undefined,"ref-side");
+    if (staffReport && (data.countries || data.ranking)) {
+      if (data.countries) side.append(countryList(data.countries,l,panel.lang));
+      lower.append(side);
+    }
+    if (lower.childElementCount) panel.append(lower);
+    if (ranked) showLeaderboard(lower,request,l,epoch);
+    if (staffReport && data.ranking && side.isConnected) showLeaderboard(side,request,l,epoch,true);
+    if (staffReport && l.staff && (can("teamGrant") || can("apiGrant")) && !offset) {
+      const tools=el("div",undefined,"ref-tools");
+      tools.lang=panel.lang;
+      if (can("teamGrant")) teamControls(tools,request,l.staff,data.role==="owner",permissions);
+      if (can("apiGrant")) keyControls(tools,request,l);
+      panel.append(tools);
+    }
+    if (directory && data.rows.length) {
+      const head = el("div",undefined,"ref-dir-head");
+      head.setAttribute("aria-hidden","true");
+      for (const text of [codeLabel,l.visits,l.joins,l.mail]) head.append(el("span",text));
+      list.append(head);
+    }
+    if (!data.rows.length && (!directory || data.role!=="mod")) list.append(el("p",directory ? l.staff.noResults : l.empty,"ref-empty muted"));
     else if (!directory) {
-      const head = add(el("div",undefined,"ref-head"),...["who","plan","commission"].map(k=>el("span",l[k])));
+      const head = add(el("div",undefined,"ref-head"),...(showMoney ? ["who","plan","commission"] : ["who","plan"]).map(k=>el("span",l[k])));
       head.setAttribute("aria-hidden","true");
       list.append(head);
     }
@@ -162,25 +308,32 @@ async function referrals(panel, mode="report", code, offset=0) {
       const item = el("article",undefined,directory ? "ref-row ref-directory" : "ref-row");
       const cell = (key, value) => add(el("div"),el("span",l[key]),el("bdi",value));
       if (directory) {
-        item.append(button(r.masked + " · " + r.code,()=>navigate("report",r.code),"quiet"),
-          cell("visits",r.visits),cell("joins",r.joins),cell("mail",r.mail));
+        const identity=can("details") ? button("",()=>navigate("report",r.code),"quiet") : el("div",undefined,"quiet");
+        const position=el("span",r.position ? r.position.toLocaleString(panel.lang) : "–","ref-rank");
+        if (r.position) {
+          position.dataset.rank=String(r.position);
+          position.setAttribute("aria-label",l.staff.rank+" "+position.textContent);
+        }
+        identity.append(position,add(el("span"),el("bdi",r.email),el("bdi",r.code)));
+        item.append(identity,cell("visits",r.visits.toLocaleString(panel.lang)),
+          cell("joins",r.joins.toLocaleString(panel.lang)),cell("mail",r.mail.toLocaleString(panel.lang)));
       } else {
         item.dataset.state = r.commission;
         const date = new Date(r.joined).toLocaleDateString(data.tag);
         item.append(add(cell("who",r.masked),el("small",l.date+" · "+date)),
-          cell("plan",r.plan ? r.plan[0].toUpperCase()+r.plan.slice(1) : l.unavailable),
-          cell("commission",l[r.commission] || l.unavailable));
+          cell("plan",r.plan ? r.plan[0].toUpperCase()+r.plan.slice(1) : l.unavailable));
+        if (showMoney) item.append(cell("commission",r.amountCents > 0 ? usd(r.amountCents) : l[r.commission] || l.unavailable));
+        if (r.commission === "settled") item.lastElementChild.append(el("small",l.settled));
       }
       list.append(item);
     }
-    if (!directory) list.append(el("p",l.freeNote,"ref-footer muted"));
     const nav=el("div",undefined,"ref-nav");
     panel.append(nav);
-    if (data.more) nav.append(button(l.more,()=>navigate(mode,code,offset+data.rows.length)));
-    if (offset) nav.append(button(l.back,()=>navigate(mode,code,Math.max(0,offset-20)),"quiet"));
-    if (data.admin && !code) nav.append(button(t("All referrals","Tất cả lượt giới thiệu"),()=>navigate("directory")));
-    nav.append(button(offset ? t("Account","Tài khoản") : l.back,
-      code && !offset ? ()=>navigate("directory") : directory && !offset ? ()=>navigate("report") : home,"quiet"));
+    if (directory && !lower.childElementCount && !panel.querySelector(".ref-tools") && !data.totals) nav.append(el("p",l.unavailable));
+    if (data.more) nav.append(button(l.more,()=>navigate(mode,code,offset+data.rows.length),"primary ref-page"));
+    if (offset) nav.append(button(l.back,()=>navigate(mode,code,Math.max(0,offset-20)),"quiet ref-page"));
+    if (!offset && !directory && !code) nav.append(button(l.back,home,"quiet"));
+    if (portal?.signOut) nav.append(button(portal.signOut[language],signOutLinked,"quiet"));
   } catch (error) {
     if (epoch!==viewEpoch) return;
     panel.replaceChildren(button(t("Back","Quay lại"),home));

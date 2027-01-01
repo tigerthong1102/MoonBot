@@ -74,6 +74,8 @@ it("keeps Tab inside the invite when the browser skips buttons", async () => {
   };
   const copy = button(inviteEdition("en").strings.copy);
   const picker = document.querySelector("select");
+  expect(copy.title).toBe(inviteEdition("en").strings.copy);
+  expect(copy.querySelector(".sr-only")?.textContent).toBe(copy.title);
   expect(tab()).toBe(copy);
   expect(tab(true)).toBe(input);
   type("friend@example.test");

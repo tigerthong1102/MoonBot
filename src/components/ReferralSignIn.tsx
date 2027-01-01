@@ -3,13 +3,26 @@ import { activeLocale, loadLocale } from "@/lib/i18n";
 import { productName } from "@/lib/brand";
 import { inviteEdition } from "../../shared/friend-invite";
 import { ReferralCredentials } from "./ReferralCredentials";
-import entry from "../../cloudflare/browser-app/referral-entry.json";
+import entry from "../../shared/friend-invites/referral-entry.json";
 
 const key = "startupbot.referrals.verifier";
 const issuer = "https://startupbot-accounts.startupbot-pilot-038904.workers.dev/account/referrals";
 const hex = (bytes: Uint8Array) => Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
 
-async function continueAccount(route: string, fragment: string) {
+async function openReport(route: string, destination: string) {
+  if (destination !== route) {
+    const access = await serverFetch(destination, {
+      method: "HEAD", credentials: "same-origin", redirect: "error", cache: "no-store",
+      signal: AbortSignal.timeout(10000),
+    }).catch(() => null);
+    if (access?.ok) { location.replace(destination); return; }
+  }
+  location.replace(route);
+}
+
+// Keep the verifier in this tab. A different tab, an expired ticket or a
+// blocked storage API must fall back to the regular sign-in without a loop.
+async function continueAccount(route: string, fragment: string, destination: string) {
   try {
     if (fragment.startsWith("#continue=")) {
       const code = fragment.slice("#continue=".length);
@@ -27,7 +40,7 @@ async function continueAccount(route: string, fragment: string) {
           const check = await hasSession(route);
           if (check === "authenticated") {
             if (!result.ok) return "conflict";
-            location.replace(route);
+            await openReport(route, destination);
             return "redirected";
           }
         }
@@ -36,7 +49,9 @@ async function continueAccount(route: string, fragment: string) {
       const verifier = hex(crypto.getRandomValues(new Uint8Array(32)));
       const challenge = hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
       sessionStorage.setItem(key, verifier);
-      location.replace(issuer + new URL(route, location.origin).search + "#" + challenge);
+      const target = new URL(issuer + new URL(route, location.origin).search);
+      if (destination !== route) target.searchParams.set("view", "overview");
+      location.replace(target.href + "#" + challenge);
       return "redirected";
     }
   } catch {
@@ -55,18 +70,21 @@ async function hasSession(route: string) {
 }
 
 export async function referralSignIn() {
-  const requested = new URLSearchParams(location.search).get("lang");
+  const params = new URLSearchParams(location.search);
+  const overview = params.get("view") === "overview";
+  const requested = params.get("lang");
   const edition = inviteEdition(requested ?? activeLocale());
   const route = "/referrals?lang=" + encodeURIComponent(edition.id);
   const fragment = location.hash;
-  history.replaceState(null, "", route);
+  const destination = overview ? route.replace("/referrals", "/admin/ref") : route;
+  history.replaceState(null, "", route + (overview ? "&view=overview" : ""));
   const state = await hasSession(route);
   const returning = fragment.startsWith("#continue=");
   if (state === "authenticated" && !returning) {
-    location.replace(route);
+    await openReport(route, destination);
     return null;
   }
-  const handoff = state === "guest" || (returning && state === "authenticated") ? await continueAccount(route, fragment) : null;
+  const handoff = state === "guest" || (returning && state === "authenticated") ? await continueAccount(route, fragment, destination) : null;
   if (handoff === "redirected") return null;
   await loadLocale(edition.tag);
   document.title = edition.strings.dashboard + " · " + productName();
@@ -77,8 +95,8 @@ export async function referralSignIn() {
         <p className="text-sm font-semibold text-ink-secondary">{productName()}</p>
         <h1 className="mt-1 text-[length:var(--sb-title)] font-semibold leading-6 tracking-tight">{edition.strings.dashboard}</h1>
       </header>
-      <ReferralCredentials lang={edition.id} route={route} accountChanged={handoff === "conflict"} />
-      <a href={issuer.replace("/account/referrals", "/account#referrals=") + encodeURIComponent(edition.id)}
+      <ReferralCredentials lang={edition.id} route={route} destination={destination} accountChanged={handoff === "conflict"} />
+      <a href={issuer.replace("/account/referrals", "/account#referrals=") + encodeURIComponent(edition.id) + (overview ? "&view=overview" : "")}
         className="mt-3 flex min-h-11 items-center justify-center text-center text-sm text-accent-text" rel="noreferrer">
         {entry[edition.id as keyof typeof entry][0]}
       </a>

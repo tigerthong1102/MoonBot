@@ -612,6 +612,37 @@ it.each(["signup", "login"])("exchanges native %s for a revocable chat-only devi
   expect((await call("/v1/me", undefined, "", delegated)).status).toBe(401);
 });
 
+async function inviter() {
+  await env.DB.prepare(`INSERT INTO user(id,name,email,emailVerified,createdAt,updatedAt)
+    VALUES('ref-owner','','inviter@example.test',1,datetime('now'),datetime('now'))`).run();
+  const owner = await env.DB.prepare("SELECT code FROM sb_friend_codes WHERE owner='ref-owner'").first<{code:string}>();
+  return owner!.code;
+}
+
+async function expectReferral(ref: string, email: string) {
+  const row = await env.DB.prepare(`SELECT j.code, j.notice FROM sb_friend_joins j
+    JOIN user u ON u.id=j.buyer WHERE u.email=?`).bind(email).first();
+  expect(row).toEqual({ code: ref, notice: "accepted" });
+  expect(messages).toHaveLength(2);
+  expect(messages[1]).toContain("•••on@example.test");
+  expect(messages[1]).not.toContain(email);
+}
+
+it("binds web signup to the original invitation and sends just one masked receipt", async () => {
+  // Deleted mailboxes retain their anti-abuse claim. Use distinct identities per registration.
+  const email = "webperson@example.test";
+  const ref = await inviter();
+  expect((await call("email-otp/send-verification-otp", {email, type:"sign-in", ref})).status).toBe(200);
+  const proof = {email, otp:otp(), password};
+  for (const value of [undefined, "A123456780"]) {
+    expect((await call("sign-in/email-otp", {...proof, ref:value})).status).toBe(401);
+  }
+  expect(await env.DB.prepare("SELECT buyer FROM sb_friend_joins").first()).toBeNull();
+  expect((await call("sign-in/email-otp", {...proof, ref})).status).toBe(200);
+  expect((await call("sign-in/email-otp", {...proof, ref})).status).toBe(401);
+  await expectReferral(ref, email);
+});
+
 describe("native email sign-in", () => {
   async function start() {
     const response = await call("/v1/device/start", { email });
@@ -667,6 +698,20 @@ describe("native email sign-in", () => {
     expect((await browser()).status).toBe(200);
     expect((await checked("mobile/send-code", device)).status).toBe(429);
     expect(messages).toHaveLength(2);
+  });
+
+  it("credits the original invitation only after native verification, never on replay", async () => {
+    const ref = await inviter();
+    const grant = await start();
+    expect((await checked("mobile/send-code", { ...grant, ref })).status).toBe(200);
+    const proof = { ...grant, otp: otp() };
+    for (const value of [undefined, "A123456780"]) {
+      expect((await call("mobile/confirm", { ...proof, ref:value })).status).toBe(401);
+    }
+    expect(await env.DB.prepare("SELECT buyer FROM sb_friend_joins").first()).toBeNull();
+    expect((await call("mobile/confirm", { ...proof, ref })).status).toBe(200);
+    expect((await call("mobile/confirm", { ...proof, ref })).status).toBe(410);
+    await expectReferral(ref, email);
   });
 
   it("creates a verified chat account only after proof and grants one matching device", async () => {
@@ -726,3 +771,49 @@ describe("native email sign-in", () => {
     expect((await call("mobile/confirm", { ...device, otp: proof })).status).toBe(401);
   });
 });
+
+it("web enrollment previews a QR but requires this session, password and a fresh authenticator code before activation",async()=>{
+  const cookie=await signup();
+  const web={"x-startupbot-web":"1"};
+  const {viewId}=await (await call("security",undefined,cookie,web)).json<{viewId:string}>();
+  const prepare=(session:string)=>call("two-factor/prepare",{viewId},session,web);
+  expect((await call("two-factor/prepare",{viewId:"old"},cookie,web)).status).toBe(409);
+  expect((await prepare("")).status).toBe(403);
+  expect((await call("two-factor/prepare",{},cookie)).status).toBe(403);
+  const preview=await prepare(cookie);
+  expect(preview.status).toBe(200);
+  expect(preview.headers.get("cache-control")).toContain("no-store");
+  const data=await preview.json<{qr:string;secret:string;challengeId:string}>();
+  expect(data.qr).toMatch(/^iVBORw0KGgo/);
+  expect(Object.keys(data).sort()).toEqual(["challengeId","qr","secret"]);
+  const state=await env.DB.prepare("SELECT totp,backups,pendingBackups,pendingTotp FROM sb_security").first();
+  expect(state).toMatchObject({totp:null,backups:null,pendingBackups:null});
+  expect(JSON.stringify(state)).not.toContain(data.secret);
+  const token=createOTP(new TextDecoder().decode(base32.decode(data.secret)));
+  const code=await token.totp();
+  const input={challengeId:data.challengeId,code,saved:true};
+  const confirm=(payload:object)=>call("two-factor/confirm",payload,cookie,web);
+  expect((await call("two-factor/verify-totp",{code},cookie,web)).status).toBe(401);
+  expect((await confirm({challengeId:data.challengeId,password,code})).status).toBe(400);
+  expect((await confirm({...input,password,saved:false})).status).toBe(400);
+  expect((await confirm({...input,password,saved:"true"})).status).toBe(400);
+  expect((await confirm(input)).ok).toBe(false);
+  expect((await confirm({...input,password:"incorrect"})).ok).toBe(false);
+  expect((await confirm({...input,password,challengeId:"a".repeat(40)})).ok).toBe(false);
+  expect((await confirm({...input,password,code:"no-code"})).ok).toBe(false);
+  expect((await (await call("security",undefined,cookie)).json())).toMatchObject({twoFactorEnabled:false});
+  const success=await confirm({...input,password,code:await token.totp()});
+  expect(success.status).toBe(200);
+  const result=await success.json<{backupCodes:string[];viewId:string}>();
+  expect(result.viewId).toBeTruthy();
+  expect(result.viewId).not.toBe(viewId);
+  expect(result.backupCodes).toHaveLength(10);
+  expect(result).not.toHaveProperty("qr");
+  expect(result).not.toHaveProperty("secret");
+  expect(success.headers.has("set-auth-token")).toBe(false);
+  const signed=cookies(success);
+  expect(await (await call("security",undefined,signed,web)).json()).toMatchObject({twoFactorEnabled:true,viewId:result.viewId});
+  expect((await prepare(signed)).ok).toBe(false);
+  expect((await prepare(cookie)).ok).toBe(false);
+  expect((await confirm({...input,password})).ok).toBe(false);
+},30000);

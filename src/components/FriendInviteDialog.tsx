@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Globe, X } from "lucide-react";
+import { Check, Globe, X } from "lucide-react";
 import { friendAddress, friendLink, friendInviteResult, inviteEdition, inviteLanguages, type FriendInviteResult } from "../../shared/friend-invite";
 import { useModalDialog } from "@/hooks/use-modal-dialog";
 import { activeLocale, isolateLtr, t as translate } from "@/lib/i18n";
@@ -74,7 +74,7 @@ export function FriendInviteDialog({ sender, close }: { sender: string | null; c
             </select>
           </label>}
           <img src="/startupbot-icon-192.png" alt="" width={80} height={80} />
-          <button type="button" className="ui-icon-button absolute right-2 top-2 size-11 rounded-full bg-raised/65 text-ink hover:bg-raised" aria-label={t.close} onClick={close}>
+          <button type="button" className="ui-icon-button absolute right-2 top-2 size-11 rounded-full bg-raised/65 text-ink hover:bg-raised" title={t.close} aria-label={t.close} onClick={close}>
             <X size={18} aria-hidden="true" />
           </button>
         </header>
@@ -82,17 +82,19 @@ export function FriendInviteDialog({ sender, close }: { sender: string | null; c
           <h2 id="invite-friend-title" className="text-[20px] font-semibold tracking-[-0.01em] text-balance">{t.title}</h2>
           {!sender ? <p role="status">{t.signedOut}</p> : accepted ? <>
             <p role="status" className="text-[14px] text-ink-secondary">{t.accepted.replace("{email}", () => isolateLtr(address.trim()))}</p>
-            <button ref={done} type="button" onClick={close} className="ui-button ui-button-primary ui-button-pill ui-button-lg min-h-11 min-w-20 self-center">{t.done}</button>
-          </> : <form className="flex flex-col gap-3" noValidate onSubmit={e => { e.preventDefault(); void send(); }}>
+            <button ref={done} type="button" onClick={close} title={t.done} className="ui-icon-button size-12 self-center rounded-full bg-ink text-card">
+              <Check size={20} aria-hidden="true" /><span className="sr-only">{t.done}</span>
+            </button>
+          </> : <form className="@container flex flex-col gap-3" noValidate onSubmit={e => { e.preventDefault(); void send(); }}>
             <label htmlFor={emailId} dir={ui.dir} className="text-start text-[14px] font-medium text-ink">{t.email}</label>
-            <div dir={ui.dir} className="flex items-center gap-2">
+            <div dir={ui.dir} className="flex items-center gap-2 @max-[17rem]:flex-col @max-[17rem]:items-stretch">
               <input id={emailId} ref={input} type="email" dir="ltr" autoComplete="off" autoCapitalize="none" spellCheck={false}
                 aria-describedby={error ? "invite-friend-note" : undefined}
                 aria-invalid={Boolean(invalid || self)} value={address} readOnly={busy} onBlur={() => setTouched(true)}
                 onChange={e => { setAddress(e.target.value); setTouched(false); setResult(null); }}
                 className="min-h-11 min-w-0 flex-1 rounded-lg border border-ink-secondary bg-raised px-3 text-[16px] focus:border-focus" />
               <button type="submit" disabled={!email || !!self || !!result}
-                className="ui-button ui-button-primary ui-button-pill min-h-11 min-w-11 max-w-[42%] shrink-0 whitespace-normal sm:px-5">
+                className="ui-button ui-button-primary ui-button-pill min-h-11 min-w-11 max-w-[42%] shrink-0 whitespace-normal @max-[17rem]:max-w-full sm:px-5">
                 {busy ? t.sending : t.send}
               </button>
             </div>

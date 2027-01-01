@@ -1,9 +1,15 @@
+import { Buffer } from "node:buffer";
+import { invitationQR as qrPNG } from "./invite-qr";
+import { referralAccess } from "./referral-access";
+import { pendingStaffLogin, staffContext, requestStaffCodes } from "./staff-verification";
+import type { InviteEnv } from "./referrals";
 import { notifyInviter } from "./referral-notices";
 import { inviteBinding, joinWrites } from "./referrals";
 import type { ControlPlaneAuth } from "../control-plane/src/auth";
 import { HTTPError, json, readBoundedJSON } from "../control-plane/src/http";
 import {
-  constantTimeEqual, digest, enrollment, hashPassword, matchingCounter, recoveryCodes, verifyPassword, z,
+  authenticatorSetup, constantTimeEqual, digest, enrollment, generateRandomString, hashPassword,
+  matchingCounter, recoveryCodes, verifyPassword, z,
 } from "../control-plane/src/standalone-crypto";
 import { type Challenge, attempt, challenge, cleanup, commit, consume, invalid, limit, releaseValidAttempt } from "./challenge";
 import { checkMobileTurnstile } from "./mobile-turnstile";
@@ -18,6 +24,7 @@ const paths = new Set([
   "account-deletion/request-code", "account-deletion/verify-code",
   "email-otp/send-verification-otp", "sign-in/email-otp", "sign-in/email", "two-factor/verify",
   "email-otp/request-password-reset", "email-otp/reset-password", "set-password", "change-password",
+  "two-factor/prepare", "two-factor/confirm",
   "two-factor/enable", "two-factor/verify-totp", "two-factor/disable", "two-factor/generate-backup-codes",
 ]);
 export function isSecurityRoute(path: string, method: string): boolean {
@@ -36,6 +43,8 @@ const requestSchema = z.object({
   otp: z.string().regex(/^\d{8}$/).optional(),
   code: z.string().trim().max(64).optional(),
   challengeId: z.string().length(40).optional(),
+  saved: z.boolean().optional(),
+  viewId: z.string().max(128).optional(),
   password: z.string().max(128).optional(),
   currentPassword: z.string().max(128).optional(),
   newPassword: z.string().max(128).optional(),
@@ -58,7 +67,7 @@ function badRequest(): never {
   throw new HTTPError(400, "invalid_request");
 }
 
-async function security(env: Env, email: string) {
+export async function security(env: Env, email: string) {
   return env.DB.prepare(`SELECT s.*, u.email,
       EXISTS (SELECT 1 FROM sb_require_mfa WHERE userId=s.userId) AS required
     FROM sb_security s JOIN "user" u ON s.userId=u.id
@@ -93,7 +102,7 @@ async function login(req: Request, env: Env, auth: ControlPlaneAuth, userId: str
   return rememberDevice && revision ? remember(req, response, env, userId, revision) : response;
 }
 
-async function passwordMatches(env: Env, email: string, account: Security | null, password?: string) {
+export async function passwordMatches(env: Env, email: string, account: Security | null, password?: string) {
   if (!password) badRequest();
   await limit(env, "password", email, 10, 15 * 60_000);
   if (!account) {
@@ -114,7 +123,7 @@ async function passwordMatches(env: Env, email: string, account: Security | null
   return account;
 }
 
-async function prepareFactor(env: Env, account: Security, code?: string) {
+export async function prepareFactor(env: Env, account: Security, code?: string) {
   const { userId, revision, totp, backups } = account;
   if (!totp || !code) invalid();
   await limit(env, "factor", userId, 10, 5 * 60_000);
@@ -131,6 +140,16 @@ async function prepareFactor(env: Env, account: Security, code?: string) {
   if (rest.length === hashes.length) invalid();
   return env.DB.prepare(`UPDATE sb_security SET backups=?
     WHERE userId=? AND revision=? AND backups=?`).bind(JSON.stringify(rest), userId, revision, backups);
+}
+
+// A browser login is insufficient for staff access. Consume a new authenticator
+// counter atomically with the console grant. Recovery codes never qualify.
+export async function staffFactor(env:Env,user:{id:string;email:string},code:unknown,password?:string) {
+  if (typeof code!=="string" || !/^\d{6}$/.test(code)) invalid();
+  const account=await security(env,user.email);
+  if (!account?.required || !account.totp || account.userId!==user.id) invalid();
+  if (password!==undefined) await passwordMatches(env,user.email,account,password);
+  return {consume:await prepareFactor(env,account,code),revision:account.revision};
 }
 
 async function rotate(env: Env, userId: string, writes: D1PreparedStatement[],
@@ -156,7 +175,7 @@ function credentials(env: Env, userId: string, hash: string, revision: string) {
 
 // This flow can approve only the original short-lived chat grant. It never
 // creates a full account session, a password, a trusted device or a plan.
-async function mobileCode(env: Env, ctx: ExecutionContext, body: Body, language: string, path: string) {
+async function mobileCode(req: Request, env: Env, ctx: ExecutionContext, body: Body, language: string, path: string) {
   const { email, device, secret, otp } = body;
   if (!email || !device || !secret) badRequest();
   const address = await digest(env, "device", email);
@@ -165,7 +184,9 @@ async function mobileCode(env: Env, ctx: ExecutionContext, body: Body, language:
   if (!await env.DB.prepare("SELECT 1 FROM sb_device WHERE " + match).bind(device, address, poll, Date.now()).first())
     return json({ error: "device_expired" }, 410);
   const account = await security(env, email);
-  const binding = await digest(env, "mobile-proof", device, poll, account?.revision ?? "");
+  const ref = !account && path !== "mobile/password" ? body.ref : undefined;
+  const invitation = await inviteBinding(env, ref);
+  const binding = await digest(env, "mobile-proof", device, poll, account?.revision ?? invitation ?? "");
   if (path === "mobile/send-code") {
     await challenge(env, ctx, "mobile", email, binding, true, language);
     return json({ success: true });
@@ -200,7 +221,9 @@ async function mobileCode(env: Env, ctx: ExecutionContext, body: Body, language:
       WHERE u.id=? AND u.email=? AND u.emailVerified=1 AND a.revision IS ?
         AND (a.totp IS NOT NULL OR NOT EXISTS (SELECT 1 FROM sb_require_mfa m WHERE m.userId=u.id)))`)
     .bind(userId, device, address, poll, Date.now(), userId, email, account?.revision ?? null));
-  await commit(env, writes);
+  const referral = !existing && invitation ? await joinWrites(env, req, userId, email, ref, invitation) : [];
+  await commit(env, writes, referral);
+  if (referral.length) ctx.waitUntil(notifyInviter(env, userId));
   return json({ ok: true });
 }
 
@@ -213,6 +236,7 @@ async function signup(req: Request, env: AccountEnv, auth: ControlPlaneAuth, bod
   if (await security(env, email)) invalid();
   const { internalAdapter } = await auth.$context;
   const existing = await internalAdapter.findUserByEmail(email);
+  if (!existing && row.revision !== await inviteBinding(env, body.ref)) invalid();
   if (!existing && !password && env.STARTUPBOT_REQUIRE_PASSWORD === "on") throw new HTTPError(400, "password_required");
   if (existing && !existing.user.emailVerified) invalid();
   const userId = existing?.user.id ?? crypto.randomUUID();
@@ -261,7 +285,30 @@ async function settings(req: Request, env: Env, auth: ControlPlaneAuth, path: st
     await rotate(env, userId, [credentials(env, userId, await hashPassword(body.newPassword), revision)]);
     return login(req, env, auth, userId, revision, true);
   }
-  if (!account) invalid();
+  if (!account || account.userId!==userId) invalid();
+  const prepare=path==="two-factor/prepare";
+  const confirm=path==="two-factor/confirm";
+  if (prepare || confirm) {
+    if (req.headers.get("origin")!==env.BETTER_AUTH_URL || req.headers.get("x-startupbot-web")!=="1" ||
+        req.headers.has("authorization") || !req.headers.has("cookie")) throw new HTTPError(403,"origin_denied");
+    if (account.totp || (confirm && body.saved!==true)) badRequest();
+    if (prepare) {
+      if (body.viewId!==await digest(env,"account-view",userId,sessionId))
+        throw new HTTPError(409,"account_changed");
+      await limit(env,"authenticator-qr",userId,8,freshWindow);
+      const {totpURI,sealed}=await authenticatorSetup(env,userId,email);
+      const challengeId=generateRandomString(40);
+      const qr=Buffer.from(qrPNG(totpURI)).toString("base64");
+      // A preview is not a password-verified enrollment. A distinct session
+      // marker also makes it unusable by the legacy verify-totp endpoint.
+      const saved=await env.DB.prepare(`UPDATE sb_security SET pendingTotp=?,pendingBackups=NULL,
+        pendingSession=?,pendingExpiry=? WHERE userId=? AND revision=? AND totp IS NULL
+        AND EXISTS(SELECT 1 FROM session WHERE id=? AND userId=?)`)
+        .bind(sealed,"qr:"+sessionId+":"+challengeId,Date.now()+freshWindow,userId,account.revision,sessionId,userId).run();
+      if (!saved.meta.changes) invalid();
+      return json({challengeId,qr,secret:new URL(totpURI).searchParams.get("secret")});
+    }
+  }
   if (path !== "two-factor/verify-totp") {
     await passwordMatches(env, email, account, path === "change-password" ? body.currentPassword : body.password);
   }
@@ -284,21 +331,25 @@ async function settings(req: Request, env: Env, auth: ControlPlaneAuth, path: st
   // Persistent schedule proofs bind to the session ID. Reusing it would revive old proofs on regrant.
   function replaceSession(writes: D1PreparedStatement[], result: Record<string, unknown>) {
     return issueSession(req, auth, userId, result, async next => {
+      if (req.headers.get("x-startupbot-web")==="1")
+        result.viewId=await digest(env,"account-view",userId,next);
       await rotate(env, userId, writes, { replacement: { previous: sessionId, next } });
       return true;
     });
   }
-  if (path === "two-factor/verify-totp") {
-    if (!account.pendingTotp || account.pendingSession !== sessionId || !account.pendingExpiry ||
+  if (confirm || path === "two-factor/verify-totp") {
+    const marker=confirm ? "qr:"+sessionId+":"+body.challengeId : sessionId;
+    if (account.totp || !account.pendingTotp || account.pendingSession !== marker || !account.pendingExpiry ||
         account.pendingExpiry <= Date.now() || !body.code) invalid();
     await limit(env, "setup", userId, 5, freshWindow);
     const counter = await matchingCounter(env, userId, account.pendingTotp, body.code);
     if (counter < 0) invalid();
-    const write = env.DB.prepare(`UPDATE sb_security SET totp=pendingTotp,backups=pendingBackups,
+    const codes=confirm ? await recoveryCodes(env,userId) : null;
+    const write = env.DB.prepare(`UPDATE sb_security SET totp=pendingTotp,backups=COALESCE(?,pendingBackups),
       pendingTotp=NULL,pendingBackups=NULL,pendingSession=NULL,pendingExpiry=NULL,revision=?,lastCounter=?
-      WHERE userId=? AND revision=? AND pendingTotp=? AND pendingExpiry>?`)
-      .bind(revision, counter, userId, account.revision, account.pendingTotp, Date.now());
-    return replaceSession([write], { success: true });
+      WHERE userId=? AND revision=? AND totp IS NULL AND pendingTotp=? AND pendingSession=? AND pendingExpiry>?`)
+      .bind(codes?.backups ?? null,revision,counter,userId,account.revision,account.pendingTotp,marker,Date.now());
+    return replaceSession([write], codes ? {success:true,backupCodes:codes.backupCodes} : {success:true});
   }
   if (path === "two-factor/disable" && account.required) throw new HTTPError(403, "mfa_required");
   const factor = await prepareFactor(env, account, body.code);
@@ -315,7 +366,7 @@ async function settings(req: Request, env: Env, auth: ControlPlaneAuth, path: st
   return remember(req, response, env, userId, revision);
 }
 
-export async function handleSecurity(req: Request, env: Env, auth: ControlPlaneAuth, ctx: ExecutionContext) {
+export async function handleSecurity(req: Request, env: InviteEnv, auth: ControlPlaneAuth, ctx: ExecutionContext) {
   const pathname = new URL(req.url).pathname;
   if (!isSecurityRoute(pathname, req.method)) return null;
   const path = pathname.slice("/api/auth/".length);
@@ -328,7 +379,12 @@ export async function handleSecurity(req: Request, env: Env, auth: ControlPlaneA
     const session = await current(req, auth);
     if (!session) throw new HTTPError(401, "unauthorized");
     const account = await security(env, session.user.email);
-    return json({ hasPassword: !!account, twoFactorEnabled: !!account?.totp, twoFactorRequired: !!account?.required });
+    const staff=account?.required && req.headers.get("x-startupbot-web")==="1" && !req.headers.has("authorization")
+      ? (await referralAccess(env,session.user)).role!=="member" : false;
+    return json({ hasPassword: !!account, twoFactorEnabled: !!account?.totp, twoFactorRequired: !!account?.required,
+      ...(req.headers.get("x-startupbot-web")==="1" && !req.headers.has("authorization") &&
+        {viewId:await digest(env,"account-view",session.user.id,session.session.id)}),
+      ...(staff && {referralStaff:true}) });
   }
   if (path.startsWith("account-deletion/")) {
     const session = await current(req, auth);
@@ -340,6 +396,8 @@ export async function handleSecurity(req: Request, env: Env, auth: ControlPlaneA
   if (!result.success) badRequest();
   const body = result.data;
   const { email, otp, password, code, challengeId } = body;
+  const browser=req.headers.get("x-startupbot-web")==="1" && req.headers.get("origin")===env.BETTER_AUTH_URL &&
+    !req.headers.has("authorization");
   const source = req.headers.get("cf-connecting-ip") || "local";
   await limit(env, "ip", source, 30);
   ctx.waitUntil(cleanup(env));
@@ -349,7 +407,7 @@ export async function handleSecurity(req: Request, env: Env, auth: ControlPlaneA
     case "mobile/send-code":
     case "mobile/confirm":
     case "mobile/password":
-      return mobileCode(env, ctx, body, language, path);
+      return mobileCode(req, env, ctx, body, language, path);
     case "email-otp/send-verification-otp":
     case "email-otp/request-password-reset": {
       if (!email) badRequest();
@@ -367,12 +425,32 @@ export async function handleSecurity(req: Request, env: Env, auth: ControlPlaneA
       if (!email) badRequest();
       const account = await passwordMatches(env, email, await security(env, email), password);
       if (!account.totp && await trusted(req, env, account.userId, account.revision)) return login(req, env, auth, account.userId, account.revision);
+      if (browser && account.required && account.totp) {
+        const user={id:account.userId,email};
+        const access=await referralAccess(env,user);
+        if (access.role!=="member") return json(await requestStaffCodes(env,user,access,ctx,language,{revision:account.revision}));
+      }
       const kind = account.totp ? "totp" : "email-otp";
       const id = await challenge(env, ctx, kind, email, account.revision, true, language);
       return json({ challenge: kind, challengeId: id });
     }
     case "two-factor/verify": {
       if (!challengeId || !code) badRequest();
+      if (otp && browser) {
+        const row=await attempt(env,{challengeId,scope:"staff"},otp);
+        const account=await security(env,row.email);
+        if (!account?.required || !account.totp) invalid();
+        const user={id:account.userId,email:row.email};
+        const access=await referralAccess(env,user);
+        if (access.role==="member" || row.revision!==await staffContext(env,user.id,access,account.revision)) invalid();
+        const factor=await staffFactor(env,user,code);
+        if (factor.revision!==account.revision) invalid();
+        return issueSession(req,auth,user.id,{staffVerified:true},async sessionId=>{
+          await commit(env,[consume(env,row),factor.consume,
+            await pendingStaffLogin(env,sessionId,user.id,access,factor.revision)]);
+          return true;
+        });
+      }
       const row = await attempt(env, { challengeId }, code);
       const account = await security(env, row.email);
       if (!account || row.revision !== account.revision || !!account.totp !== (row.purpose === "totp")) invalid();

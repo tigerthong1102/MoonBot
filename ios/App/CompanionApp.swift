@@ -199,6 +199,7 @@ struct RootView: View {
                 )
             }
         }
+        .modifier(FriendInvitePresenter())
         .background(Color(uiColor: .systemBackground).ignoresSafeArea())
         .onChange(of: session.pairingInvite) { _, invite in
             guard invite != nil else { return }

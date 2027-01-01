@@ -104,6 +104,8 @@ test("managed modules add no unreviewed provider transports or external SDK impo
     [...dependencies].sort(),
     [
       "../../../electron/control-plane-client.mjs",
+      "../../../shared/friend-invites/currency.mjs",
+      "../../../shared/friend-invites/rewards.mjs",
       "../account-usage.mjs",
       "../ledger.mjs",
       "../mobile-ai-routines.mjs",

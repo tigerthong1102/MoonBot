@@ -480,6 +480,12 @@ describe("connector grants persistence", () => {
         { pinned: true }, { ...patch, requireAvailableModel: true },
       ]);
       request.mockClear();
+      const recoverySnapshot = { bot: { instanceId: "codex", model: "old" }, thread: null };
+      await persistBotUpdate("bot-1", { ...patch, recoverySnapshot }, signal, request);
+      expect(request.mock.calls.map(([, init]) => JSON.parse(String(init?.body)))).toEqual([
+        { ...patch, recoverySnapshot, requireAvailableModel: true },
+      ]);
+      request.mockClear();
       const rejected = vi.fn(async () => { throw new Error("Profile update denied"); });
       await expect(persistBotUpdate("bot-1", { ...patch, title: "Scout" }, signal, rejected)).rejects.toThrow("Profile update denied");
       expect(rejected).toHaveBeenCalledTimes(1);

@@ -369,6 +369,8 @@ describe("harness HTTP API", () => {
       for (const invalid of [{ approvalMode: "full" }, { keepThreadModels: false }, { requireAvailableModel: false }, { threadId: "" }]) {
         expect((await changeDefault(invalid)).status).toBe(403);
       }
+      expect((await changeDefault({ recoverySnapshot: { bot: claude("stale"), thread: null } })).status).toBe(409);
+      expect((await changeDefault({ recoverySnapshot: { bot: claude("stale"), thread: claude("thread-pick") } })).status).toBe(403);
       const changed = await changeDefault({});
       expect(changed.status).toBe(200);
       const profile = (await changed.json() as { bot: WireBot }).bot;
@@ -385,6 +387,13 @@ describe("harness HTTP API", () => {
         expect(thread(team.body.bot, follower.threadId), model).toEqual({ model, follows: true });
         expect(thread(team.body.bot, bot.threadId), model).toEqual({ model, follows: true });
       }
+      const recover = (threadId: string, previous: string) => api("PATCH", `/api/bots/${bot.id}`, {
+        threadId, keepThreadModels: true, modelSelection: claude("team-start"),
+        recoverySnapshot: { bot: claude(previous), thread: null },
+      });
+      expect((await recover(follower.threadId, "old-default")).status).toBe(409);
+      expect((await recover(onScreen.threadId, "team-start")).status).toBe(409);
+      expect((await recover(follower.threadId, "team-start")).status).toBe(200);
       for (const snapshot of [
         { bot: claude("team-start"), thread: claude("stale-pin") },
         { bot: claude("stale-default"), thread: claude("thread-pick") },

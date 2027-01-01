@@ -126,16 +126,21 @@ function contradictsCash(text: string, unit: string, selected?: { jobs: string[]
   const labels = new Set(["it", "this plan", "the plan", "phương án này"]);
   if (selected.cover) {
     const cover = normalize(selected.cover);
-    for (const join of [" + ", " with ", " với "]) labels.add(jobs + join + cover);
+    if (!jobs) labels.add(cover);
+    else for (const join of [" + ", " with ", " với "]) labels.add(jobs + join + cover);
   } else if (jobs) labels.add(jobs);
   const currency = normalize(unit);
   const symbols: Record<string, string> = { "€": "eur", "$": "usd", "£": "gbp", "¥": "jpy", "₫": "vnd" };
   const wrongUnit = (value?: string) => value && value !== currency && symbols[value] !== currency;
   for (const clause of normalize(text).split(/[;!?。\n]|\.(?=\s|$)/u)) {
     const claim = /^(.{1,180}?) (?:leaves|will leave|còn(?: lại)?) (?:([\p{L}\p{Sc}]+) ?)?([+−-]?\d+(?:[.,]\d+)*)(?: ?([\p{L}\p{Sc}]+))?? (free(?: cash)?|in free cash|above (?:the )?(?:floor|minimum)|khả dụng|trên mức (?:tối thiểu|sàn))(?!\p{L})/u.exec(clause.trim());
-    if (!claim || !labels.has(claim[1]!)) continue;
+    if (!claim || !labels.has(claim[1]!.replace(/\s*\+\s*/gu, " + "))) continue;
+    const tail = clause.trim().slice(claim[0].length);
+    if (/(?:^|[ ,])(?:if|unless|assuming|provided|without|should|nếu|giả sử|khi) /u.test(tail)) continue;
     if (wrongUnit(claim[2]) || wrongUnit(claim[4])) return true;
-    const expected = /^(?:above|trên)/u.test(claim[5]!) ? selected.cashAboveFloor : selected.cash;
+    const headroom = /^(?:above|trên)/u.test(claim[5]!) ||
+      /^ (?:above (?:the )?(?:floor|minimum)|trên mức (?:tối thiểu|sàn))(?!\p{L})/u.test(tail);
+    const expected = headroom ? selected.cashAboveFloor : selected.cash;
     // Books use whole units. Accept grouped thousands and zero cents in
     // either locale, never round a conflicting amount to the ledger value.
     const value = claim[3]!.replace("−", "-");

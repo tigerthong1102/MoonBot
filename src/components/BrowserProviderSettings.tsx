@@ -42,6 +42,8 @@ function BotModel({ bot, bots, changeBot, instances }: {
   const value=pending || current;
   const instance=instances.find(i=>value.startsWith(i.instanceId+":"));
   const option=instance?.models.options.find(o=>instance.instanceId+":"+o.id===value);
+  const scope=threadOnly && task ? t("memoryPage.thisThread")+" · "+task.title : modelScopeLabel("model.section.default");
+  const modelName=instance && option ? instance.displayName+" · "+(option.label || option.id) : value+" · "+t("model.simple.unavailable");
   const [nextLevel,changeLevel]=useState<string>();
   const levels=option?.effortLevels??[];
   const level=nextLevel ?? (value===current?selected.effort:"") ?? "";
@@ -72,7 +74,7 @@ function BotModel({ bot, bots, changeBot, instances }: {
             onChange={e=>changeBot(e.target.value)} className="flex-1 min-w-0">
             {bots.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}
           </Select>}
-          {task && <Select aria-label={threadOnly ? t("memoryPage.thisThread") + " · " + task.title : modelScopeLabel("model.section.default")} data-model-scope="" className="flex-1 min-w-0"
+          {task && <Select aria-label={scope} data-model-scope="" className="flex-1 min-w-0"
             value={threadOnly?"thread":"bot"} disabled={busy}
             onChange={e=>{setThreadOnly(e.target.value==="thread");setPending("");changeLevel(undefined);setState("idle");}}>
             <option value="bot">{modelScopeLabel("model.section.default")}</option>
@@ -80,9 +82,9 @@ function BotModel({ bot, bots, changeBot, instances }: {
           </Select>}
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <Select aria-label={t("model.simple.model")} data-web-model="" search={search} dir="ltr" className="flex-1 min-w-0" disabled={busy}
+          <Select aria-label={[scope, t("model.simple.model"), modelName].join(" · ")} data-web-model="" search={search} dir="ltr" className="flex-1 min-w-0" disabled={busy}
             value={value} onChange={e=>{setPending(e.target.value);changeLevel(undefined);setState("idle");}}>
-            {!option && <option disabled value={value}>{value} · {t("model.simple.unavailable")}</option>}
+            {!option && <option disabled value={value}>{modelName}</option>}
             {instances.map(i=><optgroup key={i.instanceId} label={i.displayName}>
               {i.models.options.map(o=><option key={o.id} value={i.instanceId+":"+o.id}>{i.displayName} · {o.label || o.id}</option>)}
             </optgroup>)}

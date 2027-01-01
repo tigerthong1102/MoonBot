@@ -67,7 +67,7 @@ export type BotUpdatePatch = Partial<
   applyToAllThreads?: boolean;
   keepThreadModels?: boolean;
   /** A Company repair is valid only for the unavailable models the owner saw. */
-  recoverySnapshot?: { bot: Bot["modelSelection"]; thread: Bot["modelSelection"] };
+  recoverySnapshot?: { bot: Bot["modelSelection"]; thread: Bot["modelSelection"] | null };
   /** With modelSelection: the thread this client shows. Body only: Bot.threadId is the server's selection. */
   threadId?: string;
   /** The conversation to make main ("Set as main thread"); null clears it. Body only: the bot shows it as mainThreadId. */
@@ -247,6 +247,13 @@ export function createBotPatchQueue(options: BotPatchQueueOptions): BotPatchQueu
         idleWaiters: [],
       };
       entries.set(botId, entry);
+      // Scope belongs to one selection. A newer pick replaces all three
+      // fields together, even when a queued snapshot is no longer needed.
+      if (hasOwn(patch, "modelSelection")) {
+        delete entry.pending.threadId;
+        delete entry.pending.keepThreadModels;
+        delete entry.pending.recoverySnapshot;
+      }
       entry.pending = { ...entry.pending, ...patch };
       if (hasOwn(patch, "approvalMode") && !hasOwn(patch, "applyToAllThreads")) delete entry.pending.applyToAllThreads;
       // A private Full/Custom grant cannot be cancelled once it crosses the Electron bridge.
@@ -348,11 +355,11 @@ export function flushWhenLeaving(queue: Pick<BotPatchQueue, "flushAll">, target:
 
 // The paired endpoint accepts the default model only as a standalone, thread-bound choice.
 export function pairedAgentUpdate(patch: BotUpdatePatch) {
-  const { modelSelection, threadId, keepThreadModels, ...other } = patch;
-  if (!threadId || !keepThreadModels || !modelSelection || "approvalMode" in other || "applyToAllThreads" in other ||
+  const { modelSelection, threadId, keepThreadModels, recoverySnapshot, ...other } = patch;
+  if (!threadId || !keepThreadModels || !modelSelection || recoverySnapshot?.thread || "approvalMode" in other || "applyToAllThreads" in other ||
       "autoApprove" in other || "alwaysAllow" in other || "acknowledgeLocalAuto" in other) return null;
   return {
-    model: { modelSelection, threadId, keepThreadModels, requireAvailableModel: true },
+    model: { modelSelection, threadId, keepThreadModels, requireAvailableModel: true, ...(recoverySnapshot && { recoverySnapshot }) },
     other: Object.keys(other).length ? other : undefined,
   };
 }

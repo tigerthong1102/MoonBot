@@ -2628,7 +2628,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             botPatchQueue.enqueue(
               action.botId,
               { modelSelection: action.selection, threadId: action.recover?.threadId ?? botBeforeUpdate.switchingTo ?? botBeforeUpdate.threadId,
-                ...(action.recover ? { recoverySnapshot: action.recover.snapshot } : { keepThreadModels: true }), ...(action.resetApprovalToAsk ? { approvalMode: "ask" as const, autoApprove: false, alwaysAllow: [] } : {}) },
+                ...(!action.recover?.snapshot.thread && { keepThreadModels: true }), ...(action.recover && { recoverySnapshot: action.recover.snapshot }), ...(action.resetApprovalToAsk ? { approvalMode: "ask" as const, autoApprove: false, alwaysAllow: [] } : {}) },
               botBeforeUpdate,
             );
           }

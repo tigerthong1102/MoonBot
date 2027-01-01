@@ -91,8 +91,12 @@ describe("Company models in the connected Organisation panel", () => {
     expect(fixture.dispatch).not.toHaveBeenCalled();
     action!.props.onClick!(); await flush();
     expect(fixture.dispatch.mock.calls).toEqual([
-      [{ type: "setModel", botId: "b1", selection: { instanceId: "company.fixture.anthropic", model: "company-claude" } }],
-      [{ type: "setModel", botId: "b3", selection: { instanceId: "company.fixture.anthropic", model: "company-claude" } }],
+      [{ type: "setModel", botId: "b1",
+        recover: { threadId: "b1-thread", snapshot: { bot: { instanceId: "claude", model: "saved-model" }, thread: null } },
+        selection: { instanceId: "company.fixture.anthropic", model: "company-claude" } }],
+      [{ type: "setModel", botId: "b3",
+        recover: { threadId: "b3-thread", snapshot: { bot: { instanceId: "removed-instance", model: "saved-model" }, thread: null } },
+        selection: { instanceId: "company.fixture.anthropic", model: "company-claude" } }],
     ]);
     expect(render().html).toContain("Now using Company · Fixture Company · Claude: Scout, Maus");
   });
@@ -145,6 +149,8 @@ describe("Company models in the connected Organisation panel", () => {
     expect(view.html).toContain("does not allow the Claude engine");
     const action = view.nodes.find((node) => node.type === "button" && node.props.children === "Use Company · Fixture Company · OpenRouter for 1 bot that can’t run");
     action!.props.onClick!(); await flush();
-    expect(fixture.dispatch).toHaveBeenCalledExactlyOnceWith({ type: "setModel", botId: "b2", selection: { instanceId: "company.fixture.openrouter", model: "fixture/router" } });
+    expect(fixture.dispatch).toHaveBeenCalledExactlyOnceWith({ type: "setModel", botId: "b2",
+        recover: { threadId: "b2-thread", snapshot: { bot: { instanceId: "grok", model: "saved-model" }, thread: null } },
+        selection: { instanceId: "company.fixture.openrouter", model: "fixture/router" } });
   });
 });

@@ -507,20 +507,36 @@ describe("Ken operating review", () => {
       const { table } = JSON.parse(prompt.split("\n").at(-1)!).data;
       const cash = table[1].cash;
       return answer.replace("Prioritize 70 cash", "Phương án này còn lại " + cash + " EUR khả dụng. Phương án này còn lại " +
-        (cash - 30) + " EUR trên mức tối thiểu. This plan leaves EUR " + cash + ".00 in free cash. It leaves € " + cash + " free.");
+        (cash - 30) + " EUR trên mức tối thiểu. This plan leaves EUR " + cash + ".00 in free cash. It leaves € " + cash + " free. It leaves EUR 35 free if the advance is delayed. It leaves EUR " + (cash - 30) + " free above the floor.");
     } }) });
     expect(s.results).toHaveLength(1);
   });
 
-  it.each([false, true])("ties cash claims to the protection as well as the jobs, incorrect=%s", async incorrect => {
+  it("rejects total free cash misreported as free above the floor", async () => {
+    const { s, host } = fixture();
+    const d = host.dispatch();
+    ingest(s, unrestrictedStatement(), first);
+    await processDue(s, first, { ...host, dispatch: () => ({ ...d, ask: async (who, stage, prompt) => {
+      const answer = await d.ask(who, stage, prompt);
+      if (stage !== "decision") return answer;
+      const { table } = JSON.parse(prompt.split("\n").at(-1)!).data;
+      return answer.replace("Prioritize 70 cash", "This plan leaves EUR " + table[1].cash + " free above the floor.");
+    } }) });
+    expect(s.invalidDecision).toBe(true);
+  });
+
+  it.each([
+    ["A", "A with M", 41, false], ["A", "A with M", 45, true], ["A", "A+M", 41, false],
+    ["A", "A+M", 45, true], ["", "M", 66, false], ["", "M", 70, true],
+  ] as const)("ties claims for %s to protection %s at %i, incorrect=%s", async (job, name, amount, incorrect) => {
     const { s, host } = fixture();
     const d = host.dispatch();
     ingest(s, unrestrictedStatement(), first);
     await processDue(s, first, { ...host, dispatch: () => ({ ...d, ask: async (who, stage, prompt) => {
       if (stage !== "decision") return d.ask(who, stage, prompt);
       const { table } = JSON.parse(prompt.split("\n").at(-1)!).data;
-      const pick = table.find((row: { jobs: string[]; cover: string }) => row.jobs.join() === "A" && row.cover === "M").pick;
-      return JSON.stringify({ pick, basis: "A leaves EUR 45 free. A with M leaves EUR " + (incorrect ? 45 : 41) + " free.",
+      const pick = table.find((row: { jobs: string[]; cover: string }) => row.jobs.join() === job && row.cover === "M").pick;
+      return JSON.stringify({ pick, basis: "A leaves EUR 45 free. " + name + " leaves EUR " + amount + " free.",
         next: "Verify costs", reverse: "If costs rise" });
     } }) });
     expect(s.results).toHaveLength(incorrect ? 0 : 1);

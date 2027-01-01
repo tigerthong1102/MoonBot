@@ -154,7 +154,7 @@ form {
 input {
   width: 100%;
   min-width: 0;
-  border: 1px solid color-mix(in srgb,var(--control-line) 68%,var(--line));
+  border: 1px solid var(--control-line);
   border-radius: 12px;
   background: var(--panel);
   color: var(--ink);
@@ -837,7 +837,8 @@ async function api(path, body, guard = true) {
   return data;
 }
 let staffUntil=0;
-function overviewURL(staff,language,explicit=false) {
+function overviewURL(staff,language) {
+  const explicit=referralLocale || invitation.get("lang")===language;
   const base="https://app.startupbot.ai"+(staff ? "/admin/ref" : "/referrals");
   return base+"?connect=start"+(!explicit && language==="en" ? "" : "&lang="+encodeURIComponent(language));
 }
@@ -890,7 +891,7 @@ async function signed(staffVerified=false) {
   setup = null;
   if (security.hasPassword && !webLogin && !deviceCode && !deviceExpired &&
       ((staffVerified && security.referralStaff && !returnPage) || returnPage==="referrals")) {
-    location.replace(overviewURL(security.referralStaff && (returnPage!=="referrals" || invitation.get("view")==="overview"),referralLocale || lang,!!referralLocale));
+    location.replace(overviewURL(security.referralStaff && (returnPage!=="referrals" || invitation.get("view")==="overview"),referralLocale || lang));
     return;
   }
   const next = !security.hasPassword ? "password" : webLogin ? "web" : deviceCode ? "device" : deviceExpired ? "deviceExpired" : returnPage || "account";

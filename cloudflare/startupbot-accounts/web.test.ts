@@ -1046,6 +1046,22 @@ test("saving a key manually works without downloading and a new QR needs a new a
   } finally { await f.close(); }
 });
 
+test("switching from Vietnamese to English preserves that choice on either report", async () => {
+  for (const staff of [false, true]) {
+    const f = await fixture(path => {
+      if (path === "/api/auth/get-session") return { data: { user: { id: "qa", email: "qa@example.test" } } };
+      assert.equal(path, "/api/auth/security");
+      return { data: { hasPassword: true, referralStaff: staff } };
+    }, "", { browserLanguage: "vi-VN" });
+    try {
+      await f.click("English");
+      const link = f.window.document.querySelector<HTMLAnchorElement>(staff ? "a.staff-overview" : "a.secondary");
+      const report = staff ? "/admin/ref" : "/referrals";
+      assert.equal(link?.href, "https://app.startupbot.ai" + report + "?connect=start&lang=en");
+    } finally { await f.close(); }
+  }
+});
+
 test("account sign-in preserves explicit English and routes only staff to the overview", async () => {
   for (const [staff, overview, route] of [
     [true, true, "/admin/ref"],

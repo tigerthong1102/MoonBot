@@ -146,7 +146,7 @@ main:has(.referrals) #subtitle { grid-column:1; display:flex; gap:8px; align-ite
 .ref-side { display:grid; gap:var(--space); min-width:0 }
 .ref-find { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:16px 0 0 }
 .ref-find form { display:flex; flex:1 1 18rem; max-width:24rem; gap:0; align-items:center; background:var(--bg);
-  border:1px solid var(--line); border-radius:12px; min-width:0 }
+  border:1px solid var(--control-line); border-radius:12px; min-width:0 }
 .ref-find form:focus-within { border-color:var(--accent) }
 .ref-find input { min-width:0; font-size:1rem; flex:1; background:none; border:none; padding:8px 0; min-height:42px }
 .ref-find input::-webkit-search-cancel-button { display:none }

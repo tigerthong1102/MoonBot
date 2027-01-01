@@ -6,9 +6,10 @@ import entry from "../../shared/friend-invites/referral-entry.json";
 import dashboard from "../../shared/friend-invites/referral-dashboard.json";
 import { locales } from "@/locales";
 import { decimalDigits } from "@/lib/decimal-digits";
+import { twMerge } from "tailwind-merge";
 import { FIELD } from "./cloud-buy/parts";
 
-const input = FIELD + " web-credential min-h-12 min-w-0 text-base";
+const input = twMerge(FIELD, "web-credential min-h-12 min-w-0 border-ink-secondary text-base");
 const action = "ui-button ui-button-primary ui-button-lg min-h-12 whitespace-normal";
 type Method = "email" | "password";
 type Challenge = { id: string; email: string; factor: boolean; until: number };

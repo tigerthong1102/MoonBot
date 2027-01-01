@@ -954,8 +954,10 @@ final class ThreadNavigationUITests: XCTestCase {
         let app = launchPreview(standalone: true, computerHelp: true, home: true,
                                 chiefEmpty: true, chiefLegacyTitle: true)
         app.primaryTab("AI Agents").tap()
-        let ken = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "Ken", "CEO")).firstMatch
+        let ken = app.buttons["roster-bot.fixture-chief"]
         XCTAssertTrue(ken.waitForExistence(timeout: 5))
+        XCTAssertTrue(ken.label.contains("Ken"))
+        XCTAssertFalse(ken.label.contains("CEO"))
         ken.tap()
         assertThread("Ken", in: app)
         let header = app.buttons["thread-switcher"]

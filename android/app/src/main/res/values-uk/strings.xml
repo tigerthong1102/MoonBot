@@ -508,7 +508,7 @@
     <string name="twin_profile_review">Зберегти для перевірки</string>
     <string name="phone_twin_sensitive">Перед збереженням видаліть облікові або платіжні дані. Заблокований вміст не збережено.</string>
     <string name="usage_account">Обліковий запис</string>
-    <string name="usage_add_ai_credits">Кредити StartupBot</string>
+    <string name="usage_add_ai_credits">Купити Startup AI Credit</string>
     <string name="usage_billing">Оплата</string>
     <string name="usage_plan_period_end">Кінець поточного періоду</string>
     <string name="usage_plan_auto_renew">Автоматичне поновлення</string>

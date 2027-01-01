@@ -36,6 +36,12 @@ class MobilePlusTest {
     @Volatile private var planCode = 200
     @Volatile private var reply = "{\"text\":\"One\"}\n{\"text\":\" two\"}\n{\"done\":true}\n"
     @Volatile private var beforeResponse = {}
+    private val code = "ab12".repeat(16)
+    private val subscription = active.replaceFirst("{", """{"chatScope":"$code",""")
+    private val renewing = subscription.replaceFirst("{", """{"autoRenew":true,""")
+    private val cancelled = subscription.replaceFirst("{", """{"autoRenew":false,""")
+    @Volatile private var handoff = """{"code":"$code"}"""
+    @Volatile private var handoffStatus = 200
     private val http = OkHttpClient.Builder().addInterceptor { chain ->
         val req = chain.request()
         starts.add(req)
@@ -44,6 +50,10 @@ class MobilePlusTest {
             "/.well-known/openmausbot/environment" -> """{"environmentId":"startupbot-mobile:$base","label":"Fixture"}"""
             "/api/mobile-history" -> """{"account":"fixture","historyGeneration":$generation}"""
             "/api/mobile-plan/status" -> status
+            "/api/mobile-plan/handoff" -> {
+                beforeResponse()
+                handoff
+            }
             "/api/mobile-plan/draft" -> {
                 type = "application/x-ndjson; charset=utf-8"
                 beforeResponse()
@@ -51,7 +61,11 @@ class MobilePlusTest {
             }
             else -> throw java.io.IOException("Unexpected test request")
         }
-        val code = if (req.url.encodedPath.startsWith("/api/mobile-plan/")) planCode else 200
+        val code = when {
+            req.url.encodedPath == "/api/mobile-plan/handoff" -> handoffStatus
+            req.url.encodedPath.startsWith("/api/mobile-plan/") -> planCode
+            else -> 200
+        }
         Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(code).message("Fixture")
             .header("Content-Type", type)
             .body(body.toResponseBody(type.toMediaType())).build()
@@ -88,6 +102,334 @@ class MobilePlusTest {
     }
 
     private fun Request.payload() = Buffer().also { requireNotNull(body).writeTo(it) }.readUtf8()
+
+    @Test fun billingBindsExplicitSelectionsToTheCurrentGatewaySessionAndHistory() = runTest {
+        val session = session(backgroundScope)
+        val scope = assertNotNull(session.accountWorkspaceScope)
+        status = active.replaceFirst("{", """{"autoRenew":false,""")
+        val view = assertNotNull(session.mobileBilling(scope))
+        assertEquals(BillingTarget.Plus, view.current)
+        assertFalse(view.permits(BillingTarget.Plus))
+        assertFalse(view.permits(BillingTarget.Starter))
+        assertFalse(session.openMobileBilling(view, BillingTarget.Plus, "vi") { fail() })
+        assertTrue(starts.none { it.url.encodedPath.endsWith("/handoff") })
+        val targets = listOf(BillingTarget.Pro, BillingTarget.Billing)
+        for (target in targets) {
+            val language = if (target == BillingTarget.Pro) "vi" else "de"
+            assertTrue(session.openMobileBilling(view, target, language) { it == code })
+        }
+        val sent = starts.filter { it.url.encodedPath.endsWith("/handoff") }
+        assertEquals(targets.size, sent.size)
+        for ((target, req) in targets.zip(sent)) {
+            assertEquals("$base/api/mobile-plan/handoff", req.url.toString())
+            assertEquals("POST", req.method)
+            assertEquals("no-store", req.header("Cache-Control"))
+            assertEquals("application/json", req.header("Accept"))
+            assertEquals("3", req.header("X-StartupBot-History-Generation"))
+            assertEquals("Bearer sb_mobile_fixture", req.header("Authorization"))
+            assertTrue(requireNotNull(req.body).isOneShot())
+            val lang = if (target == BillingTarget.Pro) "vi" else "en"
+            assertEquals("""{"target":"${target.id}","lang":"$lang"}""", req.payload())
+        }
+        status = renewing
+        assertFalse(session.openMobileBilling(view, BillingTarget.Pro, "vi") { fail() })
+        val monthly = assertNotNull(session.mobileBilling(scope))
+        assertTrue(session.openMobileBilling(monthly, BillingTarget.Starter, "en") { it == code })
+        assertTrue(session.openMobileBilling(monthly, BillingTarget.Plus, "vi") { it == code })
+        assertEquals("""{"target":"plus","lang":"vi"}""", starts.last { it.url.encodedPath.endsWith("/handoff") }.payload())
+        status = cancelled
+        assertFalse(session.openMobileBilling(monthly, BillingTarget.Plus, "vi") { fail() })
+        val nonRenewing = assertNotNull(session.mobileBilling(scope))
+        assertFalse(nonRenewing.permits(BillingTarget.Plus))
+        assertFalse(nonRenewing.permits(BillingTarget.Pro))
+        assertTrue(session.openMobileBilling(nonRenewing, BillingTarget.Credits, "vi") { it == code })
+        assertEquals("""{"target":"credits","lang":"vi"}""", starts.last { it.url.encodedPath.endsWith("/handoff") }.payload())
+        session.disconnect()
+        assertFalse(session.openMobileBilling(monthly, BillingTarget.Pro, "vi") { fail() })
+    }
+
+    @Test fun billingRejectsStaleFreeAndPaidSnapshotsAndChangedHistoryAfterHandoff() = runTest {
+        val session = session(backgroundScope)
+        val scope = assertNotNull(session.accountWorkspaceScope)
+        status = renewing
+        val paid = assertNotNull(session.mobileBilling(scope))
+        status = """{"ready":false}"""
+        assertFalse(session.openMobileBilling(paid, BillingTarget.Max, "en") { fail() })
+        val free = assertNotNull(session.mobileBilling(scope))
+        assertNull(free.current)
+        assertTrue(BillingTarget.plans.all(free::permits))
+        generation++
+        assertFalse(session.openMobileBilling(free, BillingTarget.Max, "en") { fail() })
+        assertTrue(starts.none { it.url.encodedPath.endsWith("/handoff") })
+        val fresh = assertNotNull(session.mobileBilling(scope))
+        beforeResponse = { generation++ }
+        assertFalse(session.openMobileBilling(fresh, BillingTarget.Max, "vi") { fail() })
+        assertEquals(1, starts.count { it.url.encodedPath.endsWith("/handoff") })
+        session.disconnect()
+    }
+
+    @Test fun onlyVerifiedSubscriptionsWithKnownRenewalCanBuyCredits() = runTest {
+        val session = session(backgroundScope)
+        val scope = assertNotNull(session.accountWorkspaceScope)
+        suspend fun permitted(body: String): List<BillingTarget> {
+            status = body
+            val billing = assertNotNull(session.mobileBilling(scope))
+            return BillingTarget.entries.filter(billing::permits)
+        }
+        val invoices = listOf(BillingTarget.Billing)
+        assertEquals(BillingTarget.plans + invoices, permitted("""{"ready":false}"""))
+        val pass = active.replaceFirst("{", """{"autoRenew":false,""")
+        assertEquals(BillingTarget.plans.drop(2) + invoices, permitted(pass))
+        assertEquals(BillingTarget.plans.drop(3) + invoices, permitted(pass.replace("plus", "pro")))
+        assertEquals(invoices, permitted(pass.replace("plus", "starter")))
+        assertEquals(invoices, permitted(active))
+        assertEquals(invoices, permitted(subscription))
+        assertEquals(listOf(BillingTarget.Credits) + invoices, permitted(cancelled))
+        assertEquals(BillingTarget.entries.toList(), permitted(renewing))
+        val monthly = assertNotNull(session.mobileBilling(scope))
+        for (held in listOf(renewing.replace("\"settling\":false", "\"settling\":true"),
+            renewing.replaceFirst("{", """{"reconciling":true,"""), renewing.replaceFirst("{", """{"receiptReview":true,"""))) {
+            assertEquals(invoices, permitted(held))
+            assertFalse(session.openMobileBilling(monthly, BillingTarget.Plus, "vi") { fail() })
+        }
+        status = subscription
+        assertFalse(session.openMobileBilling(monthly, BillingTarget.Credits, "vi") { fail() })
+        assertFalse(session.openMobileBilling(monthly, BillingTarget.Pro, "vi") { fail() })
+        assertTrue(starts.none { it.url.encodedPath.endsWith("/handoff") })
+        session.disconnect()
+    }
+
+    @Test fun scheduledOrRetryingDowngradesCanOnlyUseTheVerifiedTier() = runTest {
+        val session = session(backgroundScope)
+        val scope = assertNotNull(session.accountWorkspaceScope)
+        val pro = renewing.replace("plus", "pro")
+        val base = listOf(BillingTarget.Credits, BillingTarget.Billing)
+        status = pro
+        val original = assertNotNull(session.mobileBilling(scope))
+        for ((value, tier) in listOf(
+            """["pro"]""" to BillingTarget.Pro, "[]" to null, """["starter"]""" to BillingTarget.Starter,
+        )) {
+            status = pro.replaceFirst("{", """{"allowedTiers":$value,""")
+            val held = assertNotNull(session.mobileBilling(scope))
+            val permitted = listOfNotNull(tier) + base
+            assertEquals(permitted, BillingTarget.entries.filter(held::permits))
+            val chat = assertNotNull(session.mobilePlus(scope))
+            assertTrue(chat.sharesHistory(assertNotNull(original.plan)))
+            assertTrue(chat.canSend(PlanModels.AUTO))
+            assertFalse(session.openMobileBilling(original, BillingTarget.Starter, "en") { fail() })
+            for (target in permitted) assertTrue(session.openMobileBilling(held, target, "en") { it == code })
+        }
+        val retrying = assertNotNull(session.mobileBilling(scope))
+        status = pro.replaceFirst("{", """{"allowedTiers":["pro"],""")
+        assertFalse(session.openMobileBilling(retrying, BillingTarget.Starter, "en") { fail() })
+        status = pro
+        assertFalse(session.openMobileBilling(retrying, BillingTarget.Starter, "en") { fail() })
+        for (invalid in listOf("null", "true", "{}", """["pro","starter"]""", """["credits"]""",
+            """["billing"]""", """["Pro"]""", """[123]""", """["unknown"]""")) {
+            status = pro.replaceFirst("{", """{"allowedTiers":$invalid,""")
+            val held = assertNotNull(session.mobileBilling(scope))
+            assertEquals(base, BillingTarget.entries.filter(held::permits))
+        }
+        session.disconnect()
+    }
+
+    @Test fun allowedTiersNeverGrantAccessBeyondThePassOrSubscription() = runTest {
+        val session = session(backgroundScope)
+        val scope = assertNotNull(session.accountWorkspaceScope)
+        val pass = active.replaceFirst("{", """{"autoRenew":false,""")
+        val invoices = listOf(BillingTarget.Billing)
+        suspend fun verified(body: String, allowed: String): MobileBilling {
+            status = body.replaceFirst("{", """{"allowedTiers":$allowed,""")
+            return assertNotNull(session.mobileBilling(scope))
+        }
+        val reviewing = verified(pass, "[]")
+        assertEquals(invoices, BillingTarget.entries.filter(reviewing::permits))
+        assertTrue(assertNotNull(session.mobilePlus(scope)).canSend(PlanModels.AUTO))
+        assertTrue(session.openMobileBilling(reviewing, BillingTarget.Billing, "en") { it == code })
+        for (body in listOf(pass, subscription)) {
+            val blocked = verified(body, """["starter"]""")
+            assertEquals(invoices, BillingTarget.entries.filter(blocked::permits))
+        }
+        val nonRenewing = verified(cancelled, """["pro"]""")
+        assertEquals(listOf(BillingTarget.Credits) + invoices, BillingTarget.entries.filter(nonRenewing::permits))
+        val upgrade = pass.replaceFirst("{", """{"pendingUpgrade":"pro",""")
+        for (allowed in listOf("[]", """["max"]""")) {
+            val blocked = verified(upgrade, allowed)
+            assertNull(blocked.resumePlan)
+            assertEquals(invoices, BillingTarget.entries.filter(blocked::permits))
+        }
+        val pending = verified(upgrade, """["pro"]""")
+        assertEquals(BillingTarget.Pro, pending.resumePlan)
+        assertEquals(listOf(BillingTarget.Pro) + invoices, BillingTarget.entries.filter(pending::permits))
+        session.disconnect()
+    }
+
+    @Test fun pendingRenewalRecoveryRequiresOnlyTheCurrentTierAndNeverIssuesCheckout() = runTest {
+        val session = session(backgroundScope)
+        val scope = assertNotNull(session.accountWorkspaceScope)
+        val recovery = subscription.replaceFirst("{", """{"allowedTiers":["plus"],""")
+        status = recovery
+        val original = assertNotNull(session.mobileBilling(scope))
+        assertEquals(listOf(BillingTarget.Plus), BillingTarget.entries.filter(original::permitsRenewalService))
+        assertEquals(listOf(BillingTarget.Billing), BillingTarget.entries.filter(original::permits))
+        assertTrue(session.openMobileRenewalService(original, BillingTarget.Plus) { true })
+        assertFalse(session.openMobileBilling(original, BillingTarget.Plus, "vi") { fail() })
+        assertFalse(session.openMobileRenewalService(original, BillingTarget.Pro) { fail() })
+        for (changed in listOf(
+            subscription, active.replaceFirst("{", """{"allowedTiers":["plus"],"""),
+            recovery.replace("""["plus"]""", "[]"), recovery.replace("""["plus"]""", """["starter"]"""),
+            recovery.replace("""["plus"]""", """["plus","plus"]"""), recovery.replace("""["plus"]""", """"plus""""),
+            recovery.replaceFirst("{", """{"autoRenew":null,"""), recovery.replaceFirst("{", """{"autoRenew":"true","""),
+            recovery.replaceFirst("{", """{"autoRenew":true,"""), recovery.replaceFirst("{", """{"autoRenew":false,"""),
+            recovery.replaceFirst("{", """{"receiptReview":true,"""),
+        )) {
+            status = changed
+            val fresh = assertNotNull(session.mobileBilling(scope))
+            assertFalse(BillingTarget.entries.any(fresh::permitsRenewalService))
+            assertFalse(session.openMobileRenewalService(original, BillingTarget.Plus) { fail() })
+        }
+        status = recovery
+        generation++
+        assertFalse(session.openMobileRenewalService(original, BillingTarget.Plus) { fail() })
+        assertTrue(starts.none { it.url.encodedPath.endsWith("/handoff") })
+        session.disconnect()
+    }
+
+    @Test fun onlyAStatus503CanRecoverInvoicesWithoutEnablingPurchasesOrTrial() = runTest {
+        val session = session(backgroundScope)
+        val scope = assertNotNull(session.accountWorkspaceScope)
+        for (unverified in listOf(403, 404, 409, 429, 500)) {
+            planCode = unverified
+            assertNull(session.mobileBilling(scope))
+        }
+        planCode = 503
+        assertEquals(MobilePlusCheck.Unavailable, session.checkMobilePlus(scope))
+        val degraded = assertNotNull(session.mobileBilling(scope))
+        assertTrue(degraded.statusUnavailable)
+        assertEquals(listOf(BillingTarget.Billing), BillingTarget.entries.filter(degraded::permits))
+        assertFalse(session.openMobileBilling(degraded, BillingTarget.Starter, "en") { fail() })
+        assertTrue(session.openMobileBilling(degraded, BillingTarget.Billing, "en") { it == code })
+        planCode = 200
+        status = """{"ready":false}"""
+        assertFalse(session.openMobileBilling(degraded, BillingTarget.Billing, "en") { fail() })
+        val inactive = assertNotNull(session.mobileBilling(scope))
+        planCode = 503
+        assertFalse(session.openMobileBilling(inactive, BillingTarget.Starter, "en") { fail() })
+        generation++
+        assertFalse(session.openMobileBilling(degraded, BillingTarget.Billing, "en") { fail() })
+        assertEquals("""{"target":"billing","lang":"en"}""", starts.single { it.url.encodedPath.endsWith("/handoff") }.payload())
+        session.disconnect()
+    }
+
+    @Test fun unfinishedCheckoutAllowsOnlyThePendingTierAndInvoicesWithoutGrantingChat() = runTest {
+        val session = session(backgroundScope)
+        val scope = assertNotNull(session.accountWorkspaceScope)
+        for (tier in BillingTarget.plans) {
+            status = """{"ready":false,"resumePlan":"${tier.id}"}"""
+            val pending = assertNotNull(session.mobileBilling(scope))
+            assertNull(pending.current)
+            assertNull(pending.plan)
+            assertEquals(tier, pending.resumePlan)
+            assertEquals(MobilePlusCheck.Inactive, session.checkMobilePlus(scope))
+            assertEquals(listOf(tier, BillingTarget.Billing), BillingTarget.entries.filter(pending::permits))
+        }
+        val pending = assertNotNull(session.mobileBilling(scope))
+        assertFalse(session.openMobileBilling(pending, BillingTarget.Plus, "vi") { fail() })
+        assertFalse(session.openMobileBilling(pending, BillingTarget.Credits, "vi") { fail() })
+        assertTrue(starts.none { it.url.encodedPath.endsWith("/handoff") })
+        assertTrue(session.openMobileBilling(pending, BillingTarget.Ultra, "vi") { it == code })
+        assertTrue(session.openMobileBilling(pending, BillingTarget.Billing, "vi") { it == code })
+        assertEquals(listOf("""{"target":"ultra","lang":"vi"}""", """{"target":"billing","lang":"vi"}"""),
+            starts.filter { it.url.encodedPath.endsWith("/handoff") }.map { it.payload() })
+        session.disconnect()
+    }
+
+    @Test fun pendingUpgradeKeepsPassChatButRestrictsBillingToTheHigherTierAndInvoices() = runTest {
+        val session = session(backgroundScope)
+        val scope = assertNotNull(session.accountWorkspaceScope)
+        val pass = active.replaceFirst("{", """{"autoRenew":false,""")
+        status = pass
+        val original = assertNotNull(session.mobilePlus(scope))
+        val pending = pass.replaceFirst("{", """{"pendingUpgrade":"pro",""")
+        status = pending
+        val view = assertNotNull(session.mobileBilling(scope))
+        assertEquals(BillingTarget.Plus, view.current)
+        assertEquals(BillingTarget.Pro, view.resumePlan)
+        assertEquals(listOf(BillingTarget.Pro, BillingTarget.Billing), BillingTarget.entries.filter(view::permits))
+        assertTrue(original.sharesHistory(assertNotNull(view.plan)))
+        assertEquals("One two", session.sendPlus(original, session.allow(), id, PlanModels.AUTO, "Hello", emptyList()) {}?.answer)
+        assertFalse(session.openMobileBilling(view, BillingTarget.Max, "vi") { fail() })
+        for (changed in listOf(pass, pending.replace("\"pro\"", "\"max\""))) {
+            status = changed
+            assertFalse(session.openMobileBilling(view, BillingTarget.Pro, "vi") { fail() })
+        }
+        for (invalid in listOf(
+            pending.replace("\"pro\"", "\"starter\""), pending.replace("\"pro\"", "\"plus\""),
+            pending.replace("\"pro\"", "\"credits\""), pending.replace("\"pro\"", "\"billing\""),
+            pending.replace("\"autoRenew\":false", "\"autoRenew\":true"),
+            pending.replace("\"settling\":false", "\"settling\":true"),
+            pending.replaceFirst("{", """{"chatScope":"$code","""),
+            """{"ready":false,"pendingUpgrade":"pro"}""",
+        )) {
+            status = invalid
+            assertNull(session.mobileBilling(scope))
+        }
+        assertTrue(starts.none { it.url.encodedPath.endsWith("/handoff") })
+        status = pending
+        assertTrue(session.openMobileBilling(view, BillingTarget.Pro, "vi") { it == code })
+        assertEquals("""{"target":"pro","lang":"vi"}""", starts.single { it.url.encodedPath.endsWith("/handoff") }.payload())
+        session.disconnect()
+    }
+
+    @Test fun changedOrInvalidResumableOrdersCannotBecomeNewPurchases() = runTest {
+        val session = session(backgroundScope)
+        val scope = assertNotNull(session.accountWorkspaceScope)
+        status = """{"ready":false}"""
+        val free = assertNotNull(session.mobileBilling(scope))
+        val starter = """{"ready":false,"resumePlan":"starter"}"""
+        status = starter
+        assertFalse(session.openMobileBilling(free, BillingTarget.Starter, "en") { fail() })
+        val pending = assertNotNull(session.mobileBilling(scope))
+        for (changed in listOf("""{"ready":false}""", starter.replace("starter","plus"), active)) {
+            status = changed
+            assertFalse(session.openMobileBilling(pending, BillingTarget.Starter, "en") { fail() })
+        }
+        for (invalid in listOf(
+            starter.replace("starter", "credits"), starter.replace("starter", "billing"),
+            starter.replace("starter", "Starter"), starter.replace("\"starter\"", "null"),
+            starter.replaceFirst("{", """{"paid":true,"""), starter.replaceFirst("{", """{"review":true,"""),
+            active.replaceFirst("{", """{"resumePlan":"starter","""),
+        )) {
+            status = invalid
+            assertNull(session.mobileBilling(scope))
+        }
+        assertTrue(starts.none { it.url.encodedPath.endsWith("/handoff") })
+        session.disconnect()
+    }
+
+    @Test fun billingNeverLaunchesOnUnverifiedStatusOrUnexpectedHandoffData() = runTest {
+        val session = session(backgroundScope)
+        val scope = assertNotNull(session.accountWorkspaceScope)
+        planCode = 403
+        assertNull(session.mobileBilling(scope))
+        planCode = 200
+        status = """{"ready":false,"pending":true}"""
+        assertNull(session.mobileBilling(scope))
+        status = renewing
+        val view = assertNotNull(session.mobileBilling(scope))
+        for (body in listOf("""{"code":"${code.uppercase()}"}""", """{"code":"$code","url":"https://example.invalid"}""",
+            """{"code":"$code#"}""", """{"code":null}""", """{"code":"short"}""")) {
+            handoff = body
+            assertFalse(session.openMobileBilling(view, BillingTarget.Ultra, "en") { fail() })
+        }
+        handoff = """{"code":"$code"}"""
+        handoffStatus = 503
+        assertFalse(session.openMobileBilling(view, BillingTarget.Credits, "vi") { fail() })
+        handoffStatus = 401
+        assertFalse(session.openMobileBilling(view, BillingTarget.Billing, "vi") { fail() })
+        assertEquals(Session.Status.Unauthorized, session.status.value)
+        session.disconnect()
+    }
 
     @Test fun signedInSessionUsesOnlyItsGatewayAndExplicitSelectionAndConsent() = runTest {
         val session = session(backgroundScope)
@@ -143,6 +485,26 @@ class MobilePlusTest {
         val noReset = assertNotNull(session.mobilePlus(scope))
         assertTrue(noReset.hasConfirmedExhaustion(expires - 1))
         assertFalse(noReset.hasConfirmedExhaustion(expires))
+        session.disconnect()
+    }
+
+    @Test fun verifiedMonthlyCreditAtZeroCannotOverridePendingReceiptsOrTriggerFallback() = runTest {
+        val session = session(backgroundScope)
+        val scope = assertNotNull(session.accountWorkspaceScope)
+        val original = assertNotNull(session.mobilePlus(scope))
+        fun read(body: String) = assertNotNull(MobilePlus.read(original.clientID, scope,
+            CompanionClient.MobileHistoryScope("fixture", 3), CompanionJson.parseToJsonElement(body).jsonObject))
+        val zero = active.replace("41.52", "0").replaceFirst("{", """{"creditAvailable":true,""")
+        val monthly = zero.replaceFirst("{", """{"chatScope":"${"a".repeat(64)}",""")
+        val paid = read(monthly)
+        assertFalse(read(zero).canSend("test/small"))
+        assertTrue(paid.canSend("test/small"))
+        assertFalse(paid.canSend("test/unlisted"))
+        for (flag in listOf("pending", "review", "receiptReview", "reconciling", "exhausted", "settling")) {
+            val held = read(monthly.replaceFirst(""""settling":false,""", "").replaceFirst("{", """{"$flag":true,"""))
+            assertFalse(held.canSend("test/small"))
+            assertFalse(held.hasConfirmedExhaustion(System.currentTimeMillis()))
+        }
         session.disconnect()
     }
 

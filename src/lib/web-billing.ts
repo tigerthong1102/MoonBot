@@ -10,11 +10,16 @@ export function billingReturn(url: URL) {
   const choices = url.searchParams.getAll("billing");
   if (url.pathname !== "/sign-in" || url.hash || choices.length !== 1) return;
   const section = choices[0];
-  if (section !== "invoices" && !Object.hasOwn(planNames, section)) return;
+  const isView = section === "invoices" || section === "credits";
+  if (!isView && !Object.hasOwn(planNames, section)) return;
   const target = new URL("/billing", url.origin);
   target.searchParams.set("lang", url.searchParams.get("lang") === "vi" ? "vi" : "en");
-  target.searchParams.set(section === "invoices" ? "view" : "plan", section);
-  if (url.searchParams.get("entry") === "web") target.searchParams.set("entry", "web");
+  target.searchParams.set(isView ? "view" : "plan", section);
+  const entries = url.searchParams.getAll("entry");
+  if (entries.includes("service")) {
+    if (entries.length !== 1 || section !== "invoices" || url.origin !== webApp) return;
+    target.searchParams.set("entry", "service");
+  } else if (entries[0] === "web") target.searchParams.set("entry", "web");
   return target.href;
 }
 

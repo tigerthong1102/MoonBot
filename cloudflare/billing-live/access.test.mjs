@@ -1,7 +1,10 @@
 import {test} from 'node:test';
+import {planForUser} from './app-plan.mjs';
 import assert from 'node:assert/strict';
 import {randomBytes,createHash} from 'node:crypto';
 import {handle,approved,verifiedBuyer} from './access.mjs';
+import {customerForAccount,routes} from './customer.mjs';
+import {managedTermsRevision} from '../../apps/ai-pilot/commercial/managed-terms.mjs';
 const email='customer@example.org',token='synthetic-account',id='buyer';
 function setup(){
  let calls=0,allowed=true;const issuance=[];
@@ -117,7 +120,7 @@ test('verified subscriptions use the normal price and the legacy purchase endpoi
  assert.equal(orders.length,1);
 });
 
-test('retired invites can sign in, keep access until expiry, then purchase monthly at the full price',async()=>{
+test('retired invites keep access while considering a higher monthly plan and retain the original invoice',async()=>{
  const {customerAction,routes}=await import('./customer.mjs');
  const {env,post}=setup();
  env.ENROLL='closed';
@@ -136,8 +139,11 @@ test('retired invites can sign in, keep access until expiry, then purchase month
    method:'POST',headers:{Origin:approved,'Content-Type':'application/json',cookie},body:JSON.stringify({plan:'pro'})
  }),env,'session')).json();
  const active=await session();
- assert.equal(active.ready,true);
- assert.equal(active.canPay,false);
+ assert.equal(active.ready,false);
+ assert.equal(active.paid,false);
+ assert.equal(active.canPay,true);
+ assert.equal(active.cents,5000);
+ assert.deepEqual(active.priorPass,{plan:'plus',ends:pass.ends});
  assert.ok(active.invoiceScope);
  assert.deepEqual(active.invoiceAmounts,{currency:'USD',subtotal:45,tax:5,total:50});
  assert.equal((await routes(env).request('status',who,{})).kind,'pass50');
@@ -147,6 +153,7 @@ test('retired invites can sign in, keep access until expiry, then purchase month
  assert.equal((await session()).canPay,false);
  pass.review=false;
  const expired=await session();
+ assert.equal(expired.priorPass,undefined);
  assert.equal(expired.invoiceScope,active.invoiceScope);
  assert.equal(expired.cents,5000);
  assert.equal(expired.canPay,true);
@@ -171,6 +178,234 @@ test('retired invites can sign in, keep access until expiry, then purchase month
  assert.equal(ended.canPay,false);
  assert.equal(ended.invoiceScope,current.invoiceScope);
 
+});
+
+function passBridge(plan='plus'){
+ const {env,post}=setup();
+ const user={id,email,emailVerified:true};
+ const kind=plan==='pro'?'pro50':'pass50';
+ const pass={kind,plan,ready:true,paid:true,cents:50,ends:Date.now()+86400000};
+ const payment={kind,plan,paymentId:'pay_pass',amount:50,tax:5};
+ const status={kind:'subscription',eligible:true,ready:false,paid:false};
+ const orders=[],drafts=[],offers=[];
+ const prior={
+   request:async(op,who)=>{
+     assert.equal(who.id,id);
+     if(op==='status')return pass;
+     drafts.push('pass:'+op);
+     return {reply:'pass'};
+   },
+   streamReply:async()=>{drafts.push('pass:stream');return 'stream'},
+   receipt:async()=>payment,
+   invoiceGate:async()=>12,
+ };
+ const monthly={
+   status:async(who,target)=>{assert.equal(who.id,id);offers.push(target);return status},
+   receipt:async()=>null,
+   checkout:async(who,target,terms)=>{
+     orders.push({id:who.id,target,cents:terms.cents});
+     return {url:'https://checkout.dodopayments.com/session/cks_monthly'};
+   },
+   draft:async(who,input)=>{drafts.push(input.stream?'monthly:stream':'monthly:draft');return {reply:'monthly'}},
+ };
+ if(plan==='pro'){
+   env.PRO_PRODUCT='pdt_pro';
+   env.PRO_INVITE=JSON.parse(env.PRIVATE_CONFIG).invite;
+   env.PRIVATE_CONFIG='{}';
+ }
+ Object.assign(env,{MONTHLY_CONFIG:'{}',MONTHLY_ENROLL:'open',ENROLL:'closed',
+   ACCEPT:{getByName:name=>{assert.equal(name,plan==='pro'?'acceptance-pro-v1':'acceptance-pass-v1');return prior}},
+   MONTHLY:{getByName:name=>{assert.equal(name,'monthly-v1');return monthly}}});
+ const session=async plan=>(await customerForAccount(env,'session',user,{plan})).json();
+ const checkout=(plan,cents,extra)=>customerForAccount(env,'checkout',user,
+   {plan,cents,email,agree:true,monthly:true,language:'vi',revision:managedTermsRevision,...extra});
+ return {env,user,post,session,checkout,status,pass,monthly,prior,payment,orders,drafts,offers};
+}
+
+for(const from of ['plus','pro'])test('prepaid '+from+' can start only a higher subscription at full monthly price',async()=>{
+ const f=passBridge(from);
+ const plans={starter:1000,plus:2000,pro:5000,super:10000,max:20000,ultra:50000};
+ for(const [target,cents] of Object.entries(plans)){
+   const s=await f.session(target);
+   if(cents<=plans[from]){
+     assert.equal(s.canPay,false);
+     assert.equal(s.priorPass,undefined);
+     assert.equal(s.ready,true);
+     assert.equal((await f.checkout(target,cents)).status,409);
+     continue;
+   }
+   assert.deepEqual(s.priorPass,{plan:from,ends:f.pass.ends});
+   assert.equal(s.ready,false);
+   assert.equal(s.paid,false);
+   assert.equal(s.monthly,true);
+   assert.equal(s.canPay,true);
+   assert.equal(s.cents,cents);
+   assert.equal(s.invoicePlan,from);
+   assert.equal(s.invoiceAmounts.total,from==='pro'?55:50);
+   assert.doesNotMatch(JSON.stringify(s),/pay_pass|cks_monthly/);
+   for(const change of [{cents:50},{cents:cents-50},{agree:false},{monthly:false},{email:'different@example.org'},{revision:'expired'}])
+     assert.equal((await f.checkout(target,cents,change)).status,409);
+   assert.equal((await f.checkout(target,cents)).status,200);
+   assert.equal(f.offers.at(-1),target);
+   assert.deepEqual(f.orders.at(-1),{id,target,cents});
+ }
+ assert.equal(f.orders.length,from==='plus'?4:3);
+ assert.equal((await f.checkout('unknown',10000)).status,409);
+});
+
+test('pass conversion checks blocked and pending orders without granting or charging the target plan',async()=>{
+ const f=passBridge();
+ const route=routes(f.env);
+ f.status.eligible=false;
+ const unfunded=await f.session('max');
+ assert.deepEqual(unfunded.priorPass,{plan:'plus',ends:f.pass.ends});
+ assert.equal(unfunded.canPay,false);
+ assert.equal(unfunded.cents,null);
+ assert.equal((await f.checkout('max',20000)).status,409);
+ f.status.eligible=true;
+ for(const change of [{review:true},{pending:true},{reconciling:true},{settling:true},{receiptReview:true},
+   {ready:false},{kind:'pro50'},{plan:'pro'},{cents:49},{ends:null}]){
+   const original={...f.pass};
+   Object.assign(f.pass,change);
+   assert.equal((await f.session('max')).canPay,false);
+   assert.equal((await f.checkout('max',20000)).status,409);
+   for(const key of Object.keys(change))f.pass[key]=original[key];
+ }
+ f.env.MONTHLY_ENROLL='servicing';
+ assert.equal((await f.checkout('max',20000)).status,409);
+ f.env.MONTHLY_ENROLL='open';
+ for(const receipt of [null,{...f.payment,kind:'pro50'},{...f.payment,plan:'pro'},
+   {...f.payment,amount:49},{...f.payment,paymentId:null}]){
+   f.prior.receipt=async()=>receipt;
+   assert.equal((await f.checkout('max',20000)).status,409);
+ }
+ f.prior.receipt=async()=>f.payment;
+ Object.assign(f.status,{pending:true,plan:'pro',review:true});
+ assert.equal((await f.checkout('pro',5000)).status,409);
+ f.status.review=false;
+ assert.equal((await f.checkout('max',20000)).status,409);
+ assert.equal((await f.session('pro')).canPay,false);
+ assert.equal((await f.checkout('pro',5000)).status,409);
+ f.status.resumePlan='pro';
+ assert.equal((await f.session('pro')).canPay,true);
+ assert.equal((await f.session('pro')).pending,true);
+ assert.equal((await route.request('status',f.user,{})).kind,'pass50');
+ assert.equal((await route.request('draft',f.user,{})).reply,'pass');
+ assert.equal(await route.streamReply(f.user,{}),'stream');
+ assert.deepEqual(f.orders,[]);
+ Object.assign(f.status,{pending:false,plan:undefined});
+ assert.equal((await route.request('status',f.user,{})).kind,'pass50');
+ assert.equal((await f.session('max')).canPay,true);
+});
+
+test('the catalog and checkout only resume an explicitly verified unpaid order for the same plan',async()=>{
+ const f=passBridge();
+ f.env.PRIVATE_CONFIG='{}';
+ Object.assign(f.status,{pending:true,plan:'super',resumePlan:'super'});
+ const catalog=await f.session();
+ assert.equal(catalog.resumePlan,'super');
+ assert.equal(catalog.canPay,false);
+ assert.equal((await f.session('super')).canPay,true);
+ assert.equal((await f.session('max')).canPay,false);
+ assert.equal((await f.checkout('max',20000)).status,409);
+ for(const patch of [{resumePlan:undefined},{resumePlan:'max'},{review:true},{retryAfter:3},
+   {eligible:false},{paid:true},{ready:true},{settling:true},{reconciling:true},{receiptReview:true},{renewalReview:true}]){
+   const saved={...f.status};
+   Object.assign(f.status,patch);
+   assert.equal((await f.session()).resumePlan,undefined);
+   assert.equal((await f.session('super')).canPay,false);
+   assert.notEqual((await f.checkout('super',10000)).status,200);
+   for(const key of Object.keys(patch))f.status[key]=saved[key];
+ }
+ f.env.MONTHLY_ENROLL='servicing';
+ assert.equal((await f.session()).resumePlan,undefined);
+ assert.equal((await f.session('super')).canPay,false);
+ assert.deepEqual(f.orders,[]);
+});
+
+test('a catalog keeps a paid pass and invoice while the verified upgrade is pending',async()=>{
+ const f=passBridge();
+ const initial=await f.session();
+ Object.assign(f.status,{pending:true,plan:'super',resumePlan:'super'});
+ const pending=await f.session();
+ assert.equal(pending.plan,'plus');
+ assert.equal(pending.pass,'pass50');
+ assert.equal(pending.paid,true);
+ assert.equal(pending.pendingUpgrade,'super');
+ assert.equal(pending.resumePlan,undefined);
+ assert.equal(pending.invoiceScope,initial.invoiceScope);
+ assert.equal(pending.invoicePlan,'plus');
+ assert.equal((await f.session('')).pendingUpgrade,undefined);
+ assert.equal((await f.session('super')).canPay,true);
+ assert.equal((await f.session('max')).canPay,false);
+ for(const patch of [{review:true},{retryAfter:3},{eligible:false},{resumePlan:'max'},
+   {resumePlan:undefined},{reconciling:true},{plan:'starter',resumePlan:'starter'}]){
+   const saved={...f.status};
+   Object.assign(f.status,patch);
+   const checking=await f.session();
+   assert.equal(checking.pendingUpgrade,undefined);
+   assert.equal(checking.checkingUpgrade,true);
+   assert.equal(checking.plan,'plus');
+   assert.equal(checking.invoiceScope,initial.invoiceScope);
+   for(const key of Object.keys(patch))f.status[key]=saved[key];
+ }
+ for(const receipt of [null,{...f.payment,plan:'pro'},'unavailable']){
+   let reads=0;
+   f.prior.receipt=async()=>{reads++;if(receipt==='unavailable')throw Error('offline');return receipt};
+   const missing=await f.session();
+   assert.equal(reads,1);
+   assert.equal(missing.pendingUpgrade,undefined);
+   assert.equal(missing.checkingUpgrade,true);
+   assert.equal(missing.invoiceScope,null);
+ }
+ assert.deepEqual(f.orders,[]);
+});
+
+test('payment retires all pass routes even during provisioning, holds and expiry, preserving invoice scope',async()=>{
+ const f=passBridge();
+ const route=routes(f.env);
+ const original=await f.session('pro');
+ const login=await f.post('register',{email,code:'01234567',password:'Synthetic-long-fixture'});
+ const cookie=login.headers.get('set-cookie').split(';')[0];
+ const legacy=action=>handle(new Request(approved+'/billing/acceptance/'+action,{
+   method:'POST',headers:{cookie,Origin:approved,'content-type':'application/json'},body:'{}'
+ }),f.env,routes(f.env,{passOnly:true}),action);
+ assert.equal((await legacy('draft')).status,200);
+ Object.assign(f.status,{paid:true,ready:false,plan:'pro',eligible:false});
+ f.monthly.receipt=async()=>({paymentId:'pay_monthly',plan:'pro',subscriptionId:'sub_paid',cents:5000,tax:100});
+ const paid=await f.session('pro');
+ assert.equal(paid.paid,true);
+ assert.equal(paid.canPay,false);
+ assert.equal(paid.priorPass,undefined);
+ assert.equal(paid.invoicePlan,'pro');
+ assert.notEqual(paid.invoiceScope,original.invoiceScope);
+ const invoice=invoiceScope=>customerForAccount(f.env,'invoice',f.user,{invoiceScope},async()=>f.user);
+ assert.equal((await invoice('stale')).status,409);
+ assert.equal((await invoice(original.invoiceScope)).status,429);
+ assert.equal((await route.request('status',f.user,{})).kind,'subscription');
+ assert.equal((await route.request('prepare',f.user,{})).prepared,false);
+ f.status.ready=true;
+ await route.request('draft',f.user,{});
+ await route.streamReply(f.user,{});
+ assert.deepEqual(f.drafts,['pass:draft','monthly:draft','monthly:stream']);
+ f.pass.review=true;
+ f.status.estimate={from:'pro',target:'super',list:10000,amount:6000,credit:4000};
+ const restricted=await f.session('super');
+ assert.equal(restricted.ready,true);
+ assert.equal(restricted.invoicePlan,'pro');
+ assert.equal(restricted.estimate,undefined);
+ assert.equal((await route.request('status',f.user,{})).kind,'subscription');
+ f.pass.review=false;
+ for(const change of [{ready:false,review:true},{paid:false,hadPaidPeriod:true}]){
+   Object.assign(f.status,change);
+   f.monthly.receipt=async()=>null;
+   assert.equal((await f.session('super')).invoiceScope,null);
+   assert.equal((await route.request('status',f.user,{})).kind,'subscription');
+   assert.equal((await legacy('draft')).status,403);
+   assert.equal((await legacy('status')).status,403);
+ }
+ assert.deepEqual(f.drafts,['pass:draft','monthly:draft','monthly:stream']);
+ assert.deepEqual(f.orders,[]);
 });
 
 test('a disputed pass permits scoped noncharging management of a separate paid subscription only',async()=>{
@@ -242,10 +477,11 @@ test('monthly management uses the signed-in buyer, requires opt-in and forwards 
  const {env,post,revoke}=setup();
  const offers=[],writes=[];
  const management={action:'upgrade',scope:'scope',cents:5000,target:'pro'};
+ const estimate={amount:4110,credit:890};
  const stub={
    status:async(user,plan)=>{
      offers.push({owner:user.id,plan});
-     return {kind:'subscription',plan:'starter',paid:true,ready:true,management};
+     return {kind:'subscription',plan:'starter',paid:true,ready:true,management,estimate};
    },
    receipt:async()=>null,
    manage:async(user,body)=>{
@@ -267,12 +503,17 @@ test('monthly management uses the signed-in buyer, requires opt-in and forwards 
  env.MONTHLY_PLAN_CHANGES='enabled';
  const current=await (await invoke('session')).json();
  assert.deepEqual(current.management,management);
+ assert.deepEqual(current.estimate,estimate);
  assert.equal(current.canPay,false);
  assert.deepEqual(offers.at(-1),{owner:id,plan:'pro'});
  const result=await invoke('manage');
  assert.equal(result.status,429);
  assert.equal(result.headers.get('Retry-After'),'117');
  assert.deepEqual(writes,[{owner:id,action:'quote'}]);
+ for(const changes of [{pending:true},{paid:false},{review:true}]){
+   stub.status=async()=>({kind:'subscription',plan:'starter',paid:true,estimate,...changes});
+   assert.equal((await (await invoke('session')).json()).estimate,undefined);
+ }
  revoke();
  assert.equal((await invoke('manage')).status,401);
  assert.equal(writes.length,1);
@@ -320,5 +561,60 @@ test('customer sessions report verified auto-renewal separately from checkout an
  for(const change of [{autoRenew:'false'},{autoRenew:undefined},{status:'paused'},{paid:false},{management:{waiting:true}}]){
    monthly.status=async()=>({...verified,...change});
    assert.equal((await session()).autoRenew,undefined);
+ }
+});
+
+test('a paused upgrade keeps the paid pass in chat and only suggests the unpaid higher tier in native billing',async()=>{
+ const f=passBridge();
+ const route=routes(f.env);
+ Object.assign(f.pass,{email,remaining:45,models:['openrouter/auto']});
+ Object.assign(f.status,{pending:true,plan:'super',resumePlan:'super',review:false,retryAfter:0});
+ const view=via=>planForUser(route,f.user,'status',{},via);
+ const native=await view('native');
+ assert.equal(native.pendingUpgrade,'super');
+ assert.equal(native.plan,'plus');
+ assert.equal(native.ready,true);
+ assert.equal(native.autoRenew,false);
+ assert.equal(native.chatScope,undefined);
+ assert.equal((await view('app')).pendingUpgrade,undefined);
+ assert.equal((await route.request('draft',f.user,{})).reply,'pass');
+ for(const patch of [{review:true},{retryAfter:3},{pending:false},{eligible:false},
+                     {resumePlan:'max'},{plan:'starter',resumePlan:'starter'}]){
+   const saved={...f.status};
+   Object.assign(f.status,patch);
+   const locked=await view('native');
+   assert.equal(locked.pendingUpgrade,undefined);
+   assert.deepEqual(locked.allowedTiers,patch.pending===false?undefined:[]);
+   assert.equal(locked.ready,true);
+   Object.assign(f.status,saved);
+ }
+ let lookups=0;
+ for(const receipt of [null,{...f.payment,paymentId:null},{...f.payment,amount:4999},'unavailable']){
+   f.prior.receipt=async()=>{lookups++;if(receipt==='unavailable')throw Error('unavailable');return receipt};
+   const snapshot=await view('native');
+   assert.equal(snapshot.pendingUpgrade,undefined);
+   assert.deepEqual(snapshot.allowedTiers,[]);
+   assert.equal(snapshot.plan,'plus');
+   assert.equal(snapshot.ready,true);
+   assert.equal((await route.request('draft',f.user,{})).reply,'pass');
+ }
+ assert.equal(lookups,4);
+ assert.deepEqual(f.orders,[]);
+});
+
+test('a scheduled monthly change reaches both the web catalog and the native plan picker',async()=>{
+ const f=passBridge();
+ Object.assign(f.status,{kind:'subscription',status:'active',paid:true,ready:true,email:f.user.email,
+   plan:'pro',autoRenew:true,periodTag:'qa-period',ends:Date.now()+86400000,models:['openrouter/auto']});
+ for(const allowed of [['pro'],[],['starter'],undefined]){
+   f.status.allowedTiers=allowed;
+   const snapshot=await f.session();
+   const native=await planForUser(routes(f.env),f.user,'status',{},'native');
+   for(const view of [native,snapshot]){
+     assert.deepEqual(view.allowedTiers,allowed);
+     assert.equal(view.plan,'pro');
+     assert.equal(view.autoRenew,true);
+     assert.equal(view.ready,true);
+   }
  }
 });

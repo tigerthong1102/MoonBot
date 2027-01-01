@@ -508,7 +508,7 @@
     <string name="twin_profile_review">검토용으로 저장</string>
     <string name="phone_twin_sensitive">저장하기 전에 인증 정보나 결제 정보를 삭제하세요. 차단된 내용은 저장되지 않았습니다.</string>
     <string name="usage_account">계정</string>
-    <string name="usage_add_ai_credits">StartupBot 크레딧</string>
+    <string name="usage_add_ai_credits">Startup AI Credit 구매</string>
     <string name="usage_billing">결제</string>
     <string name="usage_plan_period_end">현재 이용 기간 종료일</string>
     <string name="usage_plan_auto_renew">자동 갱신일</string>

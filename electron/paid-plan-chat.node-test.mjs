@@ -77,6 +77,34 @@ test("only a final, explicitly exhausted zero can arm a switch", async () => {
   assert.equal((await status()).exhausted,true);
 });
 
+test("scoped monthly credit at zero authorizes one model send without forwarding amounts", async () => {
+  const monthly = {...STATUS, remaining:0, creditAvailable:true, creditBalance:12345, chatScope:"a".repeat(64)};
+  let value = monthly, drafts = 0;
+  const {handlers} = setup({fetchImpl:async (url,init) => {
+    if(url.endsWith("/status")) return Response.json(value);
+    drafts++;
+    assert.equal(JSON.parse(init.body).chatScope, monthly.chatScope);
+    return new Response('{"text":"OK"}\n{"done":true}\n');
+  }});
+  const origin = sender();
+  const refresh = () => handlers.get("paid-plan:status")({});
+  const start = ({sessionScope,plan,ends}) => handlers.get("paid-plan:start")({sender:origin},{...input(),sessionScope,plan,ends});
+  for(const extra of [{creditAvailable:"true"},{chatScope:undefined},{receiptReview:true},{settling:true},{exhausted:true},{reconciling:true}]){
+    value={...monthly,...extra};
+    const result = await refresh();
+    assert.equal(result.creditAvailable,undefined);
+    assert.throws(()=>start(result),/unavailable/);
+  }
+  value=monthly;
+  const allowed=await refresh();
+  assert.equal(allowed.creditAvailable,true);
+  assert.equal(allowed.creditBalance,undefined);
+  assert.equal(allowed.remaining,0);
+  start(allowed);
+  await waitFor(()=>origin.frames.some(frame=>frame.type==="done"));
+  assert.equal(drafts,1);
+});
+
 test("a completed reply under reconciliation can be followed by one new paid turn", async () => {
   const balance = { reconciling:true, settling:false, receiptReview:false, remaining:91 };
   let status = balance, drafts = 0;

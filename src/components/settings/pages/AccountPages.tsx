@@ -14,6 +14,7 @@ import { PlaceBadge, YouAvatar } from "../SettingsNav";
 import { SignOutConfirm } from "../SignOutConfirm";
 import { StartupBotPlanStatus, useStartupBotPlan } from "../../StartupBotPlanStatus";
 import { planNames } from "../../paid-models";
+import { DesktopPlanOptions } from "../DesktopPlanOptions";
 import { CloudAccountSettings } from "../../CloudAccountSettings";
 import { AccountAppearance } from "../../AccountAppearance";
 import { BrowserTwin } from "../../BrowserTwin";
@@ -80,7 +81,8 @@ export function AccountPage() {
   const billing = planBrowser(config, ctx.admin, setBillingError,
     session?.kind === "session" && !session.cloudGuest && !session.team ? session.id : undefined);
   const webPlan = useWebPlan(billing?.hosted === true, session);
-  const { snapshot } = useStartupBotPlan(!!billing && ctx.desktop && !ctx.client && !ctx.cloud && place.kind === "computer");
+  const aiPlan = useStartupBotPlan(!!billing && ctx.desktop && !ctx.client && !ctx.cloud && place.kind === "computer", billing?.native);
+  const { snapshot } = aiPlan;
   const planLabel = snapshot?.plan ? `Startup AI ${planNames[snapshot.plan]}` : webPlan;
   const sheet = window.ogb?.accountSheet;
   // Main refuses the sheet on a page that isn't the person's own (a self-hosted VPS), and the click would do nothing.
@@ -94,7 +96,8 @@ export function AccountPage() {
           : <SettingsLinkRow title={t(import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1"?"settings.bots.aboutYou":"settings.account.nameRow")} badge={<PlaceBadge place={place} size={14} />} value={profileLabel(profile)} onClick={() => go("bots", "about-you")} data={{ "data-account-name-row": "" }} />}
       </SettingsRows>
     </SettingsGroup>
-    {billing && (
+    {billing?.native ? <DesktopPlanOptions key={aiPlan.accountRevision} state={aiPlan}
+      comparePlans={() => go("plan", "ai-billing")} openAccount={() => go("account", "mausbot-account")} /> : billing && (
       <SettingsGroup block="ai-billing"><SettingsRows>
         <AIPlanRow billing={billing} planLabel={planLabel} error={billingError} clearError={() => setBillingError(null)} />
       </SettingsRows></SettingsGroup>
@@ -184,10 +187,10 @@ export function PlanPage() {
   const linkRequest = useStoreSelector((state) => state.appSettingsCloudLink), teamHome = useStoreSelector((state) => state.config?.team), allPlaces = useStoreSelector((state) => allPlacesEnabled(state.config)), linking = useStoreSelector((state) => placesWorkTogetherEnabled(state.config)), dispatch = useStoreDispatch();
   const { usage, upgrade, dialog } = useCloudUsageSettings();
   const local = ctx.desktop && !ctx.client && !ctx.cloud && place.kind === "computer";
-  const aiPlan = useStartupBotPlan(local);
   const config = useStoreSelector(state => state.config);
   const [billingError, setBillingError] = useState<string | null>(null);
   const billing = local ? planBrowser(config, ctx.admin, setBillingError) : undefined;
+  const aiPlan = useStartupBotPlan(local, billing?.native);
   if (!ctx.desktop) {
     return (
       <SettingsGroup block="plan">
@@ -199,10 +202,11 @@ export function PlanPage() {
   }
   return <>
     <StartupBotPlanStatus state={aiPlan} openAccount={() => go("account", "mausbot-account")} />
-    {billing && <SettingsGroup block="ai-billing">
+    {billing?.native ? <DesktopPlanOptions key={aiPlan.accountRevision} state={aiPlan}
+      openAccount={() => go("account", "mausbot-account")} /> : billing && <SettingsGroup block="ai-billing">
       <SettingsRows>
         <AIPlanRow billing={billing} error={billingError} clearError={() => setBillingError(null)} />
-        <SettingsLinkRow title={t("paidChat.credits")} value={<bdi dir="ltr">{billing.address}</bdi>}
+        <SettingsLinkRow title={t("paidChat.buyCredit")} value={<bdi dir="ltr">{billing.address}</bdi>}
           external data={{ "data-credits-browser": "" }} onClick={() => {
             setBillingError(null);
             billing.openCredits();

@@ -36,7 +36,8 @@ export function verifyPlanWrite(env,merchant,path,init) {
     /^cus_[\w-]+$/.test(body.customer_ids[0]),'monthly_closed');
 }
 
-export function planManager(s,env,payments,account,wake,verified) {
+export function planManager(s,env,payments,account,wake,verified,credits) {
+  const creditReady=credits?.ready;
   function selection(owner,target,forSubmit=false) {
     if (env.MONTHLY_PLAN_CHANGES !== 'enabled' || !prices.has(target)) return;
     const c=s.contract(owner), g=s.current(owner);
@@ -69,7 +70,8 @@ export function planManager(s,env,payments,account,wake,verified) {
     if (action==='upgrade') {
       if (env.MONTHLY_ENROLL!=='open' || !account?.config.owners.canCheckout(owner) ||
           g.pending || !acceptedTerms(s,owner) || g.start>=Date.now() || g.end<=Date.now()+60000 ||
-          !s.get("SELECT 1 FROM ai_keys WHERE grantId=? AND state='ready' AND cap=?",g.id,g.credits)) return;
+          !(creditReady ? creditReady(owner) :
+            s.get("SELECT 1 FROM ai_keys WHERE grantId=? AND state='ready' AND cap=?",g.id,g.credits))) return;
       try {
         for (const scope of ['checkout','provision','inference']) s.enabled(scope,owner);
       } catch { return; }
@@ -88,10 +90,26 @@ export function planManager(s,env,payments,account,wake,verified) {
   async function manage(user,input) {
     const owner=verified(user);
     s.ledger.requireOpen(owner);
+    let recheck;
+    if (credits && (input.action==='quote' || input.action==='upgrade') &&
+        input.email===user.email && input.revision===managedTermsRevision &&
+        input.cents===prices.get(input.plan) && prices.get(input.plan)>prices.get(s.current(owner)?.plan)) {
+      recheck=credits.pin(owner);
+      await recheck();
+      s.ledger.requireOpen(owner);
+    }
     const current=selection(owner,input.plan,true);
     check(current?.scope && input.scope===current.scope && input.cents===current.cents &&
       input.email===user.email && input.revision===managedTermsRevision,'subscription_changed');
     const authorize=async()=>{
+      if (recheck) {
+        await recheck();
+        const renewal=input.action==='upgrade' && s.funding.refreshExpired();
+        if (renewal) {
+          await renewal;
+          await recheck();
+        }
+      }
       s.ledger.requireOpen(owner);
       check(selection(owner,input.plan)?.scope===current.scope,'subscription_changed');
       return {...user,confirmedChange:current.confirmedChange,confirmedFrozenGrant:current.confirmedFrozenGrant};
@@ -112,5 +130,11 @@ export function planManager(s,env,payments,account,wake,verified) {
     } finally { await wake(Date.now()+1000); }
     return {submitted:true};
   }
-  return {selection,manage};
+  function restrictions(owner,c) {
+    if (!c?.subscription || !(c.nextPlan || payments.changePending(c) ||
+        payments.cancellationPending(c) || payments.upgradePending(c))) return;
+    const targets=[...prices.keys()].filter(id=>selection(owner,id)?.action);
+    return {allowedTiers:targets.length===1?targets:[]};
+  }
+  return {selection,manage,restrictions};
 }

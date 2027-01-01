@@ -66,3 +66,49 @@ test('native lookup distinguishes issuer trouble, eligibility and temporary acco
    assert.equal((await nativePlan(req(),down,{},'status')).status,status);
  }
 });
+
+test('temporary handoff storage failure returns a private error response',async()=>{
+ const request=new Request('https://billing.startupbot.ai/v1/plan/handoff',{method:'POST',
+   body:JSON.stringify({lang:'vi',target:'plus'}),
+   headers:{'content-type':'application/json',authorization:'Bearer qa-only-token'}});
+ const env={ACCOUNTS:{fetch:()=>Response.json({user:{id:'owner',email:'qa@example.test',emailVerified:true}})},
+   PRIVATE_CONFIG:'{}',MONTHLY_CONFIG:'{}',MONTHLY_ENROLL:'open',SEAL:'fixture',
+   MONTHLY:{getByName:()=>({issueLink:async()=>{throw Error('private service failure')}})}};
+ const reply=await nativePlan(request,env,{},'handoff');
+ assert.equal(reply.status,503);
+ assert.match(reply.headers.get('cache-control'),/no-store/);
+ assert.deepEqual(await reply.json(),{ready:false});
+});
+
+test('a link created during monthly reconciliation keeps its cleanup and earlier payment wake',async()=>{
+ const {scheduleMonthly}=await import('./native-handoff.mjs');
+ const started=Promise.withResolvers(),release=Promise.withResolvers();
+ let alarm=null,expiry=null;
+ const storage={setAlarm:d=>{alarm=d},getAlarm:()=>alarm,deleteAlarm:()=>{alarm=null}};
+ const job=scheduleMonthly(storage,async()=>{started.resolve();return release.promise},()=>expiry);
+ await started.promise;
+ expiry=Date.now()+60100;
+ release.resolve(null);
+ await job;
+ assert.equal(alarm,expiry);
+ const earlier=Date.now()+1000;
+ await scheduleMonthly(storage,async()=>{alarm=earlier;return expiry+60000},()=>expiry);
+ assert.equal(alarm,earlier);
+ await scheduleMonthly(storage,async()=>null,()=>null);
+ assert.equal(alarm,null);
+});
+
+test('native only allows a return to the current verified unpaid checkout',async()=>{
+ const req=()=>new Request('https://billing.startupbot.ai/v1/plan/status',{method:'POST',body:'{}',headers:{'content-type':'application/json','authorization':'Bearer fixture12345'}});
+ const env={ACCOUNTS:{fetch:async()=>Response.json({user:{id:'owner',emailVerified:true,email:'qa@example.test'}})}};
+ const state={kind:'subscription',plan:'starter',eligible:true,paid:false,ready:false,review:false,pending:true,resumePlan:'starter'};
+ const status=patch=>nativePlan(req(),env,{request:async()=>({...state,...patch})},'status');
+ const response=await status({});
+ assert.equal(response.status,200);
+ assert.deepEqual(await response.json(),{ready:false,resumePlan:'starter'});
+ assert.deepEqual(await (await status({hadPaidPeriod:true})).json(),{ready:false,resumePlan:'starter'});
+ for(const patch of [{resumePlan:null},{resumePlan:'plus'},{paid:true},{review:true},{eligible:false},
+     {retryAfter:60},{settling:true},{reconciling:true},{receiptReview:true},{renewalReview:true},
+     {hadPaidPeriod:true,paid:true},{hadPaidPeriod:true,review:true}])
+   assert.equal((await status(patch)).status,503);
+});

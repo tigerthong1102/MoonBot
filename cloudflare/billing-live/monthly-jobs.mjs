@@ -71,6 +71,11 @@ export function monthlyJobs(s,payments,ai,resumeAt) {
         s.run('UPDATE monthly_pending SET nextAt=max(nextAt,?) WHERE orderId=?',error.retryAt,id);
       // Processing, paid-but-not-yet-settled, or an unavailable provider all retain the reservation.
     }
+    const retireAfter = s.get('SELECT retireAfter FROM hosted_checkout_windows WHERE orderId=?',id)?.retireAfter;
+    if (row.attempts >= 23 && now >= expires && retireAfter > now) {
+      s.run('UPDATE monthly_pending SET nextAt=max(nextAt,?) WHERE orderId=?',retireAfter+60000,id);
+      return;
+    }
     if (row.attempts >= 23 && now >= expires && s.contract(row.owner)?.state === 'pending') {
       if (s.run(`UPDATE monthly_pending SET review=? WHERE orderId=? AND attempts=? AND review=?`,
         waiting ? checkoutReview.awaitingNotice : checkoutReview.manual,id,row.attempts+1,row.review).changes)

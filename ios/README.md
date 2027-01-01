@@ -146,8 +146,7 @@ all, *silently*, which looks exactly like "no computers on this network".
 
 ### AI plans in standalone accounts
 
-Leave `STARTUPBOT_AI_BILLING_ORIGIN` unset to keep the external plans link
-off. Before enabling it, verify the destination and the applicable purchase
+The app release configuration uses `https://app.startupbot.ai` for billing. Debug requires an explicit origin. Set `STARTUPBOT_AI_BILLING_ORIGIN=` to hide the picker. Before distribution, verify the destination and the applicable purchase
 rules for this build. [Apple's App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/#business)
 address external links in 3.1.1(a) and multiplatform purchases in 3.1.3(b).
 Review in-app purchase requirements separately before distribution.
@@ -155,14 +154,21 @@ Review in-app purchase requirements separately before distribution.
 The app target maps the build setting to `StartupBotAIBillingOrigin`. It accepts
 only `https://<label>.startupbot.ai` with a single lowercase ASCII DNS label,
 excluding punycode. Omit the trailing slash, port, query and fragment.
-Settings → Standalone account shows **See Startup AI Plan** and **Billing** only for a live session
-on the configured mobile gateway when StoreKit reports the US storefront.
-The app rechecks the storefront on tap. The system browser receives only
-the language (`vi` or `en`) and the section (`#plans` or `#billing`). Its sign-in is independent, so verify
-the same account in the browser before continuing. Returning to the app
-reloads the signed-in account's managed AI plan. Only the billing service can
-confirm an existing subscription or authorize a new checkout. An unavailable
-status clears the previous plan name. Opening a browser never grants access.
+Settings → Standalone account → **Plan & billing** shows the current plan and
+six monthly prices in the app. It requires a live account workspace on the
+configured mobile gateway. Outside the US StoreKit storefront or when it is
+unknown, the comparison is read-only. No external actions appear. Users can
+select a lower tier or manage the current tier only for an active monthly
+plan with verified automatic renewal. The app verifies renewal again on tap.
+The system browser opens only when someone selects a plan, manages renewal,
+views invoices or buys credits. The app checks the
+storefront on tap and again before opening the browser. It
+requests a one-time code using the signed-in mobile session and sends it in
+the fragment of `https://app.startupbot.ai/billing/handoff`. The configured
+origin enables the feature and cannot redirect this handoff elsewhere.
+Returning to the app reloads the signed-in account's plan. Only the billing
+service can confirm a subscription or authorize checkout. An unavailable
+status clears the previous plan name and disables plan selection.
 
 To exercise the button from `ios/`, set `SIMULATOR_ID` to a dedicated simulator
 UDID and run the focused UI tests.
@@ -178,10 +184,11 @@ xcodebuild test -project StartupBot.xcodeproj -scheme StartupBot -configuration 
 ```
 
 The simulator fixture supplies a StoreKit country code and serves account
-status on loopback. Safari receives a loopback URL with the same language
-and fragment. The tests cover returning with a refreshed plan or unavailable
-status, an unexpected storefront change on tap and hidden actions when
-offline or outside the US storefront. They do not perform checkout.
+status on loopback. Safari receives a loopback URL with the selected language
+and target as a synthetic fragment. No real billing code is used. The tests
+cover an updated plan, unavailable status, a storefront change on tap,
+offline access and read-only comparison for Vietnam and unknown storefronts.
+They do not perform checkout.
 
 ## Regenerating the fixtures
 

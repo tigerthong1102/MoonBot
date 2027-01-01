@@ -535,7 +535,7 @@ export function profileMenuItems({
   const account: SidebarMenuItem = { key: "account", label: header.name, subtitle: header.line, icon: header.avatar, large: true, chevron: true, onSelect: header.onOpen };
   const compare: SidebarMenuItem | null = onComparePlans ? {
     key: "compare-plans", label: t("pro.seePlans"), icon: <CreditCard size={16} aria-hidden="true" />,
-    trailing: <ArrowUpRight size={12} aria-hidden="true" className="text-ink-tertiary" />,
+    chevron: true,
     onSelect: onComparePlans,
   } : null;
   const inviting: SidebarMenuItem | null = invite ? { key: "invite", label: t("sidebar.invitePeople"), icon: <UserPlus size={16} />,
@@ -644,11 +644,12 @@ export function usePlanEntry(session: SessionState | null): PlanEntry | null {
   const desktop = Boolean(window.ogb);
   const snapshot = useCloudPlanSnapshot(usageBridge(cloudHome) ?? (remote ? undefined : window.ogb?.cloudPlan));
   const summary = useAccountSummary();
-  const here = !remote && (desktop ? Boolean(window.ogb?.cloudAccount || (window.ogb?.cloudPlan && cloudHome))
+  const localAI = pageIsThisComputer() && !cloudHome && !hasTeam && isOwnerOrAdmin(session) && !!window.ogb?.paidPlanChat;
+  const here = !remote && (desktop ? Boolean(localAI || window.ogb?.cloudAccount || (window.ogb?.cloudPlan && cloudHome))
     : cloudHome && !hasTeam && isOwnerOrAdmin(session));
   if (!here) return null;
   const percent = snapshot?.status === "paid" && snapshot.usage?.meters.length ? includedUsePercent(snapshot.usage) : null;
-  const line = !desktop ? undefined : percent !== null ? t("sidebar.menu.plan.used", { plan: summary.plan ?? cloudPlanLabel(snapshot?.tier), percent })
+  const line = !desktop || localAI ? undefined : percent !== null ? t("sidebar.menu.plan.used", { plan: summary.plan ?? cloudPlanLabel(snapshot?.tier), percent })
     : summary.signedIn === false || summary.plan === t("settings.account.free") ? t("sidebar.menu.plan.free") : summary.plan ?? undefined;
   return { ...(line ? { line } : {}), percent, open: () => dispatch({ type: "toggleAppSettings", open: true, section: "plan" }) };
 }
@@ -731,7 +732,7 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
     invite: invite ? () => void openExternalLink(invite) : null,
     inviteFriend: (desktop && !remote && here) || webApp ? () => setInvitingFriends(true) : null,
     plan: plan ? { key: "plan", label: t("settings.page.plan"), ...(plan.line ? { subtitle: plan.line } : {}), icon: <CreditCard size={16} />, onSelect: plan.open } : null,
-    onComparePlans: webApp ? undefined : billing?.open,
+    onComparePlans: webApp ? undefined : billing?.native ? () => openSettings("plan") : billing?.open,
     switchPlace: !besideRail && desktop && !remote && window.ogb?.workspaces && account?.place.switchable
       ? { key: "switch-place", label: t("sidebar.menu.switchPlace"), icon: <ArrowLeftRight size={16} />, chevron: true, onSelect: account.place.openMenu } : null,
     accounts: window.ogb?.personalAccount ? [] : accountMenuItems(accounts),

@@ -1205,9 +1205,28 @@ final class SessionRequestTests: XCTestCase {
         }
         defaults.set("en", forKey: PrefKey.language)
         let ref = try JSONDecoder().decode(ThreadRef.self, from: Data("{\"botId\":\"bot\",\"threadId\":\"gone\",\"title\":\"Gone\"}".utf8))
-        let (session, result) = try await exercise(status: 404, body: "{}", replace: false, fleet: Fleet(bots: [try bot()], groups: [])) { session, _ in
-            await session.openThread(ref, shownBotId: nil)
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DeferredResponseProtocol.self]
+        let transport = URLSession(configuration: config)
+        defer { transport.invalidateAndCancel(); DeferredResponseProtocol.started = nil }
+        let connection = Connection(id: "old", name: "Old fixture", host: "127.0.0.1", port: 19991)
+        let client = CompanionClient(connection: connection, token: "fixture-only", session: transport, requestTimeout: 5)
+        let session = Session(fixtureClient: client, fleet: Fleet(bots: [try bot()], groups: []))
+        session.allowAI(true, for: session.clientRevision)
+        DeferredResponseProtocol.resetRequests()
+        DeferredResponseProtocol.started = {
+            do { try DeferredResponseProtocol.finish(status: 404, body: "{}") }
+            catch { XCTFail("Failed to return the missing-thread response: \(error)") }
         }
+
+        let result = await session.openThread(ref, shownBotId: nil)
+        let requests = DeferredResponseProtocol.requests()
+        XCTAssertEqual(requests.count, 1)
+        let request = try XCTUnwrap(requests.first)
+        XCTAssertEqual(request.timeoutInterval, 5)
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertEqual(request.url?.path, "/api/bots/bot/tasks/gone")
+        XCTAssertEqual(request.url?.port, connection.port)
         XCTAssertNil(result)
         XCTAssertNil(session.notificationChat)
         XCTAssertEqual(session.actionError, "That thread is no longer on your computer.")

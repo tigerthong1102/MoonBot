@@ -156,7 +156,7 @@ final class ThreadNavigationUITests: XCTestCase {
         openGmail(in: app)
         let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
         let draft = "Unsent navigation test"
-        enterDraft(draft, into: input, in: app)
+        try await enterDraft(draft, into: input, in: app)
         try await waitForDraft(draft, in: input, timeout: .seconds(20))
         XCTAssertEqual(input.value as? String, draft)
         let back = app.buttons["Back"]
@@ -241,7 +241,7 @@ final class ThreadNavigationUITests: XCTestCase {
         let app = launchPreview(standalone: true, computerHelp: true, home: true, chiefEmpty: true, workspaces: true)
         let input = app.textFields["home-chat-input"]
         let draft = "Draft for this account"
-        enterDraft(draft, into: input, in: app)
+        try await enterDraft(draft, into: input, in: app)
         try await waitForDraft(draft, in: input)
         app.buttons["home-chat-hide-keyboard"].tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
@@ -478,7 +478,7 @@ final class ThreadNavigationUITests: XCTestCase {
         let send = app.buttons["composer-send"]
         XCTAssertTrue(send.waitForExistence(timeout: 5))
         XCTAssertTrue(send.wait(for: \.isEnabled, toEqual: false, timeout: 5))
-        enterDraft("Second sample", into: input, in: app)
+        try await enterDraft("Second sample", into: input, in: app)
         try await waitForDraft("Second sample", in: input)
         XCTAssertFalse(allow.exists)
         XCTAssertTrue(send.isEnabled)
@@ -490,7 +490,7 @@ final class ThreadNavigationUITests: XCTestCase {
         let app = launchPreview(standalone: true, computerHelp: true, home: true, chiefEmpty: true)
         let input = app.textFields["home-chat-input"]
         let draft = "Keep this while I connect"
-        enterDraft(draft, into: input, in: app)
+        try await enterDraft(draft, into: input, in: app)
         try await waitForDraft(draft, in: input)
         app.buttons["home-chat-hide-keyboard"].tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
@@ -638,7 +638,7 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertEqual(copy.label, "Copied")
         XCTAssertTrue(copy.wait(for: \.label, toEqual: "Copy link", timeout: 5))
         let input = app.textFields.matching(identifier: "message-input").firstMatch
-        enterDraft("Explain the formula instead", into: input, in: app)
+        try await enterDraft("Explain the formula instead", into: input, in: app)
         try await waitForDraft("Explain the formula instead", in: input)
         app.terminate()
         let paired = openExample(standalone: false)
@@ -749,12 +749,12 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "/steer")).firstMatch.exists)
         app.buttons["Close slash commands"].tap()
         let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
-        enterDraft("/steer", into: input, in: app)
+        try await enterDraft("/steer", into: input, in: app)
         try await waitForDraft("/steer", in: input)
         XCTAssertFalse(app.buttons["Close slash commands"].exists)
 
         selectThread("preview-icloud", title: "Triage iCloud", in: app)
-        enterDraft("/thr", into: input, in: app)
+        try await enterDraft("/thr", into: input, in: app)
         try await waitForDraft("/thr", in: input)
         XCTAssertTrue(threads.waitForExistence(timeout: 15))
         app.buttons["Close slash commands"].tap()
@@ -767,12 +767,12 @@ final class ThreadNavigationUITests: XCTestCase {
         let app = launchPreview()
         openGmail(in: app)
         let input = app.textFields.matching(identifier: "message-input").firstMatch
-        enterDraft("Gmail draft only", into: input, in: app)
+        try await enterDraft("Gmail draft only", into: input, in: app)
         try await waitForDraft("Gmail draft only", in: input)
 
         selectThread("preview-icloud", title: "Triage iCloud", in: app)
         XCTAssertNotEqual(input.value as? String, "Gmail draft only")
-        enterDraft("iCloud draft only", into: input, in: app)
+        try await enterDraft("iCloud draft only", into: input, in: app)
         try await waitForDraft("iCloud draft only", in: input)
 
         selectThread("preview-gmail", title: "Triage Gmail", in: app)
@@ -920,7 +920,7 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertLessThanOrEqual(send.frame.maxY, contentBottom + 8)
         XCTAssertLessThan(contentBottom - send.frame.maxY, 80)
         XCTAssertFalse(send.isEnabled)
-        enterDraft("Synthetic unsent draft", into: input, in: app)
+        try await enterDraft("Synthetic unsent draft", into: input, in: app)
         try await waitForDraft("Synthetic unsent draft", in: input)
         XCTAssertTrue(send.isEnabled)
         XCTAssertGreaterThanOrEqual(send.frame.height, 44)
@@ -1077,7 +1077,7 @@ final class ThreadNavigationUITests: XCTestCase {
             return XCTFail("The unassigned Chief composer must be visible and enabled")
         }
         let draft = "Offline QA draft 42"
-        enterDraft(draft, into: input, in: app)
+        try await enterDraft(draft, into: input, in: app)
         try await waitForDraft(draft, in: input)
         XCTAssertEqual(input.value as? String, draft)
         XCTAssertFalse(send.isEnabled, "An unassigned Chief must not receive this draft")
@@ -1143,7 +1143,7 @@ final class ThreadNavigationUITests: XCTestCase {
                                           file: StaticString = #filePath, line: UInt = #line) async throws {
         // On iOS 26.2, XCTest can drop the rest of a typing event as the inline disclosure appears.
         let first = String(draft.prefix(1))
-        enterDraft(first, into: input, in: app, file: file, line: line)
+        try await enterDraft(first, into: input, in: app, file: file, line: line)
         try await waitForDraft(first, in: input, file: file, line: line)
         app.typeText(String(draft.dropFirst()))
         try await waitForDraft(draft, in: input, file: file, line: line)
@@ -1151,8 +1151,8 @@ final class ThreadNavigationUITests: XCTestCase {
 
     @MainActor
     private func enterDraft(_ draft: String, into input: XCUIElement, in app: XCUIApplication,
-                            file: StaticString = #filePath, line: UInt = #line) {
-        guard input.wait(for: \.isHittable, toEqual: true, timeout: 5) else {
+                            file: StaticString = #filePath, line: UInt = #line) async throws {
+        guard try await app.hasStableVisibleFrame(input, requireHitTarget: true) else {
             XCTFail("The composer is not ready for input", file: file, line: line)
             return
         }
@@ -1203,7 +1203,7 @@ final class ThreadNavigationUITests: XCTestCase {
             let draft = "Synthetic draft"
             let input = app.textFields["home-chat-input"]
             if count == 0 {
-                enterDraft(draft, into: input, in: app)
+                try await enterDraft(draft, into: input, in: app)
                 try await waitForDraft(draft, in: input)
                 app.buttons["home-chat-hide-keyboard"].tap()
                 XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
@@ -1226,13 +1226,13 @@ final class ThreadNavigationUITests: XCTestCase {
             if count == 0 {
                 create.tap()
                 let name = app.textFields["company-name"]
-                XCTAssertTrue(name.wait(for: \.isHittable, toEqual: true, timeout: 5))
-                enterDraft("Orchard Studio", into: name, in: app)
+                XCTAssertTrue(name.waitForExistence(timeout: 5))
+                try await enterDraft("Orchard Studio", into: name, in: app)
                 try await waitForDraft("Orchard Studio", in: name)
                 recordScreenshot("New business profile with an unsaved name", in: app)
             }
             if count > 1 {
-                enterDraft("River", into: search, in: app)
+                try await enterDraft("River", into: search, in: app)
                 XCTAssertTrue(app.buttons["Maple Studio"].waitForNonExistence(timeout: 5))
                 XCTAssertTrue(app.buttons["River Studio"].exists)
             }

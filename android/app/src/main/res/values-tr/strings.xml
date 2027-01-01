@@ -508,7 +508,7 @@
     <string name="twin_profile_review">İnceleme için kaydet</string>
     <string name="phone_twin_sensitive">Kaydetmeden önce oturum açma veya ödeme bilgilerini kaldırın. Engellenen içerik kaydedilmedi.</string>
     <string name="usage_account">Hesap</string>
-    <string name="usage_add_ai_credits">StartupBot kredileri</string>
+    <string name="usage_add_ai_credits">Startup AI Credit satın al</string>
     <string name="usage_billing">Faturalandırma</string>
     <string name="usage_plan_period_end">Geçerli dönemin bitişi</string>
     <string name="usage_plan_auto_renew">Otomatik yenileme</string>

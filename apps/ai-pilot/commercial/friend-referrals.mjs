@@ -8,7 +8,9 @@ function hasSettledFriendWithdrawal(get, owner) {
     LEFT JOIN ai_payout_items i ON i.payment=c.payment LEFT JOIN ai_payouts p ON p.reference=i.reference
     WHERE c.affiliate=? AND c.state IN ('paid','recover') AND (
       (p.affiliate=c.affiliate AND p.policy=c.policy AND p.amount>0 AND i.amount>0) OR
-      (i.payment IS NULL AND length(trim(c.payout))>0 AND (c.amount>0 OR c.state='recover'))
+      (i.payment IS NULL AND (c.amount>0 OR c.state='recover')
+        AND typeof(c.payout)='text' AND length(c.payout) BETWEEN 6 AND 80
+        AND instr(c.payout,char(0))=0 AND c.payout NOT GLOB '*[^A-Za-z0-9_-]*')
     ) LIMIT 1`, owner));
 }
 

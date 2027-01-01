@@ -480,9 +480,17 @@ test("a documented legacy friend payout removes the first minimum even after rec
     pay("a",1);
     const minimum = store => referralReport(store,{code:inviter.code,members:[]}).rewards.minimumCents;
     assert.equal(minimum(s),20000);
-    s.run("UPDATE ai_commissions SET state='paid', payout='   ' WHERE payment='a0'");
-    assert.equal(minimum(s),20000);
-    s.run("UPDATE ai_commissions SET payout='legacy-a0' WHERE payment='a0'");
+    const invalid = [null, "", "   ", "\t", "\r\n", "\u00a0", "short", "a".repeat(81), "legacy a0", "legacy-a0\0x"];
+    for (const state of ["recover", "paid"]) {
+      for (const reference of invalid) {
+        s.run("UPDATE ai_commissions SET state=?, payout=? WHERE payment='a0'", state, reference);
+        assert.equal(minimum(s),20000,JSON.stringify({state,reference}));
+      }
+    }
+    for (const reference of ["a_B9-0", "a".repeat(80), "legacy-a0"]) {
+      s.run("UPDATE ai_commissions SET state='paid', payout=? WHERE payment='a0'", reference);
+      assert.equal(minimum(s),0);
+    }
     const reopened = periods(s.ledger,"sandbox");
     const rows = reopened.referrals.statement("affiliate").referrals.filter(row=>row.friend);
     assert.equal(rows.length,2);

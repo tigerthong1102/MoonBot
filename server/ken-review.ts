@@ -159,14 +159,19 @@ function contradictsCash(text: string, unit: string, selected?: { jobs: string[]
     if (omitted && financialInput(omitted[1]!)) continue;
     const scenario = /^,? should (.+)$/u.exec(qualifier)?.[1];
     if (scenario) {
-      // A coordinated question still asks for advice ("should we pay
-      // and can we ship?"). Only exempt a distinct financial change
-      // followed by a separate question about its consequences.
-      const [condition, followUp] = scenario.split(/,? (?:but|and) (?:is|are|do|does|will|would|can|should|could) /u, 2);
-      const change = /\b(?:rise|fall|increase|decrease|drop|grow|be delayed|be withheld|lose|withhold|withdraw)\b/u.test(condition ?? "");
-      const question = scenario.includes("?") && !(followUp && change);
-      if (condition && !question && (financialInput(condition) ||
-          /^(?:we|they|(?:the |our )?(?:buyer|customer|client|vendor|supplier|bank)) (?:lose|receive|pay|miss|incur|withhold|delay|cancel|withdraw|reject) /u.test(condition))) continue;
+      const counterparty = /^(?:(?:the |our )?(?:buyer|customer|client|vendor|supplier|bank)) (?:lose|receive|pay|miss|incur|withhold|delay|cancel|withdraw|reject) /u;
+      if (scenario.includes("?")) {
+        // A question about our own action does not qualify a posted balance.
+        // A separate follow-up can ask about an attached contingency. Check
+        // the subject and predicate together, not a verb anywhere in advice.
+        const [condition, question] = scenario.split(/, (?:but|and) (?:is|are|do|does|will|would|can|should|could) /u, 2);
+        if (!qualifier.startsWith(",") && condition && question && (
+          counterparty.test(condition) ||
+          /^(?:we|they) (?:lose|incur|receive) /u.test(condition) ||
+          financialInput(condition) && /\b(?:rise|fall|increase|decrease|drop|grow|be delayed|be withheld)(?: by .+)?$/u.test(condition)
+        )) continue;
+      } else if (financialInput(scenario) || counterparty.test(scenario) ||
+        /^(?:we|they) (?:lose|receive|pay|miss|incur|withhold|delay|cancel|withdraw|reject) /u.test(scenario)) continue;
     }
     const headroom = /^(?:above|trên)/u.test(claim[5]!) ||
       /^ (?:above (?:the )?(?:floor|minimum)|trên mức (?:tối thiểu|sàn))(?!\p{L})/u.test(tail);

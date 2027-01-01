@@ -491,6 +491,11 @@ describe("Ken operating review", () => {
     "It leaves EUR 45 free, should we pay the invoice?",
     "It leaves EUR 45 free, should we pay the invoice?!",
     "This plan leaves EUR 45 free, should we pay today, or wait until Friday?",
+    "This plan leaves EUR 45 free, should we withhold payment and should we notify the supplier?",
+    "This plan leaves EUR 45 free, should we withdraw cash now and can we pay the supplier?",
+    "It leaves EUR 45 free should we withdraw cash, and can we pay the supplier?",
+    "It leaves EUR 45 free, should we pay before prices rise, and can we ship?",
+    "It leaves EUR 45 free, should the deposit be withheld, and can we ship?",
     "This plan leaves EUR 45 free, should we pay today and should we notify the supplier?",
     "This plan leaves EUR 45 free, should the payment be made today, and can we ship?",
     "This plan leaves EUR 45 free, should we pay the invoice, but can we wait?",
@@ -535,6 +540,12 @@ describe("Ken operating review", () => {
     "It leaves EUR 65 free should the fees rise by EUR 5, but is that enough?",
     "It leaves EUR 35 free should funding be delayed.",
     "It leaves EUR 35 free should we lose the advance.",
+    "It leaves EUR 35 free should we lose the advance, but is the floor protected?",
+    "It leaves EUR 35 free should funding be delayed, and can we still ship?",
+    "It leaves EUR 35 free should the buyer delay the advance, but can we proceed?",
+    "It leaves EUR 35 free should our customer cancel the order, and can we still ship?",
+    "It leaves EUR 35 free should the bank reject the transfer, but is that enough?",
+    "It leaves EUR 60 free should the buyer withhold the advance, but is that enough?",
   ])("accepts a verified closing balance, headroom and scenario: %s", async scenario => {
     const { s, host } = fixture();
     const d = host.dispatch();

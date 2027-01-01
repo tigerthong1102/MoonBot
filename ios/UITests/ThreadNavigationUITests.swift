@@ -743,7 +743,15 @@ final class ThreadNavigationUITests: XCTestCase {
     func testStandaloneCommandPickerOffersThreadsAndLeavesUnknownSlashTextAlone() async throws {
         let app = launchPreview(standalone: true)
         openGmail(in: app)
-        app.buttons["Slash commands"].tap()
+        let commands = app.buttons["Slash commands"]
+        let mic = app.buttons["Start dictation"]
+        for control in [commands, mic] {
+            XCTAssertTrue(control.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            XCTAssertGreaterThanOrEqual(control.frame.width, 44)
+            XCTAssertGreaterThanOrEqual(control.frame.height, 44)
+        }
+        XCTAssertFalse(commands.frame.intersects(mic.frame))
+        commands.tap()
         let threads = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "/threads")).firstMatch
         XCTAssertTrue(threads.waitForExistence(timeout: 15))
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "/steer")).firstMatch.exists)

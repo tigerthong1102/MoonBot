@@ -627,7 +627,11 @@ class CompanionClient(
             body = jsonBody("threadId" to input.threadId, "turnId" to input.sendId)), confirm).ok
     }
 
-    suspend fun createBot(language: String = Locale.getDefault().toLanguageTag()): Bot = send<CreatedBot>(makeRequest("POST", "/api/bots")
+    suspend fun createBot(language: String = Locale.getDefault().toLanguageTag(), councilAdvisor: Boolean = false): Bot =
+        send<CreatedBot>(makeRequest("POST", "/api/bots", body = if (councilAdvisor) buildJsonObject {
+            put("councilAdvisor", true)
+            put("useDefaults", false)
+        } else null)
         .newBuilder().header("Accept-Language", language).build()).bot
 
     suspend fun assignSection(name: String, botIds: List<String>): List<Bot> = send<SidebarSectionResponse>(
@@ -1153,12 +1157,18 @@ class CompanionClient(
         makeRequest("DELETE", "/api/bots/${segment(botId)}/tasks/${segment(threadId)}"),
     ).bot
 
-    suspend fun addAdvisors(room: Room, ids: List<String>): Room {
+    suspend fun addAdvisors(room: Room, advisors: List<Bot>, tasks: Map<String, String> = emptyMap()): Room {
+        val ids = advisors.map { it.id }
         val body = buildJsonObject {
             put("expectedMemberIds", JsonArray(room.memberIds.map(::JsonPrimitive)))
             put("memberIds", JsonArray((room.memberIds + ids).distinct().map(::JsonPrimitive)))
             put("expectedKenBoardIds", JsonArray(room.kenBoardIds.orEmpty().map(::JsonPrimitive)))
             put("kenBoardIds", JsonArray(ids.map(::JsonPrimitive)))
+            put("expectedKenBoardModels", JsonArray(advisors.map {
+                JsonArray(listOf(it.id, it.modelSelection.instanceId, it.modelSelection.model).map(::JsonPrimitive))
+            }))
+            put("expectedKenBoardTasks", buildJsonObject { room.kenBoardTasks.orEmpty().forEach { (id, task) -> put(id, task) } })
+            put("kenBoardTasks", buildJsonObject { tasks.forEach { (id, task) -> put(id, task) } })
         }
         return send<RoomResponse>(makeRequest("PATCH", "/api/groups/${segment(room.id)}", body = body)).group
     }

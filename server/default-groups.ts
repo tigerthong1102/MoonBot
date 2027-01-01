@@ -1,6 +1,7 @@
 // Auto-managed default groups (per-department and all-team/cross-department) plus cross-department sync room helper.
 import { canCoordinateAcrossDepartments, departmentSectionKey } from "../shared/departments.ts";
 import { narrowestAudience, sameAudience } from "./bot-visibility.ts";
+import { isDefaultCeo } from "../shared/default-bot.ts";
 import { audienceOf } from "./department-access.ts";
 import { readDepartmentCoordination } from "./section-context.ts";
 import type { BotRecord, GroupRecord, Store } from "./store.ts";
@@ -74,7 +75,15 @@ export function ensureDepartmentDefaultGroup(
   if (memberIds.length === 0) return { error: `No compatible bots available in ${section}`, status: 409 };
 
   if (existing) {
-    const desired = [...new Set([...memberIds, ...existing.memberIds.filter((id) => bots.some((b) => b.id === id))])];
+    // An invited adviser may be outside the department. Keep existing seats
+    // without inviting deleted, hidden or personal agents back on sync.
+    const seated = new Set(existing.kenBoardIds);
+    const kept = existing.memberIds.filter(id => {
+      const bot = deps.store.bot(id);
+      return bot && !bot.hidden && (!bot.defaultBot || isDefaultCeo(bot)) &&
+        (seated.has(id) || bots.some(b => b.id === id));
+    });
+    const desired = [...new Set([...memberIds, ...kept])];
     const unchanged = desired.length === existing.memberIds.length && desired.every((id, idx) => existing.memberIds[idx] === id);
     if (!unchanged && !deps.roomAudienceConflict(desired)) {
       const updated = deps.store.patchGroup(existing.id, { memberIds: desired });
@@ -145,7 +154,8 @@ export function ensureTeamDefaultGroup(
   if (existing) {
     const kept = existing.memberIds.filter((id) => {
       const bot = deps.store.bot(id);
-      return Boolean(bot && !bot.hidden && !bot.defaultBot && audienceOf(bot) === "everyone");
+      return Boolean(bot && !bot.hidden && audienceOf(bot) === "everyone" &&
+        (!bot.defaultBot || (existing?.kenBoardIds?.includes(id) && isDefaultCeo(bot))));
     });
     const desired = [...new Set([...memberIds, ...kept])];
     const current = existing;

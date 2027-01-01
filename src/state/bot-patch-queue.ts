@@ -1,5 +1,13 @@
 import type { Bot, BotAnnouncement } from "./store";
+import { approvalModeFor } from "../../shared/approval-mode";
 import { relayLink } from "../lib/relay-server";
+
+export function sameExecutionSettings(persisted: BotAnnouncement, expected: Bot) {
+  const a = persisted.modelSelection, b = expected.modelSelection;
+  return approvalModeFor(persisted) === approvalModeFor(expected) &&
+    (persisted.memoryEnabled !== false) === (expected.memoryEnabled !== false) &&
+    a.instanceId === b.instanceId && a.model === b.model && a.effort === b.effort && a.variant === b.variant;
+}
 
 export type BotUpdatePatch = Partial<
   Pick<

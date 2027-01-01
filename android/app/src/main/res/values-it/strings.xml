@@ -599,9 +599,9 @@
     <string name="always_on_notification_title">StartupBot è in esecuzione in background</string>
     <string name="always_on_notification_text">La connessione in background è attiva.</string>
     <string name="ui_room_council">Consiglio di agenti IA</string>
-    <string name="ui_council_setup">Scegli un CEO e 2–3 consulenti con modelli diversi. Salvando aggiungi i bot al gruppo.</string>
+    <string name="ui_council_setup">Scegli un CEO e almeno due consulenti con modelli diversi. Salvando aggiungi i bot al gruppo.</string>
     <string name="ui_council_twin">AI Twin usa solo le risposte approvate per questo gruppo. Configurale in AI Twin sul computer.</string>
-    <string name="ui_council_missing">Scegli un CEO e 2–3 consulenti. Ogni bot deve usare un modello attivo diverso. Nessuna chiamata all’IA effettuata.</string>
+    <string name="ui_council_missing">Scegli un CEO e almeno due consulenti. Ogni bot deve usare un modello attivo diverso. Nessuna chiamata all’IA effettuata.</string>
     <string name="ui_ken_status_notes">Note</string>
     <string name="ui_ken_status_source">Fonte</string>
     <string name="ui_ken_status_title">Stato</string>
@@ -617,7 +617,7 @@
     <string name="ui_ken_status_reply">Risposta inviata</string>
     <string name="ui_ken_status_open">Aperta</string>
     <string name="ui_ken_status_close">Chiudi</string>
-    <string name="ui_room_ken_board">Consiglio di Ken · 5–7 chiamate IA, token extra</string>
+    <string name="ui_room_ken_board">Consiglio di Ken · %1$s chiamate IA, token extra</string>
     <string name="ui_room_council_critique">Includi una fase di revisione critica</string>
     <string name="ai_twin_title">AI Twin</string>
     <string name="ai_twin_question">Chiedi ad AI Twin</string>

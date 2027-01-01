@@ -599,9 +599,9 @@
     <string name="always_on_notification_title">StartupBot กำลังทำงานในเบื้องหลัง</string>
     <string name="always_on_notification_text">เปิดการเชื่อมต่อในเบื้องหลังแล้ว</string>
     <string name="ui_room_council">คณะที่ปรึกษา AI</string>
-    <string name="ui_council_setup">เลือก CEO หนึ่งคนและที่ปรึกษา 2–3 คนที่ใช้โมเดลต่างกัน เมื่อบันทึกจะเพิ่มบอตเข้ากลุ่ม</string>
+    <string name="ui_council_setup">เลือก CEO หนึ่งคนและที่ปรึกษา อย่างน้อย 2 คนที่ใช้โมเดลต่างกัน เมื่อบันทึกจะเพิ่มบอตเข้ากลุ่ม</string>
     <string name="ui_council_twin">AI Twin ใช้เฉพาะคำตอบที่อนุมัติสำหรับกลุ่มนี้ ตั้งค่าใน AI Twin บนคอมพิวเตอร์</string>
-    <string name="ui_council_missing">เลือก CEO หนึ่งคนและที่ปรึกษา 2–3 คน แต่ละคนต้องใช้โมเดลที่เปิดใช้งานและไม่ซ้ำกัน ยังไม่มีการเรียก AI</string>
+    <string name="ui_council_missing">เลือก CEO หนึ่งคนและที่ปรึกษา อย่างน้อย 2 คน แต่ละคนต้องใช้โมเดลที่เปิดใช้งานและไม่ซ้ำกัน ยังไม่มีการเรียก AI</string>
     <string name="ui_ken_status_notes">บันทึก</string>
     <string name="ui_ken_status_source">แหล่งข้อมูล</string>
     <string name="ui_ken_status_title">สถานะ</string>
@@ -617,7 +617,7 @@
     <string name="ui_ken_status_reply">ตอบแล้ว</string>
     <string name="ui_ken_status_open">เปิดอยู่</string>
     <string name="ui_ken_status_close">ปิด</string>
-    <string name="ui_room_ken_board">คณะที่ปรึกษาของ Ken · เรียก AI 5–7 ครั้ง ใช้โทเคนเพิ่ม</string>
+    <string name="ui_room_ken_board">คณะที่ปรึกษาของ Ken · เรียก AI %1$s ครั้ง ใช้โทเคนเพิ่ม</string>
     <string name="ui_room_council_critique">เพิ่มรอบวิจารณ์</string>
     <string name="ai_twin_title">AI Twin</string>
     <string name="ai_twin_question">ถาม AI Twin</string>

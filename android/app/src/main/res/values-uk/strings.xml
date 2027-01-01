@@ -599,9 +599,9 @@
     <string name="always_on_notification_title">StartupBot працює у фоновому режимі</string>
     <string name="always_on_notification_text">Фонове підключення ввімкнено.</string>
     <string name="ui_room_council">Рада ШІ</string>
-    <string name="ui_council_setup">Виберіть директора та 2–3 радників із різними моделями. Після збереження боти приєднаються до групи.</string>
+    <string name="ui_council_setup">Виберіть директора та щонайменше двох радників із різними моделями. Після збереження боти приєднаються до групи.</string>
     <string name="ui_council_twin">AI Twin використовує лише відповіді, схвалені для цієї групи. Налаштуйте їх в AI Twin на комп’ютері.</string>
-    <string name="ui_council_missing">Виберіть одного директора і 2–3 радників. У кожного бота має бути інша активна модель. Викликів ШІ не було.</string>
+    <string name="ui_council_missing">Виберіть одного директора і щонайменше двох радників. У кожного бота має бути інша активна модель. Викликів ШІ не було.</string>
     <string name="ui_ken_status_notes">Нотатки</string>
     <string name="ui_ken_status_source">Джерело</string>
     <string name="ui_ken_status_title">Статус</string>
@@ -617,7 +617,7 @@
     <string name="ui_ken_status_reply">Відповідено</string>
     <string name="ui_ken_status_open">Відкрито</string>
     <string name="ui_ken_status_close">Закрити</string>
-    <string name="ui_room_ken_board">Рада Кена · 5–7 викликів ШІ, додаткові токени</string>
+    <string name="ui_room_ken_board">Рада Кена · %1$s викликів ШІ, додаткові токени</string>
     <string name="ui_room_council_critique">Додати раунд критичного аналізу</string>
     <string name="ai_twin_title">AI Twin</string>
     <string name="ai_twin_question">Запитати AI Twin</string>

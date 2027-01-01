@@ -854,8 +854,11 @@ internal fun rosterDirectoryRows(
     }
 }
 
-internal fun directoryDisambiguation(rows: List<ChatSummary>): Map<String, String> = buildMap {
-    val agents = rows.mapNotNull { (it.chat as? Chat.BotChat)?.bot }.filter { it.hidden != true }.distinctBy { it.id }
+internal fun directoryDisambiguation(rows: List<ChatSummary>): Map<String, String> =
+    agentQualifiers(rows.mapNotNull { (it.chat as? Chat.BotChat)?.bot })
+
+internal fun agentQualifiers(bots: List<Bot>): Map<String, String> = buildMap {
+    val agents = bots.filter { it.hidden != true }.distinctBy { it.id }
     agents.groupBy { it.name.trim().lowercase() }.values.forEach { sameName ->
         if (sameName.size < 2) return@forEach
         sameName.sortedBy { it.id }.forEachIndexed { index, agent ->

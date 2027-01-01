@@ -214,8 +214,10 @@ internal fun AgentProfileSheet(bot: Bot, modelOnly: Boolean = false, councilDefa
                         modifier = Modifier.align(Alignment.CenterStart),
                     ) { CompactGlyph(R.string.ui_close) }
                     Text(
-                        text = stringResource(if (modelOnly && owner == null) R.string.ui_model else R.string.ui_bot_settings),
-                        fontSize = CompanionType.title,
+                        text = if (councilDefault && current.name.isNotBlank()) {
+                            listOfNotNull(current.name, agentQualifiers(state.bots)[current.id]).joinToString(" · ")
+                        } else stringResource(if (modelOnly && owner == null) R.string.ui_model else R.string.ui_bot_settings),
+                        fontSize = if (councilDefault) CompanionType.content else CompanionType.title,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.align(Alignment.Center).padding(horizontal = MIN_TOUCH_TARGET),
                     )

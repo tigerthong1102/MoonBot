@@ -53,6 +53,13 @@ struct AgentProfileView: View {
     }
 
     private var current: Bot { session.state.bot(bot.id)?.projected(forThread: bot.threadId) ?? bot }
+    private var profileTitle: Text {
+        if councilDefault {
+            let member = AgentDirectory.displayNames(session.state.bots)[bot.id] ?? bot.name
+            if !member.isEmpty { return Text(verbatim: member) }
+        }
+        return session.isMobileAccount && session.botLookFile(current) == nil ? Text("Model") : Text("Bot settings")
+    }
     private var imageGenerationReady: Bool { config?.imageGen?.configured == true }
     private var voiceConfigured: Bool { config?.isTTSConfigured == true }
     private var hasWorkspaceDefaultVoice: Bool { config?.hasWorkspaceDefaultVoice == true }
@@ -353,7 +360,7 @@ struct AgentProfileView: View {
                 }
             }
             .onAppear { ProductAnalytics.log(.agent) }
-            .navigationTitle(session.isMobileAccount && session.botLookFile(current) == nil ? Text("Model") : Text("Bot settings"))
+            .navigationTitle(profileTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { SheetCloseButton { dismiss() }.disabled(savingPortrait) }

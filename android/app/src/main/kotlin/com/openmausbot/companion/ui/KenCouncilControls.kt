@@ -6,6 +6,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.DropdownMenu
@@ -51,6 +57,9 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 @Composable
+private fun boardUsage(seats: Int?) = stringResource(R.string.ui_room_ken_board, seats?.let { (it * 2 - 1).coerceAtLeast(0).toString() } ?: "5–7")
+
+@Composable
 internal fun KenCouncilControls(room: Room, mode: RoomCouncilMode, enabled: Boolean, change: (RoomCouncilMode) -> Unit) {
     key(room.id, room.threadId) {
         var setup by remember { mutableStateOf(false) }
@@ -61,7 +70,7 @@ internal fun KenCouncilControls(room: Room, mode: RoomCouncilMode, enabled: Bool
         val ordinary = mode == RoomCouncilMode.INDEPENDENT || mode == RoomCouncilMode.CRITIQUE
         val board = room.kenBoardAvailable && room.kenBoardState != null
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BoardToggle("AI Council", if (board) stringResource(R.string.ui_room_ken_board) else "AI Council", mode.hasBoard || (setup && enabling) || ordinary, enabled) {
+            BoardToggle("AI Council", if (board) boardUsage(room.kenBoardIds?.size) else "AI Council", mode.hasBoard || (setup && enabling) || ordinary, enabled) {
                 if (!it) change(if (mode.hasTwin) RoomCouncilMode.TWIN else RoomCouncilMode.OFF)
                 else if (!board) change(RoomCouncilMode.INDEPENDENT)
                 else if (room.kenBoardState == "ready") change(if (mode.hasTwin) RoomCouncilMode.COMBINED else RoomCouncilMode.BOARD)
@@ -83,6 +92,9 @@ internal fun KenCouncilControls(room: Room, mode: RoomCouncilMode, enabled: Bool
                             DropdownMenuItem(text = { Text("AI Twin", style = MaterialTheme.typography.bodyMedium) }, onClick = { menu = false; twin = true })
                         }
                     }
+                }
+                if (mode.hasBoard && (room.kenBoardIds?.size ?: 0) > 4) {
+                    Text(boardUsage(room.kenBoardIds?.size), style = MaterialTheme.typography.bodySmall)
                 }
             } else if (ordinary) {
                 FilterChip(mode == RoomCouncilMode.CRITIQUE,
@@ -120,8 +132,26 @@ private fun AdvisorSetup(room: Room, finish: (Boolean) -> Unit) {
     val state by session.state.collectAsState()
     val scope = rememberCoroutineScope()
     val original = remember { room }
-    val options = state.bots.filter { it.hidden != true && it.councilRole != null }
-    val leaders = options.filter { it.councilRole == "Ken" }
+    val owner = remember { session.connection.value?.id }
+    val epoch = remember { session.clientEpoch.value }
+    val stream by session.pairedReadStreamEpoch.collectAsState()
+    val live by session.pairedReadStreamLive.collectAsState()
+    val language = LocalConfiguration.current.locales[0].toLanguageTag()
+    val connection by session.connection.collectAsState()
+    fun current() = session.connection.value?.id == owner && session.clientEpoch.value == epoch
+    val canEditDefault = connection?.canAdministerComputer == true && current()
+    fun canCreate(greeting: Long = stream) = current() && original.kenBoardTasks != null && owner != null && session.connection.value?.canAdministerComputer == true &&
+        session.isCurrentPairedReadScope(owner, epoch, greeting)
+    var creating by remember(stream, live) { mutableStateOf(false) }
+    var newTask by remember(stream, live) { mutableStateOf("") }
+    var added by remember { mutableStateOf(emptySet<String>()) }
+    var tasks by remember { mutableStateOf(original.kenBoardTasks.orEmpty()) }
+    val roster = state.bots.filter { it.hidden != true }
+    val initial = roster.filter {
+        it.councilRole != null || it.id in original.kenBoardIds.orEmpty()
+    }
+    val qualifiers = agentQualifiers(state.bots)
+    val leaders = initial.filter { it.councilRole == "Ken" }
     fun chair(ids: Collection<String>) = leaders.filter { it.id in ids }.let { current ->
         current.singleOrNull() ?: current.find { original.defaultResponder.kind == "member" && it.id == original.defaultResponder.botId }
     }
@@ -134,17 +164,15 @@ private fun AdvisorSetup(room: Room, finish: (Boolean) -> Unit) {
         (chair(original.memberIds) ?: leaders.singleOrNull())?.let { add.add(it.id) }
         val key = chair(add)?.modelSelection?.model?.let(::modelKey)
         val used = mutableSetOf<String>()
-        for (bot in options.filter { it.id in original.memberIds } + options) {
+        for (bot in initial.filter { it.id in original.memberIds } + initial) {
             val role = bot.councilRole ?: continue
-            if (role != "Ken" && (bot.id in original.memberIds || used.size < 2) &&
+            if (role != "Ken" && role != "Advisor" && used.size < 2 &&
                 independent(role, bot.modelSelection.model, key) && used.add(role)) add.add(bot.id)
         }
-        val saved = original.kenBoardIds?.filter { it in original.memberIds && options.any { bot -> bot.id == it } }
-        mutableStateOf(saved?.toSet() ?: add.toSet())
+        mutableStateOf(original.kenBoardIds?.toSet() ?: add.toSet())
     }
+    val options = roster.filter { it.councilRole != null || it.id in picked || it.id in added || it.id in original.kenBoardIds.orEmpty() }
     var editing by remember { mutableStateOf<Bot?>(null) }
-    val connection by session.connection.collectAsState()
-    val canEditDefault = connection?.canAdministerComputer == true
     editing?.takeIf { canEditDefault }?.let { bot ->
         AgentProfileSheet(bot, modelOnly = true, councilDefault = true, onDismiss = { editing = null }, onOpenOverview = { editing = null })
         return
@@ -155,38 +183,120 @@ private fun AdvisorSetup(room: Room, finish: (Boolean) -> Unit) {
     val leader = chair(members)
     val key = leader?.modelSelection?.model?.let(::modelKey)
     fun seat(bot: Bot) = if (bot.councilRole == "Ken") "Ken" else modelKey(bot.modelSelection.model).ifBlank { bot.councilRole.orEmpty() }
-    val roles = options.filter { it.id in members && independent(it.councilRole, it.modelSelection.model, key) }
+    val roles = options.filter { it.councilRole != null && it.id in members && independent(it.councilRole, it.modelSelection.model, key) }
         .map(::seat).toSet()
-    val enough = leader != null && roles.size in 3..4 && roles.size == picked.size && original.memberIds == room.memberIds && original.kenBoardIds == room.kenBoardIds
+    val unchanged = current() && original.memberIds == room.memberIds && original.kenBoardIds == room.kenBoardIds && original.kenBoardTasks == room.kenBoardTasks
+    val enough = unchanged && leader != null && roles.size >= 3 && roles.size == picked.size
+    if (creating && canEditDefault) {
+        AlertDialog(
+            onDismissRequest = { creating = false },
+            title = { Text(stringResource(R.string.ui_new_bot)) },
+            text = {
+                OutlinedTextField(value = newTask, onValueChange = { if (it.length <= 500) newTask = it },
+                    singleLine = true, label = { Text(stringResource(R.string.ui_what_should_the_agent_do)) })
+            },
+            dismissButton = { TextButton(onClick = { creating = false; newTask = "" }) { Text(stringResource(R.string.ui_cancel)) } },
+            confirmButton = {
+                TextButton(enabled = live && canCreate() && unchanged && !pending, onClick = {
+                    if (pending || !canCreate()) return@TextButton
+                    val greeting = stream
+                    creating = false
+                    pending = true
+                    failed = false
+                    scope.launch {
+                        try {
+                            if (!canCreate(greeting)) return@launch
+                            val bot = session.createBot(language, councilAdvisor = true)
+                            ensureActive()
+                            if (bot == null || !canCreate(greeting)) failed = true else {
+                                tasks = tasks + (bot.id to newTask)
+                                newTask = ""
+                                added = added + bot.id
+                                picked = picked + bot.id
+                                editing = bot
+                            }
+                        } finally { pending = false }
+                    }
+                }) { Text(stringResource(R.string.ui_create)) }
+            },
+        )
+        return
+    }
     AlertDialog(
         onDismissRequest = { if (!pending) finish(false) },
-        title = { Text(stringResource(R.string.ui_room_council)) },
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.ui_room_council))
+                    if (enough) Text(boardUsage(picked.size), style = MaterialTheme.typography.bodySmall)
+                }
+                if (canEditDefault) IconButton(modifier = Modifier.testTag("council-add"),
+                    enabled = !pending && live && unchanged && canCreate(), onClick = { creating = true }) {
+                    Icon(Icons.Filled.Add, stringResource(R.string.ui_new_bot))
+                }
+            }
+        },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(stringResource(R.string.ui_council_setup))
-                Text(stringResource(R.string.ui_room_ken_board), style = MaterialTheme.typography.bodySmall)
-                options.forEach { bot ->
-                    val checked = bot.id in picked
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked, { picked = if (it) picked + bot.id else picked - bot.id },
-                            enabled = !pending && (checked || (picked.size < 4 && seat(bot) !in roles && independent(bot.councilRole, bot.modelSelection.model, key))))
-                        Text(listOfNotNull(bot.name, bot.councilRole, bot.modelSelection.model.takeIf { it.isNotBlank() }).joinToString(" · "), Modifier.weight(1f), fontSize = CompanionType.content)
-                        if (canEditDefault) IconButton(enabled = !pending, onClick = { editing = bot }) {
-                            Icon(Icons.Filled.Settings, stringResource(R.string.ui_open_chat_settings, bot.name), Modifier.size(18.dp))
-                        }
+                (picked - options.map { it.id }.toSet()).forEach { id ->
+                    TextButton(enabled = !pending, onClick = { picked = picked - id }) {
+                        Text(stringResource(R.string.ui_remove, stringResource(R.string.ui_agent)))
                     }
                 }
-                if (!enough || failed) Text(stringResource(R.string.ui_council_missing))
+                options.forEach { bot ->
+                    val checked = bot.id in picked
+                    val memberName = listOfNotNull(bot.name, qualifiers[bot.id]).joinToString(" · ")
+                    val model = bot.modelSelection.model.trim().ifEmpty { stringResource(R.string.reading_default) }
+                    val invalid = bot.councilRole == null || !independent(bot.councilRole, bot.modelSelection.model, key) ||
+                        options.any { it.id != bot.id && it.id in picked && seat(it) == seat(bot) }
+                    HorizontalDivider()
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            Modifier.weight(1f).heightIn(min = 48.dp).toggleable(
+                                value = checked, enabled = !pending && unchanged && (checked || !invalid), role = Role.Checkbox,
+                                onValueChange = { picked = if (it) picked + bot.id else picked - bot.id; failed = false },
+                            ), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Checkbox(checked, null, enabled = !pending && unchanged && (checked || !invalid))
+                            Column(Modifier.weight(1f)) {
+                                Text(memberName, fontSize = CompanionType.content)
+                                Text(model, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            if (checked && invalid) Icon(Icons.Filled.Warning, stringResource(R.string.ui_council_missing),
+                                Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
+                        }
+                        if (canEditDefault) IconButton(enabled = !pending, onClick = { editing = bot }) {
+                            Icon(Icons.Filled.Settings, stringResource(R.string.ui_open_chat_settings, memberName), Modifier.size(18.dp))
+                        }
+                    }
+                    if (original.kenBoardTasks != null && checked && bot.councilRole != "Ken") {
+                        val label = stringResource(R.string.ui_what_should_the_agent_do)
+                        OutlinedTextField(
+                            value = tasks[bot.id].orEmpty(),
+                            onValueChange = { if (it.length <= 500) { tasks = tasks + (bot.id to it); failed = false } },
+                            label = { Text(label) },
+                            singleLine = true, enabled = !pending && unchanged,
+                            modifier = Modifier.testTag("council-task-" + bot.id).semantics { contentDescription = "$memberName · $label" },
+                        )
+                    }
+                }
+                if (!enough) Text(stringResource(R.string.ui_council_missing))
+                if (failed || !unchanged) Text(stringResource(R.string.ui_try_again), color = MaterialTheme.colorScheme.error)
             }
         },
         confirmButton = {
             TextButton(enabled = enough && !pending, onClick = {
                 pending = true
                 scope.launch {
-                    val result = session.addAdvisors(original, options.map { it.id }.filter { it in picked })
+                    val duties = tasks.filter { (id, task) -> id in picked && id != leader?.id && task.isNotBlank() }.mapValues { it.value.trim() }
+                    val advisors = options.filter { it.id in picked }
+                    val ids = advisors.map { it.id }
+                    val result = if (current()) session.addAdvisors(original, advisors, duties) else null
                     ensureActive()
                     pending = false
-                    if (result?.kenBoardState == "ready") finish(true) else failed = true
+                    if (result?.kenBoardState == "ready" && result.kenBoardIds == ids && result.kenBoardTasks.orEmpty() == duties) finish(true) else failed = true
                 }
             }) { Text(stringResource(R.string.ui_save)) }
         },

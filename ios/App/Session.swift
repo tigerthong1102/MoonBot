@@ -2563,11 +2563,13 @@ final class Session: ObservableObject {
     }
 
     @discardableResult
-    func createBot() async -> Bot? {
+    func createBot(councilAdvisor: Bool = false) async -> Bot? {
+        let greeting = pairedReadStreamEpoch
         let requestGeneration = runtimeGeneration
         guard let client else { return nil }
         do {
-            let bot = try currentResult(try await client.createBot(language: AppLanguage.currentLocale.identifier.replacingOccurrences(of: "_", with: "-")), using: client, generation: requestGeneration)
+            let bot = try currentResult(try await client.createBot(language: AppLanguage.currentLocale.identifier.replacingOccurrences(of: "_", with: "-"), councilAdvisor: councilAdvisor), using: client, generation: requestGeneration)
+            guard !councilAdvisor || greeting == pairedReadStreamEpoch else { return nil }
             state.apply(.bot(bot))
             return bot
         } catch {
@@ -2590,11 +2592,13 @@ final class Session: ObservableObject {
         }
     }
 
-    func addAdvisors(to current: Room, ids: [String]) async -> Room? {
+    func addAdvisors(to current: Room, advisors: [Bot], tasks: [String: String]) async -> Room? {
+        let greeting = pairedReadStreamEpoch
         let requestGeneration = runtimeGeneration
         guard let client else { return nil }
         do {
-            let room = try currentResult(try await client.addAdvisors(to: current, ids: ids), using: client, generation: requestGeneration)
+            let room = try currentResult(try await client.addAdvisors(to: current, advisors: advisors, tasks: tasks), using: client, generation: requestGeneration)
+            guard greeting == pairedReadStreamEpoch else { return nil }
             state.apply(.room(room))
             return room
         } catch {

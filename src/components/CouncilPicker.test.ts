@@ -23,8 +23,9 @@ const bots = [
 ] as const;
 const save = vi.hoisted(() => vi.fn());
 vi.mock("@/state/api", () => ({ api: save }));
-const dispatch = vi.hoisted(() => vi.fn());
-vi.mock("@/state/store-select", () => ({ useStoreSelector: () => bots, useStoreDispatch: () => dispatch }));
+const dispatch = vi.hoisted(() => vi.fn((action: { type: string; ready?(): void }) => { if (action.type === "settleBoard") action.ready?.(); }));
+vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
+vi.mock("@/state/store-select", () => ({ useStoreSelector: () => bots.map(b => ({ ...b, modelSelection: { instanceId: "test", model: b.councilRole } })), useStoreDispatch: () => dispatch }));
 
 it("displays the question in a room without changing the stored command or other text", () => {
   for (const prefix of ["/council --board ", "/council --board-twin ", "/twin "]) {
@@ -266,7 +267,7 @@ it("activates with one switch, preserves the question and requires a successful 
     render("setup");
     toggle();
     expect(document.querySelector("dialog.ui-modal")).toBeTruthy();
-    const options = document.querySelectorAll<HTMLInputElement>("dialog input");
+    const options = document.querySelectorAll<HTMLInputElement>("dialog input[type=checkbox]");
     expect([...options].map(x => x.disabled)).toEqual([true, false, true, false, false]);
     expect(text).toBe(question);
     flushSync(() => buttons()[0]!.click());
@@ -277,10 +278,12 @@ it("activates with one switch, preserves the question and requires a successful 
     buttons()[1]!.click();
     await vi.waitFor(() => expect(document.querySelector("dialog")?.textContent).toContain("Access refused"));
     expect(text).toBe(question);
-    save.mockResolvedValueOnce({ group: { kenBoardState: "ready" } });
+    save.mockResolvedValueOnce({ group: { kenBoardState: "ready", kenBoardIds: ["k2", "b", "c"] } });
     buttons()[1]!.click();
     await vi.waitFor(() => expect(text).toBe("/council --board " + question));
-    expect(JSON.parse(save.mock.calls[1]![1].body)).toEqual({ expectedMemberIds: ["k2", "b"], expectedKenBoardIds: [], kenBoardIds: ["k2", "b", "c"], memberIds: ["k2", "b", "c"] });
+    expect(JSON.parse(save.mock.calls[1]![1].body)).toEqual({ expectedMemberIds: ["k2", "b"], expectedKenBoardIds: [], expectedKenBoardTasks: {}, kenBoardTasks: {},
+      expectedKenBoardModels: [["k2", "test", "Ken"], ["b", "test", "GPT"], ["c", "test", "Claude"]],
+      kenBoardIds: ["k2", "b", "c"], memberIds: ["k2", "b", "c"] });
     render();
     container.querySelectorAll<HTMLButtonElement>('[role="switch"]')[1]!.click();
     expect(text).toBe("/council --board-twin " + question);
@@ -321,12 +324,13 @@ it("activates with one switch, preserves the question and requires a successful 
       expect(target.classList.contains(target.hasAttribute("aria-label") ? "touch:size-11" : "touch:min-h-11")).toBe(true);
     }
     expect(document.querySelector("dialog")).toBeTruthy();
-    flushSync(() => document.querySelectorAll<HTMLInputElement>("dialog input")[3]!.click());
-    flushSync(() => document.querySelectorAll<HTMLInputElement>("dialog input")[2]!.click());
-    save.mockResolvedValueOnce({ group: { kenBoardState: "ready" } });
+    flushSync(() => document.querySelectorAll<HTMLInputElement>("dialog input[type=checkbox]")[3]!.click());
+    flushSync(() => document.querySelectorAll<HTMLInputElement>("dialog input[type=checkbox]")[2]!.click());
+    save.mockResolvedValueOnce({ group: { kenBoardState: "ready", kenBoardIds: ["k2", "c", "a"] } });
     buttons()[1]!.click();
     await vi.waitFor(() => expect(document.querySelector("dialog")).toBeNull());
-    expect(JSON.parse(save.mock.calls[2]![1].body)).toEqual({ expectedMemberIds: ["k2", "b"], expectedKenBoardIds: [],
+    expect(JSON.parse(save.mock.calls[2]![1].body)).toEqual({ expectedMemberIds: ["k2", "b"], expectedKenBoardIds: [], expectedKenBoardTasks: {}, kenBoardTasks: {},
+      expectedKenBoardModels: [["k2", "test", "Ken"], ["c", "test", "Claude"], ["a", "test", "GPT"]],
       kenBoardIds: ["k2", "c", "a"], memberIds: ["k2", "b", "c", "a"] });
     expect(text).toBe(question);
     render("setup");

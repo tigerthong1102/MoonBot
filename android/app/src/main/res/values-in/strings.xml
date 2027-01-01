@@ -599,9 +599,9 @@
     <string name="always_on_notification_title">StartupBot berjalan di latar belakang</string>
     <string name="always_on_notification_text">Koneksi latar belakang aktif.</string>
     <string name="ui_room_council">Dewan AI</string>
-    <string name="ui_council_setup">Pilih satu CEO dan 2–3 penasihat dengan model berbeda. Bot terpilih ditambahkan ke grup saat disimpan.</string>
+    <string name="ui_council_setup">Pilih satu CEO dan setidaknya dua penasihat dengan model berbeda. Bot terpilih ditambahkan ke grup saat disimpan.</string>
     <string name="ui_council_twin">AI Twin hanya menggunakan jawaban yang disetujui untuk grup ini. Atur jawaban di AI Twin pada komputer Anda.</string>
-    <string name="ui_council_missing">Pilih satu CEO dan 2–3 penasihat. Setiap bot harus menggunakan model aktif yang berbeda. Tidak ada panggilan AI yang dilakukan.</string>
+    <string name="ui_council_missing">Pilih satu CEO dan setidaknya dua penasihat. Setiap bot harus menggunakan model aktif yang berbeda. Tidak ada panggilan AI yang dilakukan.</string>
     <string name="ui_ken_status_notes">Catatan</string>
     <string name="ui_ken_status_source">Sumber</string>
     <string name="ui_ken_status_title">Status</string>
@@ -617,7 +617,7 @@
     <string name="ui_ken_status_reply">Terjawab</string>
     <string name="ui_ken_status_open">Terbuka</string>
     <string name="ui_ken_status_close">Tutup</string>
-    <string name="ui_room_ken_board">Dewan Ken · 5–7 panggilan AI, token tambahan</string>
+    <string name="ui_room_ken_board">Dewan Ken · %1$s panggilan AI, token tambahan</string>
     <string name="ui_room_council_critique">Sertakan sesi kritik</string>
     <string name="ai_twin_title">AI Twin</string>
     <string name="ai_twin_question">Tanya AI Twin</string>

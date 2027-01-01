@@ -30,7 +30,11 @@ function Setup({ snapshot, group, submit, busy, cancel }: {
   const [chair, setChair] = useState(incumbent?.id ?? (!old && chiefs.length === 1 ? chiefs[0]!.id : ""));
   const [staff, setStaff] = useState(() => available(old?.staff ?? []));
   const [council, setCouncil] = useState(Boolean(old?.advisers.length));
-  const [advisers, setAdvisers] = useState(() => available(old?.advisers ?? group.kenBoardIds ?? []));
+  const [advisers, setAdvisers] = useState(() => {
+    const pool = available(old?.advisers ?? group.kenBoardIds ?? []);
+    // A large interactive board must never silently opt in a subset for scheduled reviews.
+    return !old && pool.length > 12 ? [] : pool;
+  });
   const [seatCount, setSeatCount] = useState(old?.seats ?? 2);
   const [cases, setCases] = useState(JSON.stringify(old?.twin?.precedents ?? []));
   const [twin, setTwin] = useState(Boolean(old?.twin));

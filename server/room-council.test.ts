@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { hasSharedCouncilCap, invokeRoomCouncil } from "./host/room-council.ts";
-import { boardPatch, boardState, councilRequest, councilSeat, runCouncil, seats } from "./room-council.ts";
+import { boardPatch, boardState, councilRequest, councilSeat, runCouncil, seats, watchBoard } from "./room-council.ts";
 
 vi.mock("./model-manifest/manifest.ts", () => ({ currentPrices: () => ({ prices: {}, aliases: new Map() }) }));
 vi.mock("./agents-turn.ts", () => ({ directTurnKind: vi.fn() }));
@@ -174,4 +174,108 @@ it("drops queued calls when the owner cancels", async () => {
   await runCouncil({ members, serialize: true, question: "Check", signal: controller.signal, critique: true,
     post: () => { throw Error("Unexpected post"); }, notice: () => {} });
   expect(started).toBe(1);
+});
+
+it("does not apply a seat or duty to a model changed on a second device during save", () => {
+  const ids = ["ken", "risk", "finance"];
+  const expected = ids.map(id => [id, "provider", id]);
+  const patch = (models: unknown) => boardPatch({
+    kenBoardIds: ids, expectedMemberIds: ids, expectedKenBoardIds: [], expectedKenBoardModels: models,
+    kenBoardTasks: { risk: "Check risk" },
+  }, { memberIds: ids }, ids, id => ({
+    seat: id === "ken" ? "Ken" : "GPT", model: id, bot: { modelSelection: { instanceId: "provider", model: id } },
+  }));
+  expect(patch(expected).kenBoardIds).toEqual(ids);
+  for (const row of [["risk", "provider", "changed"], ["risk", "different", "risk"], ["other", "provider", "risk"]]) {
+    expect(() => patch([expected[0], row, expected[2]])).toThrow(/models changed/);
+  }
+  expect(() => patch([])).toThrow(/models changed/);
+});
+
+it("saves assignments for current directors only and checks competing edits independently of roster changes", () => {
+  const ids = ["ken", "a", "b", "c", "d", "e"];
+  const room = { memberIds: ids, kenBoardIds: ids, kenBoardTasks: { a: "Reconcile cash", b: "Test capacity" } };
+  const patch = (tasks: unknown, before: unknown = room.kenBoardTasks) => boardPatch({
+    kenBoardIds: ids, expectedKenBoardIds: ids, expectedMemberIds: ids, kenBoardTasks: tasks, expectedKenBoardTasks: before,
+  }, room, ids, id => ({ seat: id === "ken" ? "Ken" : "GPT", model: "model-" + id }));
+  expect(patch({ c: "  Test churn  " }, { b: "Test capacity", a: "Reconcile cash" })).toEqual({
+    kenBoardIds: ids, kenBoardTasks: { c: "Test churn" },
+  });
+  expect(patch({})).toEqual({ kenBoardIds: ids, kenBoardTasks: {} });
+  for (const bad of [{ ken: "Decide" }, { other: "Read" }, { a: " " }, { c: "x".repeat(501) }, { c: 4 }, [], undefined]) {
+    expect(() => patch(bad)).toThrow();
+  }
+  expect(() => patch({ a: "Do this" }, { a: "old" })).toThrow(/changed/);
+});
+
+it.each([4, 7, 19])("uses every one of %i explicit directors with scoped instructions and bounded peer ballots", async n => {
+  let inflight = 0, peak = 0;
+  const notes: string[] = [];
+  const prompts: string[][] = Array.from({ length: n + 1 }, () => []);
+  const members = prompts.map((log, i) => ({
+    id: String(i), ceo: i === 0, seat: i ? "GPT" as const : "Ken" as const, model: "model-" + i,
+    task: i && i < n ? "audit-" + i + "-cohort" : undefined,
+    ask: async (prompt: string) => {
+      log.push(prompt);
+      peak = Math.max(peak, ++inflight);
+      await Promise.resolve();
+      inflight--;
+      return "ballot-" + i + "-record";
+    },
+  }));
+  const ids = members.map(m => m.id);
+  expect(boardPatch({ kenBoardIds: ids, expectedKenBoardIds: [], expectedMemberIds: ids },
+    { memberIds: ids }, ids, id => members[Number(id)])).toEqual({ kenBoardIds: ids });
+  await runCouncil({ board: true, members, selectedCount: ids.length, question: "Review growth", critique: true,
+    signal: new AbortController().signal, post: () => {}, notice: text => notes.push(text) });
+  expect(peak).toBe(3);
+  expect(notes).toEqual([]);
+  expect(prompts.flat()).toHaveLength(2 * n + 1);
+  const [summary] = prompts[0]!;
+  expect(summary).toContain("Chair this council");
+  for (let i = 1; i <= n; i++) {
+    const [first, second] = prompts[i]!;
+    expect(first).not.toMatch(/ballot-\d+-record|undefined/);
+    const task = members[i]!.task;
+    for (const prompt of [first!, second!]) {
+      expect(prompt.match(/audit-\d+-cohort/g) ?? []).toEqual(task ? [task] : []);
+    }
+    expect(second!.match(/ballot-\d+-record/g)).toHaveLength(3);
+    expect(summary).toContain("ballot-" + i + "-record");
+    if (task) expect(summary).toContain(task);
+  }
+});
+
+it("refuses stale models before billing and ignores an equivalent change in assignment ordering", async () => {
+  const room = { memberIds: ["ken", "a", "b"], kenBoardIds: ["ken", "a", "b"], kenBoardTasks: { a: "Cash", b: "Changes" } };
+  const selection = { instanceId: "private", model: "old" };
+  const current = watchBoard(() => room, () => selection);
+  room.kenBoardTasks = { b: "Changes", a: "Cash" };
+  expect(current()).toBe(true);
+  selection.model = "new";
+  const ask = vi.fn(async () => "Reply");
+  const members = room.memberIds.map(id => ({ seat: id === "ken" ? "Ken" as const : "GPT" as const,
+    model: id, id, ceo: id === "ken", ask }));
+  const notices: string[] = [];
+  await runCouncil({ members, boardCurrent: current, board: true, selectedCount: 3, critique: true,
+    signal: new AbortController().signal, question: "Propose?", post: vi.fn(), notice: msg => notices.push(msg) });
+  expect(ask).not.toHaveBeenCalled();
+  expect(notices).toHaveLength(1);
+});
+
+it.each(["...", "N/A", "n / a."])("marks a missing critique as partial advice and never counts %s as a ballot", async placeholder => {
+  const prompts: string[] = [];
+  const members = ["ken", "a", "b", "c", "d"].map(id => ({
+    seat: id === "ken" ? "Ken" as const : "GPT" as const, model: id, id, ceo: id === "ken",
+    ask: async (prompt: string) => {
+      prompts.push(prompt);
+      if (id === "d" || (id === "c" && prompt.includes("Critique the arguments"))) return placeholder;
+      return "Check the invoice";
+    },
+  }));
+  await runCouncil({ members, board: true, selectedCount: 5, critique: true,
+    signal: new AbortController().signal, question: "Approve?", post: vi.fn(), notice: vi.fn() });
+  expect(prompts).toHaveLength(8);
+  expect(prompts.at(-1)).toContain("Partial review only");
+  expect(prompts.at(-1)).toContain('"missingCritiques":["GPT · c","GPT · d"]');
 });

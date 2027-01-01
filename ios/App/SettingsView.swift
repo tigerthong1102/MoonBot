@@ -884,6 +884,7 @@ struct PrivacySettingsView: View {
                     .accessibilityIdentifier("privacy-ai-usage")
                 } footer: {
                     Text("Share AI usage details with Google Analytics")
+                        .foregroundStyle(Color.primary.opacity(0.82))
                 }
             }
             Section { ProductPrivacyLinks() }

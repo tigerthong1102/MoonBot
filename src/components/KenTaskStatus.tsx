@@ -143,7 +143,7 @@ export function KenTaskStatus({ group, task, messages, close, onSource }: { grou
         return editing ? <label key={key} className="mt-4 block">
           {caption}
           <textarea ref={key === "progress" ? firstField : undefined} aria-describedby={scopeId} rows={3} maxLength={160} dir="auto" disabled={pending || changed}
-            className="mt-1.5 block w-full resize-y rounded-lg border border-hairline bg-control px-3 py-2 text-[length:var(--chat-text-font-size,15px)] touch:text-[length:max(16px,var(--chat-text-font-size,15px))] leading-relaxed"
+            className="mt-1.5 block w-full resize-y rounded-lg border border-ink-tertiary bg-control px-3 py-2 text-[length:var(--chat-text-font-size,15px)] touch:text-[length:max(16px,var(--chat-text-font-size,15px))] leading-relaxed"
             value={draft[key]} onChange={event => { setFailed(false); setDraft({ ...draft, [key]: event.target.value }); }} />
         </label> : <section key={key} className="mt-4">{caption}
           <p className="mt-1 ps-6 leading-relaxed" dir="auto">{show?.[key] || "—"}</p>

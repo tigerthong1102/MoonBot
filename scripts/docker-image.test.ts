@@ -54,6 +54,7 @@ describe("container images", () => {
   it("includes the renderer catalogs without copying the Cloudflare apps", () => {
     const rules = readFileSync(new URL("../.dockerignore", import.meta.url), "utf8").split(/\r?\n/);
     const catalogs = [
+      "cloudflare/billing-live/public-catalog.json",
       "cloudflare/browser-app/featured-apps.json",
       "cloudflare/browser-app/referral-entry.json",
       "cloudflare/startupbot-accounts/referral-login.json",

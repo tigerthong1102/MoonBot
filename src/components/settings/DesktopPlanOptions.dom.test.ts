@@ -89,6 +89,18 @@ it.each([["en", "Choose", "Upgrade"], ["vi", "Chọn", "Nâng cấp"]] as const)
     await click("plus");
     expect(openBilling).toHaveBeenCalledExactlyOnceWith("plus", locale, paid.billingScope);
   });
+it.each([
+  ["de", "Wählen", "Verwalten"], ["es", "Elegir", "Gestionar"], ["fa", "انتخاب", "مدیریت"],
+  ["fr", "Choisir", "Gérer"], ["hi", "चुनें", "प्रबंधित करें"], ["pl", "Wybierz", "Zarządzaj"],
+  ["ru", "Выбрать", "Управлять"], ["tr", "Seçin", "Yönet"], ["uk", "Вибрати", "Керувати"],
+] as const)("labels both plan selection and subscription management in %s", async (locale, choose, manage) => {
+  await loadLocale(locale);
+  const {openBilling} = await mount({...paid, plan:"pro", autoRenew:true});
+  expect(buy("plus")?.textContent).toBe(choose);
+  expect(buy("pro")?.textContent).toBe(manage);
+  expect(openBilling).not.toHaveBeenCalled();
+});
+
 it("keeps credit and billing available at Ultra without offering downgrades for unknown renewal", async () => {
   await mount({...paid, plan:"ultra"});
   expect(host.querySelectorAll("[data-ai-tier]")).toHaveLength(6);

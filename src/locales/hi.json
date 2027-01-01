@@ -4664,6 +4664,8 @@
   "paidChat.planTitle": "Startup AI {plan}",
   "paidChat.plans": "Startup AI Plan",
   "paidChat.billing": "बिलिंग और इनवॉइस",
+  "widget.choose": "चुनें",
+  "settings.simple.account.manage": "प्रबंधित करें",
   "paidChat.buyCredit": "Startup AI Credit खरीदें",
   "settings.plan.periodEnd": "मौजूदा अवधि की समाप्ति",
   "settings.plan.autoRenew": "अपने आप नवीनीकरण",

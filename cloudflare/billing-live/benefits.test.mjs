@@ -16,7 +16,7 @@ async function markup(url, language = '') {
   return res.text();
 }
 
-test('all 69 locales list current benefits under every action and future benefits on qualifying cards only', async () => {
+test('benefits.json renders all 69 billing languages with future benefits only on qualifying cards', async () => {
   assert.equal(Object.keys(messages).length,69);
   assert.equal(registry.length,69);
   for (const {id,tag,dir} of registry) {

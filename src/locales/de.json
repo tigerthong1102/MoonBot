@@ -5197,6 +5197,8 @@
   "paidChat.planTitle": "Startup AI {plan}",
   "paidChat.plans": "Startup AI Plan",
   "paidChat.billing": "Abrechnung und Rechnungen",
+  "widget.choose": "Wählen",
+  "settings.simple.account.manage": "Verwalten",
   "paidChat.buyCredit": "Startup AI Credit kaufen",
   "settings.plan.periodEnd": "Ende des aktuellen Zeitraums",
   "settings.plan.autoRenew": "Automatische Verlängerung",

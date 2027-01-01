@@ -5078,6 +5078,8 @@
   "paidChat.planTitle": "Startup AI {plan}",
   "paidChat.plans": "Startup AI Plan",
   "paidChat.billing": "Оплата й рахунки",
+  "widget.choose": "Вибрати",
+  "settings.simple.account.manage": "Керувати",
   "paidChat.buyCredit": "Купити Startup AI Credit",
   "settings.plan.periodEnd": "Кінець поточного періоду",
   "settings.plan.autoRenew": "Автоматичне поновлення",

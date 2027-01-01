@@ -6,14 +6,15 @@ import {
   MAX_ROOM_TURN_TIMEOUT_MINUTES,
   MIN_ROOM_TURN_TIMEOUT_MINUTES,
   parseRoomTurnTimeoutMinutes,
+  roomTurnTimeoutMinutes,
 } from "@/lib/room-turn-timeout";
 import { api, type ConfigStatus } from "@/state/store";
 import { t } from "@/lib/i18n";
-import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
+import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
 
 export function RoomTurnTimeoutSettings() {
-  const state = useStoreSelector((s) => ({ config: s.config }), sameFields), dispatch = useStoreDispatch();
-  const confirmedMinutes = state.config?.rooms.turnTimeoutMinutes ?? 5;
+  const confirmedMinutes = useStoreSelector((s) => roomTurnTimeoutMinutes(s.config));
+  const dispatch = useStoreDispatch();
   const [value, setValue] = useState(String(confirmedMinutes));
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState("");
@@ -38,6 +39,10 @@ export function RoomTurnTimeoutSettings() {
         method: "PUT",
         body: JSON.stringify({ rooms: { turnTimeoutMinutes: parsed.minutes } }),
       });
+      if (config?.rooms?.turnTimeoutMinutes !== parsed.minutes) {
+        setError(t("settings.roomTurns.error"));
+        return;
+      }
       dispatch({ type: "configStatus", config });
       setValue(String(config.rooms.turnTimeoutMinutes));
       setDirty(false);

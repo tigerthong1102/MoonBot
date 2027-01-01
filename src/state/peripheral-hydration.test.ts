@@ -110,6 +110,31 @@ describe("chat hydration and slow peripheral requests", () => {
     expect(requests.filter(path => path === "/api/instances").length).toBeGreaterThanOrEqual(2);
   });
 
+  it("keeps the last settings while retrying an empty snapshot after reconnect", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const retry = deferred<Response>();
+    const saved = { rooms: { turnTimeoutMinutes: 17 } };
+    queuedResponses.set("/api/config", [Promise.resolve(json(saved)), Promise.resolve(json({})), retry.promise]);
+    await mount();
+    await vi.waitFor(() => expect(state.config?.rooms).toEqual(saved.rooms));
+    FixtureSource.current.send({ kind: "hello", resumed: false, cursor: "fixture:99" });
+    await vi.waitFor(() => expect(requests.filter(path => path === "/api/config")).toHaveLength(3), { timeout: 2_000 });
+    expect(state.config?.rooms).toEqual(saved.rooms);
+    retry.resolve(json({ rooms: { turnTimeoutMinutes: 26 } }));
+    await vi.waitFor(() => expect(state.config?.rooms?.turnTimeoutMinutes).toBe(26));
+    expect(requests.filter(path => path.startsWith("/api/bots?"))).toHaveLength(2);
+  });
+
+  it("retries a truncated config response without reloading the conversation", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const config = { rooms: { turnTimeoutMinutes: 17 } };
+    queuedResponses.set("/api/config", [Promise.resolve(new Response('{"rooms":')), Promise.resolve(json(config))]);
+    await mount();
+    await vi.waitFor(() => expect(state.config?.rooms).toEqual(config.rooms), { timeout: 2_000 });
+    expect(requests.filter(path => path === "/api/config")).toHaveLength(2);
+    expect(requests.filter(path => path.startsWith("/api/bots?"))).toHaveLength(1);
+  });
+
   it("retries a peripheral that fails after chat has become usable", async () => {
     const instances = deferred<Response>(); holds.set("/api/instances", instances);
     vi.spyOn(console, "warn").mockImplementation(() => {});

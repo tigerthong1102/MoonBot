@@ -812,6 +812,10 @@ function dismissOnboardingCard(state: AppState, botId: string): AppState {
 }
 
 export const CLOUD_LINK_SETTINGS = { type: "toggleAppSettings", open: true, section: "cloudAccount", cloudLink: true } as const satisfies Action;
+function dropsConfig(held: ConfigStatus | null, next: ConfigStatus): boolean {
+  return held !== null && Object.keys(next).length === 0 && Object.keys(held).length > 0;
+}
+
 export function reducer(state: AppState, action: Action): AppState { return olderThanHeld(state, action) ? state : capHeldInBackground(reduceApp(state, action), action); }
 function reduceApp(state: AppState, action: Action): AppState {
   const [newChatState, newChatOnly] = reduceNewChat(state, action); if (newChatOnly) return newChatState; state = newChatState;
@@ -984,6 +988,7 @@ function reduceApp(state: AppState, action: Action): AppState {
       return { ...state, instances: action.instances, instancesLoaded: true, modelVariantSessions, ...(action.claudeSignIn ? { claudeSignIn: action.claudeSignIn } : {}) };
     }
     case "configStatus":
+      if (dropsConfig(state.config, action.config)) return state;
       return sameJson(state.config, action.config) ? state : { ...state, config: action.config };
     case "liveCall":
       return { ...state, liveCall: action.call, liveCallVersion: state.liveCallVersion + 1 };
@@ -2843,8 +2848,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       {
         key: "config",
         request: async () => {
-          const config = await api("/api/config");
-          return () => rawDispatch({ type: "configStatus", config });
+          const config = await api<ConfigStatus>("/api/config");
+          return () => {
+            if (dropsConfig(store.getState().config, config)) throw new Error("Empty configuration snapshot");
+            rawDispatch({ type: "configStatus", config });
+          };
         },
       },
       {

@@ -34,7 +34,7 @@ export function configStatusFromFrame(frame: ConfigStatusFrame, held?: ConfigSta
     composio: frame.composio,
     box: frame.box,
     vps: frame.vps,
-    rooms: frame.rooms,
+    rooms: frame.rooms ?? held?.rooms,
     mcp: frame.mcp,
     threads: frame.threads,
     threadTitles: frame.threadTitles ?? held?.threadTitles,

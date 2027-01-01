@@ -67,9 +67,8 @@ where they belong instead of adding new places.
   counts and costs private. Keep this switch in Settings → Privacy. Show it
   only when general usage sharing is on. Leave it off until the person opts
   in. They can turn it off independently. Turning off general sharing also
-  clears this permission. The iOS welcome screen may also offer the existing
-  general usage choice, off by default, without interrupting sign-in. Detailed
-  AI sharing stays in Privacy only.
+  clears this permission. Keep both iOS controls in Settings → Privacy,
+  away from welcome, pairing and sign-in screens.
   What's new may offer account-wide choices because only the reader can
   decide how StartupBot uses their activity. Keep them together in the
   updates panel. Reading headlines needs no opt-in. Following a topic may

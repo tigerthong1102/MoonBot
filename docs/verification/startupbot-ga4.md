@@ -62,7 +62,7 @@ Kiểm tra Realtime hoặc DebugView trên property QA. Thử từ chối, bật
 
 ## Báo cáo nội bộ về model AI trên desktop và iOS
 
-Trên iOS, màn hình chào cho phép tự nguyện bật thống kê chung. Để chia sẻ chi tiết AI, người dùng còn phải bật riêng trong Settings → Privacy. Tắt thống kê chung cũng xóa lựa chọn chia sẻ AI. Không ghi nhận lượt AI đang xử lý khi người dùng đổi tài khoản hoặc tắt rồi bật lại quyền. Không gửi bù lịch sử.
+Trên iOS, cả hai tùy chọn chỉ nằm trong Settings → Privacy. Màn hình chào, đăng nhập và ghép máy không hỏi quyền thống kê. Trên thiết bị mới, ứng dụng chỉ gửi dữ liệu sau khi người dùng đồng ý. Những lần mở sau tự áp dụng lựa chọn đã lưu. Người dùng phải bật riêng quyền chia sẻ chi tiết AI. Tắt thống kê chung cũng xóa lựa chọn chia sẻ AI. Không ghi nhận lượt AI đang xử lý khi người dùng đổi tài khoản hoặc tắt rồi bật lại quyền. Không gửi bù lịch sử.
 
 Tách theo luồng và phiên bản trước khi so sánh. Bản iOS 1.1.8 build 28 chưa gửi `ai_turn`. Với bản có hỗ trợ, các lượt dùng API riêng ghi nhận phản hồi, lỗi hoặc ngắt. Chỉ ghi nhận token khi nhà cung cấp trả số hợp lệ và chỉ dùng chi phí do OpenRouter trả về. Các gói Mobile Plus và StartupBot ghi nhận kết quả đã xác nhận, không suy ra token, chi phí hay số lần gọi công cụ từ số dư. Không so sánh tỷ lệ lỗi của các gói này với API trực tiếp. Lượt gửi từ điện thoại qua máy tính ghép nối được đo ở nơi thực thi để tránh đếm đôi.
 

@@ -364,6 +364,29 @@ describe("the limit-reset routes", () => {
     }
   });
 
+  it.each([false, true])("continues recovered Go work when a dated pause is released after retiming (failed poll: %s)", async failed => {
+    const clock = openCodeClock();
+    const { call, routines } = routes(null, clock, () => ({ instanceId: "go", model: "opencode-go/kimi-k2" }));
+    try {
+      reportGo(clock, null);
+      await call("POST", "/api/limit-resets/continue", { botId: "scout", threadId: "thread-1" });
+      const waiting = routines.listRoutines()[0]!;
+      clock.noteRefusal("go", NOW + HOUR);
+      reportGo(clock, null, true, 5);
+      routines.retimeLimitResets();
+      expect(routines.routineHeld(waiting.id)?.nextRunAt).toBe(NOW + HOUR + 60_000);
+      if (failed) reportGo(clock, null, false);
+      expect(routines.retimeLimitResets()).toBe(0);
+      await call("POST", "/api/limit-resets/release", { engine: "go" });
+      routines.retimeLimitResets();
+      expect(routines.routineHeld(waiting.id)?.nextRunAt).toBe(NOW + 60_000);
+      expect(routines.retimeLimitResets()).toBe(0);
+    } finally {
+      routines.close();
+      clock.stop();
+    }
+  });
+
   it("keeps recovered Go work behind account pauses and anchors it to the reading time", () => {
     let now = NOW;
     const clock = openCodeClock(() => now);

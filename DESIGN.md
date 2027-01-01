@@ -62,6 +62,12 @@ where they belong instead of adding new places.
   usage caps and choose whether they stop all new work or unattended work,
   because spending limits depend on the owner's budget and cannot be chosen
   safely for everyone. Keep these controls together in Settings.
+  **Browser annotation keys** are a narrow exception for people whose
+  keyboard layout or assistive tools conflict with single-letter shortcuts.
+  Keep A, G and D as the defaults. In Keyboard Shortcuts, let people reassign
+  or disable just these three actions and restore the defaults together.
+  Keep choices local to the device. The keys apply only to browser annotation
+  tools and must leave text entry, composition and modified keystrokes alone.
   **Share AI usage statistics** is a desktop-only exception because people
   may want to share general usage data while keeping model choices, token
   counts and costs private. Keep this switch in Settings → Privacy. Show it

@@ -55,10 +55,11 @@ export function engineLimitFromUsage(row: PlanProviderRow): EngineLimit | null {
 // A full window with a missing, malformed or already elapsed reset is not a recovery.
 function continuationHolds(previous: SavedContinuation | undefined, usage: EngineLimit | undefined, now: number) {
   const holds = new Map<LimitWindowName, number | null>();
-  let recovered = false;
   for (const { window, resetsAt } of previous?.windows ?? []) {
     if (resetsAt === null || resetsAt > now) holds.set(window, resetsAt);
   }
+  // All saved windows have reset, but the account pause outlasted them.
+  let recovered = !!previous?.windows?.length && !holds.size && (previous.at ?? 0) > now;
   for (const { window, usedPercent, resetsAt } of usage?.driver === "opencode" ? usage.windows ?? [] : []) {
     if (usedPercent < 100) {
       if (holds.delete(window)) recovered = true;
@@ -174,8 +175,12 @@ export class LimitResetClock {
     if (!planCoversModel("opencode", model)) return [];
     const now = this.now();
     const { windows, recovered } = continuationHolds(previous, this.meterFor(engine, model), now);
-    // Keep the window to recheck when an undated account pause ends. There is no scheduled run yet.
-    if (recovered && previous?.windows && this.guessed.has(engine) && (this.refusal(engine) ?? 0) > now) return previous.windows;
+    if (recovered && previous?.windows && (this.refusal(engine) ?? 0) > now) {
+      if (this.guessed.has(engine)) return previous.windows;
+      // Record the observed reset separately from the later account deadline. A failed poll must not undo it.
+      const at = this.readAt.get(engine) ?? now;
+      return previous.windows.map(({ window, resetsAt }) => ({ window, resetsAt: Math.min(resetsAt ?? at, at) }));
+    }
     return windows;
   }
 

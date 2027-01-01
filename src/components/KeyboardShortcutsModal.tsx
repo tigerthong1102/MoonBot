@@ -143,7 +143,7 @@ export function KeyboardShortcutsModal({ open, onClose }: KeyboardShortcutsModal
             <div className="divide-y divide-hairline/20 rounded-xl border border-hairline/30 bg-card/40 px-3">
               {matches.map(action => <div key={action} className="flex items-center justify-between gap-3 py-1.5">
                 <span className="text-[13px] text-ink">{labels[action]}</span>
-                <Select className="min-h-9 w-24" aria-label={labels[action]} value={shortcuts[action] ?? "-"}
+                <Select className="w-24 shrink-0" aria-label={labels[action]} value={shortcuts[action] ?? "-"}
                   onChange={event => setAnnotationKey(action, event.target.value)}>
                   <option value="-">{t("place.off")}</option>
                   {[..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].map(letter =>

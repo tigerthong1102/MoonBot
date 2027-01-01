@@ -169,7 +169,7 @@ private fun AdvisorSetup(room: Room, finish: (Boolean) -> Unit) {
             if (role != "Ken" && role != "Advisor" && used.size < 2 &&
                 independent(role, bot.modelSelection.model, key) && used.add(role)) add.add(bot.id)
         }
-        mutableStateOf(original.kenBoardIds?.toSet() ?: add.toSet())
+        mutableStateOf(original.kenBoardIds?.intersect(original.memberIds.toSet()) ?: add.toSet())
     }
     val options = roster.filter { it.councilRole != null || it.id in picked || it.id in added || it.id in original.kenBoardIds.orEmpty() }
     var editing by remember { mutableStateOf<Bot?>(null) }

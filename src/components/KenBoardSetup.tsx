@@ -49,7 +49,9 @@ export function boardRoster(bots: Candidate[], ids: string[], selected?: string)
 
 // Suggest only two directors on first setup. Preserve the entire saved panel on reopen.
 export function initialBoardSeats(bots: Candidate[], members: string[], selected?: string, saved?: string[]) {
-  if (saved?.length) return [...saved];
+  // Membership is authoritative. A hidden member needs an explicit removal,
+  // but an adviser already removed from the room needs a fresh invitation.
+  if (saved?.length) return saved.filter(id => members.includes(id));
   const ids = [...members, ...boardRoster(bots, members, selected).add];
   const { independent } = boardSeats(bots, ids, selected);
   const leaders = bots.filter(bot => ids.includes(bot.id) && bot.councilRole === "Ken");

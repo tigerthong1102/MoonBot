@@ -328,7 +328,7 @@ private struct KenAdvisorSetup: View {
             revision = session.clientRevision
             tasks = room.kenBoardTasks ?? [:]
             if let saved = room.kenBoardIds {
-                picked = Set(saved)
+                picked = Set(saved).intersection(room.memberIds)
                 return
             }
             let leaders = options.filter { $0.councilRole == "Ken" }

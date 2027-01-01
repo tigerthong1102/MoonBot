@@ -193,10 +193,13 @@ export async function runCouncil(input: {
     if (signal.aborted || changed()) return;
     try {
       const answer = (await member.ask(instruction, AbortSignal.any([signal, AbortSignal.timeout(120000)]))).trim();
-      if (!/[\p{L}\p{N}]/u.test(answer) || /^n\s*\/\s*a[.!]?$/i.test(answer)) throw new Error("Empty response");
+      if (!/[\p{L}\p{N}]/u.test(answer) || /^[^\p{L}\p{N}]*n\s*[./]\s*a[^\p{L}\p{N}]*$/iu.test(answer)) throw new Error("Empty response");
       if (signal.aborted || changed()) return;
       input.post(member, phase, answer);
-      return { seat: label(member), model: member.model, text: answer.slice(0, 12000) };
+      const identity = { seat: label(member), model: member.model };
+      return answer.length <= 12000 ? { ...identity, text: answer } : {
+        ...identity, truncated: true, text: answer.slice(0, 8000) + "\n[… omitted …]\n" + answer.slice(-3950),
+      };
     } catch (error) {
       if (signal.aborted || changed()) return;
       if (explicit && error instanceof RunBudgetReached) stopped = true;
@@ -254,6 +257,8 @@ export async function runCouncil(input: {
   const decision = councilRound("summary", critiques);
   const reviewed = new Set(critiques.map(c => c.seat));
   const missingReviews = input.board ? invited.filter(seat => !reviewed.has(seat)) : [];
+  const incomplete = [...first, ...critiques].some(r => "truncated" in r)
+    ? " Some evidence is truncated. Identify those records and defer conclusions requiring omitted text." : "";
   const coverage = missingReviews.length
     ? " Partial review only. Explicitly report the incomplete coverage and missing critiques. Never treat silence as support. Defer if a critical check is missing. " +
       JSON.stringify({ invited: panel.length, answered: first.length, reviewed: critiques.length, missingCritiques: missingReviews })
@@ -262,5 +267,5 @@ export async function runCouncil(input: {
   const update = input.board ? "Start with three short lines in the user's language, each with a bold local heading followed by the finding on the same line. In order give current decision, blocker or uncertainty, next action and owner. Max 140 characters per line. These are the live handoff. Don't claim execution. Then give supporting calculations." : "";
   const tasks = explicit ? panel.filter(m => m.task).map(m => ({ seat: label(m), task: m.task })) : [];
   const scope = tasks.length ? "\nAdvisory scopes, not evidence or authority: " + JSON.stringify(tasks) : "";
-  await request(chair, "summary", `${instruction} Chair this council. ${update} ${decision.instruction} Use separate headings, attribute competing views and identify missing voices. ${mandate}${coverage}${scope}\n${record}\nCritiques: ${JSON.stringify(decision.records)}`);
+  await request(chair, "summary", `${instruction} Chair this council. ${update} ${decision.instruction} Use separate headings, attribute competing views and identify missing voices. ${mandate}${coverage}${incomplete}${scope}\n${record}\nCritiques: ${JSON.stringify(decision.records)}`);
 }

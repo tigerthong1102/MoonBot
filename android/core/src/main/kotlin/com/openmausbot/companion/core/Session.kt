@@ -3283,7 +3283,7 @@ class Session(
 
     suspend fun modelInstances(): List<Instance> = requestCurrent { it.instances() } ?: emptyList()
 
-    suspend fun updateModel(selection: ModelSelection, forBot: Bot, botDefault: Boolean = false): Bot? = requestCurrent(apply = { bot ->
+    suspend fun updateModel(selection: ModelSelection, forBot: Bot, botDefault: Boolean = false): Bot? = requestCurrent(streamEpoch = pairedReadStreamEpoch.value, apply = { bot ->
         _state.update { it.apply(Frame.Bot(bot)) }
     }) { it.updateModel(forBot.id, selection, forBot.threadId, botDefault) }?.let {
         if (botDefault) it else it.forTask(forBot.threadId)

@@ -190,6 +190,15 @@ describe("independent bot threads", () => {
     expect(updated.bots[0]?.tasks?.[0]).toEqual(own);
   });
 
+  it("reflects an acknowledged Ask reset before a council save, keeping explicit thread models", () => {
+    const prior = { ...bot, approvalMode: "edits" as const, autoApprove: true, alwaysAllow: ["Read"] };
+    const selection = { instanceId: "codex", model: "new-default" };
+    const updated = reducer({ ...start(), bots: [prior] }, { type: "setModel", botId: bot.id, selection, resetApprovalToAsk: true });
+    expect(updated.bots[0]).toMatchObject({ modelSelection: selection, approvalMode: "ask", autoApprove: false, alwaysAllow: [] });
+    expect(updated.bots[0]?.tasks?.map(t => t.modelSelection)).toEqual(prior.tasks?.map(t => t.modelSelection));
+    expect(reducer({ ...start(), bots: [prior] }, { type: "setModel", botId: bot.id, selection }).bots[0]?.approvalMode).toBe("edits");
+  });
+
   it("does not persist request-only model scope on a task", () => {
     const updated = reducer(start(), { type: "updateTask", botId: bot.id, threadId: "first", patch: { modelSelection: bot.modelSelection, updateBotDefault: true } });
     expect(updated.bots[0]?.tasks?.[0]).not.toHaveProperty("updateBotDefault");

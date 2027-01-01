@@ -263,7 +263,26 @@ it("refuses stale models before billing and ignores an equivalent change in assi
   expect(notices).toHaveLength(1);
 });
 
-it.each(["...", "N/A", "n / a."])("marks a missing critique as partial advice and never counts %s as a ballot", async placeholder => {
+it("flags truncated evidence and keeps closing dissent for both peers and Ken", async () => {
+  const prompts: string[] = [];
+  const members = ["ken", "a", "b", "c"].map(id => ({
+    seat: id === "ken" ? "Ken" as const : "GPT" as const, model: id, id, ceo: id === "ken",
+    ask: async (prompt: string) => {
+      prompts.push(prompt);
+      return id === "b" && !prompt.includes("Critique the arguments") ? "x".repeat(12500) + " Oppose purchase" : "N/A – missing receipt";
+    },
+  }));
+  await runCouncil({ members, board: true, selectedCount: 4, critique: true,
+    signal: new AbortController().signal, question: "Approve?", post: vi.fn(), notice: vi.fn() });
+  expect(prompts).toHaveLength(7);
+  for (const prompt of prompts.slice(3)) {
+    expect(prompt).toContain("Oppose purchase");
+    expect(prompt).toContain('"truncated":true');
+  }
+  expect(prompts.at(-1)).toContain("defer conclusions requiring omitted text");
+});
+
+it.each(["...", "N/A", "n / a.", "**N/A**", "N.A.", "(n/a)"])("marks a missing critique as partial advice and never counts %s as a ballot", async placeholder => {
   const prompts: string[] = [];
   const members = ["ken", "a", "b", "c", "d"].map(id => ({
     seat: id === "ken" ? "Ken" as const : "GPT" as const, model: id, id, ceo: id === "ken",

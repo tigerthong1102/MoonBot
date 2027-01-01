@@ -49,7 +49,8 @@ it("excludes aliases of the chair model and does not replace explicit seats on r
   expect(initialBoardSeats(expanded, ids)).toEqual(["other", "finance", "chair"]);
   const saved = ["chair", "sales", "other", "ops"];
   expect(initialBoardSeats(expanded, ids, undefined, saved)).toEqual(saved);
-  expect(initialBoardSeats(bots, members, undefined, saved)).toEqual(saved);
+  expect(initialBoardSeats(bots, ids, undefined, saved)).toEqual(saved);
+  expect(initialBoardSeats(expanded, members, undefined, saved)).toEqual(["chair", "sales", "ops"]);
   expect(initialBoardSeats(expanded, ids, undefined, saved.slice(0, 3))).toEqual(saved.slice(0, 3));
 });
 

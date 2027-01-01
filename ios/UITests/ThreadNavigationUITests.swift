@@ -372,7 +372,11 @@ final class ThreadNavigationUITests: XCTestCase {
         let app = launchPreview()
         let threads = app.buttons["threads-toggle.preview-pepper"]
         threads.tap()
+        let expandedRow = app.buttons["thread.preview-gmail"]
+        XCTAssertTrue(expandedRow.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertEqual(threads.value as? String, "Expanded, 3 threads")
         let open = app.buttons["open-roster-search"]
+        XCTAssertTrue(open.wait(for: \.isHittable, toEqual: true, timeout: 5))
         open.tap()
         let search = app.textFields["roster-search"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))

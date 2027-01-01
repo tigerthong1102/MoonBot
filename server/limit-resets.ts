@@ -51,15 +51,11 @@ export function engineLimitFromUsage(row: PlanProviderRow): EngineLimit | null {
   return { ...base, window: fullest.window, usedPercent: fullest.used, resetsAt: fullest.resetsAt, blocked: false };
 }
 
-// Only an observed recovery or a usable replacement time supersedes a saved window.
-// A full window with a missing, malformed or already elapsed reset is not a recovery.
 function continuationHolds(previous: SavedContinuation | undefined, usage: EngineLimit | undefined, now: number) {
   const holds = new Map<LimitWindowName, number | null>();
   for (const { window, resetsAt } of previous?.windows ?? []) {
     if (resetsAt === null || resetsAt > now) holds.set(window, resetsAt);
   }
-  // A one-off Continue may have no scheduled time during an unnamed account pause.
-  // Elapsed windows still belong to the interrupted cycle, even after a restart.
   let recovered = !!previous?.windows?.length && !holds.size && (previous.at === null || previous.at > now);
   for (const { window, usedPercent, resetsAt } of usage?.driver === "opencode" ? usage.windows ?? [] : []) {
     if (usedPercent < 100) {
@@ -71,8 +67,6 @@ function continuationHolds(previous: SavedContinuation | undefined, usage: Engin
   return { windows, recovered: recovered && !windows.length && !usage?.blocked };
 }
 
-// A missing reset makes the final recovery time unknown. Other full windows
-// still prevent work through their own deadlines.
 function knownMeterHold(usage: EngineLimit | undefined): number {
   if (!usage?.blocked) return 0;
   return usage.resetsAt ?? usage.windows?.reduce((until, line) =>
@@ -171,14 +165,11 @@ export class LimitResetClock {
     this.loadHolds();
   }
 
-  /** Preserve missing windows through partial Go reports. A healthy rolling window says nothing about a full month. */
   continuationWindows(engine: string, model: string, previous?: SavedContinuation): ResetWindowDeadline[] {
     if (!planCoversModel("opencode", model)) return [];
     const now = this.now();
     const { windows, recovered } = continuationHolds(previous, this.meterFor(engine, model), now);
     if (recovered && previous?.windows && (this.refusal(engine) ?? 0) > now) {
-      // Persist the observed end of this cycle independently of either kind of
-      // account pause. Keep it stable through a failed poll or a cold start.
       const at = this.readAt.get(engine) ?? now;
       return previous.windows.map(({ window, resetsAt }) => ({ window, resetsAt: Math.min(resetsAt ?? at, at) }));
     }
@@ -190,20 +181,16 @@ export class LimitResetClock {
   resetAt(engine: string, model?: string, previous?: SavedContinuation): number | null {
     const refusal = this.refusal(engine);
     const usage = this.meterFor(engine, model);
-    // A cold start or failed Go poll cannot replace a saved Continue time with a shorter account pause.
     if (previous && planCoversModel("opencode", model)) {
-      // The last scheduled time can include a longer rolling hold or account pause that has since ended.
       const now = this.now();
       const { windows: holds, recovered } = continuationHolds(previous, usage, now);
       if (holds.some(w => w.resetsAt === null)) return null;
       const fallback = !previous.windows?.length && !usage?.windows?.length ? previous.at ?? 0 : 0;
       const floor = Math.max(fallback, ...holds.map(w => w.resetsAt ?? 0));
       if (floor > now) return Math.max(floor, knownMeterHold(usage), refusal ?? 0);
-      // This Continue was waiting for the window that just recovered. Its new date belongs to the next cycle.
       if (recovered && (refusal ?? 0) <= now) return Math.max(this.readAt.get(engine) ?? now, refusal ?? 0);
     }
     if (usage?.blocked && usage.resetsAt === null) return null;
-    // An undated account pause does not exhaust a healthy subscription window.
     if (this.guessed.has(engine) && (refusal ?? 0) > this.now() && !usage?.blocked) return null;
     const refused = this.guessed.has(engine) ? null : refusal;
     if (refused === null) return usage?.resetsAt ?? null;
@@ -225,8 +212,6 @@ export class LimitResetClock {
     return (this.refusal(engine) ?? 0) <= this.now() && this.blockedUntil(engine, model) !== null;
   }
 
-  /** A meter-only failover may end early on a new reading of the windows that held it.
-   * A failed poll, an empty response or a different model's allowance proves nothing. */
   failoverMeter(engine: string, model: string) {
     const usage = this.meterFor(engine, model);
     const fetchedAt = this.diagnosticFetchedAt.get(engine);
@@ -280,8 +265,6 @@ export class LimitResetClock {
       const known = reading?.meter ? undefined : reading;
       const refusal = this.refusal(engine);
       if (refusal === null || refusal <= this.now()) continue;
-      // Keep an account pause separate from a full provider window. Only the
-      // pause applies to Zen or a custom Codex provider on the same instance.
       if (known?.driver === "codex" || known?.driver === "opencode") {
         engines.set(engine, { ...known, blocked: true, held: true, window: null,
           windows: known.checkedAt === undefined ? known.windows : undefined,
@@ -429,8 +412,6 @@ export class LimitResetClock {
   async refresh(force: boolean): Promise<void> {
     if (this.loading) {
       if (!this.loginChanged()) return this.loading;
-      // A refresh during a sign-in switch must wait for the new account, too.
-      // The first waiter starts it and all other waiters share that same read.
       await this.loading;
       if (this.loading) return this.loading;
       if (!this.loginChanged()) return;
@@ -446,7 +427,6 @@ export class LimitResetClock {
         this.failures = report.providers.length && report.providers.every((row) => !row.ok) ? this.failures + 1 : 0;
         this.noteUsage(report);
       } catch {
-        // A transport failure must not advance the timestamp of the last successful reading.
         for (const engine of this.usage.keys()) {
           const previous = this.lastReading(engine);
           if (previous) this.usage.set(engine, previous);
@@ -495,7 +475,6 @@ export class LimitResetClock {
   /** Whether any hold is still live; reading each one drops a hold that ran out, so polling stops with the last. */
   private holding(): boolean {
     if ([...this.refusals.keys()].some((engine) => this.refusal(engine) !== null)) return true;
-    // A plan can recover early, including a Go month that blocked work without a refusal.
     return [...this.usage.keys()].some(engine => knownMeterHold(this.reading(engine)) > this.now());
   }
 

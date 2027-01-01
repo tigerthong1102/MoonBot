@@ -84,7 +84,6 @@ export function SidebarConnectApps({ circle = false }: { circle?: boolean }) {
     const target = button.current;
     const text = target?.querySelector<HTMLElement>("[data-apps-label]");
     if (circle || !target || !text || typeof ResizeObserver === "undefined") return;
-    // Keep the full accessible name. A narrow sidebar may not fit even the label without logos.
     const fit = () => setCompact(target.clientWidth > 0 && target.clientWidth < text.scrollWidth + 34);
     fit();
     const observer = new ResizeObserver(fit);

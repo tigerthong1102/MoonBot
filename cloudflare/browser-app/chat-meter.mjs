@@ -46,7 +46,6 @@ export function windows(id,headers,at) {
         until+=Number(n)*({ms:1,s:1000,m:60000,h:3600000,d:86400000})[kind];
     }
     // OpenAI may return a remaining count together with an immediate reset (0s).
-    // An expired window must not become an undated reading on the client.
     if (Number.isFinite(until) && Math.floor(until) <= at) continue;
     out.push({unit,cap:Number(cap),left:Number(left),until:until>at&&until<=at+31*86400000?Math.floor(until):null});
   }

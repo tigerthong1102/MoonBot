@@ -212,7 +212,10 @@ it("shows the current model in Settings without a ring or a second request and e
     expect(usage()).toContain("32%");
     expect(usage()).toContain("Reset");
     expect(usage()).toContain("≥ 300");
+    const detailsLabel = () => host.querySelector("[data-chat-meter-toggle]")?.getAttribute("aria-label");
+    expect(detailsLabel()).toBe("Details · current");
     await act(async () => render("other"));
+    expect(detailsLabel()).toBe("Details · other");
     expect(usage()).toContain("1,000");
     expect(usage()).not.toContain("%");
     await act(async () => render("unseen"));
@@ -232,6 +235,27 @@ it("shows the current model in Settings without a ring or a second request and e
     await act(async () => root.unmount());
     vi.useRealTimers();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("names the API key scope for spend across models even with one selected", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const models = ["alpha", "beta"].map((name, i) => ({
+    ...model, model: name, limits: [], priced: 1, nanos: (i ? 9 : 1) * 1e9,
+  }));
+  vi.mocked(api).mockReset().mockResolvedValue({ id: "shared", models, all: {
+    ...model, input: 200, output: 400, calls: 2, measured: 2, cached: 160, priced: 2, nanos: 10e9,
+  } });
+  try {
+    await act(async () => root.render(createElement(BrowserChatMeter, { id: "openai", model: "alpha", settings: true })));
+    const toggle = host.querySelector("[data-chat-meter-toggle]")!;
+    expect(toggle.textContent).toContain("10.00");
+    expect(toggle.getAttribute("aria-label")).toBe(toggle.textContent + " · All models on this key");
+  } finally {
+    await act(async () => root.unmount());
     vi.unstubAllGlobals();
   }
 });

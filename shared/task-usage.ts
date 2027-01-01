@@ -39,7 +39,6 @@ export function addSettledUsage(previous: TaskUsage | undefined, turn: SettledUs
   const hasOutput = reported(turn.output);
   const reading: Coverage = !hasInput && !hasOutput ? "missing" : turn.partial || !hasInput || !hasOutput ? "partial" : "complete";
   const coverage = combinedCoverage(prev, { input, output, tokenCoverage: reading });
-  // Complete nonzero readings already encode coverage in the original registry format.
   const explicit = coverage !== "complete" || (input === 0 && output === 0);
   const lastTurn: NonNullable<TaskUsage["lastTurn"]> = {
     input, output,

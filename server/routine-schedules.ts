@@ -205,7 +205,6 @@ export function nextOccurrence(schedule: RoutineSchedule, after: number): number
   return null;
 }
 
-/** The editor sends the engine and repeat when saving an unchanged continuation. */
 export function keepResetModel<T extends LimitResetScheduleInput>(current: Omit<LimitResetSchedule, "at">, incoming: T): T {
   return current.resetModel && !incoming.resetModel && current.engine === incoming.engine && current.repeat === (incoming.repeat ?? "once")
     ? { ...incoming, resetModel: current.resetModel } : incoming;

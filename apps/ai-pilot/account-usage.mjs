@@ -67,10 +67,8 @@ export function openAIPending(db, owner) {
   }));
 }
 
-// Only the per-provider StartupBot admission ceiling, never prepaid credit or tokens.
 export function personalQuota(db, owner, checkedAt, disabled) {
   const resetsAt = (Math.floor(checkedAt / 86400000) + 1) * 86400000;
-  // Only complete pairs contribute to the token lower bound. A settled refusal can have no usage.
   const totals = disabled ? [] : db.prepare(`WITH calls AS (
     SELECT provider,input,output,
       (typeof(input)='integer' AND input>=0 AND typeof(output)='integer' AND output>=0) AS measured

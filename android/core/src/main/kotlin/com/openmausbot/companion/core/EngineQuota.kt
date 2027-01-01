@@ -36,13 +36,11 @@ data class EngineQuota(
     }
 
     companion object {
-        // Match the explicit host IDs from shared/local-inject-id.ts, never a display name.
         private val localHosts = setOf("omlx", "ollama", "local_ollama", "exo", "lmstudio", "unsloth", "unsloth_api", "rapid_mlx")
         private val directInstances = localHosts.map { "desktop" + it.replaceFirstChar(Char::uppercaseChar) }.toSet()
         fun isLocalModel(id: String, instanceId: String = ""): Boolean =
             instanceId in directInstances || (id.substringBefore("::") in localHosts && id.substringAfter("::", "").isNotEmpty())
 
-        // A phone can open a different thread from the one in the shared bot snapshot.
         fun visibleSelections(bots: List<Bot>): Set<ModelSelection> = buildSet {
             for (bot in bots) {
                 if (bot.hidden == true) continue

@@ -14,12 +14,9 @@ export function isLocalSelection(instance: InstanceInfo | undefined, model: stri
 export function modelLimit(limit: EngineLimit | undefined, model?: string, hidePlan = false): EngineLimit | undefined {
   if (!limit) return;
   if (!hidePlan && planCoversModel(limit.driver, model)) return limit;
-  // An account refusal still applies to other providers on that engine.
   return limit.held ? { ...limit, window: null, windows: undefined, usedPercent: null } : undefined;
 }
 
-// Allow one shared poll after the provider's five-minute cache. A reset
-// invalidates the sample without implying a recharge.
 export function quotaExpiry(limit: EngineLimit, checked: number, now: number): number | null {
   const { usedPercent: used, resetsAt: reset } = limit;
   const expires = Math.min(checked + 360_000, reset ?? Infinity);

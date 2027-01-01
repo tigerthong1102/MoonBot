@@ -6598,7 +6598,6 @@ bus.subscribe((event: RuntimeEvent) => {
           costUsd: event.cost ?? null,
           context: { tokens: lastContext?.tokens, window: lastContext?.window ?? modelContextWindow(contextModel) },
         });
-        // Persist the dispatched image or fallback model even if the conversation default changed mid-turn.
         store.patchTask(bot.id, event.threadId, { lastContextModel: Number.isFinite(lastContext?.tokens) && (lastContext?.tokens ?? 0) > 0
           ? `${selection.instanceId}:${contextModel}` : undefined });
         const promptBytes = turnPromptBytes.get(event.threadId);

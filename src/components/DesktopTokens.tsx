@@ -32,7 +32,6 @@ export function DesktopTokens({ refresh, compact = false }: { refresh: boolean; 
             ...(result.caps?.caps ?? []).map(c => c.resetsAt - now).filter(ms => ms > 0));
           if (Date.now() < now + until) setData(result);
           timer = setTimeout(() => {
-            // Preserve keyboard focus during a normal poll. Expired caps and UTC rollovers must clear first.
             if (day !== new Date().toISOString().slice(0, 10) ||
                 result.caps?.caps.some(c => c.resetsAt > now && c.resetsAt <= Date.now())) setData(undefined);
             load();
@@ -90,7 +89,6 @@ export function DesktopTokens({ refresh, compact = false }: { refresh: boolean; 
 }
 
 
-// These are owner-configured workspace limits, independent of paid entitlements and API windows.
 function currentTokenCaps(view?: UsageCapView | null) {
   return view?.caps.filter(c => c.scope === "server" && c.unit === "tokens" && count(c.used) &&
     count(c.limit) && c.limit > 0 && (c.period === "day" || c.period === "month") &&

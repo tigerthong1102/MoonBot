@@ -94,7 +94,6 @@ struct EngineQuotaButton: View {
                 $0.instanceId == engine.engine && engine.covers($0.model)
             })
         } ?? []
-        // Only the paired workspace owns these caps. Never label a provider window as a StartupBot plan.
         let today = !session.isMobileAccount && day == String(date.ISO8601Format().prefix(10)) ? daily : nil
         let activeCaps = today?.caps?.caps.filter { $0.tokensLeft(now: now) != nil } ?? []
         return List {

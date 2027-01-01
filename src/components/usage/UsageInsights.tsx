@@ -182,7 +182,6 @@ function bucketPoint(bucket: InsightBucket, metric: InsightMetric, models: reado
   const source = metric === "cost" ? bucket.modelCosts : bucket.models;
   let value = 0;
   for (const model of models) value += source[model] ?? 0;
-  // Leave a gap when spend is incomplete. Older servers only mark the whole bucket.
   if (metric === "cost" && bucket.unpriced && (!bucket.unpricedModels || models.some(model => bucket.unpricedModels?.[model]))) {
     return { value: 0, partial: false, missing: true, measured: false };
   }
@@ -622,7 +621,6 @@ export function Shares({ data, metric, groupLabel }: { data: UsageInsights; metr
   const shown = people.length > CATEGORICAL.length ? people.slice(0, CATEGORICAL.length - 1) : people;
   const others = people.slice(shown.length);
   const rest = others.reduce((sum, entry) => sum + size(entry), 0);
-  // Only the total and percentage shares depend on coverage across all people.
   const incomplete = (entry: InsightEntry) => metric === "cost"
     ? !!entry.unpriced || (entry.costUsd === null && entry.turns > 0)
     : !!entry.unmeasuredTurns;

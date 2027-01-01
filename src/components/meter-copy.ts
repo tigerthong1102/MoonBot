@@ -21,8 +21,6 @@ export function meterUnit(unit: Model["limits"][number]["unit"]) {
   }
 }
 
-// The shorter chat label is translated in more packs than the usage-cap label.
-// Keep a lower bound beside the count even when the unit precedes the number.
 export function meterTokens(value: number, partial: boolean, compact = false) {
   const count = (partial ? "≥ " : "") + meterNumber(value);
   if (!compact && has("usage.caps.tokens")) return t("usage.caps.tokens", { count });

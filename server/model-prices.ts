@@ -71,8 +71,6 @@ export function ledgerCost(
   at: Date = new Date(),
 ): { costUsd: number | null; costSource?: CostSource; costUsdExact?: string; capCostUsd?: number; capCostUsdExact?: string } {
   const { amount, source } = chargeFor(turn, operatorPrices, at);
-  // Reported charges can cover every call even when a round omitted its tokens.
-  // Otherwise only the known per-call subtotal belongs against the cap.
   const partialEstimate = source === "estimated" && turn.tokensPartial && !turn.partialCost;
   if (amount === null || partialEstimate) {
     const cap = turn.capCostUsd;

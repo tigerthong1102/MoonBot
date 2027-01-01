@@ -21,7 +21,6 @@ export interface LimitResetRouteDeps {
   requests: Pick<RoutineRequestService, "submit">;
   /** The conversation's title, or null when the bot has no such conversation. */
   threadTitle(botId: string, threadId: string): string | null;
-  /** Read the thread's own model, which can differ from the bot's default. */
   threadSelection(botId: string, threadId: string): ModelSelection | undefined;
   routineSelection(routine: Routine): ModelSelection | undefined;
   engineName(engine: string): string;
@@ -67,7 +66,6 @@ export type ContinueAfterReset =
 export async function continueAfterReset(deps: LimitResetRouteDeps, botId: string, threadId: string, auth?: RequestAuth, wait?: ResetWait): Promise<ContinueAfterReset> {
   const title = deps.threadTitle(botId, threadId);
   if (title === null) return { ok: false, status: 404, error: "no such conversation" };
-  // A teammate's refusal belongs to the teammate, not to the thread picking up the work.
   const selection = wait ? undefined : deps.threadSelection(botId, threadId);
   const engine = wait?.engine ?? selection?.instanceId;
   const existing = waitingIn(deps.routines.listRoutines(), botId, threadId, engine);
@@ -96,7 +94,6 @@ export function createLimitResetRoutes(deps: LimitResetRouteDeps): RouteHandler 
     if (path === "/api/limit-resets" && method === "GET") {
       res.setHeader("cache-control", "no-store");
       if (url.searchParams.get("refresh") === "1") await deps.clock.refresh(true);
-      // Paired clients discard expired readings. Share the due refresh before returning the first snapshot.
       else await deps.clock.ensureFresh();
       return json(res, 200, deps.clock.report());
     }
@@ -121,7 +118,6 @@ export function createLimitResetRoutes(deps: LimitResetRouteDeps): RouteHandler 
       const current = deps.routines.routineHeld(routineId);
       if (!current) return json(res, 404, { error: "no such automation" });
       const now = (deps.now ?? Date.now)();
-      // One nextRunAt moves every bot. Only defer through the time they all share.
       let reset = Infinity;
       for (const botId of routineBots(current)) {
         const selection = deps.routineSelection({ ...current, botId });

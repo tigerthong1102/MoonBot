@@ -4,7 +4,6 @@ type NamedBot = { id: string; name: string; section?: string; hidden?: boolean }
 const visible = new WeakMap<readonly NamedBot[], ReadonlyMap<string, string>>();
 const archived = new WeakMap<readonly NamedBot[], ReadonlyMap<string, string>>();
 
-// Use the same order as the phone directory, even if only one of two names occurs in a report.
 export function usageBotNames(bots: readonly NamedBot[], roster: "active" | "archived" = "active"): ReadonlyMap<string, string> {
   const labels = roster === "active" ? visible : archived;
   const cached = labels.get(bots);

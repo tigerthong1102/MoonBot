@@ -32,7 +32,6 @@ export function quotaReading(limit: EngineLimit, checked: number, now: number) {
   return { left, tone, label, expires };
 }
 
-// An undated full window can make aggregate recovery unknown. Each row keeps its own clock.
 export function quotaWindowRows(limit: EngineLimit, checked: number, now: number, overall = quotaReading(limit, checked, now)) {
   if (!overall) return [];
   if (limit.windows?.length) return limit.windows.flatMap(row => {
@@ -43,7 +42,6 @@ export function quotaWindowRows(limit: EngineLimit, checked: number, now: number
 }
 
 export function AccountQuota() {
-  // A collapsed desktop rail can survive a rotation into the phone layout.
   return useMediaQuery(PHONE_USAGE_LAYOUT) ? null : <SidebarQuota />;
 }
 

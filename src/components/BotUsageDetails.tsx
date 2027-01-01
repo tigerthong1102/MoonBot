@@ -7,7 +7,6 @@ import { quotaText } from "./QuotaControl";
 const valid = (n: number) => Number.isSafeInteger(n) && n >= 0;
 const format = (n: number) => n.toLocaleString(intlLocale());
 
-// Raw input already includes cache reads. Chart bars, in contrast, count only fresh input.
 function measured(row: UsageGroup) {
   const missing = row.unmeasuredTurns ?? 0;
   const total = row.input + row.output;
@@ -22,7 +21,6 @@ function amount(row: UsageGroup) {
 
 function Breakdown({ row }: { row: UsageGroup }) {
   const count = (n: number) => (row.unmeasuredTurns ? "≥ " : "") + format(n);
-  // The ledger clamps cache to input per turn, before adding the fresh-token bars.
   const cache = row.barTokens == null ? row.cachedInput : row.input + row.output - row.barTokens;
   const cached = valid(cache) && cache > 0 && cache <= row.input;
   return <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs leading-5 text-ink-secondary">

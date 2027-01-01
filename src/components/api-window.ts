@@ -15,7 +15,6 @@ export function apiWindow(model: Model | undefined, now: number) {
   const limits = model.limits.filter(x => x && units.includes(x.unit) && Number.isSafeInteger(x.cap) && x.cap > 0 &&
     Number.isSafeInteger(x.left) && x.left >= 0 && x.left <= x.cap &&
     (x.until === null || (Number.isSafeInteger(x.until) && x.until > now && x.until <= 8.64e15)));
-  // An exhausted request window blocks the next call even when tokens remain.
   const stopped = limits.find(x => x.unit === "requests" && x.left === 0);
   const tokens = limits.filter(x => x.unit !== "requests");
   const deciding = stopped ?? (tokens.length ? tokens : limits).reduce<typeof limits[number] | undefined>(

@@ -1472,7 +1472,6 @@ class Session(
         onDenied: () -> Unit = {},
     ): WorkspaceReview? {
         val origin = client?.takeIf { it.connection.id == connectionId } ?: return null
-        // Only the current client's 403 revokes the shelf. Failures such as stale revisions keep the draft.
         return requestCurrent<WorkspaceReview?>(origin, quietly = true, apply = { if (it == null) onDenied() }) {
             try {
                 it.workspaceReview(change)

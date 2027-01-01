@@ -23,7 +23,6 @@ vi.mock("@/lib/analytics", () => ({
   setAnalyticsEnabled: () => {},
 }));
 
-// Load the dialog once in the boot locale, before exercising runtime language changes.
 const { SettingsModal } = await import("./SettingsModal");
 
 function renderSettings(): string {

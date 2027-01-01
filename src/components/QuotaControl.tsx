@@ -30,7 +30,6 @@ export function QuotaControl({ open, setOpen, label, reading, held, heading, mod
     const card = panel.current;
     if (!open || !anchor || !card) return;
     const sidebar = anchor.closest<HTMLElement>("[data-sidebar-root]");
-    // Use the same top layer and sidebar gutters as What's New, also inside a transformed drawer.
     if (card.showPopover && !card.matches(":popover-open")) card.showPopover();
     const place = () => {
       const rect = anchor.getBoundingClientRect();

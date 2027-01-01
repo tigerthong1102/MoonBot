@@ -64,7 +64,6 @@ export function Summary({row,id,summary}:{row:Counts;id:string;summary?:ReactNod
     ].map(([k,v])=><div key={k} className="contents"><span>{k}</span><bdi className="text-end font-medium text-ink">{v}</bdi></div>)}
     {!!unpriced(row) && <span className="col-span-2">{t("usage.web.unpriced")} · {number(unpriced(row))}</span>}
   </div>;
-  // Keep a missing count visible even when the response breakdown is collapsed.
   return <div>
     {summary ? <details className="space-y-1">
       <summary className="cursor-pointer py-1 text-ink hover:text-accent-text">{summary}</summary>
@@ -102,6 +101,8 @@ function Panel({id,model,meter,balances,balanceAt,reload,open,setOpen,settings,s
     estimate!==null?t("usage.web.estimatedBalance")+" · "+amount(estimate):
     total?.priced?(unpriced(total)?t("usage.web.partialCost"):cost)+" · "+amount(total.nanos/1e9):
     settings ? t("settings.desktops.details") : keyTokens ?? title;
+  const scope = balance || estimate !== null ? null :
+    total?.priced || (!settings && keyTokens) ? t("usage.web.keyModels") : settings ? model : null;
   const refresh=t("usage.web.refresh");
   return <div inert={suspended} aria-hidden={suspended || undefined} data-chat-meter={id} className="aria-hidden:invisible shrink-0 border-b border-ink/10 px-3 text-[13px] leading-5 text-ink-secondary tabular-nums [overflow-wrap:anywhere]"
     onKeyDown={e=>{if(e.key!=="Escape")e.stopPropagation();}}>
@@ -121,7 +122,8 @@ function Panel({id,model,meter,balances,balanceAt,reload,open,setOpen,settings,s
       </div>}
     </div>}
     <div className="flex items-center gap-1">
-      <button type="button" aria-expanded={open} data-chat-meter-toggle className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-1 text-start hover:text-ink" onClick={()=>setOpen(!open)}>
+      <button type="button" aria-expanded={open} aria-label={scope ? heading+" · "+scope : heading}
+        data-chat-meter-toggle className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-1 text-start hover:text-ink" onClick={()=>setOpen(!open)}>
         <span className="font-medium text-ink" role="status">{heading}</span>
         <ChevronDown size={15} aria-hidden className={open?"shrink-0 rotate-180":"shrink-0"}/>
       </button>
@@ -160,14 +162,14 @@ function Panel({id,model,meter,balances,balanceAt,reload,open,setOpen,settings,s
           }}>
             <label className="block">{t("usage.web.balanceInput")}
               <input name="usd" defaultValue={draft.value} onInput={event=>setDraft({ledger:meter.id,value:event.currentTarget.value})}
-                inputMode="decimal" autoComplete="off" placeholder="0.00" required maxLength={18} className="mt-1 block min-h-10 w-full min-w-0 rounded-lg border border-ink/20 bg-transparent px-2 text-[16px] text-ink"/>
+                inputMode="decimal" autoComplete="off" placeholder="0.00" required maxLength={18} className="mt-1 block min-h-11 w-full min-w-0 rounded-lg border border-ink/20 bg-transparent px-2 text-[16px] text-ink"/>
             </label>
             {error && <p role="alert">{t("usage.web.saveError")}</p>}
-            <button className="min-h-10 pe-4 font-medium text-accent" type="submit">{t("usage.web.saveEstimate")}</button>
-            <button className="min-h-10" type="button" onClick={()=>setDraft()}>{t("common.cancel")}</button>
+            <button className="min-h-11 min-w-11 pe-4 font-medium text-accent" type="submit">{t("usage.web.saveEstimate")}</button>
+            <button className="min-h-11 min-w-11" type="button" onClick={()=>setDraft()}>{t("common.cancel")}</button>
           </form>:<div className="flex flex-wrap gap-x-4">
-            <button className="min-h-10 text-accent" type="button" onClick={()=>{setError(false);setDraft({ledger:meter.id,value:""});}}>{start?t("usage.web.updateBalance"):t("usage.web.estimateBalance")}</button>
-            {start && <button type="button" className="min-h-10" onClick={()=>{try{sessionStorage.removeItem(key);setStart(null);}catch{setError(true);}}}>{t("usage.web.clear")}</button>}
+            <button className="min-h-11 min-w-11 text-accent" type="button" onClick={()=>{setError(false);setDraft({ledger:meter.id,value:""});}}>{start?t("usage.web.updateBalance"):t("usage.web.estimateBalance")}</button>
+            {start && <button type="button" className="min-h-11 min-w-11" onClick={()=>{try{sessionStorage.removeItem(key);setStart(null);}catch{setError(true);}}}>{t("usage.web.clear")}</button>}
           </div>}
         </>}
       </>}
@@ -244,7 +246,6 @@ function ConnectedMeter({id,model,settings=false}: MeterProps) {
       }
       setDraft(current => current?.ledger === next.id ? current : undefined);
       setMeter(next);
-      // Only recheck a provider on demand, after returning or when usage changes.
       const changed = previous?.id !== next.id || previous.all.calls !== next.all.calls;
       previous = next;
       if (!available(id) || (!foreground && !changed)) return;
@@ -266,8 +267,6 @@ function ConnectedMeter({id,model,settings=false}: MeterProps) {
     const stop = observeMeter(read, settings);
     return () => { request++; stop(); };
   }, [seq, id, settings]);
-  // Keep an unsaved estimate mounted across tab changes, but hide the previous
-  // key's figures until we have verified which ledger is active.
   const panel = <Panel draft={draft} setDraft={setDraft} suspended={suspended} settings={settings} open={open} setOpen={setOpen} key={meter?.id ?? "pending"}
     id={id} model={model} meter={meter} balances={balance?.amounts} balanceAt={balance?.at}
     reload={() => refresh(v => v + 1)} />;

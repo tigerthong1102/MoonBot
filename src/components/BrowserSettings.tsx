@@ -86,11 +86,11 @@ export function BrowserUsage({botId}:{botId?:string}) {
     setTimeout(()=>URL.revokeObjectURL(url),30000);
   }
   return <>{!botId && <StartupBotPlan detail/>}<SettingsGroup block="summary" label={"StartupBot · "+t("usage.web.history")} actions={rows.length>0 &&
-    <button type="button" data-usage-export="" className="settings-quiet" onClick={csv}>{t("attach.download")+" CSV"}</button>}>
+    <button type="button" data-usage-export="" className="settings-quiet max-md:min-h-11 touch:min-h-11" onClick={csv}>{t("attach.download")+" CSV"}</button>}>
     <p className="mb-3 text-sm leading-5 text-ink-secondary">{vi() ?
       "Tính theo phản hồi còn trong lịch sử. Chỉ đếm token khi nhà cung cấp trả số liệu. Xem hóa đơn của nhà cung cấp để biết chi phí thực." :
       "Based on replies still in your history. Token counts cover replies with provider usage data. Check your provider’s invoice for charges."}</p>
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-2 max-md:[&_select]:min-h-11 touch:[&_select]:min-h-11">
     {!botId && bots.length>0 && <label className="flex min-w-0 max-w-full flex-wrap items-center gap-2 text-sm">
       {t("usage.history.byBot")}
       <Select native size="lg" data-usage-agent="" value={scope} className="w-full max-w-full"
@@ -112,7 +112,7 @@ export function BrowserUsage({botId}:{botId?:string}) {
         <option value="90">{t("usage.history.last90Days")}</option>
       </Select>
     </label>
-    <button type="button" className="settings-quiet min-h-10" onClick={()=>{refresh(n=>n+1);}}>{t("planUsage.refresh")}</button>
+    <button type="button" className="settings-quiet min-h-10 min-w-11 max-md:min-h-11 touch:min-h-11" onClick={()=>{refresh(n=>n+1);}}>{t("planUsage.refresh")}</button>
     </div>
     {usage===null ? <p role="alert">{t("settings.account.connectionFailed")}</p> : !usage ? "…" : usage.length===0 ?
       <p>{vi()?"Chưa có phản hồi trong khoảng thời gian này.":"No replies in this period."}</p> :
@@ -125,7 +125,7 @@ export function BrowserUsage({botId}:{botId?:string}) {
           {priced>0 && <strong>{copy("Estimated cost","Chi phí ước tính")} · <bdi>{usd(cost)}</bdi> · {priced}/{messages}</strong>}
           {priced<messages && <span className="block text-ink-secondary">{copy("Replies without a price","Phản hồi chưa có giá")} · {messages-priced}</span>}
         </p>}
-        <input type="search" aria-label={t("model.search")} className="h-10 min-w-0 rounded-lg border border-hairline bg-inset px-3 text-sm" placeholder={t("model.search")} value={filter} onChange={e=>setFilter(e.target.value)}/>
+        <input type="search" aria-label={t("model.search")} className="h-10 max-md:h-11 touch:h-11 min-w-0 rounded-lg border border-hairline bg-inset px-3 text-sm" placeholder={t("model.search")} value={filter} onChange={e=>setFilter(e.target.value)}/>
         <SettingsRows>{rows.map(r=><SettingRow key={r.provider+"/"+r.model} title={r.model} subtitle={r.provider+" · "+r.messages+(vi()?" phản hồi":r.messages===1?" reply":" replies")}>
         <div className="min-w-0 text-end text-sm [overflow-wrap:anywhere]">
         {!!r.priced && <div>{r.provider==="openai"?copy("Estimate","Ước tính"):copy("Reported cost","Phí hãng báo")} · <bdi>{usd(r.nanos??0)}</bdi> ({r.priced}/{r.messages})</div>}

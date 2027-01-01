@@ -48,8 +48,6 @@ export function ApiQuota({provider, model, name, activity, advanced, onUsage}: {
     const ledger = meter?.id;
     if (!open || !available(provider) || !ledger) return;
     let live = true;
-    // A closed card leaves its ring visible. A late disconnect or key
-    // change invalidates only this reading, never the one that replaced it.
     const invalidate = () => setMeter(current => current === meter ? undefined : current);
     void api<{ledger: string; amounts: Amount[]}>("/api/web/balance" + query, { cache: "no-store", timeoutMs: 15_000 })
       .then(value => {

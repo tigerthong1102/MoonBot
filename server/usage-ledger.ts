@@ -67,7 +67,6 @@ export interface UsageRow {
   capCostUsdExact?: string;
 }
 
-/** Direct and group turns must book the same measured subset. */
 export function ledgerTokens(tokens?: {
   input: number; output: number; cachedInput?: number; partial?: boolean;
 }, { capCostUsd, capCostUsdExact }: Pick<UsageRow, "capCostUsd" | "capCostUsdExact"> = {}) {

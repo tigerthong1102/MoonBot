@@ -1,7 +1,5 @@
 import { useLayoutEffect, useSyncExternalStore } from "react";
 
-// Only mounted composers can select the StartupBot plan. A fork, another thread,
-// or a new blank conversation must never suppress the current provider's meter.
 const active = new Map<string, number>();
 const listeners = new Set<() => void>();
 const subscribe = (listener: () => void) => {

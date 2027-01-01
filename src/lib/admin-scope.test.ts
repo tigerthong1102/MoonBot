@@ -1,7 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => vi.fn());
-// Keep these request-count tests isolated from renderer startup on every resetModules().
 vi.mock("@/state/store", () => ({ api }));
 
 const refusal = () => Object.assign(new Error("forbidden: this session lacks the admin scope"), { status: 403 });

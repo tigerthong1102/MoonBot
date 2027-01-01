@@ -96,7 +96,6 @@ internal fun EngineQuotaButton(session: Session, id: String, mobile: Boolean, st
         title = { Text(title) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                // Workspace caps and provider windows have distinct owners, periods and reset dates.
                 val today = daily?.takeIf { !mobile && day == LocalDate.now(ZoneOffset.UTC) }
                 val activeCaps = today?.caps?.caps.orEmpty().filter { it.tokensLeft(now) != null }
                 activeCaps.forEach { cap ->

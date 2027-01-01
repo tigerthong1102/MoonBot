@@ -1,7 +1,6 @@
 import Foundation
 
 public struct EngineQuota: Decodable, Sendable {
-    // Same host IDs and separator as shared/local-inject-id.ts. Do not infer locality from a display name.
     private static let localHosts = ["omlx", "ollama", "local_ollama", "exo", "lmstudio", "unsloth", "unsloth_api", "rapid_mlx"]
     private static let directLocalInstances = Set(localHosts.map { "desktop" + $0.prefix(1).uppercased() + $0.dropFirst() })
 
@@ -11,7 +10,6 @@ public struct EngineQuota: Decodable, Sendable {
         return localHosts.contains(String(id[..<separator.lowerBound]))
     }
 
-    // A phone can open a different thread from the one in the shared bot snapshot.
     public static func visibleSelections(_ bots: [Bot]) -> Set<ModelSelection> {
         var selections = Set<ModelSelection>()
         for bot in bots where bot.hidden != true {
@@ -95,7 +93,6 @@ public struct DailyTokens: Decodable, Sendable {
         public var measuredSum: Int64? {
             let missing = unmeasuredTurns ?? 0
             guard turns > 0, input >= 0, output >= 0, input <= Int64.max - output else { return nil }
-            // A tool loop may have a positive lower bound even when no turn is fully measured.
             guard missing >= 0, missing <= turns, missing < turns || hasPartialTokens == true || input + output > 0 else { return nil }
             return input + output
         }

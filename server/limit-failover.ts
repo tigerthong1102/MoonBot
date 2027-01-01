@@ -127,11 +127,9 @@ export class LimitFailovers {
     const from = original?.from ?? failover.from;
     // A reset already past when the limit refused names no time: the engine's own hold decides when it goes back.
     const named = failover.resetsAt !== null && failover.resetsAt > failover.at ? failover.resetsAt : null;
-    // One full window can have no reset while another still gives us a known minimum wait.
     const reading = failover.meter && !original ? this.deps.meterReading?.(from.instanceId, from.model) : undefined;
     const held = reading?.heldUntil ?? (failover.meter && !original ? this.deps.blockedUntil(from.instanceId, from.model) : null);
     const resetsAt = held && held > (named ?? failover.at + UNKNOWN_RESET_WAIT_MS) ? held : named;
-    // A second backup cannot replace the original meter's reset with its own.
     const next = original && (original.meter || failover.meter) ? { ...original, to: failover.to }
       : { ...failover, from, resetsAt, ...(reading?.blocked ? { meterWindows: reading.windows } : {}) };
     this.rows = [...this.rows.filter((row) => row.threadId !== failover.threadId), next].slice(-500);
@@ -158,14 +156,12 @@ export class LimitFailovers {
   }
 
   private meterRecovered(row: LimitFailover): boolean {
-    // Older records do not say which windows were full. A partial report cannot clear those.
     if (!row.meter || !row.meterWindows?.length) return false;
     const reading = this.deps.meterReading?.(row.from.instanceId, row.from.model);
     return !!reading && !reading.blocked && reading.fetchedAt >= row.at &&
       row.meterWindows.every(window => reading.windows.includes(window));
   }
 
-  /** Save confirmed recovery while the reading is fresh, even if the next turn comes after a restart. */
   refreshMeters(): void {
     const now = this.deps.now?.() ?? Date.now();
     let changed = false;
@@ -175,7 +171,6 @@ export class LimitFailovers {
       const reading = this.deps.meterReading?.(row.from.instanceId, row.from.model);
       if (!reading || reading.fetchedAt < row.at) continue;
       if (reading.blocked) {
-        // A separate account refusal is enforced by restore(), never saved as the subscription's reset.
         const held = reading.heldUntil ?? 0;
         if (held <= now) continue;
         if (held > deadline) { row.resetsAt = held; changed = true; }

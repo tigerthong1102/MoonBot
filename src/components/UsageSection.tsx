@@ -118,7 +118,6 @@ function useUsageGroups(
       .then((summary: UsageSummary) => { if (current) setReport({ query, version, summary, caps: summary.caps }); })
       .catch((error) => {
         if (!current) return;
-        // Keep the editor mounted through a transient failure, never through a loss of access.
         const transient = !error?.status || error.status >= 500 || error.status === 408 || error.status === 429;
         setReport((previous) => ({ query, version, summary: null, caps: transient ? previous?.caps : undefined }));
       });
@@ -309,7 +308,6 @@ export function UsageSection() {
   const [{ version, background }, setRead] = useState({ version: 0, background: false });
   const { current: summary, caps, budget, failed, hideCaps } = useUsageGroups(range, "bot", version, "model", background);
   const retry = () => setRead(previous => ({ version: previous.version + 1, background: false }));
-  // History follows the local calendar. Caps reset on the workspace clock (UTC).
   const reset = Math.min(...(caps?.caps ?? []).map(cap => cap.resetsAt).filter(at => at > Date.now()));
   useEffect(() => {
     const now = new Date();

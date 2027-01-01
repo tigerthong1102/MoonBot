@@ -39,7 +39,6 @@ export function rememberLimits(next: Partial<EngineLimitsReport> | null | undefi
   for (const listener of listeners) listener(report);
 }
 
-/** A manual refresh supersedes older reads. Background readers share the newest request. */
 export function loadLimits(refresh = false): Promise<void> {
   if (loading && !refresh) return loading;
   const ticket = ++generation;
@@ -53,7 +52,6 @@ export function loadLimits(refresh = false): Promise<void> {
       if (ticket !== generation) return;
       if (error?.status === 401 || error?.status === 403) rememberLimits(null);
       else {
-        // Keep the last report available to history views, but never present it as a live balance.
         readFailed = true;
         if (report) for (const listener of listeners) listener(report);
       }
@@ -75,8 +73,7 @@ export async function releaseLimit(engine: string): Promise<void> {
 /** When the server last read the engines' usage; 0 before any read. */
 export const limitsCheckedAt = () => report?.checkedAt ?? 0;
 
-/** History may retain a failed poll. Current indicators require a valid reading,
- * and the sidebar waits for a fresh response on every mount. */
+/** History allows cached readings after a failed poll. Current excludes expired readings. Fresh waits for a poll on mount. */
 export function useEngineLimits(mode: "history" | "current" | "fresh" = "history"): EngineLimit[] {
   const instances = useStoreSelector(state => state.instances);
   const connected = useStoreSelector(state => state.connected);
@@ -90,8 +87,6 @@ export function useEngineLimits(mode: "history" | "current" | "fresh" = "history
       (mode === "current" && readFailed) ? null : report,
   }));
   useEffect(() => {
-    // Instance IDs can be reused after sign-in. Invalidate the whole report
-    // because the picker also shows accounts other than the selected one.
     if (accountScope !== undefined && accountScope !== scope) {
       loading = null;
       names.clear();
@@ -121,7 +116,6 @@ export function useEngineLimits(mode: "history" | "current" | "fresh" = "history
     return () => {
       listeners.delete(listener);
       if (!listeners.size) {
-        // A request started for a closed renderer session must not populate a reconnect.
         generation++;
         loading = null;
         accountScope = undefined;
@@ -218,7 +212,6 @@ export function usageRows(limit: EngineLimit): UsageRow[] {
     ? [{ window: limit.window ?? "other", usedPercent: limit.usedPercent ?? 100, resetsAt: limit.resetsAt }] : [];
   const deciding = windows.some((entry) => entry.window === limit.window) ? limit.window : windows[0]?.window;
   return windows.map((entry) => {
-    // An account pause does not change any measured provider window.
     const refused = limit.blocked && !(limit.held && limit.windows?.length) && entry.window === deciding;
     const tone = refused ? "out" : usageTone({ usedPercent: entry.usedPercent, blocked: false });
     return { window: entry.window, left: tone === "out" ? 0 : Math.max(0, 100 - entry.usedPercent), resetsAt: refused ? limit.resetsAt : entry.resetsAt, tone };
@@ -251,7 +244,6 @@ export function resetMarkers(engines: readonly EngineLimit[], from: number, to: 
 
 type RoutineSelection = (botId: string, routine: Routine) => ModelSelection | undefined;
 
-/** A shared run can only move through a pause common to every bot. Zen never waits for the Go meter. */
 export function routineResetAt(limit: EngineLimit, routine: Routine, select: RoutineSelection): number | null {
   let reset = Infinity;
   for (const botId of new Set([routine.botId, ...(routine.botIds ?? [])])) {

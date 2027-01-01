@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createHmac,randomBytes,randomUUID} from 'node:crypto';
+import { digest } from '../../apps/ai-pilot/ledger-digest.mjs';
 import {Ledger} from '../../apps/ai-pilot/ledger.mjs';
 import {commercialPlans} from '../../apps/ai-pilot/commercial/catalog.mjs';
 import {dodoEvents} from '../../apps/ai-pilot/commercial/billing-provider.mjs';
@@ -12,7 +13,8 @@ import {chatBinding} from './chat-binding.mjs';
 
 const person = id => ({id,email:id+'@example.test',emailVerified:true});
 const buyer = person('buyer'), other = person('other');
-const purchase = (user=buyer,cents=1000) => ({request:randomUUID(),cents,email:user.email,agree:true,revision:'extra-v2'});
+const purchase = (user=buyer,cents=1000) => ({request:randomUUID(),cents,
+  creditScope:digest(JSON.stringify(['extra-v2',user.id,cents,null,false])),email:user.email,agree:true,revision:'extra-v2'});
 const product = 'pdt_extra', iso = ms => new Date(ms).toISOString();
 
 async function fixture(t) {
@@ -305,6 +307,7 @@ test('Resume uses the existing empty session for this buyer and amount only, inc
   const service = await f.init();
   const offer = await service.creditStatus(buyer);
   assert.equal(offer.resume,true);
+  input.creditScope = offer.creditScope;
   assert.equal(offer.resumeCents,1234);
   assert.equal(offer.offer,false);
   assert.equal(offer.pending,true);
@@ -372,4 +375,53 @@ test('another tab cannot convert a pending-order retry into a new sale as paymen
   assert.deepEqual(await otherTab,{pending:true});
   assert.equal(f.sessions.size,2);
   assert.equal(f.get('SELECT count(*) n FROM credit_orders').n,1);
+});
+
+for (const otherPending of [false,true]) for (const limited of [false,true]) {
+  test('late ID-only success protects an expired credit order, other pending='+otherPending+', 429='+limited,async t=>{
+    const f=await fixture(t);
+    await f.activate();
+    if (otherPending) await f.activate(other);
+    const session=f.session(await f.service.creditCheckout(buyer,purchase()));
+    t.mock.timers.tick(3600000);
+    const p=f.pay(session);
+    p.paid_at=iso(Date.now());
+    Object.assign(session,{payment_id:null,payment_status:null});
+    t.mock.timers.tick(25*3600000);
+    await f.service.tick();
+    const row=()=>f.get('SELECT state,manual FROM credit_orders WHERE owner=?',buyer.id);
+    assert.equal(row().state,'expired');
+    if (otherPending) await f.service.creditCheckout(other,purchase(other));
+    Object.assign(session,{payment_id:p.payment_id,payment_status:'succeeded'});
+    if (limited) f.flags.limited='/payments/'+p.payment_id;
+    assert.equal(await f.service.hook(...f.delivery({payment_id:p.payment_id})),202);
+    if (limited) assert.ok(f.get('SELECT nextAt FROM credit_notices WHERE payment=?',p.payment_id).nextAt);
+    f.flags.limited=null;
+    const restarted=await f.init();
+    t.mock.timers.tick(600000);
+    await restarted.tick();
+    assert.equal(row().state,'review');
+    assert.equal(row().manual,1);
+    assert.equal((await restarted.creditStatus(buyer)).offer,false);
+    assert.equal(f.get('SELECT count(*) n FROM credit_lots').n,0);
+    if (otherPending) assert.equal(f.get('SELECT state FROM credit_orders WHERE owner=?',other.id).state,'pending');
+  });
+}
+
+test('stale offers and resume links cannot open a different purchase of the same amount',async t=>{
+  const f=await fixture(t);
+  await f.activate();
+  const quote=await f.service.creditStatus(buyer);
+  const old={...purchase(),creditScope:quote.creditScope};
+  const a=await f.service.creditCheckout(buyer,{...old,request:randomUUID()});
+  const resumeA={...purchase(),resume:true,creditScope:(await f.service.creditStatus(buyer)).creditScope};
+  await f.service.hook(...f.delivery(f.pay(f.session(a))));
+  await assert.rejects(f.service.creditCheckout(buyer,old),/credit_unavailable/);
+  const current=await f.service.creditStatus(buyer);
+  const b=await f.service.creditCheckout(buyer,{...purchase(),creditScope:current.creditScope});
+  assert.notEqual(b.url,a.url);
+  await assert.rejects(f.service.creditCheckout(buyer,resumeA),/credit_unavailable/);
+  const resumeB={...resumeA,creditScope:(await f.service.creditStatus(buyer)).creditScope};
+  assert.deepEqual(await f.service.creditCheckout(buyer,resumeB),b);
+  assert.equal(f.sessions.size,3);
 });

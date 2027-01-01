@@ -124,7 +124,7 @@ async function check(n,token){
     el('subtotal').textContent=due;
     for(const b of picks)b.setAttribute('aria-pressed',String(Number(b.dataset.pick)*100===s.resumeCents));
     message('Bạn có một đơn chưa hoàn tất. Chỉ tiếp tục nếu chưa thanh toán.','You have an unfinished order. Continue only if you have not paid.');
-    order={id:who.id,email:s.email,cents:s.resumeCents,request:crypto.randomUUID(),resume:true};
+    order={id:who.id,email:s.email,creditScope:s.creditScope,cents:s.resumeCents,request:crypto.randomUUID(),resume:true};
     pay.textContent=t('Tiếp tục đơn ','Resume checkout · ')+due;
     agree.disabled=false;show('creditConsent',true);show('creditPay',true);
    }else message('Đang kiểm tra đơn. Nếu đã thanh toán, đừng thanh toán lần nữa. Bạn có thể quay lại thẻ Dodo để kiểm tra.','Your order is being checked. Check the original Dodo tab. If you have paid, do not pay again.');
@@ -132,7 +132,7 @@ async function check(n,token){
   }
   if(!s.active){message('Cần gói tháng đang hoạt động để mua thêm credit.','You need an active monthly plan to add credit.');return show('creditPlans',true)}
   if(!s.offer){message('Hiện chưa thể nhận số tiền này. Bạn chưa bị tính phí.','This amount is currently unavailable. You have not been charged.');return setRetry()}
-  status.textContent='';order={id:who.id,email:s.email,cents:n,request:crypto.randomUUID()};
+  status.textContent='';order={id:who.id,email:s.email,creditScope:s.creditScope,cents:n,request:crypto.randomUUID()};
   agree.disabled=false;show('creditConsent',true);show('creditPay',true);
  }catch(e){
   if(token!==seq)return;

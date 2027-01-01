@@ -1,6 +1,7 @@
 import { requireState as check } from '../../apps/ai-pilot/commercial/periods.mjs';
 import { acceptedTerms } from '../../apps/ai-pilot/commercial/managed-terms.mjs';
 import { openRouter } from '../../apps/ai-pilot/commercial/inference.mjs';
+import { digest } from '../../apps/ai-pilot/ledger-digest.mjs';
 import { installCreditCap } from './credit-cap.mjs';
 import { creditDodo } from './credit-dodo.mjs';
 import { creditLots,creditOrderId,productMatches } from './credit-lots.mjs';
@@ -71,6 +72,8 @@ export function monthlyCredits(s, {env,merchant,router,extraProduct,account,paym
   function spendable(owner) {
     return enabled() && active(owner) && cap.ready(owner) && s.creditSpend.available(s.active(owner)) > 0;
   }
+  const latest = owner => s.get('SELECT id FROM credit_orders WHERE owner=? ORDER BY rowid DESC LIMIT 1',owner)?.id;
+  const quoteScope = (owner,cents,id,resume) => digest(JSON.stringify(['extra-v2',owner,cents,id,!!resume]));
   async function creditStatus(user,cents = 1000) {
     const owner = verified(user);
     s.ledger.requireOpen(owner);
@@ -87,10 +90,13 @@ export function monthlyCredits(s, {env,merchant,router,extraProduct,account,paym
               authorize(owner);
               s.funding.requireCoverage('checkout');
               const resume = lots.resume(user);
-              if (resume) Object.assign(out,{resume:true,resumeCents:resume.cents});
+              if (resume) Object.assign(out,{resume:true,resumeCents:resume.cents,
+                creditScope:quoteScope(owner,resume.cents,resume.id,true)});
             } else if (available(owner,cents)) {
+              const before = latest(owner);
               productMatches(await api.product(product),product,api.businessId);
-              out.offer = available(owner,cents);
+              out.offer = before === latest(owner) && available(owner,cents);
+              if (out.offer) out.creditScope = quoteScope(owner,cents,before,false);
             }
           } catch { out.offer=false; }
         }
@@ -115,9 +121,14 @@ export function monthlyCredits(s, {env,merchant,router,extraProduct,account,paym
     // Bind the decision before the first await. A pending order may settle
     // while checking the account, but must never turn a retry into a sale.
     const pending = s.get("SELECT id FROM credit_orders WHERE owner=? AND state='pending'",owner);
-    const latest = () => s.get('SELECT id FROM credit_orders WHERE owner=? ORDER BY rowid DESC LIMIT 1',owner)?.id;
-    const startOrder = latest();
-    const unchanged = () => startOrder === latest();
+    const startOrder = latest(owner);
+    const unchanged = () => startOrder === latest(owner);
+    // A fresh offer expires after another purchase. A resume must still refer
+    // to the exact order shown, even if the next order has the same amount.
+    if (input.resume || !pending) {
+      const id = input.resume ? pending?.id : startOrder;
+      check((!input.resume || id) && input.creditScope === quoteScope(owner,input.cents,id,input.resume),'credit_unavailable');
+    }
     if (pending && input.resume !== true &&
         (typeof input.request !== 'string' || pending.id !== creditOrderId(owner,input.request))) return {pending:true};
     try {

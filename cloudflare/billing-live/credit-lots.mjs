@@ -265,6 +265,13 @@ export function creditLots(s, {api, product, now = Date.now, wake, available, ch
     const ref = data.metadata?.order;
     return bySession || (typeof ref === 'string' && order(ref));
   }
+  function bindNotice(id,pid) {
+    if (order(id).payment === pid && notice(pid)?.held) freeze(id,pid);
+    // A delayed signed payment contradicts an apparently unused checkout.
+    // Preserve the obligation even when the order was identified by readback.
+    run("UPDATE credit_orders SET state='review',manual=1 WHERE id=? AND state='expired'",id);
+    run("UPDATE credit_orders SET nextAt=?,attempts=0 WHERE id=? AND state='pending'",now(),id);
+  }
   async function resolveNotice(pid) {
     const n = notice(pid);
     if (!n || n.orderId || retry()) return false;
@@ -283,8 +290,7 @@ export function creditLots(s, {api, product, now = Date.now, wake, available, ch
     }
     tx(() => {
       run('UPDATE credit_notices SET orderId=?,nextAt=NULL WHERE payment=? AND orderId IS NULL',o.id,pid);
-      if (o.payment === pid && notice(pid)?.held) freeze(o.id,pid);
-      run("UPDATE credit_orders SET nextAt=? WHERE id=? AND state='pending'",now(),o.id);
+      if (notice(pid)?.orderId === o.id) bindNotice(o.id,pid);
     });
     return true;
   }
@@ -300,18 +306,14 @@ export function creditLots(s, {api, product, now = Date.now, wake, available, ch
     const known = notice(pid)?.orderId;
     const o = known ? order(known) : match(pid,data);
     if (!o && !held && (data.subscription_id || ['pass50','pro50'].includes(data.metadata?.kind))) return false;
-    const unbound = !o && !get("SELECT 1 FROM credit_orders WHERE state='pending'");
+    const unbound = !o && !get("SELECT 1 FROM credit_orders WHERE state IN ('pending','expired') LIMIT 1");
     if (unbound && !held) return false;
     tx(() => {
       run(`INSERT INTO credit_notices(payment,orderId,observed,successAt,held,nextAt) VALUES(?,?,?,?,?,?)
         ON CONFLICT(payment) DO UPDATE SET held=max(held,excluded.held),
           successAt=coalesce(successAt,excluded.successAt),orderId=coalesce(orderId,excluded.orderId)`,
         pid,o?.id ?? null,now(),successAt,Number(held),o || unbound ? null : now());
-      if (!o) return;
-      if (o.payment === pid && held) freeze(o.id,pid);
-      // A late signed success contradicts an apparently unused checkout. Keep it funded for review.
-      run("UPDATE credit_orders SET state='review',manual=1 WHERE id=? AND state='expired'",o.id);
-      run("UPDATE credit_orders SET nextAt=?,attempts=0 WHERE id=? AND state='pending'",now(),o.id);
+      if (o) bindNotice(o.id,pid);
     });
     if (unbound) return false;
     try {

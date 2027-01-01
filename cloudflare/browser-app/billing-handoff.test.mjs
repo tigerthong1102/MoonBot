@@ -26,7 +26,7 @@ function fixture(t){
    issueLink:(key,data)=>store.issue(key,data,now()),swapLink:(k,to)=>store.exchange(k,to,now()),
    readLink:key=>store.read(key,now()),
    status:()=>({eligible:true,ready:false,paid:false}),receipt:()=>null,
-   creditStatus:()=>({revision:'extra-v2',offer:true,active:true}),
+   creditStatus:()=>({creditScope:'b'.repeat(64),revision:'extra-v2',offer:true,active:true}),
    checkout:(who,plan,data)=>{state.calls.push({who,plan,data});return {url:'https://checkout.dodopayments.com/session/cks_fixture'}},
  };
  const env={SEAL:SEAL.toString('base64'),PRIVATE_CONFIG:'{}',MONTHLY_CONFIG:'{}',MONTHLY_ENROLL:'open',MONTHLY_CREDITS:'open',

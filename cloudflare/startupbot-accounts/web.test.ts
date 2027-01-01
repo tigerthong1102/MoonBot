@@ -908,6 +908,14 @@ test("only owners and admins see search, countries and organization controls",as
       }
       const elevated=role==="owner" || role==="admin";
       assert.equal(!!root.querySelector(".ref-find"),elevated);
+      if (elevated) {
+        const input = root.querySelector<HTMLInputElement>(".ref-find input")!;
+        const label = root.querySelector<HTMLLabelElement>(".ref-find label")!;
+        assert.equal(label.textContent,teamText.en.search);
+        assert.equal(label.htmlFor,input.id);
+        assert.equal(input.placeholder,"");
+        assert.equal(root.querySelector(".ref-find button")?.getAttribute("aria-label"),label.textContent);
+      }
       assert.equal(root.textContent.includes("Team access"),elevated);
       assert.equal(root.textContent.includes("Organization API"),elevated);
       assert.ok(!root.textContent.includes("Personal API"));

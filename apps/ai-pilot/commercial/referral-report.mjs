@@ -11,6 +11,21 @@ export function checkReportKey(headers, key) {
       !timingSafeEqual(Buffer.from(token), Buffer.from(key))) throw new Fault(403, "denied");
 }
 
+// A settled award outlives the buyer's profile. Only awards awaiting the
+// inviter's first sync still need the buyer's verified invitation code.
+const earnedRewards = `WITH awards AS (
+  SELECT a.code AS source, c.state, c.amount
+    FROM ai_friend_rewards r JOIN ai_commissions c ON c.payment=r.payment
+    JOIN ai_friend_profiles a ON a.owner=c.affiliate
+    WHERE c.state IN ('approved','paid') AND c.amount>0
+  UNION ALL
+  SELECT f.invitedBy, c.state, c.amount
+    FROM ai_friend_rewards r JOIN ai_commissions c ON c.payment=r.payment
+    JOIN grants g ON g.payment=c.payment JOIN ai_friend_profiles f ON f.owner=g.owner AND f.policy=c.policy
+    WHERE c.affiliate IS NULL AND c.state IN ('approved','paid') AND c.amount>0
+      AND f.invitedBy IS NOT NULL AND f.invitedBy NOT IN (SELECT code FROM ai_retired_friend_codes)
+)`;
+
 // One read per billing database per interval, regardless of dashboard count.
 // The cache contains only private grouping keys and totals. Never cache the
 // viewer-specific response. Rotate the unlinked display aliases each month.
@@ -19,11 +34,9 @@ function leaders(s, code, now, key, forOwner) {
   if (!valid(code) || typeof key !== "string" || key.length < 32) throw new Fault(400, "invalid_request");
   let snapshot = snapshots.get(s.db);
   if (!snapshot || now < snapshot.at || now - snapshot.at >= 15000) {
-    const totals = s.all(`SELECT f.invitedBy AS source, sum(c.amount) AS cents
-      FROM ai_friend_rewards r JOIN ai_commissions c ON c.payment=r.payment
-      JOIN grants g ON g.payment=c.payment JOIN ai_friend_profiles f ON f.owner=g.owner AND f.policy=c.policy
-      WHERE f.invitedBy IS NOT NULL AND c.state IN ('approved','paid') AND c.amount>0
-      GROUP BY f.invitedBy ORDER BY cents DESC, f.invitedBy LIMIT 10`);
+    const totals = s.all(`${earnedRewards}
+      SELECT source, sum(amount) AS cents FROM awards
+      GROUP BY source ORDER BY cents DESC, source LIMIT 10`);
     snapshot = {at:now, totals};
     snapshots.set(s.db, snapshot);
   }
@@ -66,9 +79,9 @@ export function referralReport(s, body, now = Date.now(), reportKey) {
     return { plan, commission, amountCents };
   });
   const owner = s.get("SELECT owner FROM ai_friend_profiles WHERE code=?", code)?.owner;
-  const { earnedCents, balanceCents } = s.get(`SELECT
-    coalesce(sum(CASE WHEN state IN ('approved','paid') THEN amount ELSE 0 END),0) earnedCents,
+  const { earnedCents, balanceCents } = s.get(`${earnedRewards} SELECT
+    coalesce(sum(amount),0) earnedCents,
     coalesce(sum(CASE WHEN state='approved' THEN amount ELSE 0 END),0) balanceCents
-    FROM ai_friend_conversions WHERE invitedBy=?`, code);
+    FROM awards WHERE source=?`, code);
   return { paid, rows, rewards:{ earnedCents, balanceCents, minimumCents:friendMinimum(s.get, owner) } };
 }

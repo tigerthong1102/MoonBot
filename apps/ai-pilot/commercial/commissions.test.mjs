@@ -422,6 +422,36 @@ test("every friend renewal earns once, including after a reversal, without multi
   } finally { s.db.close(); }
 });
 
+test("settled friend rewards survive buyer deletion without retaining buyer details or unpaid renewals", async () => {
+  const { referralReport } = await import("./referral-report.mjs");
+  const { s, pay } = fixture();
+  try {
+    const code = inviter.code, now = Date.now(), key = "k".repeat(32);
+    const report = () => referralReport(s, {code, members:[referred.code]});
+    const rank = elapsed => referralReport(s, {code, action:"ownerLeaders"}, now + elapsed, key).leaders;
+    s.referrals.friends.sync("a", referred, true);
+    pay("a");
+    assert.equal(rank(0)[0].cents,190);
+    assert.equal(report().rewards.balanceCents,190);
+    s.referrals.friends.sync("affiliate", inviter, true);
+    pay("a",1);
+    s.run("INSERT INTO ai_payouts VALUES('prior_friend','affiliate',1,190,'bank_transfer','admin',?)",now);
+    s.run("INSERT INTO ai_payout_items VALUES('a0','prior_friend',190)");
+    s.run("UPDATE ai_commissions SET state='paid',payout='prior_friend' WHERE payment='a0'");
+    assert.equal(report().rewards.earnedCents,380);
+    s.run("INSERT INTO account_deletions VALUES(?,?,?,?)","a","retired","proof",now);
+    const after = report();
+    assert.equal(after.paid,0);
+    assert.deepEqual(after.rows,[{plan:"free",commission:"noCommission",amountCents:0}]);
+    assert.deepEqual(after.rewards,{earnedCents:190,balanceCents:0,minimumCents:0});
+    assert.equal(s.referrals.statement("affiliate").referrals.find(row=>row.state==="paid").amount,190);
+    assert.deepEqual(rank(15000).map(row=>[row.source,row.cents]),[[code,190]]);
+    s.freeze("a0","chargeback");
+    assert.equal(report().rewards.earnedCents,0);
+    assert.deepEqual(rank(30000),[]);
+  } finally { s.db.close(); }
+});
+
 test("only real friend earnings rank, with viewer-specific markers, ties and rotating aliases", async () => {
   const { referralReport } = await import("./referral-report.mjs");
   const { s, pay, code } = fixture();

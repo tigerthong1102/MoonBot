@@ -29,12 +29,14 @@ function directoryHeader(l,{query,draft},identify,submit) {
   search.maxLength=254;
   search.autocomplete="off";
   search.spellcheck=false;
-  search.placeholder=identify ? l.staff.search : l.staff.searchCode;
-  search.setAttribute("aria-label",search.placeholder);
+  const caption=identify ? l.staff.search : l.staff.searchCode;
+  const label=el("label",caption);
+  search.id="ref-directory-search";
+  label.htmlFor=search.id;
   const form=el("form");
   const run=el("button");
   run.type="submit";
-  run.setAttribute("aria-label",search.placeholder);
+  run.setAttribute("aria-label",caption);
   run.append(refIcon("search"));
   form.onsubmit=e=>{e.preventDefault();submit(search.value.trim());};
   form.append(search,run);
@@ -43,7 +45,7 @@ function directoryHeader(l,{query,draft},identify,submit) {
     reset.setAttribute("aria-label",l.back);
     form.append(reset);
   }
-  header.append(add(el("h2",l.leaderboard),refIcon("rank")),form);
+  header.append(add(el("h2",l.leaderboard),refIcon("rank")),add(el("div",undefined,"ref-lookup"),label,form));
   return header;
 }
 function countryList(rows,l,tag) {
@@ -145,12 +147,14 @@ main:has(.referrals) #subtitle { grid-column:1; display:flex; gap:8px; align-ite
 .ref-directory .quiet:hover bdi:first-child { color:var(--accent); text-decoration:underline }
 .ref-side { display:grid; gap:var(--space); min-width:0 }
 .ref-find { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:16px 0 0 }
-.ref-find form { display:flex; flex:1 1 18rem; max-width:24rem; gap:0; align-items:center; background:var(--bg);
+.ref-lookup { display:grid; grid-template-columns:minmax(0,1fr); gap:6px; flex:1 1 18rem; min-width:0; max-width:24rem }
+.ref-lookup label { color:var(--muted); font-size:var(--detail); overflow-wrap:anywhere }
+.ref-find form { display:flex; gap:0; align-items:center; background:var(--bg);
   border:1px solid var(--control-line); border-radius:12px; min-width:0 }
 .ref-find form:focus-within { border-color:var(--accent) }
-.ref-find input { min-width:0; font-size:1rem; flex:1; background:none; border:none; padding:8px 0; min-height:42px }
+.ref-find input { min-width:0; font-size:1rem; flex:1; background:none; border:none; padding:8px 0; min-height:44px }
 .ref-find input::-webkit-search-cancel-button { display:none }
-.ref-find input::placeholder { color:var(--muted); font-size:var(--detail) }
+body:is([data-view=referrals],[data-view=challengeTotp]) .quiet { min-width:44px }
 .ref-find button { color:var(--accent); display:grid; place-items:center; min-width:44px; min-height:44px; padding:0; border:0; background:none }
 .ref-find button[type=submit] { order:-1 }
 .ref-find .ref-clear { font-size:1.4rem }

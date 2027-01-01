@@ -19,6 +19,14 @@ main:has(.referrals) .intro p { overflow-wrap:anywhere }
 @container (min-width:29rem) {
   .ref-link { grid-template-columns:minmax(0,1fr) minmax(8rem,32%) }
 }
+.ref-link:has(.ref-copy) { grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px }
+.ref-link .ref-copy, .ref-card footer .ref-copy {
+  display:grid; place-items:center; flex:none; min-height:44px; width:44px; height:44px; padding:0; border-radius:12px
+}
+.ref-copy .ref-icon { color:inherit }
+.ref-copy-status:empty { display:none }
+.ref-copy-status, .ref-card [role=status] { scroll-margin-block:8px }
+.ref-copy-status { font-size:var(--detail); overflow-wrap:anywhere }
 .ref-link code {
   min-width:0; display:block; align-content:center; user-select:all; font-size:var(--detail); font-variant-numeric:tabular-nums; font-family:inherit;
   text-align:left; padding:10px 14px; border-radius:12px; background:var(--bg); color:var(--muted);
@@ -223,17 +231,12 @@ async function referrals(panel, mode="report", code, offset=0, draft="", directo
         selected?.removeAllRanges();
         selected?.addRange(range);
       };
-      let timer;
-      const copy = button(l.copy, async () => {
-        try { await navigator.clipboard.writeText(data.link); copy.textContent=l.copied; }
-        catch { input.click(); copy.textContent=l.copyFailed; }
-        clearTimeout(timer);
-        timer=setTimeout(()=>{copy.textContent=l.copy;},3000);
-      }, "primary");
-      copy.setAttribute("aria-live","polite");
+      const feedback=el("p",undefined,"ref-copy-status");
+      feedback.setAttribute("role","status");
+      const copy=refLinkCopyButton(data.link,l,feedback,()=>input.click());
       const title = add(el("div",undefined,"ref-title"),add(el("h2",l.link),refIcon("visits")));
       if (data.invite && !code) title.append(shareInvitation(panel,request,data,l,false));
-      invite.append(title,add(el("div",undefined,"ref-link"),input,copy));
+      invite.append(title,add(el("div",undefined,"ref-link"),input,copy),feedback);
       if (data.enrolling) invite.append(el("p",l.freeNote,"ref-rule"));
       const toggle = el("input");
       const setBusy = busy => {

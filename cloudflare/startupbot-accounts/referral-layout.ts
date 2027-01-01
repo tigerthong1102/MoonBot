@@ -11,6 +11,7 @@ function refIcon(name) {
     team:"M12 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M2 20c0-8 12-8 12 0 M16 5a3 3 0 0 1 0 6 M17 15q5 0 5 5",
     key:"M13 4a5 5 0 1 1 1 9l-3 3H8v3H5v2H2v-5l9-9a5 5 0 0 1 2-3 M16 7h.5",
     copy:"M9 8h10q1 0 1 1v11H9Z M5 15H3V3h11v2",
+    check:"M5 12l4 4L19 6",
     rank:"M4 20v-8h5v8 M9 20V4h6v16 M15 10h5v10 M2 20h20",
     user:"M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 20c0-8 16-8 16 0",
   };
@@ -21,6 +22,43 @@ function refIcon(name) {
   path.setAttribute("d",paths[name]);
   svg.append(path);
   return add(el("span",undefined,"ref-icon ref-icon-"+name),svg);
+}
+function refFeedback(action,status,message) {
+  if (!action.isConnected) return;
+  status.textContent=message;
+  const bounds=action.getBoundingClientRect();
+  if (bounds.top<window.innerHeight && bounds.bottom>0) {
+    status.scrollIntoView({block:"nearest",inline:"nearest"});
+  }
+}
+function refLinkCopyButton(link,l,status,select) {
+  let pending=false,timer;
+  const action=button("",async()=>{
+    if (pending) return;
+    pending=true;
+    clearTimeout(timer);
+    status.textContent="";
+    action.replaceChildren(refIcon("copy"));
+    try {
+      await navigator.clipboard.writeText(link);
+      if (!action.isConnected) return;
+      action.replaceChildren(refIcon("check"));
+    } catch {
+      if (!action.isConnected) return;
+      select?.();
+      refFeedback(action,status,l.copyFailed);
+      return;
+    } finally { pending=false; }
+    refFeedback(action,status,l.copied);
+    timer=setTimeout(()=>{
+      action.replaceChildren(refIcon("copy"));
+      status.textContent="";
+    },3000);
+  },"primary ref-copy");
+  action.title=l.copy;
+  action.setAttribute("aria-label",l.copy);
+  action.append(refIcon("copy"));
+  return action;
 }
 function refClose(label,handler,style="secondary ref-switch ref-dismiss") {
   const action=button("",handler,style);
@@ -44,15 +82,12 @@ function directoryHeader(l,{query,draft},identify,submit) {
   const form=el("form");
   const run=el("button");
   run.type="submit";
+  run.title=caption;
   run.setAttribute("aria-label",caption);
   run.append(refIcon("search"));
   form.onsubmit=e=>{e.preventDefault();submit(search.value.trim());};
   form.append(search,run);
-  if (query) {
-    const reset=button("×",()=>submit(""),"quiet ref-clear");
-    reset.setAttribute("aria-label",l.back);
-    form.append(reset);
-  }
+  if (query) form.append(refClose(l.staff.all,()=>submit(""),"quiet ref-clear"));
   header.append(add(el("h2",l.leaderboard),refIcon("rank")),add(el("div",undefined,"ref-lookup"),label,form));
   return header;
 }
@@ -169,7 +204,6 @@ main:has(.referrals) #subtitle { grid-column:1; display:flex; gap:8px; align-ite
 body:is([data-view=referrals],[data-view=challengeTotp]) .quiet { min-width:44px }
 .ref-find button { color:var(--accent); display:grid; place-items:center; min-width:44px; min-height:44px; padding:0; border:0; background:none }
 .ref-find button[type=submit] { order:-1 }
-.ref-find .ref-clear { font-size:1.4rem }
 .ref-directory .ref-rank { min-width:32px; height:32px; border-radius:16px; display:grid; place-items:center;
   background:var(--soft); color:var(--accent); padding-inline:5px; font-weight:600; font-variant-numeric:tabular-nums }
 .ref-top .ref-dir-head { padding-top:13px }

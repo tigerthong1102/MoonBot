@@ -617,6 +617,7 @@ test("My referrals in the account menu uses the app domain without account ident
 
 test("the personal report shows its own link, masked signups, plan and opt-out", async () => {
   const link = "https://app.startupbot.ai/K7N3Q8TX52";
+  const {copy,copied,copyFailed}=editions.find(e=>e.id==="vi")!.strings;
   const f = await fixture((path, body) => {
     if (path === "/api/auth/get-session") return {data:{user:{id:"self",email:"me@example.test"}}};
     if (path === "/api/auth/security") return {data:{hasPassword:true}};
@@ -624,7 +625,7 @@ test("the personal report shows its own link, masked signups, plan and opt-out",
     assert.equal(body.account,"self");
     assert.equal(body.lang,"vi");
     return {data:{
-      labels:{...labels.vi,copy:"Sao chép liên kết"}, link, dir:"ltr",tag:"vi",notify:true,
+      labels:{...labels.vi,copy,copied,copyFailed}, link, dir:"ltr",tag:"vi",notify:true,
       totals:{joins:1,visits:9,paid:1},
       rows:[{masked:"•••ng@example.test",joined:1700000000000,plan:"plus",commission:"approved",amountCents:190}],
       rewards:{earnedCents:190,balanceCents:190,minimumCents:20000},
@@ -634,6 +635,28 @@ test("the personal report shows its own link, masked signups, plan and opt-out",
     const doc = f.window.document;
     assert.equal(doc.querySelector(".ref-link code")?.textContent,link);
     assert.equal(doc.querySelector(".ref-link strong")?.textContent,"K7N3Q8TX52");
+    const action=doc.querySelector<HTMLButtonElement>(".ref-link button")!;
+    assert.ok(action.querySelector('.ref-icon-copy svg[aria-hidden="true"]'));
+    assert.equal(action.textContent,"");
+    assert.equal(action.getAttribute("aria-label"),copy);
+    assert.equal(action.title,copy);
+    const writes:string[]=[];
+    Object.defineProperty(f.window.navigator,"clipboard",{value:{writeText:async(value:string)=>{
+      writes.push(value);
+      if (writes.length>1) throw Error("Denied");
+    }}});
+    action.focus();
+    action.click();
+    action.click();
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.deepEqual(writes,[link]);
+    assert.ok(action.querySelector(".ref-icon-check"));
+    assert.ok(doc.activeElement===action);
+    assert.equal(doc.querySelector(".ref-copy-status")?.textContent,copied);
+    action.click();
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.ok(action.querySelector(".ref-icon-copy"));
+    assert.equal(doc.querySelector(".ref-copy-status")?.textContent,copyFailed);
     assert.deepEqual([...doc.querySelectorAll(".ref-metrics strong")].map(e=>e.textContent),["9","1","1"]);
     assert.match(doc.body.textContent,/•••ng@example.test/);
     assert.match(doc.body.textContent,/Plus/);
@@ -645,6 +668,49 @@ test("the personal report shows its own link, masked signups, plan and opt-out",
     doc.querySelector<HTMLInputElement>("input[type=checkbox]")!.click();
     assert.equal(f.calls.at(-1)?.body.action,"notify");
     assert.equal(f.calls.at(-1)?.body.enabled,false);
+  } finally { await f.close(); }
+});
+
+test("a QR dialog without Web Share copies only its invitation link and reports clipboard errors", async () => {
+  const link="https://app.startupbot.ai/K7N3Q8TX52";
+  const invite=editions.find(e=>e.id==="en")!.strings;
+  const {copy,copied,copyFailed}=invite;
+  const f=await fixture((_,body)=>body.action==="card"
+    ? {data:{link}}
+    : {data:{labels:{...labels.en,copy,copied,copyFailed},link,invite,dir:"ltr",tag:"en",rows:[]}},
+    "",{portal:false,lang:"en"});
+  try {
+    const {document,navigator}=f.window;
+    const writes:string[]=[];
+    Object.defineProperty(navigator,"share",{value:undefined});
+    Object.defineProperty(navigator,"clipboard",{value:{writeText:async(value:string)=>{
+      writes.push(value);
+      if (writes.length===1) throw Error("Denied");
+    }}});
+    Object.assign(f.window,{drawReferralCard:async()=>{
+      const canvas=document.createElement("canvas");
+      Object.assign(canvas,{toBlob:(done:(blob:Blob)=>void)=>done(new Blob())});
+      return canvas;
+    }});
+    const launch=document.querySelector<HTMLButtonElement>(".ref-title button")!;
+    launch.click();
+    await f.window.happyDOM.waitUntilComplete();
+    const button=document.querySelector<HTMLButtonElement>(".ref-card footer .ref-copy")!;
+    assert.ok(button?.querySelector('.ref-icon-copy svg[aria-hidden="true"]'));
+    assert.equal(button.textContent,"");
+    assert.equal(button.title,copy);
+    assert.equal(button.getAttribute("aria-label"),copy);
+    const result=document.querySelector(".ref-card [role=status]")!;
+    button.focus();
+    button.click();
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(result.textContent,copyFailed);
+    button.click();
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.deepEqual(writes,[link,link]);
+    assert.equal(result.textContent,copied);
+    assert.ok(button.querySelector(".ref-icon-check"));
+    assert.ok(document.activeElement===button);
   } finally { await f.close(); }
 });
 
@@ -984,7 +1050,22 @@ test("only owners and admins see search, countries and organization controls",as
         assert.equal(label.textContent,teamText.en.search);
         assert.equal(label.htmlFor,input.id);
         assert.equal(input.placeholder,"");
-        assert.equal(root.querySelector(".ref-find button")?.getAttribute("aria-label"),label.textContent);
+        const search=root.querySelector<HTMLButtonElement>(".ref-find button[type=submit]")!;
+        assert.equal(search.getAttribute("aria-label"),label.textContent);
+        assert.equal(search.title,label.textContent);
+        if (role==="admin") {
+          input.value="K7N3Q8TX52";
+          search.click();
+          await f.window.happyDOM.waitUntilComplete();
+          const reset=root.querySelector<HTMLButtonElement>(".ref-find .ref-clear")!;
+          assert.equal(reset.title,teamText.en.all);
+          assert.equal(reset.getAttribute("aria-label"),reset.title);
+          assert.ok(reset.querySelector('.ref-icon-close svg[aria-hidden="true"]'));
+          reset.click();
+          await f.window.happyDOM.waitUntilComplete();
+          assert.equal(root.querySelector(".ref-clear"),null);
+          assert.equal(root.querySelector<HTMLInputElement>(".ref-find input")?.value,"");
+        }
       }
       assert.equal(root.textContent.includes("Team access"),elevated);
       assert.equal(root.textContent.includes("Organization API"),elevated);

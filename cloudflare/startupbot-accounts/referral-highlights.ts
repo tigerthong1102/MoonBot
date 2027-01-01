@@ -227,22 +227,17 @@ function shareInvitation(panel, request, data, l, results) {
         anchor.click();
         setTimeout(()=>URL.revokeObjectURL(anchor.href),60000);
       });
-      const share=button(navigator.share ? l.share : l.copy,async()=>{
-        if (share.disabled) return;
-        share.disabled=true;
+      const share=typeof navigator.share!=="function" ? refLinkCopyButton(card.link,l,status) : button(l.share,async()=>{
+        if (share.hasAttribute("aria-busy")) return;
+        share.setAttribute("aria-busy","true");
         status.textContent="";
         try {
-          if (navigator.share) {
-            const payload={text,url:card.link};
-            if (navigator.canShare?.({...payload,files:[file]})) payload.files=[file];
-            await navigator.share(payload);
-          } else {
-            await navigator.clipboard.writeText(card.link);
-            status.textContent=l.copied;
-          }
+          const payload={text,url:card.link};
+          if (navigator.canShare?.({...payload,files:[file]})) payload.files=[file];
+          await navigator.share(payload);
         } catch (e) {
-          if (e.name!=="AbortError") status.textContent=navigator.share ? data.invite.shareFailed : l.copyFailed;
-        } finally { share.disabled=false; }
+          if (e?.name!=="AbortError") refFeedback(share,status,data.invite.shareFailed);
+        } finally { share.removeAttribute("aria-busy"); }
       },"primary");
       status.textContent="";
       dialog.append(canvas,caption,add(el("footer"),save,share),status);

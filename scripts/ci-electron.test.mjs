@@ -7,6 +7,10 @@ import { parse } from "yaml";
 import { prepareElectron } from "./ci-electron.cjs";
 
 const broken = { stdout: "Downloading Electron binary...\n", stderr: "TypeError: terminated\n", status: 1 };
+const gateway = {
+  ...broken,
+  stderr: "HTTPError: Response code 504 (Gateway Timeout) for https://github.com/electron/electron/releases/download/v43.8.13/electron-v43.8.13-win32-x64.zip\r\n    at FetchDownloader.download\r\n",
+};
 const ok = { stdout: "", stderr: "", status: 0 };
 
 describe("CI Electron preparation", () => {
@@ -39,7 +43,7 @@ describe("CI Electron preparation", () => {
     expect(sleep).not.toHaveBeenCalled();
   });
 
-  it("recovers from both observed download interruptions", async () => {
+  it("recovers from interrupted fetches", async () => {
     const sleep = vi.fn();
     const run = vi.fn().mockReturnValueOnce(broken)
       .mockReturnValueOnce({ ...broken, stderr: "TypeError: fetch failed\r\n" }).mockReturnValue(ok);
@@ -48,14 +52,28 @@ describe("CI Electron preparation", () => {
     expect(run).toHaveBeenCalledTimes(3);
   });
 
-  it("fails after the third interruption", async () => {
-    const run = vi.fn(() => broken);
+  it("retries an Electron release download after a gateway timeout", async () => {
+    const sleep = vi.fn();
+    const run = vi.fn().mockReturnValueOnce(gateway).mockReturnValue(ok);
+    await prepareElectron(run, sleep, vi.fn());
+    expect(sleep.mock.calls).toEqual([[5000]]);
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([broken, gateway])("fails after the third interruption %#", async failure => {
+    const run = vi.fn(() => failure);
     await expect(prepareElectron(run, vi.fn(), vi.fn())).rejects.toThrow("attempt 3");
     expect(run).toHaveBeenCalledTimes(3);
   });
 
   it.each([
     { ...broken, stdout: "" },
+    { ...gateway, stdout: "" },
+    { ...gateway, stderr: gateway.stderr.replace("504 (Gateway Timeout)", "401 (Unauthorized)") },
+    { ...gateway, stderr: gateway.stderr.replace("github.com", "unrelated.example") },
+    { ...gateway, stderr: gateway.stderr + "certificate error" },
+    { ...gateway, stderr: gateway.stderr + "integrity failure" },
+    { ...gateway, stderr: gateway.stderr + "checksum mismatch" },
     { ...broken, stderr: "checksum mismatch" },
     { ...broken, stderr: "TypeError: fetch failed\ncertificate error" },
     { ...broken, signal: "SIGTERM", status: null },

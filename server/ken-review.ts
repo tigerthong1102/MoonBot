@@ -159,10 +159,13 @@ function contradictsCash(text: string, unit: string, selected?: { jobs: string[]
     if (omitted && financialInput(omitted[1]!)) continue;
     const scenario = /^,? should (.+)$/u.exec(qualifier)?.[1];
     if (scenario) {
-      // A follow-up question can share a sentence with a real condition.
-      // Inspect the condition up to the next clause, never the entire tail.
-      const [condition] = scenario.split(/,? (?:but|and) (?:is|are|do|does|will|can|should|could) /u, 1);
-      if (condition && !condition.includes("?") && (financialInput(condition) ||
+      // A coordinated question still asks for advice ("should we pay
+      // and can we ship?"). Only exempt a distinct financial change
+      // followed by a separate question about its consequences.
+      const [condition, followUp] = scenario.split(/,? (?:but|and) (?:is|are|do|does|will|would|can|should|could) /u, 2);
+      const change = /\b(?:rise|fall|increase|decrease|drop|grow|be delayed|be withheld|lose|withhold|withdraw)\b/u.test(condition ?? "");
+      const question = scenario.includes("?") && !(followUp && change);
+      if (condition && !question && (financialInput(condition) ||
           /^(?:we|they|(?:the |our )?(?:buyer|customer|client|vendor|supplier|bank)) (?:lose|receive|pay|miss|incur|withhold|delay|cancel|withdraw|reject) /u.test(condition))) continue;
     }
     const headroom = /^(?:above|trên)/u.test(claim[5]!) ||
@@ -252,8 +255,14 @@ export async function reviewPeriod(m: Mandate, b: Books, history: Result[], disp
         const candidate = z.object({ pick: choice, basis: z.string().max(480), next: z.string().max(220), reverse: z.string().max(220) }).safeParse(result);
         if (candidate.success) {
           const { pick, basis, next, reverse } = candidate.data;
-          if ([basis, next, reverse].some(text => contradictsCash(text, m.unit, table[pick])))
-            throw new UnverifiedDecision("Unverified decision");
+          for (const text of [basis, next, reverse]) {
+            // A line break can either separate claims or wrap a single amount.
+            // Check both readings for contradictions, never store the repair.
+            const unwrapped = text.replace(/[\t\r\n\u2028\u2029]+/gu, " ");
+            if (contradictsCash(text, m.unit, table[pick]) ||
+                (unwrapped !== text && contradictsCash(unwrapped, m.unit, table[pick])))
+              throw new UnverifiedDecision("Unverified decision");
+          }
         }
       }
     }

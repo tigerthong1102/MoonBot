@@ -58,12 +58,15 @@ function unsupportedState(request,reply) {
   const denied=/(?:^| )(?:no (?:(?:bank|customer|card|wire|cash|client) )?|(?:no (?:evidence|proof|confirmation|record)|cannot confirm|cannot verify|not sure|do not assume|not true|false) (?:that )?(?:(?:the|a|any|our|your|my|this|their) )?)$/u;
   // Asking for confirmation is not evidence. "I confirm" and "the records
   // confirm" are affirmative statements, even though the verb is the same.
-  const verification=/^(?:(?:please|kindly) )?(?:(?:(?:we|you|i) (?:need to|must|should)|ask (?:the )?[\p{L}-]+ to) )?(?:verify|confirm|check) (?:that |whether )?(?:(?:your|their|the|a|our|my) )?(?:(?:bank|wire|card) )?(?:payment|deposit|refund|transfer)\b/u;
+  const verification=/^(?:(?:please|kindly) )?(?:(?:(?:we|you|i) (?:need to|must|should)|ask (?:the )?[\p{L}-]+ to) )?(?:verify|confirm|check) (?:(?:with|through|against) (?:(?:the|my|your|their|our|a) )?(?:bank|payment (?:provider|processor)|processor|finance team|accountant|ledger|bank statement) )?(?:that |whether )?(?:(?:your|their|the|a|our|my) )?(?:(?:bank|wire|card) )?(?:payment|deposit|refund|transfer)\b/u;
   const joined=/ (?:but|nhưng|(?<!\b(?:payment|deposit|transfer|refund) )(?:and|và)) (?=(?:(?:the|a) )?(?:deposit|payment|refund|transfer) (?:has|was|is|failed|cleared)\b)/u;
   // Share the status vocabulary for explicit names and pronouns. A direction
   // not to spend money is not a withdrawal of evidence about its arrival.
   const withdrawn=/\b(?:reversed|reversal|failed|declined|cancelled|canceled|revoked|disputed|refunded|chargeback|bounced|rejected|pending|unconfirmed|unverified|unpaid|invalid|withdrawn|screenshot)\b|\b(?:not|never|cannot|no longer) (?:been )?(?:yet |still )?(?:clear(?:ed)?|valid|paid|available|settled|verify|verified|confirm|confirmed|receive|received|completed|approved|sent|made|successful)\b|chưa|không|bị hủy|bị huỷ|đảo ngược|hoàn trả|thất bại/u;
   const update=/^(?:(?:bank )?update|correction|corrected|đính chính|cập nhật)[ :]/u;
+  // A location or source can qualify a missing receipt. A compound
+  // noun like "deposit fee" refers to another item entirely.
+  const missingReceipt=/\bno (?:(?:bank|customer|card|wire|cash|client) )?(?:deposit|payment|transfer|refund)(?=$|[,.!;:]| (?:in|into|on|at|to|from|through|via|as of|yet|today|yesterday|has|was|is|ever|received|made|arrived|came|went|cleared)\b)/u;
   const recorded=new Map();
   for (const sentence of sentences(request)) {
     if (!sentence || sentence.endsWith("?") || /^(?:if |unless |once |nếu |khi )/u.test(sentence)) continue;
@@ -77,7 +80,7 @@ function unsupportedState(request,reply) {
       const assertion=payment.exec(line) || settled.exec(line);
       const prefix=assertion ? line.slice(0,assertion.index) : "";
       if (withdrawn.test(statusChange) || denied.test(prefix) || conditional.test(prefix) ||
-          /\bno (?:bank |customer )?(?:deposit|payment|transfer|refund)(?=$|[,.!;:]| (?:has|was|is|ever|received|made|arrived|came|went|cleared)\b)/u.test(statusChange) ||
+          missingReceipt.test(statusChange) ||
           /\b(?:no (?:confirmation|evidence|proof|record)|not true|cannot (?:verify|confirm))\b/u.test(statusChange)) {
         if (keys.length) {
           for (const key of keys) recorded.delete(key);

@@ -35,18 +35,18 @@ class MemoryStore implements RoutineRequestStore {
   }
 }
 
-function harness(reset: number | null = NOW + 2 * HOUR, clock = new LimitResetClock({ accounts: () => [], now: () => NOW })) {
+function harness(reset: number | null = NOW + 2 * HOUR, clock = new LimitResetClock({ accounts: () => [], now: () => NOW }), now = () => NOW) {
   const dir = mkdtempSync(join(tmpdir(), "omb-limit-requests-"));
   dirs.push(dir);
   if (reset !== null) clock.noteRefusal("claude", reset);
   const open = (activeClock = clock) => new RoutineManager({
-    file: join(dir, "routines.json"), now: () => NOW, botState: () => "ready", createTask: () => null, startTurn: async () => {},
+    file: join(dir, "routines.json"), now, botState: () => "ready", createTask: () => null, startTurn: async () => {},
     limitResetAt: activeClock.resetAt.bind(activeClock), limitResetWindows: activeClock.continuationWindows.bind(activeClock),
   });
   const routines = open();
   const store = new MemoryStore();
   const service = new RoutineRequestService({
-    store, routines, now: () => NOW, timeZone: () => "UTC",
+    store, routines, now, timeZone: () => "UTC",
     engines: { name: (engine) => engine === "claude" ? "Claude" : engine, resetAt: clock.resetAt.bind(clock), botEngine: () => "claude" },
   });
   return { clock, routines, store, service, open };
@@ -135,11 +135,11 @@ describe("the request service", () => {
 
 describe("the limit-reset routes", () => {
   function routes(reset: number | null = NOW + 2 * HOUR, clock?: LimitResetClock,
-    botModel = (_botId: string) => ({ instanceId: "claude", model: "claude" }), threadSelection = botModel) {
-    const h = harness(reset, clock);
+    botModel = (_botId: string) => ({ instanceId: "claude", model: "claude" }), threadSelection = botModel, now = () => NOW) {
+    const h = harness(reset, clock, now);
     const created = vi.fn();
     const handler = createLimitResetRoutes({
-      clock: clock ?? h.clock, now: () => NOW, routines: h.routines, requests: h.service, engineName: (engine) => engine === "claude" ? "Claude" : engine,
+      clock: clock ?? h.clock, now, routines: h.routines, requests: h.service, engineName: (engine) => engine === "claude" ? "Claude" : engine,
       threadTitle: (botId, threadId) => botId === "scout" && threadId === "thread-1" ? "Quarterly report" : null,
       threadSelection, routineSelection: (routine) => routine.modelSelection ?? botModel(routine.botId), created,
     });
@@ -387,6 +387,53 @@ describe("the limit-reset routes", () => {
     }
   });
 
+  it.each([
+    { restart: false, deadline: "dated", end: "manual" },
+    { restart: false, deadline: "dated", end: "expiry" },
+    { restart: true, deadline: "dated", end: "manual" },
+    { restart: true, deadline: "unknown", end: "manual" },
+  ])("remembers Go recovery through a guessed pause ($deadline, $end, restart: $restart)", async ({ restart, deadline, end }) => {
+    let time = NOW;
+    const now = () => time;
+    const clock = openCodeClock(now);
+    const selection = () => ({ instanceId: "go", model: "opencode-go/kimi-k2" });
+    const { call, routines, open } = routes(null, clock, selection, selection, now);
+    let active = routines;
+    const cold = openCodeClock(now);
+    try {
+      reportGo(clock, deadline === "dated" ? NOW + 10 * 60_000 : null);
+      await call("POST", "/api/limit-resets/continue", { botId: "scout", threadId: "thread-1" });
+      clock.noteLimit("go", undefined);
+      time += 2 * 60_000;
+      reportGo(clock, NOW + 30 * 24 * HOUR, true, 5);
+      active.retimeLimitResets();
+      expect(active.listRoutines()[0]?.nextRunAt).toBeNull();
+      time = NOW + 12 * 60_000;
+      if (restart) {
+        active.close();
+        cold.noteLimit("go", undefined);
+        active = open(cold);
+      }
+      const source = restart ? cold : clock;
+      active.retimeLimitResets();
+      expect(active.listRoutines()[0]?.nextRunAt).toBeNull();
+      if (end === "expiry") time = NOW + HOUR;
+      else source.release("go");
+      active.retimeLimitResets();
+      const due = active.listRoutines()[0]?.nextRunAt;
+      expect(due).toBeTypeOf("number");
+      expect(due).toBeGreaterThanOrEqual(NOW + 3 * 60_000);
+      expect(due).toBeLessThanOrEqual(time + 60_000);
+      reportGo(source, NOW + 30 * 24 * HOUR, true, 5);
+      expect(active.retimeLimitResets()).toBe(0);
+      expect(active.listRoutines()[0]?.nextRunAt).toBe(due);
+    } finally {
+      active.close();
+      clock.stop();
+      cold.stop();
+    }
+  });
+
   it("keeps recovered Go work behind account pauses and anchors it to the reading time", () => {
     let now = NOW;
     const clock = openCodeClock(() => now);
@@ -396,7 +443,7 @@ describe("the limit-reset routes", () => {
       clock.noteLimit("go", undefined);
       reportGo(clock, NOW + 30 * 24 * HOUR, true, 5);
       expect(clock.resetAt("go", model, previous)).toBeNull();
-      expect(clock.continuationWindows("go", model, previous)).toEqual(previous.windows);
+      expect(clock.continuationWindows("go", model, previous)).toEqual([{ window: "monthly", resetsAt: NOW }]);
       clock.release("go");
       now += 10_000;
       expect(clock.resetAt("go", model, previous)).toBe(NOW);

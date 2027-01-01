@@ -58,8 +58,9 @@ function continuationHolds(previous: SavedContinuation | undefined, usage: Engin
   for (const { window, resetsAt } of previous?.windows ?? []) {
     if (resetsAt === null || resetsAt > now) holds.set(window, resetsAt);
   }
-  // All saved windows have reset, but the account pause outlasted them.
-  let recovered = !!previous?.windows?.length && !holds.size && (previous.at ?? 0) > now;
+  // A one-off Continue may have no scheduled time during an unnamed account pause.
+  // Elapsed windows still belong to the interrupted cycle, even after a restart.
+  let recovered = !!previous?.windows?.length && !holds.size && (previous.at === null || previous.at > now);
   for (const { window, usedPercent, resetsAt } of usage?.driver === "opencode" ? usage.windows ?? [] : []) {
     if (usedPercent < 100) {
       if (holds.delete(window)) recovered = true;
@@ -176,8 +177,8 @@ export class LimitResetClock {
     const now = this.now();
     const { windows, recovered } = continuationHolds(previous, this.meterFor(engine, model), now);
     if (recovered && previous?.windows && (this.refusal(engine) ?? 0) > now) {
-      if (this.guessed.has(engine)) return previous.windows;
-      // Record the observed reset separately from the later account deadline. A failed poll must not undo it.
+      // Persist the observed end of this cycle independently of either kind of
+      // account pause. Keep it stable through a failed poll or a cold start.
       const at = this.readAt.get(engine) ?? now;
       return previous.windows.map(({ window, resetsAt }) => ({ window, resetsAt: Math.min(resetsAt ?? at, at) }));
     }

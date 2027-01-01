@@ -106,7 +106,6 @@ export async function portal(req:Request,env:InviteEnv,ctx:ExecutionContext):Pro
     AND issued>? AND active>? AND revision=(SELECT revision FROM sb_security WHERE userId=?)`;
   const params=[session.id,principal,user.id,access.grantId ?? null,key,now-600000,now-180000,user.id];
   if (body.action==="resume") {
-    // Rotate the proof without resetting the absolute or idle deadline.
     const next=generateRandomString(48,"a-z","A-Z","0-9");
     const changed=await env.DB.prepare("UPDATE sb_referral_sessions SET proof=? WHERE "+guard)
       .bind(await digest(env,"referral-tab",id,next),...params).run();

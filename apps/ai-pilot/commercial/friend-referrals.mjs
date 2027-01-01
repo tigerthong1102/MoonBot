@@ -22,7 +22,6 @@ export function friendReferrals({ ledger, get, run, audit }, policy) {
       policy INTEGER REFERENCES ai_referral_terms(version),
       CHECK (invitedBy IS NULL OR invitedBy<>code));
     CREATE INDEX IF NOT EXISTS ai_friend_source ON ai_friend_profiles(invitedBy);
-    -- Missing inviters may sync later. Only tombstone a known retirement.
     CREATE TABLE IF NOT EXISTS ai_retired_friend_codes(code TEXT PRIMARY KEY NOT NULL);
     CREATE TRIGGER IF NOT EXISTS ai_friend_stop_renewals BEFORE DELETE ON ai_friend_profiles
       WHEN EXISTS(SELECT 1 FROM account_deletions WHERE owner=OLD.owner) BEGIN

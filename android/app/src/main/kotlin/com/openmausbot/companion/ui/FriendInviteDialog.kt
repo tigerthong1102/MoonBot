@@ -245,7 +245,6 @@ private fun InviteBanner(
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val button = Modifier.size(40.dp).background(colors.surface.copy(alpha = 0.74f), CircleShape)
     Box(Modifier.fillMaxWidth().height(height).background(Brush.linearGradient(gradient)).padding(8.dp)) {
-        // Match the iOS tile after accounting for the transparent margin in the shared artwork.
         Image(
             painterResource(R.drawable.startupbot_logo), contentDescription = null,
             modifier = Modifier.align(Alignment.Center).size(height * (0.618f / 0.81f)),

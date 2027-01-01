@@ -3,8 +3,6 @@ import Foundation
 /// The password and second factor only travel to the fixed account issuer.
 /// The existing gateway receives only its device grant, never an account session.
 public struct NativeAccountLogin: Sendable {
-    // Accept a pasted StartupBot link as well as a manually entered code.
-    // Leave other hosts, extra paths and malformed input invalid.
     public static func invitationCode(_ input: String) -> String {
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         let prefix = "https://app.startupbot.ai/"

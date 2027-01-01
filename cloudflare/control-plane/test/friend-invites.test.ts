@@ -335,6 +335,31 @@ it("counts a landing separately, masks the signup and claims a single invitation
   expect((await post(staff,"directory",{search:"x".repeat(255)})).status).toBe(400);
 });
 
+it("keeps ties, global signup counts and country totals when the directory is filtered", async () => {
+  const staff = await login("ranking@startupbot.ai", "Reviewer", "required");
+  const {post} = management(staff);
+  for (const [name, count] of [["leader", 2], ["peer-a", 1], ["peer-b", 1]] as const) {
+    const inviter = await login(name + "@example.test");
+    const {code} = await referralProfile(fixtureEnv, inviter.id);
+    for (let i = 0; i < count; i++) {
+      const email = name + "-member-" + i + "@example.test";
+      const member = await login(email);
+      const signup = new Request(origin, {cf:{country:i ? "JP" : "VN"}});
+      await env.DB.batch(await joinWrites(fixtureEnv, signup, member.id, email,
+        code, await inviteBinding(fixtureEnv, code)));
+    }
+  }
+  const totals = {joins:4};
+  const countries = [{country:"VN", joins:3}, {country:"JP", joins:1}];
+  expect(await (await post(staff, "directory")).json()).toMatchObject({
+    totals, countries, rows:[{position:1, joins:2}, {position:2, joins:1}, {position:2, joins:1}],
+  });
+  const email = "peer-b@example.test";
+  expect(await (await post(staff, "directory", {search:email})).json()).toMatchObject({
+    totals, countries, rows:[{email, position:2, joins:1}],
+  });
+});
+
 async function localSession(user:Account) {
   const ctx=createExecutionContext();
   const auth=createAuth(fixtureEnv,ctx,{authBaseURL:origin,allowedOrigins:new Set([origin]),emailFrom:env.EMAIL_FROM},"test","StartupBot");

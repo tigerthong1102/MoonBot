@@ -629,7 +629,6 @@ async function expectReferral(ref: string, email: string) {
 }
 
 it("binds web signup to the original invitation and sends just one masked receipt", async () => {
-  // Deleted mailboxes retain their anti-abuse claim. Use distinct identities per registration.
   const email = "webperson@example.test";
   const ref = await inviter();
   expect((await call("email-otp/send-verification-otp", {email, type:"sign-in", ref})).status).toBe(200);

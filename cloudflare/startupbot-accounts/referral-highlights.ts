@@ -115,7 +115,6 @@ async function drawReferralCard(card, l, invite, dir) {
   const canvas = el("canvas");
   canvas.width=canvas.height=1080;
   const ctx=canvas.getContext("2d");
-  // Use the light account palette in exported images, even in dark mode.
   const ink="#0a112b",accent="#354bae";
   ctx.fillStyle="#f8faff";
   ctx.fillRect(0,0,1080,1080);
@@ -176,9 +175,8 @@ async function drawReferralCard(card, l, invite, dir) {
       write(title.slice(at).trim(),370,max,size,700,ink);
     }
   }
-  // The PNG has four pixels per module, including its four-module quiet zone.
-  // Keep an integer number of export pixels per module for every link length.
-  const modules=qr.naturalWidth/4;
+  const pixelsPerSourceModule=4;
+  const modules=qr.naturalWidth/pixelsPerSourceModule;
   const side=modules*Math.floor(386/modules);
   ctx.save();
   ctx.fillStyle="#fff";

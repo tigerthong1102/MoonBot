@@ -32,7 +32,6 @@ final class VietnameseOnboardingTests: XCTestCase {
         email.typeText("tester@example.invalid")
         let next = app.buttons["mobile-login-send"]
         // On iPad, typeText can temporarily hide the keyboard and move the sheet.
-        // Wait for the button to settle before sending a single tap.
         let deadline = ContinuousClock.now.advanced(by: .seconds(5))
         var frame = next.frame
         var stableSince = ContinuousClock.now

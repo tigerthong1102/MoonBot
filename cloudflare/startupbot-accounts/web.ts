@@ -694,7 +694,6 @@ async function verifyVisibleAccount() {
   const check=++visibilityCheck;
   if (page!=="factor" && page!=="codes") return;
   root.hidden=true;
-  // Confirmation rotates the session. Check only after the new view ID is installed.
   if (document.hidden || accountWindowBlurred || factorPending) return;
   let view;
   try {
@@ -1252,8 +1251,6 @@ function render() {
       el("p", user?.email || "", "muted"),
     );
     const language=referralLocale || lang;
-    // Enter through the session bridge. It routes staff straight to the
-    // private gateway even on a cross-site first visit without an app cookie.
     const report=security.referralStaff
       ? el("a",t("Referral overview","Tổng quan giới thiệu"),"staff-overview")
       : el("a",refCopy[language][0],"secondary");

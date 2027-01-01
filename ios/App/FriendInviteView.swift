@@ -210,14 +210,12 @@ struct FriendInviteView: View {
             } catch APIError.status(401, _) {
                 if !Task.isCancelled && trustedAccount { response = "signedOut" }
             } catch {
-                // A missing profile displays the retry action once loading finishes.
             }
         }
     }
 
     private func banner(compact: Bool, wide: Bool) -> some View {
         let height: CGFloat = compact ? 80 : (wide ? 128 : 110)
-        // The shared logo includes a transparent margin around the rounded tile.
         let size = (height * 0.618 / 0.81).rounded()
         let dark = scheme == .dark
         let colors = dark

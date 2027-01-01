@@ -127,8 +127,6 @@ export async function referralGateway(request,env) {
     if (!admin && (post || (request.method==="HEAD" && !disconnected))) return serviceUnavailable();
     return unavailable();
   }
-  // A same-site overview link needs the role-aware entry shell even when
-  // signed in. Its HEAD checks and ordinary report URLs stay session-bound.
   if (!admin && request.method==="GET" && url.searchParams.get("view")==="overview" &&
       !request.headers.has("x-startupbot-connect")) return null;
   const jar=vault(env,request);

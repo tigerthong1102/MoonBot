@@ -91,7 +91,6 @@ export async function manageKey(env:InviteEnv, principal:string, access:Access, 
   }
   const now=Date.now();
   if (body.action==="issueKey") {
-    // Permanent means no time limit. A delegated key still ends with the grant.
     const keyId=crypto.randomUUID();
     const key="sbr_"+generateRandomString(48,"a-z","A-Z","0-9");
     const expires=body.permanent===true ? null : now+month;

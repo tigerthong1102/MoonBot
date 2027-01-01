@@ -747,7 +747,6 @@ test("a personal tab clears the former account after session change on "+mode,as
     ended=true;
     if (mode==="focus") f.window.dispatchEvent(new f.window.Event("focus"));
     else {
-      // The mocked fetch returns immediately. Avoid a pending DOM timer for its network timeout.
       Object.defineProperty(f.window,"AbortSignal",{value:AbortSignal});
       const input=doc.querySelector<HTMLInputElement>("#friend-email")!;
       input.value="recipient@example.test";
@@ -976,7 +975,7 @@ test("the first authenticator visit shows the QR directly and only reveals recov
     const copyKey=doc.querySelector<HTMLButtonElement>(".copy-key")!;
     assert.equal(copyKey.textContent,"Copy setup key");
     copyKey.click();
-    await new Promise<void>(resolve=>setImmediate(resolve)); // Flush the browser realm before the label resets.
+    await new Promise<void>(resolve=>setImmediate(resolve));
     assert.deepEqual(writes,["FIXTURESECRET"]);
     assert.equal(doc.querySelector<HTMLElement>("#setup-key")?.hidden,true);
     assert.equal(doc.querySelector(".copy-key")?.textContent,"Copied");

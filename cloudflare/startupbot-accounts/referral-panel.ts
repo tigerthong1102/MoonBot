@@ -232,7 +232,6 @@ async function referrals(panel, mode="report", code, offset=0, draft="", directo
       invite.append(title,add(el("div",undefined,"ref-link"),input,copy));
       if (data.enrolling) invite.append(el("p",l.freeNote,"ref-rule"));
       const toggle = el("input");
-      // Keep a single form alive until the send or preference write settles.
       const setBusy = busy => {
         picker.disabled=toggle.disabled=busy;
         const form = invite.querySelector(".ref-mail");

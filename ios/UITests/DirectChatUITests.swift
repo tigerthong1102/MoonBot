@@ -429,8 +429,15 @@ final class DirectChatUITests: XCTestCase {
         guard model.hasFocus || keyboard.waitForExistence(timeout: 5) || model.hasFocus else {
             return XCTFail("Model ID did not receive keyboard focus")
         }
-        app.typeText("claude-haiku-4-5")
-        XCTAssertEqual(model.value as? String, "claude-haiku-4-5")
+        let modelID = "claude-haiku-4-5"
+        app.typeText(modelID)
+        // After a system banner, accessibility can still expose a prefix while typing finishes.
+        let entered = app.textFields.matching(NSPredicate(format: "identifier == %@ AND value == %@",
+                                                         "direct-chat-model", modelID)).firstMatch
+        guard entered.waitForExistence(timeout: 5) else {
+            return XCTFail("The model field did not finish receiving the full model ID")
+        }
+        XCTAssertEqual(model.value as? String, modelID)
         XCTAssertTrue(save.isEnabled)
         save.tap()
         let warning = app.staticTexts["Check your API key and model ID."]
@@ -438,13 +445,13 @@ final class DirectChatUITests: XCTestCase {
         XCTAssertTrue(key.wait(for: \.isHittable, toEqual: true, timeout: 5))
         XCTAssertFalse(app.keyboards.firstMatch.exists)
         XCTAssertTrue(app.frame.contains(warning.frame))
-        XCTAssertEqual(model.value as? String, "claude-haiku-4-5")
+        XCTAssertEqual(model.value as? String, modelID)
         XCTAssertTrue(model.exists)
         key.tap()
         key.typeText("x")
         XCTAssertTrue(warning.waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
         XCTAssertTrue(save.exists)
-        XCTAssertEqual(model.value as? String, "claude-haiku-4-5")
+        XCTAssertEqual(model.value as? String, modelID)
     }
 }

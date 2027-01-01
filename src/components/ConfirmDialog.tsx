@@ -4,6 +4,7 @@ import { AlertTriangle } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { ActionIcon } from "./ActionIcon";
 import { Layer } from "./Layer";
 
 export type ConfirmTone = "danger" | "neutral";
@@ -12,7 +13,8 @@ export interface ConfirmDialogProps {
   open: boolean;
   title: string;
   body: ReactNode;
-  confirmLabel: string;
+  /** A notice with no affirmative action uses only the dismiss button. */
+  confirmLabel: string | null;
   /** The way out, "Cancel" unless given. */
   cancelLabel?: string;
   tone?: ConfirmTone;
@@ -151,16 +153,17 @@ export function ConfirmDialogCard({
       <div className="mt-5 flex flex-wrap justify-end gap-2 [&_button]:max-w-full max-sm:[&_button]:min-h-[max(44px,2.75rem)] max-sm:[&_button]:min-w-[44px]">
         <button
           ref={cancelRef}
+          title={confirmLabel === null ? cancelLabel : undefined}
           type="button"
           onClick={onCancel}
           disabled={pending}
           className="rounded-xl px-4 py-2 text-[13px] text-ink-secondary hover:bg-raised hover:text-ink"
         >
-          {cancelLabel}
+          {confirmLabel === null ? <ActionIcon name="X" label={cancelLabel} /> : cancelLabel}
         </button>
         {alternative && <button type="button" data-confirm-alternative onClick={alternative.onClick} disabled={pending}
           className="rounded-xl bg-accent px-4 py-2 text-[13px] font-medium text-white hover:brightness-110">{alternative.label}</button>}
-        <button
+        {confirmLabel !== null && <button
           type="button"
           onClick={onConfirm}
           disabled={pending || confirmDisabled}
@@ -170,7 +173,7 @@ export function ConfirmDialogCard({
           )}
         >
           {confirmLabel}
-        </button>
+        </button>}
       </div>
     </div>
   );

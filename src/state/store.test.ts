@@ -105,6 +105,14 @@ describe("composer thread approval persistence", () => {
     expect(await persistTaskApproval("bot", "thread", { approvalMode: "full" }, undefined, request)).toBe(bot);
     expect(request).toHaveBeenCalledExactlyOnceWith("/api/bots/bot/tasks/thread", { method: "PATCH", body: JSON.stringify({ approvalMode: "full" }) });
   });
+  it("protects against a new pin when a default switch resets permissions over HTTP", async () => {
+    const request = vi.fn().mockResolvedValue({ bot: { id: "bot" } });
+    const patch = { modelSelection: { instanceId: "claude", model: "sonnet" }, updateBotDefault: true, resetApprovalToAsk: true };
+    await persistTaskApproval("bot", "thread", patch, undefined, request);
+    expect(request).toHaveBeenCalledExactlyOnceWith("/api/bots/bot/tasks/thread", {
+      method: "PATCH", body: JSON.stringify({ ...patch, requireFollowing: true }),
+    });
+  });
   it("never falls back to HTTP for Custom", async () => {
     const request = vi.fn();
     await expect(persistTaskApproval("bot", "thread", { approvalMode: "custom" }, undefined, request)).rejects.toThrow("packaged desktop");

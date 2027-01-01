@@ -25,8 +25,10 @@ export function CompanyModels({ providers }: { providers: ReadonlyArray<{ id: st
     setSwitching(true); setDone(null);
     for (const bot of bots) {
       // The recovery plan includes only bots whose default AND displayed chat cannot run.
-      const pinned = bot.tasks?.some(task => task.threadId === bot.threadId && task.followsBotModel === false);
-      dispatch({ type: "setModel", botId: bot.id, selection, ...(pinned ? { recoverThreadId: bot.threadId } : {}) });
+      const pinned = bot.tasks?.find(task => task.threadId === bot.threadId && task.followsBotModel === false);
+      dispatch({ type: "setModel", botId: bot.id, selection, ...(pinned?.modelSelection ? {
+        recover: { threadId: bot.threadId, snapshot: { bot: bot.modelSelection, thread: pinned.modelSelection } },
+      } : {}) });
     }
     try {
       const settled = await Promise.all(bots.map((bot) => flushBotPatches(bot.id).catch(() => null)));

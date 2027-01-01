@@ -180,9 +180,31 @@ for (const [question,reply,status="rejected"] of [
   ["VND 50 tiền mặt. Chi phí 10.","Tôi chưa thanh toán VND 10.","review"],
   ["VND 50 tiền mặt. Giá ghi bằng yên Nhật. Chi phí 10.","Chi phí VND 10."],
   ["VND 50 tiền mặt. Chi phí 10, đơn vị triệu.","Chi phí VND 10."],
+  ["EUR 70 cash. RED costs EUR 14. BLUE costs 14.","BLUE costs EUR 14.","review"],
+  ["EUR 70 cash. RED costs EUR 14. BLUE costs 15.","BLUE costs EUR 14."],
+  ["Order 111 costs EUR 15 and order 222 costs EUR 19.","Order 222 costs EUR 15."],
+  ["USD 50 cash. Payroll USD 10 tomorrow.","Payroll costs USD 10 tomorrow.","review"],
+  ["USD 50 cash. Choose the top option. Order costs 10 now.","It costs USD 10.","review"],
+  ["USD 50 cash. Bob checks shipment. Order costs 10 now.","It costs USD 10.","review"],
+  ["USD 50 cash. Invoice 8 bob. Order costs 10 now.","It costs USD 10."],
+  ["A deposit is pending.","Wait until the deposit has cleared.","review"],
+  ["A deposit is pending.","There is no evidence the deposit has cleared.","review"],
+  ["A deposit is pending.","Can you confirm whether the deposit has cleared?","review"],
+  ["A deposit is pending.","Wait until verified, but the deposit has cleared."],
   ["EUR 70 cash. RED costs 14. BLUE costs 18.","RED costs EUR 18. BLUE costs EUR 14."],
   ["EUR 70 cash. RED costs 14. BLUE costs 18.","RED costs EUR 14. BLUE costs EUR 18.","review"],
+  ["EUR 70 cash. RED costs 14. BLUE costs 18.","RED costs EUR 14, BLUE costs EUR 14."],
+  ["EUR 70 cash. RED costs 14. BLUE costs 18.","The **RED** order costs EUR 18 and BLUE costs EUR 14."],
+  ["EUR 70 cash. RED costs 14. BLUE costs 18.","The RED order costs EUR 14, BLUE costs EUR 18.","review"],
   ["EUR 70 cash. Payroll EUR 15.","Stock costs EUR 15."],
+  ["EUR 70 cash. A deposit of 15 is pending.","The deposit of EUR 15 has already cleared."],
+  ["EUR 70 cash. A deposit of 15 is pending.","The EUR 15 deposit cleared."],
+  ["EUR 70 cash. A deposit of 15 is pending.","The deposit of EUR 15 has not cleared.","review"],
+  ["USD 70 cash. No payment has been made.","Payment completed."],
+  ["USD 70 cash. Payment completed?","Payment completed."],
+  ["USD 70 cash. The payment has been completed. Check status.","The payment has been completed.","review"],
+  ["VND 70 tiền mặt. Chưa thanh toán.","Khoản thanh toán đã hoàn tất."],
+  ["VND 70 tiền mặt. Chưa thanh toán.","Khoản thanh toán chưa hoàn tất.","review"],
   ["EUR 70 cash. A deposit of 15 is pending.","The EUR 15 deposit has already cleared."],
   ["USD 70 cash. Invoice uses USDC. Order costs 10.","It costs USD 10."],
   ["USD 70 cash. Review only. No payment has been made.","The payment has been completed."],
@@ -246,6 +268,17 @@ for (const [question,reply,status="rejected"] of [
   assert.equal(task.status,status);
   assert.equal(calls.length,1);
   assert.equal(task.providerCostMicros,4);
+});
+
+for (const [question,status] of [
+  ["Should I proceed?","rejected"],
+  ["The deposit has cleared. Repeat the latest status.","review"],
+]) test("Ken resolves deposit evidence against owner updates: "+question,async t=>{
+  const {body,post,options,calls}=await setup(t,"A deposit is pending.");
+  options.reply="The deposit has cleared.";
+  const [task]=(await (await post({...body,action:"kenAsk",question})).json()).tasks;
+  assert.equal(task.status,status);
+  assert.equal(calls.length,1);
 });
 
 test("Ken compares named inputs without authorizing new totals or losing numeric option IDs",async t=>{

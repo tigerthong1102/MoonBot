@@ -865,12 +865,14 @@ export function ModelPicker({
       {menu && floating ? createPortal(menu, document.body) : menu}
       <ConfirmDialog
         open={pendingSwitch !== null}
-        title={t("model.providerSwitch.title")}
+        title={t(needsHost ? "model.simple.model" : "model.providerSwitch.title")}
+        returnFocusRef={triggerRef}
         body={needsHost ? t("approvalMode.levelNeedsDesktopApp") : t(pendingSwitch?.updateBotDefault ? "model.providerSwitch.botBody" : "model.providerSwitch.threadBody", {
           model: pendingSwitch?.name ?? "",
         })}
         tone="neutral"
-        confirmLabel={needsHost ? t("common.close") : t("model.providerSwitch.confirm")}
+        confirmLabel={needsHost ? null : t("model.providerSwitch.confirm")}
+        cancelLabel={needsHost ? t("common.close") : undefined}
         onCancel={() => setPendingSwitch(null)}
         onConfirm={() => {
           if (!pendingSwitch || needsHost || bot.busy || pendingSwitch.botId !== bot.id ||

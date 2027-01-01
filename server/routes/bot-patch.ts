@@ -768,6 +768,18 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         sectionKey(existingBot?.section) !== sectionKey(section);
       let bot: BotRecord | null;
       const freshBrowserBot = store.bot(m[1]);
+      // Recheck after any asynchronous validation and before the first model
+      // write. Never clear a pin another client saved during recovery.
+      if (body.recoverySnapshot !== undefined) {
+        const snapshot = body.recoverySnapshot;
+        if (!normalizedSelection || !body.threadId || body.keepThreadModels || !snapshot?.bot || !snapshot.thread) {
+          return json(res, 400, { error: "Recovery needs the original bot and conversation models" });
+        }
+        const pin = store.taskByThread(m[1], body.threadId)?.modelSelection;
+        if (!pin || !sameModelSelection(pin, snapshot.thread) || !sameModelSelection(freshBrowserBot?.modelSelection, snapshot.bot)) {
+          return json(res, 409, { error: "Models changed during recovery. Refresh the conversation and try again." });
+        }
+      }
       if (memoryModel && freshBrowserBot) {
         const { instanceId, model } = memoryModel;
         const instance = registry.get(instanceId);

@@ -385,7 +385,16 @@ describe("harness HTTP API", () => {
         expect(thread(team.body.bot, follower.threadId), model).toEqual({ model, follows: true });
         expect(thread(team.body.bot, bot.threadId), model).toEqual({ model, follows: true });
       }
-      const panel = await api("PATCH", `/api/bots/${bot.id}`, { modelSelection: claude("panel-pick") });
+      for (const snapshot of [
+        { bot: claude("team-start"), thread: claude("stale-pin") },
+        { bot: claude("stale-default"), thread: claude("thread-pick") },
+      ]) {
+        const stale = await api("PATCH", `/api/bots/${bot.id}`, { modelSelection: claude("panel-pick"),
+          threadId: onScreen.threadId, recoverySnapshot: snapshot });
+        expect(stale.status).toBe(409);
+      }
+      const panel = await api("PATCH", `/api/bots/${bot.id}`, { modelSelection: claude("panel-pick"),
+        threadId: onScreen.threadId, recoverySnapshot: { bot: claude("team-start"), thread: claude("thread-pick") } });
       expect(panel.status).toBe(200);
       expect(thread(panel.body.bot, onScreen.threadId)).toEqual({ model: "panel-pick", follows: true });
       expect(thread(panel.body.bot, own.threadId)).toEqual({ model: "thread-pick", follows: false });

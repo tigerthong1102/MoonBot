@@ -1,3 +1,4 @@
+import {ambiguousCurrencyWord} from "./ken-arithmetic.mjs";
 const scale="nghìn|ngàn|triệu|tỷ|tỉ|thousand|million|billion|trillion|[kmb]";
 const unit="đồng|vnd|vnđ|usd|eur|gbp|jpy|dollars?|euros?|giờ|ngày|tuần|tháng|năm|hours?|days?|weeks?|months?|years?|h";
 const number=/[+\-−]?[ \t]?(?:(?:\p{Sc}|usd|eur|vnd|vnđ|gbp|jpy)[ \t]?)?[+\-−]?[ \t]?[.,]?\p{Nd}+(?:[.,]\p{Nd}+)*/u;
@@ -20,9 +21,10 @@ function singleDenomination(context,code) {
   for (const match of context.matchAll(/(?<!\p{L})[a-z]{3}(?!\p{L})/giu)) {
     const token=match[0];
     if (token.toLowerCase()===code || !currencyCodes.has(token.toUpperCase())) continue;
-    // ALL and TRY are also common words. Only accept their ordinary usage.
-    if (/^(?:all|All|try|Try)$/u.test(token) && /^ \p{L}/u.test(context.slice(match.index+3)) &&
-        !/(?:\d|\bin|\buse|\buses|\bcurrency[:=]?|\bpricing|\bquote[ds]?)\s*$/iu.test(context.slice(0,match.index))) continue;
+    // Context distinguishes common words and names from ISO codes.
+    if (token!==token.toUpperCase() && ambiguousCurrencyWord(token) &&
+        !/(?:\d|\bin|\buse|\buses|\bcurrency[:=]?|\bpricing|\bquote[ds]?)\s*$/iu.test(context.slice(0,match.index)) &&
+        !/^\s*\d/u.test(context.slice(match.index+3))) continue;
     return false;
   }
   return true;
@@ -32,6 +34,7 @@ function singleDenomination(context,code) {
 // Require evidence for each mention, even if the same number appears twice.
 function amountRole(before,after) {
   const left=before.replace(/ (?:is|of|là)$/u,"");
+  if (/(?<!\p{L})(?:payroll costs?|chi phí lương)$/u.test(left)) return "payroll";
   if (/(?<!\p{L})(?:costs?|spend|chi phí|thanh toán)$/u.test(left) || /^ (?:costs?|chi phí)(?!\p{L})/u.test(after)) return "cost";
   if (/(?<!\p{L})(?:payroll|lương)$/u.test(left) || /^ (?:payroll|lương)(?!\p{L})/u.test(after)) return "payroll";
   if (/(?<!\p{L})(?:floor|dự phòng)$/u.test(left) || /^ (?:floor|cash floor|dự phòng)(?!\p{L})/u.test(after)) return "floor";
@@ -67,13 +70,13 @@ function sharedCashAmounts(facts,statement) {
 // be justified by a different option's price elsewhere in the same brief.
 function moneyReferences(text) {
   const refs=[];
-  for (const match of normalizeFigures(text).matchAll(writtenFigure)) {
+  for (const match of normalizeFigures(text).replace(/\*{1,2}|__|`/gu,"").matchAll(writtenFigure)) {
     const value=match[0].replaceAll(" ","");
     const before=match.input.slice(Math.max(0,match.index-120),match.index).trimEnd();
     const after=match.input.slice(match.index+match[0].length,match.index+match[0].length+100);
     const role=amountRole(before,after);
-    const label=/(?:^|[.;!?\n] )(?:(?:order|option|plan) )?([\p{L}\p{N}_-]+) (?:costs?|pays)$/u.exec(before)?.[1];
-    const subject=label && !/^(?:it|that|order|buyer|customer|plan)$/u.test(label) ? label : undefined;
+    const label=/(?:^|[^\p{L}\p{N}_-])([\p{L}\p{N}_-]+)(?: (?:order|option|plan))? (?:costs?|pays)$/u.exec(before)?.[1];
+    const subject=label && !/^(?:it|that|the|this|an|order|buyer|customer|plan|option)$/u.test(label) ? label : undefined;
     refs.push({value,role,subject});
   }
   return refs;
@@ -87,7 +90,7 @@ export function hasNewFigure(goal,reply,statement) {
   const prose=reply.replace(/^[ \t]*(?:[1-5][.)]|(?:step|bước)[ \t]+[1-5][.):])[ \t]+/gimu,"");
   const proposed=moneyReferences(prose);
   const inferred=proposed.some(({value})=>!allowed.has(value));
-  const aliases=inferred ? sharedCashAmounts(goal,statement) : undefined;
+  const aliases=inferred || proposed.some(({value})=>/^[a-z]{3}\d/u.test(value)) ? sharedCashAmounts(goal,statement) : new Set();
   if (inferred && (!aliases.size || conflictingUnits.test(prose))) return true;
   const roles=new Map(), bySubject=new Map();
   for (const {value,role,subject} of moneyReferences(statement)) {
@@ -105,7 +108,11 @@ export function hasNewFigure(goal,reply,statement) {
     const raw=implicit ? value.slice(3) : value;
     if (role && roles.has(raw) && !roles.get(raw).has(role)) return true;
     const prices=subject && bySubject.get(subject+":"+role);
-    if (prices && !prices.has(raw)) return true;
+    if (prices && !prices.has(raw)) {
+      // A different option can explicitly use the exact same amount as
+      // this option's inherited price. Resolve the latter independently.
+      if (implicit || !prices.has(value.slice(3)) || !aliases.has(value+":"+role) || conflictingUnits.test(prose)) return true;
+    }
   }
   return false;
 }

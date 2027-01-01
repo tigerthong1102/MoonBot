@@ -107,7 +107,7 @@ describe("Company models in the connected Organisation panel", () => {
     fixture.flushBotPatches.mockResolvedValueOnce({ ...current, modelSelection: target, tasks: [selected, other] });
     use(); await flush();
     expect(fixture.dispatch).toHaveBeenCalledExactlyOnceWith({
-      type: "setModel", botId: "b1", selection: target, recoverThreadId: current.threadId,
+      type: "setModel", botId: "b1", selection: target, recover: { threadId: current.threadId, snapshot: { bot: current.modelSelection, thread: selected.modelSelection } },
     });
     expect(render().html).not.toContain("Now using");
     fixture.flushBotPatches.mockResolvedValueOnce({ ...current, modelSelection: target, tasks: [{ ...selected, modelSelection: target }, other] });

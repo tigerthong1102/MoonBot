@@ -140,6 +140,12 @@ describe("the header model chip and Switch AI", () => {
       if (remote) {
         expect(document.body.textContent).toContain("requires the packaged desktop app");
         expect(buttonNamed("Switch with Ask")).toBeUndefined();
+        const buttons = document.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button');
+        expect(buttons).toHaveLength(1);
+        expect(buttons[0]!.title).toBe("Close");
+        act(() => buttons[0]!.click());
+        expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+        expect(document.activeElement).toBe(trigger());
         expect(fixture.dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: "setModel" }));
       } else {
         act(() => buttonNamed("Switch with Ask")!.click());

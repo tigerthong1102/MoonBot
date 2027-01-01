@@ -484,14 +484,47 @@ describe("Ken operating review", () => {
     expect(calls.filter(c => c.stage === "decision")).toHaveLength(1);
   });
 
-  it("checks a stated closing amount against the selected ledger row without retrying", async () => {
+  it.each([
+    "This plan leaves €104 free.", "This plan leaves 104€ free.", "This plan leaves EUR 104 free.", "This plan leaves EUR 104.00 free.", "This plan leaves EUR 104 free after costs.",
+    "Phương án này còn 104 EUR trên mức sàn.", "**This plan** leaves EUR 1,040 free.", "It will leave EUR 104 in free cash.",
+  ])("checks the closing amount against the ledger without retrying: %s", async claim => {
     const { s, calls, host } = fixture();
     const d = host.dispatch();
     ingest(s, unrestrictedStatement(), first);
     await processDue(s, first, { ...host, dispatch: () => ({ ...d, ask: async (who, stage, prompt) =>
-      (await d.ask(who, stage, prompt)).replace("Prioritize 70 cash", "This plan leaves EUR 104 free.") }) });
+      (await d.ask(who, stage, prompt)).replace("Prioritize 70 cash", claim) }) });
     expect(s).toMatchObject({ state: "blocked", invalidDecision: true, results: [] });
     expect(calls.filter(c => c.stage === "decision")).toHaveLength(1);
+  });
+
+  it("accepts a verified closing balance and the smaller amount above the floor", async () => {
+    const { s, host } = fixture();
+    const d = host.dispatch();
+    ingest(s, unrestrictedStatement(), first);
+    await processDue(s, first, { ...host, dispatch: () => ({ ...d, ask: async (who, stage, prompt) => {
+      const answer = await d.ask(who, stage, prompt);
+      if (stage !== "decision") return answer;
+      const { table } = JSON.parse(prompt.split("\n").at(-1)!).data;
+      const cash = table[1].cash;
+      return answer.replace("Prioritize 70 cash", "Phương án này còn lại " + cash + " EUR khả dụng. Phương án này còn lại " +
+        (cash - 30) + " EUR trên mức tối thiểu. This plan leaves EUR " + cash + ".00 in free cash. It leaves € " + cash + " free.");
+    } }) });
+    expect(s.results).toHaveLength(1);
+  });
+
+  it.each([false, true])("ties cash claims to the protection as well as the jobs, incorrect=%s", async incorrect => {
+    const { s, host } = fixture();
+    const d = host.dispatch();
+    ingest(s, unrestrictedStatement(), first);
+    await processDue(s, first, { ...host, dispatch: () => ({ ...d, ask: async (who, stage, prompt) => {
+      if (stage !== "decision") return d.ask(who, stage, prompt);
+      const { table } = JSON.parse(prompt.split("\n").at(-1)!).data;
+      const pick = table.find((row: { jobs: string[]; cover: string }) => row.jobs.join() === "A" && row.cover === "M").pick;
+      return JSON.stringify({ pick, basis: "A leaves EUR 45 free. A with M leaves EUR " + (incorrect ? 45 : 41) + " free.",
+        next: "Verify costs", reverse: "If costs rise" });
+    } }) });
+    expect(s.results).toHaveLength(incorrect ? 0 : 1);
+    if (incorrect) expect(s.invalidDecision).toBe(true);
   });
 
   it.each([true, false])("checks the opening balance against actual closing cash, linked=%s", async linked => {
@@ -506,6 +539,7 @@ describe("Ken operating review", () => {
     const result = await processDue(s, next.asOf, host);
     expect(result?.decision.pick).toBe(1);
     expect(!!result?.treasuryCheck).toBe(!linked);
+    expect(!!result?.verifyOpening).toBe(!linked);
     for (const stage of ["finance", "decision"]) {
       const prompts = calls.filter(c => c.stage === stage);
       expect(prompts).toHaveLength(1);

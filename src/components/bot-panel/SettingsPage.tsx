@@ -8,7 +8,7 @@ import { AppWindow, Archive, AudioLines, Bell, CircleCheck, ExternalLink, FileTe
 
 import { cn } from "@/lib/cn";
 import { simpleApprovalName } from "@/lib/approval-mode-options";
-import { t } from "@/lib/i18n";
+import { modelScopeLabel, t } from "@/lib/i18n";
 import { modelLabel } from "@/lib/model-label";
 import { mcpServersForBot, useMcpServers } from "@/lib/mcp-servers";
 import { CALL_MODES, callModeHint, effectiveCallMode, setCallMode, useCallMode, type CallMode } from "@/lib/call-mode";
@@ -198,9 +198,9 @@ export function SettingsPage({ bot, derived, renderPage, popup = null, onPopup }
             <Card><ModelRows bot={bot} show="model" /></Card>
             {ownerOrAdmin === true && <Card>
               <div data-panel-row="default-model" className={rowCls}>
-                <ModelPicker bot={profile} contained scopeLabel={t("model.section.default")}
+                <ModelPicker bot={profile} contained scopeLabel={modelScopeLabel("model.section.default")}
                   label={<div className="flex min-w-0 items-center gap-2.5" title={t("model.section.threads")}>
-                    <RowIcon icon={Sparkles} /><RowText title={t("model.section.default")} />
+                    <RowIcon icon={Sparkles} /><RowText title={modelScopeLabel("model.section.default")} />
                   </div>} />
               </div>
             </Card>}

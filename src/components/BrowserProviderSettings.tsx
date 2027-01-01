@@ -72,7 +72,7 @@ function BotModel({ bot, bots, changeBot, instances }: {
             onChange={e=>changeBot(e.target.value)} className="flex-1 min-w-0">
             {bots.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}
           </Select>}
-          {task && <Select aria-label={modelScopeLabel("model.section.default")} data-model-scope="" className="flex-1 min-w-0"
+          {task && <Select aria-label={threadOnly ? t("memoryPage.thisThread") + " · " + task.title : modelScopeLabel("model.section.default")} data-model-scope="" className="flex-1 min-w-0"
             value={threadOnly?"thread":"bot"} disabled={busy}
             onChange={e=>{setThreadOnly(e.target.value==="thread");setPending("");changeLevel(undefined);setState("idle");}}>
             <option value="bot">{modelScopeLabel("model.section.default")}</option>

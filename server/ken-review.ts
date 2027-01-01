@@ -49,6 +49,7 @@ export type Result = Review & {
   structured?: boolean;
   reviewRows?: { offers: string[]; covers: string[] };
   treasuryCheck?: boolean;
+  verifyOpening?: boolean;
   assignment: Assignment;
   accounts: z.infer<typeof account>;
   operations: z.infer<typeof operating>;
@@ -118,16 +119,30 @@ export class UnverifiedDecision extends Error {}
 // Free cash and cash above the minimum are distinct. A direct assertion about
 // the selected option must agree with its ledger row. Do not grade scenarios
 // or attribute another named option's cash to the selection.
-function contradictsCash(text: string, unit: string, selected?: { jobs: string[]; cash: number; cashAboveFloor: number }) {
+function contradictsCash(text: string, unit: string, selected?: { jobs: string[]; cover: string | null; cash: number; cashAboveFloor: number }) {
   if (!selected) return false;
-  const normalize = (s: string) => s.normalize("NFKC").toLowerCase().trim();
-  const labels = new Set(["it", "this plan", "the plan", "phương án này", selected.jobs.join(" + ")].map(normalize));
-  for (const clause of normalize(text).split(/[;!?。]|\.(?=\s|$)/u)) {
-    const claim = /^(.{1,180}?) (?:leaves|will leave|còn|còn lại) (?:([\p{L}\p{Sc}]+) )?([+−-]?[0-9]+)(?: ([\p{L}\p{Sc}]+))? (free|in free cash|above (?:the )?(?:floor|minimum)|khả dụng|trên mức tối thiểu)$/u.exec(clause.trim());
+  const normalize = (s: string) => s.normalize("NFKC").toLowerCase().replace(/\*{1,2}|__|\x60/gu, "").replace(/[ \t]+/gu, " ").trim();
+  const jobs = normalize(selected.jobs.join(" + "));
+  const labels = new Set(["it", "this plan", "the plan", "phương án này"]);
+  if (selected.cover) {
+    const cover = normalize(selected.cover);
+    for (const join of [" + ", " with ", " với "]) labels.add(jobs + join + cover);
+  } else if (jobs) labels.add(jobs);
+  const currency = normalize(unit);
+  const symbols: Record<string, string> = { "€": "eur", "$": "usd", "£": "gbp", "¥": "jpy", "₫": "vnd" };
+  const wrongUnit = (value?: string) => value && value !== currency && symbols[value] !== currency;
+  for (const clause of normalize(text).split(/[;!?。\n]|\.(?=\s|$)/u)) {
+    const claim = /^(.{1,180}?) (?:leaves|will leave|còn(?: lại)?) (?:([\p{L}\p{Sc}]+) ?)?([+−-]?\d+(?:[.,]\d+)*)(?: ?([\p{L}\p{Sc}]+))?? (free(?: cash)?|in free cash|above (?:the )?(?:floor|minimum)|khả dụng|trên mức (?:tối thiểu|sàn))(?!\p{L})/u.exec(clause.trim());
     if (!claim || !labels.has(claim[1]!)) continue;
-    if (claim[2] && claim[2] !== normalize(unit) || claim[4] && claim[4] !== normalize(unit)) return true;
+    if (wrongUnit(claim[2]) || wrongUnit(claim[4])) return true;
     const expected = /^(?:above|trên)/u.test(claim[5]!) ? selected.cashAboveFloor : selected.cash;
-    if (Number(claim[3]!.replace("−", "-")) !== expected) return true;
+    // Books use whole units. Accept grouped thousands and zero cents in
+    // either locale, never round a conflicting amount to the ledger value.
+    const value = claim[3]!.replace("−", "-");
+    const amount = /^[+-]?\d{1,3}(?:,\d{3})+(?:\.00?)?$/u.test(value) ? value.replaceAll(",", "") :
+      /^[+-]?\d{1,3}(?:\.\d{3})+(?:,00?)?$/u.test(value) ? value.replaceAll(".", "").replace(",", ".") :
+      /^[+-]?\d+(?:[.,]00?)?$/u.test(value) ? value.replace(",", ".") : undefined;
+    if (Number(amount) !== expected) return true;
   }
   return false;
 }
@@ -364,7 +379,7 @@ export async function reviewPeriod(m: Mandate, b: Books, history: Result[], disp
     advice: advice.map(v => ({ ...v, reason: "", critique: v.critique && { pick: v.critique.pick, reason: "" } })),
     decision: { pick: decision.pick, basis: "", next: "", reverse: "" },
   } : { assignment: team, accounts, operations, advice, decision };
-  return { ...current, ...report, ...(dispatch.verifyOpening ? { treasuryCheck: true } : {}), reviewRows, analysis, evidence,
+  return { ...current, ...report, ...(dispatch.verifyOpening ? { treasuryCheck: true, verifyOpening: true } : {}), reviewRows, analysis, evidence,
     delay: fundingDelay(to, table, conditions, b.floor, m.warning),
     change: to && from.pick !== to.pick ? { from: from.pick, to: to.pick, cashDelta: to.cash - from.cash,
       expectedDelta: to.expected.map((v, i) => Number((v - from.expected[i]!).toFixed(6))) } : undefined,

@@ -691,7 +691,7 @@ export type Action =
   | { type: "dataView"; view: AppState["dataView"] }
   | { type: "loadDataSheet"; botId: string; onError?: (message: string) => void }
   | { type: "modelVariantRuntime"; event: RuntimeEvent }
-  | { type: "setModel"; botId: string; selection: ModelSelection; threadId?: string; recoverThreadId?: string; updateBotDefault?: boolean; resetApprovalToAsk?: boolean }
+  | { type: "setModel"; botId: string; selection: ModelSelection; threadId?: string; recover?: { threadId: string; snapshot: NonNullable<BotUpdatePatch["recoverySnapshot"]> }; updateBotDefault?: boolean; resetApprovalToAsk?: boolean }
   | { type: "interrupt"; botId: string; threadId?: string; onError?: () => void }
   | { type: "connected"; value: boolean }
   | { type: "error"; message: string | null }
@@ -1500,7 +1500,7 @@ function reduceApp(state: AppState, action: Action): AppState {
       const {
         acknowledgeLocalAuto: _localAck,
         applyToAllThreads: _allThreads,
-        keepThreadModels: _keepThreadModels, threadId: _threadId, mainThreadChoice,
+        keepThreadModels: _keepThreadModels, recoverySnapshot: _recoverySnapshot, threadId: _threadId, mainThreadChoice,
         computer, imageModelSelection,
         connectorTools,
         connectorScopes, phoneApps, liveOverride,
@@ -1861,7 +1861,7 @@ export async function persistTaskApproval(
     if (Object.keys(ordinary).length) await request(`/api/bots/${botId}/tasks/${threadId}`, { method: "PATCH", body: JSON.stringify(ordinary) });
     return bridge.setMode(botId, mode, { threadId, threadOnly: true, acknowledgeLocalAuto: acknowledgeLocalAuto === true });
   }
-  const result = await request(`/api/bots/${botId}/tasks/${threadId}`, { method: "PATCH", body: JSON.stringify({ ...ordinary, approvalMode, autoApprove, acknowledgeLocalAuto }) });
+  const result = await request(`/api/bots/${botId}/tasks/${threadId}`, { method: "PATCH", body: JSON.stringify({ ...ordinary, approvalMode, autoApprove, acknowledgeLocalAuto, requireFollowing: ordinary.updateBotDefault && ordinary.resetApprovalToAsk || undefined }) });
   return result.bot;
 }
 
@@ -2627,8 +2627,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           if (botBeforeUpdate) {
             botPatchQueue.enqueue(
               action.botId,
-              { modelSelection: action.selection, threadId: action.recoverThreadId ?? botBeforeUpdate.switchingTo ?? botBeforeUpdate.threadId,
-                ...(!action.recoverThreadId ? { keepThreadModels: true } : {}), ...(action.resetApprovalToAsk ? { approvalMode: "ask" as const, autoApprove: false, alwaysAllow: [] } : {}) },
+              { modelSelection: action.selection, threadId: action.recover?.threadId ?? botBeforeUpdate.switchingTo ?? botBeforeUpdate.threadId,
+                ...(action.recover ? { recoverySnapshot: action.recover.snapshot } : { keepThreadModels: true }), ...(action.resetApprovalToAsk ? { approvalMode: "ask" as const, autoApprove: false, alwaysAllow: [] } : {}) },
               botBeforeUpdate,
             );
           }

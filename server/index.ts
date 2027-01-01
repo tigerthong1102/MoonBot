@@ -2707,9 +2707,9 @@ function engineSwitchNeedsAsk(mode: ApprovalMode, from: ModelSelection, to: Mode
 function checkedTaskModelSwitch(current: BotRecord, raw: unknown, updateBotDefault: boolean,
   resetApprovalToAsk: boolean, requireAvailableModel: boolean | "variant" = false, trusted = false) {
   if (current.approvalGrant) return { ok: false as const, status: 409, error: "Wait for the approval change to finish before switching models" };
-  const checked = checkedModelSelection(raw, {
-    selection: current.modelSelection, busy: threadBusy(current.id, current.threadId),
-  }, requireAvailableModel);
+  // Desktop Ask changes the default only through a following conversation.
+  if (trusted && updateBotDefault && store.taskByThread(current.id, current.threadId)?.modelSelection) return { ok: false as const, status: 409, error: "Conversation model changed. Refresh and try again." };
+  const checked = checkedModelSelection(raw, { selection: current.modelSelection, busy: threadBusy(current.id, current.threadId) }, requireAvailableModel);
   if (!checked.ok) return checked;
   const profile = store.bot(current.id)!;
   if (updateBotDefault) {

@@ -47,11 +47,32 @@ function languageExample(request,reply) {
   const paymentExample=/^(?:i(?: have|'ve)? paid|tôi đã thanh toán)[.!?]?$/iu;
   return paymentExample.test(quote.trim()) && paymentExample.test(reply.trim());
 }
+// Only repeat a supplied, affirmative status as a whole sentence. A question,
+// a negative statement and a quoted example do not verify a transfer.
 function unsupportedState(request,reply) {
-  const text=normalizeFigures(reply).trim().replace(/[*_`]/gu,"");
-  if (/(?:^|[.!?\n] *)(?:(?:the )?(?:payment|transfer|refund) (?:is|was|has been) (?:already )?(?:completed|sent|made|approved)|đã (?:thanh toán|chuyển khoản|giải ngân|hoàn tiền))(?!\p{L})/u.test(text)) return true;
-  return /\bdeposit\b[^.!?\n]{0,90}\b(?:pending|unconfirmed|unverified|screenshot)\b/iu.test(request) &&
-    /\bdeposit (?:is|was|has)(?: been)? (?:already )?(?:clear(?:ed)?|confirmed|available|verified|received)\b/u.test(text);
+  const sentences=s=>normalizeFigures(s).replace(/[*_\x60]/gu,"").split(/(?<=[.!?;])(?=\s|$)|\n/u).map(s=>s.trim());
+  const payment=/(?<![\p{L}])(?:payment|transfer|refund|deposit)(?: of (?:[a-z]{3} |[$€£])?\d+(?:[.,]\d+)?)? (?:(?:has |was |is |been |already |now |successfully )){0,4}(?:completed|sent|made|approved|cleared|confirmed|received|settled|verified|available)(?!\p{L})/u;
+  const settled=/(?<!\p{L})(?:(?:khoản )?(?:thanh toán|chuyển khoản|đặt cọc|hoàn tiền) (?:đã )?(?:hoàn tất|hoàn thành|thành công|được xác nhận)|đã (?:thanh toán|chuyển khoản|giải ngân|hoàn tiền))(?!\p{L})/u;
+  const subject=s=>/\b(deposit|payment|transfer|refund)\b/u.exec(s)?.[1] ??
+    /(?:thanh toán|chuyển khoản|đặt cọc|hoàn tiền)/u.exec(s)?.[0];
+  const uncertain=/(?:^| )(?:if|unless|once|until|whether|before|provided|nếu|khi|chưa|không|no evidence|no proof|cannot confirm|cannot verify|not sure|do not assume|verify that|confirm that) /u;
+  const recorded=new Map();
+  for (const line of sentences(request)) {
+    const key=subject(line);
+    if (!key || line.endsWith("?") || uncertain.test(line) && !/^(?:chưa|không) /u.test(line)) continue;
+    if (payment.test(line) || settled.test(line)) recorded.set(key,line.replace(/[.!;]$/u,""));
+    else if (/\b(?:pending|unconfirmed|unverified|screenshot|unpaid|not|no)\b|chưa|không/u.test(line)) recorded.delete(key);
+  }
+  for (const line of sentences(reply)) {
+    if (line.replace(/[.!;]$/u,"")===recorded.get(subject(line))) continue;
+    for (const clause of line.split(/[,;:]\s+| (?:but|nhưng|and then) /u)) {
+      const assertion=payment.exec(clause) || settled.exec(clause);
+      if (!assertion) continue;
+      if (uncertain.test(clause.slice(0,assertion.index)) || /^(?:can|could|has|is|was|did|do) .+\?$/u.test(clause)) continue;
+      return true;
+    }
+  }
+  return false;
 }
 
 function contactText(text) {
@@ -240,7 +261,7 @@ export function kenPlanning(s,ai,usage) {
           delivery={incomplete:true,output:locale==="vi"
             ? "Bản nháp tự thêm điều kiện dùng thử hoặc danh tính người gửi nên không thể duyệt. Đã tính phí, Ken không tự gọi lại."
             : "This draft added unsupported trial terms or a sender identity. Approval is blocked. Cost recorded without retrying."};
-        } else if ((invalidConclusion(reply) || unsupportedState(question || goal,reply)) && !languageExample(question || goal,reply)) {
+        } else if ((invalidConclusion(reply) || unsupportedState(facts,reply)) && !languageExample(question || goal,reply)) {
           delivery={incomplete:true,output:locale==="vi"
             ? "Ken không xác minh được kết luận hoặc quyền thực hiện. Đã ghi nhận phí và không tự gọi lại AI."
             : "Ken could not verify the conclusion or authority to act. Cost recorded without retrying."};

@@ -59,6 +59,19 @@ export function friendReferrals({ ledger, get, run, audit }, policy) {
   // awards follow the same rules, without reviving a frozen or reversed sale.
   ledger.tx(() => {
     run("INSERT OR IGNORE INTO ai_friend_rewards SELECT payment FROM ai_friend_conversions WHERE state IS NOT NULL");
+    // Before reward markers existed a buyer deletion removed both attribution
+    // rows. Match the original friend event to a recorded payout, never infer
+    // the source from a checkout affiliate or the commission rate alone.
+    run(`INSERT OR IGNORE INTO ai_friend_rewards(payment)
+      SELECT c.payment FROM ai_payout_items i JOIN ai_commissions c ON c.payment=i.payment
+      JOIN ai_payouts b ON b.reference=i.reference AND b.affiliate=c.affiliate AND b.policy=c.policy
+      JOIN grants g ON g.payment=c.payment JOIN ai_periods p ON p.grantId=g.id
+      JOIN account_deletions d ON d.owner=g.owner
+      JOIN ai_history h ON h.action='friend_attributed' AND h.subject=g.owner
+      WHERE NOT EXISTS (SELECT 1 FROM ai_friend_rewards r WHERE r.payment=c.payment)
+        AND CASE WHEN json_valid(h.detail) THEN
+          json_type(h.detail,'$.policy')='integer' AND json_extract(h.detail,'$.policy')=c.policy
+        ELSE 0 END`);
     // Older deletions may still be traceable through a recorded award.
     run(`INSERT OR IGNORE INTO ai_retired_friend_codes
       SELECT f.invitedBy FROM ai_friend_rewards r JOIN ai_commissions c ON c.payment=r.payment

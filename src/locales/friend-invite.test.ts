@@ -30,10 +30,16 @@ it("keeps the invitation pack aligned with all editions, including the unshipped
   }
 });
 
-it("presents the Vietnamese invitation without suggesting a trial", () => {
+it("invites friends to join without suggesting a trial in the source and Vietnamese copy", () => {
+  const en = inviteEdition("en").strings;
+  expect(en.title).toBe("Invite friends to use StartupBot");
+  expect(en.intro).toBe("You’re invited to join StartupBot.");
+  expect(en.draftSubject).toBe("Join me on StartupBot");
   const { title, subject } = inviteEdition("vi").strings;
   expect(title).toBe("Mời bạn bè sử dụng StartupBot");
   expect(subject).toBe("Bạn {sender} mời bạn tham gia StartupBot");
+  expect(inviteEdition("vi").strings.intro).toBe("Bạn được mời tham gia StartupBot.");
+  expect(inviteEdition("vi").strings.draftSubject).not.toContain("dùng thử");
 });
 
 it("bundles the exact reviewed invitation catalog in Android", () => {

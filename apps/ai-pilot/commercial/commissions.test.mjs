@@ -452,6 +452,33 @@ test("settled friend rewards survive buyer deletion without retaining buyer deta
   } finally { s.db.close(); }
 });
 
+test("upgrading attributes only documented friend payouts for buyers deleted before migration", async () => {
+  const { referralReport } = await import("./referral-report.mjs");
+  const { s, pay, code } = fixture();
+  try {
+    const now = Date.now();
+    s.referrals.friends.sync("affiliate", inviter, true);
+    s.referrals.friends.sync("a", referred, true);
+    s.referrals.attribute("b", code);
+    for (const buyer of ["a", "b"]) {
+      pay(buyer);
+      s.run("INSERT INTO ai_payouts VALUES(?,'affiliate',1,190,'bank_transfer','admin',?)",buyer,now);
+      s.run("INSERT INTO ai_payout_items VALUES(?,?,190)",buyer+"0",buyer);
+      s.run("UPDATE ai_commissions SET state='paid' WHERE payment=?",buyer+"0");
+      s.run("INSERT INTO account_deletions VALUES(?,?,?,?)",buyer,buyer,buyer,now);
+    }
+    s.run("DELETE FROM ai_friend_rewards");
+    s.run("INSERT INTO ai_history(at,action,subject,detail) VALUES(?,'friend_attributed','b',?)",now,'{"policy":2}');
+    for (let i=0; i<2; i++) {
+      const upgraded = periods(s.ledger,"sandbox");
+      const report = referralReport(upgraded, {code:inviter.code,members:[]});
+      assert.deepEqual(report.rewards,{earnedCents:190,balanceCents:0,minimumCents:0});
+      assert.deepEqual(upgraded.all("SELECT payment FROM ai_friend_rewards").map(row=>row.payment),["a0"]);
+      assert.equal(upgraded.get("SELECT count(*) n FROM ai_friend_profiles").n,1);
+    }
+  } finally { s.db.close(); }
+});
+
 test("only real friend earnings rank, with viewer-specific markers, ties and rotating aliases", async () => {
   const { referralReport } = await import("./referral-report.mjs");
   const { s, pay, code } = fixture();

@@ -880,12 +880,11 @@ struct DirectChatView: View {
                         ProductAnalytics.finishAI(ticket, model: credential.model, outcome: outcome, counts: counts)
                     }
                 }
-                let answer = try await DirectChatTransport().send(credential, messages: outgoing, includeUsage: ticket != nil)
+                let answer = try await DirectChatTransport().send(credential, messages: outgoing, includeUsage: ticket?.detail != nil)
                 guard !Task.isCancelled, sharingAllowed, inHome == home.active,
                       inHome.scope == session.providerHomeScope else { return }
                 outcome = answer.incomplete ? .interrupted : .ok
                 counts = answer.usage
-                ProductAnalytics.log(.message)
                 transcript.accept(turn, reply: answer.text, newThread: newThread)
                 if answer.incomplete { error = .incomplete }
                 draft = ""

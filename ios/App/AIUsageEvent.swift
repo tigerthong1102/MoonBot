@@ -44,15 +44,31 @@ struct AIUsageCounts: Equatable, Sendable {
 }
 
 struct AIUsageConsent {
+    struct Ticket {
+        fileprivate let session: UUID
+        let detail: AIUsageEvent?
+    }
+
+    private var session = UUID()
     private(set) var generation = UUID()
     private(set) var enabled = false
+
+    func begin(_ source: AIUsageEvent.Source, analyticsEnabled: Bool) -> Ticket? {
+        guard analyticsEnabled else { return nil }
+        return Ticket(session: session, detail: enabled ? AIUsageEvent(source: source, generation: generation) : nil)
+    }
+
+    func accepts(_ ticket: Ticket) -> Bool { ticket.session == session }
 
     mutating func set(_ value: Bool) {
         if value != enabled { generation = UUID() }
         enabled = value
     }
 
-    mutating func invalidate() { generation = UUID() }
+    mutating func invalidate() {
+        session = UUID()
+        generation = UUID()
+    }
 
     func permits(_ ticket: UUID) -> Bool { enabled && generation == ticket }
 }

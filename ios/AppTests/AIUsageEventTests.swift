@@ -2,6 +2,28 @@ import XCTest
 @testable import StartupBot
 
 final class AIUsageEventTests: XCTestCase {
+    func testAnalyticsConsentAppliesOnlyToNewTurns() throws {
+        for source in [AIUsageEvent.Source.direct(.claude), .plan, .plus] {
+            var consent = AIUsageConsent()
+            XCTAssertNil(consent.begin(source, analyticsEnabled: false))
+            let general = try XCTUnwrap(consent.begin(source, analyticsEnabled: true))
+            consent.set(true)
+            XCTAssertTrue(consent.accepts(general))
+            XCTAssertNil(general.detail)
+            let full = try XCTUnwrap(consent.begin(source, analyticsEnabled: true))
+            let detail = try XCTUnwrap(full.detail)
+            XCTAssertTrue(consent.permits(detail.generation))
+            consent.set(false)
+            consent.set(true)
+            XCTAssertFalse(consent.permits(detail.generation))
+            XCTAssertTrue(consent.accepts(full))
+            consent.invalidate()
+            XCTAssertFalse(consent.accepts(full))
+            XCTAssertFalse(consent.accepts(general))
+            XCTAssertNil(consent.begin(source, analyticsEnabled: false))
+        }
+    }
+
     func testPrivateReplyHasNoCountersUnlessRequested() throws {
         let credential = try DirectCredential(provider: .openRouter, model: DirectProvider.openRouter.example,
                                               key: "fixture-fake-key")

@@ -652,7 +652,6 @@ private struct PlanDraft: View {
                     }
                     guard revision == session.clientRevision, !Task.isCancelled else { return }
                     ProductAnalytics.finishAI(ticket, model: submission.model, outcome: .ok)
-                    ProductAnalytics.log(.message)
                     latest = result.commercial
                     unconfirmed = nil
                     prior = result
@@ -669,7 +668,6 @@ private struct PlanDraft: View {
                 }
                 guard revision == session.clientRevision, !Task.isCancelled else { return }
                 ProductAnalytics.finishAI(ticket, model: submission.model, outcome: .ok)
-                ProductAnalytics.log(.message)
                 latest = result.commercial
                 unconfirmed = nil
                 reply = result.reply

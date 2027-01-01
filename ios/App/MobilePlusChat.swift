@@ -870,7 +870,6 @@ struct MobilePlusChat: View {
                     outcome = .interrupted
                     limitNotice = details
                 }
-                ProductAnalytics.log(.message)
             } catch MobilePlusDispatchError.tooLarge {
                 guard !Task.isCancelled, active == submission.id, self.scope == scope else { return }
                 dispatched = priorDispatch

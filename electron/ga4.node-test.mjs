@@ -88,7 +88,7 @@ test("local owner and automation exclusions survive packaged launches without di
   const home = mkdtempSync(join(tmpdir(), "analytics-owner-"));
   t.after(() => rmSync(home, {recursive:true,force:true}));
   for (const key of ["CODEX_THREAD_ID","CODEX_CI","STARTUPBOT_ANALYTICS_EXCLUDE","PLAYWRIGHT_TEST_BASE_URL",
-    "PLAYWRIGHT_WORKER_INDEX","TEST_WORKER_INDEX","VITEST","XCTestConfigurationFilePath"]) {
+    "PLAYWRIGHT_WORKER_INDEX","TEST_WORKER_INDEX","VITEST","XCTestConfigurationFilePath","XCTestBundlePath"]) {
     assert.equal(analyticsSilenced({packaged:true,env:{[key]:"1"},home}),true);
   }
   assert.equal(analyticsSilenced({packaged:true,env:{},home}),false);

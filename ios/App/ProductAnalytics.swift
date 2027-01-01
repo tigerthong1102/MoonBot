@@ -42,6 +42,7 @@ enum ProductAnalytics {
 
     static func configure(_ enabled: Bool) {
         if !enabled {
+            consent.invalidate()
             setAIUsage(false)
             guard active else { return }
             active = false
@@ -72,17 +73,18 @@ enum ProductAnalytics {
         UserDefaults.standard.set(allowed, forKey: detailPreference)
     }
 
-    static func startAI(_ source: AIUsageEvent.Source) -> AIUsageEvent? {
-        guard active, consent.enabled else { return nil }
-        return AIUsageEvent(source: source, generation: consent.generation)
+    static func startAI(_ source: AIUsageEvent.Source) -> AIUsageConsent.Ticket? {
+        consent.begin(source, analyticsEnabled: active && UserDefaults.standard.bool(forKey: preference))
     }
 
-    static func finishAI(_ ticket: AIUsageEvent?, model: String, outcome: AIUsageEvent.Outcome,
+    static func finishAI(_ ticket: AIUsageConsent.Ticket?, model: String, outcome: AIUsageEvent.Outcome,
                          counts: AIUsageCounts = .init()) {
-        guard let ticket, active, consent.permits(ticket.generation),
-              UserDefaults.standard.bool(forKey: preference),
+        guard let ticket, active, consent.accepts(ticket),
+              UserDefaults.standard.bool(forKey: preference) else { return }
+        if outcome != .error { log(.message) }
+        guard let detail = ticket.detail, consent.permits(detail.generation),
               UserDefaults.standard.bool(forKey: detailPreference) else { return }
-        Analytics.logEvent("ai_turn", parameters: ticket.parameters(model: model, outcome: outcome, counts: counts))
+        Analytics.logEvent("ai_turn", parameters: detail.parameters(model: model, outcome: outcome, counts: counts))
     }
 
     static func log(_ event: Event) {

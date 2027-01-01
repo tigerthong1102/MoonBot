@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { CloudPlanSnapshot } from "../../electron/cloud-account.mjs";
-import { CLOUD_SETUP_HIDDEN, CLOUD_WELCOME_DONE, cloudWelcomeStage, welcomeEnded } from "@/lib/cloud-setup";
+import { CLOUD_SETUP_HIDDEN, CLOUD_WELCOME_DONE, cloudWelcomeStage } from "@/lib/cloud-setup";
 import type { OnboardingStatus, WelcomeViewer } from "@/lib/onboarding";
 import { api, type Action, type ConfigStatus } from "@/state/store";
 
@@ -32,8 +32,10 @@ function store(key: string, value: string | null): void {
   } catch {}
 }
 const initial = (): Snapshot => {
-  const doneHere = stored(DONE_HERE) !== null;
-  return { aside: false, ended: doneHere, early: doneHere ? [CLOUD_WELCOME_DONE] : [], requested: null, seen: false, doneHere, finishing: false };
+  const receipt = stored(DONE_HERE);
+  const doneHere = receipt !== null;
+  const end = receipt === CLOUD_SETUP_HIDDEN ? CLOUD_SETUP_HIDDEN : CLOUD_WELCOME_DONE;
+  return { aside: false, ended: doneHere, early: doneHere ? [end] : [], requested: null, seen: false, doneHere, finishing: false };
 };
 let snapshot: Snapshot = initial();
 const listeners = new Set<() => void>();
@@ -86,8 +88,9 @@ export function cloudWelcomeVisible(
 }
 
 export function keepWelcomeDoneHere(): void {
-  store(DONE_HERE, "1");
-  update({ doneHere: true, ended: true, early: [...new Set([...snapshot.early, CLOUD_WELCOME_DONE])] });
+  const hidden = snapshot.early.includes(CLOUD_SETUP_HIDDEN);
+  store(DONE_HERE, hidden ? CLOUD_SETUP_HIDDEN : "1");
+  update({ doneHere: true, ended: true });
 }
 export function forgetWelcomeDoneHere(): void {
   store(DONE_HERE, null);
@@ -118,7 +121,7 @@ export async function saveWelcomeHints(
       const current = await api<ConfigStatus>("/api/config");
       const saved = current.onboarding;
       if (!saved || !Array.isArray(saved.hintsSeen)) throw error;
-      if (welcomeEnded(saved) || pending.every((id) => saved.hintsSeen.includes(id))) return current;
+      if (pending.every((id) => saved.hintsSeen.includes(id))) return current;
       return put(saved.hintsSeen);
     });
     dispatch({ type: "configStatus", config });

@@ -101,6 +101,19 @@ describe("an end of the welcome kept on this device", () => {
     expect(fixture.api.mock.calls.map(([, init]: [string, RequestInit?]) => init?.method ?? "GET")).toEqual(["PUT", "GET"]);
   });
 
+  it("preserves Hide setup across a restart when only Done reached the Cloud", async () => {
+    resetCloudWelcome();
+    server.onboarding.hintsSeen = ["cloud-welcome-done"];
+    fixture.state.config = structuredClone(server);
+    fixture.api.mockRejectedValueOnce(new Error("offline"));
+    expect(await saveWelcomeHints(server.onboarding, ["cloud-setup-hidden"], fixture.dispatch, async () => {})).toBe(false);
+    resetCloudWelcome();
+    flushSync(() => root.render(createElement(Harness)));
+    await vi.waitFor(() => expect(localStorage.getItem("omb.cloudWelcome.done")).toBeNull());
+    expect(server.onboarding.hintsSeen).toContain("cloud-setup-hidden");
+    expect(server.onboarding.hintsSeen).toContain("cloud-welcome-done");
+  });
+
   it("keeps the welcome away, reaches the Cloud's record when it can, and is then let go", async () => {
     localStorage.setItem("omb.cloudWelcome.done", "1");
     resetCloudWelcome();

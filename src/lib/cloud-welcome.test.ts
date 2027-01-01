@@ -157,6 +157,19 @@ describe("the welcome's progress", () => {
     expect(dispatch).toHaveBeenCalledExactlyOnceWith({ type: "configStatus", config: saved });
   });
 
+  it.each([CLOUD_SETUP_HIDDEN, welcomeStepHint("files")])("saves missing %s even if the welcome already ended", async (missing) => {
+    const previous = { onboarding: { hintsSeen: [CLOUD_WELCOME_DONE] } };
+    const confirmed = { onboarding: { hintsSeen: [CLOUD_WELCOME_DONE, missing] } };
+    vi.mocked(api).mockRejectedValueOnce(Object.assign(new Error("busy"), { status: 409 }))
+      .mockResolvedValueOnce(previous).mockResolvedValueOnce(confirmed);
+    noteWelcomeHints([missing]);
+    const dispatch = vi.fn();
+    expect(await saveWelcomeHints(undefined, [CLOUD_WELCOME_DONE], dispatch, async () => {})).toBe(true);
+    expect(vi.mocked(api).mock.calls.map(([, init]) => init?.method ?? "GET")).toEqual(["PUT", "GET", "PUT"]);
+    expect(api).toHaveBeenLastCalledWith("/api/config", { method: "PUT", body: JSON.stringify(confirmed) });
+    expect(dispatch).toHaveBeenCalledExactlyOnceWith({ type: "configStatus", config: confirmed });
+  });
+
   it("does not retry on an unconfirmed read after a busy response", async () => {
     vi.mocked(api).mockRejectedValueOnce(Object.assign(new Error("busy"), { status: 409 })).mockResolvedValueOnce({});
     expect(await saveWelcomeHints(undefined, ["cloud-welcome-engine"], vi.fn(), async () => {})).toBe(false);
@@ -169,11 +182,11 @@ describe("the welcome's progress", () => {
       stored.clear();
       resetCloudWelcome();
       expect(await saveWelcomeHints(undefined, [end], vi.fn(), async () => {})).toBe(false);
-      expect(stored.get("omb.cloudWelcome.done")).toBe("1");
+      expect(stored.get("omb.cloudWelcome.done")).toBe(end === CLOUD_SETUP_HIDDEN ? CLOUD_SETUP_HIDDEN : "1");
       resetCloudWelcome();
       const next = await read();
       expect(next).toMatchObject({ ended: true, doneHere: true });
-      expect(next.early).toContain(CLOUD_WELCOME_DONE);
+      expect(next.early).toContain(end);
       expect(cloudWelcomeVisible({ viewer: owner, connected: true, enginesKnown: true, onboarding: { ...EMPTY_ONBOARDING } }, next)).toBe(false);
     }
   });

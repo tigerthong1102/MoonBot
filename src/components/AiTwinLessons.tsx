@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import {
   AI_TWIN_FORGET_MANY_PATH, AI_TWIN_LESSONS_PATH, AI_TWIN_LESSON_ALIAS_MAX, AI_TWIN_LESSON_ANSWER_MAX, AI_TWIN_LESSON_QUESTION_MAX,
@@ -186,9 +187,7 @@ export function AiTwinLessons({ twin, manualDraft, lessons, changed, refresh, re
                 <div dir="auto" className="whitespace-pre-wrap break-words text-ink-secondary">{lesson.answer}</div>
                 <div className="flex flex-wrap gap-2">
                   <button type="button" className="ui-button" disabled={pending || selecting || Boolean(form)}
-                    onClick={() => { setError(null); setForm({ lessonId: lesson.id, question: lesson.question, answer: lesson.answer, aliasesText: lesson.aliases?.map(alias => alias.replace(/\s+/gu, " ")).join("\n") ?? "", allowProvider: lesson.allowProvider === true }); }}>
-                    {t("settings.aiTwin.editLesson")}
-                  </button>
+                    onClick={() => { setError(null); setForm({ lessonId: lesson.id, question: lesson.question, answer: lesson.answer, aliasesText: lesson.aliases?.map(alias => alias.replace(/\s+/gu, " ")).join("\n") ?? "", allowProvider: lesson.allowProvider === true }); }} title={t("settings.aiTwin.editLesson")}><ActionIcon label={t("settings.aiTwin.editLesson")} name="Pencil" /></button>
                   <button type="button" className="ui-button" disabled={pending || selecting || Boolean(form)}
                     onClick={() => void write("DELETE", { lessonId: lesson.id })}>
                     {t("settings.aiTwin.forgetLesson")}

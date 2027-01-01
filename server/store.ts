@@ -1,5 +1,6 @@
 /* Modified for StartupBot. */ import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { createStoreThreadReads } from "./store-thread-reads.ts";
+import { addSettledUsage, type SettledUsage } from "../shared/task-usage.ts";
 import { createHash } from "node:crypto";
 import { activeMessagePath, boundedActivePath, boundedCompleteEvidence, chargeCachedTwinHistory } from "./bounded-active-path.ts";
 import { join } from "node:path"; import { isDeepStrictEqual } from "node:util";
@@ -733,7 +734,7 @@ export class Store {
     );
   }
 
-  patchGroup(id: string, patch: Partial<Pick<GroupRecord, "sharedSkills" | "kenBoardIds" | "name" | "memberIds" | "defaultResponder" | "bulletin" | "description" | "unread" | "lastReadMessageId" | "busyBotId" | "cwd" | "pinnedMessageId" | "section" | "defaultKind" | "crossDepartment" | "setupCompletedAt" | "setupSkippedAt" | "audienceFloor" | "installedPackage" | "turnTimeoutMinutes" | "turnsPerMember" | "holds" | "heldMessages">>): GroupRecord | null {
+  patchGroup(id: string, patch: Partial<Pick<GroupRecord, "sharedSkills" | "kenBoardIds" | "kenBoardTasks" | "name" | "memberIds" | "defaultResponder" | "bulletin" | "description" | "unread" | "lastReadMessageId" | "busyBotId" | "cwd" | "pinnedMessageId" | "section" | "defaultKind" | "crossDepartment" | "setupCompletedAt" | "setupSkippedAt" | "audienceFloor" | "installedPackage" | "turnTimeoutMinutes" | "turnsPerMember" | "holds" | "heldMessages">>): GroupRecord | null {
     const group = this.group(id);
     if (!group) return null;
     if (Object.prototype.hasOwnProperty.call(patch, "section")) {
@@ -1755,37 +1756,11 @@ export class Store {
   addTaskUsage(
     botId: string,
     threadId: string,
-    turn: { input?: number; output?: number; cachedInput?: number; costUsd: number | null; context?: { tokens?: number; window?: number } },
+    turn: SettledUsage,
   ): TaskUsage | null {
     const task = this.taskByThread(botId, threadId);
     if (!task) return null;
-    const prev: TaskUsage = { input: 0, output: 0, costUsd: null, turns: 0, ...task.usage };
-    const cost = typeof turn.costUsd === "number" && Number.isFinite(turn.costUsd) ? turn.costUsd : null;
-    const prevCost = typeof prev.costUsd === "number" ? prev.costUsd : null;
-    // Providers occasionally report NaN or a negative on a partial turn.
-    const clean = (n: number | undefined) => (typeof n === "number" && Number.isFinite(n) ? Math.max(0, Math.trunc(n)) : 0);
-    const cachedKnown = typeof prev.cachedInput === "number" || typeof turn.cachedInput === "number";
-    const prevInput = clean(prev.input);
-    const turnInput = clean(turn.input);
-    const nextCachedInput = Math.min(clean(prev.cachedInput), prevInput)
-      + Math.min(clean(turn.cachedInput), turnInput);
-    const contextTokens = clean(turn.context?.tokens);
-    const contextWindow = clean(turn.context?.window);
-    task.usage = {
-      input: prevInput + turnInput,
-      output: prev.output + clean(turn.output),
-      ...(cachedKnown ? { cachedInput: nextCachedInput } : {}),
-      costUsd: cost === null ? prevCost : (prevCost ?? 0) + cost,
-      turns: prev.turns + 1,
-      lastTurn: {
-        input: turnInput, output: clean(turn.output),
-        ...(typeof turn.cachedInput === "number" ? { cachedInput: Math.min(clean(turn.cachedInput), turnInput) } : {}),
-        costUsd: cost,
-      },
-      ...(contextTokens > 0
-        ? { context: { tokens: contextTokens, ...(contextWindow > 0 ? { window: contextWindow } : {}) } }
-        : prev.context ? { context: prev.context } : {}),
-    };
+    task.usage = addSettledUsage(task.usage, turn);
     saveRegistryFor("bots.json", "the thread's usage", () => this.saveBotThread(botId, threadId, "later"));
     this.emit({ type: "bot", botId, threadId });
     return task.usage;

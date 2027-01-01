@@ -1,4 +1,5 @@
 // Modified for StartupBot.
+import { ActionIcon } from "@/components/ActionIcon";
 import { catalogEntry, skillDescription } from "@/lib/library-skill-presentation";
 import { activateLibrarySkill } from "@/lib/library-skill-use";
 import { offersSkillCommand } from "../../shared/skill-command";
@@ -434,10 +435,7 @@ export function SkillsSection({ chat }: { chat?: SkillChatTarget } = {}) {
                         setRenaming(skill);
                       }}
                       className="ui-button ui-button-sm shrink-0"
-                    >
-                      <Pencil size={14} aria-hidden="true" />
-                      {t("skills.library.rename")}
-                    </button>}
+                     title={t("skills.library.rename")} data-compact-action=""><Pencil size={14} aria-hidden="true" /><span className="sr-only">{t("skills.library.rename")}</span></button>}
                     {chat ? <button type="button" disabled={Boolean(working) || !offersSkillCommand(skill.name)}
                       onClick={() => void useInChat(skill)} className="shrink-0 rounded-lg bg-control px-3 py-2 text-[13px] text-ink">
                       {t("skills.library.useInChat")}
@@ -734,9 +732,7 @@ function SkillSourceDialog({ viewing, error, working, onClose, onEnable }: {
                 disabled={working}
                 onClick={onClose}
                 className="rounded-md px-2 py-1 text-[13px] text-ink-secondary hover:bg-control hover:text-ink"
-              >
-                {t("skills.library.close")}
-              </button>
+               title={t("skills.library.close")}><ActionIcon label={t("skills.library.close")} name="X" /></button>
             </div>
             {viewing.review && <LibrarySkillMeta skill={viewing.skill} />}
             {viewing.skill.warnings.length > 0 && <div className="mt-2 text-[12px] text-warning">{joinSkillScanWarnings(viewing.skill.warnings)}</div>}

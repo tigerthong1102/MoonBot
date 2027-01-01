@@ -5,7 +5,7 @@ import { t } from "@/lib/i18n";
 import type { Group } from "@/state/store";
 import { SidebarPopoverMenu } from "./SidebarPopoverMenu";
 import { Switch } from "./SettingsPrimitives";
-import { KenBoardSetup } from "./KenBoardSetup";
+import { boardUsage, KenBoardSetup } from "./KenBoardSetup";
 
 const prefix = /^\/(?:council(?:\s+--(critique|board(?:-twin)?)(?=\s|$))?|(twin))(?=\s|$)\s?/i;
 
@@ -33,7 +33,7 @@ export function CouncilPicker({ text, edit, board, group }: { text: string; edit
       <label className="flex cursor-pointer items-center gap-1.5 py-1 touch:min-h-11">
         AI Council
         <Switch compact aria-label="AI Council" checked={active || setup === "enable" || ordinary}
-          aria-description={available ? t("room.kenBoard") : undefined} onClick={() => toggle(!(active || setup === "enable" || ordinary))} />
+          aria-description={available ? boardUsage(group?.kenBoardIds?.length) : undefined} onClick={() => toggle(!(active || setup === "enable" || ordinary))} />
       </label>
       {available && <label className="flex cursor-pointer items-center gap-1.5 py-1 touch:min-h-11">
         AI Twin
@@ -53,7 +53,8 @@ export function CouncilPicker({ text, edit, board, group }: { text: string; edit
             onSelect: () => dispatch({ type: "toggleAppSettings", open: true, section: "aiTwin" }) },
         ]}
       />}
-      {setup && group && <KenBoardSetup group={group} close={enable => { setSetup(null); if (enable && setup === "enable") enableBoard(); }} />}
+      {active && (group?.kenBoardIds?.length ?? 0) > 4 && <span>{boardUsage(group?.kenBoardIds?.length)}</span>}
+      {setup && group && <KenBoardSetup key={group.id} group={group} close={enable => { setSetup(null); if (enable && setup === "enable") enableBoard(); }} />}
     </div>
   );
 }

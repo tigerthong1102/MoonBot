@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { useEffect, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
 
@@ -59,7 +60,7 @@ function TrialChat({ channel, trial }: { channel: Channel; trial: ReturnType<typ
       <button className="ui-button touch:min-h-11 ui-button-primary justify-self-start" type="submit" disabled={!turn.answer.trim()}>{t("zaloSend.preview")}</button>
     </form>}
     {stage === "review" ? <div className="flex flex-wrap gap-2">
-      <button type="button" className="ui-button touch:min-h-11" onClick={() => { focus.current = true; setStage("draft"); }}>{t("zaloSend.edit")}</button>
+      <button type="button" className="ui-button touch:min-h-11" onClick={() => { focus.current = true; setStage("draft"); }} title={t("zaloSend.edit")}><ActionIcon label={t("zaloSend.edit")} name="Pencil" /></button>
       <button type="button" className="ui-button touch:min-h-11 ui-button-primary" onClick={() => { focus.current = true; setDirty(false); setStage("delivered"); }}>{t("zaloDemo.confirm")}</button>
     </div> : <form autoComplete="off" className="grid min-w-0 gap-2 border-t border-hairline pt-3" onSubmit={event => {
       event.preventDefault();

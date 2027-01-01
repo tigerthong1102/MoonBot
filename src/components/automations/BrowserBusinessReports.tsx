@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { api } from "@/state/api";
 import type { Routine } from "@/lib/routines";
 import { CronSchedulePreview } from "../routines/CronScheduleFields";
@@ -19,10 +20,10 @@ export function BrowserBusinessReports() {
   const [saved, setSaved] = useState(false);
   const [revision, update] = useState(0);
   const bot = bots.find(b => b.id === id) ?? (page ? undefined : bots[0]);
-  if (page && (!bot || (page === "files" && !bot.threadId))) return <button type="button" className="ui-button" onClick={() => open(null)}>{t("automations.newBox.back")}</button>;
+  if (page && (!bot || (page === "files" && !bot.threadId))) return <button type="button" className="ui-button" onClick={() => open(null)} title={t("automations.newBox.back")}><ActionIcon label={t("automations.newBox.back")} name="ArrowLeft" /></button>;
   const selectPage = (next: NonNullable<typeof page>) => { if (bot) { select(bot.id); setSaved(false); open(next); } };
   if (!bot) return <p>{t("automations.newBox.noBots")}</p>;
-  if (page === "files") return <Suspense fallback={<button onClick={() => open(null)}>{t("reconcile.close")}</button>}>
+  if (page === "files") return <Suspense fallback={<button onClick={() => open(null)} title={t("reconcile.close")}><ActionIcon label={t("reconcile.close")} name="X" /></button>}>
     <ReconcileFiles key={bot.id} threadId={bot.threadId} t={t} dropdown={Select} close={() => open(null)} />
   </Suspense>;
   return <section className="mb-6 min-w-0 space-y-3 text-sm">
@@ -109,7 +110,7 @@ function PausedReport({ report, removed }: { report: Routine; removed(): void })
   return <>
     {hidden && <div role="status" className="flex flex-wrap items-center gap-2">
       <span className="min-w-0 break-words">{report.name} · {state === "undo" ? t("approval.status.routineDeleted") : t("task.bulk.deleting")}</span>
-      {state === "undo" && <button type="button" className="ui-button" autoFocus onClick={undo}>{t("common.undo")}</button>}
+      {state === "undo" && <button type="button" className="ui-button" autoFocus onClick={undo} title={t("common.undo")}><ActionIcon label={t("common.undo")} name="Undo2" /></button>}
     </div>}
     {state === "failed" && <p role="alert" className="text-warning">{t("localApps.removeFailed", { name: report.name })}</p>}
     <details hidden={hidden} className="space-y-2 rounded-lg bg-raised p-3">

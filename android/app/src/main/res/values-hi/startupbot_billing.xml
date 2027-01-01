@@ -1,0 +1,18 @@
+<resources>
+    <string name="billing_title">प्लान और बिलिंग</string>
+    <string name="billing_current">मौजूदा प्लान · %1$s</string>
+    <string name="billing_active">मौजूदा प्लान</string>
+    <string name="billing_inactive">कोई प्लान चालू नहीं है</string>
+    <string name="billing_monthly">%1$d USD प्रति माह</string>
+    <string name="billing_terms">कीमतें अमेरिकी डॉलर में हैं और इनमें टैक्स शामिल नहीं है। पुष्टि करने से पहले ब्राउज़र में बदलाव देख लें।</string>
+    <string name="billing_choose">%1$s चुनें</string>
+    <string name="billing_upgrade">%1$s पर अपग्रेड करें</string>
+    <string name="billing_downgrade">%1$s पर डाउनग्रेड करें</string>
+    <string name="billing_resume">भुगतान जारी रखें</string>
+    <string name="billing_manage_plan">प्लान मैनेज करें</string>
+    <string name="billing_manage">इनवॉइस देखें</string>
+    <string name="billing_loading">मौजूदा प्लान की जाँच हो रही है…</string>
+    <string name="billing_unavailable">आपके मौजूदा प्लान की पुष्टि नहीं हो सकी।</string>
+    <string name="billing_opening">बिलिंग पेज खुल रहा है…</string>
+    <string name="billing_failed">बिलिंग पेज नहीं खुला। प्लान की जानकारी रीफ़्रेश करके फिर से कोशिश करें।</string>
+</resources>

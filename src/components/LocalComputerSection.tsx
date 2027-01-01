@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { track } from "@/lib/analytics";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
@@ -364,9 +365,7 @@ export function CloudComputersCard({
           disabled={loading || pending !== null}
           aria-label={t("vm.cloud.refreshAria")}
           className="settings-quiet -me-1.5 flex shrink-0 cursor-pointer items-center disabled:opacity-40"
-        >
-          {t("vm.refresh")}
-        </button>
+         title={t("vm.refresh")}><ActionIcon label={t("vm.refresh")} name="RefreshCw" /></button>
       </div>
 
       {error && <div role="alert" className="mt-2 text-[12px] leading-4 text-danger">{error}</div>}
@@ -509,9 +508,7 @@ export function LocalVmInventoryCard({
           disabled={loading || deletingBotId !== null}
           aria-label={t("vm.perBot.refreshAria")}
           className="settings-quiet flex shrink-0 cursor-pointer items-center disabled:opacity-40"
-        >
-          {t("vm.refresh")}
-        </button>
+         title={t("vm.refresh")}><ActionIcon label={t("vm.refresh")} name="RefreshCw" /></button>
       </div>
 
       {error && <div role="alert" className="mt-2 text-[12px] leading-4 text-danger">{error}</div>}

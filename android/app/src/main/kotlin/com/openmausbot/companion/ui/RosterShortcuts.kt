@@ -98,7 +98,7 @@ private fun ThreadSwitchSheet(
         Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = 20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.switch_title), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-                TextButton(onClick = close) { Text(stringResource(R.string.ui_done)) }
+                androidx.compose.material3.IconButton(onClick = close) { CompactGlyph(R.string.ui_done) }
             }
             if (accountId != null && !state.planOnly) AccountTranscriptButton(session, accountId)
             ReviewShelf(session, state, openReviewChat)

@@ -86,6 +86,52 @@ afterEach(() => {
 });
 
 describe("the model button's usage bars", () => {
+  it.each([
+    [false, "codex", "ollama::qwen"],
+    [true, "codex", "magpie::m1"],
+    [false, "opencode", "opencode/big-pickle"],
+  ] as const)("does not show a subscription on an unrelated model (advanced=%s, %s, %s)", async (advanced, driver, model) => {
+    fixture.advanced = advanced;
+    remember([{ ...usage(100, true), driver }]);
+    const bot = { ...scout, modelSelection: { instanceId: work.instanceId, model } };
+    flushSync(() => root.render(createElement(ModelPicker, { bot, threadId: bot.threadId })));
+    expect(chip().querySelector("[data-usage-bars]")).toBeNull();
+    flushSync(() => chip().click());
+    await settle();
+    expect(document.querySelector("[data-model-picker-content]")).not.toBeNull();
+    expect(document.querySelector("[data-usage-menu]")).toBeNull();
+  });
+
+  it("retains an account pause for Zen without showing Go windows or a fabricated exhausted window", async () => {
+    remember([{ ...usage(100, true), driver: "opencode", held: true, window: null, usedPercent: null }]);
+    const bot = { ...scout, modelSelection: { instanceId: work.instanceId, model: "opencode/big-pickle" } };
+    flushSync(() => root.render(createElement(ModelPicker, { bot, threadId: bot.threadId })));
+    expect(chip().textContent).toContain("Paused");
+    expect(chip().querySelector("[data-usage-pause]")).not.toBeNull();
+    expect(chip().querySelector("[data-usage-glyph], [data-usage-ring]")).toBeNull();
+    flushSync(() => chip().click());
+    await settle();
+    const menu = document.querySelector("[data-usage-menu]")!;
+    expect(menu.textContent).toContain("Paused");
+    expect(menu.querySelectorAll("[data-usage-row]")).toHaveLength(0);
+    expect(menu.querySelector("[data-usage-release]")).not.toBeNull();
+  });
+
+  it("keeps the monthly window and fractional allowance in the Go menu", async () => {
+    remember([{ ...usage(99.5), driver: "opencode", window: "monthly", meter: "Go",
+      windows: [{ window: "monthly", usedPercent: 99.5, resetsAt: RESET }] }]);
+    const bot = { ...scout, modelSelection: { instanceId: work.instanceId, model: "typed::opencode-go/kimi" } };
+    flushSync(() => root.render(createElement(ModelPicker, { bot, threadId: bot.threadId })));
+    expect(chip().textContent).toContain(">99% used");
+    flushSync(() => chip().click());
+    await settle();
+    const row = document.querySelector('[data-usage-row="monthly"]')!;
+    expect(row.textContent).toContain("Go");
+    expect(row.textContent).toContain("Monthly");
+    expect(row.textContent).toContain("<1% left");
+    expect(row.querySelector<HTMLElement>("[data-usage-track]")?.style.width).toBe("99.5%");
+  });
+
   for (const advanced of [false, true]) {
     it(`sit just after the model name and before the chevron, and name the usage for a screen reader (${advanced ? "Advanced" : "Simple"})`, () => {
       fixture.advanced = advanced;

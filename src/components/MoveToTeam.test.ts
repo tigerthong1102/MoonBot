@@ -17,7 +17,7 @@ vi.mock("react-dom", async original => ({ ...await original<typeof import("react
 import { CloudSendStrip } from "./CloudSendStrip";
 import { MovedBotRows, TeamMoveLine, useMoveToTeam } from "./MoveToTeam";
 
-type Node = ReactElement<{ children?: ReactNode; onClick?: () => void; disabled?: boolean }>;
+type Node = ReactElement<{ title?: string; children?: ReactNode; onClick?: () => void; disabled?: boolean }>;
 const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
 const deep = (value: ReactNode): Node[] => {
   if (!isValidElement(value)) return [];
@@ -27,7 +27,7 @@ const deep = (value: ReactNode): Node[] => {
 const text = (node: Node): string => Children.toArray(node.props.children).map((child) => isValidElement(child) ? text(child as Node) : String(child)).join("");
 const html = (component: () => ReactNode) => { f.index = 0; f.effects = []; return renderToStaticMarkup(createElement(component)).replaceAll("&#x27;", "'"); };
 const tree = (component: () => ReactNode) => { f.index = 0; f.effects = []; return deep(component()); };
-const button = (component: () => ReactNode, label: string) => tree(component).find((node) => node.type === "button" && text(node) === label);
+const button = (component: () => ReactNode, label: string) => tree(component).find((node) => node.type === "button" && (text(node) === label || node.props.title === label));
 
 const ACME = { id: "team-acme", name: "Acme" };
 const SCOUT = { id: "scout", name: "Scout", threadId: "scout-main", hidden: false } as Bot;

@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { useEffect, useState } from "react";
 import { Check, Lock, Minus } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
@@ -85,7 +86,7 @@ export function PhonePairingQr({ c, signedIn }: { c: PhoneSetupController; signe
         {t("phone.code.e2e.encrypted")}
       </p>
       <div className="mt-5 flex w-full px-2">
-        <button onClick={copy} className="text-[12px] text-ink-secondary hover:text-ink">{t("phone.code.e2e.copyLink")}</button>
+        <button onClick={copy} className="text-[12px] text-ink-secondary hover:text-ink" title={t("phone.code.e2e.copyLink")}><ActionIcon label={t("phone.code.e2e.copyLink")} name="Link2" /></button>
       </div>
       {copied && (
         <div role="status" className="mt-3 rounded-lg bg-inset px-3 py-1.5 text-[12px] text-ink">{t("phone.code.e2e.copied")}</div>

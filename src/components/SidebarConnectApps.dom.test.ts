@@ -37,7 +37,44 @@ it("asks to connect apps until one is connected, then is simply the way into App
   expect((await pill({ github: { connected: true } }, true)).label, "and on the collapsed rail").toBe("Apps");
 });
 
-it("keeps Zalo first for the Vietnamese market", async () => {
+it("keeps Zalo first for the Vietnamese market without displacing a linked app in the compact footer", async () => {
   vi.mocked(preferZalo).mockReturnValue(true);
-  expect(await pill({})).toEqual({ label: "Connect Apps", faces: ["zalo", "gmail", "slack"] });
+  try {
+    expect(await pill({})).toEqual({ label: "Connect Apps", faces: ["zalo", "gmail", "slack"] });
+    expect(await pill({ github: { connected: true } })).toEqual({ label: "Apps", faces: ["zalo", "github", "gmail"] });
+  } finally {
+    vi.mocked(preferZalo).mockReturnValue(false);
+  }
+});
+
+it("keeps the apps button named and switches back to the full label as the footer grows", async () => {
+  let measure!: () => void;
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(callback: () => void) { measure = callback; }
+    observe() {}
+    disconnect() {}
+  });
+  inventory.services = {};
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(createElement(SidebarConnectApps)));
+    const button = host.querySelector<HTMLButtonElement>('[data-sidebar-nav="apps"]')!;
+    const label = button.querySelector("[data-apps-label]")!;
+    let width = 72;
+    Object.defineProperty(button, "clientWidth", {get: () => width});
+    Object.defineProperty(label, "scrollWidth", {get: () => 94});
+    act(() => measure());
+    expect(button.getAttribute("aria-label")).toBe("Connect Apps");
+    expect(button.title).toBe("Connect Apps");
+    expect(label.classList.contains("invisible")).toBe(true);
+    width = 200;
+    act(() => measure());
+    expect(label.classList.contains("invisible")).toBe(false);
+    expect(button.textContent).toContain("Connect Apps");
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    vi.unstubAllGlobals();
+  }
 });

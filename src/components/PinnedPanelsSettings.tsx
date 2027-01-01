@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { useState } from "react";
 
 import { t } from "@/lib/i18n";
@@ -49,9 +50,7 @@ export function PinnedPanelsSettings() {
           <SettingRow key={panel.id} title={panel.name} subtitle={<span className="block truncate" title={panel.url}>{panel.url ?? t("webPanels.settings.chatPage")}</span>}>
             <div className="flex flex-wrap items-center gap-2">{import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1" && panel.url ? <a className="underline" href={panel.url} target="_blank" rel="noopener noreferrer" aria-label={panel.name}>↗</a> : null}
             <button type="button" className="settings-quiet cursor-pointer" aria-label={`${t("rename.aria")} ${panel.name}`}
-              onClick={() => { setName(panel.name); setRenaming(panel.id); }}>
-              {t("rename.aria")}
-            </button>
+              onClick={() => { setName(panel.name); setRenaming(panel.id); }} title={t("rename.aria")}><ActionIcon label={t("rename.aria")} name="Pencil" /></button>
             <button type="button" data-danger="" className="settings-quiet cursor-pointer" onClick={() => setWebPanels(panels.filter((entry) => entry.id !== panel.id))}>
               {t("webPanels.settings.remove")}
             </button></div>
@@ -62,7 +61,7 @@ export function PinnedPanelsSettings() {
         <SettingsDialog title={t("webPanels.settings.renamePage")} onClose={close}
           footer={<>
             <button type="button" className="ui-button" onClick={close}>{t("common.cancel")}</button>
-            <button type="button" className="ui-button ui-button-primary" onClick={rename}>{t("rename.aria")}</button>
+            <button type="button" className="ui-button ui-button-primary" onClick={rename} title={t("rename.aria")}><ActionIcon label={t("rename.aria")} name="Check" /></button>
           </>}>
           <SettingsField label={t("webPanels.settings.renameName")}>
             <input value={name} maxLength={MAX_WEB_PANEL_NAME} aria-invalid={error === "name"} onChange={(event) => { setName(event.target.value); setError(""); }}

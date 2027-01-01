@@ -197,6 +197,8 @@ export interface Routine {
   prompt: string;
   target: RoutineTarget;
   botId: string;
+  /** All bots sharing the next run, including botId, for a multi-bot routine. */
+  botIds?: string[];
   /** The room a "room-goal" runs in; none runs the goal in the bot's own one-on-one chat, a room of one. */
   groupId?: string;
   runOn: RoutineRunOn;

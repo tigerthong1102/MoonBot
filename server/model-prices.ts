@@ -46,7 +46,7 @@ export function estimatePriceFor(turn: Pick<PricedTurn, "driverKind" | "model">,
 }
 
 export type TurnPricing = Pick<Extract<RuntimeEvent, { type: "turn.completed" }>, "partialCost" | "usageIncomplete">;
-type MeteredTurn = PricedTurn & { costUsd: number | null | undefined } & TurnPricing;
+type MeteredTurn = PricedTurn & { costUsd: number | null | undefined; tokensPartial?: boolean; capCostUsd?: number } & TurnPricing;
 
 function chargeFor(turn: MeteredTurn, operatorPrices: PriceList | null, at?: Date) {
   if (typeof turn.costUsd === "number" && Number.isFinite(turn.costUsd) && turn.costUsd >= 0) {
@@ -69,9 +69,17 @@ export function ledgerCost(
   turn: MeteredTurn,
   operatorPrices: PriceList | null,
   at: Date = new Date(),
-): { costUsd: number | null; costSource?: CostSource; costUsdExact?: string } {
+): { costUsd: number | null; costSource?: CostSource; costUsdExact?: string; capCostUsd?: number; capCostUsdExact?: string } {
   const { amount, source } = chargeFor(turn, operatorPrices, at);
-  if (amount === null) return { costUsd: null };
+  const partialEstimate = source === "estimated" && turn.tokensPartial && !turn.partialCost;
+  if (amount === null || partialEstimate) {
+    const cap = turn.capCostUsd;
+    if (cap !== undefined && Number.isFinite(cap) && cap >= 0) return { costUsd: null, capCostUsd: cap };
+    if (amount === null) return { costUsd: null };
+    if (typeof amount === "number") return { costUsd: null, capCostUsd: amount };
+    const { cost, costUsdExact } = amount.receipt();
+    return { costUsd: null, capCostUsd: cost, ...(costUsdExact ? { capCostUsdExact: costUsdExact } : {}) };
+  }
   if (typeof amount === "number") return { costUsd: amount, costSource: source };
   const { cost, ...precision } = amount.receipt();
   return { costUsd: cost, ...precision, costSource: source };

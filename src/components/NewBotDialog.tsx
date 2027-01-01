@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { useEffect, useRef, useState } from "react";
 import { Loader2, Plus, Trash2, X } from "lucide-react";
 import { api, BotEditorStore, useStore, type Bot, type InstanceInfo, type ModelSelection } from "@/state/store";
@@ -415,7 +416,7 @@ export function DefaultBotSettings({ simple = false }: { simple?: boolean }) {
 
   const content = <>
     <div className="flex shrink-0 gap-2">
-      <button type="button" onClick={() => setOpen(true)} className="cursor-pointer rounded-lg bg-control px-3 py-1.5 text-[13px] text-ink hover:bg-raised-hover">{t("newBot.edit")}</button>
+      <button type="button" onClick={() => setOpen(true)} className="cursor-pointer rounded-lg bg-control px-3 py-1.5 text-[13px] text-ink hover:bg-raised-hover" title={t("newBot.edit")}><ActionIcon label={t("newBot.edit")} name="Pencil" /></button>
     </div>
     {dialogs}
   </>;

@@ -22,6 +22,8 @@ export function planBrowser(
 
   const lang = activeLocale() === "vi" ? "vi" : "en";
   const page = origin === webApp || origin === "https://billing.startupbot.ai" ? billingPage : origin + "/";
+  const native = Boolean(window.ogb) && page === billingPage;
+  if (native && !window.ogb?.paidPlanChat) return;
   const url = new URL(`${page}?lang=${lang}#plans`);
   const address = url.hostname + (url.pathname === "/" ? "" : url.pathname);
   const hosted = !window.ogb && window.location?.origin === webApp;
@@ -33,12 +35,13 @@ export function planBrowser(
   const creditsUrl = new URL("#credits", url);
   const open = (target: URL) => {
     const fail = () => onFailure(t("notice.openFailed"));
+    if (native) return fail();
     if (hosted && webSession) {
       try { openBillingTab(target, webSession); } catch { fail(); }
     } else void openExternalLink(target.href).then(() => {
       if (window.ogb?.paidPlanChat) window.dispatchEvent(new Event(planBrowserOpened));
     }).catch(fail);
   };
-  return { hosted, url, address, open: () => open(url), billingUrl, openBilling: () => open(billingUrl),
+  return { hosted, native, url, address, open: () => open(url), billingUrl, openBilling: () => open(billingUrl),
     creditsUrl, openCredits: () => open(creditsUrl) };
 }

@@ -1,4 +1,5 @@
 // Modified for StartupBot.
+import { ActionIcon } from "@/components/ActionIcon";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 
@@ -123,7 +124,7 @@ export function SkillBurgersPage() {
           {removed && (
             <div role="status" className="mb-3 flex items-center gap-2 rounded-xl bg-card px-3.5 py-2.5 text-[13px] text-ink-secondary">
               <span className="min-w-0 flex-1 truncate">{t("skillBurger.list.removed", { name: removed.skill.name })}</span>
-              <button type="button" onClick={() => void undo()} className="shrink-0 rounded-md px-1.5 py-0.5 font-medium text-accent-text hover:bg-ink/[0.06]">{t("common.undo")}</button>
+              <button type="button" onClick={() => void undo()} className="shrink-0 rounded-md px-1.5 py-0.5 font-medium text-accent-text hover:bg-ink/[0.06]" title={t("common.undo")}><ActionIcon label={t("common.undo")} name="Undo2" /></button>
             </div>
           )}
           {problem && <p role="alert" className="mb-3 text-[13px] text-danger">{problem}</p>}

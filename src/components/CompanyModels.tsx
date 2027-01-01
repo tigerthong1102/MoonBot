@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { currentTaskBot } from "@/state/current-task-bot";
 import { Check } from "lucide-react";
 import type { InstanceInfo } from "@/state/store";
 import { sameFields, useStoreActions, useStoreSelector } from "@/state/store-select";
@@ -22,10 +23,20 @@ export function CompanyModels({ providers }: { providers: ReadonlyArray<{ id: st
     if (!target || !plan.bots.length || switching) return;
     const bots = plan.bots, selection = { instanceId: target.instanceId, model: target.models.default };
     setSwitching(true); setDone(null);
-    for (const bot of bots) dispatch({ type: "setModel", botId: bot.id, selection });
+    for (const bot of bots) {
+      const pinned = bot.tasks?.find(task => task.threadId === bot.threadId && task.followsBotModel === false);
+      dispatch({ type: "setModel", botId: bot.id, selection,
+        recover: { threadId: bot.threadId, snapshot: { bot: bot.modelSelection, thread: pinned?.modelSelection ?? null } },
+      });
+    }
     try {
       const settled = await Promise.all(bots.map((bot) => flushBotPatches(bot.id).catch(() => null)));
-      const moved = bots.filter((_bot, index) => settled[index]?.modelSelection.instanceId === selection.instanceId);
+      const moved = bots.filter((bot, index) => {
+        const saved = settled[index];
+        if (!saved || saved.modelSelection.instanceId !== selection.instanceId) return false;
+        const chat = currentTaskBot({ ...bot, ...saved }, bot.threadId);
+        return chat.modelSelection.instanceId === selection.instanceId;
+      });
       if (moved.length) setDone({ name: target.displayName, bots: moved.map((bot) => bot.name) });
     } finally {
       setSwitching(false);

@@ -1,0 +1,18 @@
+<resources>
+    <string name="billing_title">方案與帳單</string>
+    <string name="billing_current">目前方案 · %1$s</string>
+    <string name="billing_active">目前方案</string>
+    <string name="billing_inactive">沒有使用中的方案</string>
+    <string name="billing_monthly">每月 %1$d 美元</string>
+    <string name="billing_terms">價格以美元計算，未含稅。請先在瀏覽器中核對變更內容，再確認。</string>
+    <string name="billing_choose">選擇 %1$s</string>
+    <string name="billing_upgrade">升級至 %1$s</string>
+    <string name="billing_downgrade">降級至 %1$s</string>
+    <string name="billing_resume">繼續付款</string>
+    <string name="billing_manage_plan">管理方案</string>
+    <string name="billing_manage">查看發票</string>
+    <string name="billing_loading">正在確認目前方案…</string>
+    <string name="billing_unavailable">無法確認目前方案。</string>
+    <string name="billing_opening">正在開啟帳單頁面…</string>
+    <string name="billing_failed">無法開啟帳單頁面。請重新整理方案資訊後再試一次。</string>
+</resources>

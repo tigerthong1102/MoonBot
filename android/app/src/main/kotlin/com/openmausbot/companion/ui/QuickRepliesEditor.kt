@@ -75,7 +75,7 @@ fun QuickRepliesEditor(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                            TextButton(onClick = { editing = reply }) { Text(stringResource(R.string.ui_edit)) }
+                            androidx.compose.material3.IconButton(onClick = { editing = reply }) { CompactGlyph(R.string.ui_edit) }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                             TextButton(
@@ -104,7 +104,7 @@ fun QuickRepliesEditor(
                         contentColor = MaterialTheme.colorScheme.error,
                     ),
                 ) { Text(stringResource(R.string.ui_reset)) }
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.ui_done)) }
+                androidx.compose.material3.IconButton(onClick = onDismiss) { CompactGlyph(R.string.ui_done) }
             }
         },
         dismissButton = {},

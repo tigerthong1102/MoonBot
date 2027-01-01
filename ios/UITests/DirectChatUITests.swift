@@ -136,6 +136,7 @@ final class DirectChatUITests: XCTestCase {
 
     @MainActor
     func testSavedKeyOpensHomeAndUnchangedModelKeepsDraft() async throws {
+        continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-startupbot.ga4.optIn", "NO", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
                                "-companion.prefs.language", "en", "--startupbot-test-fresh-welcome", "--isolated-api-home-test"]
@@ -148,7 +149,14 @@ final class DirectChatUITests: XCTestCase {
         let key = app.secureTextFields["direct-chat-key"]
         XCTAssertTrue(key.waitForExistence(timeout: 6))
         XCTAssertFalse(app.staticTexts["No StartupBot account or computer needed."].exists)
-        key.tap()
+        // The field can appear in the accessibility tree while its sheet is still moving.
+        func focusKey() async throws -> Bool {
+            guard try await app.hasStableVisibleFrame(key),
+                  try await app.waitForHitTarget(key) else { return false }
+            key.tap()
+            return key.hasFocus || app.keyboards.firstMatch.waitForExistence(timeout: 5) || key.hasFocus
+        }
+        guard try await focusKey() else { return XCTFail("API key field was not ready for input") }
         key.typeText("fixture-local-only")
         let save = app.buttons["direct-chat-save"]
         if UIDevice.current.userInterfaceIdiom == .pad {
@@ -196,7 +204,7 @@ final class DirectChatUITests: XCTestCase {
         XCTAssertTrue(editModel.waitForExistence(timeout: 5))
         app.buttons["Replace key"].tap()
         XCTAssertTrue(key.waitForExistence(timeout: 5))
-        key.tap()
+        guard try await focusKey() else { return XCTFail("Replacement key field was not ready for input") }
         key.typeText("sk-ant-local-fixture")
         key.typeText("\n")
         guard app.keyboards.firstMatch.waitForNonExistence(timeout: 5) else {
@@ -429,8 +437,15 @@ final class DirectChatUITests: XCTestCase {
         guard model.hasFocus || keyboard.waitForExistence(timeout: 5) || model.hasFocus else {
             return XCTFail("Model ID did not receive keyboard focus")
         }
-        app.typeText("claude-haiku-4-5")
-        XCTAssertEqual(model.value as? String, "claude-haiku-4-5")
+        let modelID = "claude-haiku-4-5"
+        app.typeText(modelID)
+        // After a system banner, accessibility can still expose a prefix while typing finishes.
+        let entered = app.textFields.matching(NSPredicate(format: "identifier == %@ AND value == %@",
+                                                         "direct-chat-model", modelID)).firstMatch
+        guard entered.waitForExistence(timeout: 5) else {
+            return XCTFail("The model field did not finish receiving the full model ID")
+        }
+        XCTAssertEqual(model.value as? String, modelID)
         XCTAssertTrue(save.isEnabled)
         save.tap()
         let warning = app.staticTexts["Check your API key and model ID."]
@@ -438,13 +453,13 @@ final class DirectChatUITests: XCTestCase {
         XCTAssertTrue(key.wait(for: \.isHittable, toEqual: true, timeout: 5))
         XCTAssertFalse(app.keyboards.firstMatch.exists)
         XCTAssertTrue(app.frame.contains(warning.frame))
-        XCTAssertEqual(model.value as? String, "claude-haiku-4-5")
+        XCTAssertEqual(model.value as? String, modelID)
         XCTAssertTrue(model.exists)
         key.tap()
         key.typeText("x")
         XCTAssertTrue(warning.waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
         XCTAssertTrue(save.exists)
-        XCTAssertEqual(model.value as? String, "claude-haiku-4-5")
+        XCTAssertEqual(model.value as? String, modelID)
     }
 }

@@ -234,6 +234,20 @@ class BotModelClientTest {
     }
 
     @Test
+    fun councilChangesOnlyTheBotDefault() = runBlocking {
+        server.enqueue(json(botResponse(effort = null)))
+        client.updateModel("bot-1", ModelSelection("codex", "gpt-5"), "task-a", botDefault = true)
+        val request = server.takeRequest()
+        assertEquals("PATCH", request.method)
+        assertEquals("/api/bots/bot-1", request.path)
+        val body = CompanionJson.parseToJsonElement(request.body.readUtf8()).jsonObject
+        assertEquals("task-a", body.getValue("threadId").jsonPrimitive.content)
+        assertEquals("true", body.getValue("keepThreadModels").jsonPrimitive.content)
+        assertEquals("true", body.getValue("requireAvailableModel").jsonPrimitive.content)
+        assertEquals("gpt-5", body.getValue("modelSelection").jsonObject.getValue("model").jsonPrimitive.content)
+    }
+
+    @Test
     fun taskModelUpdatesUseThePinnedTaskAndLeaveTheProfileRouteAlone() = runBlocking {
         server.enqueue(json(botResponse(effort = null)))
         client.updateModel("bot-1", ModelSelection("codex", "gpt-5"), "task-a")

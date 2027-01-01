@@ -1,4 +1,5 @@
 // Modified for StartupBot.
+import { ActionIcon } from "@/components/ActionIcon";
 import { BookOpen, FolderOpen, Trash2, Users } from "lucide-react";
 import { intlLocale, t } from "@/lib/i18n";
 import { joinSkillScanWarnings } from "@/lib/skill-scan-warning";
@@ -679,9 +680,7 @@ export function SkillsSection({ bot }: { bot: Bot }) {
                 type="button"
                 onClick={() => setViewing(null)}
                 className="rounded-md px-2 py-1 text-[13px] text-ink-secondary hover:bg-control hover:text-ink"
-              >
-                {t("common.close")}
-              </button>
+               title={t("common.close")}><ActionIcon label={t("common.close")} name="X" /></button>
             </div>
             <SkillInstructions name={viewing.name} text={viewing.text} label={t("skills.fullSkill", { name: viewing.name })} />
           </div>

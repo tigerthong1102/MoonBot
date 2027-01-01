@@ -1,0 +1,18 @@
+<resources>
+    <string name="billing_title">طرح و صورت‌حساب</string>
+    <string name="billing_current">طرح فعلی · %1$s</string>
+    <string name="billing_active">طرح فعلی</string>
+    <string name="billing_inactive">طرح فعالی ندارید</string>
+    <string name="billing_monthly">ماهانه %1$d دلار آمریکا</string>
+    <string name="billing_terms">قیمت‌ها به دلار آمریکا و بدون مالیات هستند. قبل از تأیید، تغییرات را در مرورگر بررسی کنید.</string>
+    <string name="billing_choose">انتخاب %1$s</string>
+    <string name="billing_upgrade">ارتقا به %1$s</string>
+    <string name="billing_downgrade">تنزل به %1$s</string>
+    <string name="billing_resume">ادامهٔ پرداخت</string>
+    <string name="billing_manage_plan">مدیریت طرح</string>
+    <string name="billing_manage">مشاهدهٔ صورت‌حساب‌ها</string>
+    <string name="billing_loading">در حال بررسی طرح فعلی…</string>
+    <string name="billing_unavailable">تأیید طرح فعلی ممکن نشد.</string>
+    <string name="billing_opening">در حال باز کردن صفحهٔ صورت‌حساب…</string>
+    <string name="billing_failed">صفحهٔ صورت‌حساب باز نشد. اطلاعات طرح را تازه‌سازی و دوباره تلاش کنید.</string>
+</resources>

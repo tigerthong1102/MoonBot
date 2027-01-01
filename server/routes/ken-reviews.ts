@@ -221,7 +221,7 @@ export function kenReviews(input: Host) {
             throw new Error("Cannot change scoring basis");
           if (config.chair !== s.config.chair && seats.some(v => v.chair && v.id === s.config.chair))
             throw new Error("Current chair is still available");
-          list[list.indexOf(s)] = { ...created, reassign: true, results: s.results, observations: s.observations,
+          list[list.indexOf(s)] = { ...created, reassign: true, lastStatement: s.lastStatement, results: s.results, observations: s.observations,
             key: randomUUID(), revision: s.revision + 1 };
         } else list.push({ ...created, key: randomUUID() });
       } else if (!s) throw new Error("Missing schedule");

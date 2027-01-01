@@ -19,7 +19,7 @@ export function hasSharedCouncilCap(caps: UsageCapsConfig | undefined, monthlyUs
 
 interface CouncilInput {
   store: Store; threadId: string; messageId: string; language?: string; signal: AbortSignal; chairId?: string;
-  members: BotRecord[]; selectedCount?: number; botIds: Set<string>; question: { question: string; critique: boolean; board?: boolean; twin?: boolean }; twinAnswer?(): string | undefined; trigger?: UsageTrigger;
+  members: BotRecord[]; boardCurrent?(): boolean; selectedCount?: number; botIds: Set<string>; question: { question: string; critique: boolean; board?: boolean; twin?: boolean }; twinAnswer?(): string | undefined; trigger?: UsageTrigger;
   eligible(id: string): { bot: BotRecord; instance: ProviderInstance; model: string; seat: CouncilMember["seat"]; call: NonNullable<ProviderInstance["generateText"]> } | undefined;
   sharedCap: boolean;
   checkBudget(id: string): void; cap(): UsageCapsConfig["run"]; prices(): PriceList | null;
@@ -84,9 +84,11 @@ export async function invokeRoomCouncil(input: CouncilInput) {
     const group = input.store.groupByThread(input.threadId);
     return group && kenRoomCheckpoint(input.store, group.id, input.threadId);
   };
+  const board = input.question.board ? input.store.groupByThread(input.threadId) : undefined;
   const checkpoint = readStatus();
   const status = checkpoint?.facts(input.messageId);
   const checkStatus = () => {
+    if (input.boardCurrent && !input.boardCurrent()) throw new Error("Council changed");
     if (!checkpoint || readStatus()?.revision !== checkpoint.revision) throw new Error("Task status changed");
   };
   const ownerBrief = input.question.twin ? input.twinAnswer?.() : undefined;
@@ -106,13 +108,13 @@ export async function invokeRoomCouncil(input: CouncilInput) {
     if (!writer) continue;
     const ceo = input.question.board && boardLeader(writer.bot);
     if (ceo && selected?.id !== member.id) continue;
-    candidates.push({ id: member.id, model: writer.model, seat: writer.seat, ceo,
+    candidates.push({ id: member.id, model: writer.model, seat: writer.seat, ceo, task: !ceo && board?.kenBoardIds?.includes(member.id) ? board.kenBoardTasks?.[member.id] : undefined,
       ask: (prompt, signal) => send(writer, prompt, signal) });
   }
 
   for (const candidate of candidates) input.botIds.add(candidate.id);
   const cap = input.cap();
-  await runCouncil({ ...input.question, serialize: input.sharedCap || !!(cap?.tokens || cap?.usd), status, ownerBrief, selectedCount: input.selectedCount, members: candidates, chairId: input.chairId, signal: input.signal, language: input.language,
+  await runCouncil({ ...input.question, boardCurrent: input.boardCurrent, serialize: input.sharedCap || !!(cap?.tokens || cap?.usd), status, ownerBrief, selectedCount: input.selectedCount, members: candidates, chairId: input.chairId, signal: input.signal, language: input.language,
     notice: body => { input.store.appendMessage(input.threadId, { role: "bot", kind: "activity", replyToId: input.messageId, tool: { name: body, ok: false } }); },
     post: (member, phase, body) => {
       checkStatus();

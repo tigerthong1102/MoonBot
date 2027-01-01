@@ -1232,6 +1232,15 @@ final class Session: ObservableObject {
         return ScopedAccountUsage(usage: result, historyGeneration: scope.historyGeneration)
     }
 
+    func readQuota<T: Sendable>(connectionID: String, operation: (CompanionClient) async throws -> T) async throws -> T {
+        guard connection?.id == connectionID, let client, isMobileAccount || canAdminister else { throw CancellationError() }
+        let generation = runtimeGeneration
+        let result = try await operation(client)
+        try requireCurrent(client, generation: generation)
+        try Task.checkCancellation()
+        return result
+    }
+
     func workspaceReview(connectionID: String, change: WorkspaceReview? = nil) async throws -> WorkspaceReview {
         guard connection?.id == connectionID, let client else { throw CancellationError() }
         let generation = runtimeGeneration
@@ -2563,11 +2572,13 @@ final class Session: ObservableObject {
     }
 
     @discardableResult
-    func createBot() async -> Bot? {
+    func createBot(councilAdvisor: Bool = false) async -> Bot? {
+        let greeting = pairedReadStreamEpoch
         let requestGeneration = runtimeGeneration
         guard let client else { return nil }
         do {
-            let bot = try currentResult(try await client.createBot(language: AppLanguage.currentLocale.identifier.replacingOccurrences(of: "_", with: "-")), using: client, generation: requestGeneration)
+            let bot = try currentResult(try await client.createBot(language: AppLanguage.currentLocale.identifier.replacingOccurrences(of: "_", with: "-"), councilAdvisor: councilAdvisor), using: client, generation: requestGeneration)
+            guard !councilAdvisor || greeting == pairedReadStreamEpoch else { return nil }
             state.apply(.bot(bot))
             return bot
         } catch {
@@ -2590,11 +2601,13 @@ final class Session: ObservableObject {
         }
     }
 
-    func addAdvisors(to current: Room, ids: [String]) async -> Room? {
+    func addAdvisors(to current: Room, advisors: [Bot], tasks: [String: String]) async -> Room? {
+        let greeting = pairedReadStreamEpoch
         let requestGeneration = runtimeGeneration
         guard let client else { return nil }
         do {
-            let room = try currentResult(try await client.addAdvisors(to: current, ids: ids), using: client, generation: requestGeneration)
+            let room = try currentResult(try await client.addAdvisors(to: current, advisors: advisors, tasks: tasks), using: client, generation: requestGeneration)
+            guard greeting == pairedReadStreamEpoch else { return nil }
             state.apply(.room(room))
             return room
         } catch {
@@ -3022,12 +3035,13 @@ final class Session: ObservableObject {
         }
     }
 
-    func updateModel(_ selection: ModelSelection, for bot: Bot) async -> Bot? {
+    func updateModel(_ selection: ModelSelection, for bot: Bot, botDefault: Bool = false) async -> Bot? {
+        let greeting = pairedReadStreamEpoch
         let requestGeneration = runtimeGeneration
         guard let client else { return nil }
         do {
-            let updated = try currentResult(try await client.updateModel(botId: bot.id, selection: selection, threadId: bot.threadId), using: client, generation: requestGeneration)
-            guard !Task.isCancelled else { return nil }
+            let updated = try currentResult(try await client.updateModel(botId: bot.id, selection: selection, threadId: bot.threadId, botDefault: botDefault), using: client, generation: requestGeneration)
+            guard !Task.isCancelled, greeting == pairedReadStreamEpoch else { return nil }
             state.apply(.bot(updated))
             return updated
         } catch {
@@ -3934,6 +3948,11 @@ enum Chat: Identifiable, Hashable {
         case .bot: return true
         case let .room(room): return room.dm != true && room.tasks != nil
         }
+    }
+
+    var rosterDetail: String {
+        if case .bot = self { return "" }
+        return subtitle
     }
 
     var subtitle: String {

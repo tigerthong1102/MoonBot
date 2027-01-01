@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { LocalMemory, type MemoryNote } from "./LocalMemory";
 import { deleteWithTwinSources, MemoryUnavailable } from "@/lib/local-memory";
 import { track } from "@/lib/analytics";
@@ -327,7 +328,7 @@ export function AiTwinSettings({ localWorkspace }: { localWorkspace: boolean }) 
           </div>
           {twin.style && <p dir="auto" className="whitespace-pre-wrap break-words text-[13px] text-ink-secondary">{twin.style}</p>}
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="ui-button" disabled={pending || lessonPending || sourceEditing} onClick={begin}>{t("settings.aiTwin.edit")}</button>
+            <button type="button" className="ui-button" disabled={pending || lessonPending || sourceEditing} onClick={begin} title={t("settings.aiTwin.edit")}><ActionIcon label={t("settings.aiTwin.edit")} name="Pencil" /></button>
             <button type="button" className="ui-button" disabled={pending || lessonPending || (sourceEditing && !twin.paused)} onClick={() => void write("PATCH", {
               id: twin.id, revision: twin.revision, ...(twin.paused && { name: twin.name, style: twin.style }), paused: !twin.paused,
             })}>{t(twin.paused ? "settings.aiTwin.resume" : "settings.aiTwin.pause")}</button>

@@ -384,9 +384,7 @@ export function VideoAttachment({ file, message, firstFrame, bare = false }: { f
             <Film size={24} className="text-ink-tertiary" aria-hidden="true" />
             <p role="alert" className="text-[12px] text-ink-secondary">{entry.error}</p>
             <a href={entry.source} download={file.name} aria-label={t("attach.downloadAria", { name: file.name })}
-              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] text-accent-text hover:bg-ink/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
-              <Download size={14} aria-hidden="true" />{t("attach.download")}
-            </a>
+              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] text-accent-text hover:bg-ink/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus" title={t("attach.download")} data-compact-action=""><Download size={14} aria-hidden="true" /><span className="sr-only">{t("attach.download")}</span></a>
           </div>
         ) : (cover || failed) && (
           <button

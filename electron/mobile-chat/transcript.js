@@ -1,3 +1,4 @@
+import { compactAction } from "../../apps/ai-pilot/commercial/compact-action.js";
 export function installTranscript({el,call,t,expire,locale}) {
   const panel = el("webHistory");
   const body = el("webHistoryRows");
@@ -8,11 +9,12 @@ export function installTranscript({el,call,t,expire,locale}) {
     clearTimeout(timer);
     body.replaceChildren();
   }
-  function button(label,run) {
+  function button(label,run,kind) {
     const item=document.createElement("button");
     item.type="button";
     item.className="ui-button";
-    item.textContent=label;
+    if (kind) compactAction(item,kind,label);
+    else item.textContent=label;
     item.onclick=run;
     body.append(item);
   }
@@ -37,8 +39,8 @@ export function installTranscript({el,call,t,expire,locale}) {
         if (query.thread) button(t("openBrowser"),async()=>{
           try { await call("resumeTranscript",{thread:query.thread}); }
           catch { if (current()) body.textContent=t("unavailable"); }
-        });
-        if (query.before) button(t("refresh"),()=>load({thread:query.thread}));
+        },"open");
+        if (query.before) button(t("refresh"),()=>load({thread:query.thread}),"refresh");
         if (page.before) button(t("older"),()=>load({thread:query.thread,before:page.before}));
         for (const row of page.threads??[]) button(row.title,()=>load({thread:row.id}));
         if (page.threads?.length===0) body.textContent=t("noResults");
@@ -66,7 +68,7 @@ export function installTranscript({el,call,t,expire,locale}) {
       if (!current()) return;
       if (e.message==="expired") return expire();
       body.textContent=t("unavailable");
-      button(t("refresh"),()=>load(query));
+      button(t("refresh"),()=>load(query),"refresh");
     }
   }
   panel.ontoggle=()=>panel.open?load():clear();

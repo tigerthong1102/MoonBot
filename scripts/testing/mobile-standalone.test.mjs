@@ -1083,6 +1083,9 @@ it("serves a browser-ready shared clipboard module and uses neutral reference-sk
   expect(page).toContain('href="/mobile/inbox.css"');
   const entry = await (await fetch(f.url + "/mobile/app.js")).text();
   expect(entry).toContain('import { copyText } from "./clipboard-write.js"');
+  const icons = await fetch(f.url + "/mobile/commercial/compact-action.js");
+  expect(icons.headers.get("content-type")).toContain("application/javascript");
+  expect(await icons.text()).toContain("export function compactAction");
   const response = await fetch(f.url + "/mobile/clipboard-write.js");
   expect(response.headers.get("content-type")).toContain("application/javascript");
   const source = await response.text();

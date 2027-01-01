@@ -304,6 +304,9 @@ struct DirectChatView: View {
                             }
                             .accessibilityElement(children: .combine)
                             .id(message.id)
+                            if let usage = message.usage {
+                                tokenRows(usage.input, usage.output)
+                            }
                         }
                     }
                 }
@@ -323,7 +326,7 @@ struct DirectChatView: View {
             .sheet(isPresented: $showPrivacy) {
                 NavigationStack {
                     PrivacySettingsView()
-                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showPrivacy = false } } }
+                        .toolbar { ToolbarItem(placement: .confirmationAction) { SheetDoneButton { showPrivacy = false } } }
                 }
             }
     }
@@ -882,7 +885,7 @@ struct DirectChatView: View {
                         ProductAnalytics.finishAI(ticket, model: credential.model, outcome: outcome, counts: counts)
                     }
                 }
-                let answer: (text: String, incomplete: Bool, usage: AIUsageCounts)
+                let answer: DirectChatTransport.Answer
                 do {
                     answer = try await transport.send(prepared, includeUsage: ticket?.detail != nil)
                 } catch let limit as DirectChatTransport.EmptyLimit {
@@ -893,8 +896,8 @@ struct DirectChatView: View {
                 guard !Task.isCancelled, sharingAllowed, inHome == home.active,
                       inHome.scope == session.providerHomeScope else { return }
                 outcome = answer.incomplete ? .interrupted : .ok
-                counts = answer.usage
-                transcript.accept(turn, reply: answer.text, newThread: newThread)
+                counts = answer.metrics
+                transcript.accept(turn, reply: answer.text, newThread: newThread, usage: answer.usage)
                 if answer.incomplete { error = .incomplete }
                 draft = ""
             } catch {

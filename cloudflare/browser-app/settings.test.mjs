@@ -83,6 +83,27 @@ test("keys are session-only, retained on add, replaced independently and cleared
   assert.equal(await request("/api/bots"),401);
 });
 
+test("changing the browser default keeps an explicit conversation pick across reloads",async t=>{
+  const db=sqlite();
+  t.after(()=>db.close());
+  const first={instanceId:"openai",model:"gpt-5.4-mini"};
+  const next={...first,model:"gpt-5.4"};
+  const pinned={instanceId:"anthropic",model:"claude-haiku-4-5"};
+  const options={openai:[first.model,next.model],anthropic:[pinned.model]};
+  const w=db.start("owner",()=>{},first,options);
+  const run=(path="",method="GET",data={})=>w.handle(new URL("/api/bots"+path,origin),method,data);
+  const [bot]=(await (await run()).json()).bots;
+  const base="/"+bot.id, threadId=bot.threadId;
+  assert.equal((await run(base+"/tasks/"+threadId,"PATCH",{modelSelection:pinned})).status,200);
+  assert.equal((await run(base,"PATCH",{threadId,modelSelection:next,keepThreadModels:true})).status,200);
+  const reload=db.start("owner",()=>{},first,options);
+  const [after]=(await (await reload.handle(new URL("/api/bots",origin),"GET",{})).json()).bots;
+  assert.deepEqual(after.modelSelection,next);
+  assert.deepEqual(after.tasks.find(t=>t.threadId===threadId).modelSelection,pinned);
+  assert.equal((await run(base,"PATCH",{threadId,modelSelection:first})).status,200);
+  assert.equal((await (await run()).json()).bots[0].tasks[0].followsBotModel,true);
+});
+
 test("changing a thread cannot switch the bot, old tabs or copied conversations to a different billing provider",async t=>{
   const db=sqlite();
   t.after(()=>db.close());

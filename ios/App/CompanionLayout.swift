@@ -26,6 +26,7 @@ enum CompanionType {
     static let title = Font.headline
     static let content = Font.subheadline
     static let detail = Font.footnote
+    static let detailColor = Color.primary.opacity(0.72)
 }
 
 /// Fibonacci steps approximate the golden ratio. Keep Dynamic Type and

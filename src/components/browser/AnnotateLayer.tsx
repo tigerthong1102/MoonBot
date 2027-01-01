@@ -1,6 +1,7 @@
 // Pointing at the bot's browser page: pick an element, mark an area, or draw, and each goes to the composer as a chip
 // with its picture, drawn over the streamed frame of the remote browser, which is asked what is under a point over the
 // view's own socket, and cropped from that frame.
+import { annotationKey, keyHint, useAnnotationKeys } from "@/lib/annotation-shortcuts";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { ArrowDownUp, Check, Crosshair, PenLine, Square, SquareDashed, Trash2, Undo2, X } from "lucide-react";
 import { t } from "@/lib/i18n";
@@ -149,6 +150,7 @@ export function AnnotateLayer({ frame, viewport, ask, page, onPick, onClose, ini
   onPick: (pick: BrowserPick, picture: Blob | null) => Promise<GivePickOutcome>;
   onClose: () => void;
 }) {
+  const shortcuts = useAnnotationKeys();
   const layer = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState<AnnotateTool>(initialTool === "pen" ? "pen" : ask ? "element" : "area");
@@ -357,19 +359,20 @@ export function AnnotateLayer({ frame, viewport, ask, page, onPick, onClose, ini
     setSelected(null);
     setNote("");
   };
-  const toolButton = (name: AnnotateTool, label: string, Icon: typeof PenLine) => (
-    <button type="button" className={tool} aria-pressed={mode === name} aria-label={label} title={label} onClick={() => changeMode(name)}><Icon size={16} /></button>
-  );
+  const toolButton = (name: AnnotateTool, label: string, Icon: typeof PenLine) => {
+    const key = name === "element" || name === "pen" ? shortcuts[name] : undefined;
+    return <button type="button" className={tool} aria-pressed={mode === name} aria-label={label}
+      aria-keyshortcuts={key} title={keyHint(label, key)} onClick={() => changeMode(name)}><Icon size={16} /></button>;
+  };
   const strokeWidth = shown ? Math.max(2, WIDTH * Math.max(shown.width, shown.height)) : 2;
   return (
     <div ref={root} tabIndex={-1} className="absolute inset-0 z-30 outline-none" data-browser-annotate
       onKeyDown={event => {
-        if (event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing ||
-            attaching || press.current || drawing || note || (event.target as HTMLElement).closest("textarea,input,select,[contenteditable]")) return;
-        const key = event.key.toLowerCase();
-        if (key === "g" && ask) changeMode("element");
-        else if (key === "d") changeMode("pen");
-        else if (key === "a" && onAnnotate && !marks.length) onAnnotate();
+        if (attaching || press.current || drawing || note || (event.target as HTMLElement).closest("textarea,input,select,[contenteditable]")) return;
+        const key = annotationKey(event);
+        if (key === shortcuts.element && ask) changeMode("element");
+        else if (key === shortcuts.pen) changeMode("pen");
+        else if (key === shortcuts.pick && onAnnotate && !marks.length) onAnnotate();
         else return;
         event.preventDefault();
         event.stopPropagation();

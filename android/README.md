@@ -86,9 +86,11 @@ Set `STARTUPBOT_AI_BILLING_ORIGIN` to the approved HTTPS origin before requestin
 ASCII DNS label under `startupbot.ai`, without a port, path or trailing slash.
 Configure the standalone mobile origin separately for account sign-in.
 
-Only this APK offers **View AI plans** and **Billing** in **Settings → Account**.
-They open the system browser at `#plans` and `#billing` respectively. Sign in there with the same account, then check **Balance
-and usage** in the app. Returning to the app does not confirm a purchase.
+Only this APK offers **Plan and billing** in **Settings → Account**. The app
+shows monthly prices and checks the current plan against the configured mobile
+gateway. Choosing a plan, managing renewal on the current plan, viewing invoices
+or buying credit opens the browser with a short-lived code for the signed-in account. The app checks plan status
+again when you return. Returning alone does not confirm a purchase.
 
 Keep this APK out of Google Play. The direct variant blocks bundle packaging
 and hides the link if Android reports a Google Play installation.
@@ -101,6 +103,7 @@ Run the Compose tests without a real checkout or signing key from `android/`.
 ```sh
 STARTUPBOT_AI_BILLING_ORIGIN=https://test-billing.startupbot.ai \
 STARTUPBOT_INTERNAL_OFFLINE=1 ./gradlew -PstartupbotDirectApk=true \
+  :core:test --tests '*MobilePlusTest' \
   :app:testDirectUnitTest --tests '*AiPlansButtonTest' --tests '*SettingsReconnectWiringTest' \
   :app:testDebugUnitTest --tests '*AiPlansButtonTest' --tests '*SettingsReconnectWiringTest'
 ```

@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
+import {Ledger} from "../ledger.mjs";
 import {startMobileFixture} from "../../../scripts/testing/mobile-chat-fixture.mjs";
 import {mobileSessions} from "../mobile-sessions.mjs";
 import {inferenceFixture} from "./inference-fixture.mjs";
 import {consumption,bindIssuer} from "./consumption.mjs";
 
-export async function setup(t,goal="Validate calendars",locale="en") {
-  const f=await startMobileFixture();
+export async function setup(t,goal="Validate calendars",locale="en",{openLedger}={}) {
+  const f=await startMobileFixture({openLedger});
   const {s,ai,calls,options}=inferenceFixture();
   t.after(async()=>{await f.close();s.db.close();});
   bindIssuer(s,f.settings.accountOrigin);
@@ -26,4 +27,17 @@ export async function setup(t,goal="Validate calendars",locale="en") {
   const session=mobileSessions(f.ledger.db).read({headers:{authorization:"Bearer "+token}},true);
   const today=()=>fetch(f.url+"/api/today?since=0",{headers:{authorization:"Bearer "+token}}).then(r=>r.json());
   return {body,post,s,calls,options,f,ai,session,today};
+}
+
+export function setupClaim(t,goal,locale) {
+  return setup(t,goal,locale,{openLedger:()=>new Ledger(":memory:")});
+}
+
+export async function checkClaim(t,question,reply,status) {
+  const {body,post,options,calls}=await setupClaim(t,"Compare incoming orders.");
+  options.reply=reply;
+  const [task]=(await (await post({...body,action:"kenAsk",question})).json()).tasks;
+  assert.equal(task.status,status);
+  assert.equal(calls.length,1);
+  assert.equal(task.providerCostMicros,4);
 }

@@ -2,8 +2,8 @@ import {creditPolicy} from './credit-policy.mjs';
 export function creditNote(vi=true){
  const n=creditPolicy.months;
  return vi?
- 'Chưa mở bán. Mỗi lần mua có hạn '+n+' tháng riêng và không tự gia hạn. Khi bạn bật dùng credit, StartupBot dùng hết hạn mức tuần trước, sau đó trừ credit sắp hết hạn trước. Mua thêm không đổi gói, ngày gia hạn hoặc hạn của credit cũ.':
- 'Not yet available. Each purchase lasts '+n+' months and does not auto-renew. If you enable extra credits, your weekly allowance is used first, then the credits that expire soonest. A purchase does not change your plan, renewal date or earlier expiry dates.';
+ 'Mỗi lần mua có hạn '+n+' tháng riêng và không tự gia hạn. Khi chat, bạn dùng hạn mức tuần trước, sau đó đến credit sắp hết hạn nhất. Mua thêm không đổi gói hoặc ngày gia hạn.':
+ 'Each purchase is valid for '+n+' months and does not auto-renew. Chat uses your weekly allowance first, then the credit that expires soonest. Adding credit keeps your plan and renewal date unchanged.';
 }
 export function creditReturn(req){
  const vi=(req.headers.get('accept-language')||'vi').startsWith('vi');

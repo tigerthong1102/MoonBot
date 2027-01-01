@@ -95,9 +95,7 @@ extension MobilePlusPlan {
 
 extension CompanionClient.PlanUsage {
     private var tier: StartupBotPlanTier? {
-        let lower = name.lowercased()
-        let prefix = lower.hasPrefix("startup ai ") ? "startup ai " : "startupbot "
-        return StartupBotPlanTier(rawValue: String(lower.trimmingPrefix(prefix)))
+        StartupBotPlanTier(name: name)
     }
 
     public var displayName: String {

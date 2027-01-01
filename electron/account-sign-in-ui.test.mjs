@@ -19,7 +19,7 @@ it("signs in locally, syncs automatically and grants sharing only for the confir
   const sent = [];
   let changed, model = "first", history = [];
   const request = vi.fn(async (op,args) => {
-    if (op === "info") return {inApp:true,labels:{deviceLogin:"Continue",sign:"Sign in",chatDisclosure:"Share with AI"},
+    if (op === "info") return {inApp:true,labels:{refresh:"Refresh",deviceLogin:"Continue",sign:"Sign in",chatDisclosure:"Share with AI"},
       host:"localhost",language:"en",settingsLabel:"Settings",styles:"",toolLabels:{privacy:"Privacy"},maxMessageBytes:8192};
     if (op === "beginLogin") return {step:args.method};
     if (op === "login") return args.factor ? {ok:true} : {step:"factor"};
@@ -35,6 +35,11 @@ it("signs in locally, syncs automatically and grants sharing only for the confir
   window.account = {request,listen:fn=>{changed=fn;}};
   await import("./mobile-chat/account.js");
   await wait(()=>expect(el("login").hidden).toBe(false));
+  expect(el("refresh").title).toBe("Refresh");
+  expect(el("refresh").getAttribute("aria-label")).toBe("Refresh");
+  expect(el("refresh").querySelector("svg[aria-hidden=true]")).toBeTruthy();
+  expect(el("zaloShop").classList.contains("compact-action")).toBe(false);
+  expect(el("zaloShop").querySelector("svg").getAttribute("width")).toBe("28");
   input("email","alice@example.test");
   el("loginButton").click();
   expect(el("device").hidden).toBe(true);

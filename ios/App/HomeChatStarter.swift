@@ -505,7 +505,7 @@ struct HomeChiefWelcome: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { editingAvatar = false }
+                        SheetDoneButton { editingAvatar = false }
                     }
                 }
             }

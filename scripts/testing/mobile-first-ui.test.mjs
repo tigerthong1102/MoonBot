@@ -9,6 +9,31 @@ const saved = "970f6a6d-8f24-4331-8400-7d673278185a";
 const el = id => document.getElementById(id);
 const idle = () => vi.waitFor(() => expect(el("send").disabled).toBe(false));
 
+it("preserves the copy action name and restores the icon after repeated successes", async () => {
+  const {compactAction} = await import("../../apps/ai-pilot/commercial/compact-action.js");
+  vi.useFakeTimers();
+  try {
+    const button = document.createElement("button");
+    const copied = compactAction(button, "copy", "Sao chép");
+    const shape = () => button.querySelector("svg[aria-hidden=true] path").getAttribute("d");
+    const original = shape();
+    expect(button.textContent).toBe("");
+    expect(button.title).toBe("Sao chép");
+    copied();
+    const feedback = shape();
+    expect(feedback).not.toBe(original);
+    vi.advanceTimersByTime(1000);
+    copied();
+    vi.advanceTimersByTime(1000);
+    expect(shape()).toBe(feedback);
+    expect(button.getAttribute("aria-label")).toBe("Sao chép");
+    vi.advanceTimersByTime(500);
+    expect(shape()).toBe(original);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 function mountPage(language) {
   const catalog = mobileCatalog(language);
   document.documentElement.lang = catalog.locale;

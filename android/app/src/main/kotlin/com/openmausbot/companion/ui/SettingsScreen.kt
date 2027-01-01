@@ -151,7 +151,7 @@ internal fun PrivacyDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = close) { Text(stringResource(R.string.ui_done)) }
+            androidx.compose.material3.IconButton(onClick = close) { CompactGlyph(R.string.ui_done) }
         },
     )
 }
@@ -275,7 +275,7 @@ internal fun SettingsScreen(
                     SettingsSection(stringResource(R.string.usage_account)) {
                         if (accountKey != null) ConnectAIRow { showingProvider = true }
                         if (status != Session.Status.Unauthorized) {
-                            AiPlansButton { rememberPlusHome(session, account.id).plan?.name }
+                            AiPlansButton(session, account.id)
                         }
                         if (retainedPlan != null) AccountUsageButton(session, account.id, retained = retainedPlan)
                         MobileSecurityButton(account)
@@ -285,6 +285,15 @@ internal fun SettingsScreen(
 
             SettingsSection(null) {
                 if (!mobileAccount && accountKey != null) ConnectAIRow { showingProvider = true }
+                connection?.let { current ->
+                    val allowed = if (current.isMobileAccount) !accountState.planOnly
+                        else !current.pairedWithServer || current.serverScopes?.contains("admin") == true
+                    if (allowed && status != Session.Status.Unauthorized) {
+                        key(current.id, current.serverEnvironmentId, current.localPairingId, epoch) {
+                            EngineQuotaButton(session, current.id, current.isMobileAccount, accountState)
+                        }
+                    }
+                }
                 val context = LocalContext.current
                 val origin = mobileChatOrigin()?.toString()?.trimEnd('/')
                 InviteFriendsButton(session, connection?.takeIf {
@@ -752,8 +761,8 @@ private fun AddressRow(
             TextButton(onClick = onToggle) {
                 Text(if (expanded) stringResource(R.string.ui_hide_full_address) else stringResource(R.string.ui_show_full_address))
             }
-            TextButton(onClick = onCopy) {
-                Text(if (copied) stringResource(R.string.ui_copied) else stringResource(R.string.ui_copy))
+            androidx.compose.material3.IconButton(onClick = onCopy) {
+                CompactGlyph(if (copied) R.string.ui_copied else R.string.ui_copy)
             }
         }
     }
@@ -885,7 +894,7 @@ private fun TinyLanguagePicker() {
                 }
             },
             confirmButton = {
-                TextButton(onClick = { expanded = false }) { Text(stringResource(R.string.ui_ken_status_close)) }
+                androidx.compose.material3.IconButton(onClick = { expanded = false }) { CompactGlyph(R.string.ui_ken_status_close) }
             },
         )
     }

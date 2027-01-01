@@ -768,6 +768,18 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         sectionKey(existingBot?.section) !== sectionKey(section);
       let bot: BotRecord | null;
       const freshBrowserBot = store.bot(m[1]);
+      if (body.recoverySnapshot !== undefined) {
+        const snapshot = body.recoverySnapshot;
+        if (!normalizedSelection || !body.threadId || !snapshot?.bot || snapshot.thread === undefined ||
+            (snapshot.thread === null) !== (body.keepThreadModels === true)) {
+          return json(res, 400, { error: "Recovery needs the original bot and conversation models" });
+        }
+        const task = store.taskByThread(m[1], body.threadId);
+        if (!task || !sameModelSelection(task.modelSelection, snapshot.thread ?? undefined) ||
+            !sameModelSelection(freshBrowserBot?.modelSelection, snapshot.bot)) {
+          return json(res, 409, { error: "Models changed during recovery. Refresh the conversation and try again." });
+        }
+      }
       if (memoryModel && freshBrowserBot) {
         const { instanceId, model } = memoryModel;
         const instance = registry.get(instanceId);

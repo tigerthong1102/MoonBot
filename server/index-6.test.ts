@@ -183,6 +183,10 @@ describe("harness HTTP API", () => {
       });
       expect(sameProvider.status).toBe(200);
       expect(sameProvider.body.task.approvalMode ?? sameProvider.body.bot.approvalMode).toBe("full");
+      const stale = await isolatedApi("PATCH", `/api/bots/${full.id}/tasks/${full.threadId}`, {
+        modelSelection: targetSelection, updateBotDefault: true, resetApprovalToAsk: true, requireFollowing: true,
+      });
+      expect(stale.status).toBe(409);
       const switched = await isolatedApi("PATCH", `/api/bots/${full.id}/tasks/${full.threadId}`, {
         modelSelection: targetSelection, updateBotDefault: true, resetApprovalToAsk: true,
       });

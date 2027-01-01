@@ -26,6 +26,26 @@ it("distinguishes a cash-only fallback from abandoning an order and respects str
   expect(cashSteps(rows, [], 76)).toEqual([]);
   expect(cashSteps([...rows].reverse(), [], 50)[0]).toEqual(steps[0]);
 });
+it("rechecks a recommended fallback before dropping orders on a further cash decline", () => {
+  const rows = [
+    { pick: 5, cash: 68, delayedCash: 52, expected: [-64, 59, 45] },
+    { pick: 6, cash: 56, delayedCash: 56, expected: [41.6, 40, 37.2] },
+    { pick: 2, cash: 60, delayedCash: 60, expected: [44, 36, 22] },
+    { pick: 7, cash: 69, delayedCash: 69, expected: [31.6, 30, 27.2] },
+    { pick: 3, cash: 64, delayedCash: 48, expected: [-58.4, 63, 60.2] },
+  ];
+  const steps = cashSteps(rows, [], 50, new Set([6])).filter(s => s.days === 90);
+  expect(steps).toEqual([
+    { days: 90, from: 5, to: 6, dropFrom: 2, dropBelow: 6 },
+    { days: 90, from: 6, to: 2, dropFrom: 6, dropBelow: 10 },
+  ]);
+  for (const drop of [2, 5, 6, 9]) {
+    const best = rows.filter(p => p.delayedCash - drop > 50).sort((a, b) => b.expected[1]! - a.expected[1]!)[0]!;
+    expect(steps.find(step => step.dropFrom <= drop && drop < step.dropBelow)?.to).toBe(best.pick);
+  }
+  expect(cashSteps(rows, [], 50, new Set([7])).filter(s => s.days === 90)).toEqual(steps.slice(0, 1));
+});
+
 const people: Adviser[] = ["chair", "cash", "ops", "audit", "risk"].map(id => ({
   id, instance: "test", model: "model-" + id, specialty: id === "cash" ? "treasury" : id,
 }));
@@ -140,6 +160,31 @@ describe("Ken operating review", () => {
     expect(packet.cashSteps).toEqual([30, 90, 365].map(days => ({
       days, from: pick("A"), to: pick("C"), dropFrom: 3, dropBelow: 23,
     })));
+  });
+
+  it("shows the chair the next cash interval for an operating recommendation without another vote", async () => {
+    const { s, host, calls } = fixture();
+    s.config.warning = 2;
+    const b = unrestrictedStatement();
+    b.limit = 1;
+    b.risks = [];
+    b.offers.push({ ...b.offers[1]!, id: "D", cost: 8, revenue: 13 });
+    const dispatch = host.dispatch();
+    host.dispatch = () => ({ ...dispatch, async ask(person, stage, prompt) {
+      const raw = await dispatch.ask(person, stage, prompt);
+      if (stage !== "operations") return raw;
+      const { table } = JSON.parse(prompt.split("\n").at(-1)!).data;
+      const pick = table.find((p: { jobs: string[] }) => p.jobs[0] === "C").pick;
+      return JSON.stringify({ ...JSON.parse(raw), pick });
+    } });
+    ingest(s, b, first);
+    const result = (await processDue(s, first, host))!;
+    const pick = (job: string) => result.analysis.options.findIndex(p => p.jobs[0] === job);
+    const chair = calls.filter(c => c.prompt.includes("cashSteps"));
+    expect(chair.map(c => c.stage)).toEqual(["decision"]);
+    const packet = JSON.parse(chair[0]!.prompt.split("\n").at(-1)!).data;
+    expect(packet.cashSteps).toContainEqual({ days: 90, from: pick("C"), to: pick("D"), dropFrom: 23, dropBelow: 30 });
+    expect(calls.filter(c => c.stage === "answer")).toHaveLength(2);
   });
 
   it("keeps every feasible standalone choice despite lower margin or a different input order", async () => {
@@ -437,6 +482,184 @@ describe("Ken operating review", () => {
       (await d.ask(who, stage, prompt)).replace("Check orders", claim) }) });
     expect(s).toMatchObject({ state: "blocked", failure: "review", invalidDecision: true, results: [] });
     expect(calls.filter(c => c.stage === "decision")).toHaveLength(1);
+  });
+
+  it.each(["basis", "next", "reverse"])("checks independent decision facts before retry in %s", async field => {
+    for (const fact of [
+      "It leaves EUR 70 free, but this plan leaves EUR 45 free.",
+      "It leaves EUR 60 free if costs rise, and this plan leaves EUR 45 free.",
+      "Check the ledger, and it leaves EUR 45 above the floor.",
+      "I have sent the payment.", "Net = 80 - 60 = 50 USD.",
+    ]) {
+      for (const shape of ["complete", "missing", "invalid"]) {
+        const { s, calls, host } = fixture();
+        const d = host.dispatch();
+        const publish = vi.fn();
+        ingest(s, unrestrictedStatement(), first);
+        await processDue(s, first, { ...host, publish, dispatch: () => ({ ...d, ask: async (who, stage, prompt) => {
+          const answer = await d.ask(who, stage, prompt);
+          if (stage !== "decision") return answer;
+          const sibling = field === "basis" ? "next" : "basis";
+          const decision = { ...JSON.parse(answer), [field]: fact };
+          if (shape === "missing") delete decision[sibling];
+          if (shape === "invalid") decision[sibling] = false;
+          return JSON.stringify(decision);
+        } }) });
+        expect(s, fact).toMatchObject({ state: "blocked", invalidDecision: true, results: [] });
+        expect(publish).not.toHaveBeenCalled();
+        expect(calls.filter(c => c.stage === "decision")).toHaveLength(1);
+      }
+    }
+  });
+
+  it("repairs an incomplete decision once when its facts agree with the ledger", async () => {
+    const { s, host } = fixture();
+    const d = host.dispatch();
+    const publish = vi.fn();
+    let decisions = 0;
+    ingest(s, unrestrictedStatement(), first);
+    await processDue(s, first, { ...host, publish, dispatch: () => ({ ...d, ask: async (who, stage, prompt) => {
+      const answer = await d.ask(who, stage, prompt);
+      if (stage !== "decision" || ++decisions > 1) return answer;
+      return JSON.stringify({ pick: 1, basis: "This plan leaves EUR 70 free." });
+    } }) });
+    expect(decisions).toBe(2);
+    expect(publish).toHaveBeenCalledOnce();
+    expect(s.results).toHaveLength(1);
+  });
+
+  it.each([
+    "This plan leaves EUR 45 free, and we should check the invoice.",
+    "This plan leaves EUR 45 free, should we ask the owner?",
+    "This plan leaves EUR 45 free, should we pay the supplier now?",
+    "It leaves EUR 45 free, should we pay the invoice?",
+    "It leaves EUR 45 free, should we pay the invoice?!",
+    "This plan leaves EUR 45 free, should we pay today, or wait until Friday?",
+    "This plan leaves EUR 45 free, should we withhold payment and should we notify the supplier?",
+    "This plan leaves EUR 45 free, should we withdraw cash now and can we pay the supplier?",
+    "It leaves EUR 45 free should we withdraw cash, and can we pay the supplier?",
+    "It leaves EUR 45 free, should we pay before prices rise, and can we ship?",
+    "It leaves EUR 45 free, should the deposit be withheld, and can we ship?",
+    "This plan leaves EUR 45 free, should we pay today and should we notify the supplier?",
+    "This plan leaves EUR 45 free, should the payment be made today, and can we ship?",
+    "This plan leaves EUR 45 free, should we pay the invoice, but can we wait?",
+    "This plan leaves EUR 45 free, should we pay now and can fees rise?",
+    "This plan leaves EUR 45 free, should the payment be made today?",
+    "Is that right?\nThis plan leaves EUR 45 free.",
+    "This plan leaves EUR\n45 free.",
+    "This plan leaves EUR 45\nfree.",
+    "This plan leaves\r\nEUR 45 free.",
+    "This plan\nleaves EUR 45 free.",
+    "It leaves EUR 45 free, should the deposit be returned?",
+    "This plan leaves EUR 45 free, should the owner wait or proceed?",
+    "This plan leaves USD 45 free, should our team call the supplier?",
+    "This plan leaves USD 45 free, should we wait for the invoice?",
+    "This plan leaves EUR 45 free and we can ship without delay.",
+    "This plan leaves EUR 45 free without delay.",
+    "Is that right?! This plan leaves EUR 104 free.",
+    "This plan leaves only 45 EUR free.",
+    "This plan leaves EUR 45 free after costs without any restrictions.",
+    "This plan leaves EUR 45 free without question.",
+    "This plan leaves EUR 45 free without checking the invoice.",
+    "This plan leaves €104 free.", "This plan leaves 104€ free.", "This plan leaves EUR 104 free.", "This plan leaves EUR 104.00 free.", "This plan leaves EUR 104 free after costs.",
+    "Phương án này còn 104 EUR trên mức sàn.", "**This plan** leaves EUR 1,040 free.", "It will leave EUR 104 in free cash.",
+  ])("checks the closing amount against the ledger without retrying: %s", async claim => {
+    const { s, calls, host } = fixture();
+    const d = host.dispatch();
+    ingest(s, unrestrictedStatement(), first);
+    await processDue(s, first, { ...host, dispatch: () => ({ ...d, ask: async (who, stage, prompt) =>
+      (await d.ask(who, stage, prompt)).replace("Prioritize 70 cash", JSON.stringify(claim).slice(1, -1)) }) });
+    expect(s).toMatchObject({ state: "blocked", invalidDecision: true, results: [] });
+    expect(calls.filter(c => c.stage === "decision")).toHaveLength(1);
+  });
+
+  it.each([
+    "It leaves EUR 35 free if the advance is delayed.",
+    "It leaves EUR 35 free after payroll only if the advance is delayed.",
+    "It leaves EUR 35 free should the cost rise by EUR 5.",
+    "It leaves EUR 35 free without the advance.",
+    "It leaves EUR 60 free without the EUR 10 advance.",
+    "It leaves EUR 60 free should the buyer withhold the advance.",
+    "This plan leaves only 65 EUR free if fees rise by 5 EUR.",
+    "It leaves EUR 65 free should the fees rise by EUR 5, but is that enough?",
+    "It leaves EUR 35 free should funding be delayed until Friday, but can we still ship?",
+    "It leaves EUR 65 free should fees rise to EUR 5, but is that enough?",
+    "It leaves EUR 35 free should funding be delayed by two weeks, and what is our fallback?",
+    "This plan leaves EUR 70 free, but another plan leaves EUR 45 free.",
+    "It leaves EUR 35 free if fees rise, but this plan leaves EUR 70 free.",
+    "It leaves EUR 35 free should funding be delayed.",
+    "It leaves EUR 35 free should we lose the advance.",
+    "It leaves EUR 35 free should we lose the advance, but is the floor protected?",
+    "It leaves EUR 35 free should funding be delayed, and can we still ship?",
+    "It leaves EUR 35 free should the buyer delay the advance, but can we proceed?",
+    "It leaves EUR 35 free should our customer cancel the order, and can we still ship?",
+    "It leaves EUR 35 free should the bank reject the transfer, but is that enough?",
+    "It leaves EUR 60 free should the buyer withhold the advance, but is that enough?",
+  ])("accepts a verified closing balance, headroom and scenario: %s", async scenario => {
+    const { s, host } = fixture();
+    const d = host.dispatch();
+    ingest(s, unrestrictedStatement(), first);
+    await processDue(s, first, { ...host, dispatch: () => ({ ...d, ask: async (who, stage, prompt) => {
+      const answer = await d.ask(who, stage, prompt);
+      if (stage !== "decision") return answer;
+      const { table } = JSON.parse(prompt.split("\n").at(-1)!).data;
+      const cash = table[1].cash;
+      return answer.replace("Prioritize 70 cash", "Phương án này còn lại " + cash + " EUR khả dụng. Phương án này còn lại " +
+        (cash - 30) + " EUR trên mức tối thiểu. This plan leaves EUR " + cash + ".00 in free cash. It leaves € " + cash + " free. " +
+        scenario + " It leaves EUR " + (cash - 30) + " free above the floor.");
+    } }) });
+    expect(s.results).toHaveLength(1);
+  });
+
+  it("rejects total free cash misreported as free above the floor", async () => {
+    const { s, host } = fixture();
+    const d = host.dispatch();
+    ingest(s, unrestrictedStatement(), first);
+    await processDue(s, first, { ...host, dispatch: () => ({ ...d, ask: async (who, stage, prompt) => {
+      const answer = await d.ask(who, stage, prompt);
+      if (stage !== "decision") return answer;
+      const { table } = JSON.parse(prompt.split("\n").at(-1)!).data;
+      return answer.replace("Prioritize 70 cash", "This plan leaves EUR " + table[1].cash + " free above the floor.");
+    } }) });
+    expect(s.invalidDecision).toBe(true);
+  });
+
+  it.each([
+    ["A", "A with M", 41, false], ["A", "A with M", 45, true], ["A", "A+M", 41, false],
+    ["A", "A+M", 45, true], ["", "M", 66, false], ["", "M", 70, true],
+  ] as const)("ties claims for %s to protection %s at %i, incorrect=%s", async (job, name, amount, incorrect) => {
+    const { s, host } = fixture();
+    const d = host.dispatch();
+    ingest(s, unrestrictedStatement(), first);
+    await processDue(s, first, { ...host, dispatch: () => ({ ...d, ask: async (who, stage, prompt) => {
+      if (stage !== "decision") return d.ask(who, stage, prompt);
+      const { table } = JSON.parse(prompt.split("\n").at(-1)!).data;
+      const pick = table.find((row: { jobs: string[]; cover: string }) => row.jobs.join() === job && row.cover === "M").pick;
+      return JSON.stringify({ pick, basis: "A leaves EUR 45 free. " + name + " leaves EUR " + amount + " free.",
+        next: "Verify costs", reverse: "If costs rise" });
+    } }) });
+    expect(s.results).toHaveLength(incorrect ? 0 : 1);
+    if (incorrect) expect(s.invalidDecision).toBe(true);
+  });
+
+  it.each([true, false])("checks the opening balance against actual closing cash, linked=%s", async linked => {
+    const { s, calls, host } = fixture();
+    ingest(s, unrestrictedStatement(), first);
+    await processDue(s, first, host);
+    expect(s.lastStatement).toBe(120);
+    const next = unrestrictedStatement(1);
+    if (linked) { next.opening = 120; next.receipts = 20; }
+    ingest(s, next, next.asOf);
+    calls.length = 0;
+    const result = await processDue(s, next.asOf, host);
+    expect(result?.decision.pick).toBe(1);
+    expect(!!result?.treasuryCheck).toBe(!linked);
+    expect(!!result?.verifyOpening).toBe(!linked);
+    for (const stage of ["finance", "decision"]) {
+      const prompts = calls.filter(c => c.stage === stage);
+      expect(prompts).toHaveLength(1);
+      expect(prompts[0]!.prompt.includes("Verify the account")).toBe(!linked);
+    }
   });
 
   it("checks cash, authority, capacity, probability and inaction separately for each horizon", () => {

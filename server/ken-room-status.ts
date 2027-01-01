@@ -5,6 +5,7 @@ import type { GroupRecord, GroupTaskRecord, Store } from "./store.ts";
 
 const safe = (value: string) => !containsTwinCredential(value) && redactSecretsInText(value) === value &&
   !/<(?:attached-(?:image|file)|pasted-text)\b|<!--omb-citation-v1:|[\p{Cc}\u202a-\u202e\u2066-\u2069]/iu.test(value);
+export const boardTask = z.string().trim().min(1).max(500).refine(safe);
 const field = z.string().trim().max(160).refine(safe);
 const form = z.strictObject({ progress: field, blocker: field, next: field, at: z.number().int().min(0).max(8.64e15) });
 

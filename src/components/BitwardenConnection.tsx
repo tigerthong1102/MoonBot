@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { useState, type FormEvent } from "react";
 import { Loader2 } from "lucide-react";
 
@@ -56,7 +57,7 @@ export function BitwardenConnection({ status, disabled, team, onChange }: {
           <span className="text-[13px] leading-[18px] text-ink-secondary" data-bitwarden-line>{line}</span>
         </div>
         {status.connected ? <>
-          <button type="button" className="settings-quiet cursor-pointer" disabled={disabled || busy !== null} onClick={() => void run("refresh", refreshBitwarden)}>{t("settings.logins.onePassword.refresh")}</button>
+          <button type="button" className="settings-quiet cursor-pointer" disabled={disabled || busy !== null} onClick={() => void run("refresh", refreshBitwarden)} title={t("settings.logins.onePassword.refresh")}><ActionIcon label={t("settings.logins.onePassword.refresh")} name="RefreshCw" /></button>
           <button type="button" className="ui-button" disabled={disabled || busy !== null} aria-label={t("settings.vault.bitwarden.disconnect")}
             onClick={() => void run("disconnect", disconnectBitwarden)}>{t("settings.logins.onePassword.disconnect")}</button>
         </> : <button type="button" className="ui-button" disabled={disabled} onClick={() => setOpen(true)}>{t("settings.vault.bitwarden.connect")}</button>}

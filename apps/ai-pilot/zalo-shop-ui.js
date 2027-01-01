@@ -463,6 +463,7 @@ export function installZaloShop({el,api,owner,openOa,printerGuide,cancelIntent})
   launch.title=tr("Kết nối Zalo","Connect Zalo");
   launch.setAttribute("aria-label","＋ "+launch.title);
   el("zaloClose").textContent=tr("Đóng","Close");
+  actionIcon(el("zaloClose"),"close");
   launch.append(zaloIcon(document,28));
   el("zaloTitle").before(zaloIcon(document,32));
   const nav=deskNav(panel,content,request,key=>{

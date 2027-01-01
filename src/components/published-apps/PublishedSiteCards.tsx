@@ -91,7 +91,7 @@ function PublishedSiteCard({ link }: { link: SiteCardLink }) {
             className={cn("block truncate text-[13px] hover:underline", link.title === host ? "font-medium text-ink" : "text-ink-secondary")}>{host}</a>
         </div>
         <div className="flex shrink-0 gap-1.5">
-          <button type="button" onClick={preview} className={cn(ASK_CHIP, ASK_CHIP_IDLE)}><Eye size={14} aria-hidden="true" />{t("chat.page.open")}</button>
+          <button type="button" onClick={preview} className={cn(ASK_CHIP, ASK_CHIP_IDLE)} title={t("chat.page.open")} data-compact-action=""><Eye size={14} aria-hidden="true" /><span className="sr-only">{t("chat.page.open")}</span></button>
           <button type="button" onClick={browser} className={cn(ASK_CHIP, ASK_CHIP_IDLE)}><ArrowUpRight size={14} aria-hidden="true" />{t("webPanels.page.openInBrowser")}</button>
         </div>
       </div>

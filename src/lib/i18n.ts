@@ -103,6 +103,11 @@ export function activePackComplete(): boolean {
   return activePack !== en && Object.keys(en).every((key) => Object.hasOwn(activePack, key));
 }
 
+export function modelScopeLabel(key: "model.section.default" | "botPanel.thisConversation"): string {
+  const short = key === "model.section.default" ? "model.effort.default" : "native.accountChat.threads";
+  return activePack[key] ?? activePack[short] ?? t(key);
+}
+
 /** `{app}` is the product's name as a person reads it (productName) unless `params` names it. A key neither the
  * active pack nor English carries shows itself: a dynamic call site must not unmount the view it renders. */
 export function t(key: LocaleKey, params?: Record<string, string | number>): string {

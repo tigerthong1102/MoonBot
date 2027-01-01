@@ -2,6 +2,17 @@ import XCTest
 @testable import StartupBot
 
 final class AIUsageEventTests: XCTestCase {
+    func testOpenAITokenDisplayDoesNotRequireAnalyticsConsent() throws {
+        let credential = try DirectCredential(provider: .openAI, model: DirectProvider.openAI.example, key: "fixture-fake-key")
+        let raw = Data(#"{"choices":[{"message":{"content":"Hello"},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":9,"total_tokens":19}}"#.utf8)
+        for include in [false, true] {
+            let reply = try DirectChatTransport().reply(raw, status: 200, credential: credential, includeUsage: include)
+            XCTAssertEqual(reply.usage?.input, 10)
+            XCTAssertEqual(reply.usage?.output, 9)
+            XCTAssertEqual(reply.metrics, include ? AIUsageCounts(input: 10, output: 9) : AIUsageCounts())
+        }
+    }
+
     func testInconsistentTotalDiscardsTokenCountsButPreservesReportedPrice() {
         for total: Any in [8, -1, 4.5, true, "5"] as [Any] {
             let usage: [String: Any] = ["prompt_tokens": 2, "completion_tokens": 3, "total_tokens": total,
@@ -93,8 +104,8 @@ final class AIUsageEventTests: XCTestCase {
         let privateAnswer = try client.reply(raw, status: 200, credential: credential)
         let counted = try client.reply(raw, status: 200, credential: credential, includeUsage: true)
         XCTAssertEqual(privateAnswer.text, counted.text)
-        XCTAssertEqual(privateAnswer.usage, AIUsageCounts())
-        XCTAssertEqual(counted.usage, AIUsageCounts(input: 10, output: 9, microUSD: 3))
+        XCTAssertEqual(privateAnswer.metrics, AIUsageCounts())
+        XCTAssertEqual(counted.metrics, AIUsageCounts(input: 10, output: 9, microUSD: 3))
         XCTAssertThrowsError(try client.reply(raw, status: 401, credential: credential, includeUsage: true))
     }
 

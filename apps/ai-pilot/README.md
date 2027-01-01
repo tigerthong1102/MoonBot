@@ -33,11 +33,13 @@ Với fixture ngoại tuyến, cấp token bằng ID tài khoản đã xác minh
 
 Trong ví, khách xem riêng phần còn trong gói, credit mua thêm, ngày hết kỳ, đơn chờ và lịch sử dùng. Để nối vào bot, cấp mã engine từ ví rồi thêm endpoint tương thích OpenAI `http://127.0.0.1:8537/v1` trong **máy chủ StartupBot cá nhân**. Chat, tác vụ và helper dùng endpoint đó tính cho chủ mã. Mã engine chỉ gọi inference và đọc catalog. Trên Team Cloud, engine từ chối lưu mã pilot cá nhân. Người thử dùng giao diện ví theo đăng nhập khi dùng chung máy.
 
-## Mở trang gói AI từ ứng dụng
+## Startup AI Plan trên máy tính và trình duyệt
 
-Chỉ đặt `VITE_STARTUPBOT_AI_BILLING_ORIGIN` khi tạo bản desktop hoặc web sau khi đã xác minh trang thanh toán thương mại. Dùng đúng giá trị `STARTUPBOT_LIVE_ORIGIN` khớp với `origin` trong `AI_CONFIG`. Địa chỉ phải dùng HTTPS và có đúng một tên miền con trực tiếp của `startupbot.ai`. Chỉ dùng chữ thường ASCII, chữ số và dấu gạch nối trong tên miền con. Không thêm thông tin đăng nhập, cổng, dấu gạch chéo cuối, đường dẫn, truy vấn hay đoạn neo. Đây là giá trị công khai trong bản dựng.
+Trong **Cài đặt → Gói và thanh toán**, khách có thể so sánh sáu giá tháng và xem gói hiện tại ngay trong ứng dụng. Chọn mua, đổi gói, quản lý gia hạn, xem hóa đơn hoặc mua credit mới mở trang tương ứng trên `https://app.startupbot.ai/billing`. Lựa chọn này chưa tạo đơn. Khi trở lại ứng dụng, quyền sử dụng được đọc lại từ máy chủ.
 
-Trong **Cài đặt → Tài khoản**, chọn **So sánh các gói** để mở trang trong trình duyệt và đăng nhập tại đó. Ứng dụng không gửi mã phiên trong liên kết. Khi chưa cấu hình, địa chỉ sai hoặc bản dựng dùng ví thử nghiệm, ứng dụng ẩn liên kết thương mại. Máy khách ghép nối, trang Cloud và nhóm cũng không có liên kết này. Thay đổi địa chỉ cần dựng lại ứng dụng. Biến này không bật bán hàng và không áp dụng cho ứng dụng iOS hoặc Android.
+Bản production dùng `VITE_STARTUPBOT_AI_BILLING_ORIGIN=https://app.startupbot.ai`. Đặt biến này thành chuỗi rỗng để ẩn tính năng. Bản sandbox, tài khoản nhóm, máy ghép nối và trang Cloud không có lối mua cá nhân. Cấu hình này độc lập với cổng nhận thanh toán và cấu hình iOS, Android.
+
+Trên desktop, tài khoản đã xác thực nhận mã dùng một lần có hiệu lực 60 giây. Trang thanh toán dùng phiên riêng tối đa 10 phút cho đúng lựa chọn và kiểm tra lại tài khoản trước khi gửi đơn. Nếu trình duyệt đang dùng tài khoản khác, hãy quay lại ứng dụng và kiểm tra tài khoản trước khi tiếp tục. Không ghi mã hoặc liên kết chuyển tiếp vào nhật ký. Trên web, khách dùng phiên hiện tại. Bấm lại đúng gói để mở đơn đang chờ thanh toán.
 
 ## Đổi giá
 
@@ -393,6 +395,8 @@ admission. A match alone must never authorize dispatch or a retry. Keep uncertai
 
 `GET /api/account-usage` dùng phiên bearer của ứng dụng và trả `account` để đối chiếu trước khi hiển thị. Các số tiền tính theo micro-USD. `available` là số dư ví có thể dùng. Hai trường BYOK chỉ tính OpenRouter cá nhân trên toàn tài khoản, theo ngày UTC bắt đầu lượt. `byokTodayUTC` gồm phí đã ghi nhận và dự phòng còn chờ của hôm nay. `byokPendingBeforeTodayUTC` là tổng dự phòng còn chờ từ các ngày trước và vẫn tính vào hạn mức. Khi máy chủ cũ thiếu trường này, ứng dụng cần hiển thị trạng thái chưa có thông tin. Việc đọc số liệu không khởi chạy đối soát.
 
+Với `X-StartupBot-Usage: quota-v1`, ứng dụng nhận hạn mức API cá nhân theo từng nhà cung cấp có phát sinh sử dụng hoặc giữ chỗ. Máy chủ xác minh tài khoản và đặt `private, no-store`. Trường `available` trong mỗi dòng là phần trần chi tiêu ngày UTC của StartupBot còn lại sau khi trừ chi phí đã quyết toán và mọi khoản giữ chỗ chưa giải quyết, kể cả từ ngày trước. Khi sang ngày mới, app phải đọc lại dữ liệu. Token đầu vào và đầu ra chỉ tính các lượt đã quyết toán trong ngày có số đo. Giá trị thiếu được giữ là `null`. Vòng này độc lập với ví, gói Cloud và số dư tại nhà cung cấp.
+
 #### Trực vận hành khi còn dự phòng BYOK sau sự cố
 
 Chỉ người vận hành được ủy quyền đọc bản sao nhất quán của đúng gateway. Dùng SQLite Backup API, bảo vệ bản sao như sổ gốc và giới hạn thời gian lưu. Từ thư mục này, chạy SQLite 3.42 trở lên trên snapshot đã nâng cấp schema.
@@ -497,6 +501,12 @@ implemented. Verify each identity binding separately before any external action.
   installation authority. Retry its 202 response and honor shared-user retention.
 * Revoke issuer sessions and installation access and verify endpoint, tunnel
   and DNS cleanup independently. Review devices, local transcripts and caches.
+* The `web-pins-and-notes` review covers the account workspace in the web
+  service. Verify the issuer subject, revoke its sessions and reconcile the
+  account's `workspace-review/v1` record with the external reviewer. Confirm
+  removal and check that stale writes cannot restore it. A mobile receipt
+  alone does not verify that removal. Never infer ownership from an email or
+  erase a paired desktop's personal files.
 * Inbox has separate identity and storage. Never join by email or cascade a room
   owner deletion through other members' posts. Review memberships, saved copies,
   files and continuing shared rights.

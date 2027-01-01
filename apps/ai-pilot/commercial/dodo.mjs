@@ -147,7 +147,9 @@ export function dodoBilling(s, config, api) {
       const status = await api.checkoutStatus(id);
       return {
         paid: status.payment_status === "succeeded" ? status.payment_id : null,
-        processing: Boolean(status.payment_id) && !["failed", "cancelled"].includes(status.payment_status),
+        processing: !["failed", "cancelled"].includes(status.payment_status) ? status.payment_id : null,
+        terminal: ["failed", "cancelled"].includes(status.payment_status) ? status.payment_id : null,
+        expiresAt: status.expires_at ? Date.parse(status.expires_at) : null,
         expired: Date.now() >= Date.parse(status.created_at) + 25 * 3600000,
       };
     },

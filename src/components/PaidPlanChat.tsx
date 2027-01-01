@@ -52,7 +52,8 @@ export function usePaidPlanChat(threadId: string, eligible = true, scope = threa
   const images = status?.images === true && (status.imageModels === undefined ||
     (Array.isArray(status.imageModels) && status.imageModels.includes(model)));
   const files = usePaidFiles(draft, status?.attachments === true, images, checking);
-  const exhausted = status?.remaining === 0;
+  const exhausted = status?.remaining === 0 &&
+    !(status.creditAvailable === true && !status.exhausted && !status.reconciling && !status.receiptReview && !status.settling);
   // A lost connection must never move a paid draft to a different provider.
   const unavailable = enabled && (failed || exhausted || status?.settling === true || (draft.needsConfirmation && checking) || !owner ||
     selectedRoute !== route || !status?.models?.includes(model));

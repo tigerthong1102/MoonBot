@@ -47,8 +47,13 @@ type Read = {
 const cache = new Map<string, Read>();
 const unwritten = new Map<string, Map<string, Entry>>();
 
-const entryOf = (row: Pick<UsageRow, "at" | "botId" | "costUsd" | "costUsdExact" | "input" | "output" | "cachedInput">): Entry =>
-  ({ at: row.at, botId: row.botId, usd: UsdTotal.fromReceipt(positive(row.costUsd), row.costUsdExact), tokens: capTokens(row) });
+type CapRow = Pick<UsageRow, "at" | "botId" | "costUsd" | "costUsdExact" | "capCostUsd" | "capCostUsdExact" | "tokensPartial" | "input" | "output" | "cachedInput">;
+function entryOf(row: CapRow): Entry {
+  const usd = row.capCostUsd === undefined
+    ? UsdTotal.fromReceipt(positive(row.costUsd), row.costUsdExact)
+    : UsdTotal.fromReceipt(positive(row.capCostUsd), row.capCostUsdExact);
+  return { at: row.at, botId: row.botId, usd, tokens: capTokens(row) };
+}
 
 export const dayKey = (now: Date): string => now.toISOString().slice(0, 10);
 export const monthKeyOf = (now: Date): string => now.toISOString().slice(0, 7);
@@ -163,7 +168,7 @@ export function monthlyCharges(dataDir: string, now: Date, pending: readonly Pen
   return total;
 }
 
-export function noteUsage(dataDir: string, row: Pick<UsageRow, "at" | "threadId" | "botId" | "usageId" | "costUsd" | "costUsdExact" | "input" | "output" | "cachedInput">, written: Promise<boolean>): void {
+export function noteUsage(dataDir: string, row: CapRow & Pick<UsageRow, "threadId" | "usageId">, written: Promise<boolean>): void {
   const entry = entryOf(row);
   if (!entry.usd && !entry.tokens) return;
   const key = usageRowKey(row);

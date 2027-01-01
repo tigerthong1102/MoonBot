@@ -1,3 +1,4 @@
+import { usageScope, useMarkPaidScope } from "@/lib/paid-usage-scope";
 import { useCallback, useMemo, useState } from "react";
 import { currentTaskBot, type Bot, type Message } from "@/state/store";
 import { useStoreSelector } from "@/state/store-select";
@@ -25,12 +26,13 @@ export type PaidTranscript = {
 export function usePaidTranscript(profile: Bot) {
   const session = useStoreSelector(s => isNewChatThread(profile.threadId) ? s.newChat?.session : undefined);
   const newChatRevision = useStoreSelector(s => isNewChatThread(profile.threadId) ? s.newChatRevision : undefined);
-  const scope = JSON.stringify([profile.id, profile.threadId, session]);
+  const scope = usageScope(profile.id, profile.threadId, session);
   const plan = useStartupBotPlan();
   const owner = plan.snapshot?.accountId;
   const key = plan.membership && JSON.stringify([scope, plan.membership, newChatRevision]);
   const [records, set] = useState(() => new Map<string, Turn[]>());
   const [paidMode, setPaidMode] = useState(false);
+  useMarkPaidScope(scope, paidMode);
   const current = key && paidMode ? records.get(key) : undefined;
   const last = current?.at(-1);
   const streamed = usePrivateLiveRows(last?.stream, last?.user.id);

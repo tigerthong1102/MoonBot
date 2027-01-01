@@ -508,7 +508,7 @@
     <string name="twin_profile_review">Zur Prüfung speichern</string>
     <string name="phone_twin_sensitive">Entferne vor dem Speichern Anmeldedaten oder Zahlungsinformationen. Der blockierte Inhalt wurde nicht gespeichert.</string>
     <string name="usage_account">Konto</string>
-    <string name="usage_add_ai_credits">StartupBot-Guthaben</string>
+    <string name="usage_add_ai_credits">Startup AI Credit kaufen</string>
     <string name="usage_billing">Abrechnung</string>
     <string name="usage_plan_period_end">Ende des aktuellen Zeitraums</string>
     <string name="usage_plan_auto_renew">Automatische Verlängerung</string>
@@ -647,6 +647,16 @@
     <string name="settings_always_on">Ein</string>
     <string name="usage_plan_draft">Antwort mit dem Tarifkontingent entwerfen</string>
     <string name="usage_detail_tokens">Token insgesamt</string>
+    <string name="quota_day">Token pro Tag</string>
+    <string name="quota_window_monthly">Monatlich</string>
+    <string name="quota_month">Token pro Monat</string>
+    <string name="quota_unattended">Am Limit werden nur unbeaufsichtigte Aufgaben gestoppt.</string>
+    <string name="quota_everything">Am Limit werden alle Aufgaben gestoppt, auch deine Nachrichten.</string>
+    <string name="quota_title">Nutzung und Limits</string>
+    <string name="quota_left">Verbleibend</string>
+    <string name="quota_all_today">Alle Bots heute (UTC)</string>
+    <string name="quota_daily_api">Heutiges API-Ausgabenlimit bei StartupBot (UTC)</string>
+    <string name="quota_paused">Pausiert</string>
     <string name="usage_detail_input">Eingabe</string>
     <string name="usage_detail_output">Ausgabe</string>
     <string name="usage_detail_models">Nach Modell</string>

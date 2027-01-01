@@ -1,6 +1,6 @@
 /* Modified for StartupBot. */ import { createHash } from "node:crypto";
 import { outputTokenBudget } from "./openai-chat-protocol.ts";
-import { completionUsage, reportedCount, turnCharges, usageFrom, type CompletionJson, type Usage } from "./openai-chat-usage.ts";
+import { completionUsage, reportedCount, settledChatUsage, turnCharges, usageFrom, type CompletionJson, type Usage } from "./openai-chat-usage.ts";
 import { prepareVerifiedOpenAITransport } from "./verified-openai-transport.ts";
 import { RuntimeNoticeError, runtimeErrorText } from "./runtime-notice-error.ts";
 import { createChatReplay, keepRecent, type DeliveredUserMessage } from "./openai-chat-replay.ts";
@@ -903,8 +903,9 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
           }
         }
         active.delete(turn.threadId);
-        emit({ ...base(turn.threadId, turnId), type: "turn.completed", ok, stopReason, ...reportedCost.receipt(),
-          ...(hasUsage && (options.includeUsageInCompleted || seenCalls.size) ? { usage } : {}),
+        const receipt = reportedCost.receipt();
+        emit({ ...base(turn.threadId, turnId), type: "turn.completed", ok, stopReason, ...receipt,
+          ...settledChatUsage(hasUsage && (options.includeUsageInCompleted || seenCalls.size || receipt.usageIncomplete) ? usage : undefined, !!receipt.usageIncomplete, receipt.cost == null ? turn.requestBudget : undefined),
           ...(denials.length ? { denials } : {}),
         });
         turn.requestBudget?.finish();
@@ -913,7 +914,6 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
     })();
     return { turnId };
   };
-
   const endpoint = URL.canParse(options.apiUrl) ? new URL(options.apiUrl) : undefined;
   const disclosedOrigin = endpoint && !endpoint.username && !endpoint.password && !endpoint.search && !endpoint.hash
     && (endpoint.protocol === "https:" || (endpoint.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(endpoint.hostname)));

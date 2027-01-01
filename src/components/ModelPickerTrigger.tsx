@@ -63,7 +63,7 @@ export function SimpleModelTrigger({ active, selection, attention, contained, si
               </span>
             )}
             {badge}
-            <UsageBars engine={selection.instanceId} className="ms-1.5" />
+            <UsageBars engine={selection.instanceId} model={selection.model} className="ms-1.5" />
             <ChevronDown size={12} strokeWidth={2} aria-hidden="true" className="ms-1 shrink-0 text-ink-tertiary group-hover:text-ink-secondary" />
           </span>
         </span>

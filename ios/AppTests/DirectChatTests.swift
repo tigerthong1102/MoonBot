@@ -238,6 +238,29 @@ final class DirectChatTests: XCTestCase {
         }
     }
 
+    func testOpenAIUsageBelongsToOneReplyAndIsNeverSentBack() throws {
+        let credential = try DirectCredential(provider: .openAI, model: "gpt-4o-mini", key: key)
+        func reply(_ usage: String) throws -> DirectMessage {
+            let json = #"{"choices":[{"message":{"content":"OK"},"finish_reason":"stop"}],"usage":\#(usage)}"#
+            let answer = try client.reply(Data(json.utf8), status: 200, credential: credential)
+            XCTAssertEqual(answer.text, "OK")
+            return DirectMessage(fromUser: false, text: answer.text, usage: answer.usage)
+        }
+        let answer = try reply(#"{"prompt_tokens":19,"completion_tokens":2,"total_tokens":21}"#)
+        XCTAssertEqual(answer.usage?.input, 19)
+        XCTAssertEqual(answer.usage?.output, 2)
+        XCTAssertEqual(try reply(#"{"prompt_tokens":0,"completion_tokens":0}"#).usage?.input, 0)
+        let request = try client.request(credential, messages: [turn, answer, turn])
+        let body = String(decoding: try XCTUnwrap(request.httpBody), as: UTF8.self)
+        XCTAssertFalse(body.contains("usage"))
+        XCTAssertFalse(body.contains("prompt_tokens"))
+        for bad in ["null", "{}", #"{"prompt_tokens":10}"#, #"{"prompt_tokens":true,"completion_tokens":2}"#,
+                    #"{"prompt_tokens":2,"completion_tokens":-1}"#, #"{"prompt_tokens":2,"completion_tokens":3,"total_tokens":8}"#,
+                    #"{"prompt_tokens":9223372036854775807,"completion_tokens":1}"#] {
+            XCTAssertNil(try reply(bad).usage)
+        }
+    }
+
     func testNoRedirect() throws {
         let url = try XCTUnwrap(URL(string: "https://example.invalid/"))
         let response = try XCTUnwrap(HTTPURLResponse(url: url, statusCode: 307, httpVersion: nil, headerFields: nil))

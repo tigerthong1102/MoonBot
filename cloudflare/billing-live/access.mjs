@@ -79,7 +79,8 @@ export async function handle(req,env,stub,action){
  if(!user)return json({error:'login'},401);
  if(!['status','purchase','draft'].includes(action))return denied();
  if(action==='purchase'||sha(user.email.trim().toLowerCase())!==JSON.parse(env.PRIVATE_CONFIG).invite)return denied();
- return json(await stub.request(action,user,body));
+ const result=await stub.request(action,user,body);
+ return result==null?denied():json(result);
 }
 export async function handleWebhook(req,stub){
  if(req.method!=='POST')return new Response(null,{status:405});

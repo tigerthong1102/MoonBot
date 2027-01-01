@@ -12,7 +12,7 @@ import { removeTempDir } from "../testing/cleanup.ts";
 import { recordEvents } from "../testing/events.ts";
 import { startFakeHttpMcp } from "../testing/fake-http-mcp-server.ts";
 import { capStates, noteUsage, resetUsageTotalsForTests, usageTotals } from "../usage-caps.ts";
-import { appendUsage, readUsage } from "../usage-ledger.ts";
+import { appendUsage, ledgerTokens, readUsage } from "../usage-ledger.ts";
 import { createTraceRecorder } from "../usage-trace/recorder.ts";
 import { flushSpans } from "../usage-trace/spans.ts";
 import { OpenAICompatDriver } from "./openai-compat.ts";
@@ -70,7 +70,7 @@ const cases = [
   { name: "excess cache cannot offset fresh input in the next round", stream: true, cached: [1_200, 0], expected: 1_000, cost: 0.015, tokens: 1_200 },
 ];
 
-it.each(cases)("books $name through runtime events into the ledger and caps", async ({ stream, cached, expected, cost, tokens, reported, omit }) => {
+async function runToolTurn(stream: boolean, usageForRound: (round: number) => unknown, measuredUsd?: (live: UsdTotal) => ReturnType<UsdTotal["receipt"]>, roundCount = 2) {
   const dataDir = mkdtempSync(join(tmpdir(), "omb-chat-cached-input-"));
   cleanups.push(async () => { await flushSpans(dataDir); await removeTempDir(dataDir); });
   const remote = await startFakeHttpMcp({ tools: [{ name: "read_notes", inputSchema: { type: "object", properties: {} } }] });
@@ -84,9 +84,8 @@ it.each(cases)("books $name through runtime events into the ledger and caps", as
     }
     if (request.url !== "/v1/chat/completions" || request.method !== "POST") { response.writeHead(404); response.end(); return; }
     for await (const _part of request) {}
-    const round = rounds++, last = round === cached.length - 1;
-    const usage = round === omit ? undefined : { cost: reported?.[round], prompt_tokens: 1_000, completion_tokens: 100,
-      ...(cached[round] === undefined ? {} : { prompt_tokens_details: { cached_tokens: cached[round] } }) };
+    const round = rounds++, last = round === roundCount - 1;
+    const usage = usageForRound(round);
     const message = last ? { role: "assistant", content: "The notes are ready." } : {
       role: "assistant", content: null,
       tool_calls: [{ id: "read-" + round, type: "function", function: { name: "notes_read_notes", arguments: "{}" } }],
@@ -114,26 +113,108 @@ it.each(cases)("books $name through runtime events into the ledger and caps", as
   let missing = 0;
   await instance.adapter.sendTurn({ threadId, model: MODEL, text: "Read my notes.", approvalMode: "full",
     requestBudget: {
-      before() {}, finish() {},
+      before() {}, finish() {}, measuredUsd: () => measuredUsd?.(live),
       record(model, usage) {
         const spend = measuredSpend(model, "openai-compat", usage, prices);
-        if (spend.usd === null || spend.tokens === null) { missing++; return; }
-        live.add(spend.usd);
-        liveTokens += spend.tokens;
+        if (spend.usd === null || spend.tokens === null) missing++;
+        if (spend.usd !== null) live.add(spend.usd);
+        if (spend.tokens !== null) liveTokens += spend.tokens;
       },
     },
     integrations: { custom: { notes: { type: "http", url: remote.url, headers: {} } } } });
   const completed = await events.until((event) => event.type === "turn.completed");
   expect(completed).toMatchObject({ ok: true });
-  if (completed.type !== "turn.completed" || !completed.usage) throw new Error("turn did not report usage");
+  if (completed.type !== "turn.completed") throw new Error("turn did not complete");
+  expect(rounds).toBe(roundCount);
+  expect(remote.calls).toHaveLength(roundCount - 1);
+  return { completed, events, trace, threadId, instance, dataDir, live, liveTokens, missing };
+}
+
+const measured = { prompt_tokens: 10, completion_tokens: 2 };
+it.each([
+  { name: "missing final usage", stream: false, rounds: [measured, undefined], expected: { input: 10, output: 2, partial: true } },
+  { name: "missing first usage", stream: true, rounds: [undefined, measured], expected: { input: 10, output: 2, partial: true } },
+  { name: "missing output", stream: false, rounds: [measured, { prompt_tokens: 7 }], expected: { input: 10, output: 2, partial: true } },
+  { name: "zero before missing input", stream: true, rounds: [{ prompt_tokens: 0, completion_tokens: 0 }, { completion_tokens: 3 }], expected: { input: 0, output: 0, partial: true } },
+  { name: "no usage at all", stream: false, rounds: [undefined, undefined], expected: undefined },
+])("keeps reported token pairs across tool rounds with $name", async ({ stream, rounds, expected }) => {
+  const { completed } = await runToolTurn(stream, round => rounds[round]);
+  expect(completed.usage).toEqual(expected);
+});
+
+it("carries only the measured request cost into the partial-turn cap subtotal", async () => {
+  const { completed } = await runToolTurn(false, round => round === 0 ? measured : undefined, () => ({ cost: 0.6 }));
+  const tokens = ledgerTokens(completed.usage, completed);
+  expect(tokens).toMatchObject({ input: 10, output: 2, tokensPartial: true, capCostUsd: 0.6 });
+  const row = { ...tokens, driverKind: "openai-compat", model: MODEL, costUsd: null };
+  expect(ledgerCost(row, null)).toEqual({ costUsd: null, capCostUsd: 0.6 });
+  expect(ledgerCost({ ...row, usageIncomplete: completed.usageIncomplete }, prices)).toEqual({ costUsd: null, capCostUsd: 0.6 });
+});
+
+it.each([false, true])("retains a reported subtotal even when token coverage is independent (pairs %s)", async pairs => {
+  const { completed, dataDir, threadId, instance } = await runToolTurn(false, round =>
+    ({ ...(pairs ? measured : {}), ...(round === 0 ? { cost: 0.6 } : {}) }), () => ({ cost: 0.6 }));
+  expect(completed.cost).toBeNull();
+  expect(completed.usage).toEqual(pairs ? { input: 20, output: 4 } : undefined);
+  const now = new Date();
+  const row = { at: now.toISOString(), botId: "bot", botName: "Bot", threadId, instanceId: instance.instanceId,
+    driverKind: "openai-compat", model: MODEL, ...ledgerTokens(completed.usage, completed),
+    tokensReported: !!completed.usage, costUsd: null, trigger: { kind: "owner" as const } };
+  const priced = ledgerCost({ ...row, partialCost: completed.partialCost, usageIncomplete: completed.usageIncomplete }, null);
+  expect(await appendUsage(dataDir, { ...row, ...priced })).toBe(true);
+  resetUsageTotalsForTests();
+  expect(usageTotals(dataDir, now).server.day).toEqual({ usd: 0.6, tokens: pairs ? 24 : 0 });
+  expect(usageTotals(dataDir, now).bots.get("bot")?.month.usd).toBe(0.6);
+  expect(readUsage(dataDir, { from: new Date(+now - 1), to: new Date(+now + 1) })[0])
+    .toMatchObject({ tokensReported: pairs, costUsd: null, capCostUsd: 0.6 });
+});
+
+it("keeps a partial receipt below the cap until the final decimal is paid, including after reload", async () => {
+  const rounds = [{ cost: 0.44999999999999996 }, { cost: 3e-17 }, undefined];
+  const { completed, dataDir, threadId, instance, live } = await runToolTurn(false, round => rounds[round], total => total.receipt(), rounds.length);
+  expect(live.reaches(0.45)).toBe(false);
+  expect(completed).toMatchObject({ cost: null, capCostUsd: 0.45, capCostUsdExact: "44999999999999999e-17" });
+  expect(completed.costUsdExact).toBeUndefined();
+  const now = new Date();
+  const row = { at: now.toISOString(), botId: "bot", botName: "Bot", threadId, instanceId: instance.instanceId,
+    driverKind: "openai-compat", model: MODEL, ...ledgerTokens(completed.usage, completed),
+    tokensReported: false, costUsd: null, trigger: { kind: "owner" as const } };
+  const reached = (usd = 0) => capStates({ server: { dailyUsd: 0.45 }, bots: { bot: { monthlyUsd: 0.45 } } },
+    dataDir, now, {}, "bot", [{ bot: "bot", usd: new UsdTotal().add(usd), tokens: 0 }]).map(state => state.reached);
+  const writing = appendUsage(dataDir, row);
+  noteUsage(dataDir, row, writing);
+  expect(reached()).toEqual([false, false]);
+  expect(reached(1e-17)).toEqual([true, true]);
+  expect(await writing).toBe(true);
+  resetUsageTotalsForTests();
+  expect(reached()).toEqual([false, false]);
+  expect(reached(1e-17)).toEqual([true, true]);
+});
+
+it("keeps a complete mixed receipt when a paid round omits tokens", async () => {
+  const { completed } = await runToolTurn(false, round => round === 0 ? { cost: 0.15 } : measured, total => total.receipt());
+  expect(completed.usage).toEqual({ input: 10, output: 2, partial: true });
+  expect(completed.capCostUsd).toBe(0.15014);
+  const row = { driverKind: "openai-compat", model: MODEL, ...ledgerTokens(completed.usage, completed),
+    costUsd: completed.cost, partialCost: completed.partialCost, usageIncomplete: completed.usageIncomplete };
+  expect(ledgerCost(row, prices)).toEqual({ costUsd: 0.15014, costSource: "estimated" });
+});
+
+it.each(cases)("books $name through runtime events into the ledger and caps", async ({ stream, cached, expected, cost, tokens, reported, omit }) => {
+  const { completed, events, trace, threadId, instance, dataDir, live, liveTokens, missing } =
+    await runToolTurn(stream, round => round === omit ? undefined : ({
+      cost: reported?.[round], prompt_tokens: 1_000, completion_tokens: 100,
+      ...(cached[round] === undefined ? {} : { prompt_tokens_details: { cached_tokens: cached[round] } }),
+    }), undefined, cached.length);
+  if (!completed.usage) throw new Error("turn did not report usage");
+  if (omit === undefined) expect(completed.usage).not.toHaveProperty("partial");
+  else expect(completed.usage.partial).toBe(true);
   const fullyReported = reported?.every(value => value !== undefined);
   expect(completed.cost).toBe(fullyReported ? cost : null);
-  expect(rounds).toBe(cached.length);
-  expect(remote.calls).toHaveLength(cached.length - 1);
 
   const now = new Date();
   const row = { at: now.toISOString(), botId: "bot", botName: "Bot", threadId, instanceId: instance.instanceId,
-    driverKind: "openai-compat", model: MODEL, ...completed.usage, costUsd: completed.cost,
+    driverKind: "openai-compat", model: MODEL, ...ledgerTokens(completed.usage, completed), costUsd: completed.cost,
     costUsdExact: completed.costUsdExact, trigger: { kind: "owner" as const } };
   const priced = { ...row, ...ledgerCost({ ...row, partialCost: completed.partialCost, usageIncomplete: completed.usageIncomplete }, prices), ...trace.settle(threadId) };
   if (cost === null) {
@@ -142,7 +223,7 @@ it.each(cases)("books $name through runtime events into the ledger and caps", as
     expect(await appendUsage(dataDir, priced)).toBe(true);
     const rows = readUsage(dataDir, { from: new Date(now.getTime() - 1), to: new Date(now.getTime() + 1) });
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ input: 1_000, output: 100, cachedInput: expected, usageStatus: "partial", costUsd: null });
+    expect(rows[0]).toMatchObject({ input: 1_000, output: 100, cachedInput: expected, tokensPartial: true, usageStatus: "partial", costUsd: null });
     expect(rows[0]).not.toHaveProperty("costSource");
     expect(usageTotals(dataDir, now).server.day).toEqual({ usd: 0, tokens });
     return;

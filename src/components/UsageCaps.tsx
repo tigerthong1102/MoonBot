@@ -7,6 +7,7 @@ import { cn } from "@/lib/cn";
 import { activeLocale, documentLanguage, t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import { formatTokens, formatUsd } from "@/lib/usage";
+import { usageBotNames } from "@/lib/usage-bot-names";
 import { Select } from "./Select";
 import { Card } from "./SettingsPrimitives";
 
@@ -141,8 +142,13 @@ function CapsForm({ view, onSaved }: { view: UsageCapView; onSaved?: () => void 
     setBots(botRows(view));
   }, [saved]);
 
-  const botName = (botId: string | undefined) => storeBots?.find((bot) => bot.id === botId)?.name ?? t("usage.caps.goneBot");
-  const free = (storeBots ?? []).filter((bot) => !bot.hidden && !bots.some((row) => row.botId === bot.id));
+  const names = usageBotNames(storeBots ?? []);
+  const archived = usageBotNames(storeBots ?? [], "archived");
+  const botName = (botId: string | undefined) => {
+    const name = archived.get(botId ?? "");
+    return name ? t("sidebar.bot.archived", { name }) : names.get(botId ?? "") ?? t("usage.caps.goneBot");
+  };
+  const free = (storeBots ?? []).filter((bot) => names.has(bot.id) && !bots.some((row) => row.botId === bot.id));
 
   const save = async () => {
     if (saving) return;
@@ -210,7 +216,7 @@ function CapsForm({ view, onSaved }: { view: UsageCapView; onSaved?: () => void 
               <Plus size={13} />
               <Select size="sm" value="" onChange={(event) => { const botId = event.target.value; if (botId) setBots((current) => [...current, { botId, draft: draftOf(undefined) }]); }} disabled={saving} aria-label={t("usage.caps.addBot")}>
                 <option value="">{t("usage.caps.addBot")}</option>
-                {free.map((bot) => <option key={bot.id} value={bot.id}>{bot.name}</option>)}
+                {free.map((bot) => <option key={bot.id} value={bot.id}>{botName(bot.id)}</option>)}
               </Select>
             </label>
           )}

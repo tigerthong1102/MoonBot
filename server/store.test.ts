@@ -1016,6 +1016,26 @@ describe("Store", () => {
     expect(kept?.lastTurn).not.toHaveProperty("cachedInput");
   });
 
+  it("persists missing and partial token coverage separately from the last turn and context", () => {
+    const store = new Store(selection);
+    const bot = store.createBot();
+    const context = { tokens: 142_000, window: 272_000 };
+    store.addTaskUsage(bot.id, bot.threadId, { costUsd: null, context });
+    expect(store.addTaskUsage(bot.id, bot.threadId, { costUsd: null })).toMatchObject({
+      tokenCoverage: "missing", turns: 2, lastTurn: { tokenCoverage: "missing" }, context,
+    });
+    expect(store.addTaskUsage(bot.id, bot.threadId, { input: 11, output: 2, partial: true, costUsd: 0.02 })).toMatchObject({
+      tokenCoverage: "partial", turns: 3, lastTurn: { tokenCoverage: "partial" }, context,
+    });
+    flushLaterSaves();
+    const reloaded = new Store(selection);
+    const result = reloaded.addTaskUsage(bot.id, bot.threadId, { input: 4, output: 1, costUsd: null });
+    expect(result).toMatchObject({
+      tokenCoverage: "partial", input: 15, output: 3, turns: 4, costUsd: 0.02, context,
+      lastTurn: { input: 4, output: 1, tokenCoverage: "complete" },
+    });
+  });
+
   it("chain-inserts a late turn artifact after its anchor without stealing the leaf", () => {
     const store = new Store(selection);
     const bot = store.createBot();

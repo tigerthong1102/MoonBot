@@ -49,6 +49,7 @@ class MobilePlus internal constructor(
     private val imageModels: Set<String>? = null,
     internal val chatScope: String? = null,
     val autoRenew: Boolean? = null,
+    private val creditAvailable: Boolean = false,
 ) {
     val name: String get() = "Startup AI " + requireNotNull(PlanModels.tierName(tier))
 
@@ -67,13 +68,16 @@ class MobilePlus internal constructor(
             hasConfirmedExhaustion(System.currentTimeMillis())
 
     internal fun hasConfirmedExhaustion(now: Long) =
-        ends > now && (next == null || next > now) && exhausted && remaining == 0.0 &&
+        ends > now && (next == null || next > now) && exhausted && !creditAvailable && remaining == 0.0 &&
             !reconciling && !settling && !receiptReview
 
     fun supportsImages(model: String) = images && model in models && imageModels?.contains(model) != false
 
+    val hasAllowance: Boolean get() = remaining > 0 ||
+        (creditAvailable && chatScope != null && !exhausted && !settling && !receiptReview && !reconciling)
+
     fun canSend(model: String) =
-        ends > System.currentTimeMillis() && !settling && !receiptReview && remaining > 0 && model in models
+        ends > System.currentTimeMillis() && !settling && !receiptReview && hasAllowance && model in models
 
     companion object {
         private val modelID = Regex("~?[a-zA-Z0-9_-][a-zA-Z0-9_.-]*/[a-zA-Z0-9_-][a-zA-Z0-9_.+~-]*(?::[a-zA-Z0-9_-]+)?")
@@ -125,7 +129,8 @@ class MobilePlus internal constructor(
                     JsonPrimitive(true) -> true
                     JsonPrimitive(false) -> false
                     else -> null
-                })
+                },
+                creditAvailable = flag("creditAvailable"))
         }
     }
 }

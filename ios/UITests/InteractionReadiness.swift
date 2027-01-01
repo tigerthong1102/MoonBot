@@ -21,7 +21,7 @@ extension XCUIApplication {
     }
 
     // UIKit may publish an element while its activation point is still moving.
-    func hasStableVisibleFrame(_ target: XCUIElement) async throws -> Bool {
+    func hasStableVisibleFrame(_ target: XCUIElement, requireHitTarget: Bool = false) async throws -> Bool {
         var previous: CGRect?
         return try await waitForReadiness(within: .seconds(5)) {
             guard state == .runningForeground, target.exists else {
@@ -34,7 +34,7 @@ extension XCUIApplication {
                 return false
             }
             defer { previous = current }
-            return previous == current
+            return previous == current && (!requireHitTarget || target.isHittable)
         }
     }
 }

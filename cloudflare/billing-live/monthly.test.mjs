@@ -230,6 +230,11 @@ test('abandoned checkout expires after provider reread, unknown checkout stays h
   session.payment_id=session.payment_status=null;
   now += 2*hour;
   await f.service.tick();
+  assert.equal((await f.service.status(buyer)).pending,true);
+  assert.equal(f.query("SELECT count(*) n FROM orders WHERE state='expired'").n,0);
+  Object.assign(session,{payment_id:'pay_processing',payment_status:'failed'});
+  now += 2*hour;
+  await f.service.tick();
   assert.equal((await f.service.status(buyer)).pending,false);
   assert.equal(f.query("SELECT count(*) n FROM orders WHERE state='expired'").n,1);
   f.flags.lost = true;
@@ -1093,6 +1098,12 @@ test('monthly management is opt-in and binds each upgrade quote to buyer, usage,
   const {service,selection,requests}=f;
   const manage=(input,who=buyer)=>service.manage(who,input);
   assert.equal((await service.status(buyer,proPlan.id)).management,undefined);
+  const estimate=(await service.status(buyer,proPlan.id)).estimate;
+  assert.equal(estimate?.target,proPlan.id);
+  assert.equal(estimate.list,proPlan.amount);
+  assert.equal(estimate.amount+estimate.credit,estimate.list);
+  assert.ok(estimate.credit>0);
+  assert.equal((await service.status(buyer,estimate.from)).estimate,undefined);
   await assert.rejects(manage({...await selection(proPlan),action:'quote'}));
   assert.equal(requests.length,0);
   f.env.MONTHLY_PLAN_CHANGES='enabled';
@@ -1309,7 +1320,9 @@ test('monthly management schedules a downgrade, keeps the original plan or stops
   const keep=await f.selection(proPlan);
   assert.equal(keep.action,'keep');
   assert.equal((await f.service.status(buyer,proPlan.id)).management.scheduled,starter.id);
+  assert.deepEqual((await f.service.status(buyer)).allowedTiers,[proPlan.id]);
   await apply(keep);
+  assert.equal((await f.service.status(buyer)).allowedTiers,undefined);
   await assert.rejects(apply(keep));
   const cancel=await f.selection(proPlan);
   assert.equal(cancel.action,'cancel');
@@ -2141,10 +2154,12 @@ for(const scheduled of [false,true])test('a frozen buyer can stop renewal after 
   const downgrade=await f.selection(starter);
   f.flags.changeLimited=true;
   assert.deepEqual(await f.service.manage(buyer,downgrade),{retryAfter:120});
+  assert.deepEqual((await f.service.status(buyer)).allowedTiers,[]);
   delete f.flags.changeLimited;
   f.advance(120000);
   for(let i=0;i<3;i++){await f.service.tick();f.advance(30000)}
   assert.equal((await f.selection(starter)).action,'change');
+  assert.deepEqual((await f.service.status(buyer)).allowedTiers,[starter.id]);
   await f.service.hook(...f.delivery('dispute.lost',{payment_id:f.session.payment_id}));
   const service=await f.restart();
   await service.tick();
@@ -2413,7 +2428,18 @@ for (const first of ['active', 'cancelled']) {
       status:'canceled', eligible:true, ready:false, autoRenew:false, pending:0,
       grants:1, writes:['POST'],
     });
-    assert.ok((await f.purchase(buyer, proPlan)).id);
+    const newSession = await f.purchase(buyer, proPlan);
+    const count = f.sessions.size;
+    const resumed = await f.service.status(buyer);
+    assert.equal(resumed.hadPaidPeriod, true);
+    assert.equal(resumed.paid, false);
+    assert.equal(resumed.ready, false);
+    assert.equal(resumed.resumePlan, proPlan.id);
+    assert.deepEqual(await planForUser({request:async()=>resumed},buyer,'status',{},'native'),
+      {ready:false,resumePlan:proPlan.id});
+    assert.equal((await f.service.status(buyer, starter.id)).eligible, false);
+    assert.equal((await f.purchase(buyer, proPlan)).id, newSession.id);
+    assert.equal(f.sessions.size, count);
   });
 }
 
@@ -2560,4 +2586,67 @@ test('a retired downgrade cannot be used to deliver a different product', async 
   assert.equal(f.query('SELECT nextPlan FROM ai_contracts').nextPlan, null);
   assert.equal(f.query('SELECT plan FROM hosted_ending_products').plan, starter.id);
   assert.equal((await f.service.status(buyer, ultra.id)).ready, false);
+});
+
+test('first unpaid session remains resumable on the original plan without creating a second order',async t=>{
+ const f=await fixture(t);
+ await f.purchase();
+ assert.equal((await f.service.status(buyer)).resumePlan,'starter');
+ assert.equal((await f.service.status(buyer,'starter')).eligible,true);
+ assert.equal((await f.service.status(buyer,'plus')).eligible,false);
+ await f.service.checkout(buyer,'starter',terms(starter));
+ assert.equal(f.sessions.size,1);
+});
+
+for (const observed of ['webhook','readback','processing']) {
+  test('monthly resume waits for payment reconciliation after '+observed,async t=>{
+    let now=Date.now();
+    t.mock.method(Date,'now',()=>now);
+    const f=await fixture(t);
+    const session=await f.purchase();
+    const other=user('unpaid');
+    await f.purchase(other);
+    if (observed==='processing') {
+      Object.assign(session,{payment_id:'pay_processing',payment_status:'processing'});
+    } else {
+      const payment=f.pay(session);
+      if (observed==='webhook') {
+        assert.equal(await f.service.hook(...f.delivery('payment.succeeded',payment)),202);
+        session.payment_id=session.payment_status=null;
+      }
+    }
+    now+=20000;
+    for (const load of [()=>f.service,f.init]) {
+      const service=await load();
+      const status=await service.status(buyer,starter.id);
+      assert.equal(status.pending,true);
+      assert.equal(status.ready,false);
+      assert.equal(status.eligible,false);
+      assert.equal(status.resumePlan,undefined);
+      const client=routes({PRIVATE_CONFIG:'{}',MONTHLY_CONFIG:'configured',MONTHLY:{getByName:()=>service}});
+      assert.deepEqual(await planForUser(client,buyer,'status',{},'native'),
+        {ready:false,paid:false,pending:true,review:false});
+      assert.equal((await service.status(other)).resumePlan,starter.id);
+    }
+    if (observed==='processing') {
+      session.payment_status='failed';
+      now+=60000;
+      assert.equal((await f.service.status(buyer)).resumePlan,starter.id);
+      assert.equal((await f.purchase()).id,session.id);
+    }
+    assert.equal(f.sessions.size,2);
+  });
+}
+
+test('do not advertise an old checkout before attributing an ID-only payment',async t=>{
+  const f=await fixture(t);
+  const session=await f.purchase();
+  const payment=f.pay(session);
+  session.payment_id=session.payment_status=null;
+  assert.equal(await f.service.hook(...f.delivery('payment.succeeded',{payment_id:payment.payment_id})),202);
+  const service=await f.init();
+  assert.equal((await service.status(buyer)).resumePlan,undefined);
+  await service.tick();
+  assert.equal((await service.status(buyer)).paid,true);
+  assert.equal(f.sessions.size,1);
 });

@@ -304,6 +304,9 @@ struct DirectChatView: View {
                             }
                             .accessibilityElement(children: .combine)
                             .id(message.id)
+                            if let usage = message.usage {
+                                tokenRows(usage.input, usage.output)
+                            }
                         }
                     }
                 }
@@ -875,7 +878,7 @@ struct DirectChatView: View {
                 let answer = try await DirectChatTransport().send(credential, messages: outgoing)
                 guard !Task.isCancelled, sharingAllowed, inHome == home.active,
                       inHome.scope == session.providerHomeScope else { return }
-                transcript.accept(turn, reply: answer.text, newThread: newThread)
+                transcript.accept(turn, reply: answer.text, newThread: newThread, usage: answer.usage)
                 if answer.incomplete { error = .incomplete }
                 draft = ""
             } catch {

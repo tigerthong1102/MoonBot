@@ -287,3 +287,60 @@ describe("the limit clock after a restart, a clock change or a failed read", () 
     instance.stop();
   });
 });
+
+it("drops readings from a previous sign-in even when they arrive after the switch", async () => {
+  vi.useFakeTimers({ now: NOW });
+  let since = NOW - MINUTE;
+  const sample = (used: number) => usage([used, NOW + HOUR], [0, NOW + 2 * HOUR]);
+  let finish!: (report: PlanUsageReport) => void;
+  const original = sample(80);
+  const load = vi.fn(async (_accounts: unknown, force: boolean) => force ? sample(30) : original);
+  const clock = new LimitResetClock({ accounts: () => accounts, usageSince: () => since, loadUsage: load });
+  await clock.ensureFresh();
+  expect(clock.limit("claude")?.usedPercent).toBe(80);
+  load.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  const pending = clock.refresh(false);
+  since = NOW + 500;
+  vi.setSystemTime(NOW + 1000);
+  expect(clock.report().engines).toEqual([]);
+  finish(original);
+  await pending;
+  expect(clock.report().engines).toEqual([]);
+  await clock.ensureFresh();
+  expect(load).toHaveBeenLastCalledWith(accounts, true);
+  expect(clock.limit("claude")?.usedPercent).toBe(30);
+  clock.noteUsage(original);
+  expect(clock.limit("claude")?.usedPercent).toBe(30);
+  await clock.ensureFresh();
+  expect(load).toHaveBeenCalledTimes(3);
+});
+
+it("never renews an old live percentage when the provider read throws", async () => {
+  vi.useFakeTimers({now:NOW});
+  const clock = new LimitResetClock({accounts: () => accounts, loadUsage: async () => { throw Error("offline"); }});
+  clock.noteUsage(usage([80, NOW+HOUR], [20, NOW+2*HOUR]));
+  vi.setSystemTime(NOW+MINUTE);
+  await clock.refresh(true);
+  expect(clock.limit("claude")?.checkedAt).toBe(NOW);
+});
+
+it("shares one follow-up read when two refreshes arrive during the previous login's request", async () => {
+  vi.useFakeTimers({ now: NOW });
+  let since = NOW - MINUTE;
+  let finish!: (report: PlanUsageReport) => void;
+  const sample = (used: number) => usage([used, NOW + HOUR], [0, NOW + 2 * HOUR]);
+  const before = sample(80);
+  const load = vi.fn(async () => sample(30))
+    .mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  const clock = new LimitResetClock({ accounts: () => accounts, usageSince: () => since, loadUsage: load });
+  const old = clock.refresh(false);
+  since = NOW + 500;
+  vi.setSystemTime(NOW + 1000);
+  const manual = clock.refresh(true);
+  const background = clock.ensureFresh();
+  finish(before);
+  await Promise.all([old, manual, background]);
+  expect(load).toHaveBeenCalledTimes(2);
+  expect(load).toHaveBeenLastCalledWith(accounts, true);
+  expect(clock.limit("claude")?.usedPercent).toBe(30);
+});

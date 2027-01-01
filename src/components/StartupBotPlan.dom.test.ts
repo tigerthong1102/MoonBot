@@ -97,6 +97,35 @@ it('uses the verified plan from the web home composer and preserves the chosen m
  expect(node.querySelector('details')?.textContent).toContain('Chữ đầu tiên');
  expect(node.querySelector('textarea')!.value).toBe('');
 });
+it('sends on verified credit at zero weekly balance and blocks again when the credit clears',async()=>{
+ vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
+ const scope="a".repeat(64), posted=vi.fn();
+ let extra: Record<string,unknown> = {creditAvailable:true,settling:true};
+ vi.mocked(serverFetch).mockImplementation(async(_,options)=>{
+   if(options?.method==="POST"){
+     posted(JSON.parse(String(options.body)));
+     extra={exhausted:true};
+     return Response.json({reply:"OK"});
+   }
+   return Response.json({...full,remaining:0,chatScope:scope,canPrepare:false,...extra});
+ });
+ const node=document.body.appendChild(document.createElement("div"));root=createRoot(node);
+ await act(async()=>root.render(createElement(StartupBotPlan,{home:true,draft:"Hello"})));
+ const send=()=>node.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+ expect(send().disabled).toBe(true);
+ for(const state of [{creditAvailable:"true"},{creditAvailable:true,receiptReview:true},{creditAvailable:true,reconciling:true}]){
+   extra=state;
+   await act(async()=>{window.dispatchEvent(new Event("focus"))});
+   expect(send().disabled).toBe(true);
+ }
+ extra={creditAvailable:true};
+ await act(async()=>{window.dispatchEvent(new Event("focus"))});
+ expect(send().disabled).toBe(false);
+ expect(node.textContent).not.toContain(t("paidChat.exhausted"));
+ await act(async()=>send().click());
+ expect(posted).toHaveBeenCalledExactlyOnceWith({text:"Hello",model:"openrouter/auto",stream:true,chatScope:scope,id:expect.any(String)});
+ expect(node.textContent).toContain(t("paidChat.exhausted"));
+});
 it('defaults to Smart Auto and searches live models and directory',async()=>{
  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
  vi.mocked(serverFetch).mockImplementation(async()=>Response.json({...full,models:['deepseek/deepseek-v4-flash','openrouter/auto','openai/gpt-6.3-astra'],directory:['media/video-demo']}));

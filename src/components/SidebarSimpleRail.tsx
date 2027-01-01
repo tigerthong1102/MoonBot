@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode } from "react";
 
 import { t } from "@/lib/i18n";
 
+import { AccountQuota } from "./AccountQuota";
 import { SidebarConnectApps } from "./SidebarConnectApps";
 import { SidebarPlaceStatus, useSimplePlace } from "./SidebarFooter";
 import { SidebarInboxButton } from "./SidebarInboxRow";
@@ -38,6 +39,7 @@ export function SimpleRailFooter({ owner = null, archived }: {
     <div data-sidebar-rail-footer="" className="relative flex flex-col items-center gap-2 px-2 pb-4 pt-2">
       <SidebarConnectApps circle />
       <UpdateIndicator />
+      <AccountQuota />
       <SidebarProfileMenu iconOnly rail simple={account} />
       <SidebarPlaceStatus place={place} className="absolute bottom-3 left-full z-40 ml-2 w-56 rounded-md bg-menu px-2 py-1 text-[12px] leading-4 shadow-lg" />
     </div>

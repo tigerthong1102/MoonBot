@@ -305,6 +305,20 @@ class TranscriptLayoutTest {
 
 class SearchPolicyTest {
     @Test
+    fun usageLabelsMatchTheVisibleDirectoryWithoutDisplayingIdentifiers() {
+        val agents = listOf(
+            bot("secret-z", "Research", "").copy(section = "Sales"),
+            bot("secret-a", "RESEARCH", ""),
+            bot("hidden", "Research").copy(hidden = true),
+            bot("private", "Research"),
+            bot("solo", "Writer"),
+        )
+        val expected = mapOf("bot:secret-z" to "Research · #2 · Sales", "bot:secret-a" to "RESEARCH · #1", "bot:solo" to "Writer")
+        assertEquals(expected, usageBotNames(agents))
+        assertEquals(expected, usageBotNames(agents.reversed()))
+    }
+
+    @Test
     fun largeDirectoryKeepsOneRowPerVisibleBotAndDisambiguatesOnlyMatchingNames() {
         val agents = (1..100).map { index ->
             val id = "private-identity-$index"

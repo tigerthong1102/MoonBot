@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { daysBetween, insightReadRange, summarizeInsights, validTimeZone } from "./usage-insights.ts";
+import { daysBetween, insightReadRange, summarizeInsights, usageReportRange, validTimeZone } from "./usage-insights.ts";
 import type { UsageRow } from "./usage-ledger.ts";
 
 const row = (at: string, extra: Partial<UsageRow> = {}): UsageRow => ({
@@ -7,7 +7,71 @@ const row = (at: string, extra: Partial<UsageRow> = {}): UsageRow => ({
   input: 1_000, output: 200, cachedInput: 400, costUsd: 0.5, trigger: { kind: "owner" }, ...extra,
 });
 
+describe("usageReportRange", () => {
+  const report = (day: string, tz?: string) => usageReportRange(new URLSearchParams({ from: day, to: day, ...(tz && { tz }) }));
+
+  it("matches local insights across the UTC boundary and preserves the paired UTC default", () => {
+    const day = "2026-12-29";
+    const zone = "Asia/Ho_Chi_Minh";
+    const result = report(day, zone)!;
+    expect(result.from.toISOString()).toBe("2026-12-28T17:00:00.000Z");
+    expect(result.to.toISOString()).toBe("2026-12-29T16:59:59.999Z");
+    expect(result.localDay?.("2026-12-28T18:00:00.000Z")).toBe(day);
+    expect(report(day)?.from.toISOString()).toBe("2026-12-29T00:00:00.000Z");
+    expect(report(day, "bad/zone")).toBeNull();
+    expect(report("2026-12-42", zone)).toBeNull();
+  });
+
+  it.each([["2026-03-08", 23], ["2026-11-01", 25]] as const)("covers the whole local day on %s", (day, hours) => {
+    const result = report(day, "America/New_York")!;
+    expect(result.to.getTime() - result.from.getTime() + 1).toBe(hours * 3600000);
+  });
+});
+
 describe("summarizeInsights", () => {
+  it("uses the ledger date when a turn starts before local midnight", () => {
+    const rows = [row("2026-12-28T17:01:00Z", { startedAt: "2026-12-28T16:59:00Z" })];
+    const report = (day: string) => summarizeInsights(rows, { from: day, to: day }, "Asia/Ho_Chi_Minh");
+    expect(report("2026-12-28").totals.turns).toBe(0);
+    const today = report("2026-12-29");
+    expect(today.totals.turns).toBe(1);
+    expect(today.previous.turns).toBe(0);
+    expect(today.buckets[0]!.turns).toBe(1);
+  });
+
+  it("keeps the measured part of a multi-request turn without implying a complete total", () => {
+    const rows = [row("2026-11-03T14:10:00Z", { input: 10, cachedInput: 0, output: 2, tokensReported: true, tokensPartial: true })];
+    const result = summarizeInsights(rows, { from: "2026-11-03", to: "2026-11-03" }, "UTC");
+    const key = result.models[0]!.key;
+    expect(result.buckets[14]!.models[key]).toBe(12);
+    expect(result.buckets[14]!.unmeasuredModels?.[key]).toBe(true);
+    for (const group of [result.totals, result.bots[0], result.models[0], result.buckets[14]]) {
+      expect(group).toMatchObject({ turns: 1, unmeasuredTurns: 1, input: 10, output: 2 });
+    }
+  });
+
+  it("tracks missing counts independently of prices, explicit zeroes, dates and grouping", () => {
+    const zero = { input: 0, output: 0, cachedInput: 0 };
+    const at = "2026-11-03T14:10:00Z";
+    const insights = summarizeInsights([
+      row(at, { input: 10, output: 4, cachedInput: 3 }),
+      row(at, { ...zero, tokensReported: false }),
+      row("2026-11-03T15:10:00Z", { ...zero, botId: "zero", tokensReported: true }),
+      row("2026-11-02T15:10:00Z", zero),
+    ], { from: "2026-11-03", to: "2026-11-03" }, "UTC");
+    expect(insights.totals).toMatchObject({ input: 7, cachedInput: 3, output: 4, costUsd: 1.5, turns: 3, unmeasuredTurns: 1 });
+    expect(insights.previous).toMatchObject({ turns: 1, unmeasuredTurns: 1 });
+    expect(insights.buckets[14]).toMatchObject({ turns: 2, unmeasuredTurns: 1 });
+    const key = insights.models[0]!.key;
+    expect(insights.buckets[14]!.unmeasuredModels).toEqual({ [key]: true });
+    expect(insights.buckets[14]!.models[key]).toBe(11);
+    expect(insights.buckets[15]!.models[key]).toBe(0);
+    expect(insights.buckets[15]!.unmeasuredTurns ?? 0).toBe(0);
+    expect(insights.bots[0]).toMatchObject({ turns: 2, unmeasuredTurns: 1 });
+    expect(insights.bots[1]!.unmeasuredTurns ?? 0).toBe(0);
+    expect(insights.models[0]).toMatchObject({ turns: 3, unmeasuredTurns: 1 });
+  });
+
   it("buckets by the viewer's local day, zero-fills the period and compares it with the days before", () => {
     const rows = [
       row("2026-11-02T20:00:00Z"), // Nov 3 in Kolkata
@@ -33,6 +97,21 @@ describe("summarizeInsights", () => {
     expect(insights.buckets).toHaveLength(24);
     expect(insights.buckets[14]).toMatchObject({ start: "2026-11-03T14", turns: 1 });
     expect(insights.totals).toMatchObject({ costUsd: null, unpriced: 1 });
+    expect(insights.models[0]).toMatchObject({ costUsd: null, unpriced: 1 });
+    expect(insights.buckets[14]!.modelCosts).toEqual({});
+    expect(insights.buckets[14]!.unpricedModels).toEqual({ [insights.models[0]!.key]: true });
+  });
+
+  it("keeps a measured zero separate from an unpriced turn of the same model", () => {
+    const day = "2026-11-03";
+    const insights = summarizeInsights([
+      row(day + "T14:10:00Z", { costUsd: 0 }),
+      row(day + "T14:11:00Z", { costUsd: null }),
+    ], { from: day, to: day }, "UTC");
+    const model = insights.models[0]!;
+    expect(model).toMatchObject({ costUsd: 0, unpriced: 1, turns: 2 });
+    expect(insights.buckets[14]!.modelCosts).toEqual({ [model.key]: 0 });
+    expect(insights.buckets[14]!.unpricedModels).toEqual({ [model.key]: true });
   });
 
   it("separates billed spend from subscription-covered plan value without floating-point residue", () => {

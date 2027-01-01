@@ -18,7 +18,7 @@ function modelLabel(id:string){
   .replace(/(\d)-(astra|sol|terra|flash|luna|pro|mini|carbon|argon|neon|hydrogen)/,"$1 $2")
   .replace(/(opus|sonnet|haiku)-(\d)/,"$1 $2").replaceAll(/\b[a-z]/g,c=>c.toUpperCase());
 }
-type Plan = { ready: true; plan: keyof typeof planNames; autoRenew?: boolean; canPrepare?: boolean; email: string; ends: number; remaining: number;
+type Plan = { ready: true; plan: keyof typeof planNames; autoRenew?: boolean; canPrepare?: boolean; email: string; ends: number; remaining: number; creditAvailable?: boolean;
   models: string[]; attachments?:boolean; images?:boolean; imageModels?:string[]; exhausted?:boolean; chatScope?:string; defaultModel?:string; directory?:string[]; next?: number; settling: boolean; pending?: boolean; review?: boolean; reconciling?: boolean; receiptReview?: boolean; via: "app" | "purchase" };
 // Tab-local metadata only. Never retain prompts, media or identity details in settings.
 let lastReply: {scope:string; ends:number; plan:string; model:string} | undefined;
@@ -148,6 +148,8 @@ export function StartupBotPlan({detail=false,home=false,verifyOnSignIn=false,onM
     (plan.reconciling === true && (plan.settling !== false || plan.receiptReview !== false || plan.remaining === 0))
   );
   const reserved = blocked || !!plan?.reconciling;
+  const noAllowance = !!plan && plan.remaining <= 0 &&
+    !(plan.remaining === 0 && plan.creditAvailable === true && !plan.exhausted && !reserved);
   const [error,setError] = useState("");
   const pending = useRef<{id:string;controller:AbortController}|null>(null);
   useEffect(()=>()=>{pending.current?.controller.abort();pending.current=null},[]);
@@ -158,7 +160,7 @@ export function StartupBotPlan({detail=false,home=false,verifyOnSignIn=false,onM
   const warm = useRef({at:0,key:""});
   // Only the model identifier is needed. Neither text nor conversation history leaves on focus.
   function prepare(chosen:string){
-    if(unverified||!home||!plan||plan.canPrepare===false||plan.ends<=Date.now()||!chosen||pending.current||blocked||plan.remaining<=0)return;
+    if(unverified||!home||!plan||plan.canPrepare===false||plan.ends<=Date.now()||!chosen||pending.current||blocked||noAllowance)return;
     const key=previous.current+"/"+chosen,at=Date.now();
     if(warm.current.key===key && at-warm.current.at<8000)return;
     const attempt={key,at};warm.current=attempt;
@@ -171,7 +173,7 @@ export function StartupBotPlan({detail=false,home=false,verifyOnSignIn=false,onM
   const prime=useRef(prepare);prime.current=prepare;
   useEffect(()=>{
     if(home&&plan?.ready&&model===autoRoute&&!document.hidden&&!unverified&&!concealed)prime.current(model);
-  },[home,model,plan?.email,plan?.plan,plan?.ends,plan?.canPrepare,blocked,unverified,concealed]);
+  },[home,model,plan?.email,plan?.plan,plan?.ends,plan?.canPrepare,blocked,noAllowance,unverified,concealed]);
   useEffect(()=>{
     if(!editing||!text.trim()||busy||!model||!plan?.ready)return;
     const then=lastEdit.current,key=previous.current+"/"+model;
@@ -209,9 +211,9 @@ export function StartupBotPlan({detail=false,home=false,verifyOnSignIn=false,onM
   const [otherSource,setOtherSource]=useState<string>();
   const [eligible,setEligible]=useState(false);
   const [backup,setBackup]=useState<string>();
-  const depleted=!!(plan && plan.remaining<=0 && !reserved);
+  const depleted=noAllowance && !reserved;
   // An interrupted stream, unverified account or outstanding hold does not authorize another charge.
-  const canSwitch=depleted && plan?.exhausted===true && !turns.length && !busy && !checkingAccount && !concealed && !unverified &&
+  const canSwitch=depleted && plan?.exhausted===true && plan.creditAvailable!==true && !turns.length && !busy && !checkingAccount && !concealed && !unverified &&
     !text && !files.pending && !files.payload && !error && !retry && !opened && !showModels && !!backup;
 
   useEffect(()=>{
@@ -325,7 +327,7 @@ export function StartupBotPlan({detail=false,home=false,verifyOnSignIn=false,onM
   const caption=t("paidChat.remaining");
   const question=text.trim()||files.prompt;
   const settingsModel=lastReply && lastReply.scope===plan.chatScope && lastReply.ends===plan.ends && lastReply.plan===plan.plan ? lastReply.model : undefined;
-  const disabled=busy||checkingAccount||!model||plan.ends<=Date.now()||blocked||files.pending||files.denied||!question||text.length>1000||plan.remaining<=0;
+  const disabled=busy||checkingAccount||!model||plan.ends<=Date.now()||blocked||files.pending||files.denied||!question||text.length>1000||noAllowance;
   function stopReply(){
     const active=pending.current;
     if(!active)return;
@@ -405,7 +407,7 @@ export function StartupBotPlan({detail=false,home=false,verifyOnSignIn=false,onM
       {detail?<><b>{planTitle}</b><span>{caption} · {pct}</span></>:title}
     </button>;
   const waiting = reserved;
-  const note = waiting?t("paidChat.reserved"):plan.remaining<=0&&backup&&depleted&&plan.exhausted?t("paidChat.newWorkspace"):plan.remaining<=0?t("paidChat.exhausted"):"";
+  const note = waiting?t("paidChat.reserved"):backup&&depleted&&plan.exhausted?t("paidChat.newWorkspace"):depleted?t("paidChat.exhausted"):"";
   const match=modelMatcher(query);
   const available=new Set(plan.models);
   const groups=new Map<string,string[]>();

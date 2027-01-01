@@ -8,6 +8,7 @@ import type { SidebarDensity } from "@/lib/sidebar-preferences";
 import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
 
 import { AccountMoveStatus, useAccountMoveLine } from "./AccountMove";
+import { AccountQuota } from "./AccountQuota";
 import { CloudRoomCard } from "./CloudRoomCard";
 import { CloudUsageCard } from "./CloudUsageMeter";
 import { endCloudHowTo, useWorkspacePlace, type WorkspacePlace } from "./DesktopWorkspaceSwitcher";
@@ -65,8 +66,9 @@ function SimpleSidebarFooter({ owner, archived }: { owner: string | null; archiv
       <SidebarPlaceStatus place={place} className="mb-2 px-1" />
       <StorageNotice className="mb-2 px-1" />
       <AccountMoveStatus kind={move.kind} place={move.place} retry={move.retry} onOpen={openAccount} className="ps-1" />
-      <div className="flex items-center gap-2 not-first:mt-2">
+      <div className="flex flex-wrap items-center gap-2 not-first:mt-2">
         <SidebarProfileMenu simple={account} />
+        <AccountQuota />
         <DesktopUpdates />
         <SidebarConnectApps />
         <SimpleSkillsButton />
@@ -119,6 +121,7 @@ export function SidebarFooter({ density, simple = false, owner = null, archived,
           <SidebarPhoneButton density={density} onOpen={() => dispatch(phoneSettingsAction())} />
           <div className="flex flex-col items-center justify-center gap-1">
             <UpdateIndicator />
+            <AccountQuota />
             <SidebarProfileMenu iconOnly />
           </div>
         </>
@@ -131,6 +134,7 @@ export function SidebarFooter({ density, simple = false, owner = null, archived,
             <div className="min-w-0 flex-1">
               <SidebarProfileMenu />
             </div>
+            <AccountQuota />
             <DesktopUpdates />
             <SidebarBottomButtons />
           </div>

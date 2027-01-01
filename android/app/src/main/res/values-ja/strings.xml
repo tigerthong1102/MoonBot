@@ -508,7 +508,7 @@
     <string name="twin_profile_review">確認用に保存</string>
     <string name="phone_twin_sensitive">保存する前に認証情報や支払い情報を削除してください。ブロックされた内容は保存されていません。</string>
     <string name="usage_account">アカウント</string>
-    <string name="usage_add_ai_credits">StartupBot クレジット</string>
+    <string name="usage_add_ai_credits">Startup AI Credit を購入</string>
     <string name="usage_billing">お支払い</string>
     <string name="usage_plan_period_end">現在の期間の終了日</string>
     <string name="usage_plan_auto_renew">自動更新日</string>
@@ -647,6 +647,16 @@
     <string name="settings_always_on">オン</string>
     <string name="usage_plan_draft">プランの利用枠で返信案を作成</string>
     <string name="usage_detail_tokens">合計トークン数</string>
+    <string name="quota_day">1 日のトークン数</string>
+    <string name="quota_window_monthly">毎月</string>
+    <string name="quota_month">1 か月のトークン数</string>
+    <string name="quota_unattended">上限に達すると、無人で実行中の処理のみ停止します。</string>
+    <string name="quota_everything">上限に達すると、メッセージの送信を含むすべての処理が停止します。</string>
+    <string name="quota_title">使用状況と上限</string>
+    <string name="quota_left">残り</string>
+    <string name="quota_all_today">今日の全ボット（UTC）</string>
+    <string name="quota_daily_api">StartupBot 経由の本日の API 利用額上限（UTC）</string>
+    <string name="quota_paused">一時停止中</string>
     <string name="usage_detail_input">入力</string>
     <string name="usage_detail_output">出力</string>
     <string name="usage_detail_models">モデル別</string>

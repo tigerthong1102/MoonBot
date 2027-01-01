@@ -13,6 +13,21 @@ beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "omb-group-usage-")); mkdirS
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 describe("group thread accounting", () => {
+  it("distinguishes missing, incomplete and measured zero tokens across months and restarts", () => {
+    write("2026-08", [row("2026-08-02", { tokensReported: true })]);
+    const empty = { input: 0, output: 0, cachedInput: undefined };
+    write("2026-09", [
+      row("2026-09-02", { ...empty, tokensReported: false }),
+      row("2026-09-03", { ...empty, tokensReported: true, threadId: "zero" }),
+      row("2026-09-04", { tokensReported: true, tokensPartial: true, threadId: "some" }),
+    ]);
+    for (const reader of [load(dir), load(dir)]) {
+      expect(reader.forThread("room")).toMatchObject({ input: 100, output: 10, tokenCoverage: "partial", lastTurn: { tokenCoverage: "missing" } });
+      expect(reader.forThread("zero")?.tokenCoverage).toBe("complete");
+      expect(reader.forThread("some")?.tokenCoverage).toBe("partial");
+    }
+  });
+
   it("does no disk work during lookups and rereads only changed months", () => {
     write("2026-08", [row("2026-08-02", { input: 75 })]);
     write("2026-09", [row("2026-09-02", { input: 90 })]);

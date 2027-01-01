@@ -31,5 +31,7 @@ export const SIDEBAR_INLINE = "(min-width: 768px)";
 /** Below Tailwind's md breakpoint: the phone layout, where the sidebar is a full-screen bot list. */
 export const PHONE_LAYOUT = "(max-width: 767.98px)";
 
+export const PHONE_USAGE_LAYOUT = PHONE_LAYOUT + ", (pointer: coarse) and (max-width: 1023px) and (max-height: 500px)";
+
 /** A touch screen, the same test as styles.css's `touch:` variant. */
 export const TOUCH_SCREEN = "(hover: none), (pointer: coarse)";

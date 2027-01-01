@@ -341,26 +341,27 @@ export function periods(ledger, environment, { followWorkspace = false, commerci
     requireState(g && !g.frozen && g.state === "active", "no_active_period");
     return g;
   }
-  function requireAllowance(owner, grantId, amount, ceiling, now = Date.now()) {
+  function allocation(owner, grantId, amount, ceiling, now, key) {
     const g = active(owner, now);
     if (get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='hosted_upgrades'"))
       requireState(!get("SELECT 1 FROM hosted_upgrades WHERE grantId=? AND state='pending'", g.id), "upgrade_pending");
-    requireState(
-      g.id === grantId &&
-        Number.isSafeInteger(amount) &&
-        amount > 0 &&
-        Number.isSafeInteger(ceiling) &&
-        g.spent + amount <= Math.min(ceiling, g.credits, g.ceiling ?? g.credits),
-      "allowance_exhausted",
-    );
-    return g;
+    requireState(g.id === grantId && Number.isSafeInteger(amount) && amount > 0 &&
+      Number.isSafeInteger(ceiling), "allowance_exhausted");
+    const split = key && store.creditSpend?.split(g, amount, now, key);
+    const plan = amount - (split?.extra ?? 0);
+    requireState(Number.isSafeInteger(plan) && plan >= 0 && g.spent + plan <= Math.min(ceiling, g.credits, g.ceiling ?? g.credits) &&
+      (!split || (key.cap === ceiling && g.spent + amount <= ceiling)), "allowance_exhausted");
+    return { g, split, plan };
   }
-  function reserve(owner, grantId, id, model, amount, ceiling, record, funds = store.funding) {
+  function requireAllowance(owner, grantId, amount, ceiling, now = Date.now(), key) {
+    return allocation(owner, grantId, amount, ceiling, now, key).g;
+  }
+  function reserve(owner, grantId, id, model, amount, ceiling, record, funds = store.funding, key) {
     return ledger.tx(() => {
       const now = Date.now();
-      const g = requireAllowance(owner, grantId, amount, ceiling, now);
+      const { g, plan, split } = allocation(owner, grantId, amount, ceiling, now, key);
       requireState(!get("SELECT 1 FROM ai_controls WHERE scope=? AND paused=1", "model:" + model), "model_paused");
-      catalog.admit(g, model, amount, now);
+      catalog.admit(g, model, plan, now);
       requireState(!requestDelay(get, owner, now), "rate_limit");
       coverage("dispatch", funds);
       ledger.assertRequestPayer(owner, id, "managed");
@@ -373,8 +374,9 @@ export function periods(ledger, environment, { followWorkspace = false, commerci
       );
       run("INSERT INTO usage_details(owner,requestId,model) VALUES(?,?,?)", owner, id, model);
       run("INSERT INTO allocations VALUES(?,?,?,?)", owner, id, g.id, amount);
+      if (split) store.creditSpend.hold(g, id, split);
       record?.(amount);
-      run("UPDATE grants SET spent=spent+? WHERE id=?", amount, g.id);
+      run("UPDATE grants SET spent=spent+? WHERE id=?", plan, g.id);
     });
   }
   function noticePolicy() {

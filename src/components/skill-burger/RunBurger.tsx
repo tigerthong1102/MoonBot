@@ -1,4 +1,5 @@
 // Modified for StartupBot.
+import { ActionIcon } from "@/components/ActionIcon";
 import { Check, Plus, X, XCircle } from "lucide-react";
 import { useEffect, useId, useState, type CSSProperties } from "react";
 
@@ -141,7 +142,7 @@ export function RunBurger({ view, summary, everyChat = false, botId, threadId, b
     : failed ? t("skillBurger.pill.stopped")
     : <WithCount template={t("skillBurger.layersMany")} count={ran} />;
   const pillAction = edited
-    ? (editUndone ? undefined : <button type="button" onClick={() => void undo(edited.undo, () => setEditUndone(true))} className={PILL_ACTION}>{t("common.undo")}</button>)
+    ? (editUndone ? undefined : <button type="button" onClick={() => void undo(edited.undo, () => setEditUndone(true))} className={PILL_ACTION} title={t("common.undo")}><ActionIcon label={t("common.undo")} name="Undo2" /></button>)
     : missing && !busy && !live && !added && offer.state !== "undone"
       ? <button type="button" onClick={() => void addPath()} disabled={offer.state === "adding"} title={t("skillBurger.run.addPath", { case: missing.case })} className={PILL_ACTION}><Plus size={12} aria-hidden="true" />{t("skillBurger.pill.addPath")}</button>
       : !live && !failed && view.run ? <span className="flex size-7 shrink-0 items-center justify-center text-success"><Check size={14} aria-label={t("skillBurger.run.done")} /></span> : undefined;
@@ -175,9 +176,7 @@ export function RunBurger({ view, summary, everyChat = false, botId, threadId, b
             <div className="flex w-full items-center gap-2 px-3 text-[13px]">
               <Check size={14} aria-hidden="true" className="shrink-0 text-success" />
               <span className="min-w-0 flex-1 truncate">{t("skillBurger.run.pathAdded", { case: missing!.case })}</span>
-              <button type="button" onClick={() => void undo(offer.undo, () => setOffer({ state: "undone" }))} className="shrink-0 rounded-md px-1.5 py-0.5 font-medium text-accent-text outline-none hover:bg-ink/[0.06] focus-visible:ring-2 focus-visible:ring-accent/60">
-                {t("common.undo")}
-              </button>
+              <button type="button" onClick={() => void undo(offer.undo, () => setOffer({ state: "undone" }))} className="shrink-0 rounded-md px-1.5 py-0.5 font-medium text-accent-text outline-none hover:bg-ink/[0.06] focus-visible:ring-2 focus-visible:ring-accent/60" title={t("common.undo")}><ActionIcon label={t("common.undo")} name="Undo2" /></button>
             </div>
           ) : <span className="px-3 text-[13px] text-ink-secondary">{t("skillBurger.run.pathUndone")}</span>}
         </div>

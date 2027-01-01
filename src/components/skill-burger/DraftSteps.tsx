@@ -1,4 +1,5 @@
 // Modified for StartupBot.
+import { ActionIcon } from "@/components/ActionIcon";
 import { Check, ChevronRight, Users } from "lucide-react";
 import { useState, type KeyboardEvent } from "react";
 
@@ -50,7 +51,7 @@ export function DraftInputs({ inputs, choices, onChange, disabled }: {
                   onChange={(event) => onChange(input.name, { ...chosen, name: event.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "_") })} onKeyDown={keys} />
                 <input dir="auto" aria-label={t("skillBurger.draft.inputValue")} value={value} maxLength={2_000} className={FIELD}
                   onChange={(event) => onChange(input.name, { ...chosen, value: event.target.value })} onKeyDown={keys} />
-                <button type="button" onClick={() => setOpen(null)} className="self-end rounded-md px-1.5 text-[12px] font-medium text-accent-text hover:bg-ink/[0.06]">{t("common.done")}</button>
+                <button type="button" onClick={() => setOpen(null)} className="self-end rounded-md px-1.5 text-[12px] font-medium text-accent-text hover:bg-ink/[0.06]" title={t("common.done")}><ActionIcon label={t("common.done")} name="Check" /></button>
               </li>
             );
           }

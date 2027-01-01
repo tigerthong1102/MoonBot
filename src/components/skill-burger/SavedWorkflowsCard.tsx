@@ -1,4 +1,5 @@
 // Modified for StartupBot.
+import { ActionIcon } from "@/components/ActionIcon";
 import { useState } from "react";
 
 import { t } from "@/lib/i18n";
@@ -99,7 +100,7 @@ export function SavedWorkflowsCard({ botId, threadId, team = false }: { botId: s
       {removed && (
         <div role="status" className="flex min-h-[40px] items-center gap-2 px-3.5 text-[13px] text-ink-secondary">
           <span className="min-w-0 flex-1 truncate">{t("skillBurger.list.removed", { name: removed.skill.name })}</span>
-          <button type="button" onClick={() => void undo()} className="shrink-0 rounded-md px-1.5 py-0.5 font-medium text-accent-text hover:bg-ink/[0.06]">{t("common.undo")}</button>
+          <button type="button" onClick={() => void undo()} className="shrink-0 rounded-md px-1.5 py-0.5 font-medium text-accent-text hover:bg-ink/[0.06]" title={t("common.undo")}><ActionIcon label={t("common.undo")} name="Undo2" /></button>
         </div>
       )}
       {problem && <NoteRow tone="warn">{problem}</NoteRow>}

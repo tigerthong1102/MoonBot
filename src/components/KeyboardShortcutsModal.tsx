@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Keyboard, Search, X } from "lucide-react";
 
@@ -162,9 +163,7 @@ export function KeyboardShortcutsModal({ open, onClose }: KeyboardShortcutsModal
             type="button"
             onClick={onClose}
             className="ui-button ui-button-md"
-          >
-            {t("common.done")}
-          </button>
+           title={t("common.done")}><ActionIcon label={t("common.done")} name="Check" /></button>
         </div>
       </div>
     </dialog>

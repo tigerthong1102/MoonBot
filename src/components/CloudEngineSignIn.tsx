@@ -1,4 +1,5 @@
 // Modified for StartupBot.
+import { ActionIcon } from "@/components/ActionIcon";
 import { useEffect, useState, type ReactNode } from "react";
 import { ArrowUpRight, Check,  KeyRound, RefreshCw } from "lucide-react";
 import { MausAvatar } from "@/components/Avatar";
@@ -213,9 +214,7 @@ export function CloudEngineSignIn() {
             <figcaption className="flex items-center justify-between gap-3 text-[12px] text-ink-secondary">
               {t("cloudIntent.pending")}
               {!handing && (
-                <button type="button" onClick={() => withViewTransition(() => reopenCloudIntent(true))} className="rounded-md px-1.5 py-0.5 font-medium text-ink-secondary transition-colors hover:bg-raised hover:text-ink">
-                  {t("cloudIntent.edit")}
-                </button>
+                <button type="button" onClick={() => withViewTransition(() => reopenCloudIntent(true))} className="rounded-md px-1.5 py-0.5 font-medium text-ink-secondary transition-colors hover:bg-raised hover:text-ink" title={t("cloudIntent.edit")}><ActionIcon label={t("cloudIntent.edit")} name="Pencil" /></button>
               )}
             </figcaption>
             <p className="mt-1 text-[14px] leading-relaxed text-ink">

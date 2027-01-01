@@ -23,8 +23,9 @@ const bots = [
 ] as const;
 const save = vi.hoisted(() => vi.fn());
 vi.mock("@/state/api", () => ({ api: save }));
-const dispatch = vi.hoisted(() => vi.fn());
-vi.mock("@/state/store-select", () => ({ useStoreSelector: () => bots, useStoreDispatch: () => dispatch }));
+const dispatch = vi.hoisted(() => vi.fn((action: { type: string; ready?(): void }) => { if (action.type === "settleBoard") action.ready?.(); }));
+vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
+vi.mock("@/state/store-select", () => ({ useStoreSelector: () => bots.map(b => ({ ...b, modelSelection: { instanceId: "test", model: b.councilRole } })), useStoreDispatch: () => dispatch }));
 
 it("displays the question in a room without changing the stored command or other text", () => {
   for (const prefix of ["/council --board ", "/council --board-twin ", "/twin "]) {
@@ -114,6 +115,26 @@ it("binds operating reviews to the visible task when the group is focused elsewh
     root.unmount();
     vi.unstubAllGlobals();
     save.mockReset();
+  }
+});
+
+it("focuses the first status field and identifies who can read every note", () => {
+  const root = createRoot(document.createElement("div"));
+  const task = { threadId: "fork", title: "Displayed", createdAt: 123 } as GroupTask;
+  const group = { id: "team", threadId: "main", name: "Scope" } as Group;
+  try {
+    flushSync(() => root.render(createElement(KenTaskStatus, { group, task, close() {}, messages: [] })));
+    const edit = document.querySelector<HTMLButtonElement>("dialog footer button:last-child")!;
+    flushSync(() => edit.click());
+    const fields = document.querySelectorAll<HTMLTextAreaElement>("dialog textarea");
+    expect(fields.length).toBe(3);
+    expect(document.activeElement).toBe(fields[0]);
+    for (const field of fields) {
+      const description = field.getAttribute("aria-describedby")!;
+      expect(document.getElementById(description)?.textContent).toContain("AI");
+    }
+  } finally {
+    root.unmount();
   }
 });
 
@@ -246,7 +267,7 @@ it("activates with one switch, preserves the question and requires a successful 
     render("setup");
     toggle();
     expect(document.querySelector("dialog.ui-modal")).toBeTruthy();
-    const options = document.querySelectorAll<HTMLInputElement>("dialog input");
+    const options = document.querySelectorAll<HTMLInputElement>("dialog input[type=checkbox]");
     expect([...options].map(x => x.disabled)).toEqual([true, false, true, false, false]);
     expect(text).toBe(question);
     flushSync(() => buttons()[0]!.click());
@@ -257,10 +278,12 @@ it("activates with one switch, preserves the question and requires a successful 
     buttons()[1]!.click();
     await vi.waitFor(() => expect(document.querySelector("dialog")?.textContent).toContain("Access refused"));
     expect(text).toBe(question);
-    save.mockResolvedValueOnce({ group: { kenBoardState: "ready" } });
+    save.mockResolvedValueOnce({ group: { kenBoardState: "ready", kenBoardIds: ["k2", "b", "c"] } });
     buttons()[1]!.click();
     await vi.waitFor(() => expect(text).toBe("/council --board " + question));
-    expect(JSON.parse(save.mock.calls[1]![1].body)).toEqual({ expectedMemberIds: ["k2", "b"], expectedKenBoardIds: [], kenBoardIds: ["k2", "b", "c"], memberIds: ["k2", "b", "c"] });
+    expect(JSON.parse(save.mock.calls[1]![1].body)).toEqual({ expectedMemberIds: ["k2", "b"], expectedKenBoardIds: [], expectedKenBoardTasks: {}, kenBoardTasks: {},
+      expectedKenBoardModels: [["k2", "test", "Ken"], ["b", "test", "GPT"], ["c", "test", "Claude"]],
+      kenBoardIds: ["k2", "b", "c"], memberIds: ["k2", "b", "c"] });
     render();
     container.querySelectorAll<HTMLButtonElement>('[role="switch"]')[1]!.click();
     expect(text).toBe("/council --board-twin " + question);
@@ -301,12 +324,13 @@ it("activates with one switch, preserves the question and requires a successful 
       expect(target.classList.contains(target.hasAttribute("aria-label") ? "touch:size-11" : "touch:min-h-11")).toBe(true);
     }
     expect(document.querySelector("dialog")).toBeTruthy();
-    flushSync(() => document.querySelectorAll<HTMLInputElement>("dialog input")[3]!.click());
-    flushSync(() => document.querySelectorAll<HTMLInputElement>("dialog input")[2]!.click());
-    save.mockResolvedValueOnce({ group: { kenBoardState: "ready" } });
+    flushSync(() => document.querySelectorAll<HTMLInputElement>("dialog input[type=checkbox]")[3]!.click());
+    flushSync(() => document.querySelectorAll<HTMLInputElement>("dialog input[type=checkbox]")[2]!.click());
+    save.mockResolvedValueOnce({ group: { kenBoardState: "ready", kenBoardIds: ["k2", "c", "a"] } });
     buttons()[1]!.click();
     await vi.waitFor(() => expect(document.querySelector("dialog")).toBeNull());
-    expect(JSON.parse(save.mock.calls[2]![1].body)).toEqual({ expectedMemberIds: ["k2", "b"], expectedKenBoardIds: [],
+    expect(JSON.parse(save.mock.calls[2]![1].body)).toEqual({ expectedMemberIds: ["k2", "b"], expectedKenBoardIds: [], expectedKenBoardTasks: {}, kenBoardTasks: {},
+      expectedKenBoardModels: [["k2", "test", "Ken"], ["c", "test", "Claude"], ["a", "test", "GPT"]],
       kenBoardIds: ["k2", "c", "a"], memberIds: ["k2", "b", "c", "a"] });
     expect(text).toBe(question);
     render("setup");
@@ -371,6 +395,7 @@ it("counts distinct adviser models against the chosen panel size and shows the p
     expect(chevron.getAttribute("aria-hidden")).toBe("true");
     const basis = document.getElementById(cost.getAttribute("aria-controls")!)!;
     expect(basis.textContent).toContain("Risk control · A");
+    expect(basis.classList.contains("mt-1.5")).toBe(true);
     expect(cost.getAttribute("aria-expanded")).toBe("false");
     expect(basis.hidden).toBe(true);
     for (const expanded of [true, false]) {
@@ -411,7 +436,7 @@ it("shows the opening time instead of an unusable statement upload", async () =>
     flushSync(() => root.render(createElement(KenCycle, { group: { id: "team" } as Group, threadId: "job", closed: false })));
     const review = node.querySelector("details")!;
     flushSync(() => { review.open = true; review.dispatchEvent(new Event("toggle")); });
-    await vi.waitFor(() => expect(node.querySelector("p bdi")?.textContent).toBe(new Date(opens).toLocaleString(intlLocale())));
+    await vi.waitFor(() => expect(node.querySelector("p bdi")?.textContent).toBe(new Date(opens).toLocaleString(intlLocale(), { dateStyle: "medium", timeStyle: "medium" })));
     expect(node.querySelector("input[type=file]")).toBeNull();
   } finally {
     flushSync(() => root.unmount());
@@ -420,20 +445,23 @@ it("shows the opening time instead of an unusable statement upload", async () =>
   }
 });
 
-it.each(["statement", "correct"])("allows a paused owner to choose %s without starting a paid review", async action => {
+it.each(["statement", "correct", "expired", "cancel", "refused"])("handles a paused owner's %s upload without a paid review", async action => {
+  const time = vi.spyOn(Date, "now");
+  const intervals = vi.spyOn(globalThis, "setInterval");
   const node = document.body.appendChild(document.createElement("div"));
   const root = createRoot(node);
   try {
     vi.stubGlobal("ogb", { platform: "darwin" });
     save.mockClear();
-    save.mockResolvedValue({ seats: [], schedule: {
+    const paused = { seats: [], schedule: {
       key: "paused", revision: 7, state: "paused", pending: false, due: Date.now() + 12 * 3_600_000,
       ratings: [], count: 1, config: { goal: "Continuity", warning: 20, unit: "USD" },
-      last: { asOf: Date.now(), headroom: 90, accounts: {}, operations: {}, decision: { pick: 0 }, advice: [],
+      last: { asOf: Date.now() - 1000, headroom: 90, accounts: {}, operations: {}, decision: { pick: 0 }, advice: [],
         evidence: { checks: [], options: [
           { pick: 0, spareCash: 75, plan: { jobs: ["X"], cover: null } }] },
         analysis: { options: [{ jobs: ["X"], cover: null, expected: [4, 5, 6] }], risks: [], costsOfInaction: [4, 5, 6] } },
-    } });
+    } };
+    save.mockResolvedValue(paused);
     flushSync(() => root.render(createElement(KenCycle, { group: { id: "team" } as Group, threadId: "job", closed: false })));
     const review = node.querySelector("details")!;
     flushSync(() => { review.open = true; review.dispatchEvent(new Event("toggle")); });
@@ -442,16 +470,85 @@ it.each(["statement", "correct"])("allows a paused owner to choose %s without st
     const input = [...node.querySelectorAll<HTMLInputElement>("input[type=file]")]
       .find(el => el.closest("label")?.textContent?.includes(label))!;
     expect(input.disabled).toBe(false);
-    Object.defineProperty(input, "files", { value: [new File(['{"source":"new"}'], "statement.json")] });
+    expect(input.closest("label")?.classList.contains("relative")).toBe(true);
+    if (action === "expired" || action === "cancel" || action === "refused") {
+      const data = { source: "Corrected", asOf: Date.now(), context: "Late edit", unit: "USD", risks: [],
+        offers: [{ id: "WORK", cost: 5, eligible: true }] };
+      if (action === "expired") time.mockReturnValue(Date.now() + 13 * 3_600_000);
+      if (action === "refused") save.mockRejectedValueOnce(new Error("Conflicting revision"));
+      const body = action === "expired" ? "{" : JSON.stringify(action === "cancel" ? data : { source: "new" });
+      Object.defineProperty(input, "files", { value: [new File([body], "correction.json")] });
+      flushSync(() => input.dispatchEvent(new Event("change", { bubbles: true })));
+      if (action === "cancel") {
+        await vi.waitFor(() => expect(node.textContent).toContain("Late edit"));
+        time.mockReturnValue(Date.now() + 13 * 3_600_000);
+        flushSync(() => [...node.querySelectorAll("button")].find(b => b.textContent === "Cancel")!.click());
+        expect(document.activeElement).toBe(node.querySelector('[data-review-file="statement"]'));
+      } else {
+        await vi.waitFor(() => expect(node.querySelector('[role="alert"]')).not.toBeNull());
+        expect(node.querySelector('[aria-invalid="true"]')).toBeNull();
+      }
+      expect(input.isConnected).toBe(action === "refused");
+      expect(save.mock.calls.filter(call => call[1]?.method === "POST")).toHaveLength(action === "refused" ? 1 : 0);
+      return;
+    }
+    const raw = action === "correct" ? "{" : JSON.stringify({ source: "x".repeat(60000) });
+    Object.defineProperty(input, "files", { configurable: true, value: [new File([raw], "invalid.json")] });
+    flushSync(() => input.dispatchEvent(new Event("change", { bubbles: true })));
+    await vi.waitFor(() => expect(input.getAttribute("aria-invalid")).toBe("true"));
+    const warning = input.closest("label")?.nextElementSibling;
+    expect(warning?.getAttribute("role")).toBe("alert");
+    expect(input.getAttribute("aria-describedby")).toBe(warning?.id);
+    expect(node.querySelectorAll('[aria-invalid="true"]')).toHaveLength(1);
+    expect(save.mock.calls.some(call => call[1]?.method === "POST")).toBe(false);
+    const data = { asOf: Date.now(), source: "Fresh ledger", unit: "USD", opening: 120, receipts: 10, payments: 20,
+      statement: 110, restricted: 10, due: 5, receivables: 0, floor: 5, capacity: [1], limit: 1, offers: [], risks: [], context: "Review costs" };
+    const corrected = action === "correct";
+    const fresh = { seats: [], schedule: { ...paused.schedule, revision: 8, pending: true,
+      ...(corrected ? { retryConsent: true, due: data.asOf } : {}),
+      pendingStatement: { source: data.source, asOf: data.asOf } } };
+    save.mockResolvedValueOnce({ ok: true });
+    if (corrected) save.mockRejectedValueOnce(new Error("Read unavailable"));
+    else save.mockResolvedValueOnce(fresh);
+    Object.defineProperty(input, "files", { value: [new File([JSON.stringify(data)], "statement.json")] });
     flushSync(() => input.dispatchEvent(new Event("change", { bubbles: true })));
     expect(input.disabled).toBe(true);
     expect(input.nextElementSibling?.classList.contains("peer-disabled:cursor-not-allowed")).toBe(true);
     expect(input.nextElementSibling?.classList.contains("peer-disabled:opacity-45")).toBe(true);
     const posts = () => save.mock.calls.filter(call => call[1]?.method === "POST");
     await vi.waitFor(() => expect(posts()).toHaveLength(1));
-    expect(JSON.parse(posts()[0]![1].body)).toEqual({ key: "paused", revision: 7, action, data: { source: "new" } });
-    await vi.waitFor(() => expect(input.disabled).toBe(false));
+    expect(JSON.parse(posts()[0]![1].body)).toEqual({ key: "paused", revision: 7, action, data });
+    if (corrected) {
+      await vi.waitFor(() => expect(node.querySelector('[role="status"]')?.textContent).toContain("Saved"));
+      expect(input.disabled).toBe(true);
+      const read = intervals.mock.calls.findLast(([, ms]) => ms === 15000)?.[0];
+      if (typeof read !== "function") throw new Error("Missing refresh");
+      save.mockResolvedValueOnce({});
+      await read();
+      await new Promise(resolve => setTimeout(resolve, 0));
+      expect(input.isConnected && input.disabled).toBe(true);
+      expect(node.querySelector('[role="status"]')?.textContent).toContain("Saved");
+      save.mockResolvedValueOnce(fresh);
+      await read();
+    }
+    await vi.waitFor(() => expect(node.textContent).toContain(data.source));
+    expect(node.querySelector('[data-review-file="correct"]')).toBeNull();
+    expect(node.textContent).not.toContain("Saved");
+    expect(node.querySelector<HTMLInputElement>('[data-review-file="statement"]')?.disabled).toBe(false);
+    if (corrected) {
+      expect(input.isConnected).toBe(false);
+      const retry = node.querySelector<HTMLButtonElement>('[data-review-action="retry"]')!;
+      expect(retry.disabled).toBe(false);
+      flushSync(() => retry.click());
+      expect(node.querySelector('[role="alert"]')?.textContent).toContain("additional charges");
+      flushSync(() => [...node.querySelectorAll("button")].find(b => b.textContent === "Cancel")!.click());
+    } else expect(node.querySelector('[data-review-action="retry"]')).toBeNull();
+    expect(posts()).toHaveLength(1);
+    expect(node.querySelector('[aria-invalid="true"]')).toBeNull();
+    expect(node.querySelector('[role="alert"]')).toBeNull();
   } finally {
+    time.mockRestore();
+    intervals.mockRestore();
     flushSync(() => root.unmount());
     node.remove();
     vi.unstubAllGlobals();

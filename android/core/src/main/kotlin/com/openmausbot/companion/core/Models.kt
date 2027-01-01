@@ -672,6 +672,7 @@ data class Room(
     val kenBoardAvailable: Boolean = false,
     val kenBoardState: String? = null,
     val kenBoardIds: List<String>? = null,
+    val kenBoardTasks: Map<String, String>? = null,
     val description: String? = null,
     val lastReadMessageId: String? = null,
 )

@@ -1,4 +1,5 @@
 // Modified for StartupBot.
+import { ActionIcon } from "@/components/ActionIcon";
 import { Check, FileText, Globe, Monitor, Signpost, Sparkles, Terminal, Users, X, XCircle } from "lucide-react";
 import { useEffect, useId, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent } from "react";
 
@@ -241,9 +242,7 @@ export function SkillBurger({ run, layers, draft, summary: initialSummary, canSa
           <div className="flex w-full items-center gap-2 px-3 text-[13px]">
             <Check size={14} aria-hidden="true" className="shrink-0 text-success" />
             <span className="min-w-0 flex-1 truncate">{t("skillBurger.saved")}</span>
-            <button type="button" onClick={() => void undo()} className="shrink-0 rounded-md px-1.5 py-0.5 font-medium text-accent-text outline-none hover:bg-ink/[0.06] focus-visible:ring-2 focus-visible:ring-accent/60">
-              {t("common.undo")}
-            </button>
+            <button type="button" onClick={() => void undo()} className="shrink-0 rounded-md px-1.5 py-0.5 font-medium text-accent-text outline-none hover:bg-ink/[0.06] focus-visible:ring-2 focus-visible:ring-accent/60" title={t("common.undo")}><ActionIcon label={t("common.undo")} name="Undo2" /></button>
           </div>
         </div>
       )}

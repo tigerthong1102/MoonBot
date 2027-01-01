@@ -109,11 +109,11 @@ struct NativeDraftBlockCard: View {
     }
 
     private var copyButton: some View {
-        Button(copied ? LocalizedStringKey("Copied") : LocalizedStringKey("Copy")) {
+        Button {
             PlatformBridge.copyToPasteboard(canEdit ? text : edit.saved)
             copied = true
-        }
-        .buttonStyle(.bordered)
+        } label: { CopyActionLabel(copied: $copied) }
+        .buttonStyle(.borderless)
     }
 
     @ViewBuilder private var insertButton: some View {

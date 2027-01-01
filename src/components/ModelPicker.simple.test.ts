@@ -584,6 +584,19 @@ describe("the model picker in Simple mode", () => {
     expect(renderToStaticMarkup(render(bot()).nodes.find((node) => node.props["data-tour"] === "model")!)).not.toContain("data-model-attention");
   });
 
+  it("edits the agent default without writing to an explicitly pinned conversation", () => {
+    const profile = bot();
+    profile.tasks = [{ threadId: profile.threadId, title: "Pinned", createdAt: 1, followsBotModel: false,
+      modelSelection: { instanceId: "claude", model: "claude-personal" } }];
+    fixture.bots = [profile];
+    const opened = open(profile, { contained: true });
+    pane(opened)!.props.onPick(instance("claude"), "claude-sonnet-5-5");
+    expect(fixture.dispatch).toHaveBeenLastCalledWith(expect.objectContaining({
+      type: "setModel", botId: "scout", threadId: undefined, updateBotDefault: true,
+      selection: { instanceId: "claude", model: "claude-sonnet-5-5" },
+    }));
+  });
+
   it("keeps a pick in a thread to that thread, with no checkbox or scope switch", () => {
     const opened = open(bot());
     expect(opened.html).not.toContain('type="checkbox"');
@@ -650,7 +663,7 @@ describe("the model picker in Simple mode", () => {
     expect(String(content.props.className)).not.toContain("relative");
     simple.props.onPick(instance("claude"), "claude-haiku-4-5-20251001");
     expect(fixture.dispatch).toHaveBeenLastCalledWith(expect.objectContaining({
-      type: "setModel", botId: "scout", threadId: "thread-scout", updateBotDefault: true,
+      type: "setModel", botId: "scout", threadId: undefined, updateBotDefault: true,
       selection: expect.objectContaining({ model: "claude-haiku-4-5-20251001" }),
     }));
   });

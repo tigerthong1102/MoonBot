@@ -1,4 +1,5 @@
 // Modified for StartupBot.
+import { ActionIcon } from "@/components/ActionIcon";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { acknowledgedRouting, closedWithoutTarget, createdWorkThread, hasRoutingConflict, liveWorkOutcome, refreshWorkDecision, workDecisionKey, workIdInThread, workSourceSnapshot } from "@/state/work-decisions";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
@@ -144,9 +145,7 @@ export function WorkBotOfferCard({ card: live, threadId, messageId }: { card: Op
         </span>}
         <button type="button" className={ASK_SECONDARY_BUTTON} aria-disabled={!!recovery.checking}
           ref={recoveryButton}
-          onClick={() => void refreshWorkDecision(threadId, messageId, live, recovery, dispatch, source)}>
-          {t("activity.refresh")}
-        </button>
+          onClick={() => void refreshWorkDecision(threadId, messageId, live, recovery, dispatch, source)} title={t("activity.refresh")}><ActionIcon label={t("activity.refresh")} name="RefreshCw" /></button>
       </div>
     )}
     {pending && threadId && canAnswer && !uncertain && decision?.phase !== "applied" && <div aria-busy={busy} className="mt-3 flex flex-wrap gap-2">

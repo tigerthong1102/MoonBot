@@ -361,6 +361,23 @@ describe("harness HTTP API", () => {
 
       expect((await api("PATCH", `/api/bots/${bot.id}`, { keepThreadModels: true })).status).toBe(400);
       expect((await api("PATCH", `/api/bots/${bot.id}`, { modelSelection: claude("team-pick"), keepThreadModels: "yes" })).status).toBe(400);
+      const changeDefault = (patch: object) => fetch(`${BASE}/api/bots/${bot.id}`, {
+        method: "PATCH", headers: { "content-type": "application/json", "x-openmausbot-companion": "1" },
+        body: JSON.stringify({ modelSelection: claude("claude-sonnet-5"), threadId: onScreen.threadId,
+          keepThreadModels: true, requireAvailableModel: true, ...patch }),
+      });
+      for (const invalid of [{ approvalMode: "full" }, { keepThreadModels: false }, { requireAvailableModel: false }, { threadId: "" }]) {
+        expect((await changeDefault(invalid)).status).toBe(403);
+      }
+      expect((await changeDefault({ recoverySnapshot: { bot: claude("stale"), thread: null } })).status).toBe(409);
+      expect((await changeDefault({ recoverySnapshot: { bot: claude("stale"), thread: claude("thread-pick") } })).status).toBe(403);
+      const changed = await changeDefault({});
+      expect(changed.status).toBe(200);
+      const profile = (await changed.json() as { bot: WireBot }).bot;
+      expect(profile.modelSelection.model).toBe("claude-sonnet-5");
+      expect(thread(profile, onScreen.threadId)).toEqual({ model: "thread-pick", follows: false });
+      expect(thread(profile, follower.threadId)).toEqual({ model: "claude-sonnet-5", follows: true });
+
       for (const model of ["team-pick", "team-start"]) {
         const team = await api("PATCH", `/api/bots/${bot.id}`, { modelSelection: claude(model), keepThreadModels: true });
         expect(team.status, model).toBe(200);
@@ -370,7 +387,23 @@ describe("harness HTTP API", () => {
         expect(thread(team.body.bot, follower.threadId), model).toEqual({ model, follows: true });
         expect(thread(team.body.bot, bot.threadId), model).toEqual({ model, follows: true });
       }
-      const panel = await api("PATCH", `/api/bots/${bot.id}`, { modelSelection: claude("panel-pick") });
+      const recover = (threadId: string, previous: string) => api("PATCH", `/api/bots/${bot.id}`, {
+        threadId, keepThreadModels: true, modelSelection: claude("team-start"),
+        recoverySnapshot: { bot: claude(previous), thread: null },
+      });
+      expect((await recover(follower.threadId, "old-default")).status).toBe(409);
+      expect((await recover(onScreen.threadId, "team-start")).status).toBe(409);
+      expect((await recover(follower.threadId, "team-start")).status).toBe(200);
+      for (const snapshot of [
+        { bot: claude("team-start"), thread: claude("stale-pin") },
+        { bot: claude("stale-default"), thread: claude("thread-pick") },
+      ]) {
+        const stale = await api("PATCH", `/api/bots/${bot.id}`, { modelSelection: claude("panel-pick"),
+          threadId: onScreen.threadId, recoverySnapshot: snapshot });
+        expect(stale.status).toBe(409);
+      }
+      const panel = await api("PATCH", `/api/bots/${bot.id}`, { modelSelection: claude("panel-pick"),
+        threadId: onScreen.threadId, recoverySnapshot: { bot: claude("team-start"), thread: claude("thread-pick") } });
       expect(panel.status).toBe(200);
       expect(thread(panel.body.bot, onScreen.threadId)).toEqual({ model: "panel-pick", follows: true });
       expect(thread(panel.body.bot, own.threadId)).toEqual({ model: "thread-pick", follows: false });

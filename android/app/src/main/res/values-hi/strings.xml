@@ -599,9 +599,9 @@
     <string name="always_on_notification_title">StartupBot बैकग्राउंड में चल रहा है</string>
     <string name="always_on_notification_text">बैकग्राउंड कनेक्शन चालू है।</string>
     <string name="ui_room_council">AI परिषद</string>
-    <string name="ui_council_setup">एक CEO और 2–3 सलाहकार चुनें। हर मॉडल अलग हो। सेव करने पर बॉट इस समूह में जुड़ेंगे।</string>
+    <string name="ui_council_setup">एक CEO और कम से कम दो सलाहकार चुनें। हर मॉडल अलग हो। सेव करने पर बॉट इस समूह में जुड़ेंगे।</string>
     <string name="ui_council_twin">AI Twin सिर्फ़ उन जवाबों का इस्तेमाल करता है जिन्हें इस समूह के लिए मंज़ूरी मिली है। इन्हें अपने कंप्यूटर पर AI Twin में सेट करें।</string>
-    <string name="ui_council_missing">एक CEO और 2–3 सलाहकार चुनें। हर बॉट का सक्रिय मॉडल अलग होना चाहिए। कोई AI कॉल नहीं हुई।</string>
+    <string name="ui_council_missing">एक CEO और कम से कम दो सलाहकार चुनें। हर बॉट का सक्रिय मॉडल अलग होना चाहिए। कोई AI कॉल नहीं हुई।</string>
     <string name="ui_ken_status_notes">नोट्स</string>
     <string name="ui_ken_status_source">स्रोत</string>
     <string name="ui_ken_status_title">स्थिति</string>
@@ -617,7 +617,7 @@
     <string name="ui_ken_status_reply">जवाब मिला</string>
     <string name="ui_ken_status_open">खुला</string>
     <string name="ui_ken_status_close">बंद करें</string>
-    <string name="ui_room_ken_board">Ken का सलाहकार मंडल · 5–7 AI कॉल, अतिरिक्त टोकन</string>
+    <string name="ui_room_ken_board">Ken का सलाहकार मंडल · %1$s AI कॉल, अतिरिक्त टोकन</string>
     <string name="ui_room_council_critique">समीक्षा का दौर शामिल करें</string>
     <string name="ai_twin_title">AI Twin</string>
     <string name="ai_twin_question">AI Twin से पूछें</string>

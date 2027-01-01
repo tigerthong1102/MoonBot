@@ -35,7 +35,7 @@ export function SimpleModelTrigger({ active, selection, attention, contained, si
       data-model-pill={header ? "" : undefined}
       data-folded={header && folded ? "" : undefined}
       data-chat-model={modelOnly || undefined}
-      aria-label={modelOnly || (header && folded) ? summary : undefined}
+      aria-label={modelOnly || (header && folded) ? summary : button["aria-label"]}
       className={cn(
         "group flex items-center rounded-full text-[13px] leading-[18px] text-ink-secondary disabled:cursor-not-allowed disabled:text-ink-tertiary",
         contained

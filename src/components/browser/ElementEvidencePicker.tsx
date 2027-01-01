@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { annotationKey, keyHint, useAnnotationKeys } from "@/lib/annotation-shortcuts";
 import { Select } from "../Select";
 import { ReviewNotes, selectedComments } from "./ReviewNotes";
@@ -241,7 +242,7 @@ export function ElementEvidencePicker({ ref, draftId, portable, pick, close, thr
             </> : <button type="button" data-note-edit disabled={!!editing} onClick={event => {
               setEditing(n);
               event.currentTarget.closest("article")?.querySelector("textarea")?.focus();
-            }}>{t("email.edit")}</button>}
+            }} title={t("email.edit")}><ActionIcon label={t("email.edit")} name="Pencil" /></button>}
           </div>}
         </div>
         <Evidence capture={n.before} context={details ? formatNote(n, true) : undefined} label={t("activity.before")} />
@@ -279,7 +280,7 @@ export function ElementEvidencePicker({ ref, draftId, portable, pick, close, thr
           <button type="button" disabled={!notes.some(n => !n.accepted || showSent)} onClick={clipboard.copy}>{t(clipboard.state === "copied" ? "code.copied" : clipboard.state === "failed" ? "common.copyFailed" : "common.copy")}</button>
           <button type="button" disabled={notes.length - sentCount + recovered.length >= POINT_LIMITS.perMessage} onClick={() => { setEditing(undefined); restore(undefined); setError(undefined); setPhase("pick"); }}>+ {t("browser.evidence.pick")}</button>
         </>}
-        <button type="button" className="rounded-md px-2 py-1 hover:bg-inset" onClick={close}>{t("common.close")}</button>
+        <button type="button" className="rounded-md px-2 py-1 hover:bg-inset" onClick={close} title={t("common.close")}><ActionIcon label={t("common.close")} name="X" /></button>
       </div>
     </div>
   </div>;

@@ -97,6 +97,20 @@ final class BotModelClientTests: XCTestCase {
         XCTAssertNil(updated.modelSelection.effort)
     }
 
+    func testCouncilChangesBotDefaultAndKeepsPrivateOverrides() async throws {
+        BotModelRequestStub.responseBody = Self.botResponse(effort: nil)
+        _ = try await client.updateModel(botId: "bot-1", selection: ModelSelection(instanceId: "codex", model: "gpt-5"),
+                                         threadId: "thread-a", botDefault: true)
+        let request = try XCTUnwrap(BotModelRequestStub.capturedRequest)
+        XCTAssertEqual(request.url?.path, "/api/bots/bot-1")
+        let data = try XCTUnwrap(BotModelRequestStub.capturedBody)
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(body["keepThreadModels"] as? Bool, true)
+        XCTAssertEqual(body["threadId"] as? String, "thread-a")
+        XCTAssertEqual(body["requireAvailableModel"] as? Bool, true)
+        XCTAssertEqual((body["modelSelection"] as? [String: String])?["model"], "gpt-5")
+    }
+
     func testThreadModelWriteStaysPinnedWhenTheServerSelectsAnotherThread() async throws {
         BotModelRequestStub.responseBody = Data(#"""
         {"bot":{

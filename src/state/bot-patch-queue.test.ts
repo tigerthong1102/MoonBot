@@ -37,6 +37,22 @@ describe("bot patch queue", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
+  it.each([false, true])("replaces queued model scope as one edit, recovery last=%s", async recoveryLast => {
+    const busy = deferredBot();
+    const send = vi.fn(async (_id: string, _patch: BotUpdatePatch) => bot() as BotAnnouncement).mockReturnValueOnce(busy.promise);
+    const queue = createBotPatchQueue({ send, reconcile: async () => bot(), onAuthoritative: vi.fn(), onError: vi.fn() });
+    const recovery = { threadId: "old", modelSelection: { instanceId: "company", model: "fallback" },
+      recoverySnapshot: { bot: bot().modelSelection, thread: { instanceId: "gone", model: "old" } } };
+    const manual = { threadId: "new", modelSelection: { instanceId: "local", model: "chosen" }, keepThreadModels: true };
+    queue.enqueue("bot-1", { approvalMode: "ask" }, bot());
+    queue.enqueue("bot-1", recoveryLast ? manual : recovery, bot());
+    queue.enqueue("bot-1", { title: "Keep me" }, bot());
+    queue.enqueue("bot-1", recoveryLast ? recovery : manual, bot());
+    busy.resolve(bot());
+    await queue.flush("bot-1");
+    expect(send.mock.calls[1]?.[1]).toEqual({ title: "Keep me", ...(recoveryLast ? recovery : manual) });
+  });
+
   it("starts approval, model and connector grant changes immediately instead of debouncing execution settings", async () => {
     const send = vi.fn(async () => bot());
     const queue = createBotPatchQueue({

@@ -43,11 +43,11 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("the sidebar tiles", () => {
-  it.each([true, false])("draws the main tile and a pinned tile the same: 95 by 92, radius 12, a 60px avatar over a one-line 12px regular name (main %s)", (primary) => {
+  it.each([true, false])("draws the main tile and a pinned tile the same: 95 wide, at least 92 tall, radius 12, a 60px avatar over a scalable agent name (main %s)", (primary) => {
     const html = renderToStaticMarkup(createElement(SidebarBotTile, { ...props(bot({ chiefOfStaff: primary })), primary }));
-    expect(html).toMatch(new RegExp(`data-sidebar-tile="${primary ? "primary" : "pinned"}"[^>]*class="[^"]*\\bh-\\[92px\\] w-\\[95px\\][^"]*\\brounded-xl\\b`));
+    expect(html).toMatch(new RegExp(`data-sidebar-tile="${primary ? "primary" : "pinned"}"[^>]*class="[^"]*\\bmin-h-\\[92px\\] w-\\[95px\\][^"]*\\brounded-xl\\b`));
     expect(html).toContain('width:60px;height:60px');
-    expect(html).toMatch(/truncate text-center text-\[12px\] leading-4 text-ink"[^>]*>StartupBot</);
+    expect(html).toMatch(/truncate text-center ui-agent-name font-medium text-ink"[^>]*>StartupBot</);
     expect(html).not.toContain("data-provider-mark");
   });
 
@@ -126,7 +126,7 @@ describe("the tile grid", () => {
     const html = grid(main, pins(count));
     expect(tiles(html)).toEqual(["primary:mausbot:drag", ...pins(count).map((pin) => `pinned:${pin.id}:drag`)]);
     expect(html).toMatch(/<div data-sidebar-tiles="" class="flex max-h-\[40vh\] flex-wrap justify-center gap-x-1 gap-y-3 overflow-y-auto /);
-    expect(html.match(/\bh-\[92px\] w-\[95px\]/g)).toHaveLength(count + 1);
+    expect(html.match(/\bmin-h-\[92px\] w-\[95px\]/g)).toHaveLength(count + 1);
     expect(html.match(/width:60px;height:60px/g)).toHaveLength(count + 1);
     expect(html.match(/data-testid="chief-badge"/g)).toHaveLength(1);
   });

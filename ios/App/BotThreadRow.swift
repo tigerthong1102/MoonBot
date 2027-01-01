@@ -124,7 +124,7 @@ struct ConversationHeading: View {
 
     private var name: some View {
         Text(verbatim: title)
-            .font(.body.weight(notice.isUnread ? .semibold : .regular))
+            .font(CompanionType.content.weight(notice.isUnread ? .semibold : .regular))
             .foregroundStyle(Color.primary.opacity(notice.isUnread ? 1 : 0.82))
             .lineLimit(size.isAccessibilitySize ? nil : 2)
             .multilineTextAlignment(.leading)

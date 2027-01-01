@@ -352,7 +352,11 @@ it("restores a saved task without resubmitting and keeps its protected cost hist
   get("savedRefresh").click();
   await vi.waitFor(() => expect(get("savedJobs").textContent).toContain("1 step"));
   const buttons = get("savedJobs").querySelectorAll("button");
-  expect([...buttons].map(b => b.textContent)).toEqual(["Open", "Stop", "Delete saved copy"]);
+  expect(buttons).toHaveLength(3);
+  expect(buttons[0].getAttribute("aria-label")).toBe("Open saved-ta");
+  expect(buttons[0].title).toBe("Open saved-ta");
+  expect(buttons[0].querySelector("svg")).not.toBeNull();
+  expect([...buttons].slice(1).map(b => b.textContent)).toEqual(["Stop", "Delete saved copy"]);
   buttons[2].click();
   expect(confirm.mock.calls[0][0]).toContain("cost history");
   get("work").elements.text.value = "Private, unsent draft";

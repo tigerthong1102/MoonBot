@@ -110,7 +110,7 @@ struct TaskManagerView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Done") { dismiss() }.disabled(isMutating)
+                    SheetDoneButton { dismiss() }.disabled(isMutating)
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button("New thread", systemImage: "plus") {

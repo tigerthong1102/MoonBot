@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { Check, Copy, ExternalLink, FileUp, Loader2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
@@ -382,11 +383,11 @@ export function GrokMoveDialog({ onClose, inline = false }: { onClose: () => voi
           {report ? (
             <>
               <button type="button" data-grok-move-another onClick={another} className={SECONDARY}>{t("grokMove.another")}</button>
-              <button type="button" data-grok-move-done onClick={onClose} className={PRIMARY}>{t("common.done")}</button>
+              <button type="button" data-grok-move-done onClick={onClose} className={PRIMARY} title={t("common.done")}><ActionIcon label={t("common.done")} name="Check" /></button>
             </>
           ) : preview ? (
             <>
-              <button type="button" disabled={importing} onClick={() => setPreview(null)} className={SECONDARY}>{t("grokMove.back")}</button>
+              <button type="button" disabled={importing} onClick={() => setPreview(null)} className={SECONDARY} title={t("grokMove.back")}><ActionIcon label={t("grokMove.back")} name="ArrowLeft" /></button>
               <button type="button" data-grok-move-import disabled={importing || !(preview.plans.length || preview.moved.some((moved) => local || moved.handover))} onClick={() => void start()} className={cn(PRIMARY, "inline-flex items-center gap-2")}>
                 {importing && <Loader2 size={15} className="animate-spin" />}
                 {importing ? t("grokMove.importing") : t("grokMove.import")}

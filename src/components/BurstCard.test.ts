@@ -24,7 +24,9 @@ describe("BurstCard preview", () => {
     expect(markup).toContain("about 6 min");
     expect(markup).toContain("Acme · Globex");
     expect(markup).toContain("+18 more");
-    for (const label of ["Run", "Edit", "Cancel"]) expect(markup).toContain(`>${label}</button>`);
+    expect(markup).toContain('title="Edit"');
+    expect(markup).toContain('<span class="sr-only">Edit</span></button>');
+    for (const label of ["Run", "Cancel"]) expect(markup).toContain(`>${label}</button>`);
     expect(markup).not.toContain("Retry failed");
   });
 

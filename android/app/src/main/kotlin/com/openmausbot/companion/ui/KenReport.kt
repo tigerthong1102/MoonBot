@@ -18,7 +18,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -287,15 +286,15 @@ internal fun KenReading(text: String) {
                         KenTable(rows)
                         continue
                     }
-                    Text(remember(label, body) { kenDisplay(label, body) }, style = MaterialTheme.typography.bodyLarge)
+                    Text(remember(label, body) { kenDisplay(label, body) }, style = MaterialTheme.typography.bodyLarge, fontSize = CompanionType.content)
                 }
             }
         }
     }
-    TextButton(onClick = {
+    androidx.compose.material3.IconButton(onClick = {
         scope.launch {
             clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Ken", text)))
             copied = true
         }
-    }) { Text(stringResource(if (copied) R.string.ui_copied else R.string.ui_copy_all)) }
+    }) { CopyGlyph(copied, R.string.ui_copy_all) { copied = false } }
 }

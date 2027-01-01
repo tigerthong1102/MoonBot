@@ -694,6 +694,14 @@ const PAIRED_DEVICE_BOT_PATCH_FIELDS: ReadonlySet<string> = new Set([
   ...CLIENT_BOT_PATCH_FIELDS, "hidden", "approvalMode", "acknowledgeLocalAuto", "fallback", "mcpServers",
 ]);
 export function pairedDeviceBotPatchViolation(body: unknown): string | null {
+  if (body && typeof body === "object" && !Array.isArray(body)) {
+    const patch = body as Record<string, unknown>;
+    if (patch.keepThreadModels === true && patch.requireAvailableModel === true &&
+        typeof patch.threadId === "string" && patch.threadId.trim() &&
+        patch.modelSelection && typeof patch.modelSelection === "object" && !Array.isArray(patch.modelSelection) &&
+        (Object.keys(patch).length === 4 || (Object.keys(patch).length === 5 &&
+          (patch.recoverySnapshot as { thread?: unknown } | undefined)?.thread === null))) return null;
+  }
   if (!body || typeof body !== "object" || Array.isArray(body)) return "body";
   return Object.keys(body).find((key) => !PAIRED_DEVICE_BOT_PATCH_FIELDS.has(key)) ?? null;
 }

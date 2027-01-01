@@ -279,6 +279,7 @@ function createAccount(
     ["/rate-ui.js", "rate-ui.js"],
     ["/economics.js", "economics.js"],
     ["/usage-ui.js", "usage-ui.js"],
+    ["/compact-action.js", "compact-action.js"],
     ["/work-ui.js", "work-ui.js"],
     ["/memory-ui.js", "memory-ui.js"],
     ["/recurring-ui.js", "recurring-ui.js"],

@@ -710,6 +710,7 @@ public struct Room: Codable, Hashable, Identifiable, Sendable {
     public var councilAvailable: Bool?
     public var kenBoardAvailable: Bool?
     public var kenBoardIds: [String]?
+    public var kenBoardTasks: [String: String]?
     public var kenBoardState: String?
     public var description: String?
     /// Desktop sidebar section. Missing or blank means the built-in Channels area.

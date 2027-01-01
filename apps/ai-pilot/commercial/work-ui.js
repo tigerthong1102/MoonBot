@@ -1,3 +1,4 @@
+import { compactAction } from "./compact-action.js";
 import { memoryPanel } from "./memory-ui.js";
 import { sheetPanel } from "./sheet-ui.js";
 import { t } from "./billing-language.js";
@@ -149,7 +150,8 @@ export function workPanel({ api, usd, refresh, bind }) {
     function button(label, operation) {
       const b = document.createElement("button");
       b.type = "button";
-      b.textContent = label;
+      if (operation === "restore") compactAction(b, "folder", label + " " + item.task.slice(0, 8));
+      else b.textContent = label;
       actions.append(b);
       bind(b, async () => {
         if (ticket !== epoch || busy || (job?.kind === "workbook" && !job.done)) return;

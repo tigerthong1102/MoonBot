@@ -7,7 +7,7 @@
 // and each side confines what the other sends. Disposable homes; only each engine's planning is scripted.
 import { randomBytes } from "node:crypto";
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vitest";
@@ -20,6 +20,7 @@ import { COMMANDS_PATH, DIAL_PATH, PAIR_PATH, peerKey } from "./bot-link/protoco
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
 import { freePortBlock } from "./testing/ports.ts";
+import { recordedRoomTurns } from "./testing/room-handoff-agent.ts";
 
 const IDENTITY = "/.well-known/openmausbot/environment";
 const HOST = "omb-t-0123456789ab.fly.dev";
@@ -31,7 +32,6 @@ async function until(what: () => Promise<boolean> | boolean, label: string, ms =
     await sleep(150);
   }
 }
-const evidence = (planPath: string): any[] => (existsSync(`${planPath}.evidence.jsonl`) ? readFileSync(`${planPath}.evidence.jsonl`, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line)) : []);
 
 /** A stand-in for My Cloud: the real server as a Cloud home, with its owner's app signed in as the Admin pairs it. */
 async function bootCloud() {
@@ -68,7 +68,7 @@ async function bootCloud() {
   return {
     base, dataDir, owner, api, logs: () => log,
     plan(botId: string, ...turns: unknown[]) { (plans[botId] ??= { turns: [] }).turns.push(...turns); writeFileSync(planPath, JSON.stringify(plans)); },
-    providerTurns: () => evidence(planPath),
+    providerTurns: () => recordedRoomTurns(planPath),
     close: async () => { await waitForExit(child, { signal: "SIGTERM" }); await removeTempDir(dataDir); },
   };
 }
@@ -102,7 +102,7 @@ const boxAs = async (method: string, path: string, payload?: unknown, bearer: st
   return { status: response.status, body: await response.json().catch(() => null) as any };
 };
 const boxPlan = (botId: string, ...turns: unknown[]) => { (box.plans[botId] ??= { turns: [] }).turns.push(...turns); writeFileSync(join(box.dataDir, "room-plan.json"), JSON.stringify(box.plans)); };
-const boxTurns = () => evidence(join(box.dataDir, "room-plan.json"));
+const boxTurns = () => recordedRoomTurns(join(box.dataDir, "room-plan.json"));
 const omb = (...args: string[]) => runControlOmb([...args, "--url", box.url]) as Promise<any>;
 /** Who the Cloud stand-in has linked, as its own record says. */
 const cloudLinks = () => { try { const kept = JSON.parse(readFileSync(join(cloud!.dataDir, "bot-link.json"), "utf8")); return { ...kept.peers, ...kept.links } as Record<string, { kind?: string; place: { id: string } }>; } catch { return {}; } };
@@ -218,7 +218,7 @@ it("the server links My Cloud as main brokers it, and their bots hand each other
   };
   const allow = (on: boolean) => boxAs("PUT", COMMANDS_PATH, { peer: peerKey(cloudId), on });
   expect((await allow(true)).body.places).toEqual([{ key: peerKey(cloudId), kind: "cloud", id: cloudId, name: "My Cloud", on: true }]);
-  expect((await askAtlas("granted")).restricted).not.toBe(true);
+  expect(await askAtlas("granted")).toMatchObject({ restricted: false });
   expect((await allow(false)).status).toBe(200);
   expect(await askAtlas("ungranted")).toMatchObject({ restricted: true });
 }, hostTimeout(300_000));

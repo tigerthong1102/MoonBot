@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { CheckCircle2, ChevronDown, ChevronRight, CircleAlert, Layers, Loader2, Square, XCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -118,7 +119,7 @@ export function BurstCard({ card }: { card: BurstCardData }) {
               {preview ? (
                 <>
                   <button type="button" disabled={busy} onClick={() => { void press("run"); }} className={PRIMARY}>{t("burst.run")}</button>
-                  <button type="button" disabled={busy} onClick={() => { setError(undefined); setEditing(true); }} className={BUTTON}>{t("burst.edit")}</button>
+                  <button type="button" disabled={busy} onClick={() => { setError(undefined); setEditing(true); }} className={BUTTON} title={t("burst.edit")}><ActionIcon label={t("burst.edit")} name="Pencil" /></button>
                   <button type="button" disabled={busy} onClick={() => { void press("cancel"); }} className={BUTTON}>{t("burst.cancel")}</button>
                 </>
               ) : (
@@ -161,8 +162,8 @@ function BurstEditor({ view, busy, onSave, onBack }: { view: BurstView; busy: bo
           className="mt-1 w-full rounded-lg border border-hairline/50 bg-transparent px-2 py-1.5 text-[13px] text-ink" />
       </label>
       <div className="flex gap-1.5">
-        <button type="button" disabled={busy || lines.length < 2} onClick={() => onSave({ instructions, items: lines })} className={PRIMARY}>{t("burst.save")}</button>
-        <button type="button" disabled={busy} onClick={onBack} className={BUTTON}>{t("burst.back")}</button>
+        <button type="button" disabled={busy || lines.length < 2} onClick={() => onSave({ instructions, items: lines })} className={PRIMARY} title={t("burst.save")}><ActionIcon label={t("burst.save")} name="Check" /></button>
+        <button type="button" disabled={busy} onClick={onBack} className={BUTTON} title={t("burst.back")}><ActionIcon label={t("burst.back")} name="ArrowLeft" /></button>
       </div>
     </div>
   );

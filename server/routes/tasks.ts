@@ -360,7 +360,7 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler & { deleteTa
       if (!body || typeof body !== "object" || Array.isArray(body)) return json(res, 400, { error: "body must be a JSON object" });
       let current = store.projectBotForTask(m[1], m[2]);
       if (!current) return json(res, 404, { error: "no such task" });
-      const allowed = new Set(["title", "projectId", "modelSelection", "updateBotDefault", "resetApprovalToAsk", "approvalMode", "autoApprove", "requireAvailableModel", "pinnedMessageId", "acknowledgeLocalAuto", "archivedAt", "pinned", "snoozedUntil", "surface", "refreshPermissions", "link", "doneWhen", "dueDate"]);
+      const allowed = new Set(["title", "projectId", "modelSelection", "updateBotDefault", "requireFollowing", "resetApprovalToAsk", "approvalMode", "autoApprove", "requireAvailableModel", "pinnedMessageId", "acknowledgeLocalAuto", "archivedAt", "pinned", "snoozedUntil", "surface", "refreshPermissions", "link", "doneWhen", "dueDate"]);
       if (Object.keys(body).some((key) => !allowed.has(key))) return json(res, 400, { error: "unsupported thread setting" });
       const notYours = cloudThreadRefusal(auth, m[2]);
       if (notYours) return json(res, 403, { error: notYours });
@@ -377,7 +377,7 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler & { deleteTa
       if (availability !== undefined && typeof availability !== "boolean" && availability !== "variant") {
         return json(res, 400, { error: "requireAvailableModel must be a boolean or variant" });
       }
-      for (const key of ["acknowledgeLocalAuto", "updateBotDefault", "resetApprovalToAsk"] as const) {
+      for (const key of ["acknowledgeLocalAuto", "updateBotDefault", "requireFollowing", "resetApprovalToAsk"] as const) {
         if (body[key] !== undefined && typeof body[key] !== "boolean") return json(res, 400, { error: `${key} must be a boolean` });
       }
       if (availability && body.modelSelection === undefined) return json(res, 400, { error: "requireAvailableModel requires modelSelection" });
@@ -512,6 +512,10 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler & { deleteTa
         }
         patch.approvalMode = mode;
         patch.autoApprove = mode === "auto";
+      }
+      if (body.requireFollowing === true) {
+        if (!patch.modelSelection || !body.updateBotDefault) return json(res, 400, { error: "Missing default model" });
+        if (store.taskByThread(m[1], m[2])?.modelSelection) return json(res, 409, { error: "Conversation model changed. Refresh and try again." });
       }
       if (patch.modelSelection) {
         const checked = checkedTaskModelSwitch({ ...current,

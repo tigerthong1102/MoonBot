@@ -2772,13 +2772,13 @@ class Session(
         }
     }
 
-    suspend fun createBot(language: String = java.util.Locale.getDefault().toLanguageTag()): Bot? = requestCurrent(apply = { bot ->
+    suspend fun createBot(language: String = java.util.Locale.getDefault().toLanguageTag(), councilAdvisor: Boolean = false): Bot? = requestCurrent(streamEpoch = if (councilAdvisor) pairedReadStreamEpoch.value else null, apply = { bot ->
         _state.update { it.apply(Frame.Bot(bot)) }
-    }) { it.createBot(language) }
+    }) { it.createBot(language, councilAdvisor) }
 
-    suspend fun addAdvisors(current: Room, ids: List<String>): Room? = requestCurrent(apply = { room ->
+    suspend fun addAdvisors(current: Room, advisors: List<Bot>, tasks: Map<String, String>): Room? = requestCurrent(streamEpoch = pairedReadStreamEpoch.value, apply = { room ->
         _state.update { it.apply(Frame.Room(room)) }
-    }) { it.addAdvisors(current, ids) }
+    }) { it.addAdvisors(current, advisors, tasks) }
 
     suspend fun createRoom(name: String?, memberIds: List<String>): Room? = requestCurrent(apply = { room ->
         _state.update { it.apply(Frame.Room(room)) }
@@ -3283,9 +3283,11 @@ class Session(
 
     suspend fun modelInstances(): List<Instance> = requestCurrent { it.instances() } ?: emptyList()
 
-    suspend fun updateModel(selection: ModelSelection, forBot: Bot): Bot? = requestCurrent(apply = { bot ->
+    suspend fun updateModel(selection: ModelSelection, forBot: Bot, botDefault: Boolean = false): Bot? = requestCurrent(streamEpoch = pairedReadStreamEpoch.value, apply = { bot ->
         _state.update { it.apply(Frame.Bot(bot)) }
-    }) { it.updateModel(forBot.id, selection, forBot.threadId) }?.forTask(forBot.threadId)
+    }) { it.updateModel(forBot.id, selection, forBot.threadId, botDefault) }?.let {
+        if (botDefault) it else it.forTask(forBot.threadId)
+    }
 
     suspend fun uploadAvatar(data: ByteArray, mime: String, forBot: Bot, crop: AvatarCrop): Bot? = requestCurrent(apply = { bot ->
         _state.update { it.apply(Frame.Bot(bot)) }
@@ -3789,6 +3791,7 @@ class Session(
         origin: CompanionClient? = client,
         quietly: Boolean = false,
         apply: (T) -> Unit = {},
+        streamEpoch: Long? = null,
         request: suspend (CompanionClient) -> T,
     ): T? {
         origin ?: return null
@@ -3797,7 +3800,7 @@ class Session(
             val result = request(origin)
             currentCoroutineContext().ensureActive()
             gate.withLock {
-                if (client !== origin) null else result.also(apply)
+                if (client !== origin || (streamEpoch != null && streamEpoch != pairedReadStreamEpoch.value)) null else result.also(apply)
             }
         } catch (error: CancellationException) {
             throw error

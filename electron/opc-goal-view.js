@@ -480,8 +480,27 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     if (needsReach(last)) box.append(node("p",t("kenGoal.holdForReach")));
     else if (last?.gap>0) {
       if (o.costReview?.estimate.estimatedSavingsPerOutcome<0) box.append(node("p",t("kenGoal.simplify")));
-      box.append(node("p",t(tracking?"kenGoal.adaptDirect":o.autoTeam && o.team && !o.missing?.length?"kenGoal.reuse":"kenGoal.scope")));
-      button(t("kenGoal.adapt"),()=>launch("kenPlan",{autoTeam:true,goal:o.goal,followUp:o.id,model:o.model,skill:o.skill?.digest??null}));
+      const scopeNote=node("p");
+      const priorNote=tracking?"kenGoal.adaptDirect":o.autoTeam && o.team && !o.missing?.length?"kenGoal.reuse":"kenGoal.scope";
+      box.append(scopeNote);
+      const picker=localModelPicker({node,t,api,initial:o.model});
+      const field=node("label",t("kenGoal.installedModel"));
+      field.append(picker.select);
+      box.append(field,picker.refresh,picker.status);
+      const adapt=button(t("kenGoal.adapt"),()=>{
+        const model=picker.selected();
+        if (!model) return;
+        return launch("kenPlan",{autoTeam:true,goal:o.goal,followUp:o.id,model,
+          ...(model!==o.model?{switchFrom:o.model}:{}),skill:o.skill?.digest??null});
+      });
+      const sync=()=>{
+        const next=picker.selected();
+        adapt.disabled=!next;
+        scopeNote.textContent=next?t(next===o.model?priorNote:"kenGoal.scope"):"";
+      };
+      picker.select.addEventListener("input",sync);
+      picker.select.addEventListener("change",sync);
+      sync();
     }
   }
   if (o.status==="blocked") box.append(node("p",o.autoTeam && o.reason==="opc_research_failed"?

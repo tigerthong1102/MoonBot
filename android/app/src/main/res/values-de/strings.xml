@@ -599,9 +599,9 @@
     <string name="always_on_notification_title">StartupBot läuft im Hintergrund</string>
     <string name="always_on_notification_text">Die Hintergrundverbindung ist aktiviert.</string>
     <string name="ui_room_council">KI-Rat</string>
-    <string name="ui_council_setup">Wähle einen CEO und 2–3 Berater mit jeweils unterschiedlichen Modellen. Beim Speichern werden die ausgewählten Bots der Gruppe hinzugefügt.</string>
+    <string name="ui_council_setup">Wähle einen CEO und mindestens zwei Berater mit jeweils unterschiedlichen Modellen. Beim Speichern werden die ausgewählten Bots der Gruppe hinzugefügt.</string>
     <string name="ui_council_twin">AI Twin nutzt nur Antworten, die für diese Gruppe freigegeben sind. Richte sie am Computer in AI Twin ein.</string>
-    <string name="ui_council_missing">Wähle einen CEO und 2–3 Berater. Jeder Bot muss ein anderes aktives Modell nutzen. Es gab keine KI-Aufrufe.</string>
+    <string name="ui_council_missing">Wähle einen CEO und mindestens zwei Berater. Jeder Bot muss ein anderes aktives Modell nutzen. Es gab keine KI-Aufrufe.</string>
     <string name="ui_ken_status_notes">Notizen</string>
     <string name="ui_ken_status_source">Quelle</string>
     <string name="ui_ken_status_title">Status</string>
@@ -617,7 +617,7 @@
     <string name="ui_ken_status_reply">Beantwortet</string>
     <string name="ui_ken_status_open">Offen</string>
     <string name="ui_ken_status_close">Schließen</string>
-    <string name="ui_room_ken_board">Kens Beirat · 5–7 KI-Aufrufe, zusätzliche Token</string>
+    <string name="ui_room_ken_board">Kens Beirat · %1$s KI-Aufrufe, zusätzliche Token</string>
     <string name="ui_room_council_critique">Kritikrunde einbeziehen</string>
     <string name="ai_twin_title">AI Twin</string>
     <string name="ai_twin_question">AI Twin fragen</string>

@@ -2,6 +2,7 @@
 // menu, the row a bot that moved leaves, another place's row in the one list), and the move on the bot's own row while
 // it goes: a short second line, a quiet line under the row when it needs the person, and Cancel in the row's menu. The
 // moves themselves are the ones that exist (MoveToMyCloud, MoveToPlace, MoveBack), each with its own confirm.
+import { ActionIcon } from "@/components/ActionIcon";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ArrowRightLeft, ChevronRight, Loader2, RotateCw, X } from "lucide-react";
@@ -153,7 +154,7 @@ export function RowMoveNote({ move, shown = true, inset = 32 }: { move: PlaceMov
     {move.state === "failed" && <button type="button" className={link} data-row-move-retry="" onClick={() => then(page?.retry())}>{t("cloudSend.strip.retry")}</button>}
     {line.kind === "failed" && move.detail && <CopyDetail text={`${line.text}\n${move.detail}`} />}
     {move.cancel && <button type="button" className="hover:text-ink" data-row-move-cancel="" onClick={() => then(page?.cancel(move.bot.id))}>{t(move.state === "refused" ? "cloudSend.strip.close" : "placeMove.cancel")}</button>}
-    {line.kind === "done" && <button type="button" className="hover:text-ink" data-row-move-close="" onClick={() => then(page?.seen(move.bot.id))}>{t("cloudSend.strip.close")}</button>}
+    {line.kind === "done" && <button type="button" className="hover:text-ink" data-row-move-close="" onClick={() => then(page?.seen(move.bot.id))} title={t("cloudSend.strip.close")}><ActionIcon label={t("cloudSend.strip.close")} name="X" /></button>}
   </div>;
 }
 

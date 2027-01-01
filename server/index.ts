@@ -229,7 +229,7 @@ import { appendRoomInput, noteAbsentRoomMembers, roomTurnTarget, type StartGroup
 import { MEMBER_STATUS_RULE, prepareMemberStatus, watchRoomStatus } from "./ken-room-status.ts";
 import { connectionApprovals, kenRunCap, startKenReviews } from "./routes/ken-reviews.ts";
 import { hasSharedCouncilCap, invokeRoomCouncil } from "./host/room-council.ts";
-import { boardLeader, boardMembers, boardPatch, boardState, councilRequest, councilSeat } from "./room-council.ts";
+import { boardLeader, boardMembers, boardPatch, boardState, councilRequest, councilSeat, watchBoard } from "./room-council.ts";
 import { assertWithinBudget, noteSpend, spendAlertText, spendState, takeSpendAlert } from "./spend.ts"; import { capTokens, personWaiting, personWaitingInRoom, type ThreadStanding } from "./usage-caps.ts"; import { createUsageCapGate, USAGE_CAP_CODE } from "./host/usage-cap-gate.ts"; import { createUsageCapRoutes } from "./routes/usage-caps.ts";
 import { fleetAvailable, fleetSocketPath } from "./fleet-client.ts";
 import { HOSTED_CONTRACT_HEADER, HOSTED_CONTRACT_METADATA, HOSTED_CONTRACT_VERSION } from "./hosted-contract.ts";
@@ -2709,9 +2709,8 @@ function engineSwitchNeedsAsk(mode: ApprovalMode, from: ModelSelection, to: Mode
 function checkedTaskModelSwitch(current: BotRecord, raw: unknown, updateBotDefault: boolean,
   resetApprovalToAsk: boolean, requireAvailableModel: boolean | "variant" = false, trusted = false) {
   if (current.approvalGrant) return { ok: false as const, status: 409, error: "Wait for the approval change to finish before switching models" };
-  const checked = checkedModelSelection(raw, {
-    selection: current.modelSelection, busy: threadBusy(current.id, current.threadId),
-  }, requireAvailableModel);
+  if (trusted && updateBotDefault && store.taskByThread(current.id, current.threadId)?.modelSelection) return { ok: false as const, status: 409, error: "Conversation model changed. Refresh and try again." };
+  const checked = checkedModelSelection(raw, { selection: current.modelSelection, busy: threadBusy(current.id, current.threadId) }, requireAvailableModel);
   if (!checked.ok) return checked;
   const profile = store.bot(current.id)!;
   if (updateBotDefault) {
@@ -3517,7 +3516,7 @@ function updateChannel(groupId: string, value: unknown): GroupRecord {
     }
     patch.memberIds = roster.memberIds;
     Object.assign(patch, boardPatch(body, existing, roster.memberIds, id => councilWriter(id, true, { ...existing, memberIds: roster.memberIds }, existing.threadId)));
-  } else if (body.kenBoardIds !== undefined) throw Object.assign(new Error("Council requires a room roster"), { status: 400 });
+  } else if (body.kenBoardIds !== undefined || body.kenBoardTasks !== undefined) throw Object.assign(new Error("Council requires a room roster"), { status: 400 });
   if (body.defaultResponder !== undefined) {
     const memberIds = (patch.memberIds as string[] | undefined) ?? existing.memberIds;
     const responder = checkedGroupResponder(body.defaultResponder, memberIds);
@@ -3956,7 +3955,7 @@ function councilWriter(id: string, board: boolean, room?: GroupRecord, thread?: 
   const instance = registry.get(bot.modelSelection.instanceId), model = bot.modelSelection.model || instance?.models.default;
   if (!instance?.enabled || !model || policyModelRefusal(instance) || heldKeys?.refusal(instance.instanceId) ||
       (hostedModels && !hostedModels.allows({ instanceId: instance.instanceId, model })) || (thread && cloudGuestDriven(thread) && instance.adapter.capabilities.guestTurns !== "confined")) return;
-  const seat = board && boardLeader(bot) && ["codex", "claudeAgent", "openai-compat", "grok"].includes(instance.driverKind) ? "Ken" as const : councilSeat(instance.driverKind, model);
+  const seat = board && boardLeader(bot) && ["codex", "claudeAgent", "openai-compat", "grok"].includes(instance.driverKind) ? "Ken" as const : councilSeat(instance.driverKind, model) ?? (board && instance.driverKind === "openai-compat" ? "Advisor" as const : undefined);
   const call = instance.driverKind === "codex" ? instance.generateMemoryText : instance.generateText;
   if (seat && call) return { bot, instance, model, seat, call };
 }
@@ -3984,7 +3983,7 @@ function publicGroupState(record: GroupRecord): WireGroup {
   return {
     ...group,
     councilAvailable: !record.dm, kenBoardAvailable: !record.dm, kenReviewsAvailable: LOCAL_MANAGED_DESKTOP && !record.dm,
-    kenBoardState: liveBoardState(record),
+    kenBoardState: liveBoardState(record), kenBoardTasks: record.dm ? undefined : record.kenBoardTasks ?? {},
     tasks: record.dm ? undefined : tasks,
     description: record.description ?? null,
     turnTimeoutMinutes: record.turnTimeoutMinutes ?? null,
@@ -10588,9 +10587,9 @@ function startGroupTurn(
       apply: (next) => { store.retitleGroupTask(groupId, threadId, title, next); } });
   }
 
+  const boardCurrent = council?.board ? watchBoard(() => store.group(groupId), id => store.bot(id)?.modelSelection) : undefined;
   const operation = beginGroupTurnOperation(
-    groupId,
-    threadId,
+    groupId, threadId,
     goalCoordinator || autoRoute || council ? [] : responders.map((responder) => responder.id),
   );
   // Only a person's own chat line; cloudHomeLendingRefusal still proves it is the owner's.
@@ -10623,7 +10622,7 @@ function startGroupTurn(
     }
     if (council) {
       const language = threadLanguage(threadId), eligible = (id: string) => routableMembers.some(m => m.id === id) ? councilWriter(id, Boolean(council.board), store.group(groupId), threadId) : undefined;
-      await invokeRoomCouncil({ store, threadId, messageId: message.id, language, members: council.board ? boardMembers(members, group.kenBoardIds) : routableMembers, eligible, question: council, twinAnswer: () => options.sharedTwinId && aiTwin.sharedAnswer(group, threadId, options.sharedTwinId)?.text, selectedCount: group.kenBoardIds?.length,
+      await invokeRoomCouncil({ store, threadId, messageId: message.id, language, boardCurrent, members: council.board ? boardMembers(members, group.kenBoardIds) : routableMembers, eligible, question: council, twinAnswer: () => options.sharedTwinId && aiTwin.sharedAnswer(group, threadId, options.sharedTwinId)?.text, selectedCount: group.kenBoardIds?.length,
         signal: operation.cancellation.signal, botIds: operation.botIds, trigger: options.trigger,
         chairId: group.defaultResponder.kind === "member" ? group.defaultResponder.botId : undefined,
         sharedCap: hasSharedCouncilCap(cfg.usageCaps, spendState(cfg, DATA_DIR)?.monthlyUsd),

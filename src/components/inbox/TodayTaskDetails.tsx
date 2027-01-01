@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { t } from "@/lib/i18n";
 import { type Task, type TaskUpdatePatch } from "@/state/store";
 import { useStoreDispatch } from "@/state/store-select";
@@ -31,7 +32,7 @@ export function TodayTaskDetails({ task, botId }: { task: Task; botId: string })
           tomorrow.setHours(9, 0, 0, 0);
           update({ snoozedUntil: tomorrow.getTime() });
         }}>{t("task.snoozeTomorrow")}</button>
-        <button type="submit" className="rounded-md bg-accent px-3 py-1 text-accent-ink">{t("common.save")}</button>
+        <button type="submit" className="rounded-md bg-accent px-3 py-1 text-accent-ink" title={t("common.save")}><ActionIcon label={t("common.save")} name="Check" /></button>
       </div>
     </form>
   </details>;

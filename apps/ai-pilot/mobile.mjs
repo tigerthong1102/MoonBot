@@ -96,6 +96,7 @@ const assets = new Map([
   ["/mobile/opc-today.js", ["./opc-today.js", "application/javascript"]],
   ["/mobile/opc-ui.js", ["./opc-ui.js", "application/javascript"]],
   ["/mobile/opc-copy.js", ["./opc-copy.js", "application/javascript"]],
+  ["/mobile/commercial/compact-action.js", ["./commercial/compact-action.js", "application/javascript"]],
   ["/mobile/mobile-reminder-ui.js", ["./mobile-reminder-ui.js", "application/javascript"]],
   ["/mobile/mobile-model-picker.js", ["./mobile-model-picker.js", "application/javascript"]],
   ["/mobile/usage-view.js", ["./usage-view.js", "application/javascript"]],

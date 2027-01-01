@@ -795,7 +795,7 @@ it("asks for missing sales data without releasing customer records",async()=>{
   expect(JSON.stringify(calls)).not.toContain("Private");
 });
 
-it.each(["blocked","stopped"])("restores a measured run after archiving a %s follow-up and requires fresh approval",async status=>{
+it.each([["blocked",false],["stopped",false],["blocked",true],["stopped",true]])("restores a measured run after archiving a %s follow-up and requires fresh approval (model change %s)",async (status,switchModel)=>{
   const {store,execute,plan,calls,chatAvailable}=await setup();
   const review=(await store.run(execute)).data;
   const accepted=(await store.run({...execute,revision:review.revision,action:"kenAccept",checkedFacts:true})).data;
@@ -805,7 +805,7 @@ it.each(["blocked","stopped"])("restores a measured run after archiving a %s fol
     hourlyRate:300,manualMinutesPerOutcome:1,startupBotAllocation:100,aiSubscriptionAllocation:0,infrastructure:0,tools:0};
   const priced=(await store.run({...prices,revision:measured.revision})).data;
   expect(priced.objective.costReview.estimate.perAccepted).toBe(110);
-  const adapt={...plan,revision:priced.revision,followUp:measured.objective.id};
+  const adapt={...plan,revision:priced.revision,followUp:measured.objective.id,...(switchModel?{switchFrom:model,model:small}:{})};
   let interrupted;
   if (status==="stopped") {
     const entered=Promise.withResolvers(),reply=Promise.withResolvers();
@@ -1683,6 +1683,21 @@ it("allows an owner-named customer only in advice, never on the strength of a sa
   expect(advice("Thank ALICE.").decision).toBe(answer);
   expect(advice("Thank Malice.").replaced).toEqual(["decision"]);
   expect(reviewNarrative({decision:answer},false,offer,"Thank Alice.",customer).replaced).toEqual(["decision"]);
+});
+
+it("only changes a follow-up model on an explicit choice and preserves the previous decision",async()=>{
+  const {store,execute,plan,calls,page}=await setup("ken","How should I check demand?",undefined,undefined,{direct:true});
+  const accepted=(await store.run({...execute,action:"kenAccept",checkedFacts:true})).data;
+  const measured=(await store.run({...execute,action:"kenMeasure",metric:"leads",target:9,source:"Private entry 812",
+    confirmMeasurement:true,revision:accepted.revision,actual:0,reach:27})).data;
+  const follow={...plan,direct:undefined,revision:measured.revision,followUp:execute.objective,model:small};
+  expect((await store.run(follow)).error).toBe("opc_invalid");
+  expect(calls).toHaveLength(1);
+  page.reply="Try a clearer invitation and compare qualified replies.";
+  const next=await store.run({...follow,switchFrom:model});
+  expect(next.data?.objective).toMatchObject({model:small,advisory:true,direct:true});
+  expect(next.data.previousGoals[0].model).toBe(model);
+  expect(calls.map(call=>call.model)).toEqual([model,small]);
 });
 
 it("adapts direct advice in one call and keeps only the current counts in follow-up questions",async()=>{

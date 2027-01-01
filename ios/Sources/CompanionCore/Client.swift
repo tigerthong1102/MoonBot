@@ -1941,8 +1941,8 @@ public struct CompanionClient: Sendable {
         try await send(workspaceRequest("/api/vault"), as: WorkspaceVaultIndex.self, beforeDispatch: beforeDispatch)
     }
 
-    public func createBot(language: String? = nil) async throws -> Bot {
-        var request = try makeRequest("POST", "/api/bots")
+    public func createBot(language: String? = nil, councilAdvisor: Bool = false) async throws -> Bot {
+        var request = try makeRequest("POST", "/api/bots", body: councilAdvisor ? ["councilAdvisor": true, "useDefaults": false] : nil)
         if let language { request.setValue(language, forHTTPHeaderField: "Accept-Language") }
         return try await send(request, as: CreatedBot.self).bot
     }
@@ -1957,11 +1957,22 @@ public struct CompanionClient: Sendable {
         ).bot
     }
 
-    public func updateModel(botId: String, selection: ModelSelection, threadId: String? = nil) async throws -> Bot {
+    public func updateModel(botId: String, selection: ModelSelection, threadId: String? = nil, botDefault: Bool = false) async throws -> Bot {
         guard Self.validRouteID(botId) else { throw APIError.badURL }
         if let threadId {
             guard Self.validRouteID(threadId) else { throw APIError.badURL }
             let model = try JSONSerialization.jsonObject(with: JSONEncoder().encode(selection))
+            if botDefault {
+                if hasAccountExportSession {
+                    return try await send(try makeRequest("PATCH", "/api/bots/\(botId)/model", encodedBody: selection), as: BotResponse.self).bot
+                }
+                return try await send(
+                    try makeRequest("PATCH", "/api/bots/\(botId)", body: [
+                        "modelSelection": model, "requireAvailableModel": true,
+                        "threadId": threadId, "keepThreadModels": true,
+                    ]), as: BotResponse.self
+                ).bot
+            }
             return try await send(
                 try makeRequest("PATCH", "/api/bots/\(botId)/tasks/\(threadId)", body: [
                     "modelSelection": model, "requireAvailableModel": true,
@@ -2185,9 +2196,12 @@ public struct CompanionClient: Sendable {
         return body
     }
 
-    public func addAdvisors(to room: Room, ids: [String]) async throws -> Room {
-        let body = ["expectedMemberIds": room.memberIds, "memberIds": room.memberIds + ids.filter { !room.memberIds.contains($0) },
-                    "expectedKenBoardIds": room.kenBoardIds ?? [], "kenBoardIds": ids]
+    public func addAdvisors(to room: Room, advisors: [Bot], tasks: [String: String] = [:]) async throws -> Room {
+        let ids = advisors.map(\.id)
+        let models = advisors.map { [$0.id, $0.modelSelection.instanceId, $0.modelSelection.model] }
+        let body: [String: Any] = ["expectedMemberIds": room.memberIds, "memberIds": room.memberIds + ids.filter { !room.memberIds.contains($0) },
+                    "expectedKenBoardIds": room.kenBoardIds ?? [], "kenBoardIds": ids,
+                    "expectedKenBoardModels": models, "expectedKenBoardTasks": room.kenBoardTasks ?? [:], "kenBoardTasks": tasks]
         return try await send(try makeRequest("PATCH", "/api/groups/\(room.id)", body: body), as: RoomResponse.self).group
     }
 

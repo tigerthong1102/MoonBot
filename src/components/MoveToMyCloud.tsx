@@ -1,6 +1,7 @@
 // Moving some of this computer's bots to My Cloud, in the desktop app only: the dialog that asks which ones before the first
 // move ("Move everything" as the quick way), a bot's own "Move to My Cloud" in its menu, the line that says how it goes,
 // and the one row the bots that moved leave in the sidebar. Main runs the move (electron/bot-move-main.mjs).
+import { ActionIcon } from "@/components/ActionIcon";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ArrowRightLeft, Check, Cloud, Loader2, X } from "lucide-react";
@@ -193,6 +194,6 @@ export function BotMoveLine({ move, onChange }: { move: BotMoveView; onChange(ne
     {move.commandsError && <span dir="auto" role="alert" data-bot-move-commands-failed="" className="text-danger">{t("cloudSend.botMove.commandsFailed", { error: move.commandsError })}</span>}
     {line.kind === "done" && page?.openMyCloud && <button type="button" className={link} onClick={() => { void page.openMyCloud!().catch(() => {}); }}>{t("cloudSend.botMove.open")}</button>}
     {line.kind === "failed" && page?.botMoveRetry && <button type="button" className={link} onClick={() => { void page.botMoveRetry!().then(onChange).catch(() => {}); }}>{t("cloudSend.strip.retry")}</button>}
-    {line.kind !== "sending" && <button type="button" className="hover:text-ink" onClick={() => { void page?.dismiss("bot-move").then(() => onChange(null)).catch(() => {}); }}>{t("cloudSend.strip.close")}</button>}
+    {line.kind !== "sending" && <button type="button" className="hover:text-ink" onClick={() => { void page?.dismiss("bot-move").then(() => onChange(null)).catch(() => {}); }} title={t("cloudSend.strip.close")}><ActionIcon label={t("cloudSend.strip.close")} name="X" /></button>}
   </div>;
 }

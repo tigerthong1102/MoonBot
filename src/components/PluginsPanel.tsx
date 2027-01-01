@@ -1,4 +1,5 @@
 // Modified for StartupBot.
+import { ActionIcon } from "@/components/ActionIcon";
 import { Fragment, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Loader2, RefreshCw, Search, Server, TriangleAlert, X } from "lucide-react";
 import { api, type Bot, type InstanceInfo } from "@/state/store";
@@ -576,9 +577,7 @@ export function PluginsPanel() {
   const emptyConnections = emptyGrid && listing === "connected";
   const setupLink = serviceUnavailable && !remoteClient && filter !== "mcp" && !zaloSearch && (
     <button type="button" className="ms-1 font-medium text-ink underline underline-offset-2 touch:min-h-[44px]"
-      onClick={() => { close(); dispatch(openKeySettings("composio")); }}>
-      {t("connectors.openSettings")}
-    </button>
+      onClick={() => { close(); dispatch(openKeySettings("composio")); }} title={t("connectors.openSettings")}><ActionIcon label={t("connectors.openSettings")} name="Settings" /></button>
   );
   const connectedCards = useMemo(() => (cards ?? []).filter((card) => hasActiveConnection(status[card.slug])), [cards, status]);
   const botLists = useMemo(() => {
@@ -802,9 +801,7 @@ export function PluginsPanel() {
               <button
                 className={cn("font-medium text-ink underline underline-offset-2", remoteClient && "hidden")}
                 onClick={() => { close(); dispatch(openKeySettings("composio")); }}
-              >
-                {t("connectors.openSettings")}
-              </button>
+               title={t("connectors.openSettings")}><ActionIcon label={t("connectors.openSettings")} name="Settings" /></button>
             </div>
           )}
           {!web && configured && !remoteClient && source === "curated" && mode === "self-hosted" && filter !== "mcp" && (

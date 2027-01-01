@@ -153,7 +153,7 @@ final class ThreadNavigationUITests: XCTestCase {
     @MainActor
     func testBackCenterReturnsToRosterWithFocusedComposer() async throws {
         let app = launchPreview()
-        openGmail(in: app)
+        try await openGmail(in: app)
         let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
         let draft = "Unsent navigation test"
         try await enterDraft(draft, into: input, in: app)
@@ -166,11 +166,9 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
-    func testUnreadPreviewShowsFiveActualRepliesAndScrollsPastTabs() {
+    func testUnreadPreviewShowsFiveActualRepliesAndScrollsPastTabs() async throws {
         let app = launchPreview(fiveReplies: true)
-        let toggle = app.buttons["threads-toggle.preview-pepper"]
-        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
-        toggle.tap()
+        try await expandPreviewThreads(in: app)
         let parent = app.buttons["roster-bot.preview-pepper"]
         XCTAssertFalse(parent.label.contains("Your iCloud inbox is ready"))
         let last = app.buttons["thread.preview-weekend"]
@@ -314,7 +312,7 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
-    func testRosterShowsFolderThreadsAndSwitchesLocally() {
+    func testRosterShowsFolderThreadsAndSwitchesLocally() async throws {
         let app = launchPreview()
         XCTAssertTrue(app.staticTexts["paired-computer-status"].exists)
         XCTAssertFalse(app.buttons["New group"].exists)
@@ -326,7 +324,7 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertEqual(previews.count, 1)
         XCTAssertTrue(app.buttons["roster-bot.preview-pepper"].label.contains("reviewing Gmail"))
         recordScreenshot("Paired agents and group control", in: app)
-        openGmail(in: app)
+        try await openGmail(in: app)
 
         app.buttons["thread-switcher"].tap()
         let iCloud = app.buttons["thread-preview-icloud"]
@@ -368,12 +366,32 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
-    func testCancellingAnActiveSearchClearsTheQueryAndKeepsExpandedThreads() {
-        let app = launchPreview()
-        let threads = app.buttons["threads-toggle.preview-pepper"]
-        threads.tap()
+    private func expandPreviewThreads(in app: XCUIApplication, revealing row: String = "thread.preview-gmail") async throws {
+        let toggle = app.buttons["threads-toggle.preview-pepper"]
+        // The roster can expose its controls while the tab transition is still settling.
+        let ready = try await app.hasStableVisibleFrame(toggle, requireHitTarget: true)
+        XCTAssertTrue(ready && toggle.isEnabled)
+        XCTAssertTrue((toggle.value as? String)?.hasPrefix("Collapsed, ") == true)
+        toggle.tap()
+        XCTAssertTrue(app.buttons[row].wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertTrue((toggle.value as? String)?.hasPrefix("Expanded, ") == true)
+    }
+
+    @MainActor
+    private func openSearchFromExpandedThreads(in app: XCUIApplication) async throws {
+        try await expandPreviewThreads(in: app)
+        XCTAssertEqual(app.buttons["threads-toggle.preview-pepper"].value as? String, "Expanded, 3 threads")
         let open = app.buttons["open-roster-search"]
+        XCTAssertTrue(open.wait(for: \.isHittable, toEqual: true, timeout: 5))
         open.tap()
+    }
+
+    @MainActor
+    func testCancellingAnActiveSearchClearsTheQueryAndKeepsExpandedThreads() async throws {
+        let app = launchPreview()
+        try await openSearchFromExpandedThreads(in: app)
+        let threads = app.buttons["threads-toggle.preview-pepper"]
+        let open = app.buttons["open-roster-search"]
         let search = app.textFields["roster-search"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()
@@ -391,17 +409,17 @@ final class ThreadNavigationUITests: XCTestCase {
         search.typeText("Email")
         // The accessibility snapshot can still contain only the first keystroke.
         let entered = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Email"), object: search)
-        XCTAssertEqual(XCTWaiter.wait(for: [entered], timeout: 5), .completed)
+        let result = await XCTWaiter.fulfillment(of: [entered], timeout: 5)
+        XCTAssertEqual(result, .completed)
         XCTAssertEqual(search.value as? String, "Email")
         XCTAssertTrue(app.buttons["thread.preview-gmail"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["thread.preview-icloud"].exists)
     }
 
     @MainActor
-    func testHomeSearchFindsSiblingTitlesAndFolders() {
+    func testHomeSearchFindsSiblingTitlesAndFolders() async throws {
         let app = launchPreview()
-        app.buttons["threads-toggle.preview-pepper"].tap()
-        app.buttons["open-roster-search"].tap()
+        try await openSearchFromExpandedThreads(in: app)
         let search = app.textFields["roster-search"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()
@@ -447,7 +465,7 @@ final class ThreadNavigationUITests: XCTestCase {
     @MainActor
     func testOpeningThreadsFromSlashButtonPreservesUnsentDraft() async throws {
         let app = launchPreview()
-        openGmail(in: app)
+        try await openGmail(in: app)
         let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
         let draft = "Unsent manual command draft"
         try await enterDraftWithDisclosure(draft, into: input, in: app)
@@ -464,7 +482,7 @@ final class ThreadNavigationUITests: XCTestCase {
     @MainActor
     func testPermissionAppliesToNextDraftInSameAccount() async throws {
         let app = launchPreview(standalone: true, consent: true)
-        app.buttons["threads-toggle.preview-pepper"].tap()
+        try await expandPreviewThreads(in: app, revealing: "thread.preview-icloud")
         app.buttons["thread.preview-icloud"].tap()
         assertThread("Triage iCloud", in: app)
         let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
@@ -582,7 +600,7 @@ final class ThreadNavigationUITests: XCTestCase {
     @MainActor
     func testAccountChatKeepsPermissionInPrivacyAndNeverReplaysDraft() async throws {
         let app = launchPreview(standalone: true, deepSeek: true)
-        app.buttons["threads-toggle.preview-pepper"].tap()
+        try await expandPreviewThreads(in: app, revealing: "thread.preview-icloud")
         app.buttons["thread.preview-icloud"].tap()
         assertThread("Triage iCloud", in: app)
         XCTAssertFalse(app.alerts.firstMatch.exists)
@@ -618,16 +636,14 @@ final class ThreadNavigationUITests: XCTestCase {
 
     @MainActor
     func testComputerSuggestionIsOptionalAndOnlyInAccountChat() async throws {
-        func openExample(standalone: Bool) -> XCUIApplication {
+        func openExample(standalone: Bool) async throws -> XCUIApplication {
             let app = launchPreview(standalone: standalone, computerHelp: true)
-            app.buttons["threads-toggle.preview-pepper"].tap()
-            let thread = app.buttons["thread.preview-help"]
-            XCTAssertTrue(thread.waitForExistence(timeout: 5))
-            thread.tap()
+            try await expandPreviewThreads(in: app, revealing: "thread.preview-help")
+            app.buttons["thread.preview-help"].tap()
             XCTAssertTrue(app.descendants(matching: .any)["message-input"].waitForExistence(timeout: 5))
             return app
         }
-        let app = openExample(standalone: true)
+        let app = try await openExample(standalone: true)
         let link = app.descendants(matching: .any)["desktop-download"]
         XCTAssertTrue(link.waitForExistence(timeout: 5))
         XCTAssertTrue(link.label.contains("startupbot.ai/en/download"))
@@ -641,7 +657,7 @@ final class ThreadNavigationUITests: XCTestCase {
         try await enterDraft("Explain the formula instead", into: input, in: app)
         try await waitForDraft("Explain the formula instead", in: input)
         app.terminate()
-        let paired = openExample(standalone: false)
+        let paired = try await openExample(standalone: false)
         XCTAssertFalse(paired.buttons["desktop-copy-link"].exists)
         XCTAssertFalse(paired.descendants(matching: .any)["desktop-download"].exists)
     }
@@ -668,19 +684,19 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
-    func testOrdinaryBotProfileOpensFromChatAndRemembersMascot() {
+    func testOrdinaryBotProfileOpensFromChatAndRemembersMascot() async throws {
         let app = launchPreview(standalone: true)
         let avatar = app.buttons["chat-bot-profile"]
         let choose = app.buttons["agent-choose-mascot"]
         let reset = app.buttons["agent-reset-look"]
-        func openEditor() {
-            openGmail(in: app)
+        func openEditor() async throws {
+            try await openGmail(in: app)
             XCTAssertTrue(avatar.wait(for: \.isHittable, toEqual: true, timeout: 6))
             avatar.tap()
             XCTAssertTrue(choose.waitForExistence(timeout: 6))
             XCTAssertTrue(app.buttons["agent-choose-photo"].exists)
         }
-        openEditor()
+        try await openEditor()
         choose.tap()
         let filter = app.textFields["animal-filter"]
         XCTAssertTrue(filter.waitForExistence(timeout: 6))
@@ -696,7 +712,7 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertTrue(agents.waitForExistence(timeout: 10))
         agents.tap()
         XCTAssertTrue(app.buttons["threads-toggle.preview-pepper"].waitForExistence(timeout: 5))
-        openEditor()
+        try await openEditor()
         XCTAssertTrue(reset.waitForExistence(timeout: 6))
         choose.tap()
         XCTAssertTrue(filter.waitForExistence(timeout: 6))
@@ -710,7 +726,7 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
-    func testStandaloneRosterAndComposerOnlyOfferAccountActions() {
+    func testStandaloneRosterAndComposerOnlyOfferAccountActions() async throws {
         let app = launchPreview(standalone: true)
         XCTAssertEqual(app.buttons["agents-workspace-switch"].label, "AI Agents")
         XCTAssertFalse(app.staticTexts["BOTS"].exists)
@@ -726,7 +742,7 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["New thread"].exists)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.22)).tap()
         XCTAssertTrue(newAgent.waitForNonExistence(timeout: 5))
-        openGmail(in: app)
+        try await openGmail(in: app)
         let more = app.buttons["More"]
         XCTAssertTrue(more.waitForExistence(timeout: 5))
         more.tap()
@@ -742,8 +758,16 @@ final class ThreadNavigationUITests: XCTestCase {
     @MainActor
     func testStandaloneCommandPickerOffersThreadsAndLeavesUnknownSlashTextAlone() async throws {
         let app = launchPreview(standalone: true)
-        openGmail(in: app)
-        app.buttons["Slash commands"].tap()
+        try await openGmail(in: app)
+        let commands = app.buttons["Slash commands"]
+        let mic = app.buttons["Start dictation"]
+        for control in [commands, mic] {
+            XCTAssertTrue(control.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            XCTAssertGreaterThanOrEqual(control.frame.width, 44)
+            XCTAssertGreaterThanOrEqual(control.frame.height, 44)
+        }
+        XCTAssertFalse(commands.frame.intersects(mic.frame))
+        commands.tap()
         let threads = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "/threads")).firstMatch
         XCTAssertTrue(threads.waitForExistence(timeout: 15))
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "/steer")).firstMatch.exists)
@@ -765,7 +789,7 @@ final class ThreadNavigationUITests: XCTestCase {
     @MainActor
     func testSwitchingThreadsKeepsSeparateUnsentDrafts() async throws {
         let app = launchPreview()
-        openGmail(in: app)
+        try await openGmail(in: app)
         let input = app.textFields.matching(identifier: "message-input").firstMatch
         try await enterDraft("Gmail draft only", into: input, in: app)
         try await waitForDraft("Gmail draft only", in: input)
@@ -783,9 +807,9 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
-    func testFailedCreationKeepsThreadPickerOpenWithError() {
+    func testFailedCreationKeepsThreadPickerOpenWithError() async throws {
         let app = launchPreview()
-        openGmail(in: app)
+        try await openGmail(in: app)
         app.buttons["thread-switcher"].tap()
         let create = app.buttons["new-thread"]
         XCTAssertTrue(create.waitForExistence(timeout: 5))
@@ -972,8 +996,10 @@ final class ThreadNavigationUITests: XCTestCase {
         let app = launchPreview(standalone: true, computerHelp: true, home: true,
                                 chiefEmpty: true, chiefLegacyTitle: true)
         app.primaryTab("AI Agents").tap()
-        let ken = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "Ken", "CEO")).firstMatch
+        let ken = app.buttons["roster-bot.fixture-chief"]
         XCTAssertTrue(ken.waitForExistence(timeout: 5))
+        XCTAssertTrue(ken.label.contains("Ken"))
+        XCTAssertFalse(ken.label.contains("CEO"))
         ken.tap()
         assertThread("Ken", in: app)
         let header = app.buttons["thread-switcher"]
@@ -1359,9 +1385,9 @@ final class ThreadNavigationUITests: XCTestCase {
 
     #if targetEnvironment(simulator)
     @MainActor
-    func testOneSteerActionForTwoQueuedMessages() {
+    func testOneSteerActionForTwoQueuedMessages() async throws {
         let app = launchPreview(queue: true)
-        openGmail(in: app)
+        try await openGmail(in: app)
         let action = app.buttons["steer-queue"]
         XCTAssertTrue(action.waitForExistence(timeout: 5))
         XCTAssertTrue(action.label.contains("Steer"))
@@ -1372,12 +1398,10 @@ final class ThreadNavigationUITests: XCTestCase {
     #endif
 
     @MainActor
-    private func openGmail(in app: XCUIApplication) {
-        let toggle = app.buttons["threads-toggle.preview-pepper"]
-        toggle.tap()
+    private func openGmail(in app: XCUIApplication) async throws {
+        try await expandPreviewThreads(in: app)
         let gmail = app.buttons["thread.preview-gmail"]
-        XCTAssertTrue(gmail.waitForExistence(timeout: 5))
-        XCTAssertEqual(toggle.value as? String, "Expanded, 3 threads")
+        XCTAssertEqual(app.buttons["threads-toggle.preview-pepper"].value as? String, "Expanded, 3 threads")
         XCTAssertTrue(gmail.label.contains("Working"))
         XCTAssertTrue(app.buttons["thread.preview-icloud"].label.contains("Unread"))
         XCTAssertTrue(app.buttons["thread.preview-weekend"].label.contains("Queued"))

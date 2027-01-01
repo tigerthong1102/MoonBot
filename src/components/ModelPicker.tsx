@@ -61,7 +61,7 @@ export function ModelPicker({
   threadId,
   className,
   contained = false,
-  label,
+  label, scopeLabel,
   size = "md", quiet = false, folded = false, compact = false, chatHeader = false,
 }: {
   bot: Bot;
@@ -69,6 +69,7 @@ export function ModelPicker({
   className?: string;
   contained?: boolean;
   label?: ReactNode;
+  scopeLabel?: string;
   compact?: boolean;
   chatHeader?: boolean;
   size?: "sm" | "md"; quiet?: boolean; /** The header's pill folds to its mark while a side panel narrows the chat. */ folded?: boolean;
@@ -91,7 +92,7 @@ export function ModelPicker({
   const ownerOrAdmin = useOwnerOrAdmin();
   const [fullView, setFullView] = useState(false);
   const [pendingSwitch, setPendingSwitch] = useState<{ botId: string; threadId: string;
-    selection: ModelSelection; updateBotDefault: boolean; name: string } | null>(null);
+    selection: ModelSelection; updateBotDefault: boolean; pinned?: boolean; name: string } | null>(null);
   const [placement, setPlacement] = useState<PickerPlacement | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -314,6 +315,7 @@ export function ModelPicker({
   };
 
   const profile = (state.profile?.id === bot.id ? state.profile : undefined) ?? bot;
+  const pinnedThread = !threadId && profile.tasks?.some((task) => task.threadId === bot.threadId && task.followsBotModel === false);
   const follows = threadId ? profile.tasks?.find((task) => task.threadId === threadId)?.followsBotModel : undefined;
   const botModelInstance = state.instances.find((instance) => instance.instanceId === profile.modelSelection.instanceId);
   const botModelName = botModelInstance ? `${engineDisplayName(botModelInstance)} · ${modelLabel(botModelInstance, profile.modelSelection.model)}${variantSuffix(botModelInstance, profile.modelSelection.model, profile.modelSelection.variant)}` : profile.modelSelection.model;
@@ -347,19 +349,19 @@ export function ModelPicker({
     const nextSelection = modelSelectionForPick(selection, instance, model);
     if (variant !== undefined) nextSelection.variant = variant;
     const updateBotDefault = !threadId;
-    const targets = [currentTaskBot(profile, threadId ?? bot.threadId), ...(updateBotDefault ? [profile] : [])];
+    const targets = pinnedThread ? [profile] : [currentTaskBot(profile, threadId ?? bot.threadId), ...(updateBotDefault ? [profile] : [])];
     if (targets.some((target) => modelSwitchNeedsAsk(approvalModeFor(target),
       state.instances.find((candidate) => candidate.instanceId === target.modelSelection.instanceId)?.driverKind,
       instance.driverKind))) {
       setPendingSwitch({ botId: bot.id, threadId: threadId ?? bot.threadId,
-        selection: nextSelection, updateBotDefault, name: modelLabel(instance, model) });
+        selection: nextSelection, updateBotDefault, pinned: !!pinnedThread, name: modelLabel(instance, model) });
       close(false);
       return;
     }
     dispatch({
       type: "setModel",
       botId: bot.id,
-      threadId: threadId ?? bot.threadId,
+      threadId,
       updateBotDefault,
       selection: nextSelection,
     });
@@ -371,10 +373,11 @@ export function ModelPicker({
 
   const resetVariant = contained && selection.variant !== undefined ? () => {
     const { variant: _variant, ...nextSelection } = selection;
-    dispatch({ type: "setModel", botId: bot.id, threadId: threadId ?? bot.threadId, updateBotDefault: !threadId, selection: nextSelection });
+    dispatch({ type: "setModel", botId: bot.id, threadId, updateBotDefault: !threadId, selection: nextSelection });
     close(true);
   } : undefined;
 
+  const needsHost = remote && pendingSwitch?.updateBotDefault === true;
   const official = railInstance ? modelChoices(railInstance, railInstance.models.options.filter((option) => !option.custom)) : [];
   const custom = railInstance?.models.options.filter((option) => option.custom) ?? [];
   const currentModel = selection.instanceId === railInstance?.instanceId
@@ -484,6 +487,7 @@ export function ModelPicker({
         openMenu();
       }
     },
+    "aria-label": scopeLabel ? `${scopeLabel} · ${summary}` : undefined,
     "aria-expanded": open && !locked,
     "aria-haspopup": "dialog" as const,
     "aria-controls": open ? menuId : undefined,
@@ -848,7 +852,7 @@ export function ModelPicker({
   return (
     <div ref={rootRef} className={cn(contained ? "w-full" : "relative", className)}>
       {contained ? (
-        <div className="flex items-center justify-between gap-4">
+        <div className={cn("flex items-center justify-between", scopeLabel ? "flex-wrap gap-x-3 gap-y-1 [&>button]:min-w-0 [&>button]:max-w-full touch:[&>button]:min-h-11" : "gap-4")}>
           {label}
           {trigger}
         </div>
@@ -858,18 +862,22 @@ export function ModelPicker({
       {menu && floating ? createPortal(menu, document.body) : menu}
       <ConfirmDialog
         open={pendingSwitch !== null}
-        title={t("model.providerSwitch.title")}
-        body={t(pendingSwitch?.updateBotDefault ? "model.providerSwitch.botBody" : "model.providerSwitch.threadBody", {
+        title={t(needsHost ? "model.simple.model" : "model.providerSwitch.title")}
+        returnFocusRef={triggerRef}
+        body={needsHost ? t("approvalMode.levelNeedsDesktopApp") : t(pendingSwitch?.updateBotDefault ? "model.providerSwitch.botBody" : "model.providerSwitch.threadBody", {
           model: pendingSwitch?.name ?? "",
         })}
         tone="neutral"
-        confirmLabel={t("model.providerSwitch.confirm")}
+        confirmLabel={needsHost ? null : t("model.providerSwitch.confirm")}
+        cancelLabel={needsHost ? t("common.close") : undefined}
         onCancel={() => setPendingSwitch(null)}
         onConfirm={() => {
-          if (!pendingSwitch || bot.busy || pendingSwitch.botId !== bot.id || pendingSwitch.threadId !== (threadId ?? bot.threadId)) {
+          if (!pendingSwitch || needsHost || bot.busy || pendingSwitch.botId !== bot.id ||
+              pendingSwitch.threadId !== (threadId ?? bot.threadId) ||
+              (pendingSwitch.updateBotDefault && pendingSwitch.pinned !== !!pinnedThread)) {
             setPendingSwitch(null); return;
           }
-          dispatch({ type: "setModel", botId: pendingSwitch.botId, threadId: pendingSwitch.threadId,
+          dispatch({ type: "setModel", botId: pendingSwitch.botId, threadId: pendingSwitch.pinned ? undefined : pendingSwitch.threadId,
             selection: pendingSwitch.selection, updateBotDefault: pendingSwitch.updateBotDefault,
             resetApprovalToAsk: true });
           setPendingSwitch(null);

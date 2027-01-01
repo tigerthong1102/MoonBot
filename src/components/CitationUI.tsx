@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { visibleMessages } from "@/state/snapshot-navigation";
 import { useStoreRef } from "@/state/store-ref";
@@ -118,7 +119,7 @@ function CitationEditor({
       {tooLong && <p role="status" className={cn(CITATION_NOTE, "mt-1 text-danger")}>{t("chat.citation.commentTooLong", { count: CITATION_MAX_COMMENT_LENGTH.toLocaleString(intlLocale()) })}</p>}
       <div className="mt-3 flex justify-end gap-2">
         <button type="button" onClick={onCancel} className={CITATION_BUTTON}>{t("common.cancel")}</button>
-        <button type="button" disabled={tooLong} onClick={() => onSave(withCitationComment(citation, comment))} className={cn(CITATION_BUTTON, "ui-button-primary")}>{t("common.save")}</button>
+        <button type="button" disabled={tooLong} onClick={() => onSave(withCitationComment(citation, comment))} className={cn(CITATION_BUTTON, "ui-button-primary")} title={t("common.save")}><ActionIcon label={t("common.save")} name="Check" /></button>
       </div>
     </div>,
     document.body,
@@ -371,7 +372,7 @@ export function CitationBadge({
           <div className="mt-3 flex justify-end gap-2">
             {onNavigate && <button type="button" onClick={() => { void onNavigate().then((found) => { setUnavailable(!found); if (found) setOpen(false); }, () => setUnavailable(true)); }} className={CITATION_BUTTON}>{t("chat.citation.goToSource")}</button>}
             {onChange && <button type="button" onClick={() => { setOpen(false); setEditing(true); }} className={CITATION_BUTTON}>{t("chat.citation.editComment")}</button>}
-            <button type="button" onClick={() => { setOpen(false); restoreTriggerFocus(); }} className={CITATION_BUTTON}>{t("common.close")}</button>
+            <button type="button" onClick={() => { setOpen(false); restoreTriggerFocus(); }} className={CITATION_BUTTON} title={t("common.close")}><ActionIcon label={t("common.close")} name="X" /></button>
           </div>
         </div>,
         document.body,

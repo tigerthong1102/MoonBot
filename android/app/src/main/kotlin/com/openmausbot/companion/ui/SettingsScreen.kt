@@ -151,7 +151,7 @@ internal fun PrivacyDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = close) { Text(stringResource(R.string.ui_done)) }
+            androidx.compose.material3.IconButton(onClick = close) { CompactGlyph(R.string.ui_done) }
         },
     )
 }
@@ -761,8 +761,8 @@ private fun AddressRow(
             TextButton(onClick = onToggle) {
                 Text(if (expanded) stringResource(R.string.ui_hide_full_address) else stringResource(R.string.ui_show_full_address))
             }
-            TextButton(onClick = onCopy) {
-                Text(if (copied) stringResource(R.string.ui_copied) else stringResource(R.string.ui_copy))
+            androidx.compose.material3.IconButton(onClick = onCopy) {
+                CompactGlyph(if (copied) R.string.ui_copied else R.string.ui_copy)
             }
         }
     }
@@ -894,7 +894,7 @@ private fun TinyLanguagePicker() {
                 }
             },
             confirmButton = {
-                TextButton(onClick = { expanded = false }) { Text(stringResource(R.string.ui_ken_status_close)) }
+                androidx.compose.material3.IconButton(onClick = { expanded = false }) { CompactGlyph(R.string.ui_ken_status_close) }
             },
         )
     }

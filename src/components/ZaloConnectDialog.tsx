@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import "./zalo-type.css";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -40,7 +41,7 @@ export default function ZaloConnectDialog({ desktop, close, initialOrders }: { d
       <div className="flex items-center justify-between gap-3">
         <AppMark logo={zaloMark} className="size-10" />
         <h2 id="zalo-connect-title" className="min-w-0 flex-1 font-semibold tracking-[-0.01em]">{t("zaloConnect.title")}</h2>
-        <button className="ui-button ui-button-ghost min-h-11" type="button" onClick={close}>{t("common.close")}</button>
+        <button className="ui-button ui-button-ghost min-h-11" type="button" onClick={close} title={t("common.close")}><ActionIcon label={t("common.close")} name="X" /></button>
       </div>
       <div className="min-h-0 overflow-y-auto">
         {orders!==undefined && <div hidden={!orders}><Suspense fallback={<p role="status">{t("zaloConnect.checking")}</p>}>

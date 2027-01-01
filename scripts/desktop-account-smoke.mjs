@@ -36,15 +36,20 @@ export async function installedAccount(archive, env = process.env) {
 
 export function desktopChatReady() {
   if (!window.ogb?.getCapabilities || document.readyState !== "complete") return false;
-  const visible = () => !document.querySelector("[data-welcome]") &&
+  return !document.querySelector("[data-welcome]") &&
     !!document.querySelector("[data-startupbot-avatar]") &&
     [...document.querySelectorAll("textarea")].some(input => input.getClientRects().length && !input.disabled) &&
     document.fonts.status === "loaded";
-  if (!visible()) return false;
-  return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(visible()))));
 }
 
-export const chatReadyExpression = "(" + desktopChatReady.toString() + ")()";
+const chatReadyExpression = "(" + desktopChatReady.toString() + ")()";
+
+export async function chatFrameReady(cdp, evaluate) {
+  if (!await evaluate(chatReadyExpression)) return false;
+  await cdp("Page.bringToFront");
+  await cdp("Page.captureScreenshot", { format: "png", clip: { x: 0, y: 0, width: 1, height: 1, scale: 1 } });
+  return evaluate(chatReadyExpression);
+}
 
 export async function checkAccountBridge(account, evaluate) {
   const shared = account.mode === "shared", inbox = account.mode === "inbox";

@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createConnection, createServer } from "node:net";
 import path from "node:path";
-import { blockExternalHosts, chatReadyExpression, checkSmokeNetwork } from "./desktop-account-smoke.mjs";
+import { blockExternalHosts, chatFrameReady, checkSmokeNetwork } from "./desktop-account-smoke.mjs";
 import { smokeWindowsQuit } from "./smoke-windows-quit.mjs";
 
 async function freePort() {
@@ -103,7 +103,7 @@ export async function smokeDesktopRestart({ account, executable, profile, fixtur
     };
     await cdp("Runtime.enable");
     await cdp("Inspector.enable");
-    await until(() => evaluate(chatReadyExpression), "the restarted preload");
+    await until(() => chatFrameReady(cdp, evaluate), "the restarted preload");
     if (expectedPhoneKey) {
       const state = await evaluate("window.ogb.companion.start([])");
       assert.equal(state.secretPublicKey, expectedPhoneKey, "The restarted app must recover the same phone identity");

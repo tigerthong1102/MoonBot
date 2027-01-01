@@ -10,7 +10,7 @@ import { createDesktopSmokeFixture, freePort, freePortExcept, removeDesktopSmoke
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { blockExternalHosts, chatReadyExpression, checkAccountBridge, checkSmokeNetwork, installedAccount } from "./desktop-account-smoke.mjs";
+import { blockExternalHosts, chatFrameReady, checkAccountBridge, checkSmokeNetwork, installedAccount } from "./desktop-account-smoke.mjs";
 import { smokeDesktopRestart, waitPortClosed } from "./smoke-desktop-restart.mjs";
 import { smokeGroupUsernames } from "./smoke-group-usernames.mjs";
 import { captureWindowsFixtureWindows, smokeWindowsQuit } from "./smoke-windows-quit.mjs";
@@ -186,7 +186,9 @@ try {
   await cdp("Runtime.enable");
   await cdp("Inspector.enable");
   await cdp("Network.enable");
-  await until(() => evaluate(baseline ? "Boolean(window.ogb?.getCapabilities && document.readyState === 'complete')" : chatReadyExpression), "the preload bridge");
+  await until(() => baseline
+    ? evaluate("Boolean(window.ogb?.getCapabilities && document.readyState === 'complete')")
+    : chatFrameReady(cdp, evaluate), "the preload bridge");
   if (account) report.account = await checkAccountBridge(account, evaluate);
   const request = (route, body, method = "POST") => evaluate(`(async()=>{const r=await fetch(${JSON.stringify(route)},${JSON.stringify(body === undefined ? {} : { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) })});return {status:r.status,body:await r.json()};})()`);
   const health = await request("/api/health");

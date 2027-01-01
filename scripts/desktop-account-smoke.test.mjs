@@ -11,7 +11,7 @@ import { accountGateway, accountIssuer } from "../electron/account-sign-in.mjs";
 import { sharedAccount } from "../electron/shared-account.mjs";
 import { fileSha256 } from "./package-payload.mjs";
 import {
-  chatReadyExpression, checkAccountBridge, checkSmokeNetwork, compareInboxRuntime, inboxBuild,
+  chatFrameReady, checkAccountBridge, checkSmokeNetwork, compareInboxRuntime, inboxBuild,
   installedAccount, requireInstalledSmoke, selectInboxApp,
 } from "./desktop-account-smoke.mjs";
 
@@ -199,31 +199,26 @@ it.each(["win32", "darwin"])("prepares a native temporary directory before the t
   expect(steps[invite].if).toBeUndefined();
 });
 
-it("requires a visible enabled chat through paint, not only the preload", async () => {
-  const frames = [];
+it("requires a visible enabled chat across a compositor frame even when page callbacks are suspended", async () => {
   const editor = { disabled: false, getClientRects: () => [1] };
   const document = {
     readyState: "complete", fonts: { status: "loading" },
     querySelector: name => name === "[data-startupbot-avatar]" ? {} : null,
     querySelectorAll: name => name === "textarea" ? [editor] : [],
   };
-  const ready = () => vm.runInNewContext(chatReadyExpression, {
-    window: { ogb: { getCapabilities() {} } }, document,
-    requestAnimationFrame: fn => frames.push(fn),
-  });
-  expect(ready()).toBe(false);
+  const evaluate = expression => vm.runInNewContext(expression, { window: { ogb: { getCapabilities() {} } }, document });
+  const calls = [];
+  const cdp = async method => { calls.push(method); };
+  expect(await chatFrameReady(cdp, evaluate)).toBe(false);
   document.fonts.status = "loaded";
   editor.disabled = true;
-  expect(ready()).toBe(false);
+  expect(await chatFrameReady(cdp, evaluate)).toBe(false);
+  expect(calls).toEqual([]);
   editor.disabled = false;
-  const stale = ready();
-  frames.shift()();
-  editor.disabled = true;
-  frames.shift()();
-  expect(await stale).toBe(false);
+  expect(await chatFrameReady(async method => {
+    if (method === "Page.captureScreenshot") editor.disabled = true;
+  }, evaluate)).toBe(false);
   editor.disabled = false;
-  const live = ready();
-  frames.shift()();
-  frames.shift()();
-  expect(await live).toBe(true);
+  expect(await chatFrameReady(cdp, evaluate)).toBe(true);
+  expect(calls).toEqual(["Page.bringToFront", "Page.captureScreenshot"]);
 });

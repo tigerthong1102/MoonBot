@@ -203,6 +203,7 @@ main:has(.referrals) #subtitle { grid-column:1; display:flex; gap:8px; align-ite
 .ref-find input::-webkit-search-cancel-button { display:none }
 body:is([data-view=referrals],[data-view=challengeTotp]) .quiet { min-width:44px }
 .ref-find button { color:var(--accent); display:grid; place-items:center; min-width:44px; min-height:44px; padding:0; border:0; background:none }
+.ref-find button:focus-visible { outline-offset:-3px }
 .ref-find button[type=submit] { order:-1 }
 .ref-directory .ref-rank { min-width:32px; height:32px; border-radius:16px; display:grid; place-items:center;
   background:var(--soft); color:var(--accent); padding-inline:5px; font-weight:600; font-variant-numeric:tabular-nums }

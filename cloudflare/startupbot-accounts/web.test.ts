@@ -1055,14 +1055,18 @@ test("only owners and admins see search, countries and organization controls",as
         assert.equal(search.title,label.textContent);
         if (role==="admin") {
           input.value="K7N3Q8TX52";
+          search.focus();
           search.click();
           await f.window.happyDOM.waitUntilComplete();
+          assert.ok(f.window.document.activeElement===root.querySelector(".ref-find input"));
           const reset=root.querySelector<HTMLButtonElement>(".ref-find .ref-clear")!;
           assert.equal(reset.title,teamText.en.all);
           assert.equal(reset.getAttribute("aria-label"),reset.title);
           assert.ok(reset.querySelector('.ref-icon-close svg[aria-hidden="true"]'));
+          reset.focus();
           reset.click();
           await f.window.happyDOM.waitUntilComplete();
+          assert.ok(f.window.document.activeElement===root.querySelector(".ref-find input"));
           assert.equal(root.querySelector(".ref-clear"),null);
           assert.equal(root.querySelector<HTMLInputElement>(".ref-find input")?.value,"");
         }

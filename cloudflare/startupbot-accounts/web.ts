@@ -601,7 +601,6 @@ function current(epoch) {
   if (epoch !== viewEpoch) throw staleOperation;
 }
 function go(next) {
-  // Going back to sign-in is not permission to replace an invitation.
   if (next === "signup" && lockedRef) rememberRef(lockedRef);
   if (next !== "signup" && next !== "signupCode" && !lockedRef) rememberRef("");
   viewEpoch++;

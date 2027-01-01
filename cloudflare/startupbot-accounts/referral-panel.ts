@@ -139,6 +139,7 @@ async function referrals(panel, mode="report", code, offset=0, draft="", directo
   };
   heading.parentElement.querySelector(".ref-switch")?.remove();
   document.getElementById("ref-locale")?.remove();
+  const restoreSearch=mode==="directory" && document.activeElement?.matches(".ref-find input,.ref-find button");
   panel.classList.add("referrals");
   panel.replaceChildren(el("p", "…", "muted"));
   const directory = mode === "directory";
@@ -341,7 +342,8 @@ async function referrals(panel, mode="report", code, offset=0, draft="", directo
     if (offset) nav.append(button(l.back,()=>navigate(mode,code,Math.max(0,offset-20)),"quiet ref-page"));
     if (!offset && !directory && !code) nav.append(button(l.back,home,"quiet"));
     if (portal?.signOut) nav.append(button(portal.signOut[language],signOutLinked,"quiet"));
-    if (focusCode && document.activeElement===document.body) {
+    if ((focusCode || restoreSearch) && document.activeElement===document.body) {
+      if (restoreSearch) focusTarget=panel.querySelector(".ref-find input");
       if (focusTarget?.isConnected) focusTarget.focus();
       else { heading.tabIndex=-1; heading.focus(); }
     }

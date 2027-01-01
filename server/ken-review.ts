@@ -132,15 +132,20 @@ function contradictsCash(text: string, unit: string, selected?: { jobs: string[]
   const currency = normalize(unit);
   const symbols: Record<string, string> = { "€": "eur", "$": "usd", "£": "gbp", "¥": "jpy", "₫": "vnd" };
   const wrongUnit = (value?: string) => value && value !== currency && symbols[value] !== currency;
-  for (const clause of normalize(text).split(/[;!?。\n]|\.(?=\s|$)/u)) {
+  for (const clause of normalize(text).split(/(?<=\?)|[;!。\n]|\.(?=\s|$)/u)) {
     const claim = /^(.{1,180}?) (?:leaves|will leave|còn(?: lại)?) (?:([\p{L}\p{Sc}]+) ?)?([+−-]?\d+(?:[.,]\d+)*)(?: ?([\p{L}\p{Sc}]+))?? (free(?: cash)?|in free cash|above (?:the )?(?:floor|minimum)|khả dụng|trên mức (?:tối thiểu|sàn))(?!\p{L})/u.exec(clause.trim());
     if (!claim || !labels.has(claim[1]!.replace(/\s*\+\s*/gu, " + "))) continue;
     const tail = clause.trim().slice(claim[0].length);
     // Only a condition attached to the amount qualifies it. Later advice
     // cannot turn an incorrect posted cash balance into a hypothetical one.
-    const qualifier = tail.replace(/^ (?:above (?:the )?(?:floor|minimum)|trên mức (?:tối thiểu|sàn))(?=[ ,]|$)/u, "");
-    if (/^(?: after (?:costs|payroll|fees|tax|taxes|expenses|payment))?,? (?:only )?(?:if|unless|assuming|provided|without|should (?:the|a|an|our|this)|nếu|giả sử|khi) /u.test(qualifier)) continue;
     if (wrongUnit(claim[2]) || wrongUnit(claim[4])) return true;
+    const qualifier = tail
+      .replace(/^ (?:above (?:the )?(?:floor|minimum)|trên mức (?:tối thiểu|sàn))(?=[ ,]|$)/u, "")
+      .replace(/^ after (?:costs|payroll|fees|tax|taxes|expenses|payment)(?=[ ,]|$)/u, "");
+    if (/^,? (?:only )?(?:if|unless|assuming|provided|without|nếu|giả sử|khi) /u.test(qualifier)) continue;
+    // Preserve the question mark. "Should the cost rise" introduces a
+    // scenario, while "should the owner wait?" asks for advice on today's cash.
+    if (!qualifier.endsWith("?") && /^,? should (?:the|a|an|our|this) /u.test(qualifier)) continue;
     const headroom = /^(?:above|trên)/u.test(claim[5]!) ||
       /^ (?:above (?:the )?(?:floor|minimum)|trên mức (?:tối thiểu|sàn))(?!\p{L})/u.test(tail);
     const expected = headroom ? selected.cashAboveFloor : selected.cash;

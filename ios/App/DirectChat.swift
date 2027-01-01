@@ -294,6 +294,19 @@ struct DirectTranscript {
 }
 
 final class DirectChatTransport: NSObject, URLSessionTaskDelegate {
+    struct Prepared {
+        fileprivate let credential: DirectCredential
+        fileprivate let request: URLRequest
+    }
+
+    struct EmptyLimit: Error {
+        let usage: AIUsageCounts
+    }
+
+    func prepare(_ credential: DirectCredential, messages: [DirectMessage]) throws -> Prepared {
+        try Prepared(credential: credential, request: request(credential, messages: messages))
+    }
+
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
         completionHandler(nil)
@@ -348,24 +361,29 @@ final class DirectChatTransport: NSObject, URLSessionTaskDelegate {
             incomplete = stop == "length"
             if let text = message["content"] as? String {
                 answer = text
+            } else if incomplete && (message["content"] == nil || message["content"] is NSNull) {
+                answer = ""
             } else if credential.provider == .mistral, let blocks = message["content"] as? [[String: Any]] {
                 answer = blocks.compactMap {
                     ($0["type"] as? String) == "text" ? $0["text"] as? String : nil
                 }.joined(separator: "\n")
             } else { throw DirectChatError.incomplete }
         }
-        guard !answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              !answer.contains(credential.key) else { throw DirectChatError.failed }
+        guard !answer.contains(credential.key) else { throw DirectChatError.failed }
         var counts = AIUsageCounts()
         if includeUsage, let usage = body["usage"] as? [String: Any] {
             counts = .parse(usage, anthropic: credential.provider == .claude, router: credential.provider == .openRouter)
         }
+        if answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            if incomplete { throw EmptyLimit(usage: counts) }
+            throw DirectChatError.failed
+        }
         return (answer, incomplete, counts)
     }
 
-    func send(_ credential: DirectCredential, messages: [DirectMessage], includeUsage: Bool = false)
+    func send(_ prepared: Prepared, includeUsage: Bool = false)
         async throws -> (text: String, incomplete: Bool, usage: AIUsageCounts) {
-        let request = try request(credential, messages: messages)
+        let request = prepared.request
         let config = URLSessionConfiguration.ephemeral
         config.urlCache = nil
         config.httpCookieStorage = nil
@@ -385,7 +403,9 @@ final class DirectChatTransport: NSObject, URLSessionTaskDelegate {
                     data.append(byte)
                 }
             }
-            return try reply(data, status: http.statusCode, credential: credential, includeUsage: includeUsage)
+            return try reply(data, status: http.statusCode, credential: prepared.credential, includeUsage: includeUsage)
+        } catch let limit as EmptyLimit {
+            throw limit
         } catch let failure as DirectChatError {
             throw failure
         } catch {

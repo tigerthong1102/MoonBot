@@ -781,7 +781,7 @@ struct PrivacySettingsView: View {
     @Environment(\.locale) private var locale
     @EnvironmentObject private var session: Session
     @AppStorage(ProductAnalytics.preference) private var shareAnalytics = false
-    @AppStorage(ProductAnalytics.detailPreference) private var shareAIUsage = false
+    @AppStorage(ProductAnalytics.detailPreference) private var sharedAIScope: String?
 
     @State private var draftScope: CompanionClient.MobileHistoryScope?
     @State private var draftRevision: UUID?
@@ -877,7 +877,7 @@ struct PrivacySettingsView: View {
             if shareAnalytics && ProductAnalytics.isAvailable {
                 Section {
                     Toggle("Share AI usage statistics", isOn: Binding(
-                        get: { shareAIUsage },
+                        get: { sharedAIScope == ProductAnalytics.detailScope },
                         set: { ProductAnalytics.setAIUsage($0) }
                     ))
                     .accessibilityIdentifier("privacy-ai-usage")

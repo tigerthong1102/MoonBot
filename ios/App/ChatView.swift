@@ -1418,6 +1418,7 @@ struct ChatView: View {
         attachmentError = nil
         showCommandHUD = false
         showingPlus = false
+        let analytics = ProductAnalytics.startMessage()
         Task {
             var excludedSubmission: UUID?
             let sent = await session.send(
@@ -1467,7 +1468,7 @@ struct ChatView: View {
                chatAtSend.threadId == launch.context.threadID, let submittedDraft {
                 launch.payload.acknowledgeSend(submitted: submittedDraft, ordinary: explicitText == nil && modeAtSend == .off)
             }
-            ProductAnalytics.log(.message)
+            if !Task.isCancelled { ProductAnalytics.finishMessage(analytics) }
             if threadId != chatAtSend.threadId {
                 if let submittedDraft { threadDrafts[chatAtSend.threadId]?.acknowledge(submittedDraft) }
                 if threadDrafts[chatAtSend.threadId]?.attachments.map(\.id) == outgoingAttachments.map(\.id) {

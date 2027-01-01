@@ -46,16 +46,27 @@ struct AIUsageCounts: Equatable, Sendable {
 struct AIUsageConsent {
     struct Ticket {
         fileprivate let session: UUID
+        fileprivate let source: AIUsageEvent.Source?
         let detail: AIUsageEvent?
+
+        func recordsMessage(_ outcome: AIUsageEvent.Outcome) -> Bool {
+            if case .planDraft? = source { return false }
+            return outcome != .error
+        }
     }
 
     private var session = UUID()
     private(set) var generation = UUID()
     private(set) var enabled = false
 
+    func beginMessage(analyticsEnabled: Bool) -> Ticket? {
+        analyticsEnabled ? Ticket(session: session, source: nil, detail: nil) : nil
+    }
+
     func begin(_ source: AIUsageEvent.Source, analyticsEnabled: Bool) -> Ticket? {
         guard analyticsEnabled else { return nil }
-        return Ticket(session: session, detail: enabled ? AIUsageEvent(source: source, generation: generation) : nil)
+        return Ticket(session: session, source: source,
+                      detail: enabled ? AIUsageEvent(source: source, generation: generation) : nil)
     }
 
     func accepts(_ ticket: Ticket) -> Bool { ticket.session == session }
@@ -79,12 +90,13 @@ struct AIUsageEvent {
         case direct(DirectProvider)
         case plus
         case plan
+        case planDraft
 
         var engine: String {
             switch self {
             case .direct(let provider): return provider.rawValue.lowercased()
             case .plus: return "mobile_plus"
-            case .plan: return "startupbot_plan"
+            case .plan, .planDraft: return "startupbot_plan"
             }
         }
 

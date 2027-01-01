@@ -13,6 +13,10 @@ enum ProductAnalytics {
 
     static let preference = "startupbot.ga4.optIn"
     static let detailPreference = "startupbot.ga4.aiUsageOptIn"
+    private(set) static var detailScope = "local"
+    private static var detailsAllowed: Bool {
+        UserDefaults.standard.string(forKey: detailPreference) == detailScope
+    }
     private static var consent = AIUsageConsent()
     private static var account: String?
     private static var active = false
@@ -34,9 +38,12 @@ enum ProductAnalytics {
         consent.invalidate()
         if let id, id.count == 71, id.range(of: "^mobile-[a-f0-9]{64}$", options: .regularExpression) != nil {
             account = SHA256.hash(data: Data(("startupbot-ga4-v1:" + id).utf8)).map { String(format: "%02x", $0) }.joined()
+            detailScope = SHA256.hash(data: Data(("startupbot-ai-consent-v1:" + id).utf8)).map { String(format: "%02x", $0) }.joined()
         } else {
             account = nil
+            detailScope = "local"
         }
+        if !detailsAllowed { setAIUsage(false) }
         if active { Analytics.setUserID(account) }
     }
 
@@ -63,27 +70,39 @@ enum ProductAnalytics {
         Analytics.setDefaultEventParameters(fields)
         Analytics.setAnalyticsCollectionEnabled(true)
         active = true
-        consent.set(UserDefaults.standard.bool(forKey: detailPreference))
+        consent.set(detailsAllowed)
         Analytics.logEvent("app_opened", parameters: nil)
     }
 
     static func setAIUsage(_ enabled: Bool) {
         let allowed = enabled && active && UserDefaults.standard.bool(forKey: preference)
         consent.set(allowed)
-        UserDefaults.standard.set(allowed, forKey: detailPreference)
+        if allowed { UserDefaults.standard.set(detailScope, forKey: detailPreference) }
+        else { UserDefaults.standard.removeObject(forKey: detailPreference) }
+    }
+
+    private static var generalAllowed: Bool {
+        active && UserDefaults.standard.bool(forKey: preference)
+    }
+
+    static func startMessage() -> AIUsageConsent.Ticket? {
+        consent.beginMessage(analyticsEnabled: generalAllowed)
+    }
+
+    static func finishMessage(_ ticket: AIUsageConsent.Ticket?) {
+        guard let ticket, generalAllowed, consent.accepts(ticket) else { return }
+        log(.message)
     }
 
     static func startAI(_ source: AIUsageEvent.Source) -> AIUsageConsent.Ticket? {
-        consent.begin(source, analyticsEnabled: active && UserDefaults.standard.bool(forKey: preference))
+        consent.begin(source, analyticsEnabled: generalAllowed)
     }
 
     static func finishAI(_ ticket: AIUsageConsent.Ticket?, model: String, outcome: AIUsageEvent.Outcome,
                          counts: AIUsageCounts = .init()) {
-        guard let ticket, active, consent.accepts(ticket),
-              UserDefaults.standard.bool(forKey: preference) else { return }
-        if outcome != .error { log(.message) }
-        guard let detail = ticket.detail, consent.permits(detail.generation),
-              UserDefaults.standard.bool(forKey: detailPreference) else { return }
+        guard let ticket, generalAllowed, consent.accepts(ticket) else { return }
+        if ticket.recordsMessage(outcome) { log(.message) }
+        guard let detail = ticket.detail, consent.permits(detail.generation), detailsAllowed else { return }
         Analytics.logEvent("ai_turn", parameters: detail.parameters(model: model, outcome: outcome, counts: counts))
     }
 

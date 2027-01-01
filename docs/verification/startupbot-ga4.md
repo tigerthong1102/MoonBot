@@ -31,7 +31,7 @@ Workflow Internal package verification chỉ lấy bốn GitHub Actions Secrets 
 | app_opened | Khởi động đo lường trong ứng dụng. Có thể xảy ra khi vừa cấp quyền. |
 | desktop_engagement | Thời gian cửa sổ có focus, đo theo từng đoạn tối đa 60 giây. |
 | first_visit, first_open, app_update, session_start, user_engagement | Google tag và Firebase tự ghi theo điều kiện của SDK và nền tảng. |
-| message_sent | Gửi tin từ luồng chat. Không có nội dung, tên, người nhận hay mã tin. |
+| message_sent | Gửi tin từ luồng chat. Tạo bản nháp bằng gói StartupBot chỉ tính vào `ai_turn` nếu đã bật thống kê AI. Không có nội dung, tên, người nhận hay mã tin. |
 | bot_created, connector_connect | Tạo bot và kết quả luồng kết nối desktop. Sự kiện kết nối có thể bao gồm lần thử thất bại. |
 | call_started, group_call_started, room_created, onboarding_completed | Bắt đầu cuộc gọi, cuộc gọi nhóm, tạo phòng, hoàn tất hướng dẫn trên desktop. |
 | mcp_connected, mcp_apps_changed | Kiểm tra và bật máy chủ MCP thành công, thay đổi thiết lập MCP Apps. |
@@ -67,6 +67,8 @@ Trên iOS, màn hình chào cho phép tự nguyện bật thống kê chung. Đ�
 Tách theo luồng và phiên bản trước khi so sánh. Bản iOS 1.1.8 build 28 chưa gửi `ai_turn`. Với bản có hỗ trợ, các lượt dùng API riêng ghi nhận phản hồi, lỗi hoặc ngắt. Chỉ ghi nhận token khi nhà cung cấp trả số hợp lệ và chỉ dùng chi phí do OpenRouter trả về. Các gói Mobile Plus và StartupBot ghi nhận kết quả đã xác nhận, không suy ra token, chi phí hay số lần gọi công cụ từ số dư. Không so sánh tỷ lệ lỗi của các gói này với API trực tiếp. Lượt gửi từ điện thoại qua máy tính ghép nối được đo ở nơi thực thi để tránh đếm đôi.
 
 Khi kiểm tra trên máy giả lập mới, dùng cấu hình Firebase QA đã xác minh, kiểm tra lần đầu khi chưa bật chia sẻ rồi bật từng quyền. Xác nhận không có `ai_turn` khi chỉ bật thống kê chung. Thử rút quyền giữa lượt và kiểm tra lại sau khi mở ứng dụng. Không dùng hội thoại thật để chạy thử.
+
+Trên iOS, quyền thống kê AI chi tiết gắn với tài khoản đang dùng trên thiết bị. Khi đăng xuất hoặc đổi tài khoản, phải bật lại quyền này. Kiểm tra tin bị chặn tại máy không phát sự kiện, bản nháp không phát `message_sent` và phản hồi hết giới hạn dù chưa có chữ vẫn được tính là `interrupted`. Với API riêng và gói StartupBot, tên model thể hiện lựa chọn trong ứng dụng. Bộ định tuyến có thể dùng model khác khi xử lý.
 
 Trong Admin → Custom definitions, dùng các trường cấp sự kiện dưới đây cho `ai_turn`. Tạo riêng trên QA trước khi cấu hình property thật. Dùng lại 7 chiều và 7 chỉ số này khi nâng phiên bản. Chỉ cho người cần phân tích truy cập. Không cấp quyền GA4 cho bên nhận bản tin.
 

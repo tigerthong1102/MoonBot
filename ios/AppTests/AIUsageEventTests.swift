@@ -2,6 +2,57 @@ import XCTest
 @testable import StartupBot
 
 final class AIUsageEventTests: XCTestCase {
+    func testPairedMessageNeedsContinuousGeneralConsentOnly() throws {
+        var consent = AIUsageConsent()
+        consent.set(true)
+        XCTAssertNil(consent.beginMessage(analyticsEnabled: false))
+        let ticket = try XCTUnwrap(consent.beginMessage(analyticsEnabled: true))
+        XCTAssertNil(ticket.detail)
+        consent.set(false)
+        XCTAssertTrue(consent.accepts(ticket))
+        consent.invalidate()
+        XCTAssertFalse(consent.accepts(ticket))
+    }
+
+    func testLocalRejectionDoesNotPrepareAProviderTurn() throws {
+        let credential = try DirectCredential(provider: .openRouter, model: DirectProvider.openRouter.example,
+                                              key: "fixture-fake-key")
+        let transport = DirectChatTransport()
+        for text in [credential.key, String(repeating: "a", count: 128_001)] {
+            XCTAssertThrowsError(try transport.prepare(credential, messages: [.init(fromUser: true, text: text)]))
+        }
+        XCTAssertNoThrow(try transport.prepare(credential, messages: [.init(fromUser: true, text: "Hello")]))
+    }
+
+    func testLimitWithoutTextDoesNotCreateAnEmptyReplyOrLoseReportedUsage() throws {
+        let router = #"{"choices":[{"finish_reason":"length","message":{"content":""}}],"usage":{"prompt_tokens":8,"completion_tokens":3,"cost":0.000029}}"#
+        let claude = #"{"stop_reason":"max_tokens","content":[{"type":"thinking"}],"usage":{"input_tokens":8,"output_tokens":3}}"#
+        for (provider, body) in [(DirectProvider.openRouter, router), (.claude, claude)] {
+            let credential = try DirectCredential(provider: provider, model: provider.example, key: "fixture-fake-key")
+            for include in [false, true] {
+                let expected = AIUsageCounts(input: 8, output: 3, microUSD: provider == .openRouter ? 29 : nil)
+                XCTAssertThrowsError(try DirectChatTransport().reply(Data(body.utf8), status: 200, credential: credential,
+                                                                    includeUsage: include)) { error in
+                    XCTAssertEqual((error as? DirectChatTransport.EmptyLimit)?.usage, include ? expected : AIUsageCounts())
+                }
+            }
+        }
+    }
+
+    func testPlanDraftIsAnAIRequestButNotASentMessage() throws {
+        var consent = AIUsageConsent()
+        for details in [false, true] {
+            consent.set(details)
+            let draft = try XCTUnwrap(consent.begin(.planDraft, analyticsEnabled: true))
+            XCTAssertFalse(draft.recordsMessage(.ok))
+            XCTAssertFalse(draft.recordsMessage(.interrupted))
+            XCTAssertEqual(draft.detail?.source.engine, details ? "startupbot_plan" : nil)
+            let chat = try XCTUnwrap(consent.begin(.plan, analyticsEnabled: true))
+            XCTAssertTrue(chat.recordsMessage(.ok))
+            XCTAssertFalse(chat.recordsMessage(.error))
+        }
+    }
+
     func testAnalyticsConsentAppliesOnlyToNewTurns() throws {
         for source in [AIUsageEvent.Source.direct(.claude), .plan, .plus] {
             var consent = AIUsageConsent()

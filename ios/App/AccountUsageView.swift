@@ -638,7 +638,7 @@ private struct PlanDraft: View {
             defer { if submission == request { request = nil } }
             guard revision == session.clientRevision, session.allowsAI, model == submission.model, !model.isEmpty else { return }
             if prior == nil { reply = "" }
-            let ticket = ProductAnalytics.startAI(.plan)
+            let ticket = ProductAnalytics.startAI(submission.chatting ? .plan : .planDraft)
             do {
                 try Task.checkCancellation()
                 if submission.chatting {

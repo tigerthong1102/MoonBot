@@ -8,10 +8,15 @@ export function normalizeFigures(text) {
   return text.normalize("NFKC").toLowerCase().replace(/[ \t]+/gu," ").replace(/−/gu,"-")
     .replace(/([0-9])[ ‐‑-](hour|day|week|month|year)s?(?![\p{L}\p{N}])/gu,"$1 $2s");
 }
-// Strip only balanced formatting on word boundaries. Multiplication and
+// Strip balanced emphasis, including currency and scale suffixes. Operators and
 // underscores inside a number or identifier must not join two figures.
 function evidenceText(text) {
-  return normalizeFigures(text).replace(/(?<![\p{L}\p{N}])(\*\*|__|\*|_|\x60)([^\n]{1,200}?)\1(?![\p{L}\p{N}])/gu,"$2");
+  return normalizeFigures(text).replace(/(\*\*|__|\*|_|\x60)([^\n]{1,200}?)\1/gu,(original,mark,inside,index,source)=>{
+    const left=source[index-1]??"", right=source[index+original.length]??"";
+    if (/\d/u.test(left) && /^\d/u.test(inside) || /\d/u.test(right) && /\d$/u.test(inside)) return original;
+    if (mark.includes("_") && /\p{L}/u.test(left) && /\p{L}/u.test(right)) return original;
+    return inside;
+  });
 }
 export function figures(text) {
   return (evidenceText(text).match(writtenFigure) ?? []).map(value=>value.replaceAll(" ",""));
@@ -82,22 +87,32 @@ function moneyReferences(text) {
     const role=amountRole(before,after);
     const label=/(?:^|[^\p{L}\p{N}_-])([\p{L}\p{N}_-]+)(?: (?:order|option|plan))? (?:costs?|pays)$/u.exec(before)?.[1];
     const subject=label && !/^(?:it|that|the|this|an|order|buyer|customer|plan|option)$/u.test(label) ? label : undefined;
-    refs.push({value,role,subject,index:match.index});
+    refs.push({value,role,subject,index:match.index,after});
   }
   return refs;
 }
 // A reply can copy every amount correctly and still reverse the ranking.
 // Compare direct claims only, on a common stated basis. A separate discount,
 // exchange rate or longer horizon needs its own evidence.
+function quotedPrice(raw,after) {
+  const amount=/^(usd|eur|gbp|jpy|vnd|[$€£₫¥])(\d{1,12}(?:[.,]\d{1,2})?)$/u.exec(
+    raw.replace(/^(\d+(?:[.,]\d+)?)(usd|eur|gbp|jpy|vnd|[$€£₫¥])$/u,"$2$1"));
+  if (!amount) return;
+  const currency=({"€":"eur","$":"usd","£":"gbp","₫":"vnd","¥":"jpy"})[amount[1]] ?? amount[1];
+  const cents=Math.round(Number(amount[2].replace(",","."))*100);
+  // Compare recurring quotes on a common cycle, without estimating the
+  // length of a calendar month in days or mixing up front and recurring fees.
+  const frequency=/^ *(?:(?:per |a |each |\/ *)([\p{L}\d-]+)|(monthly|quarterly|yearly|annually|daily|weekly))(?!\p{L})/u.exec(after);
+  const unit=frequency?.[1] ?? frequency?.[2];
+  if (!unit) return {currency,basis:"once",value:cents};
+  const perYear=new Map([["month",12],["monthly",12],["tháng",12],["quarter",4],["quarterly",4],["year",1],["yearly",1],["annually",1],["năm",1]]).get(unit);
+  if (perYear) return {currency,basis:"year",value:cents*perYear};
+  if (/^(?:day|daily|ngày|week|weekly|tuần)$/u.test(unit)) return {currency,basis:"week",value:cents*(/^(?:day|daily|ngày)$/u.test(unit)?7:1)};
+  return {currency,basis:"per "+unit,value:cents};
+}
 function contradictsPrice(text,bySubject) {
   const claims=evidenceText(text).split(/[;!。\n]|\.(?=\s|$)/u);
-  const price=label=>{
-    const values=bySubject.get(label+":cost");
-    if (values?.size!==1) return;
-    const [raw]=values;
-    const parsed=/^(usd|eur|gbp|jpy|vnd)(\d{1,12}(?:[.,]\d{1,2})?)$/u.exec(raw);
-    if (parsed) return {currency:parsed[1],value:Number(parsed[2].replace(",","."))};
-  };
+  const price=label=>bySubject.get(label);
   for (const clause of claims) {
     const m=/^(?:(?:the )?(?:order|option|plan) )?([\p{L}\p{N}_-]+) (?:(?:is|costs) (cheaper|less|less expensive|more expensive|more)|((?:rẻ|đắt) hơn))(?: (?:than |so với )?(?:(?:order|option|plan) )?([\p{L}\p{N}_-]+))?$/u.exec(clause.trim());
     if (!m) continue;
@@ -105,12 +120,12 @@ function contradictsPrice(text,bySubject) {
     if (!a) continue;
     let other=m[4];
     if (!other) {
-      const keys=Array.from(bySubject.keys()).filter(key=>key.endsWith(":cost") && key!==m[1]+":cost");
+      const keys=Array.from(bySubject.keys()).filter(key=>key!==m[1]);
       if (keys.length!==1) continue;
-      other=keys[0].slice(0,-5);
+      other=keys[0];
     }
     const b=price(other);
-    if (!b || a.currency!==b.currency) continue;
+    if (!b || a.currency!==b.currency || a.basis!==b.basis) continue;
     const higher=/^(?:more|đắt)/u.test(m[2] || m[3]);
     if (higher ? a.value<=b.value : a.value>=b.value) return true;
   }
@@ -134,7 +149,7 @@ export function hasNewFigure(goal,reply,statement) {
     map.get(key).add(value);
   }
   const inherited=new Set();
-  for (const {value,role,subject,index} of moneyReferences(statement)) {
+  for (const {value,role,subject,index,after} of moneyReferences(statement)) {
     if (!role) continue;
     const alias=aliases.get(index);
     record(roles,value,role);
@@ -146,7 +161,8 @@ export function hasNewFigure(goal,reply,statement) {
     const key=subject+":"+role;
     record(bySubject,key,value);
     if (alias) record(bySubject,key,alias);
-    if (role==="cost") record(prices,key,alias ?? value);
+    // Multiple quotes for one option need clarification, not a guess.
+    if (role==="cost") prices.set(subject,prices.has(subject) ? undefined : quotedPrice(alias ?? value,after));
   }
   for (const {value,role,subject} of proposed) {
     if (!allowed.has(value) && (!role || !inherited.has(value+":"+role) || conflictingUnits.test(prose))) return true;

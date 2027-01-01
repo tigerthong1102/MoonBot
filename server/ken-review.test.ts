@@ -485,6 +485,8 @@ describe("Ken operating review", () => {
   });
 
   it.each([
+    "This plan leaves EUR 45 free, and we should check the invoice.",
+    "This plan leaves EUR 45 free and we can ship without delay.",
     "This plan leaves €104 free.", "This plan leaves 104€ free.", "This plan leaves EUR 104 free.", "This plan leaves EUR 104.00 free.", "This plan leaves EUR 104 free after costs.",
     "Phương án này còn 104 EUR trên mức sàn.", "**This plan** leaves EUR 1,040 free.", "It will leave EUR 104 in free cash.",
   ])("checks the closing amount against the ledger without retrying: %s", async claim => {

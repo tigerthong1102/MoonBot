@@ -136,7 +136,10 @@ function contradictsCash(text: string, unit: string, selected?: { jobs: string[]
     const claim = /^(.{1,180}?) (?:leaves|will leave|còn(?: lại)?) (?:([\p{L}\p{Sc}]+) ?)?([+−-]?\d+(?:[.,]\d+)*)(?: ?([\p{L}\p{Sc}]+))?? (free(?: cash)?|in free cash|above (?:the )?(?:floor|minimum)|khả dụng|trên mức (?:tối thiểu|sàn))(?!\p{L})/u.exec(clause.trim());
     if (!claim || !labels.has(claim[1]!.replace(/\s*\+\s*/gu, " + "))) continue;
     const tail = clause.trim().slice(claim[0].length);
-    if (/(?:^|[ ,])(?:if|unless|assuming|provided|without|should|nếu|giả sử|khi) /u.test(tail)) continue;
+    // Only a condition attached to the amount qualifies it. Later advice
+    // cannot turn an incorrect posted cash balance into a hypothetical one.
+    const qualifier = tail.replace(/^ (?:above (?:the )?(?:floor|minimum)|trên mức (?:tối thiểu|sàn))(?=[ ,]|$)/u, "");
+    if (/^,? (?:if|unless|assuming|provided|without|should|nếu|giả sử|khi) /u.test(qualifier)) continue;
     if (wrongUnit(claim[2]) || wrongUnit(claim[4])) return true;
     const headroom = /^(?:above|trên)/u.test(claim[5]!) ||
       /^ (?:above (?:the )?(?:floor|minimum)|trên mức (?:tối thiểu|sàn))(?!\p{L})/u.test(tail);

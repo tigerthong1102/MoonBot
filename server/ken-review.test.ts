@@ -484,8 +484,6 @@ describe("Ken operating review", () => {
     expect(calls.filter(c => c.stage === "decision")).toHaveLength(1);
   });
 
-  // The same facts must pass the same checks in every field. A sibling
-  // with the wrong shape must not hide a contradiction behind a paid retry.
   it.each(["basis", "next", "reverse"])("checks independent decision facts before retry in %s", async field => {
     for (const fact of [
       "It leaves EUR 70 free, but this plan leaves EUR 45 free.",

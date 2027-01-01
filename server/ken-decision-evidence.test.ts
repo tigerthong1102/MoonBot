@@ -9,8 +9,6 @@ const check = (basis: unknown, pick: unknown = 1) =>
   checkDecisionEvidence({ pick, basis }, "EUR", table);
 
 describe("decision facts before format repair", () => {
-  // Contrast the same wording with the two amounts swapped. Each amount
-  // is correct for exactly one row, including when the chair has deferred.
   it.each(["while", "whereas", "but", "and", "yet"])("binds both sides of %s to their own rows", link => {
     for (const pick of [0, 1, null, "1"]) {
       for (const name of ["OAK+COOL", "OAK + COOL", "OAK with COOL"]) {
@@ -39,6 +37,24 @@ describe("decision facts before format repair", () => {
     expect(() => check(statement.replace("#", "40"))).not.toThrow();
     expect(() => check(statement.replace("#", "47"))).toThrow(UnverifiedDecision);
   });
+
+  it.each(["If fees rise", "Unless credit clears", "Assuming costs increase", "Should funding be delayed"])(
+    "keeps a shared premise and stops at an explicit return to current cash for %s", premise => {
+      for (const connector of ["while", "whereas", "and", "but"]) {
+        const scenario = premise + ", OAK leaves EUR 42 free " + connector + " OAK+COOL leaves EUR 35 free";
+        expect(() => check(scenario + ".")).not.toThrow();
+        for (const reset of [".", ";", ", otherwise", ", but in reality"]) {
+          expect(() => check(scenario + reset + " OAK+COOL leaves EUR 40 free.")).not.toThrow();
+          expect(() => check(scenario + reset + " OAK+COOL leaves EUR 35 free.")).toThrow(UnverifiedDecision);
+        }
+      }
+    });
+
+  it.each(["insurance coverage", "insurance cover", "insurance premiums", "the advance payment", "the EUR 7 insurance premium"])(
+    "recognizes an omitted financial input in %s", omitted => {
+      expect(() => check("It leaves EUR 47 free without " + omitted + ".")).not.toThrow();
+      expect(() => check("It leaves EUR 47 free without " + omitted + ". It leaves EUR 47 free.")).toThrow(UnverifiedDecision);
+    });
 
   it.each(["It", "OAK + COOL", "This plan"])("checks each metric under one subject %s", subject => {
     for (const join of [" and ", " and leaves ", ", but will leave "]) {

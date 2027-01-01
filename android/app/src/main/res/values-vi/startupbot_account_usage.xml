@@ -1,13 +1,18 @@
 <resources>
     <string name="usage_account">Tài khoản</string>
+    <string name="usage_add_ai_credits">Mua thêm Startup AI Credit</string>
     <string name="usage_billing">Thanh toán</string>
-    <string name="usage_see_plans">Xem các gói AI</string>
+    <string name="usage_plan_period_end">Kết thúc kỳ hiện tại</string>
+    <string name="usage_plan_auto_renew">Tự động gia hạn</string>
+    <string name="usage_plan_no_renewal">Hết hạn và không tự gia hạn</string>
+    <string name="usage_see_plans">Xem Startup AI Plan</string>
     <string name="usage_plans_account">Đăng nhập trên trình duyệt bằng cùng tài khoản StartupBot.</string>
     <string name="usage_title">Số dư và mức sử dụng</string>
     <string name="usage_available">Có thể dùng cho AI</string>
     <string name="usage_expiry">Khoản hết hạn sớm nhất</string>
     <string name="usage_byok">Khóa API của bạn hôm nay (UTC)</string>
     <string name="usage_settled">Đã quyết toán</string>
+    <string name="usage_receipt_review">Đang kiểm tra mức dùng.</string>
     <string name="usage_pending">Khoản tạm giữ đang chờ</string>
     <string name="usage_failed">Không xem được số dư và mức sử dụng. Hãy thử làm mới.</string>
     <string name="usage_refresh">Làm mới số dư và mức sử dụng</string>
@@ -16,6 +21,16 @@
     <string name="usage_prior">Các khoản OpenRouter tạm giữ từ trước hôm nay (UTC) vẫn chờ xử lý</string>
     <string name="usage_missing">Không xem được dữ liệu</string>
     <string name="usage_detail_tokens">Tổng số token</string>
+    <string name="quota_day">Token theo ngày</string>
+    <string name="quota_window_monthly">Hàng tháng</string>
+    <string name="quota_month">Token theo tháng</string>
+    <string name="quota_unattended">Khi hết hạn mức, chỉ tác vụ tự động dừng lại.</string>
+    <string name="quota_everything">Khi hết hạn mức, mọi tác vụ đều dừng, kể cả việc gửi tin nhắn của bạn.</string>
+    <string name="quota_title">Mức sử dụng và giới hạn</string>
+    <string name="quota_left">Còn lại</string>
+    <string name="quota_all_today">Tất cả bot hôm nay (UTC)</string>
+    <string name="quota_daily_api">Hạn mức chi API qua StartupBot hôm nay (UTC)</string>
+    <string name="quota_paused">Tạm dừng</string>
     <string name="usage_detail_input">Đầu vào</string>
     <string name="usage_detail_output">Đầu ra</string>
     <string name="usage_detail_models">Theo mô hình</string>

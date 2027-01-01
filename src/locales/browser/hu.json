@@ -15,6 +15,7 @@
   "model.guide.economy": "Olcsó szövegfeldolgozás",
   "brand.slogan": "Állítsa össze saját AI-csapatát",
   "native.accountChat.deviceLogin": "Regisztráció vagy bejelentkezés",
+  "browser.preparationFailed": "Nem sikerült használni a mentett bejelentkezési adatokat. Zárja be ezt a böngészőt, és próbálja újra.",
   "native.accountChat.browserOpen": "Megnyitás böngészőben",
   "native.accountChat.deviceMatch": "Írja be ezt a kódot a böngészőben, majd térjen vissza ide a bejelentkezéshez.",
   "native.accountChat.deviceExpired": "Ez az eszközkód már nem érvényes. Kezdje újra a bejelentkezést.",

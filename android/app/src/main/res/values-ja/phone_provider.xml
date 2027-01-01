@@ -1,0 +1,30 @@
+<resources>
+    <string name="plus_api_fallback">予備の API</string>
+    <string name="plus_api_fallback_hint">このチャットのみ有効です。プランの上限に達すると、送信前に新しい API チャットが開きます。内容は転送されません。API の利用料がかかる場合があります。</string>
+    <string name="plus_image_model">画像に対応したモデルを選択してください。</string>
+    <string name="plus_image_limit">添付ファイルが上限を超えています。ファイルを削除するか、小さい写真を使用してください。</string>
+    <string name="phone_provider_incomplete">応答が途中で途切れました</string>
+    <string name="phone_provider_too_long">メッセージが長すぎます。短くするか、チャットを消去してください。</string>
+    <string name="phone_provider_key">APIキー</string>
+    <string name="phone_provider_cost">会話の内容はプロバイダーに送信され、料金が発生する場合があります。StartupBotのクレジットは消費されません。</string>
+    <string name="phone_provider_routing">OpenRouterはこの会話をモデルの提供元にも転送します。</string>
+    <string name="phone_provider_failed">応答を取得できませんでした。接続とプロバイダーのアカウントを確認してから、もう一度お試しください。</string>
+    <string name="phone_provider_confirm">この会話を送信しますか？</string>
+    <string name="phone_provider_clear">チャットを消去</string>
+    <string name="phone_provider_change">キーまたはモデルを変更すると、会話は消去されます。</string>
+    <string name="phone_provider_delete">このデバイスからキーを削除しますか？</string>
+    <string name="phone_provider_replace">キーを差し替え</string>
+    <string name="phone_provider_invalid">APIキーとモデルIDを確認してください。</string>
+    <string name="phone_provider_manual">モデルID</string>
+    <string name="phone_provider_you">あなた</string>
+    <string name="phone_provider_exit">閉じると、この会話と未保存の変更が削除されます。</string>
+    <string name="phone_provider_not_listed">このモデルは一覧にありません。別のモデルを選択してください。</string>
+    <string name="ui_discard_changes">保存していない変更を破棄しますか？</string>
+    <string name="ui_discard_edits">変更を破棄</string>
+    <string name="phone_connect_ai">AI に接続</string>
+    <string name="phone_subscriptions">サブスクリプション</string>
+    <string name="phone_home_hint">AI に接続して始めましょう</string>
+    <string name="provider_subscription_hint">サブスクリプションを使うには、まずパソコンで接続し、次にスマートフォンをペアリングしてください。</string>
+    <string name="updates_empty_title">対応が必要な項目はありません</string>
+    <string name="updates_empty_description">ボットが回答を待っているとき、タスクを実行中のとき、作業を完了したときに、ここに表示されます。</string>
+</resources>

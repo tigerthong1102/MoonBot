@@ -136,9 +136,16 @@ private fun TodaySheet(session: Session, connectionId: String) {
             }
         }
     }
-    ModalBottomSheet(sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), onDismissRequest = { if (!saving) { removal = null; open = false } }) {
+    fun closeSheet() {
+        if (!saving) { removal = null; open = false }
+    }
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { it != SheetValue.Hidden || !saving },
+    )
+    ModalBottomSheet(sheetState = sheetState, onDismissRequest = ::closeSheet) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp)) {
-            Text(stringResource(R.string.today_title), style = MaterialTheme.typography.titleLarge)
+            DismissibleSheetTitle(stringResource(R.string.today_title), ::closeSheet, enabled = !saving)
             if (review) Text(stringResource(R.string.today_review))
             val current = snapshot
             if (failed) Text(stringResource(R.string.today_failed))
@@ -146,12 +153,6 @@ private fun TodaySheet(session: Session, connectionId: String) {
             else {
                 val report = current.report
                 val list = current.list
-                val status by session.status.collectAsState()
-                val companyAttempt by session.companyReadScope.collectAsState()
-                val company = current.company
-                if (company != null && company.greetedAttempt == companyAttempt && status == Session.Status.Live) {
-                    key(company.scopeKey) { CompanySummaryPanel(company, lifecycle, enabled = !saving && removal == null) }
-                }
                 val clock = DateFormat.getTimeInstance(DateFormat.SHORT)
                 Text(stringResource(R.string.today_replies), style = MaterialTheme.typography.titleMedium)
                 if (report.lines.isEmpty()) Text(stringResource(R.string.today_no_replies))

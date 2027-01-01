@@ -399,3 +399,21 @@ test("unknown return parameters cannot add a link to an untrusted app", async t 
   const { el } = await setup(t, { hash: "&entry=https://other.example.org/#plans" });
   assert.equal(el("returnWeb"), null);
 });
+
+test("a language handoff uses the existing language control and cannot interrupt a bill", async t => {
+  const { win, el } = await setup(t, { hash: "&entry=web#plans" });
+  let clicks = 0;
+  el("language").addEventListener("click", e => { e.preventDefault(); clicks++; });
+  const send = lang => win.dispatchEvent(new win.MessageEvent("message", {
+    origin: "https://app.startupbot.ai", data: { type: "startupbot-billing-section", section: "#plans", lang },
+  }));
+  send("en");
+  send("invalid");
+  assert.equal(clicks,0);
+  send("vi");
+  assert.equal(clicks,1);
+  el("planHub").querySelector("button.downgrade").click();
+  send("vi");
+  assert.equal(clicks,1);
+  assert.ok(el("orderReview").open);
+});

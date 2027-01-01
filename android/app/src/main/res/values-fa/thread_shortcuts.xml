@@ -8,4 +8,6 @@
     <string name="switch_empty">هنوز گفت‌وگویی نیست</string>
     <string name="switch_no_match">نتیجه‌ای پیدا نشد</string>
     <string name="switch_more">گفت‌وگوهای دیگر</string>
+    <string name="switch_web_chats">گفتگوهای وب</string>
+    <string name="home_recent_chats">گفت‌وگوهای اخیر</string>
 </resources>

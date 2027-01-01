@@ -103,6 +103,10 @@ it("forks bot and room conversations through the public API and keeps a fork aft
     expect(await api("POST", roomForkPath, { latest: true })).toMatchObject({
       status: 201, body: { task: { origin: { threadId: roomThreadId, messageId: roomLatest.id } } },
     });
+    const roomRead = `/api/groups/${room.id}/read`;
+    expect((await api("POST", roomRead, { threadId: roomThreadId, throughId: roomAnchor.id })).status).toBe(409);
+    const tail = (await messages(roomThreadId)).at(-1)!.id;
+    expect((await api("POST", roomRead, { threadId: roomThreadId, throughId: tail })).status).toBe(200);
     expect((await api("POST", `/api/groups/${room.id}/read`)).status).toBe(200);
     expect((await api("POST", `/api/groups/${room.id}/read`, { threadId: roomFork.body.task.threadId })).status).toBe(200);
     expect((await api("DELETE", `/api/groups/${room.id}/tasks/${roomThreadId}`)).status).toBe(200);

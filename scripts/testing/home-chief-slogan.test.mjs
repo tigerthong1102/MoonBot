@@ -36,3 +36,11 @@ test("Android packages the exact regional vectors and sRGB palettes used on iOS"
   const native = read("../../ios/App/RegionalHomeCatalog.json");
   assert.deepEqual(read("../../android/app/src/main/assets/RegionalHomeCatalog.json"), native);
 });
+
+test("English Home offers three local designs for each featured country", () => {
+  const { designs, featuredByLanguage: { en } } = json("../../ios/App/RegionalHomeCatalog.json");
+  assert.deepEqual(en.slice(0, 3), ["GB", "AU", "NZ"]);
+  assert.equal(new Set(en).size, en.length);
+  for (const code of ["CA", "US", "IE", "ZA"]) assert(en.includes(code));
+  for (const code of en) assert.equal(designs.filter(item => item.region === code).length, 3);
+});

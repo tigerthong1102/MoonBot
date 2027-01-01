@@ -15,6 +15,7 @@
   "model.guide.economy": "ዝቅተኛ ወጪ ያለው ጽሑፍ",
   "brand.slogan": "የራስዎን የAI ቡድን ይገንቡ",
   "native.accountChat.deviceLogin": "ይመዝገቡ ወይም ይግቡ",
+  "browser.preparationFailed": "የተቀመጡትን የመግቢያ ዝርዝሮች መጠቀም አልተቻለም። ይህን አሳሽ ዘግተው እንደገና ይሞክሩ።",
   "native.accountChat.browserOpen": "በአሳሽ ይክፈቱ",
   "native.accountChat.deviceMatch": "ይህን ኮድ በአሳሽዎ ያስገቡ፣ ከዚያም ወደ መለያዎ ለመግባት ወደዚህ ይመለሱ።",
   "native.accountChat.deviceExpired": "ይህ የመሣሪያ ኮድ ከአሁን በኋላ አይሠራም። የመግቢያ ሂደቱን እንደገና ይጀምሩ።",

@@ -1,6 +1,3 @@
-// Validates announcements/announcements.json, announcements/releases.json and announcements/prompts.json. Installs download both from main within the
-// hour, so CI holds them to the strict schema and the rules below, and refuses the edit before it can merge.
-//
 //   node scripts/check-announcements.mjs                  check the file
 //   node scripts/check-announcements.mjs --against <rev>  also require updatedAt to move forward when the file changed
 //   node scripts/check-announcements.mjs --write-schema   regenerate both files' JSON Schemas
@@ -16,6 +13,10 @@ import {
 import { cleanReleaseLine, parseReleaseFeed, RELEASES_FILE, RELEASES_SCHEMA_FILE, releasesJsonSchema } from "../shared/release-notes.ts";
 import { parsePromptsFlag, PROMPTS_FILE } from "../shared/prompts-flag.ts";
 import { MAX_RELEASES_FILE_BYTES } from "./release-notes-feed.mjs";
+import { KEN_WELCOME_LIMIT, parseWelcome } from "../shared/ken-welcome.ts";
+import { shippedLanguages } from "../shared/localization/languages.ts";
+
+const WELCOME_FILE = "announcements/ken-welcome.json";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 /** Half what an install reads (server/announcements/feed.ts), so a growing file fails here first. */
@@ -118,6 +119,33 @@ export function promptsProblems(raw, { previous: rawPrevious = null, now = Date.
   return problems;
 }
 
+export function welcomeProblems(raw, { previous = null, now = Date.now() } = {}) {
+  if (Buffer.byteLength(raw) > KEN_WELCOME_LIMIT) return [`${WELCOME_FILE} exceeds ${KEN_WELCOME_LIMIT} bytes`];
+  let feed;
+  try {
+    feed = parseWelcome(JSON.parse(raw), now);
+  } catch {
+    return [`${WELCOME_FILE} is not valid JSON`];
+  }
+  if (!feed) return [`${WELCOME_FILE} has an invalid template, schema or timestamp`];
+  const codes = new Set(shippedLanguages.map(language => language.id));
+  const problems = [];
+  for (const code of codes) {
+    if (!Object.hasOwn(feed.languages, code)) problems.push(`${WELCOME_FILE} is missing ${code}`);
+  }
+  for (const code of Object.keys(feed.languages)) {
+    if (!codes.has(code)) problems.push(`${WELCOME_FILE} has an unshipped language ${code}`);
+  }
+  if (previous !== null && lf(raw) !== lf(previous)) {
+    let before;
+    try { before = JSON.parse(previous); } catch {}
+    if (Date.parse(feed.updatedAt) <= Date.parse(before?.updatedAt)) {
+      problems.push(`${WELCOME_FILE} changed but updatedAt did not move forward`);
+    }
+  }
+  return problems;
+}
+
 function main() {
   const { values } = parseArgs({ options: { against: { type: "string" }, "write-schema": { type: "boolean" } } });
   const schemas = [[ANNOUNCEMENTS_SCHEMA_FILE, schemaText], [RELEASES_SCHEMA_FILE, releasesSchemaText]];
@@ -145,6 +173,7 @@ function main() {
   problems.push(...announcementProblems(readFileSync(join(root, ANNOUNCEMENTS_FILE), "utf8"), { previous: earlier(ANNOUNCEMENTS_FILE) }));
   problems.push(...releaseProblems(readFileSync(join(root, RELEASES_FILE), "utf8"), { previous: earlier(RELEASES_FILE) }));
   problems.push(...promptsProblems(readFileSync(join(root, PROMPTS_FILE), "utf8"), { previous: earlier(PROMPTS_FILE) }));
+  problems.push(...welcomeProblems(readFileSync(join(root, WELCOME_FILE), "utf8"), { previous: earlier(WELCOME_FILE) }));
   if (problems.length) {
     for (const problem of problems) console.error(`announcements: ${problem}`);
     process.exitCode = 1;

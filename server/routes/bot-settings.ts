@@ -182,6 +182,11 @@ export function createBotSettingsRoutes(deps: BotSettingsRouteDeps): RouteHandle
       const body = await readBody(req);
       requirePinnedClientThread(m[1], body?.threadId);
       const current = requestedTaskBot(m[1], body?.threadId);
+      const cursor = readCursor(current.threadId);
+      if (body?.throughId !== undefined && (typeof body.throughId !== "string" ||
+          body.throughId !== cursor.lastReadMessageId)) {
+        return json(res, 409, { error: "The conversation has changed" });
+      }
       // "seen": the conversation is only on screen. A mark the person made with it open holds against that.
       if (body?.reason === "seen" && (deps.personHeldUnread?.(auth, current.threadId) ??
         stillHeldUnread(store.activePath(current.threadId), store.taskByThread(current.id, current.threadId)?.heldUnread, store.messagesFor(current.threadId)))) {
@@ -193,7 +198,7 @@ export function createBotSettingsRoutes(deps: BotSettingsRouteDeps): RouteHandle
         readThreadNotifications(current.threadId, broadcast, notificationListed(auth));
         return json(res, 200, { bot: wireBot(store.bot(current.id)!) });
       }
-      const task = store.taskByThread(current.id, current.threadId), cursor = readCursor(current.threadId);
+      const task = store.taskByThread(current.id, current.threadId);
       const changed = Boolean(task?.unread) || task?.heldUnread !== undefined || (cursor.lastReadMessageId !== undefined && task?.lastReadMessageId !== cursor.lastReadMessageId);
       if (changed) store.patchTask(current.id, current.threadId, { unread: false, ...cursor });
       readThreadNotifications(current.threadId, broadcast, notificationListed(auth));

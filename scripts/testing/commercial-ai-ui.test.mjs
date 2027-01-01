@@ -296,7 +296,7 @@ function pendingProfile() {
 
 async function returnedCheckout(read, run) {
   const before = window.location.href;
-  window.history.replaceState(null, "", "/?checkout=returned");
+  window.history.replaceState(null, "", "/?checkout=returned&lang=vi");
   const requests = [];
   vi.useFakeTimers();
   try {
@@ -334,8 +334,8 @@ it("treats a checkout return as a bounded read-only wait and displays the verifi
       expect(document.querySelector("#draft").hidden).toBe(true);
       await vi.advanceTimersByTimeAsync(90000);
       expect(requests).toEqual([
-        ["/account", {}],
-        ["/account", { view: "pending-buyer" }],
+        ["/account", { referralLocale: "vi" }],
+        ["/account", { referralLocale: "vi", view: "pending-buyer" }],
       ]);
       expect(document.querySelector("#summary").textContent).toContain("Đang hoạt động");
       expect(document.querySelector("#workspace").hidden).toBe(false);

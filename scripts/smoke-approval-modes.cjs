@@ -18,6 +18,7 @@ const root = resolve(__dirname, "..");
 const home = mkdtempSync(join(tmpdir(), "omb-approval-smoke-"));
 app.setPath("userData", join(home, "electron"));
 let child;
+let childExitCode;
 let logs = "";
 
 async function freePort() {
@@ -106,11 +107,15 @@ app.whenReady().then(async () => {
   const dump = join(home, "claude-argv.json");
   const testCapabilityKey = randomUUID();
   const coordinator = createTrustedApprovalModeCoordinator({ randomId: randomUUID });
+  const { pollServerIdentity, bootFailureMessage, listeningSignal, SERVER_BOOT_TIMEOUT_MS } =
+    await import("../electron/server-boot-probe.mjs");
+  const listening = listeningSignal();
   child = utilityProcess.fork(join(root, "server/index.ts"), [], {
     cwd: root,
     execArgv: ["--experimental-strip-types"],
     env: {
       HOME: home, USERPROFILE: home, OMB_DATA_DIR: home, PATH: "",
+      OMB_STATIC_DIR: mkdtempSync(join(home, "empty-static-")),
       ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
       OMB_PORT: String(port), OMB_WEBHOOK_PORT: String(webhookPort),
       OMB_TEST_INTERNAL_CAPABILITY_KEY: testCapabilityKey,
@@ -120,10 +125,22 @@ app.whenReady().then(async () => {
     },
     stdio: "pipe",
   });
-  child.stdout.on("data", (chunk) => { logs += chunk; });
+  child.stdout.on("data", (chunk) => { listening.hear(chunk); logs += chunk; });
   child.stderr.on("data", (chunk) => { logs += chunk; });
   child.on("message", (message) => coordinator.receive(child, message));
-  child.on("exit", () => coordinator.rejectProcess(child));
+  child.once("exit", (code) => {
+    childExitCode = code;
+    coordinator.rejectProcess(child);
+  });
+  const identity = await pollServerIdentity({
+    port, pid: () => child.pid, isExited: () => childExitCode !== undefined,
+    bootTimeoutMs: SERVER_BOOT_TIMEOUT_MS, listened: listening.announced,
+  });
+  if (identity.outcome !== "ready" || childExitCode !== undefined) {
+    const detail = childExitCode === undefined ? `listening=${listening.heard()}` : `exit=${childExitCode}`;
+    throw new Error(`Approval fixture: ${bootFailureMessage(port, identity)} (${detail})`);
+  }
+  console.log(`Approval fixture ready in ${identity.latencyMs} ms`);
   const api = async (path, method = "GET", body, headers = {}) => {
     const response = await fetch(`http://127.0.0.1:${port}${path}`, {
       method, headers: { "content-type": "application/json", ...headers },
@@ -131,7 +148,6 @@ app.whenReady().then(async () => {
     });
     return { status: response.status, body: await response.json() };
   };
-  await until(() => api("/api/health").catch(() => null));
   const verifyUi = () => require("./testing/approval-ui-smoke.cjs")({ root, url: `http://127.0.0.1:${port}`, api, until,
     grant: (botId, mode, options) => coordinator.request(child, botId, mode, options),
   });
@@ -457,7 +473,7 @@ app.whenReady().then(async () => {
   console.error(error);
   process.exitCode = 1;
 }).finally(async () => {
-  if (child?.pid) {
+  if (child?.pid && childExitCode === undefined) {
     const exited = once(child, "exit");
     child.kill();
     await exited;

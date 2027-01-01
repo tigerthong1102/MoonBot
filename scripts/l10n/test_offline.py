@@ -174,6 +174,10 @@ class OfflineTests(unittest.TestCase):
             local = read(out / "Localizable.xcstrings")["strings"]
             account = read(out / "StartupBotMobile.xcstrings")["strings"]
             arabic = samples["ar"]["mobile"]
+            self.assertEqual(english["mobile"]["ui_connect_a_computer"], "Connect Computer")
+            self.assertEqual(local["Connect a computer"]["localizations"]["ar"]["stringUnit"]["value"],
+                             arabic["ui_connect_a_computer"])
+            self.assertNotIn("Connect Computer", local)
             api = read(out / "ConnectAPI.xcstrings")["strings"]
             directory = read(out / "ConnectorDirectory.xcstrings")["strings"]
             self.assertEqual(len(api), 11)

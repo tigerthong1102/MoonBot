@@ -1,0 +1,30 @@
+<resources>
+    <string name="plus_api_fallback">API fallback</string>
+    <string name="plus_api_fallback_hint">For this chat only. When your plan runs out, open a new API chat before sending. Nothing is forwarded. API charges may apply.</string>
+    <string name="plus_image_model">Choose a model that supports images.</string>
+    <string name="plus_image_limit">Attachments exceed the limit. Remove a file or use smaller photos.</string>
+    <string name="phone_provider_incomplete">Reply incomplete</string>
+    <string name="phone_provider_too_long">Message too long. Shorten it or clear the chat.</string>
+    <string name="phone_provider_key">API key</string>
+    <string name="phone_provider_cost">Your provider receives this conversation and may charge you. No StartupBot credits are used.</string>
+    <string name="phone_provider_routing">OpenRouter also forwards this conversation to the model provider.</string>
+    <string name="phone_provider_failed">Couldn’t get a reply. Check your connection and provider account before retrying.</string>
+    <string name="phone_provider_confirm">Send this conversation?</string>
+    <string name="phone_provider_clear">Clear chat</string>
+    <string name="phone_provider_change">Changing the key or model clears the conversation.</string>
+    <string name="phone_provider_delete">Delete this key from this device?</string>
+    <string name="phone_provider_replace">Replace key</string>
+    <string name="phone_provider_invalid">Check your API key and model ID.</string>
+    <string name="phone_provider_manual">Model ID</string>
+    <string name="phone_provider_you">You</string>
+    <string name="phone_provider_exit">Closing clears this conversation and any unsaved changes.</string>
+    <string name="phone_provider_not_listed">This model is no longer listed. Choose another model.</string>
+    <string name="ui_discard_changes">Discard unsaved changes?</string>
+    <string name="ui_discard_edits">Discard changes</string>
+    <string name="phone_connect_ai">Connect AI</string>
+    <string name="phone_subscriptions">Subscriptions</string>
+    <string name="phone_home_hint">Connect AI to get started</string>
+    <string name="provider_subscription_hint">Using a subscription? Connect on your computer first, then pair your phone.</string>
+    <string name="updates_empty_title">Nothing needs you</string>
+    <string name="updates_empty_description">When a bot stops for an answer, is mid-task, or finishes something, it shows up here.</string>
+</resources>

@@ -1,5 +1,9 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
+import { hasSharedCouncilCap, invokeRoomCouncil } from "./host/room-council.ts";
 import { boardPatch, boardState, councilRequest, councilSeat, runCouncil, seats } from "./room-council.ts";
+
+vi.mock("./model-manifest/manifest.ts", () => ({ currentPrices: () => ({ prices: {}, aliases: new Map() }) }));
+vi.mock("./agents-turn.ts", () => ({ directTurnKind: vi.fn() }));
 
 it("requires an explicit chair with two CEOs and excludes the other CEO from both rounds", async () => {
   const calls: string[] = [];
@@ -98,4 +102,76 @@ it("uses distinct models from one family only for a saved board and keeps ballot
   await run();
   expect(notices).toHaveLength(2);
   expect(prompts).toHaveLength(5);
+});
+
+it("applies effective shared limits only when they cover a person waiting for a council", () => {
+  const saved = { stops: "everything" as const, server: { dailyTokens: 20 } };
+  expect(hasSharedCouncilCap(saved, undefined, {})).toBe(true);
+  expect(hasSharedCouncilCap(saved, undefined, { OMB_USAGE_CAP_STOPS: "unattended" })).toBe(false);
+  expect(hasSharedCouncilCap(saved, undefined, { OMB_USAGE_CAP_DAILY_TOKENS: "0" })).toBe(false);
+  expect(hasSharedCouncilCap(undefined, undefined, { OMB_USAGE_CAP_STOPS: "everything", OMB_USAGE_CAP_MONTHLY_USD: "1" })).toBe(true);
+  expect(hasSharedCouncilCap({ server: saved.server }, 0, {})).toBe(false);
+  expect(hasSharedCouncilCap({ stops: "everything", bots: { a: saved.server } }, 0, {})).toBe(false);
+  expect(hasSharedCouncilCap({ stops: "unattended" }, 10, {})).toBe(true);
+});
+
+it("checks the first delayed receipt before starting more interactive seats without a run cap", async () => {
+  type Input = Parameters<typeof invokeRoomCouncil>[0];
+  const members = seats.map(id => ({ id, name: id })) as unknown as Input["members"];
+  const room = { id: "room", name: "Room" };
+  const history = vi.fn(() => []);
+  const store = {
+    groupByThread: () => room, group: () => room, groupTaskByThread: () => ({}),
+    boundedActivePath: history, roomPulse: () => undefined, appendMessage: () => {},
+  } as unknown as Input["store"];
+  const instance = { driverKind: "openai-compat", instanceId: "fixture" } as NonNullable<ReturnType<Input["eligible"]>>["instance"];
+  const server = { dailyTokens: 20 };
+  let started = 0, booked = 0;
+  await invokeRoomCouncil({
+    store, members, threadId: "thread", messageId: "question", signal: new AbortController().signal, botIds: new Set(),
+    question: { question: "Check", critique: true }, cap: () => undefined, prices: () => null,
+    sharedCap: hasSharedCouncilCap({ stops: "everything", server }, undefined, {}),
+    checkBudget() { if (booked >= server.dailyTokens) throw new Error("Daily cap reached"); },
+    book(row) { booked += row.input + row.output; }, refreshUsage: async () => {},
+    eligible(id) {
+      const seat = seats.find(s => s === id)!;
+      return { bot: members.find(m => m.id === id)!, seat, model: id, instance, async call(_prompt, options) {
+        started++;
+        await new Promise<void>(resolve => setImmediate(resolve));
+        options?.onUsage?.({ model: id, input: 12, output: 8, costUsd: 0.01 });
+        return "Checked";
+      } };
+    },
+  });
+  expect(started).toBe(1);
+  expect(booked).toBe(20);
+  expect(history).toHaveBeenCalledTimes(1);
+});
+
+it.each([true, false])("waits for receipts only for a metered council (serialize=%s)", async serialize => {
+  let active = 0, peak = 0;
+  const members = seats.map(seat => ({ id: seat, model: seat, seat, ask: async () => {
+    peak = Math.max(peak, ++active);
+    await new Promise<void>(resolve => setImmediate(resolve));
+    active--;
+    return "Checked";
+  } }));
+  const phases: string[] = [];
+  await runCouncil({ members, serialize, question: "Check", signal: new AbortController().signal, critique: true,
+    post: (_, phase) => { phases.push(phase); }, notice: () => {} });
+  expect(peak).toBe(serialize ? 1 : 3);
+  expect(phases).toEqual(["answer", "answer", "answer", "critique", "critique", "critique", "summary"]);
+});
+
+it("drops queued calls when the owner cancels", async () => {
+  const controller = new AbortController();
+  let started = 0;
+  const members = seats.map(seat => ({ id: seat, model: seat, seat, ask: async () => {
+    started++;
+    controller.abort();
+    return "Cancelled";
+  } }));
+  await runCouncil({ members, serialize: true, question: "Check", signal: controller.signal, critique: true,
+    post: () => { throw Error("Unexpected post"); }, notice: () => {} });
+  expect(started).toBe(1);
 });

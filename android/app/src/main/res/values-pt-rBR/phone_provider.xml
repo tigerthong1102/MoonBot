@@ -1,0 +1,30 @@
+<resources>
+    <string name="plus_api_fallback">API de reserva</string>
+    <string name="plus_api_fallback_hint">Apenas neste chat. Quando a cota acabar, um novo chat via API será aberto antes do envio. Nada será encaminhado. O uso da API pode gerar cobranças.</string>
+    <string name="plus_image_model">Escolha um modelo compatível com imagens.</string>
+    <string name="plus_image_limit">Os anexos excedem o limite. Remova um arquivo ou use fotos menores.</string>
+    <string name="phone_provider_incomplete">Resposta incompleta</string>
+    <string name="phone_provider_too_long">A mensagem é longa demais. Encurte-a ou limpe o chat.</string>
+    <string name="phone_provider_key">Chave de API</string>
+    <string name="phone_provider_cost">Seu provedor recebe esta conversa e pode cobrar por isso. Nenhum crédito do StartupBot é usado.</string>
+    <string name="phone_provider_routing">O OpenRouter também encaminha esta conversa ao provedor do modelo.</string>
+    <string name="phone_provider_failed">Não foi possível receber uma resposta. Confira sua conexão e sua conta no provedor antes de tentar novamente.</string>
+    <string name="phone_provider_confirm">Enviar esta conversa?</string>
+    <string name="phone_provider_clear">Limpar chat</string>
+    <string name="phone_provider_change">Alterar a chave ou o modelo apaga a conversa.</string>
+    <string name="phone_provider_delete">Excluir esta chave do dispositivo?</string>
+    <string name="phone_provider_replace">Substituir chave</string>
+    <string name="phone_provider_invalid">Confira sua chave de API e o ID do modelo.</string>
+    <string name="phone_provider_manual">ID do modelo</string>
+    <string name="phone_provider_you">Você</string>
+    <string name="phone_provider_exit">Ao fechar, esta conversa e as alterações não salvas serão apagadas.</string>
+    <string name="phone_provider_not_listed">Este modelo não está mais na lista. Escolha outro modelo.</string>
+    <string name="ui_discard_changes">Descartar as alterações não salvas?</string>
+    <string name="ui_discard_edits">Descartar alterações</string>
+    <string name="phone_connect_ai">Conectar IA</string>
+    <string name="phone_subscriptions">Assinaturas</string>
+    <string name="phone_home_hint">Conecte uma IA para começar</string>
+    <string name="provider_subscription_hint">Usa uma assinatura? Conecte-a primeiro no computador e depois pareie o celular.</string>
+    <string name="updates_empty_title">Nada requer sua atenção</string>
+    <string name="updates_empty_description">O bot aparece aqui quando aguarda uma resposta, executa uma tarefa ou conclui um trabalho.</string>
+</resources>

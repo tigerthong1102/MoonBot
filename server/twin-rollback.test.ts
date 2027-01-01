@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { AI_TWIN_PRIVATE_DIR, createAiTwinStore } from "./ai-twin.ts";
 import { addHeldSecretScrubber } from "../shared/redact.ts";
@@ -72,8 +73,13 @@ it("restores a current SQLite backup and rejects stale backups after withdrawal"
     view = await store.update({ id: paused.twin!.id, revision: paused.twin!.revision, name: "Operations", style: "", paused: false }, async () => true);
   } finally { removeScrubber(); }
   view = store.get();
-  const snapshot = twinSqliteBackup("backup", data, output);
   const file = join(data, "ai-twin", "sqlite-v4", "memory.sqlite");
+  const legacy = new DatabaseSync(file);
+  try { legacy.exec("PRAGMA user_version=1"); } finally { legacy.close(); }
+  const original = readFileSync(file);
+  const snapshot = twinSqliteBackup("backup", data, output);
+  expect(readFileSync(file).equals(original)).toBe(true);
+  expect(readFileSync(join(snapshot, "memory.sqlite")).equals(original)).toBe(true);
   const recovery = mkdtempSync(join(tmpdir(), "twin-cold-recovery-"));
   onTestFinished(() => rmSync(recovery, { recursive: true, force: true }));
   const authority = join(data, "ai-twin", "sqlite-v4", "authority");
@@ -90,11 +96,14 @@ it("restores a current SQLite backup and rejects stale backups after withdrawal"
   expect(twinSqliteBackup("restore", data, snapshot)).toBe(file);
   expect(store.get().lessons).toHaveLength(81);
   expect(() => exportTwinRollback(data, output)).toThrow("80 lessons");
+  expect(readFileSync(file).equals(original)).toBe(true);
   view = store.forgetLesson({ id: view.twin!.id, revision: view.twin!.revision, lessonId: view.lessons![80]!.id });
   expect(() => twinSqliteBackup("restore", data, snapshot)).toThrow();
   rmSync(join(recovery, "ai-twin"), { recursive: true });
   expect(() => recoverTwinWorkspace(recovery, snapshot, authority)).toThrow();
+  const beforeExport = readFileSync(file);
   const previous = exportTwinRollback(data, output);
+  expect(readFileSync(file).equals(beforeExport)).toBe(true);
   expect(createAiTwinStore(previous.root, workspace).get().lessons).toHaveLength(80);
   expect(store.get().lessons).toHaveLength(80);
 });

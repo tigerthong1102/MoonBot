@@ -99,11 +99,15 @@ class ApprovalAnswersTest {
         )
         server.enqueue(ok())
 
+        val sharing = session.mobileSharing
+        ApprovalAnswers.choose(session, botChat, card, "main")
+        assertEquals(0, server.requestCount)
+        check(sharing.set(requireNotNull(sharing.choice.value), true))
         ApprovalAnswers.choose(session, botChat, card, "main")
 
         assertEquals(
             mapOf("requestId" to "request-1", "behavior" to "answer", "message" to "main"),
-            body(server.takeRequest()),
+            body(requireNotNull(server.takeRequest(5, java.util.concurrent.TimeUnit.SECONDS))),
         )
     }
 

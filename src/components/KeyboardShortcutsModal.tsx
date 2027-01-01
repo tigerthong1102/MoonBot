@@ -10,6 +10,8 @@ import {
   shortcutKeysForPlatform,
   type ShortcutItem,
 } from "@/lib/keyboard-shortcuts";
+import { Select } from "./Select";
+import { annotationActions, setAnnotationKey, useAnnotationKeys } from "@/lib/annotation-shortcuts";
 import { useSendKey } from "@/lib/send-key";
 import { t } from "@/lib/i18n";
 
@@ -44,6 +46,7 @@ export function KeyboardShortcutsModal({ open, onClose }: KeyboardShortcutsModal
   const inputRef = useRef<HTMLInputElement>(null);
   const isMac = isMacPlatform();
   const sendKey = useSendKey();
+  const shortcuts = useAnnotationKeys();
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
@@ -58,6 +61,10 @@ export function KeyboardShortcutsModal({ open, onClose }: KeyboardShortcutsModal
   if (!open) return null;
 
   const groups = filterShortcutGroups(shortcutGroupsFor(sendKey), query, isMac);
+  const labels = { pick: t("browser.evidence.pick"), element: t("browser.point.element"), pen: t("browser.annotate.pen") };
+  const browser = t("computer.tab.browser");
+  const matches = annotationActions.filter(action =>
+    [browser, labels[action], shortcuts[action] ?? t("place.off")].some(value => value.toLowerCase().includes(query.trim().toLowerCase())));
 
   return (
     <dialog
@@ -110,7 +117,7 @@ export function KeyboardShortcutsModal({ open, onClose }: KeyboardShortcutsModal
         </div>
 
         <div className="flex-1 overflow-y-auto px-5 py-3 space-y-4">
-          {groups.length === 0 ? (
+          {groups.length === 0 && !matches.length ? (
             <div className="py-8 text-center text-[13px] text-ink-secondary">
               {t("shortcuts.noMatch", { query })}
             </div>
@@ -128,6 +135,23 @@ export function KeyboardShortcutsModal({ open, onClose }: KeyboardShortcutsModal
               </div>
             ))
           )}
+          {!!matches.length && <section aria-label={browser} className="space-y-1">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-semibold text-ink-secondary">{browser}</h3>
+              <button type="button" className="min-h-9 touch:min-h-11 text-xs text-accent-text" onClick={() => setAnnotationKey()}>{t("engines.reset")} ({annotationActions.length})</button>
+            </div>
+            <div className="divide-y divide-hairline/20 rounded-xl border border-hairline/30 bg-card/40 px-3">
+              {matches.map(action => <div key={action} className="flex items-center justify-between gap-3 py-1.5">
+                <span className="text-[13px] text-ink">{labels[action]}</span>
+                <Select className="w-24 shrink-0" aria-label={labels[action]} value={shortcuts[action] ?? "-"}
+                  onChange={event => setAnnotationKey(action, event.target.value)}>
+                  <option value="-">{t("place.off")}</option>
+                  {[..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].map(letter =>
+                    <option key={letter} value={letter} disabled={shortcuts[action] !== letter && Object.values(shortcuts).includes(letter)}>{letter}</option>)}
+                </Select>
+              </div>)}
+            </div>
+          </section>}
         </div>
 
         <div className="flex items-center justify-between border-t border-hairline/40 bg-card/30 px-5 py-2.5 text-[12px] text-ink-secondary">

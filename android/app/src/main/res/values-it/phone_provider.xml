@@ -1,0 +1,30 @@
+<resources>
+    <string name="plus_api_fallback">API di riserva</string>
+    <string name="plus_api_fallback_hint">Solo per questa chat. Esaurita la quota, prima dell’invio si apre una nuova chat API. Non viene inoltrato nulla. L’API può comportare costi.</string>
+    <string name="plus_image_model">Scegli un modello che supporti le immagini.</string>
+    <string name="plus_image_limit">Gli allegati superano il limite. Rimuovi un file o usa foto più piccole.</string>
+    <string name="phone_provider_incomplete">Risposta incompleta</string>
+    <string name="phone_provider_too_long">Il messaggio è troppo lungo. Accorcialo o cancella la chat.</string>
+    <string name="phone_provider_key">Chiave API</string>
+    <string name="phone_provider_cost">Il provider riceve questa conversazione e potrebbe addebitarti dei costi. Non vengono usati crediti StartupBot.</string>
+    <string name="phone_provider_routing">OpenRouter inoltra questa conversazione anche al fornitore del modello.</string>
+    <string name="phone_provider_failed">Non è arrivata alcuna risposta. Controlla la connessione e il tuo account presso il provider prima di riprovare.</string>
+    <string name="phone_provider_confirm">Inviare questa conversazione?</string>
+    <string name="phone_provider_clear">Cancella chat</string>
+    <string name="phone_provider_change">Se cambi la chiave o il modello, la conversazione verrà cancellata.</string>
+    <string name="phone_provider_delete">Eliminare la chiave da questo dispositivo?</string>
+    <string name="phone_provider_replace">Sostituisci chiave</string>
+    <string name="phone_provider_invalid">Controlla la chiave API e l’ID del modello.</string>
+    <string name="phone_provider_manual">ID del modello</string>
+    <string name="phone_provider_you">Tu</string>
+    <string name="phone_provider_exit">La chiusura elimina questa conversazione e le modifiche non salvate.</string>
+    <string name="phone_provider_not_listed">Questo modello non è più in elenco. Scegli un altro modello.</string>
+    <string name="ui_discard_changes">Vuoi scartare le modifiche non salvate?</string>
+    <string name="ui_discard_edits">Scarta modifiche</string>
+    <string name="phone_connect_ai">Connetti un’IA</string>
+    <string name="phone_subscriptions">Abbonamenti</string>
+    <string name="phone_home_hint">Collega un’IA per iniziare</string>
+    <string name="provider_subscription_hint">Hai un abbonamento? Collegalo prima sul computer, poi abbina il telefono.</string>
+    <string name="updates_empty_title">Nessuna richiesta in attesa</string>
+    <string name="updates_empty_description">Qui vedi i bot che attendono una risposta, stanno lavorando o hanno appena terminato un’attività.</string>
+</resources>

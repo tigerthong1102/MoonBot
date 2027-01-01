@@ -191,8 +191,13 @@ final class ThreadNavigationTests: XCTestCase {
         second.kenBrief = KenBrief(at: 2, progress: "Paused", blocker: "Deposit", next: "Call")
         var room = Room(id: "work", threadId: "b", name: "ABC", memberIds: [],
                         defaultResponder: GroupResponder(kind: "all"), bulletin: "", unread: true, createdAt: 1)
+        second.lastReadMessageId = "shared"
+        first.lastReadMessageId = "fork"
+        room.lastReadMessageId = "viewer"
         room.tasks = [second, first]
+        XCTAssertEqual(room.projected(forThread: "b")?.lastReadMessageId, "viewer")
         let selected = try XCTUnwrap(room.projected(forThread: "a"))
+        XCTAssertEqual(selected.lastReadMessageId, "fork")
         XCTAssertEqual(selected.tasks?.first { $0.threadId == selected.threadId }?.kenBrief, first.kenBrief)
         room.tasks = [second]
         XCTAssertNil(room.projected(forThread: "a"))

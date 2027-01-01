@@ -8,8 +8,9 @@ import { readObject } from "../request-body.mjs";
 import { requireState as check } from "./periods.mjs";
 
 const identityRequests = new Set([
+  "POST /v1/connections/business",
   "GET /v1/me", "POST /api/auth/email-otp/send-verification-otp", "POST /api/auth/sign-in/email-otp",
-  "POST /v1/friend-referral", "POST /v1/friend-invites", "POST /v1/discovery", "POST /api/auth/sign-out", "POST /v1/device/start", "POST /v1/device/poll",
+  "POST /v1/friend-referral", "POST /v1/friend-invites", "POST /v1/discovery", "POST /v1/connections/zalo", "POST /api/auth/sign-out", "POST /v1/device/start", "POST /v1/device/poll",
 ]);
 const read = new Set([
   "/.well-known/openmausbot/environment", "/api/bots", "/api/instances", "/api/events",
@@ -17,7 +18,7 @@ const read = new Set([
 ]);
 const write = new Set([
   "/mobile/device/issuer", "/mobile/device/start", "/mobile/device/poll",
-  "/api/friend-invites", "/api/discovery", "/mobile/code", "/mobile/login", "/api/auth/logout", "/api/commercial-draft", "/api/commercial-work",
+  "/api/friend-invites", "/api/discovery", "/api/connections/zalo", "/api/connections/retail", "/mobile/code", "/mobile/login", "/api/auth/logout", "/api/commercial-draft", "/api/commercial-work",
 ]);
 
 export function companionSettings(config, env, webPort) {

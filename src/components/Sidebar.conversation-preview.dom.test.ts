@@ -2,6 +2,7 @@
 import { act, createElement, Fragment } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { useWelcomeLines } from "@/lib/ken-welcome";
 import { BotEditorStore, initialState, reducer, StoreProvider, type Bot } from "@/state/store";
 
 const network = vi.hoisted(() => vi.fn());
@@ -9,6 +10,7 @@ vi.mock("@/state/store", async (original) => ({ ...await original<typeof import(
 vi.mock("./DesktopCapabilities", () => ({ useDesktopCapabilities: () => ({}) }));
 vi.mock("@/lib/interface-mode", async (original) => ({ ...await original<typeof import("@/lib/interface-mode")>(), useAdvancedMode: () => true }));
 
+const { lastLine } = await import("./sidebar-preview");
 const { BotThreadList, botRowProps } = await import("./Sidebar");
 const { ThreadsPage, forgetConversationLines } = await import("./bot-panel/Conversations");
 let report: (entries: { target: Element; isIntersecting: boolean }[]) => void;
@@ -289,4 +291,37 @@ it("hides the old branch's preview while the moved conversation's lines load or 
   await act(async () => root.render(moved(1)));
   await visible("first");
   expect(row("first").textContent).not.toContain("First answer");
+});
+
+it.each(["screen", "digest"] as const)("refreshes visible and searchable CEO previews across a trailing %s", async (kind) => {
+  const response = Promise.withResolvers<unknown>();
+  const id = "intro-before-" + kind;
+  const current: Bot = { ...bot, name: "Ken", defaultBot: {}, chiefOfStaff: true, messages: [
+    { id, kind: "options", at: 1, role: "bot", helperIntro: true, kenWelcome: true, card: { title: "Intro", subtitle: "", options: [] } },
+    { id: id + "-tail", kind, at: 2, role: "bot" },
+  ] };
+  const state = { ...initialState, bots: [current] };
+  const demoted = { ...current, chiefOfStaff: false };
+  expect(lastLine(demoted, current.messages, [], false)).toContain("your helper");
+  network.mockImplementation(async (path: string) => path === "/api/announcements?kenWelcome=1" ? response.promise : { messages: [] });
+  function Greeting() {
+    return createElement("span", null, useWelcomeLines(id, current.name, false)?.[0]);
+  }
+  await act(async () => root.render(createElement(BotEditorStore, {
+    value: { state, dispatch: vi.fn(), flushBotPatches: vi.fn(), refreshInstances: vi.fn(), refreshModels: vi.fn() },
+    children: createElement(Fragment, null,
+      createElement(BotThreadList, { ...botRowProps(state, vi.fn(), current, { density: "comfortable", query: "", onMenu: vi.fn() }), selected: true }),
+      createElement(ThreadsPage, { bot: current }),
+      createElement(Greeting),
+    ),
+  })));
+  await visible("open");
+  const panel = () => host.querySelector('[data-conversation="open"]')?.textContent;
+  expect(row("open").textContent).toContain("your AI CEO");
+  expect(panel()).toContain("your AI CEO");
+  await act(async () => response.resolve({ schema: 1, updatedAt: "2025-01-01T00:00:00.000Z",
+    languages: { en: { greeting: "Welcome, I’m {name}.", question: "What comes first?" } } }));
+  expect(row("open").textContent).toContain("Welcome, I’m Ken.");
+  expect(panel()).toContain("Welcome, I’m Ken.");
+  expect(await panelFinds("Welcome, I’m Ken")).toEqual(["open"]);
 });

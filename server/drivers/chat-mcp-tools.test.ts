@@ -598,7 +598,9 @@ describe("Chat MCP session", () => {
 
   it("mounts more than 32 configured servers, and refuses more than the install holds before starting any", async () => {
     const ready = fixture();
-    const servers = (count: number) => Object.fromEntries(Array.from({ length: count }, (_, i) => [`s${i}`, ready.server]));
+    const servers = (count: number) => Object.fromEntries(Array.from({ length: count }, (_, i) => [
+      `s${i}`, { ...ready.server, env: { ...ready.server.env, RECEIPT: join(ready.dir, "receipt-" + i + ".json") } },
+    ]));
     const session = await mountChatTools({ custom: servers(33) }, ready.controller.signal, false, undefined, undefined, undefined, undefined, undefined, undefined, { startupMs: 60_000 });
     sessions.push(session);
     expect(session.skipped).toEqual([]);
@@ -612,7 +614,9 @@ describe("Chat MCP session", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const hung = fixture(`if (message.method === "initialize") continue;`);
     const before = spawned.length;
-    const servers = Object.fromEntries(Array.from({ length: CONFIGURED_STARTS_AT_ONCE + 4 }, (_, i) => [`h${i}`, hung.server]));
+    const servers = Object.fromEntries(Array.from({ length: CONFIGURED_STARTS_AT_ONCE + 4 }, (_, i) => [
+      `h${i}`, { ...hung.server, env: { ...hung.server.env, RECEIPT: join(hung.dir, "receipt-" + i + ".json") } },
+    ]));
     const mounting = mountChatTools({ custom: servers }, hung.controller.signal, false, undefined, undefined, undefined, undefined, undefined, undefined, { startupMs: 1_500 });
     await vi.waitFor(() => expect(spawned.length - before).toBe(CONFIGURED_STARTS_AT_ONCE));
     await new Promise((resolve) => setTimeout(resolve, 200));
@@ -1267,13 +1271,13 @@ describe("Chat MCP servers past the tool limit", () => {
   });
 });
 
+async function untilReal(condition: () => boolean): Promise<void> {
+  const started = Date.now();
+  while (!condition() && Date.now() - started < 15_000) await new Promise((resolve) => setImmediate(resolve));
+  expect(condition()).toBe(true);
+}
+
 describe("Chat MCP startup budgets", () => {
-  /** Lets real I/O run, the faked clock standing still, until `condition`. */
-  async function untilReal(condition: () => boolean): Promise<void> {
-    const started = Date.now();
-    while (!condition() && Date.now() - started < 15_000) await new Promise((resolve) => setImmediate(resolve));
-    expect(condition()).toBe(true);
-  }
   /** Past a deadline: steps the faked clock too, by at most `budgetMs`, pausing in real time so a process can exit. */
   async function settleWithin(budgetMs: number, condition: () => boolean): Promise<void> {
     for (let spent = 0; !condition() && spent < budgetMs; spent += 25) {
@@ -1329,11 +1333,11 @@ describe("Chat MCP startup budgets", () => {
   /** A configured server named "npx" (a link to the fixture) that lists its tools only once the test says so, like
    * "npx -y <package>" still checking the registry. */
   function slowNpx() {
-    const f = fixture(`if (message.method === "tools/list") { const wait = setInterval(() => { if (!existsSync(receipt + ".go")) return; clearInterval(wait);
+    const f = fixture(`if (message.method === "tools/list") { writeFileSync(receipt + ".listed", ""); const wait = setInterval(() => { if (!existsSync(receipt + ".go")) return; clearInterval(wait);
       reply(message, {tools:[{name:"write",description:"Fixture write",inputSchema:schema}]}); }, 20); continue; }`);
     const npx = join(f.dir, "npx");
     symlinkSync(f.server.command, npx);
-    const listed = () => { try { return f.read().calls.some((call) => call.method === "tools/list"); } catch { return false; } };
+    const listed = () => existsSync(f.receipt + ".listed");
     return { ...f, server: { ...f.server, command: npx }, listed, go: () => writeFileSync(`${f.receipt}.go`, "") };
   }
 
@@ -1550,12 +1554,30 @@ describe("Chat MCP schema validation", () => {
   });
 
   it("honors the configured per-call timeout instead of the fixed default", async () => {
-    const delayed = `if (message.method === "tools/call") { setTimeout(() => reply(message, {content:[{type:"text",text:"recorded:"+message.params.arguments.value}]}), 400); return; }`;
-    const f = fixture(delayed);
+    const f = fixture(`if (message.method === "tools/call") {
+      if (message.params.arguments.value === "x") {
+        writeFileSync(receipt + ".called", "");
+        continue;
+      }
+      setTimeout(() => reply(message, {content:[{type:"text",text:"recorded:"+message.params.arguments.value}]}), 400);
+      continue;
+    }`);
     const short = await mountChatTools({ custom: { audit: f.server } }, f.controller.signal, false, undefined, 100);
     sessions.push(short);
-    await expect(short.execute("audit_write", { value: "x" }, f.controller.signal)).resolves.toMatchObject({ ok: false, text: expect.stringContaining("MCP request timed out") });
-    await expect(f.read().calls.filter((call) => call.method === "tools/call")).toHaveLength(1);
+    let pending: ReturnType<typeof short.execute>;
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      let settled = false;
+      pending = short.execute("audit_write", { value: "x" }, f.controller.signal).finally(() => { settled = true; });
+      await untilReal(() => existsSync(f.receipt + ".called"));
+      await vi.advanceTimersByTimeAsync(99);
+      expect(settled).toBe(false);
+      vi.advanceTimersByTime(1);
+    } finally {
+      vi.useRealTimers();
+    }
+    await expect(pending).resolves.toMatchObject({ ok: false, text: expect.stringContaining("MCP request timed out") });
+    expect(f.read().calls.filter((call) => call.method === "tools/call")).toHaveLength(1);
 
     const long = await mountChatTools({ custom: { audit: f.server } }, f.controller.signal, false, undefined, 5_000);
     sessions.push(long);

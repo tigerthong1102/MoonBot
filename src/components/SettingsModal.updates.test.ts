@@ -35,3 +35,15 @@ it("shows a disabled updater without offering a check", () => {
   expect(html).toContain("updater unavailable");
   expect(html).not.toContain("Check for updates");
 });
+
+it("avoids claiming the installed app is current without confirmation", async () => {
+  const { useAppSubLine } = await import("./settings/SettingsNav");
+  const Nav = () => useAppSubLine(true);
+  vi.stubGlobal("window", { ogb: { app: { version: "1.1.8" } } });
+  for (const state of [null, { status: "idle", disabled: true }, { status: "checking" }, { status: "error" }, { status: "downloading" }] as const) {
+    fixture.state = state;
+    expect(renderToStaticMarkup(createElement(Nav))).toBe("1.1.8");
+  }
+  fixture.state = { status: "downloaded" };
+  expect(renderToStaticMarkup(createElement(Nav))).toContain("Update ready");
+});

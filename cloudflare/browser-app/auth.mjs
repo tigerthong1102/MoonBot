@@ -1,11 +1,14 @@
 import {REVIEW_PATH, validReview} from "../../shared/workspace-review.ts";
+import {webPlanResponse} from "../../apps/ai-pilot/commercial/web-usage.mjs";
 import {historyQuery,transcriptReply} from "../../shared/account-transcript.mjs";
-import {browserBinding,browserSeconds,renewAfter} from "./browser-session.mjs";
+import {browserBinding,browserSession,browserSeconds,renewAfter} from "./browser-session.mjs";
+import {approveEmail} from "./email-approval.mjs";
 import {proxyDiscovery} from "./discovery-proxy.mjs";
 import {connectProvider,flowCookie,startOpenRouter} from "./openrouter.mjs";
 import {provider as getProvider} from "./providers.mjs";
 const issuer = "https://startupbot-accounts.startupbot-pilot-038904.workers.dev";
 const login = "__Host-sb-login", session = "__Host-sb-web", provider = "__Host-sb-key";
+const planTitles = new Map(["Starter","Plus","Pro","Super","Max","Ultra"].map(name => [name.toLowerCase(), "Startup AI " + name]));
 const encoder = new TextEncoder();
 export const json = (data, status = 200, extra = {}) => Response.json(data, {
   status, headers: { "cache-control": "private, no-store", "x-content-type-options": "nosniff", ...extra }
@@ -24,7 +27,6 @@ export function invitationRedirect(path) {
 
 function cookie(res, name, value = "", seconds = 0) {
   res.headers.append("set-cookie", name + "=" + value + "; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=" + seconds);
-  // Never silently restore another issuer identity on a shared browser after logout.
   if (name === session && !value) return disconnectReferrals(res);
   return res;
 }
@@ -44,6 +46,16 @@ function clearExtra(request,res,keep=[]) {
   }
   return res;
 }
+function workspaceChanged() {
+  return json({error:"Workspace changed"},409,{"x-startupbot-workspace-changed":"1"});
+}
+
+function claimLogin(env,pending,owner) {
+  const key = pending?.sessionId ?? pending?.retry;
+  if (!key) return true;
+  return browserSession(env,{id:"pending/"+key}).exchange(owner,owner,pending.exp);
+}
+
 function ended() {
   const res = json({ error: "Sign in again" }, 401, { "x-session-ended": "1" });
   return res;
@@ -53,17 +65,13 @@ export function vault(env, request) {
   const key = crypto.subtle.importKey("raw", toBytes(env.WEB_SECRET), "AES-GCM", false, ["encrypt","decrypt"]);
   const tokens = (request.headers.get("cookie") || "").split(/;\s*/);
   return {
-    // Rotate referral credentials only at identity boundaries. A same-ID
-    // renewal must preserve a linked dashboard and the active staff tab.
-    async startSession(response, data, seconds) {
-      const res = await this.set(response, session, data, seconds);
-      return cookie(res, "__Host-sb-referrals");
-    },
-    async set(response, name, data, seconds, exp = Date.now() + seconds * 1000) {
+    async set(response, name, data, seconds, exp = Date.now() + seconds * 1000, {renewal=false} = {}) {
       const iv = crypto.getRandomValues(new Uint8Array(12));
       const payload = encoder.encode(JSON.stringify({ ...data, exp }));
       const sealed = await crypto.subtle.encrypt({name:"AES-GCM", iv, additionalData:encoder.encode(name)}, await key, payload);
-      return cookie(response, name, btoa(String.fromCharCode(...iv, ...new Uint8Array(sealed))), seconds);
+      cookie(response, name, btoa(String.fromCharCode(...iv, ...new Uint8Array(sealed))), seconds);
+      if (name === session && !renewal && !data.temporary && data.token && data.userId) cookie(response, "__Host-sb-referrals");
+      return response;
     },
     async get(name) {
       const token = tokens.find(part => part.startsWith(name + "="))?.slice(name.length + 1);
@@ -105,7 +113,7 @@ export async function authorize(request, env, dispatch) {
   const vaultForRequest = vault(env, request);
   const ip = request.headers.get("cf-connecting-ip") || "unknown";
   const account = (route, body, bearer, extra = {}) => env.ACCOUNTS.fetch(new Request(issuer + route, {
-    method: body ? "POST" : "GET", redirect:"manual", signal: AbortSignal.timeout(10000),
+    method: body ? "POST" : "GET", redirect:"manual", signal: AbortSignal.timeout(route==="/v1/connections/business"?60000:10000),
     headers: { "content-type":"application/json", origin:issuer, "cf-connecting-ip":ip,
       "user-agent":"StartupBot Web", ...(bearer && {authorization:"Bearer " + bearer}), ...extra },
     ...(body && {body:JSON.stringify(body)})
@@ -117,29 +125,41 @@ export async function authorize(request, env, dispatch) {
     const {user} = await res.json();
     return user?.emailVerified === true && typeof user.id === "string" && user.id && user.email ? user : null;
   }
-  if (post && (path === "/api/web/start" || path === "/api/web/poll")) {
+  if (post && (path === "/api/web/start" || path === "/api/web/poll" || path === "/api/web/approve")) {
     if (!(await env.LOGIN.limit({key:ip})).success) return fail(429, "Try again later");
+    const existing = await vaultForRequest.get(session);
+    if (existing?.temporary && request.headers.get("x-startupbot-session") !== existing.id && await browserBinding(env,existing))
+      return workspaceChanged();
     const data = await readBody(request);
     if (path.endsWith("/start")) {
       const email = typeof data?.email === "string" && data.email.trim().toLowerCase();
       if (!email || email.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return fail(400,"Enter a valid email");
+      const raw = data.ref ?? "";
+      if (typeof raw !== "string" || (raw && !/^(?:[a-zA-Z][a-zA-Z0-9]{8}[0-9]|[a-fA-F0-9]{24})$/.test(raw)))
+        return fail(400,"Invalid invitation code");
+      const ref = raw.length === 10 ? raw.toUpperCase() : raw.toLowerCase();
       const response = await account("/v1/device/start",{email});
       if (!response.ok) return fail(response.status,"Unable to start sign-in");
       const {code,secret} = await response.json();
       if (!/^[A-F0-9]{10}$/.test(code) || !/^[a-f0-9]{64}$/.test(secret)) return fail(502,"Invalid sign-in");
-      return vaultForRequest.set(json({code}), login, {email,code,secret,retry:crypto.randomUUID()}, 600);
+      const sessionId = crypto.randomUUID();
+      return vaultForRequest.set(json({code,sessionId}), login, {email,code,secret,sessionId,retry:crypto.randomUUID(),...(ref ? {ref} : {})}, 600);
     }
     const pending = await vaultForRequest.get(login);
     if (!pending || pending.code !== data?.code) return fail(410, "Start again");
+    if (path === "/api/web/approve") return approveEmail(account, pending, data, json, fail);
     const response = await account("/v1/device/poll",{code:pending.code,secret:pending.secret},null,{"idempotency-key":pending.retry});
     if (response.status === 202) return json({pending:true},202);
     const token = response.headers.get("set-auth-token");
     if (response.status !== 200 || !token) return fail(response.ok ? 502 : response.status, "Verification failed");
     const user = await identity(token);
     if (user?.email.toLowerCase() !== pending.email) return ended();
-    return vaultForRequest.startSession(clearExtra(request,cookie(cookie(json({ok:true}),login),provider)),{token,id:crypto.randomUUID(),userId:user.id},browserSeconds);
+    if (!await claimLogin(env,pending,"email")) return workspaceChanged();
+    const id = pending.sessionId ?? crypto.randomUUID();
+    return vaultForRequest.set(clearExtra(request,cookie(cookie(json({ok:true,sessionId:id}),login),provider)),session,{token,id,userId:user.id},browserSeconds);
   }
   const auth = await vaultForRequest.get(session);
+  if (!auth && !write && path === "/api/web/startupbot-plan" && !request.headers.has("x-startupbot-session")) return json({via:"purchase"});
   const startRouter = post && path === "/api/web/openrouter/start";
   if (startRouter && !auth) {
     if (request.headers.has("x-startupbot-session")) return ended();
@@ -149,13 +169,15 @@ export async function authorize(request, env, dispatch) {
   // A provider key alone never signs in to an email account. No account or
   // identifier can be supplied by the caller for this isolated browser workspace.
   if (path === "/api/web/temporary" && post) {
-    if (auth) return fail(409,"Reload to use your current session");
+    if (auth) return workspaceChanged();
     if (!(await env.LOGIN.limit({key:ip})).success) return fail(429,"Try again later");
+    const pending = await vaultForRequest.get(login);
     const info=await connectProvider(vaultForRequest,null,await readBody(request));
     if (info.error) return fail(info.error,"Check API access");
     if (info.suggest) return json({suggest:info.suggest},409);
     const id=crypto.randomUUID(), duration=browserSeconds;
-    const res=await vaultForRequest.startSession(clearExtra(request,cookie(json({connected:true,id}),login)),
+    if (!await claimLogin(env,pending,id)) return workspaceChanged();
+    const res=await vaultForRequest.set(clearExtra(request,cookie(json({connected:true,id}),login)),session,
       {id,temporary:true,userId:crypto.randomUUID()},duration);
     return vaultForRequest.set(cookie(res,flowCookie),provider,{...info,sid:id},duration);
   }
@@ -168,13 +190,81 @@ export async function authorize(request, env, dispatch) {
     let revoked = false;
     if (!auth.temporary) try { revoked = (await account("/api/auth/sign-out",{},auth.token)).ok; } catch {}
     const res = json({signedOut:true,revoked},200,{"clear-site-data":'"cache", "storage"'});
-    for(const name of [session,login,provider,flowCookie,"__Host-sb-apps","__Host-sb-app-link"])cookie(res,name);
+    for(const name of [session,login,provider,flowCookie,"__Host-sb-order","__Host-sb-apps","__Host-sb-app-link"])cookie(res,name);
     return clearExtra(request,res);
   }
   if (write && !(await env.MUTATE.limit({key:auth.userId})).success) return fail(429,"Try again later");
   const user = auth.temporary ? {id:auth.userId,name:"Temporary workspace"} : await identity(auth.token);
   if (user?.id !== auth.userId) return ended();
+  if (path.startsWith("/billing/customer/")) {
+    const action = path.slice("/billing/customer/".length);
+    if (!post || url.search || !["session","checkout","manage","invoice"].includes(action)) return fail(404,"Not found");
+    if (!sid || auth.temporary || !user.emailVerified || request.headers.get("content-type")!=="application/json" ||
+        ![null,"same-origin"].includes(request.headers.get("sec-fetch-site"))) return fail(403,"Verified account required");
+    const input = await readBody(request,8192);
+    if (!input) return fail(400,"Invalid request");
+    const subject = {id:user.id,email:user.email,emailVerified:true};
+    const verify = async () => {
+      if (request.signal.aborted || auth.exp <= Date.now()) return null;
+      const current = await identity(auth.token);
+      return current?.id === user.id && current.email === user.email &&
+        await browserBinding(env,auth) && !request.signal.aborted ? subject : null;
+    };
+    if (!await verify()) return ended();
+    const result = await env.ACCOUNT_PLANS.customer(subject,action,input,action==="invoice" ? verify : null);
+    // workerd 1.20260820.1 may truncate gzip and Brotli responses backed by an RPC stream.
+    const bytes = await result.arrayBuffer();
+    if (request.signal.aborted || auth.exp <= Date.now() || !await browserBinding(env,auth)) return ended();
+    return new Response(bytes,result);
+  }
+  const lookupPlan = (action, input) => env.ACCOUNT_PLANS.lookup(
+    {id:user.id, email:user.email, emailVerified:user.emailVerified}, action, input,
+  );
+  if (path === "/api/web/startupbot-plan") {
+    if (url.search || (write && !post)) return fail(400,"Invalid plan request");
+    if (auth.temporary) return write ? fail(403,"Verified account required") : json({via:"purchase"});
+    if (!sid || !user.emailVerified) return fail(403,"Verified account required");
+    try {
+      const input = post ? await readBody(request,request.headers.get("x-startupbot-files")==="1"?9000000:65536) : {};
+      if (!input) return fail(400,"Invalid request");
+      // An upload can outlive its login. Recheck before a potentially billable call.
+      if (post) {
+        if (request.signal.aborted) return ended();
+        const current = await identity(auth.token);
+        if (current?.id !== user.id || current.email !== user.email ||
+            !await browserBinding(env,auth,auth.id) || request.signal.aborted) return ended();
+      }
+      const result = await lookupPlan(post?"draft":"status",input);
+      if (!await browserBinding(env,auth,auth.id)) return ended();
+      if (post && input.prepare===true) return json({prepared:result.prepared===true});
+      if (post && input.stream===true && result instanceof Response && result.headers.get("content-type")?.startsWith("application/x-ndjson")) {
+        return await browserSession(env,auth).planReply(auth.id,auth.exp,result);
+      }
+      if (post && !result.reply && !result.settling) return fail(403,"No active plan");
+      return json(result);
+    } catch { return fail(503,"Plan unavailable"); }
+  }
   const owner = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode((auth.temporary ? "startupbot-web-temporary/" : "startupbot-web-v1/") + user.id))), b => b.toString(16).padStart(2,"0")).join("");
+  if (path === "/api/account-usage") {
+    if (auth.temporary || !sid || typeof user.email !== "string" || !user.email.trim()) return fail(403,"Verified account required");
+    if (request.signal.aborted) return ended();
+    let revoked = false;
+    const response = await webPlanResponse(request, {
+      session: {id:auth.id, userId:auth.userId, exp:auth.exp}, user, owner,
+    }, async id => {
+      const status = await lookupPlan("status", {});
+      if (request.signal.aborted) return;
+      const current = await identity(auth.token);
+      if (current?.id !== id || current.email !== user.email || !await browserBinding(env,auth,auth.id)) {
+        revoked = true;
+        return;
+      }
+      if (status?.ready !== true || status.via !== "app" || typeof status.email !== "string" ||
+          status.email.trim().toLowerCase() !== user.email.trim().toLowerCase()) return;
+      return {active:true, name:planTitles.get(status.plan), end:status.ends};
+    });
+    return revoked ? ended() : response;
+  }
   if (path === REVIEW_PATH) {
     if (auth.temporary || !sid) return fail(403,"Sign in with your account");
     if (write && !post) return fail(405,"Method not allowed");
@@ -189,11 +279,11 @@ export async function authorize(request, env, dispatch) {
       return result.status === 200 ? json(result.review) : fail(result.status,result.error);
     } catch { return fail(503,"review_unavailable"); }
   }
-  if (path==="/api/connections/zalo") {
+  if (path==="/api/connections/zalo" || path==="/api/connections/business") {
     if (!post || auth.temporary || !sid || url.search) return fail(403,"Sign in with your account");
     const command = await readBody(request,65536);
     if (typeof command?.action!=="string") return fail(400,"Invalid request");
-    const result = await account("/v1/connections/zalo",command,auth.token);
+    const result = await account(path==="/api/connections/business"?"/v1/connections/business":"/v1/connections/zalo",command,auth.token);
     return new Response(result.body,{status:result.status,headers:{
       "content-type":"application/json; charset=utf-8","cache-control":"private, no-store","x-content-type-options":"nosniff",
     }});
@@ -277,7 +367,7 @@ export async function authorize(request, env, dispatch) {
       expiresAt,environmentId:owner});
     if (!renew) return response;
     if (!await browserBinding(env,auth,auth.id,expiresAt)) return ended();
-    await vaultForRequest.set(response,session,auth,browserSeconds,expiresAt);
+    await vaultForRequest.set(response,session,auth,browserSeconds,expiresAt,{renewal:true});
     if (connection) {
       for (const item of connections) {
         const name=item===connection ? provider : extraName(item.id);
@@ -291,7 +381,8 @@ export async function authorize(request, env, dispatch) {
     return json(connections.map(c=>({id:c.id,active:keys(c).active,others:keys(c).others.map(k=>k.slot)})));
   }
   if (path === "/api/web/provider") {
-    if (!write) return json({connected:!!connection,provider:connection?.id,model:connection?.model});
+    if (!write) return json({connected:!!connection,provider:connection?.id,model:connection?.model,
+      ...(request.headers.get("x-startupbot-backup")==="1" && {singleSource:connections.length===1 && keys(connection).others.length===0})});
     const remove=request.method==="DELETE";
     if (!remove && !post) return fail(405,"Method not allowed");
     let items;
@@ -349,7 +440,7 @@ export async function authorize(request, env, dispatch) {
       return fail(422,"Session key limit reached");
     const res=clearExtra(request,cookie(json({connected:!!primary,id}),flowCookie),extra);
     if (id!==auth.id && !await browserBinding(env,auth,id)) return ended();
-    if (id!==auth.id) await vaultForRequest.startSession(res,{...auth,appsId:auth.appsId ?? auth.id,id},seconds);
+    if (id!==auth.id) await vaultForRequest.set(res,session,{...auth,appsId:auth.appsId ?? auth.id,id},seconds);
     if (!primary) return cookie(res,provider);
     for (const item of rest) await vaultForRequest.set(res,extraName(item.id),envelope(item),seconds);
     return vaultForRequest.set(res,provider,{...envelope(primary),extra},seconds);

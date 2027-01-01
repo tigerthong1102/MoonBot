@@ -78,7 +78,15 @@ async function sandbox(req: IncomingMessage, res: ServerResponse, url: URL) {
     for (let at = 0; at < file.bytes.length; at += MiB) {
       if (at === Math.floor(file.bytes.length / 2 / MiB) * MiB && at > 0) await midDownload?.();
       if (res.destroyed) return;
-      if (!res.write(file.bytes.subarray(at, at + MiB))) await new Promise(resolve => { res.once("drain", resolve); res.once("close", resolve); });
+      if (!res.write(file.bytes.subarray(at, at + MiB))) await new Promise<void>(resolve => {
+        const done = () => {
+          res.off("drain", done);
+          res.off("close", done);
+          resolve();
+        };
+        res.once("drain", done);
+        res.once("close", done);
+      });
     }
     res.end();
     return;
@@ -94,8 +102,8 @@ async function sandbox(req: IncomingMessage, res: ServerResponse, url: URL) {
     for await (const part of req) {
       const chunk = part as Buffer;
       if (chunks++ === 0) onFirstUploadChunk?.();
-      if (head.length < 64) head = Buffer.concat([head, chunk]).subarray(0, 64);
-      tail = Buffer.concat([tail, chunk]).subarray(-64);
+      if (head.length < 64) head = Buffer.concat([head, chunk.subarray(0, 64 - head.length)]);
+      tail = Buffer.concat([tail, chunk.subarray(-64)]).subarray(-64);
       bytes += chunk.length;
     }
     uploads.set(path, { bytes, chunks, head, tail });
@@ -108,7 +116,7 @@ async function sandbox(req: IncomingMessage, res: ServerResponse, url: URL) {
 beforeAll(async () => {
   dataDir = mkdtempSync(join(tmpdir(), "omb-computer-files-data-"));
   vi.stubEnv("OMB_DATA_DIR", dataDir);
-  server = createServer(async (req, res) => {
+  server = createServer({ highWaterMark: MiB }, async (req, res) => {
     const url = new URL(req.url ?? "/", base);
     if (url.pathname.startsWith("/sandbox/")) {
       calls.push({ method: req.method ?? "", path: url.pathname.replace(/\/[^/]+$/, "/<token>"), body: null, authorization: req.headers.authorization, contentLength: req.headers["content-length"] });
@@ -345,6 +353,8 @@ describe("copy_to_computer", () => {
     const got = uploads.get("/tmp/big.bin")!;
     expect(got.bytes).toBe(size);
     expect(got.chunks).toBeGreaterThan(1);
+    expect(got.head).toEqual(Buffer.alloc(64));
+    expect(got.tail).toHaveLength(64);
     expect(got.tail.subarray(-30).toString()).toBe("written-after-the-upload-began");
   });
 

@@ -10,6 +10,13 @@ private final class NativeDataSessionProtocol: URLProtocol, @unchecked Sendable 
     static let lock = NSLock()
     static var requests = 0
     private static var pending: NativeDataSessionProtocol?
+    private static weak var eventFeed: NativeDataSessionProtocol?
+    static func resumeGreeting() throws {
+        lock.lock(); let feed = eventFeed; lock.unlock()
+        let stream = try XCTUnwrap(feed)
+        let hello = #"data: {"kind":"hello","cursor":"abc12345:1","resumed":true}"# + "\n\n"
+        stream.client?.urlProtocol(stream, didLoad: Data(hello.utf8))
+    }
     private static var holdNext = false
     static var hasPending: Bool { lock.lock(); defer { lock.unlock() }; return pending != nil }
     static func hold() { lock.lock(); defer { lock.unlock() }; holdNext = true }
@@ -26,11 +33,19 @@ private final class NativeDataSessionProtocol: URLProtocol, @unchecked Sendable 
         let path = request.url?.path ?? ""
         let status: Int; let body: String; var stream = false
         switch path {
-        case "/api/events": status = 200; body = #"data: {"kind":"hello","cursor":"abc12345:0","resumed":false}"# + "\n\n"; stream = true
-        case "/api/bots": status = 200; body = Self.fleet
+        case "/api/events":
+            Self.lock.lock(); Self.eventFeed = self; Self.lock.unlock()
+            status = 200; body = #"data: {"kind":"hello","cursor":"abc12345:0","resumed":false}"# + "\n\n"; stream = true
+        case "/api/bots":
+            status = 200
+            body = Self.fleet.replacingOccurrences(of: #""groups":[]"#, with: #"""
+            "groups":[{"id":"studio","threadId":"room","name":"Studio","memberIds":["bot-a"],
+              "defaultResponder":{"kind":"all"},"bulletin":"","unread":true,"createdAt":1,
+              "messages":[{"id":"latest","role":"bot","kind":"text","at":3,"text":"Reply"}]}]
+            """#)
         case "/api/instances": status = 200; body = #"{"instances":[]}"#
         case "/api/companion/endpoints": status = 404; body = "{}"
-        case "/api/bots/bot-a/data-summary":
+        case "/api/bots/bot-a/data-summary", "/api/groups/studio/read":
             Self.lock.lock(); Self.requests += 1
             if Self.holdNext { Self.holdNext = false; Self.pending = self; Self.lock.unlock(); return }
             Self.lock.unlock(); status = 200; body = #"{"botId":"bot-a","tables":[],"limited":false}"#
@@ -46,6 +61,55 @@ private final class NativeDataSessionProtocol: URLProtocol, @unchecked Sendable 
     }
 }
 @MainActor final class NativeDataSessionTests: XCTestCase {
+    func testRoomReadRejectionIsBoundToTheGreetingThatSentIt() async throws {
+        NativeDataSessionProtocol.reset()
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [NativeDataSessionProtocol.self]
+        let transport = URLSession(configuration: config)
+        var connection = try XCTUnwrap(Connection.parse("https://data-fixture.example.test"))
+        connection.companionDeviceId = "fixture-device"
+        let client = CompanionClient(connection: connection.forNewPairing(), token: "fixture-local", session: transport)
+        let fleet = try JSONDecoder().decode(Fleet.self, from: Data(NativeDataSessionProtocol.fleet.utf8))
+        let session = Session(fixtureClient: client, fleet: fleet, fixtureToken: "fixture-local", streamingSession: transport)
+        addTeardownBlock {
+            NativeDataSessionProtocol.finish(499)
+            await session.disconnectFixtureAndWait()
+            transport.invalidateAndCancel()
+        }
+        session.connect()
+        for _ in 0..<200 {
+            if session.hasActivePairedReadSession { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let room = try XCTUnwrap(session.state.rooms.first)
+        let revision = session.clientRevision
+        let greeting = session.pairedReadStreamEpoch
+        for stale in [true, false] {
+            let chat = Chat.room(room)
+            let receipt = try XCTUnwrap(ChatView.PairedReceipt(chat, state: session.state, revision: revision,
+                streamEpoch: session.pairedReadStreamEpoch, mobile: false, phase: .active))
+            NativeDataSessionProtocol.hold()
+            let read = Task { await session.markRead(chat, throughId: receipt.throughID) }
+            for _ in 0..<200 {
+                if NativeDataSessionProtocol.hasPending { break }
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            guard NativeDataSessionProtocol.hasPending else { read.cancel(); XCTFail("Missing room read"); return }
+            if stale {
+                try NativeDataSessionProtocol.resumeGreeting()
+                for _ in 0..<200 {
+                    if session.pairedReadStreamEpoch > greeting { break }
+                    try await Task.sleep(for: .milliseconds(10))
+                }
+                XCTAssertGreaterThan(session.pairedReadStreamEpoch, greeting)
+                XCTAssertEqual(session.clientRevision, revision)
+            }
+            NativeDataSessionProtocol.finish(401)
+            await read.value
+            XCTAssertEqual(session.status, stale ? .live : .unauthorized)
+        }
+    }
+
     func testLateOldSuccessAndUnauthorizedCannotCrossGreeting() async throws {
         try await exerciseOldReply(200)
         try await exerciseOldReply(401)

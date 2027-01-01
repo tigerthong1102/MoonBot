@@ -1,0 +1,30 @@
+<resources>
+    <string name="plus_api_fallback">API de secours</string>
+    <string name="plus_api_fallback_hint">Pour cette discussion uniquement. Une fois le quota épuisé, une nouvelle discussion via API s’ouvre avant l’envoi. Rien n’est transféré. Des frais d’API peuvent s’appliquer.</string>
+    <string name="plus_image_model">Choisissez un modèle compatible avec les images.</string>
+    <string name="plus_image_limit">Les pièces jointes dépassent la limite. Retirez un fichier ou utilisez des photos plus petites.</string>
+    <string name="phone_provider_incomplete">Réponse incomplète</string>
+    <string name="phone_provider_too_long">Le message est trop long. Raccourcissez-le ou effacez la discussion.</string>
+    <string name="phone_provider_key">Clé API</string>
+    <string name="phone_provider_cost">Votre fournisseur reçoit cette conversation et peut vous facturer son traitement. Aucun crédit StartupBot n’est utilisé.</string>
+    <string name="phone_provider_routing">OpenRouter transmet également cette conversation au fournisseur du modèle.</string>
+    <string name="phone_provider_failed">Impossible d’obtenir une réponse. Vérifiez votre connexion et votre compte auprès du fournisseur avant de réessayer.</string>
+    <string name="phone_provider_confirm">Envoyer cette conversation ?</string>
+    <string name="phone_provider_clear">Effacer la discussion</string>
+    <string name="phone_provider_change">Changer la clé ou le modèle efface la conversation.</string>
+    <string name="phone_provider_delete">Supprimer cette clé de l’appareil ?</string>
+    <string name="phone_provider_replace">Remplacer la clé</string>
+    <string name="phone_provider_invalid">Vérifiez votre clé API et l’identifiant du modèle.</string>
+    <string name="phone_provider_manual">ID du modèle</string>
+    <string name="phone_provider_you">Vous</string>
+    <string name="phone_provider_exit">La fermeture efface cette conversation et les modifications non enregistrées.</string>
+    <string name="phone_provider_not_listed">Ce modèle ne figure plus dans la liste. Choisissez un autre modèle.</string>
+    <string name="ui_discard_changes">Abandonner les modifications non enregistrées ?</string>
+    <string name="ui_discard_edits">Abandonner les modifications</string>
+    <string name="phone_connect_ai">Connecter une IA</string>
+    <string name="phone_subscriptions">Abonnements</string>
+    <string name="phone_home_hint">Connectez une IA pour commencer</string>
+    <string name="provider_subscription_hint">Vous avez un abonnement ? Connectez-le sur votre ordinateur, puis associez votre téléphone.</string>
+    <string name="updates_empty_title">Aucune intervention requise</string>
+    <string name="updates_empty_description">Les bots apparaissent ici quand ils attendent une réponse, travaillent sur une tâche ou la terminent.</string>
+</resources>

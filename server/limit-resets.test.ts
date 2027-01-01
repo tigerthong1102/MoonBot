@@ -68,7 +68,7 @@ describe("engineLimitFromUsage", () => {
     expect(engineLimitFromUsage(claude([10, NOW + 2 * HOUR], [95, NOW + 50 * HOUR]))).toMatchObject({ window: "weekly", usedPercent: 95, resetsAt: NOW + 50 * HOUR });
   });
 
-  it("reads OpenCode Go's rolling and weekly allowance for its marker", () => {
+  it("includes every OpenCode Go window and chooses the fullest for its marker", () => {
     const opencode = row("opencodeGo", "opencode", parseOpenCodeUsage({
       usage: {
         rolling: { percent: 30, resetsAt: iso(NOW + 3 * HOUR) },
@@ -79,7 +79,22 @@ describe("engineLimitFromUsage", () => {
     expect(engineLimitFromUsage(opencode)).toMatchObject({
       engine: "opencodeGo", name: "OpenCode", driver: "opencode", window: "weekly", usedPercent: 55, resetsAt: NOW + 4 * 24 * HOUR, blocked: false,
     });
-    expect(engineLimitFromUsage(opencode)?.windows?.map((window) => window.window)).toEqual(["5-hour", "weekly"]);
+    expect(engineLimitFromUsage(opencode)?.windows?.map((window) => window.window)).toEqual(["5-hour", "weekly", "monthly"]);
+  });
+
+  it("reports a full Go month without blocking Zen or mistaking another provider's extras for limits", () => {
+    const end = NOW + 20 * 24 * HOUR;
+    const go = (percent: number) => row("go", "opencode", parseOpenCodeUsage({ usage: {
+      rolling: { percent: 3, resetsAt: iso(NOW + 4 * HOUR) },
+      weekly: { percent: 8, resetsAt: iso(NOW + 5 * 24 * HOUR) },
+      monthly: { percent, resetsAt: iso(end) },
+    } }));
+    expect(engineLimitFromUsage(go(91))).toMatchObject({ window: "monthly", usedPercent: 91, resetsAt: end, blocked: false });
+    const clock = new LimitResetClock({ accounts: () => [{ id: "go", name: "OpenCode", driver: "opencode", environment: {} }], now: () => NOW });
+    clock.noteUsage(report(go(100)));
+    expect(clock.blockedUntil("go", "typed::opencode-go/kimi-k2")).toBe(end);
+    expect(clock.blockedUntil("go", "opencode/big-pickle")).toBeNull();
+    expect(engineLimitFromUsage({ ...go(100), driver: "codex" })).toMatchObject({ window: "weekly", usedPercent: 8, blocked: false });
   });
 
   it("waits for the latest reset of every window at its limit, and knows no time when one has none", () => {
@@ -376,10 +391,23 @@ describe("codexLimitResetsAt", () => {
 });
 
 describe("nearLimitNote", () => {
+  it("only warns models on the subscription that reported the limit", () => {
+    const go = engineLimitFromUsage(row("go", "opencode", parseOpenCodeUsage({
+      usage: { monthly: { percent: 100, resetsAt: iso(NOW + 15 * 24 * HOUR) } },
+    })))!;
+    expect(nearLimitNote(go, "OpenCode", "UTC", "opencode/big-pickle", NOW)).toBe("");
+    expect(nearLimitNote(go, "OpenCode", "UTC", "typed::opencode-go/kimi-k2", NOW)).toContain("100% used");
+    const gpt = engineLimitFromUsage(codex([92, NOW + HOUR], [10, NOW + 90 * HOUR]))!;
+    expect(nearLimitNote(gpt, "Codex", "UTC", "magpie::m1", NOW)).toBe("");
+    expect(nearLimitNote(gpt, "Codex", "UTC", "openai::gpt", NOW)).toContain("92% used");
+  });
+
   it("tells the turn when its engine is at 90% or more, with the reset", () => {
     const limit = engineLimitFromUsage(claude([92, Date.UTC(2026, 9, 19, 15, 40)], [10, NOW + 90 * HOUR]))!;
-    expect(nearLimitNote(limit, "Claude", "UTC")).toBe(" Claude's usage limit is 92% used; it resets Mon 3:40 PM (UTC).");
-    expect(nearLimitNote({ ...limit, usedPercent: 89 }, "Claude", "UTC")).toBe("");
+    expect(nearLimitNote(limit, "Claude", "UTC", undefined, NOW)).toBe(" Claude's usage limit is 92% used; it resets Mon 3:40 PM (UTC).");
+    expect(nearLimitNote({ ...limit, usedPercent: 89 }, "Claude", "UTC", undefined, NOW)).toBe("");
+    expect(nearLimitNote({ ...limit, checkedAt: NOW }, "Claude", "UTC", undefined, NOW)).toBe("");
+    expect(nearLimitNote({ ...limit, resetsAt: NOW }, "Claude", "UTC", undefined, NOW)).toBe("");
     expect(nearLimitNote(undefined, "Claude", "UTC")).toBe("");
   });
 });
@@ -612,9 +640,60 @@ describe("LimitResetClock and the turns that follow a refusal", () => {
     expect(instance.blockedUntil("opencodeGo")).toBeNull();
   });
 
+  it("checks for early recovery on a meter-only Go hold, then stops idle polling", async () => {
+    vi.useFakeTimers({ now: NOW });
+    const usage = (percent: number) => report(row("go", "opencode", parseOpenCodeUsage({ usage: {
+      monthly: { percent, resetsAt: iso(NOW + 20 * 24 * HOUR) },
+    } })));
+    const loadUsage = vi.fn(async () => ({ ...usage(10), fetchedAt: iso(Date.now()) }));
+    const instance = new LimitResetClock({ accounts: () => [{ id: "go", name: "OpenCode", driver: "opencode", environment: {} }], loadUsage, waiting: () => false });
+    instance.noteUsage(usage(100));
+    expect(instance.blockedUntil("go")).toBeGreaterThan(NOW);
+    instance.start();
+    try {
+      await vi.advanceTimersByTimeAsync(65 * 60_000);
+      expect(instance.blockedUntil("go")).toBeNull();
+      await vi.advanceTimersByTimeAsync(65 * 60_000);
+      expect(loadUsage).toHaveBeenCalledTimes(1);
+    } finally { instance.stop(); vi.useRealTimers(); }
+  });
+
+  it("never schedules work for a healthy monthly reset on an undated account pause", () => {
+    const instance = new LimitResetClock({ accounts: () => [{ id: "go", name: "OpenCode", driver: "opencode", environment: {} }], now: () => NOW });
+    instance.noteUsage(report(row("go", "opencode", parseOpenCodeUsage({ usage: {
+      monthly: { percent: 10, resetsAt: iso(NOW + 20 * 24 * HOUR) },
+    } }))));
+    expect(instance.resetAt("go")).toBe(NOW + 20 * 24 * HOUR);
+    instance.noteLimit("go", undefined);
+    expect(instance.limit("go")).toMatchObject({ held: true, resetsAt: null, automationResetsAt: null });
+    expect(instance.resetAt("go", "opencode-go/kimi-k2")).toBeNull();
+    instance.stop();
+  });
+
+  it("keeps the known Go hold when a full month has no reset time", () => {
+    const instance = new LimitResetClock({ accounts: () => [{ id: "go", name: "OpenCode", driver: "opencode", environment: {} }], now: () => NOW });
+    instance.noteUsage(report(row("go", "opencode", parseOpenCodeUsage({ usage: {
+      rolling: { percent: 100, resetsAt: iso(NOW + 4 * HOUR) },
+      weekly: { percent: 60, resetsAt: iso(NOW + 5 * 24 * HOUR) },
+      monthly: { percent: 100, resetsAt: null },
+    } }))));
+    expect(instance.resetAt("go")).toBeNull();
+    expect(instance.blockedUntil("go", "opencode-go/kimi-k2")).toBe(NOW + 4 * HOUR);
+    expect(instance.holdScope("go", "opencode-go/kimi-k2")).toBe("model");
+    expect(instance.blockedUntil("go", "opencode/big-pickle")).toBeNull();
+    instance.noteRefusal("go", NOW + HOUR);
+    expect(instance.limit("go")).toMatchObject({ held: true, resetsAt: NOW + HOUR, automationResetsAt: null });
+    expect(instance.resetAt("go", "opencode/big-pickle")).toBe(NOW + HOUR);
+    instance.noteRefusal("go", NOW + 6 * HOUR);
+    expect(instance.resetAt("go", "opencode-go/kimi-k2")).toBeNull();
+    expect(instance.resetAt("go", "opencode/big-pickle")).toBe(NOW + 6 * HOUR);
+    instance.stop();
+  });
+
   it("holds only OpenCode Go's own models at a full Go meter, so Zen's free models on the same login keep working", () => {
     const goAccounts = [{ id: "opencodeGo", name: "OpenCode", driver: "opencode" as const, environment: {} }];
-    const instance = new LimitResetClock({ accounts: () => goAccounts, now: () => NOW });
+    let time = NOW;
+    const instance = new LimitResetClock({ accounts: () => goAccounts, now: () => time });
     instance.noteUsage(report(row("opencodeGo", "opencode", parseOpenCodeUsage({ usage: {
       rolling: { percent: 100, resetsAt: iso(NOW + 4 * HOUR) },
       weekly: { percent: 60, resetsAt: iso(NOW + 5 * 24 * HOUR) },
@@ -625,14 +704,46 @@ describe("LimitResetClock and the turns that follow a refusal", () => {
     expect(instance.blockedUntil("opencodeGo", "opencode/big-pickle")).toBeNull();
     expect(instance.holdScope("opencodeGo", "opencode-go/kimi-k2"), "a meter that covers some models holds them as model scope").toBe("model");
     expect(instance.holdScope("opencodeGo", "opencode/big-pickle")).toBeNull();
+    expect(instance.limit("opencodeGo")?.held).toBeUndefined();
     instance.noteRefusal("opencodeGo", NOW + 2 * HOUR);
+    const pause = instance.limit("opencodeGo");
+    expect(pause).toMatchObject({ held: true, blocked: true, resetsAt: NOW + 2 * HOUR, automationResetsAt: NOW + 4 * HOUR });
+    expect(pause?.windows?.[0]).toMatchObject({ usedPercent: 100, resetsAt: NOW + 4 * HOUR });
     expect(instance.blockedUntil("opencodeGo", "opencode/big-pickle"), "a refusal of the whole account still holds every model").not.toBeNull();
     expect(instance.holdScope("opencodeGo", "opencode-go/kimi-k2"), "a refusal of the whole account is engine scope").toBe("engine");
     expect(instance.resetAt("opencodeGo", "opencode/big-pickle"), "a free model resets with the refusal, not the Go meter").toBeLessThan(NOW + 4 * HOUR);
     expect(instance.resetAt("opencodeGo", "opencode-go/kimi-k2")).toBe(NOW + 4 * HOUR);
+    time += 2 * HOUR;
+    expect(instance.limit("opencodeGo")?.held).toBeUndefined();
+    expect(instance.limit("opencodeGo")?.resetsAt).toBe(NOW + 4 * HOUR);
+    expect(instance.holdScope("opencodeGo", "opencode/big-pickle")).toBeNull();
+    expect(instance.holdScope("opencodeGo", "opencode-go/kimi-k2")).toBe("model");
+    expect(instance.meterOnly("opencodeGo", "opencode-go/kimi-k2")).toBe(true);
+    expect(instance.meterOnly("opencodeGo", "opencode/big-pickle")).toBe(false);
   });
 
-  it("still holds every model of an engine other than OpenCode at a full window", () => {
+  it("allows early recovery as soon as the account refusal expires, while the meter still holds Codex", () => {
+    let time = NOW;
+    const instance = new LimitResetClock({ accounts: () => accounts, now: () => time });
+    instance.noteUsage(report(codex([100, NOW + HOUR], [10, NOW + 3 * HOUR])));
+    instance.noteRefusal("codex", time + 60_000);
+    expect(instance.meterOnly("codex", "gpt")).toBe(false);
+    time += 60_000;
+    expect(instance.meterOnly("codex", "gpt")).toBe(true);
+    expect(instance.meterOnly("codex", "magpie::m1")).toBe(false);
+  });
+
+  it("keeps custom Codex providers outside the subscription while honoring actual engine refusals", () => {
+    const instance = new LimitResetClock({ accounts: () => accounts, now: () => NOW });
+    instance.noteUsage(report(codex([100, NOW + HOUR], [10, NOW + 3 * HOUR])));
+    expect(instance.blockedUntil("codex", "magpie::m1")).toBeNull();
+    expect(instance.holdScope("codex", "gpt")).toBe("model");
+    expect(instance.holdScope("codex", "openai::gpt")).toBe("model");
+    instance.noteRefusal("codex", NOW + 2 * HOUR);
+    expect(instance.holdScope("codex", "magpie::m1")).toBe("engine");
+  });
+
+  it("holds every Claude model at a full window", () => {
     const instance = new LimitResetClock({ accounts: () => accounts, now: () => NOW });
     instance.noteUsage(report(claude([100, NOW + 2 * HOUR], [40, NOW + 3 * 24 * HOUR])));
     expect(instance.blockedUntil("claude", "claude-sonnet-5")).toBe(NOW + 2 * HOUR);

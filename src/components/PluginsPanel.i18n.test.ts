@@ -20,6 +20,46 @@ afterEach(() => {
 });
 
 describe("plugins modal translation", () => {
+  it("has local search, filter and connection counts in every app catalog", () => {
+    const catalog = Object.keys(locales.en).filter(key => key.startsWith("apps.category.") || /^apps\.catalog\.[^.]+\.blurb$/.test(key));
+    catalog.push(
+      "apps.categoriesAria",
+      "apps.more",
+      "apps.moreCategories",
+      "apps.section.all",
+      "apps.section.connected",
+      "apps.showAll",
+      "apps.subtitle",
+      "apps.suggested.addKey",
+      "apps.viewAll",
+      "apps.x.description",
+      "connectors.closeAria",
+      "connectors.disconnect",
+      "connectors.disconnectConfirm",
+      "connectors.empty.loadingTitle",
+      "connectors.invalidAuthorizationUrl",
+      "connectors.loadingCatalog",
+      "connectors.marketplace.partialCount",
+      "connectors.marketplace.partialReason",
+      "connectors.marketplace.partialStalled",
+      "connectors.noAppsFound",
+      "connectors.refreshTitle",
+      "connectors.section.available",
+      "connectors.section.results",
+      "connectors.section.yours",
+      "connectors.tryDifferentSearch",
+      "email.description",
+      "hostedMcp.otherAppsSetup",
+    );
+    expect(catalog).toContain("apps.catalog.notion.blurb");
+    for (const [code, pack] of Object.entries(locales)) {
+      for (const key of catalog) expect(pack, code).toHaveProperty([key], expect.stringMatching(/\S/));
+      expect(pack["apps.filter.all"]?.trim(), code).toBeTruthy();
+      expect(pack["connectors.searchPlaceholder"]?.trim(), code).toBeTruthy();
+      expect(pack["apps.connectedCount"], code).toContain("{count}");
+    }
+  });
+
   it("translates the account action label in every pack", () => {
     const state = {
       busy: false,

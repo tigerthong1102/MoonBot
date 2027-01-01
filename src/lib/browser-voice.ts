@@ -1,10 +1,12 @@
 import { serverFetch } from "./relay-server";
 import { activeLocale } from "./i18n";
+import { startTinyDictation, tinySystemTag } from "./tiny-dictation";
 
 interface Recognition {
   lang: string;
+  continuous: boolean;
   interimResults: boolean;
-  onresult: (event: {results: ArrayLike<{0:{transcript:string}}>}) => void;
+  onresult: (event: {results: ArrayLike<{0:{transcript:string};isFinal?:boolean}>}) => void;
   onerror: (event: {error:string}) => void;
   onend: () => void;
   start():void;
@@ -12,10 +14,27 @@ interface Recognition {
   abort():void;
 }
 type Recognizer = new () => Recognition;
+export function speechLanguage(...preferences: (string | undefined)[]) {
+  for (const tag of preferences) {
+    if (!tag) continue;
+    try {
+      const locale = new Intl.Locale(tag.replaceAll("_", "-"));
+      const {language, region} = locale.maximize();
+      if (!language || locale.language === "und") continue;
+      const regional = region ? language + "-" + region : locale.baseName;
+      return locale.script && new Intl.Locale(regional).maximize().script !== locale.script
+        ? locale.maximize().baseName : regional;
+    } catch { /* skip malformed device preferences */ }
+  }
+  return "en-US";
+}
 export function voiceOptions() {
   const w = window as Window & { SpeechRecognition?: Recognizer; webkitSpeechRecognition?: Recognizer };
   const capture = window.isSecureContext && !!navigator.mediaDevices?.getUserMedia;
   return {
+    tiny: import.meta.env?.VITE_STARTUPBOT_BROWSER_APP === "1" && capture &&
+      typeof Worker === "function" && typeof WebAssembly !== "undefined" &&
+      typeof AudioContext === "function" && typeof DecompressionStream === "function" && !!globalThis.crypto?.subtle,
     native: window.isSecureContext ? w.SpeechRecognition || w.webkitSpeechRecognition : undefined,
     mime: capture && typeof MediaRecorder !== "undefined" ?
       ["audio/webm","audio/mp4"].find(type => MediaRecorder.isTypeSupported?.(type)) : undefined,
@@ -26,19 +45,27 @@ export function voiceOptions() {
 export type VoiceMode = "dictation" | "turns" | "live";
 export type VoiceStatus = "connecting" | "listening" | "sending" | "live";
 export type VoiceIssue = "permission" | "empty" | "failed" | "timeout" | "limit" | "billing" | "device";
-export type VoiceService = "native" | "clip" | "live";
+export type VoiceService = "tiny" | "native" | "clip" | "live";
 
 // A single foreground action owns its resources. Teardown invalidates all
 // outstanding callbacks, including prompts that resolve after leaving a chat.
 export function startVoice(service:VoiceService, events:{
   status:(state:VoiceStatus)=>void;
   preview:(text:string)=>void;
+  confirmedSpeech?:(text:string)=>void;
   transcript:(text:string)=>void;
   error:(reason:VoiceIssue)=>void;
+  continuous?:boolean;
+  spoken?:string;
 }) {
   const controller = new AbortController();
   const {signal} = controller;
   const options = voiceOptions();
+  const fallbackLanguage = speechLanguage(activeLocale(), document.documentElement.lang);
+  const selected = service !== "live" && events.spoken !== undefined
+    ? tinySystemTag(events.spoken || activeLocale()) : undefined;
+  const language = speechLanguage(selected, navigator.language, ...navigator.languages || [], fallbackLanguage);
+  let tiny: ReturnType<typeof startTinyDictation> | undefined;
   let audio:HTMLAudioElement|undefined;
   let stream:MediaStream|undefined;
   let peer:RTCPeerConnection|undefined;
@@ -50,6 +77,7 @@ export function startVoice(service:VoiceService, events:{
   function cancel() {
     if (signal.aborted) return;
     controller.abort();
+    tiny?.cancel();
     clearTimeout(timer);
     try { recognition?.abort(); } catch { /* already closed */ }
     try { if (recorder?.state==="recording") recorder.stop(); } catch { /* release tracks even if already stopped */ }
@@ -76,7 +104,7 @@ export function startVoice(service:VoiceService, events:{
     timeout(35000);
     const res=await serverFetch(live?"/api/web/live":"/api/web/transcribe",{
       method:"POST",body,signal,headers:{"x-voice-confirm":"openai",
-        "x-voice-language":activeLocale().split("-")[0],...(live?{"content-type":"application/json"}:{})},
+        "x-voice-language":language.split("-")[0],...(live?{"content-type":"application/json"}:{})},
     });
     if (!res.ok) {
       fail([403,428,429].includes(res.status)?"billing":"failed");
@@ -84,21 +112,37 @@ export function startVoice(service:VoiceService, events:{
     }
     return res.json();
   }
-  function listen() {
+  function listen(locale = language) {
     if (!options.native) return fail("device");
     const engine=recognition=new options.native();
-    engine.lang=document.documentElement.lang||activeLocale();
+    engine.lang=locale;
+    engine.continuous=!!events.continuous;
     engine.interimResults=true;
-    let text="";
+    let text="", confirmed="";
     engine.onresult=event=>{
-      if (signal.aborted) return;
-      text=Array.from(event.results,r=>r[0].transcript).join(" ").trim();
+      if (signal.aborted || recognition !== engine) return;
+      const hadInterim=text!==confirmed;
+      const results=Array.from(event.results);
+      const words=results.map(r=>r[0].transcript.trim());
+      confirmed=words.filter((_,i)=>results[i].isFinal!==false).join(" ").trim();
+      events.confirmedSpeech?.(confirmed);
+      const next=words.join(" ").trim();
+      if (next===text || (!next && !hadInterim)) return;
+      text=next;
       events.preview(text);
     };
-    engine.onerror=e=>fail(["not-allowed","service-not-allowed","audio-capture"].includes(e.error)?"permission":e.error==="no-speech"?"empty":"failed");
-    engine.onend=()=>done(text);
+    engine.onerror=e=>{
+      if (signal.aborted || recognition !== engine) return;
+      if (e.error==="language-not-supported" && !selected && !finished && !text && locale!==fallbackLanguage) {
+        recognition=undefined;
+        try { listen(fallbackLanguage); } catch { fail("device"); }
+        return;
+      }
+      fail(["not-allowed","service-not-allowed","audio-capture"].includes(e.error)?"permission":e.error==="no-speech"?"empty":"failed");
+    };
+    engine.onend=()=>{ if (recognition === engine) done(confirmed); };
     engine.start();
-    if (signal.aborted) return;
+    if (signal.aborted || recognition !== engine) return;
     events.status("listening");
     timeout(90000,"limit");
   }
@@ -159,9 +203,24 @@ export function startVoice(service:VoiceService, events:{
     const result=await submit(true,JSON.stringify({sdp:pc.localDescription?.sdp}));
     if (!signal.aborted) await pc.setRemoteDescription({type:"answer",sdp:result.sdp});
   }
+  function localDictation() {
+    if (!options.tiny || document.hidden) return fail("device");
+    tiny = startTinyDictation(activeLocale(), {
+      ready() { if (!signal.aborted && !finished) events.status("listening"); },
+      update(text) {
+        if (signal.aborted || !text.trim()) return;
+        events.preview(text);
+      },
+      complete: done,
+      end(failed) { fail(failed ? "failed" : "empty"); },
+      permissionDenied() { fail("permission"); },
+      fallback() { fail("failed"); },
+    }, events.spoken || "");
+  }
   async function start() {
-    timeout(35000);
     events.status("connecting");
+    if (service==="tiny") return localDictation();
+    timeout(35000);
     if (service==="native") return listen();
     const media=stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true},video:false});
     if (signal.aborted) return stopTracks();
@@ -178,7 +237,8 @@ export function startVoice(service:VoiceService, events:{
       events.status("sending");
       timeout(10000);
       try {
-        if (recognition) recognition.stop();
+        if (tiny) tiny.finish();
+        else if (recognition) recognition.stop();
         else if (recorder?.state==="recording") {recorder.stop();stopTracks();}
         else fail("failed");
       } catch {fail("failed");}

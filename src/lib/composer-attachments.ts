@@ -199,7 +199,7 @@ const AUDIO_MIMES_BY_EXTENSION: Readonly<Record<string, string>> = {
   aac: "audio/aac",
   wav: "audio/wav",
   flac: "audio/flac",
-  webm: "audio/webm",
+  weba: "audio/webm",
 };
 /** Sent as plain files and never unpacked; typed by name alone, since browsers declare archives inconsistently. */
 const ARCHIVE_MIMES_BY_EXTENSION: Readonly<Record<string, string>> = {
@@ -218,6 +218,7 @@ const ACCEPTED_AUDIO_MIMES = new Set([
   "audio/x-m4a", "audio/x-wav", "audio/wave", "audio/x-flac",
 ]);
 const VIDEO_MIMES_BY_EXTENSION: Readonly<Record<string, string>> = {
+  webm: "video/webm",
   mp4: "video/mp4",
   m4v: "video/mp4",
   mov: "video/quicktime",
@@ -320,6 +321,7 @@ function retryableUploadStatus(status: number): boolean {
 
 async function uploadWithRetry<T>(url: string, init: RequestInit): Promise<T> {
   for (let attempt = 0; attempt < UPLOAD_ATTEMPTS; attempt += 1) {
+    init.signal?.throwIfAborted();
     let response: Response;
     try {
       response = await serverFetch(url, init);
@@ -420,7 +422,7 @@ export async function imageAttachmentFromFile(
 
 /** Copied into the private store so the companion route never sees an arbitrary Finder path.
  * `anyType` sends a file of any other type, which the server keeps as a plain download. */
-export async function fileAttachmentFromFile(file: File, anyType = false, portable = false): Promise<FileAttachment | null> {
+export async function fileAttachmentFromFile(file: File, anyType = false, portable = false, signal?: AbortSignal): Promise<FileAttachment | null> {
   const declared = file.type.split(";", 1)[0]!.trim().toLowerCase();
   const extension = file.name.split(".").at(-1)?.toLowerCase() ?? "";
   const video = ACCEPTED_VIDEO_MIMES.has(declared) ? declared : VIDEO_MIMES_BY_EXTENSION[extension];
@@ -439,6 +441,7 @@ export async function fileAttachmentFromFile(file: File, anyType = false, portab
       method: "POST",
       headers: { "content-type": mime, ...(token ? { "x-startupbot-upload-receipt": token } : {}) },
       body: file,
+      ...(signal && { signal }),
     },
   );
   return { ...fileAttachment(saved.name || file.name, saved.path, saved.bytes), ...(saved.handoffReady && token ? { handoffReceipt: token } : {}) };
@@ -585,6 +588,7 @@ export async function intakeFiles<T extends DroppedFile & { type: string }>(
   _opts: {
     allowImages: boolean;
     portable?: boolean;
+    fileSignal?: AbortSignal;
     getPath: (file: T) => string;
     uploadImage: (file: T) => Promise<Attachment | null>;
     /** `anyType` is set for a file nothing else takes, to upload it as a plain download. */
@@ -617,7 +621,7 @@ export async function intakeFiles<T extends DroppedFile & { type: string }>(
   const files = _files.filter((file) => !overflow.has(file) || inPlace.has(file));
   const uploadFile = _opts.uploadFile ?? (async (file: T, anyType?: boolean) => {
     if (!file.arrayBuffer) return null;
-    return fileAttachmentFromFile(file as unknown as File, anyType, _opts.portable);
+    return fileAttachmentFromFile(file as unknown as File, anyType, _opts.portable, _opts.fileSignal);
   });
   const failed = (file: T, err: unknown): { uploadError: AttachProblem; uploadErrorText: string } => ({
     uploadError: err instanceof AttachError ? err.problem

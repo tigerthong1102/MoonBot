@@ -46,7 +46,7 @@ private val releaseKeystore: java.io.File? = when {
     }
 }
 
-private val appVersionName = "1.0.3"
+private val appVersionName = "1.1.8"
 
 private val appVersionCode = run {
     val parts = appVersionName.split(".").map { it.toIntOrNull() ?: -1 }
@@ -59,6 +59,7 @@ private val appVersionCode = run {
 
 android {
     sourceSets.getByName("main").assets.directories.add("../../public/animals")
+    sourceSets.getByName("main").assets.directories.add("../../public/tinyasr")
     sourceSets.getByName("main").assets.directories.add("../../shared/animal-library")
     namespace = "com.openmausbot.companion"
     compileSdk = 37

@@ -5,10 +5,23 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { removeTempDir } from "./testing/cleanup.ts";
+import { UsdTotal } from "./prices.ts";
 import { capsFromEnv, capStates, capTokens, effectiveCaps, noteUsage, periodEnd, personWaiting, personWaitingInRoom, reachedCap, resetUsageTotalsForTests, usageCapsSchema, usageTotals, type ThreadStanding } from "./usage-caps.ts";
-import { appendUsage, flushUsageLedger, usageFileFor } from "./usage-ledger.ts";
+import { ledgerCost } from "./model-prices.ts";
+import { appendUsage, flushUsageLedger, summarizeUsage, usageFileFor } from "./usage-ledger.ts";
 
 const NO_ENV = {};
+it("keeps small receipts and distinct neighboring limits separate", () => {
+  const addUsd = (a: number, b: number) => new UsdTotal().add(a).add(b).value;
+  expect(addUsd(1.5e-10, 3e-10)).toBe(4.5e-10);
+  expect(addUsd(0.449999999999, 1e-12)).toBe(0.45);
+  expect(addUsd(0.449999999999, 1e-13)).toBeLessThan(0.45);
+  expect(addUsd(0.3, 0.15)).toBe(0.45);
+  const short = new UsdTotal().add(0.44999999999999996).add(3e-17);
+  expect(short.value).toBe(0.45);
+  expect(short.reaches(0.45)).toBe(false);
+  expect(short.add(1e-17).reaches(0.45)).toBe(true);
+});
 const row = (at: string, botId: string, costUsd: number | null, input = 1_000, output = 500, cachedInput?: number) => ({
   at, botId, botName: botId, threadId: `t-${botId}`, instanceId: "claude", driverKind: "claudeAgent", model: "m",
   input, output, ...(cachedInput === undefined ? {} : { cachedInput }), costUsd, trigger: { kind: "owner" as const },
@@ -19,6 +32,41 @@ describe("what has been used", () => {
   const now = new Date("2026-09-15T12:00:00Z");
   beforeEach(() => { dataDir = mkdtempSync(join(tmpdir(), "omb-caps-")); resetUsageTotalsForTests(); });
   afterEach(async () => { await removeTempDir(dataDir); });
+
+  it("honors per-call charges ahead of a whole-turn estimate even with complete token counts", async () => {
+    const prices = { m: { inputPerMillion: 1, outputPerMillion: 2 } };
+    const turn = { ...row(now.toISOString(), "a", null, 20_000, 0), capCostUsd: 0.60 + 0.01 };
+    const booked = { ...turn, ...ledgerCost(turn, prices) };
+    expect(booked.costUsd).toBeCloseTo(0.02);
+    const written = appendUsage(dataDir, booked);
+    noteUsage(dataDir, booked, written);
+    expect(usageTotals(dataDir, now).server.day.usd).toBeCloseTo(0.61);
+    expect(await written).toBe(true);
+    resetUsageTotalsForTests();
+    expect(usageTotals(dataDir, now).bots.get("a")?.month.usd).toBeCloseTo(0.61);
+  });
+
+  it("keeps partial spend against day and bot caps in memory and after reload without double counting", async () => {
+    const prices = { m: { inputPerMillion: 1, outputPerMillion: 2 } };
+    const caps = { server: { dailyUsd: 1 } };
+    const gate = () => reachedCap(caps, dataDir, { botId: "a", personWaiting: false }, now, NO_ENV);
+    for (const second of [1, 2]) {
+      const turn = { ...row(`2026-09-15T11:00:0${second}.000Z`, "a", null, 600_000, 0), tokensPartial: true };
+      const booked = { ...turn, ...ledgerCost(turn, prices) };
+      expect(booked).toMatchObject({ costUsd: null, capCostUsd: 0.6 });
+      expect(summarizeUsage([booked], "bot", prices).total).toMatchObject({ costUsd: null, billableUsd: null, unpriced: 1 });
+      const written = appendUsage(dataDir, booked);
+      noteUsage(dataDir, booked, written);
+      expect(usageTotals(dataDir, now).server.day.usd).toBeCloseTo(second * 0.6);
+      if (second === 1) expect(gate()).toBeNull();
+      else expect(gate()?.id).toBe("server:day:usd");
+      expect(await written).toBe(true);
+    }
+    expect(usageTotals(dataDir, now).server.day.usd).toBeCloseTo(1.2);
+    resetUsageTotalsForTests();
+    expect(gate()?.id).toBe("server:day:usd");
+    expect(usageTotals(dataDir, now).bots.get("a")?.day.usd).toBeCloseTo(1.2);
+  });
 
   it("adds up the UTC day and month for the server and for each bot, in dollars and in fresh tokens", async () => {
     appendUsage(dataDir, row("2026-08-31T23:59:59.000Z", "a", 9));
@@ -35,6 +83,24 @@ describe("what has been used", () => {
     expect(capTokens({ input: 100, output: 7, cachedInput: 400 })).toBe(7);
   });
 
+  it("combines exact charges across the disk and pending boundary without double counting", async () => {
+    const charges = [0.12600000000000003, 0.1395, 0.18449999999999997];
+    const expectCap = () => {
+      const caps = capStates({ server: { dailyUsd: 0.45 }, bots: { a: { monthlyUsd: 0.45000000000000007 } } }, dataDir, now, NO_ENV);
+      expect(caps.map(v => [v.used, v.reached])).toEqual([[0.45, true], [0.45, false]]);
+    };
+    for (const [i, amount] of charges.entries()) {
+      const item = row(new Date(+now + i).toISOString(), "a", amount);
+      noteUsage(dataDir, item, appendUsage(dataDir, item));
+      if (i === 2) expectCap();
+      await flushUsageLedger(dataDir);
+      if (i === 1) usageTotals(dataDir, now);
+    }
+    expectCap();
+    resetUsageTotalsForTests();
+    expectCap();
+  });
+
   it("counts a turn that was just booked before its row reaches the file, and starts from zero when the period rolls over", async () => {
     expect(usageTotals(dataDir, now).server.day).toEqual({ usd: 0, tokens: 0 });
     const booked = row("2026-09-15T11:59:00.000Z", "a", 0.25);
@@ -48,6 +114,26 @@ describe("what has been used", () => {
     expect(usageTotals(dataDir, new Date("2026-10-01T00:00:01Z")).server.month).toEqual({ usd: 0, tokens: 0 });
     expect([periodEnd("day", now), periodEnd("month", now)]).toEqual([Date.parse("2026-09-16T00:00:00Z"), Date.parse("2026-10-01T00:00:00Z")]);
     expect(periodEnd("month", new Date("2026-12-31T23:00:00Z"))).toBe(Date.parse("2027-01-01T00:00:00Z"));
+  });
+
+  it("keeps decimal receipts exact for period limits before and after ledger reload", async () => {
+    const caps = { server: { dailyUsd: 0.45, monthlyUsd: 0.45 }, bots: { a: { dailyUsd: 0.45, monthlyUsd: 0.450000001 } } };
+    for (let i = 0; i < 3; i++) {
+      const receipt = { ...row(now.toISOString(), "a", 0.15), usageId: "decimal-" + i };
+      noteUsage(dataDir, receipt, appendUsage(dataDir, receipt));
+    }
+    const check = () => {
+      const states = capStates(caps, dataDir, now, NO_ENV);
+      expect(states).toHaveLength(4);
+      for (const s of states) {
+        expect(s.used).toBe(0.45);
+        expect(s.reached).toBe(s.limit === 0.45);
+      }
+    };
+    check();
+    await flushUsageLedger(dataDir);
+    resetUsageTotalsForTests();
+    check();
   });
 
   it("counts distinct model requests for one bot and room in the same millisecond", async () => {

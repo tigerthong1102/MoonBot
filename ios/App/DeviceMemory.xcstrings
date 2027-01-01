@@ -1,0 +1,2012 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "Personal": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personal"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cá nhân"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Persönlich"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personal"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personnel"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "निजी"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "個人用"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pessoal"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "个人"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "個人"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Особисте"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kişisel"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Osobiste"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Личное"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personale"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "개인"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pribadi"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ส่วนตัว"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شخصی"
+          }
+        }
+      }
+    },
+    "Paste text": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste text"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dán văn bản"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text einfügen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pegar texto"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coller du texte"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "टेक्स्ट पेस्ट करें"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "テキストを貼り付け"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Colar texto"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "粘贴文本"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "貼上文字"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вставити текст"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Metin yapıştır"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wklej tekst"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вставить текст"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Incolla testo"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "텍스트 붙여넣기"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tempel teks"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "วางข้อความ"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جای‌گذاری متن"
+          }
+        }
+      }
+    },
+    "Save": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lưu"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speichern"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrer"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "सहेजें"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvar"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "儲存"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зберегти"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kaydet"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapisz"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salva"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "저장"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simpan"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "บันทึก"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ذخیره"
+          }
+        }
+      }
+    },
+    "Delete": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xoá"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Löschen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "हटाएँ"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "削除"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Excluir"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刪除"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видалити"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sil"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usuń"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "삭제"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hapus"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ลบ"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حذف"
+          }
+        }
+      }
+    },
+    "Show more": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show more"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xem thêm"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mehr anzeigen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver más"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voir plus"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "और दिखाएँ"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "さらに表示"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar mais"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示更多"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顯示更多"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показати більше"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daha fazla göster"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pokaż więcej"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать ещё"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra altro"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "더 보기"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tampilkan lainnya"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "แสดงเพิ่มเติม"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نمایش بیشتر"
+          }
+        }
+      }
+    },
+    "Export": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xuất tệp"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exportieren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exportar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exporter"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "निर्यात करें"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エクスポート"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exportar"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导出"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "匯出"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Експортувати"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dışa aktar"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eksportuj"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Экспортировать"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esporta"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "내보내기"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ekspor"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ส่งออก"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صدور"
+          }
+        }
+      }
+    },
+    "Memory": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memory"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bộ nhớ"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gedächtnis"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memoria"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mémoire"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "मेमोरी"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メモリ"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memória"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "记忆"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пам’ять"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bellek"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pamięć"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Память"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memoria"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메모리"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memori"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "หน่วยความจำ"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حافظه"
+          }
+        }
+      }
+    },
+    "Storage notice": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved on this device. AI Twin looks up text locally. Ken and private bot chats receive relevant excerpts when you ask. To change devices, export each source and import it under the same destination. Anyone with the file can read it. TXT, MD, DOCX, .sbmemory.json · 512 KiB text per source."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lưu trên máy này. AI Twin tra cứu tại chỗ. Ken và các bot trong trò chuyện riêng nhận đoạn liên quan khi bạn hỏi. Để đổi máy, xuất từng nguồn rồi nhập tệp ở cùng mục trên máy mới. Ai có tệp cũng đọc được. TXT, MD, DOCX, .sbmemory.json · 512 KiB văn bản mỗi nguồn."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Daten bleiben auf diesem Gerät. AI Twin sucht lokal. Bei Fragen erhalten Ken und Bots in privaten Chats passende Auszüge. Exportiere beim Gerätewechsel jede Quelle und importiere sie unter demselben Ziel. Wer die Datei hat, kann sie lesen. TXT, MD, DOCX, .sbmemory.json · 512 KiB Text pro Quelle."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se guarda en este dispositivo. AI Twin busca el texto aquí. Cuando preguntas, Ken y los bots de los chats privados reciben fragmentos relevantes. Para cambiar de dispositivo, exporta cada fuente e impórtala en la misma sección. Cualquiera que tenga el archivo puede leerlo. TXT, MD, DOCX, .sbmemory.json · 512 KiB de texto por fuente."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrement sur cet appareil. AI Twin recherche le texte localement. Quand vous posez une question, Ken et les bots en discussion privée reçoivent les extraits pertinents. Pour changer d’appareil, exportez chaque source et importez-la dans la même rubrique. Toute personne ayant le fichier peut le lire. TXT, MD, DOCX, .sbmemory.json · 512 KiB de texte par source."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "डेटा इसी डिवाइस पर सहेजा जाता है। AI Twin यहीं खोजता है। आपके सवाल पूछने पर Ken और निजी चैट के बॉट को संबंधित अंश मिलते हैं। डिवाइस बदलने के लिए हर स्रोत निर्यात करें और नए डिवाइस पर उसी अनुभाग में आयात करें। फ़ाइल पाने वाला कोई भी व्यक्ति इसे पढ़ सकता है। TXT, MD, DOCX, .sbmemory.json · प्रति स्रोत 512 KiB टेक्स्ट।"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この端末に保存されます。AI Twin は端末内を検索します。質問すると、Ken や個別チャットのボットに関連箇所が送信されます。端末を変更するには、各資料をエクスポートし、新しい端末の同じ項目にインポートしてください。ファイルを持っている人は誰でも内容を読めます。TXT、MD、DOCX、.sbmemory.json に対応。資料ごとにテキスト 512 KiB まで。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os dados ficam neste dispositivo. O AI Twin busca o texto localmente. Quando você pergunta, Ken e os bots nas conversas privadas recebem trechos relevantes. Ao mudar de dispositivo, exporte cada fonte e importe-a na mesma seção. Quem tiver o arquivo poderá lê-lo. TXT, MD, DOCX, .sbmemory.json · 512 KiB de texto por fonte."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "数据保存在此设备上。AI Twin 在本机查找文本。提问时，Ken 和私聊中的机器人会收到相关片段。更换设备时，请逐个导出来源，在新设备的同一栏目导入。任何拿到文件的人都能阅读。支持 TXT、MD、DOCX、.sbmemory.json，每个来源最多 512 KiB 文本。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "資料儲存在這部裝置上。AI Twin 會在本機搜尋文字。提問時，Ken 和私人對話中的機器人會收到相關片段。更換裝置時，請逐一匯出來源，再匯入新裝置的相同欄目。取得檔案的人都能閱讀。支援 TXT、MD、DOCX、.sbmemory.json，每個來源最多 512 KiB 文字。"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дані зберігаються на цьому пристрої. AI Twin шукає текст локально. Коли ви ставите запитання, Ken і боти в приватних чатах отримують відповідні уривки. Щоб змінити пристрій, експортуйте кожне джерело й імпортуйте його в той самий розділ. Файл може прочитати кожен, хто його має. TXT, MD, DOCX, .sbmemory.json · 512 KiB тексту на джерело."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Veriler bu cihaza kaydedilir. AI Twin metni cihazda arar. Soru sorduğunuzda Ken ve özel sohbetteki botlar ilgili alıntıları alır. Cihaz değiştirirken her kaynağı dışa aktarın ve yeni cihazda aynı bölüme içe aktarın. Dosyaya sahip herkes içeriğini okuyabilir. TXT, MD, DOCX, .sbmemory.json · Kaynak başına 512 KiB metin."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dane są zapisywane na tym urządzeniu. AI Twin wyszukuje tekst lokalnie. Gdy pytasz, Ken i boty w prywatnych czatach otrzymują odpowiednie fragmenty. Aby zmienić urządzenie, wyeksportuj każde źródło i zaimportuj je w tej samej sekcji. Każdy, kto ma plik, może go odczytać. TXT, MD, DOCX, .sbmemory.json · 512 KiB tekstu na źródło."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Данные сохраняются на этом устройстве. AI Twin ищет текст локально. Когда вы задаёте вопрос, Ken и боты в личных чатах получают подходящие отрывки. При смене устройства экспортируйте каждый источник и импортируйте его в тот же раздел. Любой, у кого есть файл, может его прочитать. TXT, MD, DOCX, .sbmemory.json · 512 KiB текста на источник."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I dati vengono salvati su questo dispositivo. AI Twin cerca il testo in locale. Quando fai una domanda, Ken e i bot nelle chat private ricevono i passaggi pertinenti. Per cambiare dispositivo, esporta ogni fonte e importala nella stessa sezione. Chiunque abbia il file può leggerlo. TXT, MD, DOCX, .sbmemory.json · 512 KiB di testo per fonte."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 기기에 저장됩니다. AI Twin은 기기에서 텍스트를 찾습니다. 질문하면 Ken과 개인 채팅의 봇에 관련 내용이 전달됩니다. 기기를 바꾸려면 각 자료를 내보내고 새 기기의 같은 항목으로 가져오세요. 파일을 가진 사람은 누구나 읽을 수 있습니다. TXT, MD, DOCX, .sbmemory.json · 자료당 텍스트 512 KiB까지."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data disimpan di perangkat ini. AI Twin mencari teks secara lokal. Saat Anda bertanya, Ken dan bot dalam obrolan pribadi menerima kutipan terkait. Untuk berganti perangkat, ekspor setiap sumber dan impor ke bagian yang sama. Siapa pun yang memiliki berkas dapat membacanya. TXT, MD, DOCX, .sbmemory.json · 512 KiB teks per sumber."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ข้อมูลบันทึกอยู่ในอุปกรณ์นี้ AI Twin ค้นหาข้อความในเครื่อง เมื่อคุณถาม Ken และบอตในแชตส่วนตัวจะได้รับข้อความส่วนที่เกี่ยวข้อง หากเปลี่ยนอุปกรณ์ ให้ส่งออกแหล่งข้อมูลทีละรายการแล้วนำเข้าในหมวดเดิม ทุกคนที่มีไฟล์จะอ่านได้ รองรับ TXT, MD, DOCX, .sbmemory.json · ข้อความไม่เกิน 512 KiB ต่อแหล่งข้อมูล"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "داده‌ها روی همین دستگاه ذخیره می‌شوند. AI Twin متن را روی دستگاه جست‌وجو می‌کند. هنگام پرسش، Ken و ربات‌های گفت‌وگوی خصوصی بخش‌های مرتبط را دریافت می‌کنند. برای تغییر دستگاه، از هر منبع خروجی بگیرید و آن را در همان بخش وارد کنید. هر کس فایل را داشته باشد می‌تواند آن را بخواند. TXT، MD، DOCX، ‎.sbmemory.json · حداکثر 512 KiB متن برای هر منبع."
+          }
+        }
+      }
+    },
+    "Source error": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not save. Check format, size, duplicates and import destination."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không lưu được. Kiểm tra định dạng, dung lượng, nguồn trùng và nơi nhập tệp."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speichern fehlgeschlagen. Prüfe Format, Größe, Duplikate und Importziel."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo guardar. Revisa el formato, el tamaño, los duplicados y el destino de importación."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrement impossible. Vérifiez le format, la taille, les doublons et la destination de l’importation."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "सहेजा नहीं जा सका। फ़ॉर्मैट, आकार, डुप्लिकेट और आयात का स्थान जाँचें।"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存できませんでした。形式、サイズ、重複、インポート先を確認してください。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível salvar. Confira o formato, o tamanho, as duplicatas e o destino da importação."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法保存。请检查格式、大小、重复项和导入位置。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法儲存。請檢查格式、大小、重複項目和匯入位置。"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не вдалося зберегти. Перевірте формат, розмір, дублікати й місце імпорту."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kaydedilemedi. Biçimi, boyutu, yinelenen kaynakları ve içe aktarma hedefini kontrol edin."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie udało się zapisać. Sprawdź format, rozmiar, duplikaty i miejsce importu."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось сохранить. Проверьте формат, размер, дубликаты и место импорта."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvataggio non riuscito. Verifica formato, dimensioni, duplicati e destinazione di importazione."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "저장하지 못했습니다. 형식, 크기, 중복 여부, 가져올 위치를 확인하세요."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gagal menyimpan. Periksa format, ukuran, duplikat, dan tujuan impor."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "บันทึกไม่ได้ โปรดตรวจสอบรูปแบบ ขนาด รายการซ้ำ และปลายทางนำเข้า"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ذخیره نشد. قالب، اندازه، موارد تکراری و مقصد ورود را بررسی کنید."
+          }
+        }
+      }
+    },
+    "Online draft": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Draft with AI online"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Soạn nháp với AI trực tuyến"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entwurf mit KI online erstellen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redactar con IA en línea"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rédiger avec l’IA en ligne"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ऑनलाइन AI से ड्राफ़्ट बनाएँ"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オンラインの AI で下書きを作成"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Criar rascunho com IA online"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用在线 AI 起草"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用線上 AI 擬稿"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Створити чернетку з ШІ онлайн"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Çevrimiçi yapay zekâ ile taslak oluştur"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utwórz szkic z AI online"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создать черновик с ИИ онлайн"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crea una bozza con l’IA online"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "온라인 AI로 초안 작성"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buat draf dengan AI daring"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ร่างด้วย AI ออนไลน์"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تهیهٔ پیش‌نویس با هوش مصنوعی آنلاین"
+          }
+        }
+      }
+    },
+    "Draft notice": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review before sending. Only the question below, source names and displayed excerpts go to the default AI model through StartupBot. This uses your AI balance. The draft stays out of chat history."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hãy xem lại trước khi gửi. Chỉ câu hỏi bên dưới, tên nguồn và các đoạn hiển thị được gửi qua StartupBot đến model AI mặc định. Lượt này dùng số dư AI của bạn. Bản nháp không lưu vào lịch sử chat."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prüfe die Angaben vor dem Senden. Nur die Frage unten, die Quellennamen und die angezeigten Auszüge gehen über StartupBot an das Standardmodell. Dafür wird dein KI-Guthaben verwendet. Der Entwurf erscheint nicht im Chatverlauf."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisa antes de enviar. StartupBot solo envía al modelo de IA predeterminado la pregunta de abajo, los nombres de las fuentes y los fragmentos visibles. Se usará tu saldo de IA. El borrador no se guarda en el historial del chat."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérifiez avant l’envoi. Seuls la question ci-dessous, les noms des sources et les extraits affichés sont envoyés au modèle d’IA par défaut via StartupBot. Votre crédit IA sera utilisé. Le brouillon ne figure pas dans l’historique des discussions."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "भेजने से पहले जाँचें। सिर्फ़ नीचे का सवाल, स्रोतों के नाम और दिखाए गए अंश StartupBot के ज़रिए डिफ़ॉल्ट AI मॉडल को भेजे जाते हैं। इसमें आपका AI बैलेंस खर्च होगा। ड्राफ़्ट चैट इतिहास में नहीं सहेजा जाता।"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "送信前に内容をご確認ください。下の質問、資料名、表示された抜粋のみが StartupBot 経由で既定の AI モデルに送信されます。AI 残高を消費します。下書きはチャット履歴に残りません。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confira antes de enviar. Apenas a pergunta abaixo, os nomes das fontes e os trechos exibidos são enviados via StartupBot ao modelo de IA padrão. Isso usa seu saldo de IA. O rascunho fica fora do histórico de conversas."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先核对再发送。只有下方的问题、来源名称和显示的片段会通过 StartupBot 发送给默认 AI 模型。这会消耗 AI 余额。草稿不会存入聊天记录。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請在傳送前確認。只有下方的問題、來源名稱和顯示的片段會透過 StartupBot 傳給預設 AI 模型。這會使用你的 AI 餘額。草稿不會存入聊天紀錄。"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перевірте дані перед надсиланням. Через StartupBot до стандартної моделі ШІ надійдуть лише запитання нижче, назви джерел і показані уривки. Буде використано ваш баланс ШІ. Чернетка не зберігається в історії чату."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Göndermeden önce gözden geçirin. Yalnızca aşağıdaki soru, kaynak adları ve gösterilen alıntılar StartupBot üzerinden varsayılan yapay zekâ modeline gönderilir. Yapay zekâ bakiyeniz kullanılır. Taslak sohbet geçmişine kaydedilmez."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprawdź dane przed wysłaniem. Do domyślnego modelu AI za pośrednictwem StartupBot trafią tylko poniższe pytanie, nazwy źródeł i wyświetlone fragmenty. Zostaną wykorzystane środki z salda AI. Szkic nie trafi do historii czatu."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте данные перед отправкой. Через StartupBot в модель ИИ по умолчанию будут отправлены только вопрос ниже, названия источников и показанные отрывки. Будут использованы средства с баланса ИИ. Черновик не сохраняется в истории чата."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controlla prima di inviare. Solo la domanda qui sotto, i nomi delle fonti e i passaggi mostrati vengono inviati al modello di IA predefinito tramite StartupBot. Verrà utilizzato il tuo credito IA. La bozza non viene salvata nella cronologia della chat."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보내기 전에 확인하세요. 아래 질문, 자료 이름, 표시된 발췌문만 StartupBot을 통해 기본 AI 모델로 전송됩니다. AI 잔액이 사용되며 초안은 채팅 기록에 저장되지 않습니다."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tinjau sebelum mengirim. Hanya pertanyaan di bawah, nama sumber, dan kutipan yang ditampilkan yang dikirim melalui StartupBot ke model AI bawaan. Saldo AI Anda akan digunakan. Draf tidak disimpan dalam riwayat obrolan."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ตรวจสอบก่อนส่ง เฉพาะคำถามด้านล่าง ชื่อแหล่งข้อมูล และข้อความที่แสดงจะถูกส่งผ่าน StartupBot ไปยังโมเดล AI เริ่มต้น การดำเนินการนี้ใช้เครดิต AI ของคุณ ระบบจะไม่บันทึกร่างไว้ในประวัติแชต"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "پیش از ارسال بررسی کنید. فقط پرسش زیر، نام منابع و بخش‌های نمایش‌داده‌شده از طریق StartupBot به مدل پیش‌فرض هوش مصنوعی فرستاده می‌شوند. این کار از اعتبار هوش مصنوعی شما مصرف می‌کند. پیش‌نویس در تاریخچهٔ گفت‌وگو ذخیره نمی‌شود."
+          }
+        }
+      }
+    },
+    "Sample question": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sample question"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Câu hỏi mẫu"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beispielfrage"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pregunta de ejemplo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exemple de question"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "उदाहरण सवाल"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "質問例"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pergunta de exemplo"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "示例问题"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "範例問題"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Приклад запитання"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Örnek soru"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przykładowe pytanie"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пример вопроса"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Domanda di esempio"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예시 질문"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contoh pertanyaan"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "คำถามตัวอย่าง"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "پرسش نمونه"
+          }
+        }
+      }
+    },
+    "Review excerpts": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review excerpts"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xem đoạn sẽ gửi"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auszüge prüfen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisar fragmentos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérifier les extraits"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अंश जाँचें"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "送信する抜粋を確認"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conferir trechos"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看要发送的片段"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "檢視要傳送的片段"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переглянути уривки"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alıntıları incele"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przejrzyj fragmenty"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверить отрывки"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controlla i passaggi"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "발췌문 검토"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tinjau kutipan"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ตรวจสอบข้อความที่จะส่ง"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بررسی بخش‌ها"
+          }
+        }
+      }
+    },
+    "Generate once": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send once and draft"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gửi một lần và soạn nháp"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einmal senden und Entwurf erstellen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar una vez y redactar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envoyer une fois et rédiger"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "एक बार भेजें और ड्राफ़्ट बनाएँ"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 回だけ送信して下書きを作成"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar uma vez e criar rascunho"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发送一次并起草"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "傳送一次並擬稿"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Надіслати раз і створити чернетку"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bir kez gönder ve taslak oluştur"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wyślij raz i utwórz szkic"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отправить один раз и создать черновик"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invia una volta e crea la bozza"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "한 번 보내고 초안 작성"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kirim sekali dan buat draf"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ส่งครั้งเดียวและสร้างร่าง"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "یک بار ارسال و تهیهٔ پیش‌نویس"
+          }
+        }
+      }
+    },
+    "Draft error": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check matching sources, AI sharing, connection and balance. If a request was sent, it may have used your balance."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kiểm tra nguồn phù hợp, quyền chia sẻ với AI, kết nối và số dư. Nếu đã gửi, lượt này có thể đã tính phí."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prüfe passende Quellen, KI-Freigabe, Verbindung und Guthaben. Eine bereits gesendete Anfrage kann Guthaben verbraucht haben."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comprueba las fuentes pertinentes, el permiso para compartir con la IA, la conexión y el saldo. Si ya se envió la solicitud, puede haber consumido saldo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérifiez les sources pertinentes, le partage avec l’IA, la connexion et le solde. Une demande déjà envoyée peut avoir consommé du crédit."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "संबंधित स्रोत, AI से साझा करने की अनुमति, कनेक्शन और बैलेंस जाँचें। अनुरोध भेजा गया है तो बैलेंस खर्च हो सकता है।"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "関連資料、AI との共有許可、接続、残高をご確認ください。送信済みの場合は残高を消費している可能性があります。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confira as fontes relevantes, a permissão de compartilhar com a IA, a conexão e o saldo. Se a solicitação foi enviada, ela pode ter consumido saldo."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请检查相关来源、AI 共享权限、网络连接和余额。如果请求已发出，可能已扣费。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請檢查相關來源、與 AI 分享的權限、連線和餘額。如果已送出請求，可能已扣款。"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перевірте відповідні джерела, дозвіл на обмін із ШІ, з’єднання й баланс. Якщо запит уже надіслано, кошти могли списатися."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İlgili kaynakları, yapay zekâyla paylaşım iznini, bağlantıyı ve bakiyeyi kontrol edin. İstek gönderildiyse bakiyenizden düşülmüş olabilir."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprawdź pasujące źródła, zgodę na udostępnianie AI, połączenie i saldo. Jeśli żądanie wysłano, opłata mogła już zostać pobrana."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте подходящие источники, разрешение на передачу данных ИИ, подключение и баланс. Если запрос отправлен, средства могли быть списаны."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controlla le fonti pertinenti, il consenso alla condivisione con l’IA, la connessione e il saldo. Se la richiesta è stata inviata, potrebbe essere stato utilizzato del credito."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "관련 자료, AI 공유 권한, 연결 및 잔액을 확인하세요. 이미 요청을 보냈다면 잔액이 차감되었을 수 있습니다."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Periksa sumber yang sesuai, izin berbagi dengan AI, koneksi, dan saldo. Jika permintaan sudah dikirim, saldo mungkin telah terpakai."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ตรวจสอบแหล่งข้อมูลที่เกี่ยวข้อง สิทธิ์แชร์กับ AI การเชื่อมต่อ และยอดเครดิต หากส่งคำขอแล้ว อาจมีการหักเครดิต"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "منابع مرتبط، اجازهٔ اشتراک با هوش مصنوعی، اتصال و اعتبار را بررسی کنید. اگر درخواست ارسال شده باشد، ممکن است از اعتبارتان کسر شده باشد."
+          }
+        }
+      }
+    },
+    "Source sharing": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ken uses both Ken and Personal sources. Other bots use only Personal sources. Private chats may send source names, notes and Skills to AI on every turn, even without a match. Remove a source to stop using it."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ken verwendet Ken-Quellen und persönliche Quellen. Andere Bots verwenden nur persönliche Quellen. In privaten Chats können bei jeder Nachricht Quellennamen, Notizen und Skills an die KI gehen, auch ohne Treffer. Entferne eine Quelle, um sie nicht mehr zu verwenden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ken usa tanto sus propias fuentes como las personales. Los demás bots solo usan las personales. En cada mensaje privado se pueden enviar a la IA nombres de fuentes, notas y Skills aunque no haya coincidencias. Elimina una fuente para dejar de usarla."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ken utilise ses propres sources et les sources personnelles. Les autres bots utilisent uniquement les sources personnelles. À chaque échange privé, les noms des sources, les notes et les Skills peuvent être transmis à l’IA même sans correspondance. Supprimez une source pour ne plus l’utiliser."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ken अपने और निजी, दोनों तरह के स्रोतों का उपयोग करता है। दूसरे बॉट सिर्फ़ निजी स्रोतों का उपयोग करते हैं। निजी चैट में हर बार स्रोतों के नाम, नोट और Skills AI को भेजे जा सकते हैं, भले ही वे सवाल से मेल न खाएँ। उपयोग रोकने के लिए स्रोत हटाएँ।"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ken は Ken 用と個人用の両方の資料を使います。他のボットは個人用の資料のみを使います。 個別チャットでは質問に一致しなくても、資料名、メモ、Skillが毎回 AI に送信されることがあります。使用をやめるには資料を削除してください。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ken usa as fontes de Ken e as pessoais. Os outros bots usam apenas as pessoais. Em cada mensagem privada, nomes de fontes, notas e Skills podem ser enviados à IA mesmo sem correspondência. Remova a fonte para parar de usá-la."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ken 会使用 Ken 和个人两个栏目的来源，其他机器人只使用个人来源。 每轮私聊都可能向 AI 发送来源名称、笔记和Skill，即使与问题不匹配。删除来源即可停用。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ken 會使用 Ken 和個人兩個欄目的來源，其他機器人只使用個人來源。 每次私人對話都可能將來源名稱、筆記和Skill傳送給 AI，即使與問題不符。刪除來源即可停止使用。"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ken використовує власні й особисті джерела. Інші боти використовують лише особисті. У кожному приватному повідомленні ШІ може отримувати назви джерел, нотатки й Skill навіть без збігів. Щоб припинити використання джерела, видаліть його."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ken dùng cả nguồn của Ken và Cá nhân. Các bot khác chỉ dùng nguồn Cá nhân. Mỗi lượt trò chuyện riêng có thể gửi tên nguồn, ghi chú và Skill cho AI ngay cả khi không khớp câu hỏi. Xoá nguồn để ngừng sử dụng."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ken hem kendi kaynaklarını hem de kişisel kaynakları kullanır. Diğer botlar yalnızca kişisel kaynakları kullanır. Özel sohbette eşleşme olmasa bile her iletide kaynak adları, notlar ve Skill yapay zekâya gönderilebilir. Kullanımı durdurmak için kaynağı silin."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ken korzysta z własnych źródeł oraz źródeł osobistych. Pozostałe boty korzystają tylko z osobistych. W każdej prywatnej wiadomości AI może otrzymać nazwy źródeł, notatki i Skill nawet bez dopasowania. Usuń źródło, aby przestać go używać."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ken использует свои и личные источники. Другие боты используют только личные источники. В каждом личном сообщении ИИ может получать названия источников, заметки и Skill даже без совпадений. Чтобы прекратить использование источника, удалите его."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ken usa sia le proprie fonti sia quelle personali. Gli altri bot usano solo quelle personali. A ogni messaggio privato, nomi delle fonti, note e Skill possono essere inviati all’IA anche senza corrispondenze. Rimuovi una fonte per smettere di usarla."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ken은 Ken 자료와 개인 자료를 모두 사용합니다. 다른 봇은 개인 자료만 사용합니다. 개인 채팅에서는 질문과 일치하지 않아도 매번 자료 이름, 메모, Skill이 AI에 전송될 수 있습니다. 사용을 중지하려면 자료를 삭제하세요."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ken menggunakan sumber Ken dan sumber pribadi. Bot lain hanya menggunakan sumber pribadi. Setiap pesan pribadi dapat mengirim nama sumber, catatan, dan Skill ke AI meski tidak ada kecocokan. Hapus sumber untuk berhenti menggunakannya."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ken ใช้ทั้งแหล่งข้อมูลของ Ken และส่วนตัว บอตอื่นใช้เฉพาะแหล่งข้อมูลส่วนตัว แชตส่วนตัวอาจส่งชื่อแหล่งข้อมูล บันทึก และ Skill ให้ AI ทุกครั้ง แม้ไม่ตรงกับคำถาม หากต้องการหยุดใช้ให้ลบแหล่งข้อมูลนั้น"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ken هم از منابع خود و هم از منابع شخصی استفاده می‌کند. سایر ربات‌ها فقط از منابع شخصی استفاده می‌کنند. در هر پیام خصوصی ممکن است نام منابع، یادداشت‌ها و Skill حتی بدون تطابق به هوش مصنوعی ارسال شوند. برای توقف استفاده، منبع را حذف کنید."
+          }
+        }
+      }
+    },
+    "Delete sources": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This also deletes all local Twin files, notes and Skills. Export each one first. Ken and Personal sources are kept."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auch alle lokalen Dateien, Notizen und Skills des Twins werden gelöscht. Exportiere jede Quelle vorher. Quellen von Ken und persönliche Quellen bleiben erhalten."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "También se borrarán los archivos, notas y Skills locales de Twin. Exporta cada fuente antes. Se conservarán las fuentes de Ken y las personales."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les fichiers, notes et Skills de Twin sur cet appareil seront aussi supprimés. Exportez chaque source au préalable. Les sources de Ken et les sources personnelles sont conservées."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इससे डिवाइस पर Twin की सभी फ़ाइलें, नोट और Skills भी हट जाएँगे। पहले हर स्रोत निर्यात कर लें। Ken और निजी स्रोत बने रहेंगे।"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この端末の Twin のファイル、メモ、Skillもすべて削除されます。先に各資料をエクスポートしてください。Ken と個人用の資料は残ります。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isso também exclui todos os arquivos, notas e Skills locais do Twin. Exporte cada fonte antes. As fontes de Ken e as pessoais serão mantidas."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这还会删除本机所有 Twin 文件、笔记和Skill。请先逐个导出来源。Ken 和个人来源会保留。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這也會刪除裝置上所有 Twin 檔案、筆記和Skill。請先逐一匯出來源。Ken 和個人來源會保留。"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Усі локальні файли, нотатки й Skill Twin теж буде видалено. Спочатку експортуйте кожне джерело. Джерела Ken і особисті джерела залишаться."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thao tác này cũng xoá mọi tệp, ghi chú và Skill của Twin trên máy. Hãy xuất từng nguồn trước. Nguồn của Ken và Cá nhân vẫn được giữ."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cihazdaki tüm Twin dosyaları, notları ve Skill içerikleri de silinir. Önce her kaynağı dışa aktarın. Ken ve kişisel kaynaklar korunur."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usuniesz też wszystkie lokalne pliki, notatki i Skill Twin. Najpierw wyeksportuj każde źródło. Źródła Kena i osobiste zostaną zachowane."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Все локальные файлы, заметки и Skill Twin тоже будут удалены. Сначала экспортируйте каждый источник. Источники Ken и личные источники сохранятся."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verranno eliminati anche tutti i file, le note e le Skill locali di Twin. Esporta prima ogni fonte. Le fonti di Ken e quelle personali saranno conservate."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기기에 있는 Twin의 파일, 메모, Skill도 모두 삭제됩니다. 각 자료를 먼저 내보내세요. Ken과 개인 자료는 유지됩니다."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semua berkas, catatan, dan Skill Twin di perangkat ini juga akan dihapus. Ekspor setiap sumber terlebih dahulu. Sumber Ken dan pribadi tetap disimpan."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ไฟล์ บันทึก และ Skill ทั้งหมดของ Twin ในเครื่องจะถูกลบด้วย โปรดส่งออกทีละรายการก่อน แหล่งข้อมูลของ Ken และส่วนตัวยังคงอยู่"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "همهٔ فایل‌ها، یادداشت‌ها و Skillهای Twin روی دستگاه نیز حذف می‌شوند. ابتدا از هر منبع خروجی بگیرید. منابع Ken و منابع شخصی باقی می‌مانند."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

@@ -193,7 +193,8 @@ it.each([true,false])("uses the same brief before skill launch or installation (
   const button=(label,action,parent)=>{const el=node("button",label);parent.append(el);actions.set(label,action);return el;};
   document.body.append(box);
   try {
-    skillPanel({box,button,brief:()=>text,scope,launch,node,t:k=>k,selected:()=>"picked",api,data:{}});
+    const request=async(action,fields,render)=>render(await (await api("opc",{...fields,action})).json());
+    skillPanel({box,button,brief:()=>text,scope,launch,node,t:k=>k,selected:()=>"picked",api,request,data:{}});
     await actions.get("kenGoal.findLocal")();
     expect(api).toHaveBeenCalledWith("opc",{...scope,action:"kenSkillFind",term:task,share:false});
     const start=actions.get(automatic?"kenGoal.useSkill":"kenGoal.installSkill");

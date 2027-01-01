@@ -63,11 +63,12 @@ struct PersonalInboxView: View {
     }()
 
     let origin: URL
+    var isVisible = true
     @State private var attempt = 0
     @State private var canRetryAutomatically = true
 
     var body: some View {
-        InboxAttempt(origin: origin, canRetryAutomatically: canRetryAutomatically) { automatic in
+        InboxAttempt(origin: origin, isVisible: isVisible, canRetryAutomatically: canRetryAutomatically) { automatic in
             canRetryAutomatically = !automatic
             attempt += 1
         }.id(attempt)
@@ -96,6 +97,7 @@ private struct InboxOpening: View {
 
 private struct InboxAttempt: View {
     let origin: URL
+    let isVisible: Bool
     let canRetryAutomatically: Bool
     let retry: (Bool) -> Void
     @State private var ready = false
@@ -124,7 +126,7 @@ private struct InboxAttempt: View {
                 }
             }
         } else {
-            InboxWebPage(origin: origin) { loaded in
+            InboxWebPage(origin: origin, isVisible: isVisible && ready) { loaded in
                 if loaded { ready = true } else { failed = true }
             }
             .opacity(ready ? 1 : 0)
@@ -140,8 +142,25 @@ private struct InboxAttempt: View {
     }
 }
 
+enum InboxVoiceVisibility {
+    case active, permission, covered
+
+    func microphone(scene: UIScene.ActivationState?, pageReady: Bool) -> SpeechDictation.Readiness {
+        guard self != .covered, scene == .foregroundActive || scene == .foregroundInactive else { return .cancelled }
+        return self == .active && scene == .foregroundActive && pageReady ? .ready : .waiting
+    }
+
+    static func resolve(visible: Bool, phase: ScenePhase, requestingPermission: Bool) -> Self {
+        guard visible else { return .covered }
+        if phase == .active { return .active }
+        return phase == .inactive && requestingPermission ? .permission : .covered
+    }
+}
+
 struct InboxWebPage: UIViewRepresentable {
+    @Environment(\.scenePhase) private var scenePhase
     let origin: URL
+    let isVisible: Bool
     let completion: (Bool) -> Void
     @Environment(\.locale) private var locale
     @Environment(\.colorScheme) private var colorScheme
@@ -154,6 +173,8 @@ struct InboxWebPage: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.allowsInlineMediaPlayback = true
+        configuration.userContentController.addUserScript(WKUserScript(
+            source: "window.startupbotInboxCovered = true", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         configuration.userContentController.add(context.coordinator, name: "startupbotInboxPush")
         configuration.userContentController.add(context.coordinator, name: "startupbotVoice")
         configuration.userContentController.add(context.coordinator, name: "startupbotVoiceCaption")
@@ -183,6 +204,7 @@ struct InboxWebPage: UIViewRepresentable {
     }
 
     func updateUIView(_ view: WKWebView, context: Context) {
+        context.coordinator.setVisible(isVisible, phase: scenePhase)
         view.overrideUserInterfaceStyle = colorScheme == .dark ? .dark : .light
         context.coordinator.setSkin(CompanionAppearance.inboxSkin(for: colorScheme))
     }
@@ -191,6 +213,7 @@ struct InboxWebPage: UIViewRepresentable {
         coordinator.view = nil
         coordinator.readinessCheck = nil
         view.navigationDelegate = nil
+        coordinator.cancelDownloads()
         coordinator.stop()
         view.configuration.userContentController.removeScriptMessageHandler(forName: "startupbotInboxPush")
         view.configuration.userContentController.removeScriptMessageHandler(forName: "startupbotVoice")
@@ -206,12 +229,60 @@ struct InboxWebPage: UIViewRepresentable {
         private let caption = InboxVoiceCaption()
         private var subscription: AnyCancellable?
         private var token: String?
+        private var recordingPrompt: String?
         private var started = false
+        private var listeningReported = false
         private var last = ""
         private var downloads: [ObjectIdentifier: URL] = [:]
+        private var pendingDownloads: [ObjectIdentifier: WKDownload] = [:]
 
         var readinessCheck: UUID?
         private var skin: String?
+        private var visibility = InboxVoiceVisibility.covered
+        private var visibilityUpdate = UUID()
+        private var pageReady = false
+        private var visible: Bool { visibility == .active }
+
+        func setVisible(_ showing: Bool, phase: ScenePhase) {
+            let next = InboxVoiceVisibility.resolve(
+                visible: showing, phase: phase,
+                requestingPermission: dictation.requestingPermission || caption.requestingPermission || recordingPrompt != nil
+            )
+            guard visibility != next else { return }
+            visibility = next
+            if !visible {
+                if next == .covered { stop() }
+                cancelDownloads()
+            }
+            applyVisibility()
+        }
+
+        func cancelDownloads() {
+            let pending = pendingDownloads
+            pendingDownloads.removeAll()
+            for (id, download) in pending {
+                let folder = downloads.removeValue(forKey: id)?.deletingLastPathComponent()
+                download.cancel { _ in
+                    if let folder { try? FileManager.default.removeItem(at: folder) }
+                }
+            }
+        }
+
+        private func applyVisibility() {
+            let update = UUID()
+            visibilityUpdate = update
+            pageReady = false
+            guard let view, trusted(view.url) else { return }
+            if visibility == .permission {
+                view.evaluateJavaScript("window.startupbotInboxCovered = true")
+                return
+            }
+            let covered = visible ? "false" : "true"
+            view.evaluateJavaScript("window.startupbotInboxCovered = \(covered); window.dispatchEvent(new Event('startupbot-inbox-visibility'))") { [weak self] _, error in
+                guard let self, visibilityUpdate == update, visible else { return }
+                pageReady = error == nil
+            }
+        }
 
         func setSkin(_ value: String) {
             guard skin != value, ["daylight", "midnight"].contains(value) else { return }
@@ -255,10 +326,20 @@ struct InboxWebPage: UIViewRepresentable {
             }
             guard message.frameInfo.isMainFrame, trusted(message.frameInfo.request.url), trusted(view?.url), view?.window != nil,
                   let command = message.body as? [String: String], let id = command["id"], UUID(uuidString: id) != nil else { return }
+            if message.name == "startupbotVoice", command["action"] == "recordPrompt" {
+                if visible && token == nil { recordingPrompt = id }
+                return
+            }
+            if message.name == "startupbotVoice", command["action"] == "recordPromptEnded" {
+                if recordingPrompt == id { recordingPrompt = nil }
+                return
+            }
+            let ending = token == id && (command["action"] == "cancel" || command["action"] == "finish")
+            guard visible || (visibility == .permission && ending) else { return }
             switch command["action"] {
             case "caption" where token == nil && message.name == "startupbotVoiceCaption":
                 token = id
-                let accepted = caption.start(language: command["language"] ?? "", pcm: command["pcm"] ?? "") { [weak self] text in
+                let accepted = caption.start(language: TinyDictation.deviceLanguage, pcm: command["pcm"] ?? "") { [weak self] text in
                     guard let self, token == id else { return }
                     caption.stop()
                     token = nil
@@ -272,16 +353,24 @@ struct InboxWebPage: UIViewRepresentable {
             case "start" where token == nil:
                 token = id
                 started = false
+                listeningReported = false
                 last = ""
-                dictation.toggle(capturing: "")
+                send(["phaseFor": id, "phase": "preparing"])
+                dictation.toggle(capturing: "") { [weak self] in
+                    guard let self, token == id, trusted(view?.url) else { return .cancelled }
+                    return visibility.microphone(scene: view?.window?.windowScene?.activationState, pageReady: pageReady)
+                }
                 subscription = dictation.$transcript.combineLatest(dictation.$isStarting, dictation.$isListening, dictation.$error)
                     .receive(on: RunLoop.main)
                     .sink { [weak self] text, starting, listening, error in
-                        self?.update(id: id, text: text, active: starting || listening, failed: error != nil)
+                        self?.update(id: id, text: text, starting: starting, listening: listening, failed: error != nil)
                     }
             case "finish" where token == id:
-                stop()
-                send(["id": id, "status": "done"])
+                if dictation.isListening { dictation.finish() }
+                else {
+                    stop()
+                    send(["id": id, "status": "done"])
+                }
             case "cancel" where token == id:
                 stop()
             default: break
@@ -292,7 +381,7 @@ struct InboxWebPage: UIViewRepresentable {
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             guard action.targetFrame?.isMainFrame == true else { decisionHandler(.cancel); return }
             if action.shouldPerformDownload && action.sourceFrame.isMainFrame && trusted(action.sourceFrame.request.url) {
-                decisionHandler(trustedDownload(action.request.url) ? .download : .cancel)
+                decisionHandler(visible && trustedDownload(action.request.url) ? .download : .cancel)
                 return
             }
             decisionHandler(trusted(action.request.url) ? .allow : .cancel)
@@ -300,6 +389,7 @@ struct InboxWebPage: UIViewRepresentable {
 
         func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
             readinessCheck = nil
+            cancelDownloads()
             stop()
         }
 
@@ -315,6 +405,7 @@ struct InboxWebPage: UIViewRepresentable {
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             guard trusted(webView.url) else { completion(false); return }
+            applyVisibility()
             applySkin()
             // A successful HTTP response may still have an empty body or a missing script.
             let id = UUID()
@@ -344,12 +435,15 @@ struct InboxWebPage: UIViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
+            guard visible, view === webView else { download.cancel { _ in }; return }
+            pendingDownloads[ObjectIdentifier(download)] = download
             download.delegate = self
         }
 
         func download(_ download: WKDownload, decideDestinationUsing response: URLResponse,
                       suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
-            guard trustedDownload(response.url) else { completionHandler(nil); return }
+            guard visible, pendingDownloads[ObjectIdentifier(download)] === download,
+                  trustedDownload(response.url) else { completionHandler(nil); return }
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
             guard (try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)) != nil else {
                 completionHandler(nil)
@@ -362,10 +456,12 @@ struct InboxWebPage: UIViewRepresentable {
         }
 
         func downloadDidFinish(_ download: WKDownload) {
+            pendingDownloads[ObjectIdentifier(download)] = nil
             guard let path = downloads.removeValue(forKey: ObjectIdentifier(download)) else { return }
             var responder: UIResponder? = view
             while let node = responder, !(node is UIViewController) { responder = node.next }
-            guard let controller = responder as? UIViewController, let view else {
+            guard visible, let controller = responder as? UIViewController, controller.presentedViewController == nil,
+                  let view, view.window != nil, trusted(view.url) else {
                 try? FileManager.default.removeItem(at: path.deletingLastPathComponent())
                 return
             }
@@ -379,6 +475,7 @@ struct InboxWebPage: UIViewRepresentable {
         }
 
         func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
+            pendingDownloads[ObjectIdentifier(download)] = nil
             if let path = downloads.removeValue(forKey: ObjectIdentifier(download)) {
                 try? FileManager.default.removeItem(at: path.deletingLastPathComponent())
             }
@@ -388,12 +485,13 @@ struct InboxWebPage: UIViewRepresentable {
                      initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType,
                      decisionHandler: @escaping (WKPermissionDecision) -> Void) {
             let primaryPort = origin.port == 0 ? 443 : origin.port
-            let allowed = frame.isMainFrame && type == .microphone && trusted(frame.request.url)
+            let allowed = visible && frame.isMainFrame && type == .microphone && trusted(frame.request.url)
                 && origin.protocol == "https" && origin.host == self.origin.host && primaryPort == (self.origin.port ?? 443)
             decisionHandler(allowed ? .prompt : .deny)
         }
 
         func stop() {
+            recordingPrompt = nil
             token = nil
             caption.stop()
             subscription?.cancel()
@@ -401,8 +499,13 @@ struct InboxWebPage: UIViewRepresentable {
             dictation.stop()
         }
 
-        private func update(id: String, text: String, active: Bool, failed: Bool) {
+        private func update(id: String, text: String, starting: Bool, listening: Bool, failed: Bool) {
             guard token == id else { return }
+            let active = starting || listening
+            if listening && !listeningReported {
+                listeningReported = true
+                send(["phaseFor": id, "phase": "listening"])
+            }
             if active { started = true }
             if started && text != last && !text.isEmpty {
                 last = text

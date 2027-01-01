@@ -6,6 +6,7 @@ export interface KeptInventory<Service> {
   complete: boolean;
   // Incomplete inventories cannot authorize account changes.
   accountProof?: boolean;
+  legacyBroker?: true;
 }
 
 interface ComparedService {

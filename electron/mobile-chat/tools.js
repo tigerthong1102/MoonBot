@@ -3,6 +3,10 @@ import { installAiRoutines } from "../../apps/ai-pilot/mobile-ai-routine-ui.js";
 
 import {installTranscript} from "./transcript.js";
 
+export function threadLabel(row) {
+  return row.botName && row.botName !== row.title ? row.botName + " · " + row.title : row.title;
+}
+
 export function installAccountTools({ el, t, call, run, read, view, locale, expire, resume, select, resetHistory }) {
   const dialog = el("tools");
   const owner = crypto.randomUUID();
@@ -45,7 +49,7 @@ export function installAccountTools({ el, t, call, run, read, view, locale, expi
   };
   const clearReminders = installReminders(planner);
   const clearSchedules = installAiRoutines(planner);
-  const clearTranscript=installTranscript({el,call,t,expire});
+  const clearTranscript=installTranscript({el,call,t,expire,locale});
   function close() {
     clearTranscript();
     generation++;
@@ -155,7 +159,10 @@ export function installAccountTools({ el, t, call, run, read, view, locale, expi
         const item = document.createElement("li"), button = document.createElement("button");
         button.className = "ui-button";
         button.dir = "auto";
-        button.textContent = hit.snippet || view().threads.find(t => t.id === hit.threadId)?.title;
+        const row = view().threads.find(t => t.id === hit.threadId);
+        if (!row) continue;
+        const title = threadLabel(row);
+        button.textContent = hit.snippet && hit.snippet !== title ? title + " — " + hit.snippet : title;
         button.onclick = () => { close(); select(hit.threadId); };
         item.append(button);
         el("hits").append(item);

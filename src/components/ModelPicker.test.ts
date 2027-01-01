@@ -340,6 +340,20 @@ describe("ModelPicker trigger", () => {
     expect(markup).not.toContain("data-model-account-compact");
   });
 
+  it.each([false, true])("shows only the selected model in the chat header (folded=%s)", folded => {
+    const plan = { ...engine(["low", "high"]), instanceId: "chatgpt", displayName: "ChatGPT plan" };
+    fixture.instances = [plan];
+    const markup = renderToStaticMarkup(createElement(ModelPicker, {
+      chatHeader: true, folded,
+      bot: { ...bot(), modelSelection: { instanceId: plan.instanceId, model: "gpt-5.6", effort: "high" } },
+    }));
+    expect(markup).toContain("data-chat-model");
+    expect(markup).toContain("<bdi>GPT-5.6</bdi>");
+    expect(markup).toContain('aria-label="ChatGPT Plan · GPT-5.6 · High effort"');
+    expect(markup).not.toMatch(/data-model-account|data-model-effort|data-model-variant/);
+    expect(markup.includes("data-folded")).toBe(folded);
+  });
+
   it("visibly identifies the selected account when Claude has multiple instances", () => {
     fixture.instances = [
       { ...engine(), instanceId: "claude-personal", driverKind: "claudeAgent", displayName: "Personal" },
@@ -367,7 +381,7 @@ describe("OpenAI sign-ins in the rail", () => {
     expect(markup.match(/aria-label="OpenAI"/g)).toHaveLength(2);
     expect(markup).toContain('aria-label="OpenAI" aria-pressed="true"');
     expect(markup).not.toContain('aria-label="Codex"');
-    expect(markup).not.toContain('aria-label="ChatGPT plan"');
+    expect(markup).not.toContain('aria-label="ChatGPT Plan"');
     expect(markup.match(/data-rail-key-badge/g)).toHaveLength(1);
   });
 

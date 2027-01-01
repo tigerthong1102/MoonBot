@@ -84,7 +84,7 @@ class NativeAccountLogin internal constructor(private val http: OkHttpClient) {
                 }
                 429 -> throw Failure(Reason.LIMITED)
                 410 -> throw Failure(Reason.EXPIRED)
-                400, 401 -> throw Failure(if ("password" in body) Reason.CREDENTIALS else Reason.CODE)
+                400, 401 -> throw Failure(if ("password" in body && "code" !in body) Reason.CREDENTIALS else Reason.CODE)
                 else -> throw Failure(Reason.UNAVAILABLE)
             }
         }

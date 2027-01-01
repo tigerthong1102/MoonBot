@@ -127,7 +127,7 @@ export const CommandPalette = memo(function CommandPalette({ onOpenChange }: { o
     } else if (entry.kind === "message" || entry.kind === "report") {
       const hit = entry.hit;
       try {
-        await landOnSearchHit(hit, store.state(), dispatch, showThreads);
+        await landOnSearchHit(hit, store.state(), dispatch, showThreads, entry.kind === "message" ? query : undefined);
       } catch (error) {
         dispatch({ type: "error", message: error instanceof Error ? error.message : String(error) });
       }

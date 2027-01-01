@@ -270,7 +270,12 @@ export function createControlPlaneClient({
       payload = await response.json().catch(() => null);
     }
     if (!response.ok) {
-      const rawCode = stringValue(plainObject(payload)?.error);
+      const failure = plainObject(payload)?.error;
+      const transfer = path === "/v1/connections/business" && body?.action === "transfer";
+      const stale = transfer && response.status === 409 && plainObject(failure)?.code === "refresh" &&
+        Object.keys(payload).length === 1 && Object.keys(failure).length === 1;
+      const rawCode = transfer ? (stale ? "refresh" : null)
+        : stringValue(path === "/v1/connections/zalo" ? plainObject(failure)?.code : failure);
       const code = rawCode !== null && /^[a-z0-9_]{1,64}$/.test(rawCode)
         ? rawCode
         : null;
@@ -467,6 +472,19 @@ export function createControlPlaneClient({
       if (!boundedSecret(token)) throw new ControlPlaneError("signed_out", 401);
       const { response, payload } = await request("/v1/friend-invites", { method: "POST", token, body, invitePeer });
       if (response.status !== 202 || payload.accepted !== true) throw new ControlPlaneError("invalid_response");
+    },
+
+    async zaloCounter(token, body) {
+      if (!boundedSecret(token)) throw new ControlPlaneError("signed_out",401);
+      if (!["identity","list","connect","disconnect","catalog","details","prices","applyPrices","preview","transfer","posPrint","posMode"].includes(body.action)) throw new ControlPlaneError("invalid_request",400);
+      const { payload } = await request("/v1/connections/business", {method:"POST",token,body,deadlineMs:55000});
+      return payload;
+    },
+
+    async zaloConnection(token, body) {
+      if (!boundedSecret(token)) throw new ControlPlaneError("signed_out",401);
+      const { payload } = await request("/v1/connections/zalo", {method:"POST",token,body,deadlineMs:30000});
+      return payload;
     },
 
     async discovery(token, body) {

@@ -141,7 +141,8 @@ async function setup(t, plan = commercialPlans[0], followWorkspace = false, prom
     verifyOTP: async (email) => ({ accountToken: email }),
     me: async (email) => ({ id: email.split("@")[0], email }),
   });
-  const stop = startWorkers(ai, billing, () => {}, ai.activate);
+  const activate = t.mock.fn(ai.activate);
+  const stop = startWorkers(ai, billing, () => {}, activate);
   t.after(async () => {
     server.close();
     await stop();
@@ -182,7 +183,7 @@ async function setup(t, plan = commercialPlans[0], followWorkspace = false, prom
     assert.equal(response.status, expected, await response.text());
     await flush();
   }
-  return { ...dodo, post, billing, preflights, ai, url, s, keys, calls, buyer, other, login, profile, checkout, draft, success, webhook };
+  return { ...dodo, post, billing, preflights, ai, activate, url, s, keys, calls, buyer, other, login, profile, checkout, draft, success, webhook };
 }
 
 for (const plan of commercialPlans) {
@@ -294,11 +295,12 @@ test("Dodo scheduled cancellation leaves the paid period usable without renewal"
 });
 
 test("Dodo dispute arriving before the success webhook prevents activation", async (t) => {
-  const { s, payment, checkout, delivery, webhook, success, draft, keys, calls } = await setup(t);
+  const { s, payment, checkout, delivery, webhook, success, draft, keys, calls, activate } = await setup(t);
   assert.equal((await checkout()).status, 200);
   await webhook(delivery("dispute.opened", { payment_id: payment.payment_id, dispute_id: "dp_fixture" }));
   await webhook(success());
   assert.equal(s.current("buyer").frozen, 1);
+  assert.ok(!activate.mock.calls.some(call => call.arguments[0]));
   assert.equal((await draft()).status, 409);
   assert.equal(keys.length, 0);
   assert.equal(calls.length, 0);

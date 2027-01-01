@@ -32,7 +32,7 @@ export function targetsServer(url, serverPort) {
  * `ownerToken()` is the desktop capability, or null while there is none to send. Chromium adds the header below
  * JavaScript, on http: and ws: alike, so a shell using curl cannot impersonate the person at the desktop.
  */
-export function installServerSessions({ app, defaultSession, serverPort, ownerToken, profileReadProof }) {
+export function installServerSessions({ app, defaultSession, serverPort, ownerToken, settingsProof }) {
   defaultSession.webRequest.onBeforeSendHeaders((details, callback) => {
     const token = ownerToken();
     let owns = false;
@@ -41,9 +41,10 @@ export function installServerSessions({ app, defaultSession, serverPort, ownerTo
       owns = token !== null && (target.protocol === "http:" || target.protocol === "ws:") &&
         target.hostname === "127.0.0.1" && Number(target.port || 80) === serverPort();
     } catch {}
-    const profile = owns && details.method === "GET" && details.url === `http://127.0.0.1:${serverPort()}/api/ai-twin`;
+    const origin = `http://127.0.0.1:${serverPort()}`;
+    const twin = owns && details.url.startsWith(origin + "/api/ai-twin");
     callback({ requestHeaders: owns ? { ...details.requestHeaders, [DESKTOP_MUTATION_HEADER]: token,
-      ...(profile && profileReadProof?.(details)) } : details.requestHeaders });
+      ...(twin && settingsProof?.(details, details.url.slice(origin.length))) } : details.requestHeaders });
   });
   app.on("session-created", (created) => {
     if (created === defaultSession) return;

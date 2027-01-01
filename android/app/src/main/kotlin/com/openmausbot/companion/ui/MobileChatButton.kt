@@ -29,6 +29,8 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -134,10 +136,10 @@ internal class MobileCodeRequestModel : ViewModel() {
 internal fun mobileChatOrigin() = personalInboxOrigin(stringResource(R.string.startupbot_mobile_origin))
 
 @Composable
-internal fun MobileChatButton() {
+internal fun MobileChatButton(hasHomeDraft: () -> Boolean = { false }) {
     val origin = mobileChatOrigin() ?: return
     val connection = remember(origin) { Connection.parse(origin.toString()) } ?: return
-    MobileChatEntry(connection)
+    MobileChatEntry(connection, hasHomeDraft = hasHomeDraft)
 }
 
 @Composable
@@ -145,6 +147,7 @@ internal fun MobileChatEntry(
     connection: Connection,
     requestCode: (suspend (String) -> Boolean)? = null,
     requestDevice: suspend (String) -> CompanionClient.MobileDevice = { CompanionClient(connection, null).startMobileDevice(it) },
+    hasHomeDraft: () -> Boolean = { false },
     dialog: LoginDialogHost = { close, body, confirm, dismiss ->
         MobileFormDialog(stringResource(R.string.ui_startupbot), close, body, confirm, dismiss, pinLogin = true)
     },
@@ -152,7 +155,14 @@ internal fun MobileChatEntry(
     var showing by rememberSaveable { mutableStateOf(false) }
     var attemptId by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
     val codeRequest: MobileCodeRequestModel = viewModel()
-    if (!showing) OutlinedButton(onClick = { showing = true }, modifier = Modifier.fillMaxWidth()) {
+    var confirmSignIn by remember(connection) { mutableStateOf(false) }
+    if (confirmSignIn) DiscardEditsDialog(onCancel = { confirmSignIn = false }, onDiscard = {
+        confirmSignIn = false
+        showing = true
+    })
+    if (!showing) OutlinedButton(onClick = {
+        if (hasHomeDraft()) confirmSignIn = true else showing = true
+    }, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.mobile_device_login), textAlign = TextAlign.Center)
     }
     if (showing) MobileEmailLogin(connection, requestCode, requestDevice, codeRequest, attemptId, dialog) {
@@ -206,6 +216,9 @@ internal fun MobileEmailLogin(
     val device = (requestState as? MobileCodeRequestState.Approval)?.device
     var passwordMode by rememberSaveable { mutableStateOf(false) }
     val account = remember(device, passwordMode) { AccountPasswordForm() }
+    var preparedProof by remember(account) { mutableStateOf<PreparedAccountProof?>(null) }
+    var proofFailed by remember(account) { mutableStateOf(false) }
+    var proofAttempt by remember(account) { mutableStateOf(0) }
     var nativeSent by rememberSaveable(device) { mutableStateOf(false) }
     val signingIn = sent || ((nativeSent || passwordMode) && device != null)
     val busy = verifying || requestState == MobileCodeRequestState.Pending
@@ -269,7 +282,8 @@ internal fun MobileEmailLogin(
         TextButton(modifier = actionSize, enabled = !busy, onClick = {
             try { browser.openUri("https://startupbot.ai/$edition/terms/") }
             catch (_: Exception) { error = context.getString(R.string.mobile_browser_unavailable) }
-        }) { Text(stringResource(R.string.startupbot_account_terms), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall) }
+        }) { Text(stringResource(R.string.startupbot_account_terms), textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
     }
 
     dialog(close,
@@ -278,9 +292,12 @@ internal fun MobileEmailLogin(
                 val inputStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr)
                 if (!choosing && !sent && device == null) {
                     val emailFocus = remember { FocusRequester() }
+                    val invalid = error == invalidEmailMessage
                     if (onConnect != null) Text(stringResource(R.string.ui_login_signup_email), style = MaterialTheme.typography.bodyMedium)
                     OutlinedTextField(email, { email = it; error = null }, enabled = !busy, singleLine = true,
                         modifier = Modifier.fillMaxWidth().focusRequester(emailFocus), textStyle = inputStyle,
+                        isError = invalid,
+                        supportingText = if (invalid) ({ Text(invalidEmailMessage, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }) else null,
                         shape = loginFieldShape,
                         label = { Text(stringResource(if (onConnect == null) R.string.mobile_email else R.string.ui_login_your_email)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
@@ -292,8 +309,11 @@ internal fun MobileEmailLogin(
                             choosing = true
                         }
                     }, colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.onSurface, contentColor = MaterialTheme.colorScheme.surface)) {
-                        Text(stringResource(R.string.mobile_device_login), textAlign = TextAlign.Center, fontSize = CompanionType.title)
+                        containerColor = MaterialTheme.colorScheme.onSurface, contentColor = MaterialTheme.colorScheme.surface,
+                        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant)) {
+                        Text(stringResource(R.string.mobile_device_login), textAlign = TextAlign.Center,
+                            fontSize = CompanionType.title, fontWeight = FontWeight.Bold)
                     }
                     if (onConnect != null) ProviderChoices(onConnect) { emailFocus.requestFocus() }
                     accountTerms()
@@ -357,12 +377,26 @@ internal fun MobileEmailLogin(
                         Text(invitation["refNotice"], style = MaterialTheme.typography.bodySmall)
                     }
                 }
-                if (device != null && (!nativeSent || passwordMode) && account.confirmation == null) {
-                    if (account.failed) {
-                        TextButton(onClick = { account.resetCheck() }) { Text(stringResource(R.string.mobile_native_retry)) }
-                    } else if (account.answer.isEmpty()) {
-                        androidx.compose.runtime.key(account.attempt) { HumanCheck(account) }
+                if (device != null && (!nativeSent || passwordMode) && account.confirmation == null && !busy) {
+                    LaunchedEffect(account, proofAttempt) {
+                        try {
+                            val started = android.os.SystemClock.elapsedRealtime()
+                            preparedProof = PreparedAccountProof(account.proof(), started)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: NativeAccountLogin.Failure) {
+                            proofFailed = true
+                        }
                     }
+                    if (proofFailed) {
+                        TextButton(onClick = { proofFailed = false; proofAttempt++ }) {
+                            Text(stringResource(R.string.mobile_native_retry))
+                        }
+                    }
+                }
+                account.pending?.let { result ->
+                    androidx.compose.material3.CircularProgressIndicator()
+                    androidx.compose.runtime.key(result) { HumanCheck(result) }
                 }
                 if (signingIn) {
                     if (account.confirmation == null) {
@@ -390,15 +424,18 @@ internal fun MobileEmailLogin(
                                 if (!account.needsFactor && !passwordMode) KeyboardType.NumberPassword else KeyboardType.Password))
                     }
                 }
-                error?.let { Text(it) }
+                error?.takeUnless { !choosing && !sent && device == null && it == invalidEmailMessage }?.let {
+                    Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error)
+                }
             }
         },
         {
             val grant = device
             val canSubmit = when {
                 account.confirmation != null -> true
-                grant != null && !signingIn -> account.answer.isNotEmpty() && validReferral
-                passwordMode && (account.password.length !in 1..128 || account.answer.isEmpty()) -> false
+                grant != null && (!signingIn || passwordMode) && preparedProof == null -> false
+                grant != null && !signingIn -> validReferral
+                passwordMode && account.password.length !in 1..128 -> false
                 account.needsFactor -> account.factor.isNotBlank()
                 passwordMode -> true
                 else -> code.trim().let { it.length == 8 && it.all { digit -> digit in '0'..'9' } }
@@ -407,6 +444,9 @@ internal fun MobileEmailLogin(
             // Only Privacy can enable account AI sharing. Sign-in never grants it.
             fun submit() {
                 if (verifying || !enabled || (!signingIn && grant == null)) return
+                val prepared = preparedProof
+                preparedProof = null
+                proofAttempt++
                 verifying = true
                 error = null
                 scope.launch {
@@ -416,25 +456,23 @@ internal fun MobileEmailLogin(
                             close()
                         } else {
                             val login = NativeAccountLogin()
+                            val proof = prepared?.resolve(android.os.SystemClock.elapsedRealtime()) { account.proof() }
                             if (!signingIn) {
-                                val delivery = login.send(email.trim(), grant, account.answer, referral)
+                                val delivery = login.send(email.trim(), grant, checkNotNull(proof), referral)
                                 if (delivery == NativeAccountLogin.Delivery.UNCONFIRMED) {
                                     error = context.getString(R.string.mobile_code_uncertain)
                                 }
                                 nativeSent = true
-                                account.resetCheck()
                                 return@launch
                             }
                             if (account.confirmation == null) {
                                 val next = login.confirm(email.trim(), grant, code.trim(), account.password, account.factor.trim(),
-                                    if (passwordMode) account.answer else null, referral)
+                                    if (passwordMode) checkNotNull(proof) else null, referral)
                                 if (next == NativeAccountLogin.Challenge.AUTHENTICATOR) {
                                     account.needsFactor = true
-                                    account.resetCheck()
                                     return@launch
                                 }
                                 account.confirmation = next
-                                account.resetCheck()
                                 if (next == NativeAccountLogin.Challenge.APPROVED) {
                                     account.password = ""
                                     account.factor = ""

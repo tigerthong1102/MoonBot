@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { privateTurnText, withLocalReferences } from "./host/local-memory.ts";
 import type { Message } from "./store.ts";
 import { WorkBotRouter, type WorkBotRoutingDependencies } from "./work-bot-routing.ts";
 
@@ -23,6 +24,49 @@ function fixture() {
 }
 
 describe("work bot request routing", () => {
+  it.each([
+    ["main", "main-thread", true],
+    ["worker", "main-thread", false],
+    ["main", "other-thread", false],
+  ] as const)("keeps the private source through a delayed choice for %s in %s", async (botId, threadId, original) => {
+    const f = fixture();
+    const message = f.message();
+    message.sendId = "send";
+    message.workBotRouting!.sourceBotId = "main";
+    const source = { scope: "ken", kind: "skill", name: "SKILL.md", text: "Orchard reference" };
+    await withLocalReferences("main-thread", "send", [source], () => f.router.classify("main-thread", "source"));
+    expect(f.message().workBotRouting?.state).toBe("waiting_choice");
+    expect(JSON.stringify(f.message())).not.toContain(source.text);
+    let prompt: string | undefined;
+    f.deps.dispatch = async () => {
+      await Promise.resolve();
+      prompt = privateTurnText("main-thread", "send", true, "Follow inventory");
+    };
+    f.deps.decision = async () => ({ state: "chosen", target: { botId, threadId } });
+    await f.router.reconcileChoice("main-thread", "source");
+    expect(prompt).toEqual(original ? expect.stringContaining(source.text) : "Follow inventory");
+    expect(f.message().workBotRouting?.state).toBe("dispatched");
+    expect(JSON.stringify(f.message())).not.toContain(source.text);
+  });
+
+  it("keeps a delayed choice through transcript eviction but not a fresh routing index", async () => {
+    for (const restart of [false, true]) {
+      const f = fixture();
+      f.message().sendId = "local-send";
+      f.message().workBotRouting!.sourceBotId = "main";
+      let key = {};
+      f.deps.choiceKey = () => key;
+      const source = { scope: "ken", kind: "text", name: "notes", text: "Private reminder" };
+      await withLocalReferences("main-thread", "local-send", [source], () => f.router.classify("main-thread", "source"));
+      f.message().workBotRouting = structuredClone(f.message().workBotRouting);
+      if (restart) key = {};
+      let prompt: string | undefined;
+      f.deps.dispatch = async () => { prompt = privateTurnText("main-thread", "local-send", true, "Inventory"); };
+      await f.router.choose("main-thread", "source", "offer", { botId: "main", threadId: "main-thread" });
+      expect(prompt).toEqual(restart ? "Inventory" : expect.stringContaining(source.text));
+    }
+  });
+
   it("does not mark staged work dispatched or retry it after a second choice", async () => {
     const f = fixture();
     await f.router.classify("main-thread", "source");

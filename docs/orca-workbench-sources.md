@@ -27,7 +27,7 @@ Use an isolated fixture as described in [verification](verification/README.md). 
 
 The native apps use StartupBot's own roster and chat identities. The overview keeps every pending request and the first background thread for each bot and room. Expand it to see the other threads. A room and a bot can share a name or identifier without being grouped together. No Orca source, assets or translation of the desktop folding helper is included in the Swift or Kotlin clients. The MIT attribution above applies to the desktop and web components and server ports. The account sync contract, storage and native review screens are StartupBot implementations.
 
-Open **Pinned · Notes** from the sidebar, iPhone Home or **Quick switch** in the Android roster. The shared list can include bots, groups and folders. Add a row, change its position, or mark a text note complete. Opening a matching chat uses the current roster and its existing permissions. A saved label cannot open an arbitrary path or approve work. Use Refresh to reconcile changes on another device. Device-specific favorites remain separate until a person chooses to copy the order. Server bot pins remain authoritative. Only items present in the receiving roster can be applied. Choosing Save in the picker’s Notes preview copies the displayed comments and optional intent. No image, DOM, cookies or unsubmitted chat text accompanies that action.
+Open **Pinned · Notes** from the sidebar or **Quick switch** on mobile. On iOS and Android, open **Settings → Usage and limits** to see the remaining allowance. The Home toolbar has no usage ring. The shared list can include bots, groups and folders. Add a row, change its position, or mark a text note complete. Opening a matching chat uses the current roster and its existing permissions. A saved label cannot open an arbitrary path or approve work. Use Refresh to reconcile changes on another device. Device-specific favorites remain separate until a person chooses to copy the order. Server bot pins remain authoritative. Only items present in the receiving roster can be applied. Choosing Save in the picker’s Notes preview copies the displayed comments and optional intent. No image, DOM, cookies or unsubmitted chat text accompanies that action.
 
 - The personal desktop and its authenticated paired phones share the personal server file. The standalone mobile account and signed-in web app share a separate account workspace through the private browser service binding. The two stores never join based on a display name or email.
 - Personal data persists until removed. The service bounds each record to 64 pins, 24 notes of up to 2,048 UTF-16 units each, and 96 KiB total. A stale write returns 409. Reload before editing again. A changed original cannot be overwritten by resubmitting its stale edit.
@@ -38,3 +38,27 @@ Open **Pinned · Notes** from the sidebar, iPhone Home or **Quick switch** in th
 Use synthetic workspaces. Save a note and a pin in one client, reload in the other, reorder, and complete the note. Verify an attempt to save an older revision fails. Repeat after signing out and switching accounts. Reject temporary web sessions, review gateways, unpaired access, shared installations, and cross-origin writes. Verify that protected requests are still handled only by the correct conversation. Run the browser workspace tests, mobile service fixture, React DOM suites, CompanionCore, simulator UI suite and Android tests before release.
 
 The authenticated web worker and the owned mobile gateway must use the same issuer and the existing private BROWSER_HISTORY binding described in the [web account history deployment notes](../cloudflare/browser-app/README.md). Qualify the actual worker and account deletion behavior before enabling production. Missing bindings fail closed. Reverting the UI and service changes leaves the versioned workspace data intact.
+
+### Keyboard and session checks
+
+In Keyboard Shortcuts, search for Browser. Assign a different letter to each
+annotation action, disable one or reset all three. Verify the default A on
+the picker button, G for element selection and D for drawing. The bindings
+apply only to focused tools. Verify that holding a key, using a modifier
+or composing text never switches tools. The choices stay on this device.
+This uses StartupBot's own shortcut preferences and picker controls.
+
+Open Pinned · Notes in two windows on the same origin. Save a change in one
+and confirm the other window reloads its own authenticated copy. A hidden
+window refreshes on return. The broadcast contains only a null signal.
+Review data never travels over this channel. Verify a rejected session
+clears the displayed notes and edit text. For a different device, refresh
+the shelf explicitly. Account closure at the mobile gateway leaves a
+separate web review task for the verified operator.
+
+On iOS and Android, enter a new note and also try editing an existing note.
+Close, background dismissal of the sheet and navigation through a pin must
+protect the draft until Save or Cancel. A failed request must leave Cancel
+available. Check that a note being edited cannot be removed or marked complete
+under that edit. Reopen a saved note, refresh, then open a pinned chat and
+verify both the selected bot and its thread.

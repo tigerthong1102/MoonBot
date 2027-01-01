@@ -15,6 +15,13 @@ export function zaloSetupCommand(input) {
 
 // Match an explicit owner request only. A navigation link may focus a format, never trigger a download.
 const reportType=word=>({excel:"xlsx",word:"docx",note:"txt","ghi chu":"txt",xlm:"xml"})[word] || word;
+export function zaloExportTarget(input,format) {
+  return format==="xml" && /\bxlm\b/i.test(input)?"xlm":format;
+}
+export function zaloExportQuestion(english) {
+  return english?"Did you mean to export an XML file? (I read “XLM” as “XML”.)":
+    "Bạn muốn xuất tệp XML phải không? (Mình hiểu “XLM” là “XML”.)";
+}
 export function zaloReportCommand(input) {
   if (typeof input!=="string" || input.length>120 || /[\r\n]/.test(input)) return;
   const text=input.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replaceAll("đ","d").trim().replace(/[.!]+$/,"").replace(/\s+/g," ");
@@ -24,12 +31,12 @@ export function zaloReportCommand(input) {
   if(en)return reportType(en[1]);
 }
 export function zaloOrdersCommand(input) {
-  if (input.length>120 || /[\r\n]/.test(input)) return false;
+  if (typeof input!=="string" || input.length>120 || /[\r\n]/.test(input)) return false;
   const text=input.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replaceAll("đ","d").trim().replace(/[.!]+$/,"").replace(/\s+/g," ");
   const work=text.replace(/^ken(?: oi)?[, ]+/,"").replace(/^hom nay /,"").replace(/\?$/,"");
   if(/^(?:please )?(?:show|open|manage|review)(?: my)? zalo (?:orders|tasks)$/.test(work))return true;
   if(/^(?:zalo (?:co )?(?:viec gi can lam|can lam gi|viec can lam|don nao can xu ly)|(?:co )?(?:viec gi can lam|can lam gi|viec can lam|don nao can xu ly)(?: tren)? zalo)$/.test(work)) return true;
-  return /^(?:(?:hay|giup toi) )?(?:mo|quan ly|xem|thu)(?: quay)? don(?: hang)?(?: tren| qua)? zalo$/.test(text);
+  return /^(?:(?:hay|giup toi) )?(?:mo|quan ly|xem|thu)(?: quay)? don(?: hang)?(?: tren| qua)? zalo$/.test(work);
 }
 
 const oneDay=86400000;
@@ -51,6 +58,26 @@ export function businessPeriod(input="all",now=Date.now()) {
   return {key:value,label,start,end:Math.min(now+1,end),today};
 }
 
+const relativePeriod=new Map([["hom nay","today"],["hom qua","yesterday"],["thang nay","month"],["thang truoc","last-month"],["thang vua roi","last-month"],
+    ["nam nay","year"],["nam ngoai","last-year"],["nam truoc","last-year"],["tu truoc den nay","all"],["tat ca","all"],["toan bo","all"]]);
+
+// A short reconciliation question opens one period, with no model or mutation.
+// Reject a second date, unknown clauses and requests to contact a customer.
+function salesQuestion(text,now){
+  const en=/^how much (?:did i (?:sell|collect)|is outstanding|have i (?:sold|collected)) on zalo (today|yesterday|this month|last month|this year|last year)$/.exec(text);
+  if(en){
+    const period=({"this month":"month","last month":"last-month","this year":"year","last year":"last-year"})[en[1]]??en[1];
+    return {period:businessPeriod(period,now).key};
+  }
+  const vn=text.replace(/(?:^| )(?:tren )?zalo(?= |$)/," ").trim().replace(/ +/g," ");
+  const when=/(?:^| )(hom nay|hom qua|thang nay|thang truoc|nam nay|nam ngoai)(?= |$)/.exec(vn);
+  if(!when)return;
+  const rest=vn.replace(when[0]," ").trim().replace(/ +/g," ");
+  const parts=rest.replaceAll("khach con no","con no").split(/ (?:va )?(?=(?:con (?:no|phai thu)|da thu) )/);
+  if(parts.length>3 || !parts.every(part=>/^(?:ban(?: duoc)?|thu(?: duoc| ve)?|da thu|con no|con phai thu|doanh thu)(?: la)? (?:bao nhieu|may dong)(?: tien)?$/.test(part)))return;
+  return {period:businessPeriod(relativePeriod.get(when[1]),now).key};
+}
+
 export function zaloFinanceCommand(input,now=Date.now()) {
   if(typeof input!=="string" || input.length>200 || /[\r\n]/.test(input)) return;
   const text=input.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replaceAll("đ","d").trim()
@@ -59,15 +86,17 @@ export function zaloFinanceCommand(input,now=Date.now()) {
     .replace(/^(?:cho (?:toi|minh) (?:biet |xem |hoi )?|giup (?:toi|minh) )/,"")
     .replace(/ (?:nhe|giup toi|cho toi|giup minh|cho minh)$/,"");
   // Everyday owner questions open the ledger only. No collections, sends or shift changes.
+  const quick=salesQuestion(text,now);
+  if(quick)return quick;
   const daily=/^(?:hom nay |zalo hom nay )?(?:ban duoc bao nhieu(?: tien)?|thu duoc bao nhieu(?: tien)?|da thu bao nhieu(?: tien)?|ai con no(?: tien)?|con bao nhieu tien (?:can hoan|thu ho|coc|chua thu)|doi soat cuoi ngay|xem so cuoi ngay)(?: (?:tren )?zalo)?(?: hom nay)?$/.test(text);
   if(daily && /\b(?:zalo|hom nay|cuoi ngay)\b/.test(text))return {period:localDay(now)};
-  if(/^(?:how much (?:did i (?:sell|collect)|is outstanding) on zalo today|who still owes me on zalo|show (?:my )?zalo (?:deposits|refunds|cash on delivery) today)$/.test(text))return {period:localDay(now)};
-  const query=/^(?:(?:show|check|summarize|export)(?: my)? )?zalo (?:revenue|sales|receivables|outstanding payments)(?: for)?(?: (today|yesterday|this month|last month|this year|last year|all time|20\d\d(?:-\d\d(?:-\d\d)?)?))?(?: (?:as|to) (excel|word|pdf|txt|xml|docx|xlsx))?$/.exec(text);
+  if(/^(?:who still owes me on zalo|show (?:my )?zalo (?:deposits|refunds|cash on delivery) today)$/.test(text))return {period:localDay(now)};
+  const query=/^(?:(?:show|check|summarize|export)(?: my)? )?zalo (?:revenue|sales|receivables|outstanding payments)(?: for)?(?: (today|yesterday|this month|last month|this year|last year|all time|20\d\d(?:-\d\d(?:-\d\d)?)?))?(?: (?:as|to) (excel|word|pdf|txt|xml|xlm|docx|xlsx))?$/.exec(text);
   if(query) {
     const key=({"this month":"month","last month":"last-month","this year":"year","last year":"last-year","all time":"all"})[query[1]] ?? query[1] ?? "all";
     return {period:businessPeriod(key,now)?.key ?? "invalid",format:query[2]?reportType(query[2]):undefined};
   }
-  if(!/^(?:xuat |luu |xem |kiem tra |bao cao |tinh |tong ket |tong hop |thong ke |tong |doanh thu|cong no|khach (?:con )?no|tien (?:da thu|hang)|da thu|con phai thu|hom nay |hom qua |thang |nam )/.test(text)) return;
+  if(!/^(?:zalo |xuat |luu |xem |kiem tra |bao cao |tinh |tong ket |tong hop |thong ke |tong |doanh thu|cong no|khach (?:con )?no|tien (?:da thu|hang)|da thu|con phai thu|hom nay |hom qua |thang |nam )/.test(text)) return;
   let rest=text,format;
   const file=/^(?:xuat|luu) (.+?) (?:ra |vao |thanh |sang )?(?:file |tep )?(excel|word|xlsx|docx|txt|ghi chu|note|pdf|xml|xlm)$/.exec(rest);
   if(file) {
@@ -81,9 +110,7 @@ export function zaloFinanceCommand(input,now=Date.now()) {
   if(!/^(?:doanh thu|tien hang|tien da thu|da thu|cong no|khach (?:con )?no|con phai thu|no phai thu)(?: (?:va )?(?:doanh thu|cong no|tien da thu|da thu|con phai thu))*$/.test(rest) &&
      !(date && /^(?:so|so van hanh|bao cao|don hang|tong ket)$/.test(rest))) return;
   const d=date?.[1]?.replace(/^ngay /,"") || "toan bo";
-  const rel=new Map([["hom nay","today"],["hom qua","yesterday"],["thang nay","month"],["thang truoc","last-month"],["thang vua roi","last-month"],
-    ["nam nay","year"],["nam ngoai","last-year"],["nam truoc","last-year"],["tu truoc den nay","all"],["tat ca","all"],["toan bo","all"]]);
-  let period=rel.get(d);
+  let period=relativePeriod.get(d);
   if (!period) {
     const val=d.replace(/^(?:nam|thang) /,"").replace(" nam "," ");
     const fields=val.split(/[ /-]/);

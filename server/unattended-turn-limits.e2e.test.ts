@@ -35,9 +35,10 @@ async function launch(env: NodeJS.ProcessEnv) {
   const bot = (await runControlOmb(["new-bot", "--name", "Night bot", "--url", url]) as any).bot;
   const play = async (name: string, calls: object[], until: (run: any, made: number) => boolean) => {
     writeFileSync(script, held(calls));
-    const { routine } = await api("POST", "/api/routines", { name, prompt: "Tidy the repository.", botId: bot.id, schedule: { type: "cron", expression: "0 3 * * *", timeZone: "Europe/London" } });
-    await api("POST", `/api/routines/${routine.id}/run`);
-    const run = async () => (await api("GET", "/api/routines")).runs.find((candidate: any) => candidate.routineId === routine.id);
+    const { routine } = await api("POST", "/api/routines", { name, prompt: "Tidy the repository.", botId: bot.id, enabled: false, schedule: { type: "cron", expression: "0 3 * * *", timeZone: "Europe/London" } });
+    const { run: started } = await api("POST", `/api/routines/${routine.id}/run`);
+    expect(started).toMatchObject({ manual: true, routineId: routine.id });
+    const run = async () => (await api("GET", "/api/routines")).runs.find((candidate: any) => candidate.id === started.id && candidate.routineId === routine.id);
     const rows = async () => { const row = await run(); return row?.threadId ? (await api("GET", `/api/threads/${row.threadId}/messages?limit=200`)).messages as any[] : []; };
     const made = async () => (await rows()).filter((message) => message.kind === "activity" && message.tool?.name === "Bash").length;
     await expect.poll(async () => until(await run(), await made()), { timeout: hostTimeout(60_000), interval: 250 }).toBe(true);

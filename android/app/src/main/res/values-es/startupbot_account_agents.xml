@@ -2,7 +2,7 @@
     <string name="account_agent_new">Nuevo AI Agent</string>
     <string name="account_agent_name">Nombre del AI Agent</string>
     <string name="account_group_name">Nombre del grupo</string>
-    <string name="account_group_member_help">Elige entre 2 y 12 AI Agents de tu cuenta.</string>
+    <string name="account_group_member_help">Selecciona al menos 2 AI Agents.</string>
     <string name="account_group_default_responder">AI Agent que responde por defecto</string>
     <string name="account_group_managed">Grupo gestionado · Responde un AI Agent seleccionado por turno</string>
     <string name="account_group_unavailable">Esta conversación no está disponible. Vuelve a los grupos e inténtalo de nuevo.</string>

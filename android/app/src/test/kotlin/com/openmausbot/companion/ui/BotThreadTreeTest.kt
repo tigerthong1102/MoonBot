@@ -116,7 +116,9 @@ class BotThreadTreeTest {
             })
         }
         compose.onNodeWithText("Waiting on you").assertIsDisplayed()
-        compose.onNodeWithText("Unread").assertIsDisplayed()
+        val second = compose.onNodeWithTag("thread.second").assertIsDisplayed().fetchSemanticsNode()
+        assertEquals("Unread", second.config[androidx.compose.ui.semantics.SemanticsProperties.StateDescription])
+        compose.onNodeWithText("Unread").assertDoesNotExist()
         compose.onNodeWithTag("thread.second").performClick()
         assertEquals("second", opened?.threadId)
         assertTrue(opened!!.busy)

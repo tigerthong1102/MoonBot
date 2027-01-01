@@ -204,9 +204,8 @@ private fun MisaVerificationDialog(current: () -> Boolean, dismiss: () -> Unit) 
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(MISA_NAME, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                            TextButton(onClick = ::close) {
-                                Text(stringResource(if (idle) R.string.ui_close else R.string.ui_cancel))
-                            }
+                            if (idle) SheetCloseButton(::close)
+                            else TextButton(onClick = ::close) { Text(stringResource(R.string.ui_cancel)) }
                         }
                         if (idle && outcome != true) {
                             MisaSetupHelp(appId.isEmpty() && company.isEmpty() && code.isEmpty(), current) { fields ->

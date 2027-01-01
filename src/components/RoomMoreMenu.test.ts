@@ -100,6 +100,27 @@ describe("RoomMoreMenu, the Room panel's round ⋯", () => {
     expect(menuOf(used).trigger).not.toContain("text-accent");
   });
 
+  it("keeps an empty task's review reachable after a feed post creates a sibling", () => {
+    fixture.feed = true;
+    const empty = room({ messages: [], tasks: [task("launch", "Launch plan", 3)], kenReviewsAvailable: true });
+    expect(menuOf(empty).items.map(entry => entry.key)).toEqual(["status", "new-thread"]);
+    fixture.threadsShown = true;
+    expect(item(empty, "status").label).toBe("Status");
+    const siblings = room({ ...empty, tasks: room().tasks });
+    expect(item(siblings, "status")).toMatchObject({ label: "Status", subtitle: "Launch plan" });
+    const notice = { ...hello, kind: "activity" as const, role: "bot" as const };
+    const partial = { ...hello, role: "bot" as const, turnId: "running" };
+    expect(item({ ...siblings, messages: [notice, partial] }, "status").label).toBe("Status");
+    expect(item({ ...siblings, messages: [notice, { ...partial, turnTerminal: true }] }, "status")).toBeUndefined();
+    expect(item({ ...siblings, messages: [hello] }, "status")).toBeUndefined();
+    expect(item({ ...siblings, tasks: [task("other", "Posted", 4)] }, "status")).toBeUndefined();
+    for (const patch of [
+      { dm: true }, { kenReviewsAvailable: false }, { threadId: "other" }, { tasks: [] },
+      { messages: [hello] }, { hasMore: true },
+      { tasks: [task("launch", "Archived", 1, { archivedAt: 2 })] },
+    ]) expect(item(room({ ...empty, ...patch }), "status")).toBeUndefined();
+  });
+
   it("offers Status only for the visible conversation's active room task", () => {
     expect(item(room(), "status").label).toBe("Status");
     expect(item(room({ threadId: "missing" }), "status")).toBeUndefined();

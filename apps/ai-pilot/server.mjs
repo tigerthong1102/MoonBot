@@ -232,6 +232,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     opcOwners: process.env.STARTUPBOT_OPC_PILOT_OWNERS?.split(",").map(id => id.trim()).filter(Boolean),
     mobileReminderEditing: process.env.STARTUPBOT_MOBILE_REMINDER_EDITING === "1",
     mobileOrigin: process.env.STARTUPBOT_MOBILE_ORIGIN,
+    mobilePlus: process.env.STARTUPBOT_MOBILE_PLUS === "1",
     accountOrigin: process.env.STARTUPBOT_PILOT_ACCOUNT_ORIGIN,
     stripeKey: process.env.STRIPE_TEST_KEY,
     webhookSecret: process.env.STRIPE_TEST_WEBHOOK_SECRET,

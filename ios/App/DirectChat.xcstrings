@@ -1,6 +1,90 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "API fallback": {"extractionState": "manual", "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "API fallback"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "API dự phòng"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Ersatz-API"}},
+        "es": {"stringUnit": {"state": "translated", "value": "API de respaldo"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "API de secours"}},
+        "it": {"stringUnit": {"state": "translated", "value": "API di riserva"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "API de reserva"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Zapasowe API"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Резервный API"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Резервний API"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Yedek API"}},
+        "id": {"stringUnit": {"state": "translated", "value": "API cadangan"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "बैकअप API"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "API پشتیبان"}},
+        "th": {"stringUnit": {"state": "translated", "value": "API สำรอง"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "予備の API"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "예비 API"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "备用 API"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "備用 API"}}
+    }},
+    "For this chat only. When your plan runs out, open a new API chat before sending. Nothing is forwarded. API charges may apply.": {"extractionState": "manual", "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "For this chat only. When your plan runs out, open a new API chat before sending. Nothing is forwarded. API charges may apply."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Chỉ trong cuộc trò chuyện này. Khi gói hết hạn mức, ứng dụng mở cuộc trò chuyện API mới trước khi gửi. Không nội dung nào được chuyển tiếp. API có thể tính phí."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Nur für diesen Chat. Ist das Kontingent aufgebraucht, öffnet sich vor dem Senden ein neuer API-Chat. Es wird nichts weitergeleitet. API-Kosten sind möglich."}},
+        "es": {"stringUnit": {"state": "translated", "value": "Solo para este chat. Cuando se agote tu cuota, se abrirá un nuevo chat de API antes de enviar. No se reenviará nada. La API puede generar cargos."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Pour cette discussion uniquement. Une fois le quota épuisé, une nouvelle discussion via API s’ouvre avant l’envoi. Rien n’est transféré. Des frais d’API peuvent s’appliquer."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Solo per questa chat. Esaurita la quota, prima dell’invio si apre una nuova chat API. Non viene inoltrato nulla. L’API può comportare costi."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Apenas neste chat. Quando a cota acabar, um novo chat via API será aberto antes do envio. Nada será encaminhado. O uso da API pode gerar cobranças."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Tylko w tym czacie. Po wyczerpaniu limitu przed wysłaniem otworzy się nowy czat przez API. Nic nie zostanie przekazane. Korzystanie z API może być płatne."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Только для этого чата. Когда лимит исчерпан, перед отправкой откроется новый чат через API. Данные не пересылаются. За API может взиматься плата."}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Лише для цього чату. Коли ліміт вичерпано, перед надсиланням відкриється новий чат через API. Нічого не пересилається. За API може стягуватися плата."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Yalnızca bu sohbet için. Kota bittiğinde göndermeden önce yeni bir API sohbeti açılır. Hiçbir içerik aktarılmaz. API kullanımı ücretli olabilir."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Hanya untuk obrolan ini. Saat kuota habis, obrolan API baru dibuka sebelum pengiriman. Tidak ada konten yang diteruskan. Biaya API mungkin berlaku."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "सिर्फ़ इस चैट के लिए। कोटा खत्म होने पर भेजने से पहले नई API चैट खुलेगी। कुछ भी आगे नहीं भेजा जाएगा। API शुल्क लग सकता है।"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "فقط برای این گفتگو. با اتمام سهمیه، پیش از ارسال یک گفتگوی جدید از طریق API باز می‌شود. چیزی منتقل نمی‌شود. استفاده از API ممکن است هزینه داشته باشد."}},
+        "th": {"stringUnit": {"state": "translated", "value": "เฉพาะแชตนี้ เมื่อโควตาหมด ระบบจะเปิดแชต API ใหม่ก่อนส่ง โดยไม่ส่งต่อเนื้อหาใด ๆ การใช้ API อาจมีค่าใช้จ่าย"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "このチャットのみ有効です。プランの上限に達すると、送信前に新しい API チャットが開きます。内容は転送されません。API の利用料がかかる場合があります。"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "이 채팅에만 적용됩니다. 사용량 한도에 도달하면 전송 전에 새 API 채팅이 열립니다. 내용은 전달되지 않습니다. API 요금이 발생할 수 있습니다."}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "仅对本次聊天有效。套餐额度用尽时，发送前会打开新的 API 聊天。不会转发任何内容。使用 API 可能产生费用。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "僅對本次聊天有效。方案額度用盡時，傳送前會開啟新的 API 聊天。不會轉傳任何內容。使用 API 可能產生費用。"}}
+    }},
+    "Choose a model that supports images.": {"extractionState": "manual", "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Choose a model that supports images."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Chọn mô hình hỗ trợ hình ảnh."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Wähle ein Modell, das Bilder unterstützt."}},
+        "es": {"stringUnit": {"state": "translated", "value": "Elige un modelo que admita imágenes."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Choisissez un modèle compatible avec les images."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Scegli un modello che supporti le immagini."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Escolha um modelo compatível com imagens."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Wybierz model obsługujący obrazy."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Выберите модель с поддержкой изображений."}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Виберіть модель із підтримкою зображень."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Görselleri destekleyen bir model seçin."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Pilih model yang mendukung gambar."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "ऐसा मॉडल चुनें जो तस्वीरों का समर्थन करता हो।"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "مدلی را انتخاب کنید که از تصویر پشتیبانی کند."}},
+        "th": {"stringUnit": {"state": "translated", "value": "เลือกรุ่นที่รองรับรูปภาพ"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "画像に対応したモデルを選択してください。"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "이미지를 지원하는 모델을 선택하세요."}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "请选择支持图片的模型。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "請選擇支援圖片的模型。"}}
+    }},
+    "Attachments exceed the limit. Remove a file or use smaller photos.": {"extractionState": "manual", "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Attachments exceed the limit. Remove a file or use smaller photos."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Tệp đính kèm vượt giới hạn. Hãy bỏ bớt tệp hoặc dùng ảnh nhỏ hơn."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Die Anhänge überschreiten das Limit. Entferne eine Datei oder verwende kleinere Fotos."}},
+        "es": {"stringUnit": {"state": "translated", "value": "Los archivos adjuntos superan el límite. Quita un archivo o usa fotos más pequeñas."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Les pièces jointes dépassent la limite. Retirez un fichier ou utilisez des photos plus petites."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Gli allegati superano il limite. Rimuovi un file o usa foto più piccole."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Os anexos excedem o limite. Remova um arquivo ou use fotos menores."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Załączniki przekraczają limit. Usuń plik lub użyj mniejszych zdjęć."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Вложения превышают лимит. Удалите файл или используйте фотографии меньшего размера."}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Вкладення перевищують ліміт. Видаліть файл або використайте менші фотографії."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Ekler sınırı aşıyor. Bir dosyayı kaldırın veya daha küçük fotoğraflar kullanın."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Lampiran melebihi batas. Hapus satu berkas atau gunakan foto yang lebih kecil."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "अटैचमेंट की सीमा पार हो गई है। कोई फ़ाइल हटाएँ या छोटी फ़ोटो इस्तेमाल करें।"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "پیوست‌ها از حد مجاز بیشترند. یک فایل را حذف کنید یا از عکس‌های کوچک‌تر استفاده کنید."}},
+        "th": {"stringUnit": {"state": "translated", "value": "ไฟล์แนบเกินขีดจำกัด โปรดนำไฟล์ออกหรือใช้รูปที่เล็กลง"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "添付ファイルが上限を超えています。ファイルを削除するか、小さい写真を使用してください。"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "첨부 파일이 한도를 초과했습니다. 파일을 삭제하거나 더 작은 사진을 사용하세요."}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "附件超出限制。请移除一个文件或使用尺寸更小的照片。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "附件超出限制。請移除一個檔案或使用尺寸較小的照片。"}}
+    }},
     "Chat with your API key": {
       "extractionState": "manual",
       "localizations": {
@@ -116,125 +200,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "使用自己的 API 金鑰聊天"
-          }
-        }
-      }
-    },
-    "No StartupBot account or computer needed.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No StartupBot account or computer needed."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Không cần tài khoản StartupBot hay máy tính."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Du brauchst weder ein StartupBot-Konto noch einen Computer."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No necesitas una cuenta de StartupBot ni un ordenador."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aucun compte StartupBot ni ordinateur requis."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Non servono un account StartupBot né un computer."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Você não precisa de uma conta StartupBot nem de um computador."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nie potrzebujesz konta StartupBot ani komputera."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Аккаунт StartupBot и компьютер не нужны."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Обліковий запис StartupBot і комп’ютер не потрібні."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "StartupBot hesabı veya bilgisayar gerekmez."
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Anda tidak memerlukan akun StartupBot atau komputer."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "StartupBot खाते या कंप्यूटर की ज़रूरत नहीं है।"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "به حساب StartupBot یا رایانه نیاز ندارید."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ไม่ต้องใช้บัญชี StartupBot หรือคอมพิวเตอร์"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "StartupBotアカウントやパソコンは不要です。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "StartupBot 계정이나 컴퓨터가 필요하지 않습니다."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无需 StartupBot 账号或电脑。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "無須 StartupBot 帳號或電腦。"
           }
         }
       }
@@ -2734,6 +2699,245 @@
           "stringUnit": {
             "state": "translated",
             "value": "使用電子郵件登入"
+          }
+        }
+      }
+    },
+    "Subscriptions": {"extractionState": "manual", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Subscriptions"}}, "vi": {"stringUnit": {"state": "translated", "value": "Gói thuê bao"}}, "de": {"stringUnit": {"state": "translated", "value": "Abonnements"}}, "es": {"stringUnit": {"state": "translated", "value": "Suscripciones"}}, "fr": {"stringUnit": {"state": "translated", "value": "Abonnements"}}, "hi": {"stringUnit": {"state": "translated", "value": "सदस्यताएँ"}}, "ja": {"stringUnit": {"state": "translated", "value": "サブスクリプション"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Assinaturas"}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "订阅"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "訂閱"}}, "uk": {"stringUnit": {"state": "translated", "value": "Підписки"}}, "tr": {"stringUnit": {"state": "translated", "value": "Abonelikler"}}, "pl": {"stringUnit": {"state": "translated", "value": "Subskrypcje"}}, "ru": {"stringUnit": {"state": "translated", "value": "Подписки"}}, "it": {"stringUnit": {"state": "translated", "value": "Abbonamenti"}}, "ko": {"stringUnit": {"state": "translated", "value": "구독"}}, "id": {"stringUnit": {"state": "translated", "value": "Langganan"}}, "th": {"stringUnit": {"state": "translated", "value": "การสมัครใช้บริการ"}}, "fa": {"stringUnit": {"state": "translated", "value": "اشتراک‌ها"}}}},
+    "Using a subscription? Connect on your computer first, then pair your phone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Using a subscription? Connect on your computer first, then pair your phone."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dùng gói thuê bao? Kết nối trên máy tính trước, rồi ghép với điện thoại."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du nutzt ein Abo? Verbinde es zuerst am Computer und kopple dann dein Smartphone."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Usas una suscripción? Conéctala primero en el ordenador y luego vincula el teléfono."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous avez un abonnement ? Connectez-le sur votre ordinateur, puis associez votre téléphone."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hai un abbonamento? Collegalo prima sul computer, poi abbina il telefono."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa uma assinatura? Conecte-a primeiro no computador e depois pareie o celular."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masz subskrypcję? Połącz ją na komputerze, a potem sparuj telefon."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Есть подписка? Подключите её на компьютере, затем привяжите телефон."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Маєте підписку? Підключіть її на комп’ютері, а потім прив’яжіть телефон."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aboneliğiniz mi var? Önce bilgisayarda bağlayın, sonra telefonunuzu eşleyin."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pakai langganan? Hubungkan dulu di komputer, lalu pasangkan ponsel Anda."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "सदस्यता है? पहले कंप्यूटर पर कनेक्ट करें, फिर फ़ोन को उससे जोड़ें।"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اشتراک دارید؟ ابتدا در رایانه متصل شوید، سپس گوشی را با آن جفت کنید."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "มีแพ็กเกจอยู่แล้วใช่ไหม เชื่อมต่อบนคอมพิวเตอร์ก่อน แล้วจับคู่กับโทรศัพท์"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サブスクリプションを使うには、まずパソコンで接続し、次にスマートフォンをペアリングしてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "구독을 사용하시나요? 컴퓨터에서 먼저 연결한 다음 휴대폰을 페어링하세요."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用订阅？请先在电脑上连接订阅，再与手机配对。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用訂閱？請先在電腦上連結訂閱，再與手機配對。"
+          }
+        }
+      }
+    },
+    "Connect AI to get started": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect AI to get started"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kết nối AI để bắt đầu"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zum Starten KI verbinden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conecta una IA para empezar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connectez une IA pour commencer"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collega un’IA per iniziare"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conecte uma IA para começar"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Połącz się z AI, aby zacząć"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключите ИИ, чтобы начать"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Підключіть ШІ, щоб почати"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Başlamak için bir yapay zekâ bağlayın"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hubungkan AI untuk memulai"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "शुरू करने के लिए AI कनेक्ट करें"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "برای شروع، به هوش مصنوعی متصل شوید"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เชื่อมต่อ AI เพื่อเริ่มต้น"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI に接続して始めましょう"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI를 연결하고 시작하세요"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接 AI 即可开始"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "連接 AI 即可開始"
           }
         }
       }

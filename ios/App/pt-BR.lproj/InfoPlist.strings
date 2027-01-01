@@ -2,4 +2,3 @@
 "NSCameraUsageDescription" = "O StartupBot usa a câmera apenas para escanear o código QR de pareamento exibido no computador.";
 "NSMicrophoneUsageDescription" = "O StartupBot usa o microfone quando você dita mensagens ou grava mensagens de voz.";
 "NSSpeechRecognitionUsageDescription" = "Com o StartupBot, você pode ditar mensagens. O reconhecimento de fala é feito no aparelho quando há suporte para esse recurso. Caso contrário, o áudio pode ser enviado à Apple para reconhecimento de fala.";
-"NSFaceIDUsageDescription" = "Desbloqueie a conversa privada com o AI Twin neste celular.";

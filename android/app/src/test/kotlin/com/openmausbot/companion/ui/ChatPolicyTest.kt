@@ -14,6 +14,7 @@ import com.openmausbot.companion.core.OptionCard
 import com.openmausbot.companion.core.Reaction
 import com.openmausbot.companion.core.Room
 import com.openmausbot.companion.core.chat
+import com.openmausbot.companion.core.chatSummaries
 import com.openmausbot.companion.core.target
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -197,6 +198,26 @@ class ConversationResolutionTest {
     }
 
     @Test
+    fun recentGroupKeepsTheSelectedThreadAndItsOwnReadStateAfterRestoration() {
+        val history = BotTask("other", "Another", 1.0, unread = true, lastReadMessageId = "seen")
+        val active = room().copy(tasks = listOf(BotTask("thread-room-1", "First", 0.0), history), unread = false)
+        val state = CompanionState(rooms = listOf(active), cursor = hydrated)
+        val chat = requireNotNull(state.chat(ChatTarget.Room(active.id, "other")))
+        val nav = CompanionNavigator()
+        nav.openRecent(chat)
+        val restored = CompanionNavigator.decode(CompanionNavigator.encode(nav.stack)).last() as Destination.Chat
+        val selected = (ThreadResolution.resolve(state, restored) as ThreadResolution.Result.Open).chat as Chat.RoomChat
+        assertEquals("other", selected.threadId)
+        assertEquals("seen", selected.room.lastReadMessageId)
+        assertTrue(selected.unread)
+        assertFalse(active.unread)
+        for (tasks in listOf(emptyList(), listOf(history.copy(privateConversation = true)))) {
+            val changed = state.copy(rooms = listOf(active.copy(tasks = tasks)))
+            assertEquals(ThreadResolution.Result.Gone, ThreadResolution.resolve(changed, restored))
+        }
+    }
+
+    @Test
     fun `a room destination follows its shared task while explicit history targets stay pinned`() {
         val original = room().copy(tasks = listOf(
             BotTask("thread-room-1", "First", 0.0), BotTask("next", "Next", 1.0),
@@ -283,6 +304,47 @@ class TranscriptLayoutTest {
 }
 
 class SearchPolicyTest {
+    @Test
+    fun usageLabelsMatchTheVisibleDirectoryWithoutDisplayingIdentifiers() {
+        val agents = listOf(
+            bot("secret-z", "Research", "").copy(section = "Sales"),
+            bot("secret-a", "RESEARCH", ""),
+            bot("hidden", "Research").copy(hidden = true),
+            bot("private", "Research"),
+            bot("solo", "Writer"),
+        )
+        val expected = mapOf("bot:secret-z" to "Research · #2 · Sales", "bot:secret-a" to "RESEARCH · #1", "bot:solo" to "Writer")
+        assertEquals(expected, usageBotNames(agents))
+        assertEquals(expected, usageBotNames(agents.reversed()))
+    }
+
+    @Test
+    fun largeDirectoryKeepsOneRowPerVisibleBotAndDisambiguatesOnlyMatchingNames() {
+        val agents = (1..100).map { index ->
+            val id = "private-identity-$index"
+            val tasks = (1..8).map { task -> BotTask("thread-$index-$task", "Review $task", task.toDouble()) }
+            bot(id, "Robin", "Analyst").copy(
+                section = if (index <= 50) "Finance" else "Operations", threadId = tasks.first().threadId, tasks = tasks,
+            )
+        }
+        val hidden = bot("hidden", "Robin").copy(hidden = true)
+        val state = CompanionState(bots = agents + hidden, rooms = listOf(room().copy(name = "Robin")))
+        val summaries = state.chatSummaries()
+        val rows = rosterDirectoryRows(summaries, "@Robin", "Untitled")
+        assertEquals(100, rows.size)
+        assertEquals(agents.map { it.id }.toSet(), rows.map { it.id }.toSet())
+        assertTrue(rows.all { it.chat.name == "Robin" && it.chat is Chat.BotChat })
+        val labels = directoryDisambiguation(rows)
+        assertEquals(100, labels.values.toSet().size)
+        assertEquals(labels, directoryDisambiguation(rows.reversed()))
+        assertTrue(labels.values.none { "private-identity" in it })
+        assertTrue(labels.getValue(agents.first().id).endsWith("Finance · Analyst"))
+        assertTrue(directoryDisambiguation(rows.take(1)).isEmpty())
+        assertEquals(50, rosterDirectoryRows(summaries, "operations", "Untitled").size)
+        assertEquals(101, rosterDirectoryRows(summaries, "Robin", "Untitled").size)
+        assertEquals(100, rosterDirectoryRows(summaries, "Review 8", "Untitled").size)
+    }
+
     @Test
     fun `one character never reaches the computer`() {
         assertEquals(SearchPolicy.Decision.Clear, SearchPolicy.decide(""))

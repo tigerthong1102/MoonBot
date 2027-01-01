@@ -1,4 +1,5 @@
-import { memo, useMemo, useRef } from "react";
+// Modified for StartupBot.
+import { memo, useLayoutEffect, useMemo, useRef } from "react";
 import { Check, Loader2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -38,6 +39,8 @@ export type ConnectWhom = "me" | "team";
 
 export interface AppTileProps {
   card: ToolkitCard;
+  checkStatus?: () => void;
+  resumePolling?: () => void;
   serviceStatus: ConnectorStatus | undefined;
   pendingUrl: PendingAuthorization | undefined;
   /** The account name being typed for this app; null while its form is closed. */
@@ -56,6 +59,22 @@ export interface AppTileProps {
   actions: AppTileActions;
 }
 
+export function linkedAccountName(account: ConnectorAccount, accounts: ConnectorAccount[]) {
+  const alias = account.alias?.trim();
+  const labels = accounts.map(item => item.alias?.trim().toLowerCase());
+  if (alias && labels.every(Boolean) && new Set(labels).size === accounts.length) return alias;
+  const number = 1 + accounts.filter(other => other.id < account.id).length;
+  return t("model.account") + " " + number + (alias ? " · " + alias : "");
+}
+
+function linkedAccountStatus(account: ConnectorAccount) {
+  if (/^active$/i.test(account.status)) return t("apps.connected");
+  if (!needsReconnect(account)) return t("connectors.card.waiting");
+  if (/^expired$/i.test(account.status)) return t("chat.callRecord.expired");
+  if (/^failed$/i.test(account.status)) return t("subagents.failed");
+  return t("connectors.action.unavailable");
+}
+
 export function tileStanding(card: ToolkitCard, serviceStatus: ConnectorStatus | undefined) {
   const failed = Boolean(serviceStatus?.status && /^(expired|failed)$/i.test(serviceStatus.status));
   const pending = Boolean(serviceStatus?.pending && !failed);
@@ -67,11 +86,24 @@ export function tileStanding(card: ToolkitCard, serviceStatus: ConnectorStatus |
 
 /** Actions that stay the same objects from render to render, each calling the newest one given, so a tile is not rendered
  * again for a handler that was only made anew. */
-export function useTileActions(actions: AppTileActions): AppTileActions {
+export function useTileActions(actions: AppTileActions, busy: boolean): AppTileActions {
+  const submittedTile = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const tile = submittedTile.current;
+    if (!tile || busy) return;
+    submittedTile.current = null;
+    if (!tile.isConnected || document.activeElement !== document.body) return;
+    const target = tile.querySelector<HTMLElement>("form input") ?? tile.querySelector<HTMLElement>("[data-connector-action]:not([disabled])");
+    target?.focus();
+  });
   const latest = useRef(actions);
   latest.current = actions;
   return useMemo<AppTileActions>(() => ({
-    connect: (slug, alias, replacing) => latest.current.connect(slug, alias, replacing),
+    connect: (slug, alias, replacing) => {
+      const tile = globalThis.document?.activeElement?.closest("form")?.closest<HTMLElement>("[data-app-tile]");
+      if (tile?.dataset.appTile === slug) submittedTile.current = tile;
+      latest.current.connect(slug, alias, replacing);
+    },
     openUrl: (url) => latest.current.openUrl(url),
     toggleAlias: (slug) => latest.current.toggleAlias(slug),
     setAliasDraft: (value) => latest.current.setAliasDraft(value),
@@ -84,7 +116,8 @@ export function useTileActions(actions: AppTileActions): AppTileActions {
 }
 
 /** One app in the Apps panel. Props only and no hooks: it is rendered again only when something it shows changed. */
-export function AppTileView({ card, serviceStatus, pendingUrl, aliasDraft, busy, configured, inventoryPhase, mode, policy, usedBy, limited, canChangeBots, whom, actions }: AppTileProps) {
+export function AppTileView({ card, checkStatus, resumePolling, serviceStatus, pendingUrl, aliasDraft, busy, configured, inventoryPhase, mode, policy, usedBy, limited, canChangeBots, whom, actions }: AppTileProps) {
+  const focused = Boolean(checkStatus);
   const { failed, pending, accounts, included, connected } = tileStanding(card, serviceStatus);
   const activeAccounts = accounts.filter((account) => /^active$/i.test(account.status));
   const foldSignedOut = activeAccounts.length > 0 && accounts.some(needsReconnect);
@@ -97,10 +130,12 @@ export function AppTileView({ card, serviceStatus, pendingUrl, aliasDraft, busy,
   const choosingWhom = addingAccount && whom !== null && !connected && accounts.length === 0;
   const unavailableReason = policy?.apps && !policy.apps.allowAll && !policy.apps.allowlist.includes(card.slug) ? t("policy.managedBy", { organization: policy.organizationName })
     : managedConnectorUnavailableReason(mode, card.slug) ? t("connectors.selfHostOnlyReason") : null;
+  const connectionBlocked = (!configured && import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1")
+    || inventoryPhase !== "ready" || busy || included || Boolean(unavailableReason);
   const usedByLabel = t("apps.usedBy", { names: usedBy.map((candidate) => candidate.name).join(", ") });
   const description = unavailableReason ?? (
     pending
-      ? authorizationUrl
+      ? authorizationUrl || !accounts.length
         ? t("connectors.finishSetup")
         : t("connectors.finishSetupOrDisconnect")
       : reconnect
@@ -111,21 +146,22 @@ export function AppTileView({ card, serviceStatus, pendingUrl, aliasDraft, busy,
   );
   const accountRow = (account: ConnectorAccount) => {
     const active = /^active$/i.test(account.status);
+    const label = focused ? linkedAccountName(account, accounts) : account.alias || account.id;
     const reconnectable = needsReconnect(account) && account.id !== reconnect?.id;
     return (
-      <div key={account.id} className="flex min-w-0 items-center gap-2 text-[12px] leading-5">
+      <div key={account.id} className={cn("flex min-w-0 flex-wrap items-center gap-2 leading-5",focused ? "text-sm" : "text-[12px]")}>
         {active ? <Check size={12} className="shrink-0 text-success" /> : <span className="size-3 shrink-0" />}
-        <span className="min-w-0 truncate text-ink" title={`${account.alias ? `${account.id} · ` : ""}${account.status.toLowerCase()}`}>
-          {account.alias || account.id}
-          <span className="text-ink-secondary"> · {account.status.toLowerCase()}</span>
+        <span className={cn("min-w-0 text-ink",focused ? "flex-1 basis-3/4 [overflow-wrap:anywhere]" : "flex-[1_1_5rem] truncate")} title={focused ? undefined : `${account.alias ? `${account.id} · ` : ""}${account.status.toLowerCase()}`}>
+          {label}
+          <span className="text-ink-secondary"> · {focused ? linkedAccountStatus(account) : account.status.toLowerCase()}</span>
         </span>
         {reconnectable && (
           <button
             type="button"
-            disabled={busy}
+            disabled={connectionBlocked}
             onClick={() => actions.connect(card.slug, account.alias, account)}
             className="ms-auto shrink-0 rounded-full px-2 text-[12px] font-medium leading-5 text-accent-text transition-colors hover:bg-raised-hover disabled:opacity-40"
-            aria-label={t("connectors.reconnectAria", { account: account.alias || account.id, service: card.label })}
+            aria-label={t("connectors.reconnectAria", { account: label, service: card.label })}
           >
             {t("connectors.action.reconnect")}
           </button>
@@ -133,10 +169,10 @@ export function AppTileView({ card, serviceStatus, pendingUrl, aliasDraft, busy,
         <button
           type="button"
           disabled={busy}
-          onClick={() => actions.disconnect({ slug: card.slug, label: card.label, account })}
+          onClick={() => actions.disconnect({ slug: card.slug, label: card.label, account: focused ? { ...account, alias: label } : account })}
           className={cn("shrink-0 rounded-full px-2 text-[12px] font-medium leading-5 text-ink-secondary transition-colors hover:bg-danger/10 hover:text-danger disabled:opacity-40", !reconnectable && "ms-auto")}
           aria-label={t("connectors.disconnectAria", {
-            account: account.alias || account.id,
+            account: label,
             service: card.label,
           })}
         >
@@ -149,11 +185,11 @@ export function AppTileView({ card, serviceStatus, pendingUrl, aliasDraft, busy,
   return (
     <div
       data-app-tile={card.slug}
-      className="flex min-w-0 flex-col rounded-xl px-2 py-2 transition-colors hover:bg-raised/40"
+      className="@container/tile flex min-w-0 flex-col rounded-xl px-2 py-2 transition-colors hover:bg-raised/40 [overflow-wrap:anywhere]"
     >
-      <div className="flex items-center gap-3">
-        <ServiceIcon card={card} className="size-10 shrink-0 rounded-[8px]" />
-        <div className="min-w-0 flex-1">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 @max-[14rem]/tile:gap-x-2">
+        <ServiceIcon card={card} className="size-10 shrink-0 rounded-[8px] @max-[14rem]/tile:size-7" />
+        <div className="min-w-0 flex-[1_1_min(7rem,55%)]">
           <div className="flex min-w-0 flex-wrap items-center gap-x-1.5">
             <span className="min-w-0 break-words text-[14px] font-semibold leading-5 text-ink">{card.label}</span>
             {connected && !pending && (
@@ -184,19 +220,23 @@ export function AppTileView({ card, serviceStatus, pendingUrl, aliasDraft, busy,
               </span>
             )}
           </div>
-          <div className="truncate text-[13px] leading-[18px] text-ink-secondary" title={description}>
+          <div className={cn(pending ? "text-ink" : "text-ink-secondary", focused ? "text-sm leading-5" : "text-[13px] leading-[18px]", !focused && !pending && "truncate")} title={description}>
             {description}
           </div>
         </div>
         <button
           type="button"
-          disabled={(!configured && import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1") || inventoryPhase !== "ready" || busy || included || Boolean(unavailableReason)}
+          data-connector-action
+          disabled={connectionBlocked}
           title={unavailableReason ?? (!configured && import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" ? t("keys.composio.signIn.button") : undefined)}
           onClick={() => {
             if (pending && !failed) {
               const url = reusableConnectionUrl(pendingAuthorization);
               if (url) {
+                resumePolling?.();
                 actions.openUrl(url);
+              } else if (checkStatus) {
+                checkStatus();
               } else {
                 actions.connect(card.slug);
               }
@@ -206,17 +246,18 @@ export function AppTileView({ card, serviceStatus, pendingUrl, aliasDraft, busy,
               actions.toggleAlias(card.slug);
             }
           }}
-          className="inline-flex h-7 min-w-[64px] shrink-0 items-center justify-center gap-2 rounded-full bg-control/80 px-3 text-[13px] font-medium leading-5 text-ink transition-colors hover:bg-raised-hover disabled:opacity-40"
+          className={cn("ms-auto inline-flex min-w-[64px] max-w-full shrink-0 items-center justify-center gap-2 rounded-full font-medium leading-5 disabled:opacity-40",
+            focused ? cn("ui-button w-full whitespace-normal", !addingAccount && !connected && "ui-button-primary") : "min-h-7 bg-control/80 px-3 py-1 text-[13px] touch:min-h-11 text-ink transition-colors hover:bg-raised-hover")}
         >
           {unavailableReason ? (
             t("connectors.selfHostOnly")
           ) : busy ? (
             <Loader2 size={14} className="animate-spin" />
-          ) : (
+          ) : focused && addingAccount ? t("common.cancel") : (
             connectorActionLabel(inventoryPhase, {
               busy,
               included,
-              canContinue: Boolean(pendingAuthorization),
+              canContinue: Boolean(focused ? authorizationUrl : pendingAuthorization),
               pending,
               reconnect: Boolean(reconnect),
               hasAccounts: accounts.length > 0,
@@ -225,14 +266,14 @@ export function AppTileView({ card, serviceStatus, pendingUrl, aliasDraft, busy,
           )}
         </button>
       </div>
-      <div className="ps-[52px]">
-        {authorizationUrl && (
+      <div className={focused ? "" : "ps-[52px] @max-[18rem]/tile:ps-0"}>
+        {authorizationUrl && !connectionBlocked && (
           <a href={authorizationUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => {
             if (!reusableConnectionUrl(pendingAuthorization)) {
               event.preventDefault();
-              actions.connect(card.slug);
-            }
-          }} className="mt-1.5 inline-block text-[12px] text-accent-text underline underline-offset-2">
+              if (checkStatus) checkStatus(); else actions.connect(card.slug);
+            } else resumePolling?.();
+          }} className={cn("mt-1.5 inline-flex max-w-full items-center text-ink underline underline-offset-2", focused ? "min-h-11 text-sm" : "min-h-7 text-[13px] touch:min-h-11")}>
             {t("connectors.openAuthorizationPage")}
           </a>
         )}
@@ -288,7 +329,7 @@ export function AppTileView({ card, serviceStatus, pendingUrl, aliasDraft, busy,
         })()}
         {choosingWhom && (
           <div data-connect-whom={card.slug} className="mt-2">
-            <div role="radiogroup" aria-label={card.label} className="inline-flex rounded-full bg-inset p-0.5">
+            <div role="radiogroup" aria-label={card.label} className="inline-flex max-w-full rounded-full @max-[18rem]/tile:flex-col @max-[18rem]/tile:rounded-xl bg-inset p-0.5">
               {(["me", "team"] as const).map((choice) => (
                 <button
                   key={choice}
@@ -309,9 +350,10 @@ export function AppTileView({ card, serviceStatus, pendingUrl, aliasDraft, busy,
         )}
         {addingAccount && (
           <form
-            className="mt-2 flex items-center gap-2"
+            className={cn("mt-2 flex items-center gap-2 @max-[18rem]/tile:flex-col @max-[18rem]/tile:[&>*]:w-full @max-[18rem]/tile:[&_input]:flex-none",focused && "flex-col [&>*]:w-full [&_input]:flex-none")}
             onSubmit={(event) => {
               event.preventDefault();
+              if (connectionBlocked) return;
               const alias = (aliasDraft ?? "").trim();
               if (!alias) {
                 actions.aliasRequired();
@@ -320,6 +362,7 @@ export function AppTileView({ card, serviceStatus, pendingUrl, aliasDraft, busy,
               actions.connect(card.slug, alias);
             }}
           >
+            {focused && <span className="text-sm text-ink-secondary">{t(accounts.length ? "connectors.aliasAriaAnother" : "connectors.aliasAriaNew", {service:card.label})}</span>}
             <input
               autoFocus
               value={aliasDraft ?? ""}
@@ -333,8 +376,8 @@ export function AppTileView({ card, serviceStatus, pendingUrl, aliasDraft, busy,
             />
             <button
               type="submit"
-              disabled={busy || !(aliasDraft ?? "").trim()}
-              className="inline-flex h-7 shrink-0 items-center rounded-full bg-accent px-3 text-[13px] font-medium leading-5 text-accent-ink disabled:opacity-40"
+              disabled={connectionBlocked || !(aliasDraft ?? "").trim()}
+              className="inline-flex h-7 shrink-0 items-center justify-center rounded-full bg-accent px-3 text-[13px] font-medium leading-5 text-accent-ink disabled:opacity-40"
             >
               {t("connectors.action.continue")}
             </button>

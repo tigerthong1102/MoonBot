@@ -1,0 +1,30 @@
+<resources>
+    <string name="plus_api_fallback">Резервний API</string>
+    <string name="plus_api_fallback_hint">Лише для цього чату. Коли ліміт вичерпано, перед надсиланням відкриється новий чат через API. Нічого не пересилається. За API може стягуватися плата.</string>
+    <string name="plus_image_model">Виберіть модель із підтримкою зображень.</string>
+    <string name="plus_image_limit">Вкладення перевищують ліміт. Видаліть файл або використайте менші фотографії.</string>
+    <string name="phone_provider_incomplete">Неповна відповідь</string>
+    <string name="phone_provider_too_long">Повідомлення надто довге. Скоротіть його або очистьте чат.</string>
+    <string name="phone_provider_key">Ключ API</string>
+    <string name="phone_provider_cost">Постачальник отримає цю розмову й може стягнути плату. Кредити StartupBot не використовуються.</string>
+    <string name="phone_provider_routing">OpenRouter також передає цю розмову постачальнику моделі.</string>
+    <string name="phone_provider_failed">Не вдалося отримати відповідь. Перевірте підключення та свій обліковий запис у постачальника, а потім спробуйте ще раз.</string>
+    <string name="phone_provider_confirm">Надіслати цю розмову?</string>
+    <string name="phone_provider_clear">Очистити чат</string>
+    <string name="phone_provider_change">Зміна ключа або моделі видаляє розмову.</string>
+    <string name="phone_provider_delete">Видалити цей ключ із пристрою?</string>
+    <string name="phone_provider_replace">Замінити ключ</string>
+    <string name="phone_provider_invalid">Перевірте ключ API та ідентифікатор моделі.</string>
+    <string name="phone_provider_manual">Ідентифікатор моделі</string>
+    <string name="phone_provider_you">Ви</string>
+    <string name="phone_provider_exit">Після закриття цю розмову та незбережені зміни буде видалено.</string>
+    <string name="phone_provider_not_listed">Цієї моделі більше немає в списку. Виберіть іншу модель.</string>
+    <string name="ui_discard_changes">Скасувати незбережені зміни?</string>
+    <string name="ui_discard_edits">Скасувати зміни</string>
+    <string name="phone_connect_ai">Підключити ШІ</string>
+    <string name="phone_subscriptions">Підписки</string>
+    <string name="phone_home_hint">Підключіть ШІ, щоб почати</string>
+    <string name="provider_subscription_hint">Маєте підписку? Підключіть її на комп’ютері, а потім прив’яжіть телефон.</string>
+    <string name="updates_empty_title">Ваші дії не потрібні</string>
+    <string name="updates_empty_description">Тут видно, коли бот чекає на відповідь, виконує завдання чи завершує роботу.</string>
+</resources>

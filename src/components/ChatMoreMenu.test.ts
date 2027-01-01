@@ -189,6 +189,34 @@ describe("ChatMoreMenu, the round ⋯ for the bot panel", () => {
     expect(fixture.find).toHaveBeenCalledWith("side");
   });
 
+  it("marks the open chat's incomplete counters without changing cost or context", () => {
+    const render = (usage: Task["usage"]) => {
+      const profile = { ...bot, tasks: bot.tasks!.map(entry => entry.threadId === bot.threadId ? { ...entry, usage } : entry) };
+      const item = menuOf(createElement(ChatMoreMenu, { bot: profile })).items.find(row => row.key === "usage")!;
+      return renderToStaticMarkup(createElement("div", null, item.trailing));
+    };
+    const lastTurn = { input: 0, output: 0, costUsd: null, tokenCoverage: "missing" as const };
+    const context = { tokens: 142_000, window: 272_000 };
+    const missing = render({ ...lastTurn, turns: 2, lastTurn, context });
+    expect(missing).toContain(">—</span>");
+    expect(missing).toContain("Last message: —");
+    expect(missing).not.toContain("0 output");
+    const counts = { input: 500, output: 75, tokenCoverage: "partial" as const, turns: 3, lastTurn, context };
+    const partial = render({ ...counts, costUsd: null });
+    expect(partial).toContain(">≥ 500 input</span>");
+    const priced = render({ ...counts, costUsd: 0.02 });
+    expect(priced).toContain(">$0.02</span>");
+    for (const detail of [partial, priced]) {
+      expect(detail).toContain("≥ 500 input");
+      expect(detail).toContain("≥ 75 output");
+      expect(detail).toContain("Last message: —");
+      expect(detail).toContain("Context 142k (52% of 272k)");
+    }
+    const priceOnly = render({ ...lastTurn, turns: 2, costUsd: 0.6, lastTurn, context });
+    expect(priceOnly).toContain(">$0.60</span>");
+    expect(priceOnly).not.toContain("0 output");
+  });
+
   it("shows Usage when the thread has some, and opens the inspector from Simple mode", () => {
     fixture.inspectorOpen = true;
     const withUsage: Bot = { ...bot, tasks: bot.tasks!.map((entry) => entry.threadId === "side"
@@ -212,7 +240,7 @@ describe("the phone header's ⋯", () => {
   for (const advanced of [false, true]) {
     it(`shows the model's usage bars on its Model row (${advanced ? "Advanced" : "Simple"})`, () => {
       fixture.advanced = advanced;
-      rememberLimits({ checkedAt: 1, engines: [
+      rememberLimits({ checkedAt: Date.now(), engines: [
         { engine: "test", name: "Test", driver: "codex", window: "5-hour", usedPercent: 92, resetsAt: null, blocked: false },
         { engine: "other", name: "Other", driver: "claude", window: "5-hour", usedPercent: 10, resetsAt: null, blocked: false },
       ] });
@@ -222,8 +250,19 @@ describe("the phone header's ⋯", () => {
   }
 
   it("leaves the Model row bare for an engine that reports no usage", () => {
-    rememberLimits({ checkedAt: 1, engines: [{ engine: "other", name: "Other", driver: "claude", window: "5-hour", usedPercent: 10, resetsAt: null, blocked: false }] });
+    rememberLimits({ checkedAt: Date.now(), engines: [{ engine: "other", name: "Other", driver: "claude", window: "5-hour", usedPercent: 10, resetsAt: null, blocked: false }] });
     expect(trailing()).not.toContain("data-usage-bars");
+  });
+
+  it("uses the open thread's local model rather than its profile's subscription", () => {
+    rememberLimits({ checkedAt: Date.now(), engines: [
+      { engine: "test", name: "Test", driver: "codex", window: "weekly", usedPercent: 100, resetsAt: null, blocked: true },
+    ] });
+    const local = { instanceId: "test", model: "ollama::qwen" };
+    const active = { ...bot, tasks: bot.tasks!.map(entry => entry.threadId === bot.threadId ? { ...entry, modelSelection: local } : entry) };
+    const row = menuOf(createElement(ChatMoreMenu, { bot: active, phoneHeader: true })).items.find(item => item.key === "model")!;
+    expect(row.value).toBe(local.model);
+    expect(renderToStaticMarkup(createElement("div", null, row.trailing))).not.toContain("data-usage-bars");
   });
 });
 

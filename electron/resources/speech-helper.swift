@@ -205,13 +205,35 @@ SFSpeechRecognizer.requestAuthorization { status in
   // Recognize in the user's language: a hardcoded en-US recognizer
   // transcribes everyone else into nonsense. First preference that has an
   // available recognizer wins, with en-US as the last resort.
-  let candidates =
-    Locale.preferredLanguages.map { Locale(identifier: $0) }
-    + [Locale.current, Locale(identifier: "en-US")]
+  let args = CommandLine.arguments
+  let appLocales: [Locale]
+  if let index = args.firstIndex(of: "--fallback-language"), index + 1 < args.count {
+    appLocales = [Locale(identifier: args[index + 1])]
+  } else {
+    appLocales = []
+  }
+  let explicit = args.contains("--explicit-language") ? appLocales.first : nil
+  func matches(_ locale: Locale, _ target: Locale) -> Bool {
+    if #available(macOS 13, *) {
+      return locale.language.languageCode == target.language.languageCode && locale.language.script == target.language.script
+    }
+    return locale.languageCode == target.languageCode
+      && (target.scriptCode == nil || locale.scriptCode == target.scriptCode)
+  }
+  let candidates = explicit.map { requested in
+    [requested] + SFSpeechRecognizer.supportedLocales().filter {
+      matches($0, requested)
+    }.sorted { $0.identifier < $1.identifier }
+  } ?? (Locale.preferredLanguages.map { Locale(identifier: $0) }
+    + [Locale.current] + appLocales + [Locale(identifier: "en-US")])
   guard
     let recognizer = candidates.lazy.compactMap({ SFSpeechRecognizer(locale: $0) })
-      .first(where: { $0.isAvailable })
-  else { fail("recognizer-unavailable") }
+      .first(where: { service in
+        guard service.isAvailable else { return false }
+        guard let explicit else { return true }
+        return matches(service.locale, explicit)
+      })
+  else { fail(explicit == nil ? "recognizer-unavailable" : "speech-language-missing") }
 
   let request = SFSpeechAudioBufferRecognitionRequest()
   request.shouldReportPartialResults = true

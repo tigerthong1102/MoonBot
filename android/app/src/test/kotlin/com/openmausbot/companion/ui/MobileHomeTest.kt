@@ -7,8 +7,23 @@ import androidx.test.core.app.ActivityScenario
 import com.openmausbot.companion.core.PendingMessageAttachment
 import androidx.compose.ui.graphics.vector.PathParser
 import com.openmausbot.companion.core.Bot
+import com.openmausbot.companion.core.BotTask
+import com.openmausbot.companion.core.Chat
+import com.openmausbot.companion.core.CompanionJson
 import com.openmausbot.companion.core.CompanionState
+import com.openmausbot.companion.core.Connection
+import com.openmausbot.companion.core.Fleet
+import com.openmausbot.companion.core.GroupResponder
+import com.openmausbot.companion.core.Message
 import com.openmausbot.companion.core.ModelSelection
+import com.openmausbot.companion.core.PhoneProvider
+import com.openmausbot.companion.core.Room
+import com.openmausbot.companion.core.Session
+import com.openmausbot.companion.storage.ThreadShortcuts
+import com.openmausbot.companion.storage.hasLegacyChiefTitle
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
@@ -20,8 +35,137 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class MobileHomeTest {
+    @Test fun companyEntryRequiresVerifiedLiveMobileAccountOutsidePlanOnly() {
+        assertTrue(companyEntryAllowed(true, false, Session.Status.Live, "verified"))
+        assertFalse(companyEntryAllowed(false, false, Session.Status.Live, "verified"))
+        assertFalse(companyEntryAllowed(true, true, Session.Status.Live, "verified"))
+        assertFalse(companyEntryAllowed(true, false, Session.Status.Unauthorized, "verified"))
+        assertFalse(companyEntryAllowed(true, false, Session.Status.Offline("offline"), "verified"))
+        assertFalse(companyEntryAllowed(true, false, Session.Status.Live, null))
+        assertFalse(companyEntryAllowed(true, false, Session.Status.Live, " "))
+    }
+
+    @Test fun cancelledProviderVerificationCannotPersistAndCancelledCommitStillBindsOnce() = runBlocking {
+        val events = mutableListOf<String>()
+        launch {
+            cancel()
+            commitVerifiedPhoneProvider({ events += "unexpected commit" }) { events += "unexpected bind" }
+        }.join()
+        assertTrue(events.isEmpty())
+
+        val persisted = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val save = launch {
+            commitVerifiedPhoneProvider({
+                events += "persisted"
+                persisted.complete(Unit)
+                release.await()
+            }) { events += "bound" }
+        }
+        persisted.await()
+        save.cancel()
+        release.complete(Unit)
+        save.join()
+        assertTrue(save.isCancelled)
+        assertEquals(listOf("persisted", "bound"), events)
+        val failure = runCatching {
+            commitVerifiedPhoneProvider({ error("failed commit") }) { events += "unexpected bind" }
+        }
+        assertTrue(failure.isFailure)
+        assertEquals(listOf("persisted", "bound"), events)
+    }
+
+    @Test fun welcomeResumesOnlyTheMatchingGuestProviderAndSettingsStillOpensSetup() {
+        val saved = PhoneProvider.OPENAI
+        assertFalse(shouldEditPhoneProvider(account = null, requested = saved, saved = saved))
+        assertTrue(shouldEditPhoneProvider(account = null, requested = PhoneProvider.CLAUDE, saved = saved))
+        assertTrue(shouldEditPhoneProvider(account = null, requested = saved, saved = null))
+        assertTrue(shouldEditPhoneProvider(account = "account", requested = saved, saved = saved))
+        assertFalse(shouldEditPhoneProvider(account = "account", requested = null, saved = saved))
+        assertFalse(shouldEditPhoneProvider(account = null, requested = null, saved = saved))
+    }
+
+    @Test fun inboxVoiceOnlyAcceptsTheVisibleTrustedPageAndMicrophoneAlone() {
+        val valid = "https://inbox.example.invalid"
+        val other = "https://other.example.invalid"
+        val origin = checkNotNull(personalInboxOrigin(valid))
+        val microphone = android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE
+        fun allowed(document: String?, requester: String, vararg resources: String, visible: Boolean = true) =
+            canRequestInboxMicrophone(origin, document, android.net.Uri.parse(requester), resources, visible)
+        assertTrue(allowed("$valid/path", valid, microphone))
+        assertFalse(allowed(valid, valid, microphone, visible = false))
+        assertFalse(allowed(null, valid, microphone))
+        assertFalse(allowed(other, valid, microphone))
+        assertFalse(allowed(valid, other, microphone))
+        assertFalse(allowed(valid, "$valid:3000", microphone))
+        assertFalse(allowed(valid, valid, microphone, android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE))
+        assertFalse(allowed(valid, valid))
+    }
     private val chief = Bot("bot", "thread", "My chief", "CEO", "", false, "", false,
         ModelSelection("startupbot-text", "fixture"), 0.0, chiefOfStaff = true)
+
+    private fun chiefChat(title: String, mode: String? = null, thread: String = chief.id) =
+        Chat.BotChat(chief.copy(threadId = thread, name = "Ken", tasks = listOf(BotTask(thread, title, 1.0, titleMode = mode))))
+
+    @Test fun mobileHeaderShowsKenOnceForTheAutomaticRootOnly() {
+        val root = chiefChat("Ken")
+        assertEquals("", root.namePillSubtitle(root.threadTitle, mobile = true))
+        assertEquals("Ken", root.namePillSubtitle(root.threadTitle, mobile = false))
+        val child = chiefChat("Ken", thread = "child")
+        assertEquals("Ken", child.namePillSubtitle(child.threadTitle, mobile = true))
+        val room = Chat.RoomChat(Room("room", "room", "Ken", listOf(chief.id), GroupResponder("member", chief.id),
+            "", false, 1.0, tasks = listOf(BotTask("room", "Ken", 1.0))))
+        assertEquals("Ken", room.namePillSubtitle(room.threadTitle, mobile = true))
+    }
+
+    @Test fun mobileHeaderStillHidesTheLegacyChiefRootTitle() {
+        val root = chiefChat("StartupBot")
+        assertEquals("", root.namePillSubtitle(root.threadTitle, mobile = true))
+        assertEquals("StartupBot", root.namePillSubtitle(root.threadTitle, mobile = false))
+    }
+
+    @Test fun mobileHeaderKeepsManuallyChosenChiefTitles() {
+        for (title in listOf("StartupBot", "Ken", "Project")) {
+            val renamed = chiefChat(title, mode = "manual")
+            assertEquals(title, renamed.namePillSubtitle(renamed.threadTitle, mobile = true))
+        }
+    }
+
+    @Test fun recentChatsKeepTheChiefUntilItsRootPageIsKnownToBeEmpty() {
+        val prefs = RuntimeEnvironment.getApplication().getSharedPreferences("chief-test", Context.MODE_PRIVATE)
+        val paired = Connection(id = "chief-test", name = "Demo", host = "127.0.0.1", port = 443)
+        val store = ThreadShortcuts(prefs, paired.copy(serverEnvironmentId = "startupbot-mobile:fixture"))
+        val task = BotTask(chief.id, "StartupBot", 1.0, unread = true)
+        val root = chief.copy(threadId = chief.id, name = "Ken", unread = true, tasks = listOf(task))
+        fun hydrate(bot: Bot) = CompanionState().hydrate(Fleet(listOf(bot), emptyList()))
+        val pending = hydrate(root)
+        assertEquals("Ken", store.entries(pending).single().title)
+        assertEquals("StartupBot", ThreadShortcuts(prefs, paired).entries(pending).single().title)
+        assertEquals("StartupBot", store.entries(hydrate(root.copy(chiefOfStaff = false))).single().title)
+        assertEquals("Project", store.entries(hydrate(root.copy(tasks = listOf(task.copy(title = "Project"))))).single().title)
+        val manual = CompanionJson.decodeFromString(BotTask.serializer(),
+            """{"threadId":"bot","title":"StartupBot","titleMode":"manual","createdAt":1}""")
+        val renamed = root.copy(tasks = listOf(manual))
+        assertTrue(root.hasLegacyChiefTitle(task))
+        assertFalse(renamed.hasLegacyChiefTitle(manual))
+        assertEquals("StartupBot", store.homeEntries(hydrate(renamed), renamed, mobile = true, now = 2L).single().title)
+        val child = task.copy(threadId = "child")
+        val both = store.entries(hydrate(root.copy(tasks = listOf(task, child))))
+        assertEquals(listOf("Ken", "StartupBot"), both.map { it.title })
+        assertFalse(pending.hasLoadedPage(root.id))
+        assertTrue(pending.messages.getValue(root.id).isEmpty())
+        val entry = store.homeEntries(pending, root, mobile = true, now = 2L).single()
+        assertEquals(root.id, entry.chat.threadId)
+        assertEquals("Ken", entry.title)
+        assertTrue(entry.line?.unread == true)
+        val empty = root.copy(unread = false, tasks = listOf(task.copy(unread = false)), messages = emptyList())
+        val loaded = hydrate(empty)
+        assertTrue(loaded.hasLoadedPage(root.id))
+        assertTrue(store.homeEntries(loaded, empty, mobile = true, now = 2L).isEmpty())
+        assertEquals(root.id, store.homeEntries(loaded, empty, mobile = false, now = 2L).single().chat.threadId)
+        val populated = root.copy(messages = listOf(Message("reply", Message.Role.BOT, Message.Kind.TEXT, 2.0, "Ready")))
+        assertEquals(root.id, store.homeEntries(hydrate(populated), populated, mobile = true, now = 2L).single().chat.threadId)
+    }
 
     @Test fun chiefIsARoleAndDraftCannotMoveToAnotherAccountOrHistory() {
         val namedKen = chief.copy(name = "Ken", chiefOfStaff = false, id = "other")

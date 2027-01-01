@@ -122,6 +122,14 @@ class NativeAccountLoginTest {
         }.build())
         val failure = assertFailsWith<NativeAccountLogin.Failure> { api.confirm(address, grant, "00000000") }
         assertEquals(NativeAccountLogin.Reason.CODE, failure.reason)
+        val factor = assertFailsWith<NativeAccountLogin.Failure> {
+            api.confirm(address, grant, "", "test-password", "123456", "test-check")
+        }
+        assertEquals(NativeAccountLogin.Reason.CODE, factor.reason)
+        val password = assertFailsWith<NativeAccountLogin.Failure> {
+            api.confirm(address, grant, "", "test-password", check = "test-check")
+        }
+        assertEquals(NativeAccountLogin.Reason.CREDENTIALS, password.reason)
     }
 
     @Test fun rejectsMissingProofAndConflictingResults() = runBlocking {

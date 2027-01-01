@@ -15,6 +15,7 @@
   "model.guide.economy": "Տեքստի մատչելի մշակում",
   "brand.slogan": "Ստեղծեք ձեր ԱԲ թիմը",
   "native.accountChat.deviceLogin": "Գրանցվել կամ մուտք գործել",
+  "browser.preparationFailed": "Չհաջողվեց օգտագործել մուտքի պահպանված տվյալները։ Փակեք այս դիտարկիչը և նորից փորձեք։",
   "native.accountChat.browserOpen": "Բացել դիտարկիչում",
   "native.accountChat.deviceMatch": "Մուտքագրեք այս կոդը դիտարկիչում, այնուհետև վերադարձեք այստեղ՝ մուտք գործելու համար։",
   "native.accountChat.deviceExpired": "Սարքի այս կոդն այլևս վավեր չէ։ Նորից սկսեք մուտքի գործընթացը։",

@@ -4,15 +4,16 @@
 # and the output lines and stdin commands are the same.
 # Exit code 3, with nothing written, means this script cannot listen here (no newer speech, the language is not
 # installed, or Windows' online speech recognition setting is off): the caller goes on without it.
-param([int]$EndpointMs = 0)
+param([int]$EndpointMs = 0, [string]$Language = [System.Globalization.CultureInfo]::CurrentUICulture.Name, [switch]$ExplicitLanguage)
 
 $ErrorActionPreference = 'Stop'
 $cannotListen = 3
 
 # The display language first, then the same language in another region; $null when Windows has neither.
-function Select-SpeechLanguage($tags, [string]$name) {
-  $exact = @($tags | Where-Object { $_ -eq $name })
-  if ($exact.Count) { return $exact[0] }
+function Select-SpeechLanguage($tags, [string]$name, [switch]$Exact) {
+  $exactMatches = @($tags | Where-Object { $_ -eq $name })
+  if ($exactMatches.Count) { return $exactMatches[0] }
+  if ($Exact) { return $null }
   $base = ($name -split '-')[0]
   $same = @($tags | Where-Object { ($_ -split '-')[0] -eq $base })
   if ($same.Count) { return $same[0] }
@@ -48,7 +49,7 @@ function Exit-CannotListen {
 }
 try {
   $tags = @([Windows.Media.SpeechRecognition.SpeechRecognizer]::SupportedTopicLanguages | ForEach-Object { $_.LanguageTag })
-  $tag = Select-SpeechLanguage $tags ([System.Globalization.CultureInfo]::CurrentUICulture.Name)
+  $tag = Select-SpeechLanguage $tags $Language -Exact:$ExplicitLanguage
   if (-not $tag) { Exit-CannotListen }
   $recognizer = [Windows.Media.SpeechRecognition.SpeechRecognizer]::new([Windows.Globalization.Language]::new($tag))
   # No constraint added: the recognizer compiles its own dictation grammar.

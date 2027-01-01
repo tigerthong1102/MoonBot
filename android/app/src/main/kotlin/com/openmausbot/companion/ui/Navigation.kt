@@ -27,7 +27,7 @@ sealed interface Destination {
 
     sealed interface Conversation : Destination
 
-    data class Chat(val target: ChatTarget) : Conversation
+    data class Chat(val target: ChatTarget, val pinRoomThread: Boolean = false) : Conversation
 
     data class Thread(val threadId: String) : Conversation
 }
@@ -47,6 +47,10 @@ class CompanionNavigator(initial: List<Destination> = listOf(Destination.Roster)
 
     fun open(chat: Chat) {
         push(Destination.Chat(chat.target))
+    }
+
+    fun openRecent(chat: Chat) {
+        push(Destination.Chat(chat.target, pinRoomThread = chat is Chat.RoomChat))
     }
 
     fun pop() {
@@ -93,6 +97,7 @@ class CompanionNavigator(initial: List<Destination> = listOf(Destination.Roster)
         private const val OVERVIEW = "overview:"
         private const val BOT_CHAT = "botchat:"
         private const val ROOM_CHAT = "roomchat:"
+        private const val ROOM_THREAD = "roomthread:"
 
         fun encode(stack: List<Destination>): List<String> = stack.map {
             when (it) {
@@ -106,7 +111,7 @@ class CompanionNavigator(initial: List<Destination> = listOf(Destination.Roster)
                 is Destination.Overview -> OVERVIEW + it.botId
                 is Destination.Chat -> when (val target = it.target) {
                     is ChatTarget.Bot -> BOT_CHAT + join(target.botId, target.threadId)
-                    is ChatTarget.Room -> ROOM_CHAT + join(target.roomId, target.threadId)
+                    is ChatTarget.Room -> (if (it.pinRoomThread) ROOM_THREAD else ROOM_CHAT) + join(target.roomId, target.threadId)
                 }
             }
         }
@@ -125,6 +130,8 @@ class CompanionNavigator(initial: List<Destination> = listOf(Destination.Roster)
                     ?.let { (owner, thread) -> Destination.Chat(ChatTarget.Bot(owner, thread)) }
                 it.startsWith(ROOM_CHAT) -> split(it.removePrefix(ROOM_CHAT))
                     ?.let { (owner, thread) -> Destination.Chat(ChatTarget.Room(owner, thread)) }
+                it.startsWith(ROOM_THREAD) -> split(it.removePrefix(ROOM_THREAD))
+                    ?.let { (owner, thread) -> Destination.Chat(ChatTarget.Room(owner, thread), pinRoomThread = true) }
                 else -> null
             }
         }

@@ -1,10 +1,14 @@
+import {handoffView,needsReview} from "../business-api/print-jobs.mjs";
+import {questionKey} from "./zalo-knowledge.mjs";
+import {inventoryStore} from "./zalo-inventory.mjs";
+import {favoriteStore} from "./zalo-favorites.mjs";
 import {ticketStore} from "./zalo-ticket-store.mjs";
 import {pruneGrants,automaticLabel,contactDeadline} from "./zalo-shop-consent.mjs";
 import { randomUUID, randomBytes, timingSafeEqual } from "node:crypto";
-import { digest } from "./ledger-digest.mjs";
+import { digest,shopCode } from "./ledger-digest.mjs";
 import { Fault } from "./fault.mjs";
 import { open, seal } from "./ledger-seal.mjs";
-import { newOrderBook } from "../../shared/zalo-orders.ts";
+import { cancelDriverRetry, newOrderBook, stockHold } from "../../shared/zalo-orders.ts";
 
 export function eventReceipt(event){
   return {
@@ -36,7 +40,9 @@ export function shopStore(ledger,key,clock,slot,books) {
     'CREATE INDEX IF NOT EXISTS zalo_attempted ON zalo_shop_outbox(endpoint,attempted);');
   const columns=db.prepare("PRAGMA table_info(zalo_shop_outbox)").all().map(c=>c.name);
   if(!columns.includes("expires"))db.exec("ALTER TABLE zalo_shop_outbox ADD COLUMN expires INTEGER DEFAULT 0");
+  if(!columns.includes("sentAt"))db.exec("ALTER TABLE zalo_shop_outbox ADD COLUMN sentAt INTEGER");
   if(!columns.includes("contact"))db.exec("ALTER TABLE zalo_shop_outbox ADD COLUMN contact TEXT");
+  if(!columns.includes("expiredDriverStop"))db.exec("ALTER TABLE zalo_shop_outbox ADD COLUMN expiredDriverStop INTEGER");
   db.exec("CREATE INDEX IF NOT EXISTS zalo_contact_expiry ON zalo_shop_outbox(endpoint,expires);"+
     "CREATE INDEX IF NOT EXISTS zalo_contact_key ON zalo_shop_outbox(endpoint,contact);");
   const clearPayload="UPDATE zalo_shop_outbox SET content=x'',receipt=NULL,contact=NULL,expires=NULL,"+
@@ -44,7 +50,8 @@ export function shopStore(ledger,key,clock,slot,books) {
   const scrubExpired=db.prepare(clearPayload+"expires<=?");
   const scrubContact=db.prepare(clearPayload+"contact=?");
   const contactKey=(row,chat)=>digest(JSON.stringify([row.endpoint,chat]));
-  const inbox=ticketStore(db,key,clock);
+  const inventory=books.inventory??inventoryStore(db,key,clock);
+  const inbox=ticketStore(db,key,clock),favorites=favoriteStore(db,key,clock);
   const encode=(row,data)=>seal(key,scope(row,"data"),JSON.stringify(data));
   const meta=db.prepare("SELECT owner,slot,bot,thread,endpoint,phase,revision,since,token FROM zalo_shops WHERE owner=? AND slot=?");
   const header=owner=>meta.get(owner,slot);
@@ -58,8 +65,24 @@ export function shopStore(ledger,key,clock,slot,books) {
     if (!row) return;
     return {...row,data:JSON.parse(open(key,scope(row,"data"),row.data))};
   }
+  function reconcileRetries(row,book) {
+    const status=db.prepare("SELECT status FROM zalo_shop_outbox WHERE endpoint=? AND id=? AND role='driver' AND orderId=?");
+    for(const [orderId,id] of Object.entries(book.driverRetries)){
+      const notice=status.get(row.endpoint,id,orderId);
+      if(notice && !["sent","resolved","cancelled"].includes(notice.status))continue;
+      delete book.driverRetries[orderId];
+      if(notice?.status!=="cancelled")continue;
+      const order=book.orders.find(o=>o.id===orderId);
+      if(order && cancelDriverRetry(book,order)){
+        cancelPending(row,"status-"+orderId);
+        books.record(row,order);
+      }
+    }
+    if(!Object.keys(book.driverRetries).length)delete book.driverRetries;
+  }
   function save(row) {
     const book=row.data.book;
+    if(book.driverRetries)reconcileRetries(row,book);
     if (book.notes.length>500) book.notes=book.notes.slice(-500);
     const updated=db.prepare("UPDATE zalo_shops SET phase=?,since=?,revision=revision+1,data=? WHERE endpoint=? AND revision=?")
       .run(row.phase,row.since,encode(row,row.data),row.endpoint,row.revision);
@@ -74,7 +97,6 @@ export function shopStore(ledger,key,clock,slot,books) {
     ledger.tx(()=>{
       ledger.requireOpen(owner);
       if (db.prepare("SELECT 1 FROM zalo_shops WHERE (owner=? AND slot=?) OR bot=?").get(owner,slot,row.bot)) throw new Fault(409,"shop_already_bound");
-      if (db.prepare("SELECT count(*) n FROM mobile_threads WHERE owner=?").get(owner).n>=50) throw new Fault(409,"history_full");
       books.create({...row,data});
       db.prepare("INSERT INTO mobile_threads VALUES(?,?,?,?)").run(owner,row.thread,"Zalo · "+data.name,clock());
       db.prepare("INSERT INTO zalo_shops VALUES(?,?,?,?,?,?,?,?,?,?,?)").run(owner,slot,row.bot,row.thread,row.endpoint,row.phase,1,row.since,
@@ -94,14 +116,26 @@ export function shopStore(ledger,key,clock,slot,books) {
       .run(row.owner,row.thread,randomUUID(),prompt,answer,stamp);
     db.prepare("UPDATE mobile_threads SET updated=? WHERE owner=? AND id=?").run(stamp,row.owner,row.thread);
   }
-  function enqueue(row,orderId,role,recipient,text,paymentRef,english=false,expires=0) {
+  function enqueue(row,orderId,role,recipient,text,paymentRef,expires=0,authored=false,replyScope) {
     const id=randomUUID();
-    if(role==="customer" && text.length+automaticLabel.length<=2000)text=(english?"[Automated] ":automaticLabel)+text;
-    const content=seal(key,scope(row,id),JSON.stringify({recipient,text,paymentRef,sendLimit:row.data.limit,expires}));
+    if(role==="customer" && !authored && text.length+automaticLabel.length<=2000)text+=automaticLabel;
+    const content=seal(key,scope(row,id),JSON.stringify({recipient,text,paymentRef,sendLimit:row.data.limit,providerPlan:row.data.authorization?.providerPlan,expires,replyScope}));
     const sender=role!=="customer" && row.data.book?.orders.find(o=>o.id===orderId)?.sender;
     const chat=sender?JSON.parse(sender)[1]:recipient;
     db.prepare("INSERT INTO zalo_shop_outbox(endpoint,id,orderId,role,content,status,created,expires,contact) VALUES(?,?,?,?,?,'pending',?,?,?)")
       .run(row.endpoint,id,orderId,role,content,clock(),expires,contactKey(row,chat));
+    return id;
+  }
+  function recentAnswer(row,chat,text,question) {
+    const now=clock();
+    const last=db.prepare("SELECT id,content,status FROM zalo_shop_outbox WHERE endpoint=? AND contact=? "+
+      "AND role='customer' AND created>? AND expires>? ORDER BY rowid DESC LIMIT 1")
+      .get(row.endpoint,contactKey(row,chat),now-10000,now);
+    if(!last || !["pending","sending","sent"].includes(last.status))return false;
+    const prior=JSON.parse(open(key,scope(row,last.id),last.content));
+    const guide=prior.replyScope?.guide;
+    if(question!==undefined ? !guide || questionKey(guide.question)!==questionKey(question) : !!guide)return false;
+    return prior.recipient===chat && !prior.paymentRef && prior.text===text+automaticLabel;
   }
   function replay(row,event) {
     const {hash,fingerprint}=eventReceipt(event);
@@ -118,9 +152,36 @@ export function shopStore(ledger,key,clock,slot,books) {
     const counts=db.prepare("SELECT status,count(*) n FROM zalo_shop_outbox WHERE endpoint=? GROUP BY status").all(row.endpoint);
     return Object.fromEntries(counts.map(({status,n})=>[status,n]));
   }
-  function view(row,page) {
+  function queuedCustomers(row) {
+    return new Set(db.prepare("SELECT DISTINCT orderId FROM zalo_shop_outbox WHERE endpoint=? AND status='pending' "+
+      "AND role='customer' AND expires>? AND created>=?").all(row.endpoint,clock(),clock()-15*60000).map(item=>item.orderId));
+  }
+  function canResume(row,o,unsettled) {
+    if(row.phase!=="active" || !o.hold || o.paymentReview || o.proposedAddress ||
+      !["kitchen","shipping"].includes(o.phase) || (o.paid??0)+(o.settled??0)>o.total)return false;
+    if(o.deliveryFailed && (!o.driverPaused || !row.data.roles.driver?.chat || o.contactExpired ||
+      !o.address || contactDeadline(row,o.sender)<=clock()))return false;
+    return !(o.kitchenPaused || o.driverPaused) || !(unsettled?.has(o.id) ?? unsettledSend(row,o.id));
+  }
+  function view(row,page,focusTicket) {
     const {book,roles,invitation,name,limit}=row.data;
-    const held=db.prepare("SELECT id,orderId,role FROM zalo_shop_outbox WHERE endpoint=? AND status='unknown' ORDER BY created LIMIT 1").get(row.endpoint);
+    const held=db.prepare("SELECT id,orderId,role FROM zalo_shop_outbox WHERE endpoint=? AND status='unknown' ORDER BY created,rowid LIMIT 1").get(row.endpoint);
+    if(held?.orderId==="answers" && held.role==="customer"){
+      const payload=db.prepare("SELECT content,attempted FROM zalo_shop_outbox WHERE endpoint=? AND id=? AND expires>?")
+        .get(row.endpoint,held.id,clock());
+      if(payload?.content.byteLength){
+        const reply=JSON.parse(open(key,scope(row,held.id),payload.content));
+        const guide=reply.replyScope?.guide;
+        if(guide && contactDeadline(row,guide.customer)>clock()){
+          const ticket=inbox.find(row,guide.customer);
+          const order=!ticket && book.orders.find(o=>!o.sample && !o.contactExpired && o.sender===guide.customer);
+          held.guide={question:guide.question,asked:guide.at,text:reply.text,attempted:payload.attempted,
+            ...(ticket?{conversation:ticket.id.slice(-6).toUpperCase()}:order?{order:order.id}:{})};
+        }
+      }
+    }
+    const unsettled=new Set(db.prepare("SELECT DISTINCT orderId FROM zalo_shop_outbox WHERE endpoint=? AND status IN ('sending','unknown')")
+      .all(row.endpoint).map(item=>item.orderId));
     const delivery=new Map();
     const latest=db.prepare("SELECT orderId,role,status FROM zalo_shop_outbox WHERE rowid IN "+
       "(SELECT max(rowid) FROM zalo_shop_outbox WHERE endpoint=? GROUP BY orderId,role)").all(row.endpoint);
@@ -129,16 +190,27 @@ export function shopStore(ledger,key,clock,slot,books) {
       state[item.role]=item.status;
       delivery.set(item.orderId,state);
     }
-    const messages=page===undefined?{}:inbox.page(row,page,delivery);
+    // Group only live contacts within this shop. The sender identifier never leaves the store.
+    const customers=new Map();
+    for(const o of book.orders) {
+      if(o.sender && !o.sample && !o.contactExpired && (!customers.has(o.sender)||Number(customers.get(o.sender).slice(2))>Number(o.id.slice(2))))customers.set(o.sender,o.id);
+    }
+    const disputed=inbox.care.disputedQuotes(row,book.orders);
+    const messages=page===undefined?{}:inbox.page(row,page,delivery,focusTicket);
     return {...messages,slot,assistant:row.data.assistant,authority:row.data.authority,phase:row.phase,bot:row.bot,name,thread:row.thread,revision:row.revision,limit,used:daily(row),queue:queue(row),held,
       authorization:row.data.authorization,seller:row.data.seller,
-      payment:row.data.payment?{bits:row.data.payment.bits,note:row.data.payment.note}:undefined,
+      paymentCode:shopCode(row.thread),payment:row.data.payment?{bits:row.data.payment.bits,note:row.data.payment.note}:undefined,
       roles:Object.keys(roles),binding:invitation && invitation.expires>clock()?{
         id:invitation.id,role:invitation.role,expires:invitation.expires,candidate:invitation.candidate?.sender.slice(-6)}:undefined,
-      shop:book.shop,orders:book.orders.map(({sender:_sender,...o})=>({...o,delivery:delivery.get(o.id)})),messages:book.notes.slice(-100).map(({target:_target,...n})=>n)};
+      shop:book.shop,orders:book.orders.map(o=>({...handoffView(o),
+        ...(disputed.has(o.id)?{hold:stockHold,question:"",canResume:false}:{}),
+        ...(o.hold?{canResume:canResume(row,o,unsettled)}:{}),
+        ...(!o.sample && !o.contactExpired && customers.has(o.sender)?{customerRef:customers.get(o.sender)}:{}),delivery:delivery.get(o.id)})),
+      messages:book.notes.slice(-100).map(({target:_target,...n})=>n)};
   }
-  function holdPending(row,id) {
-    db.prepare("UPDATE zalo_shop_outbox SET status='deferred' WHERE endpoint=? AND orderId=? AND status='pending'").run(row.endpoint,id);
+  function holdPending(row,id,driverPaused,kitchenPaused) {
+    db.prepare("UPDATE zalo_shop_outbox SET status='deferred' WHERE endpoint=? AND orderId=? AND status='pending' AND (?=0 OR role!='driver') AND (?=0 OR role!='kitchen')")
+      .run(row.endpoint,id,driverPaused?1:0,kitchenPaused?1:0);
   }
   function releasePending(row,id) {
     db.prepare("UPDATE zalo_shop_outbox SET status='pending' WHERE endpoint=? AND orderId=? AND status='deferred'").run(row.endpoint,id);
@@ -147,18 +219,59 @@ export function shopStore(ledger,key,clock,slot,books) {
     db.prepare("UPDATE zalo_shop_outbox SET status='cancelled' WHERE endpoint=? AND role=? AND status IN ('pending','deferred') AND (? IS NULL OR orderId=?)")
       .run(row.endpoint,role,id ?? null,id ?? null);
   }
-  function acknowledged(row,orderId,role,chat,at) {
-    const item=db.prepare("SELECT * FROM zalo_shop_outbox WHERE endpoint=? AND role=? AND orderId=? ORDER BY rowid DESC LIMIT 1")
-      .get(row.endpoint,role,orderId);
-    return item && ["sent","resolved"].includes(item.status) && item.attempted<=at &&
-      item.content.byteLength>0 && JSON.parse(open(key,scope(row,item.id),item.content)).recipient===chat;
+  function kitchenStarted(row,id,chat) {
+    const item=db.prepare("SELECT id,status,content FROM zalo_shop_outbox WHERE endpoint=? AND role='kitchen' AND orderId=? ORDER BY rowid DESC LIMIT 1")
+      .get(row.endpoint,id);
+    if(!item?.content.byteLength || !["sent","resolved","sending","unknown"].includes(item.status))return false;
+    return JSON.parse(open(key,scope(row,item.id),item.content)).recipient===chat;
+  }
+  function acknowledged(row,orderId,role,chat,at,priorHandoff=false) {
+    const paused=priorHandoff && role==="driver";
+    const latest=db.prepare("SELECT * FROM zalo_shop_outbox WHERE endpoint=? AND role=? AND orderId=? ORDER BY rowid DESC LIMIT 1 OFFSET ?");
+    let item=latest.get(row.endpoint,role,orderId,0);
+    if(paused && item?.expiredDriverStop===1 && item.status==="cancelled"){
+      item=latest.get(row.endpoint,role,orderId,1);
+    }else if(paused && item?.content.byteLength) {
+      const notice=JSON.parse(open(key,scope(row,item.id),item.content));
+      if(notice.recipient!==chat)return false;
+      if(notice.text.startsWith("Tạm dừng "+orderId+"."))item=latest.get(row.endpoint,role,orderId,1);
+    }
+    if(!item || !item.content.byteLength)return false;
+    const confirmed=role==="customer"
+      ?item.status==="sent" && Number.isSafeInteger(item.sentAt) && item.sentAt<at
+      :["sent","resolved"].includes(item.status) && item.attempted<=at;
+    if(!confirmed)return false;
+    const delivered=JSON.parse(open(key,scope(row,item.id),item.content));
+    return delivered.recipient===chat && (!paused || !delivered.text.startsWith("Tạm dừng "+orderId+"."));
+  }
+  function scrubSuggestions(row,id) {
+    db.prepare(clearPayload+"orderId=?").run(row.endpoint,id);
   }
   function cancelCustomer(row,recipient) {
     scrubContact.run(row.endpoint,contactKey(row,recipient));
   }
-  function cancelPending(row,orderId) {
-    db.prepare("UPDATE zalo_shop_outbox SET status='cancelled' WHERE endpoint=? AND status IN ('pending','deferred') AND (? IS NULL OR orderId=?)")
-      .run(row.endpoint,orderId ?? null,orderId ?? null);
+  function cancelPending(row,orderId,affected,refreshStock) {
+    if(affected){
+      const replies=db.prepare("SELECT rowid AS position,id,created,content FROM zalo_shop_outbox WHERE endpoint=? AND orderId=? "+
+        "AND role='customer' AND status IN ('pending','deferred')").all(row.endpoint,orderId);
+      let count=0;
+      for(const reply of replies){
+        const payload=JSON.parse(open(key,scope(row,reply.id),reply.content));
+        if(!affected(payload,reply.position)){
+          const stock=payload.replyScope?.stockAlert;
+          if(stock && clock()-reply.created<=15*60_000 && refreshStock?.(stock,reply.id,payload.text)){
+            db.prepare("UPDATE zalo_shop_outbox SET content=? WHERE endpoint=? AND id=? AND status IN ('pending','deferred')")
+              .run(seal(key,scope(row,reply.id),JSON.stringify(payload)),row.endpoint,reply.id);
+          }
+          continue;
+        }
+        count+=db.prepare("UPDATE zalo_shop_outbox SET status='cancelled' WHERE endpoint=? AND id=? AND status IN ('pending','deferred')")
+          .run(row.endpoint,reply.id).changes;
+      }
+      return count;
+    }
+    return db.prepare("UPDATE zalo_shop_outbox SET status='cancelled' WHERE endpoint=? AND status IN ('pending','deferred') AND (? IS NULL OR orderId=?)")
+      .run(row.endpoint,orderId ?? null,orderId ?? null).changes;
   }
   function migrate() {
     for (const {owner} of db.prepare("SELECT owner FROM zalo_shops WHERE slot=?").all(slot)) {
@@ -174,7 +287,10 @@ export function shopStore(ledger,key,clock,slot,books) {
         delete row.data.tickets;
         save(row);
       }
-      if (row.data.ledgerId) continue;
+      if (row.data.ledgerId) {
+        if(books.restorePaymentCodes(row))save(row);
+        continue;
+      }
       books.create(row,true);
       const saved=db.prepare("SELECT id,closed,content FROM zalo_shift_books WHERE endpoint=? ORDER BY closed").all(row.endpoint);
       for (const s of saved) {
@@ -192,12 +308,21 @@ export function shopStore(ledger,key,clock,slot,books) {
       const book=row.data.book;
       scrubExpired.run(row.endpoint,now);
       const expired=book.orders.filter(o=>!o.contactExpired && contactDeadline(row,o.sender)<=now);
-      const removed=pruneGrants(row,now);
+      let removed=pruneGrants(row,now);
+      if(row.data.printer?.proof && row.data.printer.until<=now){
+        delete row.data.printer.proof;
+        removed=true;
+      }
+      if(row.data.counterLink?.until<=now){
+        delete row.data.counterLink;
+        removed=true;
+      }
       if(!expired.length)return removed;
       for(const o of expired)cancelPending(row,o.id);
       const ids=new Set(expired.map(o=>o.id));
       book.notes=book.notes.filter(n=>!ids.has(n.order));
-      book.orders=book.orders.filter(o=>!ids.has(o.id) || o.paid || o.paymentReview || ["kitchen","shipping","done"].includes(o.phase));
+      book.orders=book.orders.filter(o=>!ids.has(o.id) || o.paid || o.paymentReview ||
+        ["kitchen","shipping","done"].includes(o.phase) || needsReview(row.data,o,now));
       for(const o of book.orders) {
         if(!ids.has(o.id)) continue;
         o.contactExpired=true;o.sender="";o.address="";o.instruction="";o.question="";o.proposedAddress=undefined;
@@ -205,11 +330,12 @@ export function shopStore(ledger,key,clock,slot,books) {
         if(!["done","cancelled"].includes(o.phase)) {
           o.hold="Đã hết hạn liên hệ. Kiểm tra thủ công trước khi xử lý.";
           books.record(row,o);
-        }
+        }else if(o.pos || o.sale)books.handoff(row,o);
       }
       return true;
   }
   function prune() {
+    favorites.prune();
     const cutoff=clock()-7*dayMs;
     for (const {owner} of db.prepare("SELECT owner FROM zalo_shops WHERE slot=?").all(slot)) {
       const row=load(owner);
@@ -222,7 +348,12 @@ export function shopStore(ledger,key,clock,slot,books) {
     db.prepare("UPDATE zalo_shop_outbox SET content=x'',receipt=NULL WHERE created<? AND status='unknown'").run(cutoff);
   }
   const unsettledSend=(row,id)=>!!db.prepare("SELECT 1 FROM zalo_shop_outbox WHERE endpoint=? AND orderId=? AND status IN ('sending','unknown') LIMIT 1").get(row.endpoint,id);
-  return {inbox,expireContacts,unsettledSend,header,touch,load,save,create,record:books.record,authenticate,publish,enqueue,replay,daily,queue,view,cancelCustomer,cancelPending,holdPending,releasePending,acknowledged,cancelRole,prune,
-    token:row=>open(key,scope(row,"token"),row.token),
+  return {inbox,favorites,inventory,scrubSuggestions,expireContacts,unsettledSend,canResume,header,touch,load,save,create,record:books.record,handoff:books.handoff,authenticate,publish,enqueue,replay,daily,queue,view,cancelCustomer,cancelPending,holdPending,releasePending,kitchenStarted,acknowledged,cancelRole,prune,
+    recentAnswer,queuedCustomers,token:row=>open(key,scope(row,"token"),row.token),
+    refreshReply(row,item,payload){
+      const content=seal(key,scope(row,item.id),JSON.stringify(payload));
+      db.prepare("UPDATE zalo_shop_outbox SET content=? WHERE endpoint=? AND id=? AND status='pending'")
+        .run(content,row.endpoint,item.id);
+    },
     unpack:(row,item)=>JSON.parse(open(key,scope(row,item.id),item.content))};
 }

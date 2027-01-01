@@ -7,7 +7,6 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.LocaleList
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -35,11 +34,12 @@ import com.openmausbot.companion.sharing.TranscriptSharing
 import com.openmausbot.companion.storage.ChatPreferences
 import android.os.PowerManager
 import com.openmausbot.companion.ui.CameraPermissionController
-import com.openmausbot.companion.ui.ChatDraftHolder
+import androidx.lifecycle.ViewModelProvider
+import com.openmausbot.companion.ui.PairedChatDrafts
 import com.openmausbot.companion.ui.CompanionEnvironment
 import com.openmausbot.companion.ui.CompanionRoot
 import com.openmausbot.companion.ui.ResumeInboxTransfers
-import com.openmausbot.companion.ui.ReadingProvider
+import com.openmausbot.companion.ui.AccountReadingProvider
 import com.openmausbot.companion.ui.AppearanceProvider
 import com.openmausbot.companion.ui.CompanionTheme
 import com.openmausbot.companion.ui.appearanceDarkTheme
@@ -62,7 +62,6 @@ class MainActivity : ComponentActivity() {
     private lateinit var camera: CameraPermissionController
     private lateinit var mic: MicPermissionController
     private lateinit var dictation: SpeechDictation
-    private lateinit var chatDrafts: ChatDraftHolder
     private lateinit var notifications: NotificationPermissionController
     private lateinit var permissionRequests: PermissionRequests
 
@@ -162,8 +161,8 @@ class MainActivity : ComponentActivity() {
             hasRecordAudio = { app.permissions.recordAudioGranted() },
             requestRecordAudio = { onResult -> mic.ensure(onResult) },
             preferredLanguages = ::preferredLanguageTags,
+            currentLocale = { resources.configuration.locales[0] },
         )
-        chatDrafts = ChatDraftHolder()
 
         val sharing = TranscriptSharing(this)
         val browser = CloudDesktopBrowser(this)
@@ -181,7 +180,7 @@ class MainActivity : ComponentActivity() {
             voicePreview = app.voicePreview,
             voiceNotes = app.voiceNotes,
             dictation = dictation,
-            chatDrafts = chatDrafts,
+            pairedDrafts = ViewModelProvider(this)[PairedChatDrafts::class.java],
             requestPermissions = { permissions -> permissionRequests.request(permissions) },
             openAppSettings = ::openAppSettings,
             shareTranscript = sharing::share,
@@ -215,7 +214,7 @@ class MainActivity : ComponentActivity() {
                     ResumeInboxTransfers()
                     val pendingTarget by notificationNavigation.pending.collectAsState()
                     CompositionLocalProvider(LocalCompanion provides environment) {
-                        ReadingProvider {
+                        AccountReadingProvider {
                             inboxDestination.value?.let { origin ->
                                 key(origin) {
                                     val close = { inboxDestination.value = null }
@@ -325,12 +324,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun preferredLanguageTags(): List<String> {
-        val list = LocaleList.getDefault()
-        return buildList(list.size()) {
-            for (i in 0 until list.size()) {
-                add(list[i].toLanguageTag())
-            }
-        }
+        val system = if (Build.VERSION.SDK_INT >= 33) {
+            getSystemService(android.app.LocaleManager::class.java)?.systemLocales
+        } else null
+        val phone = system ?: android.content.res.Resources.getSystem().configuration.locales
+        return com.openmausbot.companion.core.Dictation.phoneLanguageTags(
+            List(phone.size()) { phone[it].toLanguageTag() }, resources.configuration.locales[0].toLanguageTag(),
+        )
     }
 
     private companion object {

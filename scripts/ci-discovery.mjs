@@ -10,6 +10,10 @@ export function commercialLane(relativePath) {
 }
 
 const special = {
+  "evals/ken-paper/mac-comparison/Adaptive-6M/{test,opportunity.test,continuity.test}.mjs": "ken-paper",
+  "evals/ken-paper/mac-comparison/Briefing-6M/brief.test.mjs": "ken-paper",
+  "evals/ken-paper/mac-comparison/Recovery-6M/{test,cross.test,freshness.test}.mjs": "ken-paper",
+  "cloudflare/billing-live/*.test.mjs": "billing-live",
   "cloudflare/browser-app/*.test.mjs": "browser-app",
   "cloudflare/phone-preview/tunnel.test.mjs": "static",
   "cloudflare/startupbot-accounts/**/*.test.ts": "account-page",
@@ -46,7 +50,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const rows = inventory(files, tests);
   const missing = Object.keys(rows).filter(file => rows[file] === "unassigned");
   if (!tests.has("scripts/testing/commercial-ai.test.mjs")) missing.push("commercial wrapper");
+  if (!tests.has("scripts/testing/billing-live.test.mjs")) missing.push("billing live wrapper");
   if (!tests.has("scripts/testing/browser-app.test.mjs")) missing.push("browser app wrapper");
+  if (!tests.has("scripts/testing/ken-paper.test.mjs")) missing.push("Ken paper wrapper");
   if (missing.length) throw new Error("Assign tests to a CI lane before merging:\n" + missing.join("\n"));
   console.log(JSON.stringify(rows, null, 2));
 }

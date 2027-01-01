@@ -7,6 +7,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Ledger, catalog } from "../../apps/ai-pilot/ledger.mjs";
 import { pilotServer } from "../../apps/ai-pilot/server.mjs";
 import { router } from "../../apps/ai-pilot/router.mjs";
+import { OpenAICompatDriver } from "../../server/drivers/openai-compat.ts";
+import { recordEvents } from "../../server/testing/events.ts";
 
 let dir, ledger, settings, config, server, url, a, b, http, remote;
 const stamp = () => Math.floor(Date.now() / 1000);
@@ -416,8 +418,6 @@ it("uses included allowance before purchased credit and honors the customer swit
 });
 
 it("runs the installed OpenAI-compatible engine through the pilot for chat and a helper", async () => {
-  const { OpenAICompatDriver } = await import("../../server/drivers/openai-compat.ts");
-  const { recordEvents } = await import("../../server/testing/events.ts");
   await paidTopup();
   const token = ledger.issueEngineToken("account-a");
   const instance = await OpenAICompatDriver.create({
@@ -484,7 +484,6 @@ it("binds email sign-in to the invited StartupBot ID and reuses its wallet acros
 });
 
 it("prevents installing a wallet bearer or a personal inference token in a team-wide engine", async () => {
-  const { OpenAICompatDriver } = await import("../../server/drivers/openai-compat.ts");
   const base = {
     instanceId: "pilot",
     displayName: "Pilot",

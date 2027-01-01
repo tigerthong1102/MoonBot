@@ -2,19 +2,17 @@ import labels from "../../shared/friend-invites/referral-entry.json" with {type:
 import languages from "../../shared/localization/registry.json" with {type:"json"};
 import {edition} from "../../shared/browser-edition.mjs";
 
-// Keep the same 404 for a private address. A human navigation gets only
-// public account links. A visitor arriving from a different site may have
-// an existing Strict cookie, so check once from this origin before showing it.
+// Cross-site navigations omit SameSite=Strict cookies.
 export function accountEntry(request,connect=false) {
   const url=new URL(request.url);
   const locale=edition(url.searchParams.get("lang") || request.headers.get("accept-language")?.split(/[,;]/)[0] || "en");
   const {tag,dir}=languages.find(row=>row.id===locale);
-  const [title,account,personal]=labels[locale];
+  const [title,account,personal,mismatch]=labels[locale];
   const nonce=crypto.randomUUID();
   const staff=url.pathname==="/admin/ref";
-  const language=locale==="en" ? "" : "?lang="+encodeURIComponent(locale);
+  const language=locale==="en" && !url.searchParams.has("lang") ? "" : "?lang="+encodeURIComponent(locale);
   const destination=(staff ? "/admin/ref" : "/referrals")+language;
-  const href=locale==="en" ? "/referrals" : "/referrals?lang="+encodeURIComponent(locale);
+  const href="/referrals"+language;
   const signIn=href+(language ? "&" : "?")+"view=overview";
   return new Response(`<!doctype html><html lang="${tag}" dir="${dir}"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>StartupBot</title>
@@ -42,12 +40,14 @@ ${connect ? `(async()=>{
   const hex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
   try {
     if (phase==="start") {
-      const state=await fetch("/referrals",{method:"HEAD",credentials:"same-origin",redirect:"error",cache:"no-store"});
+      const state=await fetch("/referrals",{method:"HEAD",credentials:"same-origin",redirect:"error",cache:"no-store",signal:AbortSignal.timeout(10000)});
+      if (!state.ok) { main.hidden=false; return; }
       if (state.headers.get("x-startupbot-referrals")==="signed-out") {
         // A shared browser that explicitly disconnected must not relink on navigation.
         main.hidden=false;
         await new Promise(resolve=>{
-          main.querySelector("a").onclick=event=>{event.preventDefault();resolve();};
+          const link=main.querySelector("a");
+          link.onclick=event=>{event.preventDefault();link.onclick=null;resolve();};
         });
         main.hidden=true;
       }
@@ -66,9 +66,7 @@ ${connect ? `(async()=>{
         body:JSON.stringify({code,verifier})});
       if (result.ok) { location.replace(route); return; }
       if (result.status===409) {
-        main.querySelector("h1").textContent=${JSON.stringify(locale==="vi"
-          ? "Ứng dụng đang dùng tài khoản khác. Hãy chuyển sang cùng tài khoản rồi thử lại."
-          : "The app is signed in to a different account. Switch to the same account and try again.")};
+        main.querySelector("h1").textContent=${JSON.stringify(mismatch).replaceAll("<","\\u003c")};
         main.querySelector("a").href="/";
         main.querySelector("a:last-child").remove();
       }

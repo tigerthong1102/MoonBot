@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="company_index_title">我的公司</string>
+    <string name="company_index_title">業務檔案</string>
+    <string name="company_index_not_enabled">此帳號暫不支援業務檔案。</string>
     <string name="company_index_note">公司唯讀清單。此處不會啟動任何公司工作。</string>
     <string name="company_index_unavailable">無法載入公司清單。請檢查帳號或重新整理。</string>
     <string name="company_index_review_only">僅審閱存取權。</string>

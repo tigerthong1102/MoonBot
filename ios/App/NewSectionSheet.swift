@@ -225,8 +225,9 @@ struct NewSectionSheet: View {
                     columns: [GridItem(.adaptive(minimum: 108, maximum: 180), spacing: 12)],
                     spacing: 12
                 ) {
+                    let labels = AgentDirectory.displayNames(bots)
                     ForEach(bots) { bot in
-                        botCell(bot)
+                        botCell(bot, name: labels[bot.id] ?? bot.name)
                             .background {
                                 GeometryReader { proxy in
                                     Color.clear.preference(
@@ -247,7 +248,7 @@ struct NewSectionSheet: View {
         .scrollDisabled(selection.isDragging)
     }
 
-    private func botCell(_ bot: Bot) -> some View {
+    private func botCell(_ bot: Bot, name: String) -> some View {
         let selected = selection.contains(bot.id)
         let candidate = selection.candidate?.id == bot.id
         let order = selection.selectedIDs.firstIndex(of: bot.id).map { $0 + 1 }
@@ -275,10 +276,10 @@ struct NewSectionSheet: View {
                 }
 
                 VStack(spacing: 3) {
-                    Text(bot.name)
+                    Text(verbatim: name)
                         .font(CompanionType.content.weight(.semibold))
                         .foregroundStyle(Color.primary)
-                        .lineLimit(1)
+                        .lineLimit(name == bot.name ? 1 : 2)
                     Text(botContext(bot))
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(Color.secondary)
@@ -313,7 +314,7 @@ struct NewSectionSheet: View {
             .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(bot.name), \(botContext(bot))")
+        .accessibilityLabel("\(name), \(botContext(bot))")
         .accessibilityValue(selected ? "Selected, number \(order ?? 1)" : "Not selected")
         .accessibilityHint(selected ? "Double tap to remove this bot" : "Double tap to add this bot")
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -529,11 +530,12 @@ struct NewSectionSheet: View {
 
     private var selectedBotChips: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 8)], spacing: 8) {
+            let labels = AgentDirectory.displayNames(bots)
             ForEach(Array(selection.selectedIDs.enumerated()), id: \.element) { index, id in
                 if let bot = bots.first(where: { $0.id == id }) {
                     HStack(spacing: 7) {
                         BotAvatarView(bot: bot, size: 26, animated: false)
-                        Text("\(index + 1). \(bot.name)")
+                        Text("\(index + 1). \(labels[id] ?? bot.name)")
                             .font(CompanionType.detail.weight(.semibold))
                             .lineLimit(1)
                         Spacer(minLength: 0)
@@ -606,7 +608,8 @@ struct NewSectionSheet: View {
         } else if bot.pinned == true {
             parts.append(AppLanguage.message("Pinned"))
         }
-        parts.append(normalizedSection(bot.section) ?? AppLanguage.message("Bots"))
+        if let section = normalizedSection(bot.section) { parts.append(section) }
+        if parts.isEmpty { parts.append(AgentDirectory.title) }
         return parts.joined(separator: " · ")
     }
 }

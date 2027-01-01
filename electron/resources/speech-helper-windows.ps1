@@ -8,7 +8,7 @@
 # Commands arrive on stdin, one per line: "finish" ends the audio and sends the final result. stdin closing because the
 # app is gone exits at once without one; the app stops a session by ending this process.
 # -EndpointMs N finishes after N milliseconds without a changed transcript (calls); dictation leaves it 0.
-param([int]$EndpointMs = 0)
+param([int]$EndpointMs = 0, [string]$FallbackLanguage = '', [switch]$ExplicitLanguage)
 
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
@@ -37,26 +37,29 @@ try {
 } catch {
   $installed = @()
 }
-# The person's display language first, then the same language in another region, then the newer Windows speech,
-# then any installed recognizer.
-$culture = [System.Globalization.CultureInfo]::CurrentUICulture
-$recognizer = $installed | Where-Object { $_.Culture.Name -eq $culture.Name } | Select-Object -First 1
-if (-not $recognizer) {
-  $recognizer = $installed | Where-Object { $_.Culture.TwoLetterISOLanguageName -eq $culture.TwoLetterISOLanguageName } | Select-Object -First 1
-}
-if (-not $recognizer) {
-  # Exit code 3: the newer speech cannot listen either and wrote nothing.
+$languages = @([System.Globalization.CultureInfo]::CurrentUICulture.Name)
+if ($ExplicitLanguage -and $FallbackLanguage) { $languages = @($FallbackLanguage) }
+elseif ($FallbackLanguage -and $FallbackLanguage -ne $languages[0]) { $languages += $FallbackLanguage }
+foreach ($language in $languages) {
+  $recognizer = $installed | Where-Object { $_.Culture.Name -eq $language } | Select-Object -First 1
+  if (-not $recognizer -and -not $ExplicitLanguage) {
+    $base = ($language -split '-')[0]
+    $recognizer = $installed | Where-Object { $_.Culture.TwoLetterISOLanguageName -eq $base } | Select-Object -First 1
+  }
+  if ($recognizer) { break }
   $onecore = Join-Path $PSScriptRoot 'speech-helper-onecore.ps1'
   if (Test-Path -LiteralPath $onecore) {
     try {
-      & $onecore -EndpointMs $EndpointMs
+      & $onecore -EndpointMs $EndpointMs -Language $language -ExplicitLanguage:$ExplicitLanguage
     } catch {
       Send-Line @{ error = 'helper-exited' }
       exit 1
     }
     if ($LASTEXITCODE -ne 3) { exit $LASTEXITCODE }
   }
-  if ($installed.Count -eq 0) {
+}
+if (-not $recognizer) {
+  if ($FallbackLanguage -or $installed.Count -eq 0) {
     Send-Line @{ error = 'speech-language-missing' }
     exit 1
   }

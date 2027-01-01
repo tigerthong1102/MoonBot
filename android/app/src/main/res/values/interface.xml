@@ -58,10 +58,10 @@
     <string name="ui_confirm_computer">Confirm computer</string>
     <string name="ui_connect">Connect %1$s</string>
     <string name="ui_connect_291">Connect</string>
-    <string name="ui_connect_a_computer">Connect a computer</string>
+    <string name="ui_connect_a_computer">Connect Computer</string>
     <string name="ui_connect_another_computer">Connect another computer</string>
     <string name="ui_connected">Connected</string>
-    <string name="ui_connected_apps">Connect apps</string>
+    <string name="ui_connected_apps">Connect Apps</string>
     <string name="ui_connected_apps_need_setup">App connections need setup</string>
     <string name="ui_connecting">Connecting…</string>
     <string name="ui_connection">Connection</string>
@@ -267,6 +267,12 @@
     <string name="ui_snooze">Snooze %1$s</string>
     <string name="ui_something_went_wrong">Something went wrong</string>
     <string name="ui_speak_replies">Speak replies</string>
+    <string name="ui_voice_mic_access">Dictation needs Microphone access. Enable it in Settings → StartupBot.</string>
+    <string name="ui_voice_no_recognizer">Dictation isn\'t available for this language.</string>
+    <string name="ui_voice_start_failed">Couldn\'t start the microphone.</string>
+    <string name="ui_voice_transcribe_failed">Couldn\'t transcribe that.</string>
+    <string name="ui_retry_original_model">The previous send is unconfirmed. Check chat history and select the original model to retry.</string>
+    <string name="ui_send_unconfirmed_limit">New messages are paused because the server hasn’t confirmed 20 sends. Check your chat history and usage. If you restart the app, it loses the IDs used to recognize retries, so you could be charged twice. To retry a message, keep it unchanged and use the same chat and local draft setting. Each server confirmation frees up space for another message. If you’re unsure, contact support before retrying.</string>
     <string name="ui_start_dictation">Start dictation</string>
     <string name="ui_startupbot">StartupBot</string>
     <string name="ui_status">Status</string>

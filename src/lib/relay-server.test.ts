@@ -49,6 +49,52 @@ afterEach(() => {
 });
 
 describe("serverFetch", () => {
+  it("shares one cross-tab lock for cookie-changing sign-ins and leaves chat independent", async () => {
+    const writes: string[] = [];
+    const plain = vi.fn(async () => new Response("ok"));
+    vi.stubGlobal("fetch", plain);
+    vi.stubGlobal("navigator", {locks:{request:(name: string, options: LockOptions, run: () => Promise<Response>) => {
+      expect(options.signal?.aborted).toBe(false);
+      writes.push(name);
+      return run();
+    }}});
+    for (const step of ["start","temporary","poll","startupbot-plan"]) {
+      const response = await serverFetch("/api/web/"+step, {method:"POST"});
+      expect(await response.text()).toBe("ok");
+    }
+    expect(writes).toEqual(Array(3).fill("startupbot.web.sign-in"));
+    expect(plain).toHaveBeenCalledTimes(4);
+  });
+
+  it.each(["temporary", "start", "poll"])("protects in-flight %s before a shared cookie without Web Locks", async step => {
+    const markers = new Map<string, string>();
+    vi.stubGlobal("navigator", {});
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => markers.get(key),
+      setItem: (key: string, value: string) => markers.set(key, value),
+      removeItem: (key: string) => markers.delete(key),
+    });
+    const started = Promise.withResolvers<void>();
+    const first = Promise.withResolvers<Response>();
+    const send = vi.fn(async () => { started.resolve(); return first.promise; });
+    vi.stubGlobal("fetch", send);
+    const post = (path: string) => serverFetch("/api/web/"+path, {method:"POST"});
+    const request = post(step);
+    await started.promise;
+    const other = step === "temporary" ? "start" : "temporary";
+    const blocked = await post(other);
+    expect(blocked.status).toBe(409);
+    expect(blocked.headers.get("x-startupbot-workspace-changed")).toBe("1");
+    expect(send).toHaveBeenCalledTimes(1);
+    first.reject(new Error("offline"));
+    await expect(request).rejects.toThrow("offline");
+    expect(markers.size).toBe(0);
+    markers.set("startupbot.web.sign-in", "1:expired");
+    send.mockResolvedValueOnce(new Response("ok"));
+    expect((await post(other)).ok).toBe(true);
+    expect(markers.size).toBe(0);
+  });
+
   it("is a plain fetch while no relay link is set, and for paths outside /api", async () => {
     const plain = vi.fn(async (_path: string) => new Response("plain"));
     vi.stubGlobal("fetch", plain);

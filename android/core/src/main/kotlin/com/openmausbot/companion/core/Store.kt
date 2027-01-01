@@ -30,6 +30,8 @@ data class CompanionState(
     val cursor: String? = null,
     val notifications: List<NotificationFrame> = emptyList(),
     val streaming: Map<String, String> = emptyMap(),
+    val liveTurns: Map<String, String> = emptyMap(),
+    val planOnly: Boolean = false,
     val reasoning: Map<String, String> = emptyMap(),
     val clearRevisions: Map<String, Long> = emptyMap(),
     val activeLeafIds: Map<String, String?> = emptyMap(),
@@ -38,6 +40,7 @@ data class CompanionState(
     val drainedQueueIds: List<String> = emptyList(),
     val botQueueRevision: Long = 0,
     val pendingEdits: Map<String, PendingEdit> = emptyMap(),
+    internal val sectionOrder: List<String> = emptyList(),
 ) {
     val queuedThreadIds: Set<String>
         get() = pendingQueued.keys
@@ -116,26 +119,23 @@ data class CompanionState(
 
     val sidebarSections: List<SidebarSection>
         get() {
-            val visibleBots = bots.filter { it.hidden != true }
-            val visibleChannels = rooms.filter { it.dm != true }
-            val sectionChiefs = visibleBots.filter {
-                it.chiefOfStaff == true && sectionName(it.section) != null
-            }
-            val sectionBots = visibleBots.filter {
-                it.chiefOfStaff != true && !isSidebarPinned(it) && sectionName(it.section) != null
-            }
-            val names = buildList {
-                (sectionBots.map(Bot::section) + sectionChiefs.map(Bot::section) +
-                    visibleChannels.map(Room::section)).forEach { raw ->
-                    sectionName(raw)?.takeIf { it !in this }?.let(::add)
-                }
+            val sectionBots = bots.filter { it.hidden != true && it.chiefOfStaff != true && !isSidebarPinned(it) }
+                .groupBy { sectionName(it.section) }
+            val sectionChiefs = bots.filter { it.hidden != true && it.chiefOfStaff == true }.groupBy { sectionName(it.section) }
+            val channels = rooms.filter { it.dm != true }.groupBy { sectionName(it.section) }
+            val names = (sectionBots.keys + sectionChiefs.keys + channels.keys).filterNotNull().toMutableList()
+            if (sectionOrder.isNotEmpty()) {
+                val rank = sectionOrder.mapNotNull(::sectionName).withIndex().associate { it.value to it.index }
+                val slots = names.indices.filter { names[it] in rank }
+                val ordered = slots.map { names[it] }.sortedBy { rank.getValue(it) }
+                slots.forEachIndexed { index, slot -> names[slot] = ordered[index] }
             }
             return names.map { name ->
                 SidebarSection(
                     name = name,
-                    chiefs = sectionChiefs.filter { sectionName(it.section) == name },
-                    bots = sectionBots.filter { sectionName(it.section) == name },
-                    channels = visibleChannels.filter { sectionName(it.section) == name },
+                    chiefs = sectionChiefs[name].orEmpty(),
+                    bots = sectionBots[name].orEmpty(),
+                    channels = channels[name].orEmpty(),
                 )
             }
         }
@@ -187,6 +187,8 @@ data class CompanionState(
         }
         return copy(
             bots = fleet.bots,
+            sectionOrder = fleet.sections,
+            planOnly = fleet.planOnly,
             rooms = fleet.groups,
             messages = hydratedMessages,
             hasMore = hydratedHasMore,
@@ -213,8 +215,8 @@ data class CompanionState(
             if (owner.id != oldOwner.id) continue
             if (!more && cached.first().parentId != null) continue
             if ((1 until cached.size).any { cached[it - 1].id != cached[it].parentId }) continue
-            val fresh = messages[thread]
-            if (fresh != null) {
+            if (hasLoadedPage(thread)) {
+                val fresh = messages[thread] ?: continue
                 if (hasMore[thread] != true || fresh.isEmpty()) continue
                 val overlap = cached.indexOfFirst { it.id == fresh.first().id }
                 if (overlap <= 0 || cached[overlap - 1].id != fresh.first().parentId) continue
@@ -223,8 +225,17 @@ data class CompanionState(
                 val ids = fresh.mapTo(mutableSetOf(), Message::id)
                 rows[thread] = prefix.filterNot { it.id in ids } + fresh
             } else {
-                val task = owner.tasks?.firstOrNull { it.threadId == thread } ?: continue
-                if (task != oldOwner.tasks?.firstOrNull { it.threadId == thread } || cached.any { it.kind != Message.Kind.TEXT }) continue
+                if (planOnly || owner.hidden == true || owner.yourAccess != oldOwner.yourAccess || roomOwningTask(thread) != null) continue
+                if (owner.threadId == thread && (owner.activeLeafId != null || owner.hasMore != null)) continue
+                val task = owner.visibleTasks.firstOrNull { it.threadId == thread } ?: continue
+                val prior = oldOwner.tasks?.firstOrNull { it.threadId == thread } ?: continue
+                val acknowledged = prior.copy(
+                    unread = task.unread, lastReadMessageId = task.lastReadMessageId, heldUnread = task.heldUnread,
+                    unreadCount = task.unreadCount, unreadThroughId = task.unreadThroughId, unreadThroughAt = task.unreadThroughAt,
+                )
+                if (task != acknowledged || cached.any { it.kind != Message.Kind.TEXT }) continue
+                val reply = task.unreadThroughId
+                if (reply != null && reply != prior.unreadThroughId && cached.none { it.id == reply }) continue
                 rows[thread] = cached
                 leaves[thread] = previous.activeLeafIds[thread]
             }
@@ -242,14 +253,27 @@ data class CompanionState(
         )
     }
 
+    private fun roomTail(initial: String, rows: List<Message>, incoming: Set<String> = emptySet()): String {
+        if (rows.none { it.parentId == initial && it.id !in incoming }) return initial
+        val children = rows.filterNot { it.id in incoming }.groupBy(Message::parentId)
+        val visited = hashSetOf<String>()
+        var leaf = initial
+        while (visited.add(leaf)) leaf = children[leaf]?.singleOrNull()?.id ?: return leaf
+        return initial
+    }
+
     fun merge(page: ThreadPage, threadId: String): CompanionState {
         val byId = transcript(threadId).associateByTo(linkedMapOf(), Message::id)
         page.messages.forEach { byId[it.id] = updatedRow(it, byId[it.id]) }
         val merged = byId.values.sortedWith(compareBy<Message> { it.at }.thenBy { it.id })
+        val resolvedLeaf = page.activeLeafId?.let { initial ->
+            if (roomOwningTask(threadId) == null) return@let initial
+            roomTail(initial, merged, page.messages.mapTo(hashSetOf(), Message::id))
+        }
         return copy(
             messages = messages + (threadId to merged),
             hasMore = hasMore + (threadId to (page.hasMore ?: hasMore[threadId] ?: false)),
-            activeLeafIds = page.activeLeafId?.let { activeLeafIds + (threadId to it) } ?: activeLeafIds,
+            activeLeafIds = resolvedLeaf?.let { activeLeafIds + (threadId to it) } ?: activeLeafIds,
         ).reconcileQueued(threadId)
     }
 
@@ -270,10 +294,15 @@ data class CompanionState(
         is Frame.Message -> {
             val leaf = if (activeLeafIds.containsKey(frame.threadId)) activeLeafIds[frame.threadId]
                 else botForThread(frame.threadId)?.activeLeafId
+            val updated = append(messages, frame.threadId, frame.message)
+            val leaves = if (frame.message.parentId == leaf) {
+                val tail = if (roomOwningTask(frame.threadId) == null) frame.message.id
+                    else roomTail(frame.message.id, updated[frame.threadId].orEmpty())
+                activeLeafIds + (frame.threadId to tail)
+            } else activeLeafIds
             var result = copy(
-                messages = append(messages, frame.threadId, frame.message),
-                activeLeafIds = if (frame.message.parentId == leaf)
-                    activeLeafIds + (frame.threadId to frame.message.id) else activeLeafIds,
+                messages = updated,
+                activeLeafIds = leaves,
                 bots = bots.map {
                     if (
                         it.threadId == frame.threadId &&
@@ -322,6 +351,7 @@ data class CompanionState(
         ).clearStream(frame.threadId)
 
         is Frame.Bot -> applyBot(frame.bot)
+        is Frame.Sections -> copy(sectionOrder = frame.sections)
         is Frame.BotDeleted -> deleteBot(frame.botId)
         is Frame.BotQueued -> replaceBotQueues(frame.queues)
         is Frame.Room -> applyRoom(frame.room)
@@ -412,7 +442,7 @@ data class CompanionState(
         pendingQueued.keys.toList().fold(this) { state, threadId -> state.reconcileQueued(threadId) }
 
     fun resetCursor(cursor: String, replayMobileText: Boolean = false): CompanionState =
-        copy(cursor = cursor, streaming = if (replayMobileText) emptyMap() else streaming)
+        copy(cursor = cursor, liveTurns = emptyMap(), streaming = if (replayMobileText) emptyMap() else streaming)
 
     fun advance(seq: Int?): CompanionState {
         val current = cursor ?: return this
@@ -557,7 +587,14 @@ data class CompanionState(
         if (event.mobileTurnId != null && botForThread(event.threadId)?.tasks.orEmpty().none {
                 it.threadId == event.threadId && it.mobileTurnId == event.mobileTurnId
             }) return this
+        val live = liveTurns[event.threadId]
+        if (event.type != "turn.started" && live != null && event.turnId != null && live != event.turnId) return this
         return when (event.type) {
+            "turn.started" -> {
+                val next = if (live != null && event.turnId != null && live != event.turnId) clearStream(event.threadId) else this
+                next.copy(liveTurns = if (event.turnId == null) liveTurns - event.threadId
+                    else liveTurns + (event.threadId to event.turnId))
+            }
             "content.delta" -> {
                 val delta = event.delta
                 if (delta.isNullOrEmpty()) {
@@ -574,7 +611,7 @@ data class CompanionState(
                     }
                 }
             }
-            "turn.completed", "turn.failed", "turn.aborted" -> clearStream(event.threadId)
+            "turn.completed", "turn.failed", "turn.aborted" -> clearStream(event.threadId).copy(liveTurns = liveTurns - event.threadId)
             else -> this
         }
     }

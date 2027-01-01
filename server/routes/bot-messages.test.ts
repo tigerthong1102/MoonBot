@@ -24,6 +24,7 @@ import { typedWords } from "../typed-sends.ts";
 import { USER_ERROR } from "../user-errors.ts";
 import { BROWSER_PAGE_SOURCE, BROWSER_TAB_SOURCE } from "../browser-page.ts";
 import { createBotMessageRoutes, type BotMessageRouteDeps } from "./bot-messages.ts";
+import { createChannelRoutes, type ChannelRouteDeps } from "./channels.ts";
 import { dispatchRoutes } from "./table.ts";
 import { BROWSER_PAGE_LIMITS } from "../../shared/browser-page.ts";
 
@@ -110,6 +111,7 @@ async function fixture(over: Partial<Record<keyof BotMessageRouteDeps, unknown>>
     desktopManaged,
     cloudHome: false,
     DirectSendRefused,
+    sendSequencer: sequencer,
     acceptDirectSend: accept,
     directSendRefusal: (botId: string, thread: string) => (store.taskByThread(botId, thread) ? null : { status: 409, body: { error: "the bot switched tasks before it could receive the message" } }),
     usageTriggerFor: () => ({ kind: "user" }),
@@ -138,12 +140,16 @@ async function fixture(over: Partial<Record<keyof BotMessageRouteDeps, unknown>>
     },
     ...over,
   } as unknown as BotMessageRouteDeps;
-  const routes = [createBotMessageRoutes(deps)];
+  const routes = [createBotMessageRoutes(deps), createChannelRoutes({
+    store, cfg: { language: "en" }, desktopManaged, sendSequencer: sequencer, routines: () => null,
+    resolveReplyTarget: replyTarget, usageTriggerFor: deps.usageTriggerFor,
+    groupThreadIsWorking: () => false, applyRoomHoldsFromMessage: () => undefined, messageSender: deps.messageSender,
+  } as unknown as ChannelRouteDeps)];
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     try {
       const session = req.headers["x-test-session"];
-      const auth = (typeof session === "string" ? { kind: "session", session: { id: session }, scopes: ["admin"] } : { kind: "loopback", scopes: ["admin"] }) as RequestAuth;
+      const auth = (typeof session === "string" ? { kind: "session", via: "bearer", session: { id: session }, scopes: ["admin"] } : { kind: "loopback", scopes: ["admin"] }) as RequestAuth;
       const handled = await dispatchRoutes(routes, { req, res, url, path: url.pathname, method: req.method ?? "GET", auth, json, readBody });
       if (!handled) json(res, 404, { from: "inline routes" });
     } catch (error) {
@@ -187,6 +193,67 @@ async function fixture(over: Partial<Record<keyof BotMessageRouteDeps, unknown>>
   };
   return { base, store, bot, threadId, state, post, respond, edit, cancelQueued, context, reviewSkills, show, row, sent, patches: vi.spyOn(store, "patchMessage") };
 }
+
+it("certifies a paired group rejection before admission but never an ID collision or a previous delivery", async () => {
+  const { base, store, bot } = await fixture();
+  const group = store.createGroup("QA", [bot.id, store.createBot({ name: "Two" }).id], false);
+  const threadId = group.threadId;
+  const send = async (text: string) => {
+    const response = await fetch(base + "/api/groups/" + group.id + "/messages", {
+      method: "POST", headers: { "content-type": "application/json", "x-test-session": "phone" },
+      body: JSON.stringify({ text, sendId: SEND, threadId }),
+    });
+    return { status: response.status, body: await response.json() as Record<string, unknown> };
+  };
+  const question = "@AITwin Can I take tomorrow off?";
+  const refused = await send(question);
+  expect(refused.status).toBe(409);
+  expect(refused.body.pairedUnadmitted).toEqual({ groupId: group.id, threadId, sendId: SEND });
+  expect(store.messagesFor(threadId).some((row) => row.sendId === SEND)).toBe(false);
+  store.appendMessage(threadId, { role: "user", kind: "text", text: question, sendId: SEND });
+  expect((await send(question)).status).toBe(202);
+  const collision = await send("@AITwin Another question");
+  expect(collision.status).toBe(409);
+  expect(collision.body).not.toHaveProperty("pairedUnadmitted");
+});
+
+it("limits paired bot rejection evidence to ordinary sends without a prior receipt", async () => {
+  const refusal = { status: 409, body: { error: "Busy", code: "restarting" } };
+  const { bot, threadId, post, store } = await fixture({ directSendRefusal: () => refusal });
+  const headers = { "x-test-session": "phone" };
+  const request = { text: "Check", sendId: SEND, threadId };
+  const rejected = await post(request, "", headers);
+  expect(rejected.body).toEqual({ ...refusal.body, pairedUnadmitted: { botId: bot.id, threadId, sendId: SEND } });
+  expect((await post(request)).body).toEqual(refusal.body);
+  expect((await post(request, "", { "x-openmausbot-companion": "1" })).body).toEqual(rejected.body);
+  expect((await post({ ...request, followUp: "queue" }, "", headers)).body).not.toHaveProperty("pairedUnadmitted");
+  expect((await post({ ...request, threadId: "elsewhere" }, "", headers)).body).not.toHaveProperty("pairedUnadmitted");
+  store.appendMessage(threadId, { role: "user", kind: "text", text: request.text, sendId: SEND });
+  expect((await post(request, "", headers)).body).toEqual(refusal.body);
+  queueSteeredMessage(bot.id, threadId, request.text, { sendId: OTHER_SEND });
+  expect((await post({ ...request, sendId: OTHER_SEND }, "", headers)).body).toEqual(refusal.body);
+  drainSteeredMessages(store, () => {});
+});
+
+it("withholds paired rejection evidence while a matching send is in flight or failed inside admission", async () => {
+  const refusal = new DirectSendRefused(409, { error: "Busy", code: "spend_cap" });
+  let declining = false;
+  const { threadId, state, post } = await fixture({ directSendRefusal: () => declining ? refusal : null });
+  const headers = { "x-test-session": "phone" };
+  const request = { text: "Pending", sendId: SEND, threadId };
+  let release = () => {};
+  state.hold = new Promise<void>((done) => { release = done; });
+  state.refuse = refusal;
+  const first = post(request, "", headers);
+  try {
+    await vi.waitFor(() => expect(state.accepted).toHaveLength(1));
+    declining = true;
+    expect((await post(request, "", headers)).body).toEqual(refusal.body);
+  } finally {
+    release();
+  }
+  expect((await first).body).toEqual(refusal.body);
+});
 
 it("refuses a handed-off stop before changing state when the assigned bot must be opened", async () => {
   const stop = vi.fn();

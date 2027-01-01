@@ -61,12 +61,12 @@ async function catalogRows(p,call) {
         }
       }
     } else data=data.concat(rows);
-    if (p.id!=="anthropic" || page.has_more!==true) break;
+    if (!["anthropic","openai"].includes(p.id) || page.has_more!==true) break;
     const cursor=page.last_id;
     if (typeof cursor!=="string" || !cursor || cursor.length>200 || cursors.has(cursor) || cursors.size>=63)
       return {status:502};
     cursors.add(cursor);
-    next=path+"?limit=1000&after_id="+encodeURIComponent(cursor);
+    next=path+(p.id==="openai"?"?after=":"?limit=1000&after_id=")+encodeURIComponent(cursor);
   }
   return {data};
 }
@@ -102,7 +102,7 @@ export async function checkConnection(data) {
     const auth=await call("/key");
     if(!auth.ok){await auth.body?.cancel();return {error:auth.status===429?429:422};}
     if(!(await auth.json())?.data?.label)return {error:422};
-    if(!auto) return {id:p.id,model:p.model,key};
+    if(!auto && data.model===undefined) return {id:p.id,model:p.model,key};
   }
   const {ids,status,automatic}=await discover(p,call);
   if(status===429)return {error:429};

@@ -16,8 +16,17 @@
 #deviceApproval:lang(ja){word-break:auto-phrase}
 :is(#login,#tools):is(:lang(zh),:lang(ja)){line-break:strict}
 #deviceCode{font-size:1.25rem;letter-spacing:.06em;font-variant-numeric:tabular-nums}
-.controls{display:flex;flex-wrap:wrap;gap:.4rem}#compose{padding-bottom:max(.7rem,env(safe-area-inset-bottom));overflow:auto}
-#prompt{flex:1;min-width:0;border:0;background:transparent;resize:vertical;font-size:max(16px,1rem)}
+.controls{display:flex;flex-wrap:wrap;gap:.4rem}#compose{grid-template-columns:minmax(0,1fr);padding-bottom:max(.7rem,env(safe-area-inset-bottom));overflow:auto}
+#compose .compose-row{min-width:0}
+#prompt{flex:1;min-width:0;min-height:44px;border:0;background:transparent;resize:vertical;font-size:max(16px,1rem)}
+#prompt::placeholder{opacity:1;color:var(--color-ink-secondary)}
+#compose{container:chat-input / inline-size}
+@container chat-input (width < 18rem){
+  #compose .compose-row{flex-wrap:wrap;justify-content:space-between;row-gap:5px}
+  #compose .draft-field{order:-1;flex:1 0 100%;box-sizing:border-box}
+  #compose #prompt{min-height:calc(2lh + 16px)}
+  #compose :is(#send,#stop){max-width:60%;white-space:normal;overflow-wrap:anywhere}
+}
 #send,#stop,#zaloTrial,#zaloShop{min-height:44px}#zaloTrial,#zaloShop{min-width:44px;max-width:38.2%;white-space:normal;overflow-wrap:anywhere}
 #eraseHistory,[data-computer-options] .ui-button{max-width:100%;height:auto;min-height:44px;white-space:normal;overflow-wrap:anywhere}
 #usageReview p{width:100%;white-space:pre-wrap;overflow-wrap:anywhere}#usageReview textarea,#usageReview select{box-sizing:border-box;width:100%;min-height:44px;min-width:0;font-size:max(16px,1rem)}
@@ -38,6 +47,7 @@
 #loginButton:disabled{opacity:.5}
 #login input{width:100%;font-size:max(16px,1rem);min-height:44px}
 #login button,#browserOpen{white-space:normal;line-height:1.4;height:auto;min-height:44px;max-width:100%}
+#login #browserOpen{color:var(--color-ink);font-size:max(16px,1rem);text-decoration:underline;text-underline-offset:3px}
 #posts pre{white-space:pre-wrap;overflow-wrap:anywhere}header #logout{margin-inline-start:auto}#status{overflow-wrap:anywhere}
 .usage-figure{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.25rem 1rem;padding:.25rem 0;font-variant-numeric:tabular-nums}
 .usage-figure bdi{font-weight:600}
@@ -76,7 +86,7 @@
 
 #zaloPanel .quiet{color:var(--color-ink-secondary)}
 #zaloPanel :is(code,small){display:block;overflow-wrap:anywhere;white-space:pre-wrap}
-#zaloPanel .danger{color:var(--color-danger)}
+#zaloPanel .danger{color:var(--color-danger);background:var(--color-app);border:1px solid currentColor}
 @media(max-width:740px){#zaloContent.board{grid-template-columns:minmax(0,1fr)}#zaloContent,#zaloBar{padding-inline:.8rem}}
 </style><link rel="stylesheet" href="/mobile/zalo-ui.css"></head><body><header><b>StartupBot</b><button class="ui-button" hidden id="logout" data-t="logout"></button></header>
 <main><a id="startupRetry" href="/mobile"><!--mobile-retry-label--></a><form id="login" hidden>

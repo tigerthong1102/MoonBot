@@ -8,7 +8,7 @@ import { t } from "@/lib/i18n";
 import { LiveProviderSettings } from "../LiveProviderSettings";
 import { VoiceEveryReplySetting } from "../VoiceEveryReplySetting";
 import { VoicePlaybackRateSetting } from "../VoicePlaybackRateSetting";
-import { VoiceHearingSetting } from "../VoiceHearingSetting";
+import { TinyDictationSetting, VoiceHearingSetting } from "../VoiceHearingSetting";
 import { BuiltInCustomHeaders } from "../OpenAiCompatCustomHeaders";
 import { BuiltInReplyWait, LmStudioServer, OtherOpenAiCompatServers } from "../OpenAiCompatServers";
 import { OllamaServer } from "../OllamaServer";
@@ -115,7 +115,7 @@ function KeySection({ id, rows, open, onToggle }: { id: KeySectionId; rows: KeyE
         {rows.map((entry) => <KeyCatalogRow key={entry.id} entry={entry} visible={open} />)}
         {id === "voice" && <VoicePlaybackRateSetting />}
         {id === "voice" && <VoiceEveryReplySetting />}
-        {id === "voice" && <VoiceHearingSetting />}
+        {id === "voice" && <><TinyDictationSetting /><VoiceHearingSetting /></>}
       </div>
     </section>
   );
@@ -190,7 +190,7 @@ export function KeysPage({ bare = false, exclude = [] }: { bare?: boolean; exclu
                   {sectionRows.map((entry) => <KeyCatalogRow key={entry.id} entry={entry} visible={open.has(id)} />)}
                   {id === "voice" && <VoicePlaybackRateSetting />}
                   {id === "voice" && <VoiceEveryReplySetting />}
-                  {id === "voice" && <VoiceHearingSetting />}
+                  {id === "voice" && <><TinyDictationSetting /><VoiceHearingSetting /></>}
                 </div>
               </SettingsFoldRow>
             );

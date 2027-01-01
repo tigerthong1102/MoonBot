@@ -6,8 +6,11 @@ final class AppsDashboardUITests: XCTestCase {
         let paired = launch(standalone: false)
         let entry = paired.buttons["settings-apps-dashboard"]
         for _ in 0..<8 {
-            if entry.waitForExistence(timeout: 1) && entry.isHittable { break }
-            paired.swipeUp()
+            if entry.waitForExistence(timeout: 1) && entry.isHittable,
+               entry.frame.midY < paired.frame.maxY - 90 && entry.frame.midY > 100 { break }
+            let start = paired.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.74))
+            let end = paired.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+            start.press(forDuration: 0.08, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
         }
         XCTAssertTrue(entry.isHittable)
         entry.tap()
@@ -34,7 +37,7 @@ final class AppsDashboardUITests: XCTestCase {
         ]
         if standalone { app.launchArguments.append("-standalone-threads-preview") }
         app.launch()
-        let bots = app.tabBars.buttons["AI Agents"]
+        let bots = app.primaryTab("AI Agents")
         XCTAssertTrue(bots.waitForExistence(timeout: 10))
         bots.tap()
         XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 5))

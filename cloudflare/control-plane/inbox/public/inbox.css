@@ -183,6 +183,8 @@ summary::-webkit-details-marker { display: none; }
 .voice-message strong { grid-column: 1 / -1; font-size: 13px; }
 .voice-player { width: 230px; max-width: 100%; min-width: 0; height: 34px; color-scheme: var(--code-color-scheme); }
 .file-chip:has(.voice-player) { max-width: min(295px, 100%); }
+.file-chip:has(.voice-caption) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 6px; }
+.file-chip .voice-caption { grid-column: 1 / -1; min-height: 44px; border-radius: var(--radius-sm); color: var(--color-accent-text); background: transparent; overflow-wrap: anywhere; }
 @media (max-width: 360px) {
   .compose-row > .round, .compose-row > .kind, .draft-field > button { width: 32px; }
 }
@@ -204,6 +206,7 @@ summary::-webkit-details-marker { display: none; }
 
 #actions blockquote { flex-basis: 100%; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; padding: 8px 12px; border-inline-start: 2px solid var(--color-hairline); max-height: 25dvh; overflow: auto; }
 #compose.first-message :is(#attach, .kind, #record-voice, #dictate-voice) { display: none; }
+#dictate-voice { touch-action: none; -webkit-touch-callout: none; user-select: none; }
 
 #safety-confirm { overflow-wrap: anywhere; }
 #safety-download { max-width: 100%; white-space: normal; text-decoration: none; }

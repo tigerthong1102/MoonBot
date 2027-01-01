@@ -4,6 +4,8 @@ import SwiftUI
 import CompanionCore
 
 enum PrefKey {
+    static let messageDot = "companion.prefs.messageDot"
+    static let messageSound = "companion.prefs.messageSound"
     static let islandIntro = "companion.prefs.islandIntro"
     static let islandSeen = "companion.prefs.islandSeen"
     static let activityDetail = "companion.prefs.activityDetail"

@@ -10,6 +10,7 @@ function add(parent,tag,label,cls) {
   return node;
 }
 const paths={
+  print:"M6 8V3h12v5M6 17H3a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-3M6 14h12v7H6zM17 11h1",
   copy:"M8 4V3a1 1 0 0 1 1-1h11a2 2 0 0 1 2 2v11a1 1 0 0 1-1 1h-2 M4 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2Z",
   share:"M12 15V2m-5 5 5-5 5 5M7 10H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-2",
   messages:"M5 3h14a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H9l-6 3v-4a3 3 0 0 1-1-2V6a3 3 0 0 1 3-3ZM7 9h10M7 13h6",
@@ -97,16 +98,16 @@ export function shareOrder(parent,o,role="customer") {
     add(body,"small",tr("Đơn chưa ở bước phù hợp với người nhận này. Chưa gửi tin.","The order is not ready for this recipient. Nothing sent."));
   }else draw();
 }
-export function shareText(parent,text,label=tr("Soạn để chuyển tiếp","Edit before forwarding"),preview=false) {
+export function shareText(parent,text,label=tr("Soạn để chuyển tiếp","Edit before forwarding"),preview=false,compact=false) {
   const row=add(parent,"div","","controls zalo-share");
   const edit=add(parent,"details","");
+  if(compact)edit.remove();
   add(edit,"summary",label);
   const area=add(edit,"textarea","");
   area.setAttribute("aria-label",tr("Nội dung chuyển tiếp","Forwarded text"));
   area.rows=preview?Math.min(7,text.split("\n").length+2):7;area.value=text;
   if(preview){
     edit.open=true;
-    parent.append(row);
     const length=add(edit,"small","");
     function count(){
       const n=area.value.length;
@@ -116,16 +117,18 @@ export function shareText(parent,text,label=tr("Soạn để chuyển tiếp","E
     area.oninput=count;count();
   }
   add(edit,"small",tr("Có thể sửa hoặc dán thêm trước khi gửi. Sổ gốc sẽ không thay đổi.","Edit or paste text before sharing. The original record stays unchanged."));
+  parent.append(row);
   const feedback=add(parent,"small","");
   feedback.setAttribute("role","status");
-  const content=()=>area.closest('[data-stale="true"]')?"":area.value.trim();
+  const content=()=>row.closest('[data-stale="true"]')?"":area.value.trim();
   async function copy(forward) {
     const value=content();
     if (value && await copyText(value)==="copied") {
       feedback.textContent=forward?tr("Đã sao chép. Dán vào Zalo hoặc ứng dụng muốn chuyển tiếp.","Copied. Paste into Zalo or another app."):tr("Đã sao chép. Bạn có thể dán vào tin nhắn hoặc ghi chú.","Copied. Paste into a message or note.");
       return;
     }
-    if (!parent.isConnected) return;
+    if (!row.isConnected || row.parentNode!==parent || row.closest('[data-stale="true"]')) return;
+    if(!edit.isConnected)parent.insertBefore(edit,row);
     edit.open=true;area.focus();area.select();
     feedback.textContent=value?tr("Hãy chọn Sao chép trong trình đơn của thiết bị.","Choose Copy in your device menu."):tr("Nhập nội dung trước khi chia sẻ.","Enter text before sharing.");
   }

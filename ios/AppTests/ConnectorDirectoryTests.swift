@@ -4,6 +4,89 @@ import UIKit
 import CompanionCore
 
 final class ConnectorDirectoryTests: XCTestCase {
+    func testAirPrintSubmissionIsDistinctFromCancellationAndFailure() {
+        XCTAssertEqual(AirPrintOutcome(completed: true, error: nil), .submitted)
+        XCTAssertEqual(AirPrintOutcome(completed: false, error: nil), .cancelled)
+        XCTAssertEqual(AirPrintOutcome(completed: false, error: URLError(.cannotConnectToHost)), .failed)
+    }
+
+    func testRetailLinksOnlySelectAnApp() {
+        for id in ["printer", "pos", "kiotviet", "sapo"] {
+            XCTAssertEqual(ConnectorDirectory.retailURL(for: id)?.absoluteString, "https://app.startupbot.ai/#counter-" + id)
+        }
+        for value in ["", "sapo?order=DH001", "zalo", "pos/transfer"] {
+            XCTAssertNil(ConnectorDirectory.retailURL(for: value))
+        }
+    }
+
+    func testSharedPrinterSeparatesStoresWithoutPrintingPrivateThread() {
+        let label = zaloPaperLabel(name: "Bếp", thread: "counter-test-001")
+        XCTAssertEqual(label, "Bếp · B14765C09B")
+        XCTAssertNotEqual(label, zaloPaperLabel(name: "Bếp", thread: "counter-test-002"))
+        XCTAssertEqual(zaloPaperLabel(name: nil, thread: "counter-test-001"), "B14765C09B")
+    }
+
+    func testRetailReconciliationUsesPaperCodesAcrossInboxFilteringAndReordering() throws {
+        let records = """
+        [
+            {"name":"Bếp Mây","thread":"counter-test-001","slot":"main","inboxOnly":true},
+            {"name":"Bếp Mây","thread":"counter-test-002","slot":"shop2"},
+            {"name":"Bếp Mây","thread":"counter-test-003","slot":"shop3"},
+            {"name":"Bếp Nắng","thread":"counter-test-004","slot":"shop4"}
+        ]
+        """
+        let sources = try JSONDecoder().decode([RetailConnection.Source].self, from: Data(records.utf8))
+        let shops = sources.filter { $0.inboxOnly != true }
+        XCTAssertEqual(shops[0].counterLabel(in: sources), "Bếp Mây · D8464BE576")
+        XCTAssertEqual(shops[1].counterLabel(in: Array(sources.reversed())), "Bếp Mây · 0328878596")
+        XCTAssertEqual(shops[1].counterLabel(in: [sources[0], shops[1]]), "Bếp Mây · 0328878596")
+        XCTAssertEqual(shops[2].counterLabel(in: sources), "Bếp Nắng")
+    }
+
+    @MainActor
+    func testStaleTransferPropagatesForFreshPreviewWithoutAnUncertainReceiptRead() async throws {
+        var sends = 0
+        do {
+            _ = try await retailTransferReceipt(send: {
+                sends += 1
+                throw RetailRequest.TransferError.previewRequired
+            }, recover: { XCTFail("The sheet reloads the inventory for a fresh preview") })
+            XCTFail("A refused transfer has no receipt")
+        } catch RetailRequest.TransferError.previewRequired {
+            XCTAssertEqual(sends, 1)
+        }
+    }
+
+    @MainActor
+    func testUnconfirmedRetailTransferReadsDetailsOnceWithoutResubmitting() async throws {
+        let replies: [String?] = [
+            #"{"result":"unknown"}"#, #"{"result":"unknown","remote":"42"}"#,
+            #"{"result":"submitted"}"#, #"{"result":"changed","remote":""}"#,
+            #"{"result":"submitted","remote":" "}"#, #"{"remote":"42"}"#, nil
+        ]
+        for reply in replies {
+            var requests: [String] = []
+            do {
+                _ = try await retailTransferReceipt(send: {
+                    requests.append("transfer")
+                    guard let reply else { throw URLError(.timedOut) }
+                    return try JSONDecoder().decode(RetailConnection.self, from: Data(reply.utf8))
+                }, recover: { requests.append("details") })
+                XCTFail("An unconfirmed transfer must stay locked")
+            } catch {
+                XCTAssertEqual(requests, ["transfer", "details"])
+            }
+        }
+        for state in ["submitted", "changed"] {
+            let reply = #"{"result":"\#(state)","remote":"42"}"#
+            let receipt = try await retailTransferReceipt(send: {
+                try JSONDecoder().decode(RetailConnection.self, from: Data(reply.utf8))
+            }, recover: { XCTFail("Confirmed receipt") })
+            XCTAssertEqual(receipt.remote, "42")
+            XCTAssertEqual(receipt.changed, state == "changed")
+        }
+    }
+
     func testConfirmationReadExcludesManualRefreshAndOtherOperations() {
         let operation = UUID()
         XCTAssertTrue(ConnectorAuthorizationPolicy.canRefresh(active: nil, refreshing: false))
@@ -25,7 +108,7 @@ final class ConnectorDirectoryTests: XCTestCase {
         XCTAssertFalse(pending.confirmed(by: nil))
     }
 
-    func testDirectChatSurvivesTransportChangesOnlyWithinOneClient() {
+    func testBrowserConnectorRetainsOnlyTheSameAuthorizedClient() {
         let revision = UUID()
         let owner = ConnectorChatOwner(connectionID: "test", revision: revision, status: .live)
         XCTAssertNotNil(owner)
@@ -51,14 +134,23 @@ final class ConnectorDirectoryTests: XCTestCase {
         XCTAssertTrue(ConnectorAPIMatches("Tài chính", locale: Locale(identifier: "vi")).accounting)
     }
 
-    func testAPISearchMatchesOnlyTheRequestedProvider() {
-        XCTAssertTrue(ConnectorAPIMatches("api").any)
+    func testAppSearchKeepsAccountingSeparateFromAIProviders() {
+        XCTAssertTrue(ConnectorAPIMatches("api").accounting)
         XCTAssertTrue(ConnectorAPIMatches("misa ke toan").accounting)
-        XCTAssertFalse(ConnectorAPIMatches("misa").direct)
-        XCTAssertFalse(ConnectorAPIMatches("notion").any)
-        XCTAssertFalse(ConnectorAPIMatches("openai gemini").any)
+        XCTAssertFalse(ConnectorAPIMatches("notion").accounting)
         for provider in DirectProvider.allCases {
-            XCTAssertTrue(ConnectorAPIMatches(provider.rawValue).direct)
+            XCTAssertFalse(ConnectorAPIMatches(provider.rawValue).accounting)
+            XCTAssertTrue(AIProviderCatalog.current.keys.contains { $0.api == provider && $0.matches(provider.rawValue) })
+        }
+    }
+
+    func testBrowserSetupOnlyOpensReviewedAppsWithoutAccountOrActionParameters() throws {
+        for card in ConnectorDirectory.featured {
+            let url = try XCTUnwrap(ConnectorDirectory.browserURL(for: card.slug))
+            XCTAssertEqual(url.absoluteString, "https://app.startupbot.ai/#connect-" + card.slug)
+        }
+        for slug in ["", "Gmail", "gmail\n", "gmail?code=1", "gmail/authorize", "gmail#slack", "gmail%2F", "unknown", "zalo", "pos"] {
+            XCTAssertNil(ConnectorDirectory.browserURL(for: slug))
         }
     }
 

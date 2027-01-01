@@ -45,6 +45,9 @@ async function raster(file) {
     return {bits:btoa(String.fromCharCode(...bytes))};
   } finally {image.close();}
 }
+export function slipPaymentNote(s,o) {
+  return [o.paymentCode,s.payment.note].filter(Boolean).join(" ");
+}
 export function eligibleQr(s,o) {
   const due=o.total-(o.paid||0)-(o.settled||0);
   return s.phase==="active" && s.payment && !o.skipQr && !o.hold && !o.contactExpired && due>0 && due<500000000;
@@ -74,7 +77,7 @@ export function paymentPanel(parent,s,request,api) {
     if(consent.checked && bits)void request("paymentQr",{authority:s.authority,enabled:true,consent:true,bits,note:note.value.trim()});
   });
   const refresh=()=>{
-    example.textContent=tr("Ví dụ nội dung chuyển khoản · DH001 ","Example transfer note · DH001 ")+note.value.trim();
+    example.textContent=tr("Ví dụ nội dung chuyển khoản · DH001 ","Example transfer note · DH001 ")+[s.paymentCode,note.value.trim()].filter(Boolean).join(" ");
     save.disabled=!bits || !consent.checked;
   };
   const preview=()=>{

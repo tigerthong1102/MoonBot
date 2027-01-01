@@ -191,7 +191,7 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
     return openDatabase(databaseDir, fn, false, active.memoryId);
   }
 
-  function read(rememberGrant?: (fingerprint: string, epoch?: string) => void, includeLessons = true): StoredState {
+  function read(rememberGrant?: (fingerprint: string, epoch?: string) => void, includeLessons: boolean | { id: string } = true): StoredState {
     const active = sqliteMarker();
     if (!active) {
       if (existsSync(databaseDir)) activateDatabase();
@@ -419,10 +419,14 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
     roomReply(room: string, question: string) {
       const twin = read().twin;
       if (!twin || twin.paused || containsTwinCredential(question)) return undefined;
-      const grants = twin.controls?.delegations;
-      const lesson = twin.lessons?.find((entry) => entry.origin === "manual" && safeLesson(entry) && grants?.some((grant) => grant.room === room && grant.lesson === entry.id)
-        && twinLessonKey(entry.question) === twinLessonKey(question));
-      return lesson && { answer: lesson.answer, twinId: twin.id, revision: twin.revision };
+      const key = twinLessonKey(question);
+      if (!key || !twin.controls?.delegations.some(grant => grant.room === room)) return;
+      const matches = twin.lessons?.filter(entry => twinLessonKeys(entry).includes(key));
+      if (matches?.length !== 1) return;
+      const lesson = matches[0]!;
+      if (lesson.origin !== "manual" || !safeLesson(lesson) || twinLessonKey(lesson.question) !== key ||
+          !twin.controls.delegations.some(grant => grant.room === room && grant.lesson === lesson.id)) return;
+      return { answer: lesson.answer, twinId: twin.id, revision: twin.revision };
     },
     get(): AiTwinView {
       return view(read(undefined, releaseDetails()));
@@ -431,9 +435,10 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
       const state = read(undefined, false);
       return state.allPersonal && state.twin && !state.twin.paused ? state.scopeEpoch : undefined;
     },
-    reviewContext() {
-      const { twin, allPersonal, scopeEpoch } = read(undefined, false);
+    reviewContext(editLessonId?: string) {
+      const { twin, allPersonal, scopeEpoch } = read(undefined, editLessonId ? { id: editLessonId } : false);
       return { allPersonal, scopeEpoch, twin: twin && { id: twin.id, revision: twin.revision, paused: twin.paused },
+        ...(editLessonId && { manualLesson: twin?.lessons?.find(lesson => lesson.id === editLessonId)?.origin === "manual" }),
         phoneEnabled: twin?.controls?.phone === true, sourceIds: twin?.controls?.sourceIds ?? [] };
     },
     create(input: z.infer<typeof createTwinInput>): { view: AiTwinView; created: boolean } {
@@ -537,7 +542,7 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
         controls: twin.controls && { ...twin.controls, delegations: twin.controls.delegations.filter((grant) => !selected.has(grant.lesson)) },
         revision: twin.revision + 1, updatedAt: Date.now() } });
     },
-    lookupLesson(input: z.infer<typeof lookupTwinLessonInput>) {
+    lookupLesson(input: z.infer<typeof lookupTwinLessonInput>, ambiguous?:()=>void) {
       if (sqliteMarker()) {
         const state = read(undefined, false);
         const twin = matching(state, input);
@@ -546,6 +551,7 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
         const matches = withDatabase(memory => memory.hostMatches(workspace, input.id, input.revision, input.question));
         const visible = view({ ...state, twin: { ...twin, lessons: matches } }).lessons;
         matching(read(undefined, false), input);
+        if (visible && visible.length>1 && releaseDetails()) ambiguous?.();
         return visible?.length === 1 && releaseDetails() ? visible[0]! : null;
       }
       const state = read();
@@ -556,6 +562,7 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
       const candidates = twin.lessons?.filter(entry => twinLessonKeys(entry).includes(key));
       if (!candidates?.length) return null;
       const matches = view({ ...state, twin: { ...twin, lessons: candidates } }).lessons;
+      if (matches && matches.length>1) ambiguous?.();
       return matches?.length === 1 ? matches[0]! : null;
     },
     delete(input: z.infer<typeof twinVersionInput>): AiTwinView {

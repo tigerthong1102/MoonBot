@@ -37,6 +37,29 @@ function row(overrides: Partial<UsageRow> = {}): Omit<UsageRow, "at"> & { at?: s
   };
 }
 
+it("reconciles group, segment and total costs with the decimal cap, including exact subtotals", () => {
+  const sample = { ...row({ costUsd: 0.035, costSource: "estimated", input: 35000, cachedInput: 0, output: 0 }), at: "2026-09-01T10:00:00Z" };
+  const prices = { default: { inputPerMillion: 1, outputPerMillion: 0 } };
+  const { groups, total } = summarizeUsage([sample, sample, sample], "bot", prices, "model");
+  for (const result of [total, groups[0], groups[0]!.segments![0]]) {
+    expect(result).toMatchObject({ costUsd: 0.105, estimatedUsd: 0.105, billableUsd: 0.105 });
+  }
+  const exact = summarizeUsage([{ ...sample, costUsd: 0.2655, costUsdExact: "26550000000000003e-17" },
+    { ...sample, costUsd: 0.18449999999999997 }], "bot");
+  expect(exact.total.costUsd).toBe(0.45);
+});
+
+it("prices each receipt once for the group, total and segment", () => {
+  let reads = 0;
+  const prices = { get default() { reads++; return { inputPerMillion: 2.3, outputPerMillion: 5 }; } };
+  const sample = { ...row({ input: 12500, output: 250 }), at: "2026-09-01T10:00:00Z" };
+  const { groups, total } = summarizeUsage([sample], "bot", prices, "model");
+  expect(reads).toBe(1);
+  expect(total.billableUsd).toBe(0.03);
+  expect(groups[0]!.billableUsd).toBe(total.billableUsd);
+  expect(groups[0]!.segments![0]!.billableUsd).toBe(total.billableUsd);
+});
+
 describe("usage ledger files", () => {
   let dataDir: string;
   beforeEach(() => { dataDir = mkdtempSync(join(tmpdir(), "omb-usage-")); });
@@ -235,6 +258,24 @@ describe("usage summaries", () => {
     { ...row({ at: "2026-09-02T10:00:00.000Z", botId: "b2", botName: "Clerk", costUsd: 0.001, trigger: { kind: "bot", botId: "b1" } }), at: "2026-09-02T10:00:00.000Z" } as UsageRow,
   ];
 
+  it("distinguishes missing provider data, legacy placeholders and measured zero without changing the sum", () => {
+    const zero = { ...rows[0], input: 0, output: 0, cachedInput: 0 };
+    const missing = { ...zero, tokensReported: false };
+    const partial = { ...rows[0]!, input: 10, output: 2, cachedInput: 0, tokensReported: true, tokensPartial: true };
+    const incomplete = summarizeUsage([partial], "bot", null, "model");
+    expect(incomplete.total).toMatchObject({ turns: 1, unmeasuredTurns: 1, input: 10, output: 2 });
+    expect(incomplete.groups[0]?.segments?.[0]).toMatchObject({ unmeasuredTurns: 1, input: 10, output: 2 });
+    expect(usageCsv([partial])).toContain(",≥10,≥2,≥0,");
+    const partialZero = summarizeUsage([{ ...partial, input: 0, output: 0 }], "bot", null, "model");
+    expect(partialZero.total).toMatchObject({ hasPartialTokens: true, unmeasuredTurns: 1, turns: 1 });
+    expect(partialZero.groups[0]?.segments?.[0]?.hasPartialTokens).toBe(true);
+    expect(summarizeUsage([missing], "bot").total.hasPartialTokens).toBeUndefined();
+    expect(summarizeUsage([rows[0], rows[0]], "engine").total.unmeasuredTurns).toBe(0);
+    expect(summarizeUsage([missing], "engine").total).toMatchObject({ turns: 1, unmeasuredTurns: 1, input: 0, output: 0 });
+    const mixed = summarizeUsage([missing, zero, { ...zero, tokensReported: true }, rows[0]], "engine");
+    expect(mixed.total).toMatchObject({ turns: 4, unmeasuredTurns: 2, input: rows[0].input, output: rows[0].output });
+  });
+
   it("groups by bot, money first, and counts unpriced rows instead of hiding them", () => {
     const summary = summarizeUsage(rows, "bot");
     expect(summary.groups.map((g) => [g.label, g.turns, g.costUsd, g.unpriced])).toEqual([
@@ -382,6 +423,22 @@ describe("usage summaries", () => {
     expect(summarizeUsage([helper], "engine").groups.map((group) => group.label)).toEqual(["claudeAgent"]);
     expect(summarizeUsage([helper], "routine").groups.map((group) => group.key)).toEqual(["manual"]);
     expect(usageCsv([helper]).split("\n")[1]).toBe("2026-09-02T11:00:00.000Z,Clerk,claude-haiku-4-5,claudeAgent,Helper model,1200,300,900,0.002,reported,memory-1,,");
+  });
+
+  it("leaves missing CSV token cells empty without changing measured zeroes or prices", () => {
+    const zero = { ...rows[0]!, input: 0, output: 0, cachedInput: 0 };
+    const lines = usageCsv([zero, { ...zero, tokensReported: false }, { ...zero, tokensReported: true }, rows[0]!]).trim().split("\n");
+    expect(lines.slice(1).map(line => line.split(",").slice(5, 9))).toEqual([
+      ["", "", "", "0.012"], ["", "", "", "0.012"], ["0", "0", "0", "0.012"], ["1200", "300", "900", "0.012"],
+    ]);
+  });
+
+  it("keeps missing cache counts distinct from measured zero when a provider reports input and output", () => {
+    const measured = { ...rows[0]!, tokensReported: true };
+    const lines = usageCsv([{ ...measured, cachedInput: undefined }, { ...measured, cachedInput: 0 }]).split("\n");
+    expect(lines.slice(1, 3).map(line => line.split(",").slice(5, 8))).toEqual([
+      ["1200", "300", ""], ["1200", "300", "0"],
+    ]);
   });
 
   it("exports spreadsheet-safe CSV with one line per turn", () => {

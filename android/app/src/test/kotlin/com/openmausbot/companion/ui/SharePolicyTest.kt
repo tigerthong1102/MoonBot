@@ -19,11 +19,35 @@ import kotlin.test.assertTrue
 
 class SharePolicyTest {
     @Test
+    fun standaloneShareKeepsTextAndLinksButNeverReceivesFilesOrImages() {
+        val desktop = Connection(id = "desktop", name = "Desktop", host = "192.168.1.20", port = 8810)
+        val mobile = desktop.copy(id = "phone", name = "Phone", serverEnvironmentId = "startupbot-mobile:fixture")
+        val all = listOf(mobile, desktop)
+        val text = SharePolicy.SharePreview(textCount = 1, linkCount = 1)
+        assertEquals(all.map { it.id }, SharePolicy.computers(all, mobile, text).map { it.id })
+        for (preview in listOf(
+            text.copy(attachmentNames = listOf("invoice.pdf")),
+            text.copy(attachmentNames = listOf("image.png"), imageCount = 1),
+        )) {
+            assertFalse(SharePolicy.acceptsShare(mobile, preview))
+            assertTrue(SharePolicy.acceptsShare(desktop, preview))
+            assertEquals(listOf(desktop.id), SharePolicy.computers(all, mobile, preview).map { it.id })
+            assertEquals(listOf(desktop.id), SharePolicy.computers(all, desktop, preview).map { it.id })
+            assertTrue(SharePolicy.computers(listOf(mobile), mobile, preview).isEmpty())
+        }
+    }
+
+    @Test
     fun uncertainDeliveryWarnsBeforeTryingAgainAndKeepsThePreparedSend() {
         val timeout = APIError.Transport("timeout")
         assertEquals(ShareText(R.string.share_upload_timeout), SharePolicy.sendTimedOut(false))
         assertEquals(ShareText(R.string.share_unconfirmed), SharePolicy.sendTimedOut(true))
         assertTrue(SharePolicy.shouldPreservePreparedDelivery(timeout))
+        for (code in listOf(400, 401, 404)) {
+            val rejection = APIError.Status(code, "Rejected")
+            assertFalse(SharePolicy.shouldPreservePreparedDelivery(rejection))
+            assertTrue(SharePolicy.shouldPreservePreparedDelivery(rejection, alreadyUnconfirmed = true))
+        }
         assertEquals(SharePolicy.sendTimedOut(true), SharePolicy.friendlyMessage(timeout, "Air", deliveryPending = true))
         assertEquals(ShareText(R.string.share_offline_unknown), SharePolicy.friendlyMessage(timeout, null))
         assertEquals(ShareText(R.string.share_offline, listOf("Air")), SharePolicy.friendlyMessage(

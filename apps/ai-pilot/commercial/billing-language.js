@@ -42,7 +42,7 @@ export function billingLanguage() {
           "Changing language reloads this page. Discard unsaved work and continue?"))) event.preventDefault();
   });
   if (lang !== "en") return;
-  document.title = "StartupBot · AI plans";
+  document.title = "StartupBot · Startup AI Plan";
   for (const element of document.querySelectorAll("[data-en]")) element.textContent = element.dataset.en;
   for (const element of document.querySelectorAll("[data-en-aria]"))
     element.setAttribute("aria-label", element.dataset.enAria);

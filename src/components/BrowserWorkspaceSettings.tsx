@@ -1,4 +1,5 @@
 import {voiceOptions} from "@/lib/browser-voice";
+import { notifyReferencePermissionChange } from "@/lib/browser-reference-permission";
 import type { CLOUD_SWATCH_LABEL } from "@/lib/cloud-extra";
 import { SwatchRadios } from "./SwatchRadios";
 import { useEffect, useRef, useState } from "react";
@@ -27,6 +28,7 @@ function usePreferences(){
     try {
       const config=await api<ConfigStatus>("/api/config",{method:"PATCH",body:JSON.stringify({webSettings,everyBotRules})});
       dispatch({type:"configStatus",config});
+      if ("includeNotes" in webSettings || "includeProfile" in webSettings) notifyReferencePermissionChange();
       change("saved");return true;
     }catch{change("failed");return false;}
   }
@@ -237,10 +239,11 @@ export function WebDiagnostics(){
   const {go}=useSettingsShell();
   const [results,setResults]=useState<Array<[string,boolean]>>([]);
   function check(){
-    const {native,mime,call}=voiceOptions();
+    const {native,mime,call,tiny}=voiceOptions();
     setResults([
       [t("browserWorkspace.secure"),window.isSecureContext],
       [t("browserWorkspace.mic"),!!navigator.mediaDevices?.getUserMedia],
+      ["TinyASR",tiny],
       [t("browserWorkspace.dictation"),!!native],
       [t("browserWorkspace.audio"),!!mime],
       ["WebRTC",call],

@@ -57,6 +57,7 @@ internal fun QuestionCardView(chat: Chat, message: Message, haptics: Haptics) {
     val session = LocalCompanion.current.session
     val epoch by session.clientEpoch.collectAsState()
     val key = QuestionSelections.Key(epoch, chat.threadId, message.id, message.at)
+    val mayAnswer = requireChatSharing(session, key, chat)
     if (!card.isPending || request?.version != 1) SideEffect { session.questionSelections.clear(key) }
     if (request?.version != 1) {
         Text(stringResource(R.string.ui_this_question_format_is_not_supported_open_it_on_your_computer))
@@ -127,8 +128,7 @@ internal fun QuestionCardView(chat: Chat, message: Message, haptics: Haptics) {
         val requestId = card.requestId
         if (session.clientEpoch.value != epoch || settled || answering || !complete || requestId == null) return
         val answer = AskQuestionAnswer.format(questions, questions.indices.map(::answersFor))
-        if (answer.isEmpty()) return
-        session.questionSelections.clear(key)
+        if (answer.isEmpty() || !mayAnswer()) return
         answering = true
         scope.launch {
             // A question only ever answers with text; the harness rejects an
@@ -138,7 +138,10 @@ internal fun QuestionCardView(chat: Chat, message: Message, haptics: Haptics) {
                 card = card,
                 answer = answer,
             )
-            if (accepted) sent = answer
+            if (accepted) {
+                session.questionSelections.clear(key)
+                sent = answer
+            }
             answering = false
         }
     }

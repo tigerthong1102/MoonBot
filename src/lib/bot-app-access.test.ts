@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { connectorAccessDecision, normalizeConnectorScopes } from "../../shared/connector-scopes";
 import { appSwitchPatch, botAppScope, withBotApp } from "./bot-app-access";
 
 describe("what one bot may do with a connected app", () => {
@@ -47,6 +48,20 @@ describe("switching one app on or off for a bot", () => {
     expect(scoped).toEqual({ apps: { gmail: "read" } });
   });
 
+  it("keeps account restrictions for every remaining app across additions and removals", () => {
+    const scoped = { apps: { slack: "read" as const }, accounts: { slack: ["work"] } };
+    const added = withBotApp(scoped, connected, "gmail", true);
+    expect(added).toEqual({ apps: { slack: "read", gmail: "write" }, accounts: { slack: ["work"] } });
+    const saved = normalizeConnectorScopes(added);
+    expect(saved).not.toBeNull();
+    const check = (account: string) => connectorAccessDecision(saved!, [{ slug: "SLACK_GET_CHANNELS", account }]).ok;
+    expect(check("home")).toBe(false);
+    expect(check("work")).toBe(true);
+    expect(withBotApp(added, connected, "gmail", false)).toEqual(scoped);
+    expect(withBotApp(added, connected, "slack", false)).toEqual({ apps: { gmail: "write" } });
+    expect(added?.accounts).toEqual({ slack: ["work"] });
+  });
+
   it("keeps a list a list: the last app off leaves an empty list, not every app", () => {
     expect(withBotApp({ apps: { gmail: "write" } }, connected, "gmail", false)).toEqual({ apps: {} });
   });
@@ -74,6 +89,22 @@ describe("the patch one app switch saves", () => {
   it("leaves the tool list alone when the switch goes off", () => {
     const bot = { connectorTools: { youtube: { tools: "*" as const } } };
     expect(appSwitchPatch(bot, connected, "youtube", false)).toEqual({ connectorScopes: { apps: { gmail: "write" } } });
+  });
+
+  it("restores only the requested app with its previous account, read and tool limits", () => {
+    const bot = {
+      composio: false,
+      connectorScopes: {
+        apps: { gmail: "read" as const, youtube: "write" as const },
+        accounts: { gmail: ["work"], youtube: ["private"] },
+      },
+      connectorTools: { gmail: { tools: ["GMAIL_LIST_MESSAGES"] } },
+    };
+    const next = { ...bot, ...appSwitchPatch(bot, connected, "gmail", true) };
+    expect(next.composio).toBe(true);
+    expect(next.connectorScopes).toEqual({ apps: { gmail: "read" }, accounts: { gmail: ["work"] } });
+    expect(next.connectorTools).toEqual(bot.connectorTools);
+    expect(botAppScope(next, "youtube")).toBeNull();
   });
 
   it("turns the bot's apps on with only that app when they were off", () => {

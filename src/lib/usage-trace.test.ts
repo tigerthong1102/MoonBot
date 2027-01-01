@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TraceDetail, TraceTurn } from "../../shared/usage-trace";
 import { setLocale } from "@/lib/i18n";
 import { toolStepLabel } from "@/lib/tool-step-label";
-import { formatCost, formatDuration, formatTick, groupLabel, timeAxis, toolLabel, traceBadges, traceRows, usagePeriodRange } from "./usage-trace";
+import { formatCost, formatDuration, formatTick, groupLabel, timeAxis, toolLabel, traceBadges, traceRows, localPeriodRange, usagePeriodRange } from "./usage-trace";
 
 vi.mock("@/state/store", async (original) => {
   const actual = await original<typeof import("@/state/store")>();
@@ -117,6 +117,8 @@ describe("trace helpers", () => {
 
   it("picks calendar periods in UTC days", () => {
     const now = new Date(Date.UTC(2026, 9, 22, 15));
+    const localMorning = new Date(2026, 9, 22, 1, 0);
+    expect(localPeriodRange("week", localMorning)).toEqual({ from: "2026-10-16", to: "2026-10-22" });
     expect(usagePeriodRange("today", now)).toEqual({ from: "2026-10-22", to: "2026-10-22" });
     expect(usagePeriodRange("week", now)).toEqual({ from: "2026-10-16", to: "2026-10-22" });
     expect(usagePeriodRange("lastMonth", now)).toEqual({ from: "2026-09-01", to: "2026-09-30" });

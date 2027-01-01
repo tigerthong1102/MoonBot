@@ -389,7 +389,7 @@ function createAccount(
           .replace('<html lang="vi">', '<html lang="vi" data-billing="' + (config.liveAccess === "verified" ? "verified" : "listed") + '">')
           .replace(/<!--sandbox-->[\s\S]*?<!--end-sandbox-->/g, "")
           .replace("AI · Thử nghiệm riêng", "AI · Thanh toán thật")
-          .replace("Quản lý thử nghiệm", "Quản lý gói AI")
+          .replace("Quản lý thử nghiệm", "Quản lý Startup AI Plan")
           .replace("Nhập email được mời.", config.liveAccess === "verified" ? "Nhập email của bạn." : "Nhập email được mời."));
         return res.end(data);
       }

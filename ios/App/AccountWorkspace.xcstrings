@@ -355,120 +355,120 @@
         }
       }
     },
-    "Select 2–12 AI Agents.": {
+    "Select at least 2 AI Agents.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Select 2–12 AI Agents."
+            "value": "Select at least 2 AI Agents."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Selecione de 2 a 12 agentes de IA."
+            "value": "Selecione pelo menos 2 AI Agents."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chọn từ 2 đến 12 AI Agents."
+            "value": "Chọn ít nhất 2 AI Agent."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "2 bis 12 KI-Agenten auswählen."
+            "value": "Wähle mindestens 2 AI Agents aus."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Selecciona de 2 a 12 agentes de IA."
+            "value": "Selecciona al menos 2 AI Agents."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sélectionnez de 2 à 12 agents IA."
+            "value": "Sélectionnez au moins 2 AI Agents."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "2 से 12 AI एजेंट चुनें।"
+            "value": "कम से कम 2 AI Agents चुनें।"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AIエージェントを2〜12体選択してください。"
+            "value": "AI Agents を2件以上選択してください。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "选择 2 至 12 个 AI 智能体。"
+            "value": "请至少选择 2 个 AI Agents。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "選擇 2 至 12 個 AI 代理。"
+            "value": "請至少選取 2 個 AI Agents。"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Виберіть від 2 до 12 AI-агентів."
+            "value": "Виберіть щонайменше 2 AI Agents."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "2–12 AI aracı seçin."
+            "value": "En az 2 AI Agents seçin."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wybierz od 2 do 12 agentów AI."
+            "value": "Wybierz co najmniej 2 AI Agents."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Выберите от 2 до 12 ИИ-агентов."
+            "value": "Выберите не менее 2 AI Agents."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Seleziona da 2 a 12 agenti AI."
+            "value": "Seleziona almeno 2 AI Agents."
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "AI 에이전트 2~12개를 선택하세요."
+            "value": "AI Agents를 2개 이상 선택하세요."
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pilih 2 hingga 12 agen AI."
+            "value": "Pilih minimal 2 AI Agents."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "เลือก AI Agent 2–12 ตัว"
+            "value": "เลือก AI Agents อย่างน้อย 2 รายการ"
           }
         },
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "۲ تا ۱۲ عامل هوش مصنوعی انتخاب کنید."
+            "value": "حداقل ۲ مورد از AI Agents را انتخاب کنید."
           }
         }
       }
@@ -2003,6 +2003,242 @@
           "stringUnit": {
             "state": "translated",
             "value": "اشتراک‌گذاری گروه غیرفعال است."
+          }
+        }
+      }
+    },
+    "The previous send is unconfirmed. Check chat history and select the original model to retry.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The previous send is unconfirmed. Check chat history and select the original model to retry."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O envio anterior não foi confirmado. Confira o histórico da conversa e escolha o modelo original para tentar novamente."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tin trước chưa được xác nhận. Hãy kiểm tra lịch sử trò chuyện và chọn lại mô hình ban đầu để thử lại."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der letzte Versand ist unbestätigt. Prüfe den Chatverlauf und wähle für einen erneuten Versuch das ursprüngliche Modell."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se ha confirmado el envío anterior. Revisa el historial del chat y elige el modelo original para volver a intentarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’envoi précédent n’est pas confirmé. Vérifiez l’historique de la discussion et sélectionnez le modèle initial pour réessayer."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "पिछला संदेश भेजे जाने की पुष्टि नहीं हुई है। चैट का इतिहास देखें और फिर से कोशिश करने के लिए पहले वाला मॉडल चुनें।"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前回の送信を確認できません。チャット履歴を確認し、元のモデルを選んでから再試行してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上次发送尚未确认。请查看聊天记录，选择原来的模型后再试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上次傳送尚未確認。請查看聊天記錄，選擇原先的模型後再試。"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Попереднє надсилання не підтверджено. Перевірте історію чату й виберіть початкову модель, щоб повторити спробу."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Önceki gönderim doğrulanmadı. Sohbet geçmişini kontrol edin ve yeniden denemek için önceki modeli seçin."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie potwierdzono poprzedniej wysyłki. Sprawdź historię czatu i wybierz pierwotny model, aby spróbować ponownie."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предыдущая отправка не подтверждена. Проверьте историю чата и выберите исходную модель для повторной попытки."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’invio precedente non è stato confermato. Controlla la cronologia della chat e scegli il modello originale per riprovare."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이전 전송이 확인되지 않았습니다. 채팅 기록을 확인하고 원래 모델을 선택한 후 다시 시도하세요."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pengiriman sebelumnya belum dikonfirmasi. Periksa riwayat obrolan dan pilih model semula untuk mencoba lagi."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ยังไม่ได้รับการยืนยันการส่งครั้งก่อน โปรดตรวจสอบประวัติแชทและเลือกรุ่นเดิมเพื่อลองอีกครั้ง"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ارسال قبلی تأیید نشده است. تاریخچهٔ گفتگو را بررسی کنید و برای تلاش دوباره مدل قبلی را انتخاب کنید."
+          }
+        }
+      }
+    },
+    "Other": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outro"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Khác"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sonstiges"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otra"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autre"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अन्य"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その他"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其他"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其他"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Інше"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diğer"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inne"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Другое"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Altro"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기타"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lainnya"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "อื่น ๆ"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سایر موارد"
           }
         }
       }

@@ -1,12 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import setupVi from "@/assets/retail/printer-setup-vi.png";
+import setupEn from "@/assets/retail/printer-setup-en.png";
+import { ZaloOaPilot } from "./ZaloOaPilot";
 import { t } from "@/lib/i18n";
+import { businessRequest } from "@/lib/business-client";
 import { serverFetch } from "@/lib/relay-server";
 import { request, type Input, type ZaloAttention } from "@/lib/zalo-shop-client";
 
 type Session = { binding:string; account:string };
 type Store = { review:(focus:{id:string;thread:string})=>void; available: (enabled:boolean)=>void; command:(text:string)=>boolean };
 type StoreUI = { installZaloShop(options:{
+  printerGuide:{vi:string;en:string};
+  openOa?:()=>void;
+  cancelIntent?:()=>void;
   el:(id:string)=>HTMLElement|null; owner:()=>string;
   api:(path:string, body:Input, signal:AbortSignal)=>Promise<Response>;
 }):Store };
@@ -23,6 +30,7 @@ async function resources() {
 
 export default function ZaloShopPanel({web, intent, review, close}: {web:boolean; intent:string; review?:ZaloAttention; close:()=>void}) {
   const host=useRef<HTMLDivElement>(null);
+  const [oa,showOa]=useState(false);
   const [failed,fail]=useState(false);
   const end=useRef(close);
   end.current=close;
@@ -47,6 +55,7 @@ export default function ZaloShopPanel({web, intent, review, close}: {web:boolean
     let epoch=0;
     const recheck=async()=>{
       const run=++epoch;
+      if (document.hidden) showOa(false);
       parent.inert=true;
       parent.style.visibility="hidden";
       if(document.hidden || signal.aborted)return;
@@ -77,9 +86,20 @@ export default function ZaloShopPanel({web, intent, review, close}: {web:boolean
       const el=(id:string)=>id==="zaloShop"?launch:root.getElementById(id);
       root.replaceChildren(style,dialog);
       dialog.addEventListener("close",()=>end.current(),{signal});
-      store=ui.installZaloShop({el,owner:()=>account,api:async(path,body,task)=>{
+      const openOa=!web && ["localhost","127.0.0.1","[::1]"].includes(location.hostname) ? ()=>showOa(true) : undefined;
+      store=ui.installZaloShop({el,openOa,cancelIntent:()=>end.current(),printerGuide:{vi:setupVi,en:setupEn},owner:()=>account,api:async(path,body,task)=>{
         if(path!=="zalo-shop")throw Error("invalid");
-        const response=await request(web,{...body,binding},task?AbortSignal.any([task,signal]):signal);
+        const active=task?AbortSignal.any([task,signal]):signal;
+        if(body.action==="posPrint" || body.action==="posMode"){
+          const business=await businessRequest<Session>(web,"identity",{},active);
+          if(!business.binding || business.account!==account){closeChanged();throw Error("account_changed");}
+          if(body.consent!==true)throw Error("unconfirmed");
+          const operation=body.action==="posPrint"?{order:body.order}:{automatic:body.automatic,showInZalo:body.showInZalo};
+          await businessRequest(web,body.action,{binding:business.binding,slot:body.slot,thread:body.thread,
+            ...operation,authority:body.authority,revision:body.revision,consent:true},active);
+          body={action:"sync",slot:body.slot,thread:body.thread,changePage:true,ticketPage:body.ticketPage};
+        }
+        const response=await request(web,{...body,binding},active);
         if(!response.ok){
           const code=(await response.json().catch(()=>null))?.error?.code;
           if(response.status===401 || code==="account_changed")closeChanged();
@@ -96,6 +116,7 @@ export default function ZaloShopPanel({web, intent, review, close}: {web:boolean
   },[web,intent,review]);
   return createPortal(<>
     <div ref={host} data-zalo-shop="" />
+    {oa && <OaDialog close={()=>showOa(false)}/>}
     {failed && <div className="ui-scrim fixed inset-0 z-[90] grid place-items-center p-4">
       <div role="alertdialog" aria-modal="true" aria-labelledby="zalo-error" className="ui-modal p-5">
         <p id="zalo-error">{t("zaloConnect.failed")}</p>
@@ -103,4 +124,21 @@ export default function ZaloShopPanel({web, intent, review, close}: {web:boolean
       </div>
     </div>}
   </>,document.body);
+}
+
+function OaDialog({close}:{close:()=>void}) {
+  const ref=useRef<HTMLDialogElement>(null);
+  useEffect(()=>{
+    const dialog=ref.current!;
+    dialog.showModal();
+    return ()=>dialog.close();
+  },[]);
+  return <dialog ref={ref} aria-label={t("zaloOaPilot.title")} onCancel={close}
+    className="ui-modal m-auto max-h-[90dvh] w-[min(94vw,36rem)] overflow-y-auto p-5">
+    <div className="flex items-center justify-between gap-3">
+      <h2 className="font-semibold">{t("zaloOaPilot.title")}</h2>
+      <button className="ui-button min-h-11" type="button" onClick={close}>{t("common.close")}</button>
+    </div>
+    <ZaloOaPilot embedded />
+  </dialog>;
 }

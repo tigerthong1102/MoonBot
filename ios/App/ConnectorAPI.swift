@@ -104,8 +104,6 @@ private final class AccountingPreviewProtocol: URLProtocol, @unchecked Sendable 
 
 struct ConnectorAPIMatches {
     let accounting: Bool
-    let direct: Bool
-    var any: Bool { accounting || direct }
 
     init(_ query: String, locale: Locale = AppLanguage.currentLocale) {
         let tokens = query.split(whereSeparator: { $0.isWhitespace })
@@ -114,7 +112,6 @@ struct ConnectorAPIMatches {
         }
         let finance = String(localized: LocalizedStringResource("Finance", table: "ConnectorDirectory", locale: locale))
         accounting = matches("MISA AMIS Kế toán Accounting API Finance " + finance)
-        direct = DirectProvider.allCases.contains { matches($0.rawValue + " API") }
     }
 }
 
@@ -137,26 +134,6 @@ struct AccountingConnectorRow: View {
             .contentShape(Rectangle())
         }
         .accessibilityIdentifier("catalog-misa-api")
-    }
-}
-
-struct ConnectorAPIRows: View {
-    @EnvironmentObject private var session: Session
-    let query: String
-    let openDirect: (Session.ConnectorScope) -> Void
-    var body: some View {
-        if let scope = session.apiEntryScope, ConnectorAPIMatches(query).direct {
-            Section {
-                Button { openDirect(scope) } label: {
-                    Label {
-                        Text("Chat with your API key", tableName: "DirectChat")
-                    } icon: { Image(systemName: "plus.circle") }
-                        .frame(maxWidth: .infinity, minHeight: CompanionSpacing.tapTarget, alignment: .leading)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityIdentifier("direct-chat-open")
-            } header: { Text(verbatim: "API") }
-        }
     }
 }
 

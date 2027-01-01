@@ -1,5 +1,6 @@
 // Modified for StartupBot.
 import type { ModelSelection } from "./wire.ts";
+import type { BotBodyId } from "./bot-body.ts";
 
 export type WorkBotIcon = "ledger" | "chart" | "calendar" | "mail" | "tasks" | "box";
 
@@ -8,6 +9,8 @@ export interface TeamSetupFields {
   title?: string;
   description?: string;
   soul?: string;
+  /** Create only. The same artwork may be used by any number of bots. */
+  mascotBody?: BotBodyId;
   /** Create only: the folder the new bot's tools work in. "" = private workspace. */
   cwd?: string;
   section?: string;
@@ -42,6 +45,8 @@ export interface TeamSetupRequest {
   createdAt: number;
   requesterRevision: string;
   operations: TeamSetupOperation[];
+  /** A single template expanded into numbered bots for explicit review. */
+  numberedBatch?: true;
   newTeams: string[];
   /** A specialist suggested by the main helper; creation requires a user decision even on Full access. */
   workBotOffer?: { icon: WorkBotIcon; topic: string; sourceMessageId?: string; contextBlock?: "files" | "data" };

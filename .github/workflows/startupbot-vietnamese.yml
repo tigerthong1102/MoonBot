@@ -30,7 +30,7 @@ jobs:
         run: node scripts/ci-native.mjs >> "$GITHUB_OUTPUT"
   gate:
     name: Native compatibility
-    needs: [scope, catalogs, android, ios]
+    needs: [scope, catalogs, android, ios, swift, simulator]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
@@ -39,9 +39,11 @@ jobs:
           RESULTS: ${{ toJSON(needs) }}
         run: |
           node --input-type=module -e '
-            const { scope, catalogs, android, ios } = JSON.parse(process.env.RESULTS);
+            const { scope, catalogs, android, ios, swift, simulator } = JSON.parse(process.env.RESULTS);
             const required = scope.outputs.required;
+            const split = ["pull_request", "merge_group"].includes(process.env.GITHUB_EVENT_NAME);
             if (scope.result !== "success" || !["true", "false"].includes(required)
+              || ![swift, simulator].every(job => job.result === (required === "true" && split ? "success" : "skipped"))
               || ![catalogs, android, ios].every(job => job.result === (required === "true" ? "success" : "skipped")))
               throw new Error("Incomplete native verification");
           '
@@ -94,18 +96,21 @@ jobs:
   ios:
     needs: scope
     if: needs.scope.outputs.required == 'true'
-    runs-on: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && 'macos-26-intel' || 'macos-26' }}
-    env:
+    runs-on: macos-26
+    env: &ios-toolchain
       DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
-      EXPECTED_ARCH: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && 'x86_64' || 'arm64' }}
     timeout-minutes: 130
+    outputs:
+      artifact: ${{ steps.plan.outputs.artifact }}
+      digest: ${{ steps.plan.outputs.digest }}
+      shards: ${{ steps.plan.outputs.shards }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - name: Verify hosted iOS toolchain
+      - &verify-ios
+        name: Verify hosted iOS toolchain
         run: |
           test "$RUNNER_ENVIRONMENT" = github-hosted
-          arch=$(uname -m)
-          test "$arch" = "$EXPECTED_ARCH"
+          test "$(uname -m)" = arm64
           version=$(xcodebuild -version)
           printf '%s\n' "$version"
           test "$version" = $'Xcode 26.2\nBuild version 17C52'
@@ -113,22 +118,33 @@ jobs:
           simulator_sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
           test "$device_sdk" = 26.2
           test "$simulator_sdk" = 26.2
-      - name: Test native stop and stream replay
+      - name: Check the test planner and PDF sandbox
         working-directory: ios
         run: |
-          python3 -B -m unittest test_build_for_testing
+          python3 -B -m unittest test_build_for_testing test_run_simulator
           python3 verify_pdf_sandbox.py
-          swift test
-      - name: Generate the app and test it on an iPhone simulator
+      - name: Restore locked Swift packages
+        id: packages
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/DerivedData/SourcePackages
+          key: ios-spm-17C52-v1-${{ hashFiles('ios/Package.resolved', 'ios/Package.swift', 'ios/project.yml') }}
+      - name: Test native stop and stream replay
+        if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
+        working-directory: ios
+        run: swift test
+      - &boot-ios
+        name: Start an isolated simulator
+        run: |
+          runtime=com.apple.CoreSimulator.SimRuntime.iOS-26-2
+          device=com.apple.CoreSimulator.SimDeviceType.iPhone-16e
+          simulator=$(xcrun simctl create StartupBot-Vietnamese "$device" "$runtime")
+          xcrun simctl boot "$simulator"
+          echo "SIMULATOR_ID=$simulator" >> "$GITHUB_ENV"
+      - name: Build the app and simulator tests
         working-directory: ios
         run: |
           phase_started=$SECONDS
-          runtime=com.apple.CoreSimulator.SimRuntime.iOS-26-2
-          device=com.apple.CoreSimulator.SimDeviceType.iPhone-16e
-          echo "Testing $device on $runtime"
-          simulator=$(xcrun simctl create StartupBot-Vietnamese "$device" "$runtime")
-          xcrun simctl boot "$simulator"
-          xcrun simctl bootstatus "$simulator" -b
           archive="$RUNNER_TEMP/xcodegen.zip"
           curl --http1.1 --fail --location --silent --show-error --retry 3 --retry-all-errors --connect-timeout 20 --max-time 120 \
             https://github.com/yonaskolb/XcodeGen/releases/download/2.49.0/xcodegen.zip -o "$archive"
@@ -141,22 +157,109 @@ jobs:
           git show HEAD:ios/Package.resolved > "$pins/Package.resolved"
           settings=(-project StartupBot.xcodeproj -scheme StartupBot -configuration Debug
             -skipPackageUpdates -onlyUsePackageVersionsFromResolvedFile
-            -destination "platform=iOS Simulator,id=$simulator" -derivedDataPath "$RUNNER_TEMP/DerivedData"
+            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" -derivedDataPath "$RUNNER_TEMP/DerivedData"
             COMPILER_INDEX_STORE_ENABLE=NO STARTUPBOT_MOBILE_ORIGIN=https://mobile.example.invalid
-            'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) DEBUG MOBILE_CHAT_FIXTURE'
+            "SWIFT_ACTIVE_COMPILATION_CONDITIONS=\$(inherited) DEBUG MOBILE_CHAT_FIXTURE"
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=)
-          echo "::notice::iOS simulator and project preparation: $((SECONDS - phase_started)) seconds"
+          echo "::notice::iOS project preparation: $((SECONDS - phase_started)) seconds"
           phase_started=$SECONDS
+          settings+=(-jobs 4)
           python3 -u -B build_for_testing.py "${settings[@]}" -showBuildTimingSummary
           echo "::notice::iOS build-for-testing: $((SECONDS - phase_started)) seconds"
-          phase_started=$SECONDS
-          xcodebuild test-without-building "${settings[@]}" -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/StartupBot.xcresult"
-          echo "::notice::iOS full simulator tests: $((SECONDS - phase_started)) seconds"
-      - name: Preserve failed simulator results
+          xcrun simctl bootstatus "$SIMULATOR_ID" -b
+          if [[ "$GITHUB_EVENT_NAME" != pull_request && "$GITHUB_EVENT_NAME" != merge_group ]]; then
+            phase_started=$SECONDS
+            xcodebuild test-without-building "${settings[@]}" -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/StartupBot.xcresult"
+            echo "::notice::iOS full simulator tests: $((SECONDS - phase_started)) seconds"
+          fi
+      - name: Save public Swift packages from the scheduled main build
+        if: github.event_name == 'schedule' && github.ref == 'refs/heads/main' && steps.packages.outputs.cache-hit != 'true' && steps.packages.outputs.cache-primary-key != ''
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/DerivedData/SourcePackages
+          key: ${{ steps.packages.outputs.cache-primary-key }}
+      - id: plan
+        name: Balance the discovered tests and package one build
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        working-directory: ios
+        run: |
+          build="$RUNNER_TEMP/DerivedData/Build"
+          plutil -replace StartupBotUITests.PreferredScreenCaptureFormat -string screenshots "$build"/Products/*.xctestrun
+          python3 -B run_simulator.py plan "$build" "$SIMULATOR_ID"
+          set -o pipefail
+          COPYFILE_DISABLE=1 tar -cf - run_simulator.py -C "$build" Products plan.json | gzip -1 > "$RUNNER_TEMP/ios.tar.gz"
+          echo "artifact=ios-$GITHUB_SHA-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+          echo "digest=$(shasum -a 256 "$RUNNER_TEMP/ios.tar.gz" | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
+      - if: steps.plan.outcome == 'success'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: ${{ steps.plan.outputs.artifact }}
+          path: ${{ runner.temp }}/ios.tar.gz
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+      - &failed-simulator
+        name: Preserve failed simulator results
         if: failure() && !cancelled()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: startupbot-simulator-${{ github.run_attempt }}
+          name: startupbot-simulator-${{ github.job }}-${{ strategy.job-index }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/StartupBot.xcresult
           if-no-files-found: warn
           retention-days: 2
+  swift:
+    needs: scope
+    if: needs.scope.outputs.required == 'true' && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
+    runs-on: macos-26
+    timeout-minutes: 130
+    env: *ios-toolchain
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - *verify-ios
+      - name: Test native stop and stream replay
+        working-directory: ios
+        run: swift test
+  simulator:
+    name: iOS tests (${{ matrix.shard }})
+    needs: [scope, ios]
+    if: needs.scope.outputs.required == 'true' && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
+    runs-on: macos-26
+    timeout-minutes: 130
+    env: *ios-toolchain
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        shard: ${{ fromJSON(needs.ios.outputs.shards) }}
+    steps:
+      - *verify-ios
+      - *boot-ios
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: ${{ needs.ios.outputs.artifact }}
+          path: ${{ runner.temp }}
+      - name: Run and reconcile the assigned simulator tests
+        id: group
+        env:
+          DIGEST: ${{ needs.ios.outputs.digest }}
+          SHARD: ${{ matrix.shard }}
+          INDEX: ${{ strategy.job-index }}
+          COUNT: ${{ strategy.job-total }}
+        run: |
+          test "$SHARD" -eq "$((INDEX + 1))"
+          test -n "$DIGEST"
+          test "$(shasum -a 256 "$RUNNER_TEMP/ios.tar.gz" | cut -d ' ' -f1)" = "$DIGEST"
+          cd "$RUNNER_TEMP"
+          tar -xzf ios.tar.gz
+          xcrun simctl bootstatus "$SIMULATOR_ID" -b
+          test "$COUNT" -eq "$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))))' "$RUNNER_TEMP/plan.json")"
+          python3 -B run_simulator.py test "$RUNNER_TEMP" "$SIMULATOR_ID" "$SHARD"
+      - name: Preserve the original XCTest startup failure
+        if: always() && !cancelled() && steps.group.outputs.bootstrap == 'true'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: startupbot-bootstrap-${{ strategy.job-index }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/Bootstrap.xcresult
+          if-no-files-found: error
+          retention-days: 2
+      - *failed-simulator

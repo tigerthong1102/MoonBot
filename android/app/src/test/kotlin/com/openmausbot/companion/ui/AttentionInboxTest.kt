@@ -15,6 +15,20 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class AttentionInboxTest {
+    @Test
+    fun onlyTheExactUnreadBotAlreadyInTheRosterOmitsItsDuplicateShortcut() {
+        val visible = setOf<ChatTarget>(ChatTarget.Bot("ken", "main"), ChatTarget.Room("team", "room"))
+        val latest = AttentionEntry("ken", "Ken", task("main", unread = true), false)
+        assertTrue(latest.duplicatesUnreadBot(visible))
+        assertTrue(!latest.copy(queued = true).duplicatesUnreadBot(visible))
+        for (activity in listOf("working", "waiting-on-you")) {
+            assertTrue(!latest.copy(task = latest.task.copy(activity = activity)).duplicatesUnreadBot(visible))
+        }
+        for (other in listOf(ChatTarget.Bot("ken", "other"), ChatTarget.Bot("other", "main"), ChatTarget.Room("team", "room"))) {
+            assertTrue(!latest.copy(target = other).duplicatesUnreadBot(visible))
+        }
+    }
+
     private fun task(id: String, activity: String? = null, busy: Boolean? = null, unread: Boolean? = null, routineRunId: String? = null) =
         BotTask(id, id, 0.0, activity = activity, busy = busy, unread = unread, routineRunId = routineRunId)
 

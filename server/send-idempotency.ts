@@ -1,10 +1,32 @@
 // Modified for StartupBot.
 import { createHash } from "node:crypto";
-import type { RequestAuth } from "./request-auth.ts";
+import type { IncomingMessage } from "node:http";
+import { fromPairedDevice, type RequestAuth } from "./request-auth.ts";
 import type { Message } from "./store.ts";
 import { z } from "zod";
 
 const sendIdSchema = z.string().regex(/^[A-Za-z0-9_-]{16,80}$/).optional();
+
+const pairedMessage = z.object({
+  sendId: sendIdSchema.unwrap(),
+  threadId: z.string().regex(/^[\w-]+$/),
+  text: z.string(),
+}).strict();
+
+export function pairedSendRefusal(
+  req: IncomingMessage,
+  auth: RequestAuth,
+  body: unknown,
+  target: { botId: string } | { groupId: string },
+  failure: Record<string, unknown>,
+  notReceived: (threadId: string, sendId: string) => boolean,
+): Record<string, unknown> {
+  if (!fromPairedDevice(req, auth) && !(auth.kind === "session" && auth.via === "bearer")) return failure;
+  const message = pairedMessage.safeParse(body);
+  if (!message.success) return failure;
+  const { threadId, sendId } = message.data;
+  return notReceived(threadId, sendId) ? { ...failure, pairedUnadmitted: { ...target, threadId, sendId } } : failure;
+}
 
 export function parseSendId(value: unknown): string | undefined {
   const parsed = sendIdSchema.safeParse(value);
@@ -52,6 +74,10 @@ export function acceptedSendMatch(
 
 export class SendSequencer {
   private readonly inFlight = new Map<string, { fingerprint: string; result: Promise<unknown> }>();
+
+  pending(key: string): boolean {
+    return this.inFlight.has(key);
+  }
 
   async run<T>(
     key: string | undefined,

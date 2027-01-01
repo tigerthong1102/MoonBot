@@ -158,13 +158,20 @@ const __APP_VERSION__: string;
       /** This app's own version, and whether this page is this app's own: false on a server added in the Server menu,
        * whose page carries that server's version. Absent in desktop builds before it. */
       inboxDictation?: {
-        subscribe(listener: (command: { id: string; action: "start" | "finish" | "cancel" }) => void): () => void;
-        report(id: string, result: { text: string } | { status: "done" | "failed" | "unavailable" }): Promise<void>;
+        subscribe(listener: (command: { id: string; action: "start" | "finish" | "cancel" } | { id: string; action: "caption"; pcm: string }) => void): () => void;
+        report(id: string, result: { text: string } | { phase: "preparing" | "listening" } | { status: "done" | "failed" | "unavailable" }): Promise<void>;
       };
       personalAccount?: {
+        direct?(input: {
+          attempt: string; action: "email" | "password" | "confirm" | "cancel";
+          email?: string; value?: string; factor?: string;
+        }): Promise<"email" | "password" | "uncertain" | "reenter" | "factor" | "pending" | "ok" | "cancelled" |
+          "credentials" | "code" | "deviceExpired" | "signInLimited" | "invalid" | "verification">;
         friendCode?(sender: string, locale: string): Promise<string | null>;
         inviteFriend?(sender: string, email: string, lang: string): Promise<number>;
+        businessApi?(body: unknown): Promise<{status:number;data?:unknown}>;
         zaloShop?(body: unknown): Promise<{status:number;data?:unknown}>;
+        localOwner?(): Promise<string | null>;
         discovery?(body: unknown): Promise<unknown>;
         browser?: {
           open(code?: string): Promise<void>;
@@ -207,6 +214,15 @@ const __APP_VERSION__: string;
       onPageReviewInvalidated?(callback:()=>void):()=>void;
       organization?: import("../../electron/managed-desktop.mjs").ManagedDesktopBridge;
       cloudAccount?: import("../../electron/cloud-account.mjs").CloudAccountBridge;
+      /** Desktop only: paid StartupBot AI requests use the saved StartupBot Accounts session in Electron main. */
+      paidPlanChat?: {
+        openBilling?(target: "starter" | "plus" | "pro" | "super" | "max" | "ultra" | "credits" | "billing", lang: "vi" | "en", scope: string): Promise<"opened" | "sign-in" | "failed">;
+        status(billing?: boolean): Promise<{ ready: boolean; billingScope?: string; allowedTiers?: string[]; resumePlan?: "starter" | "plus" | "pro" | "super" | "max" | "ultra"; canPrepare?: boolean; requiresSignIn?: boolean; plan?: "starter" | "plus" | "pro" | "super" | "max" | "ultra"; autoRenew?: boolean; settling?: boolean; reconciling?: boolean; receiptReview?: boolean; exhausted?: boolean; creditAvailable?: boolean; accountId?: string; sessionScope?: string; email?: string; remaining?: number; ends?: number | null; next?: number | null; models?: string[]; defaultModel?: string; attachments?: boolean; images?: boolean; imageModels?: string[] }>;
+        prepare(model: string): Promise<{ prepared: boolean }>;
+        start(input: { id: string; streamId: string; accountId: string; sessionScope?: string; plan?: string; ends?: number | null; threadId: string; model: string; text: string; history?: Array<{ question: string; answer: string }>; attachments?: { documents: string[]; images: string[] } }): Promise<{ streamId: string; accountId: string }>;
+        cancel(streamId: string): Promise<boolean>;
+        onStream(callback: (frame: { historyTruncated?: boolean; truncated?: boolean; streamId: string; threadId: string; accountId: string; seq: number; type: "delta" | "done" | "error"; delta?: string; model?: string; reason?: string; message?: string }) => void): () => void;
+      };
       accounts?: import("../../electron/cloud-account.mjs").AccountsBridge;
       accountSheet?: import("../../electron/cloud-account.mjs").AccountSheetBridge;
       /** Either page in this app: the one-time move's line (on its way, what arrived, coming home). */
@@ -462,7 +478,7 @@ const __APP_VERSION__: string;
       };
       /** Start native dictation. Call mode supplies endpointMs so silence
        * finalizes a turn; composer dictation omits it and remains manual. */
-      speechStart(options?: { endpointMs?: number }): Promise<void>;
+      speechStart(options?: { endpointMs?: number; fallbackLanguage?: string; explicitLanguage?: boolean }): Promise<void>;
       speechStop(): Promise<void>;
       /** Finish capture and emit the recognizer's final transcript. */
       speechFinish?(): Promise<void>;

@@ -33,7 +33,7 @@ function fixture(t, settings = {}) {
     },
     previewUpgrade: async (_, q) => {
       assert.equal(q.discountCode, "PRIVATE_" + q.request);
-      return { tax: Math.floor(q.amount / 10), nextAt: now + 30 * day };
+      return { tax: Math.floor(q.amount / 10), nextAt: Date.now() + 30 * day };
     },
     upgrade: async (_, q) => {
       charges.push(q);
@@ -58,12 +58,13 @@ function fixture(t, settings = {}) {
   const confirm = (q, auth = authorize) =>
     billing.manage("buyer", "upgrade", "max", auth, 1, { quote: q.request, total: q.total });
   const status = () => billing.checkUpgrade("buyer", authorize);
-  function paid() {
+  function paid(id = "pay_upgrade") {
     const q = charges.at(-1);
-    Object.assign(sub, { previousAt: now, nextAt: q.nextAt, product: q.product, amount: 20000 });
-    behavior.payment = { id: "pay_upgrade", customer: sub.customer, subscription: sub.id, order: sub.order,
+    const plan = s.catalog.read().plans.find(p => p.id === q.plan);
+    Object.assign(sub, { previousAt: Date.now(), nextAt: q.nextAt, product: q.product, amount: plan.amount });
+    behavior.payment = { id, customer: sub.customer, subscription: sub.id, order: sub.order,
       planChange: true, renewal: true, upgrade: q.request, amount: q.amount, tax: q.tax, discountId: q.discountId,
-      discounts: [q.discountId], start: now, end: sub.nextAt };
+      discounts: [q.discountId], start: sub.previousAt, end: sub.nextAt };
   }
   return { s, adapter, billing, publish, discounts, charges, behavior, quote, confirm, status, paid };
 }
@@ -95,6 +96,74 @@ for (const funded of [false, true]) test(`upgrade funded=${funded} discounts onl
   assert.equal(JSON.parse(report.detail).contribution, upgradeContribution(13500, 1350, 0, { fundedDiscount: funded ? 1500 : 0 }));
   assert.equal(await f.status(), false);
   assert.equal(f.charges.length, 1);
+});
+
+for (const funded of [false, true])
+for (const transfer of [false, true])
+test(`a late source dispute follows transferred credit, funded=${funded}, transfer=${transfer}`, async t => {
+  const f = fixture(t, { funded });
+  if (!transfer) f.s.run("UPDATE grants SET spent=credits");
+  const first = await f.quote(campaign.code);
+  assert.equal(first.credit, transfer ? 5000 : 0);
+  assert.ok(first.promoAmount > 0);
+  await f.confirm(first);
+  f.paid();
+  assert.equal(await f.status(), false);
+
+  t.mock.timers.setTime(now + 60000);
+  const next = await f.billing.upgradeQuote("buyer", "ultra", authorize, 1);
+  assert.ok(next.credit > 0);
+  await f.billing.manage("buyer", "upgrade", "ultra", authorize, 1, {quote: next.request, total: next.total});
+  f.paid("pay_ultra");
+  const active = [];
+  f.billing.watchPayments({queued() {}, active: id => active.push(id)});
+  f.adapter.delivery = () => ({ id: "evt_hold", kind: "hold", resource: "pay_original" });
+  f.billing.accept("evt_hold");
+  assert.equal(f.s.current("buyer").frozen, Number(transfer));
+  if (!transfer) {
+    f.s.freeze("dodo:pay_upgrade", "manual_review");
+    await assert.rejects(f.status(), /upgrade_review/);
+    assert.equal(f.s.get("SELECT state FROM hosted_upgrades WHERE request=?", next.request).state, "pending");
+    assert.equal(f.s.current("buyer").plan, "max");
+  } else {
+    assert.equal(await f.status(), false);
+    f.adapter.delivery = () => ({ id: "evt_replay", kind: "payment", resource: "pay_ultra" });
+    f.billing.accept("evt_replay");
+    await f.billing.drain();
+    assert.equal(f.s.current("buyer").plan, "ultra");
+    assert.equal(f.s.get("SELECT state FROM hosted_upgrades WHERE request=?", next.request).state, "paid");
+  }
+  assert.equal(f.s.current("buyer").frozen, 1);
+  assert.equal(f.s.get("SELECT count(*) n FROM grants").n, transfer ? 3 : 2);
+  assert.deepEqual(active, []);
+});
+
+for (const manualFirst of [true, false])
+test(`an unrelated hold stays effective alongside a provider dispute, manualFirst=${manualFirst}`, async t => {
+  const f = fixture(t, { funded: false });
+  const first = await f.quote(campaign.code);
+  assert.ok(first.credit > 0);
+  await f.confirm(first);
+  f.paid();
+  assert.equal(await f.status(), false);
+  f.s.run("UPDATE grants SET spent=credits");
+  t.mock.timers.setTime(now + 60000);
+  const next = await f.billing.upgradeQuote("buyer", "ultra", authorize, 1);
+  assert.equal(next.credit, 0);
+  await f.billing.manage("buyer", "upgrade", "ultra", authorize, 1, {quote: next.request, total: next.total});
+  f.paid("pay_ultra");
+  const active = [];
+  f.billing.watchPayments({queued() {}, active: id => active.push(id)});
+  const manual = () => f.s.freeze("dodo:pay_upgrade", "manual_review");
+  f.adapter.delivery = () => ({ id: "evt_hold", kind: "hold", resource: "pay_original" });
+  if (manualFirst) manual();
+  f.billing.accept("evt_hold");
+  if (!manualFirst) manual();
+  await assert.rejects(f.status(), /upgrade_review/);
+  assert.equal(f.s.get("SELECT state FROM hosted_upgrades WHERE request=?", next.request).state, "pending");
+  assert.equal(f.s.current("buyer").plan, "max");
+  assert.equal(f.s.current("buyer").frozen, 1);
+  assert.deepEqual(active, []);
 });
 
 test("cached quotes separate campaign identity, terms and full price even across authorization changes", async t => {

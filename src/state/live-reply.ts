@@ -302,7 +302,24 @@ function subscribe(threadId: string | null | undefined, listener: () => void): (
 
 const noSubscription = () => () => {};
 
+// Local, private replies may be drawn inside a shared transcript, but must never
+// be readable through the shared thread's subscription or after a remount.
+const privateSources = new WeakMap<Message, string>();
+const NO_MESSAGES: Message[] = [];
+export function usePrivateLiveRows(source?: string, parentId?: string) {
+  const rows = useLiveTranscriptLayout(source ?? "", NO_MESSAGES, NO_MESSAGES);
+  return useMemo(() => {
+    if (!source) return NO_MESSAGES;
+    return rows.map(row => {
+      const local = { ...row, parentId };
+      privateSources.set(local, source);
+      return local;
+    });
+  }, [rows, source, parentId]);
+}
+
 export function useLiveRow(threadId: string, row: Message): Message {
+  threadId = privateSources.get(row) ?? threadId;
   const live = isLiveReply(row);
   const subscribeLive = useCallback((listener: () => void) => subscribe(threadId, listener), [threadId]);
   const items = useSyncExternalStore(live ? subscribeLive : noSubscription, () => live ? pacedReplies(threadId) : EMPTY, () => EMPTY);

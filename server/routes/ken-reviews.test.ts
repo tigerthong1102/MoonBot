@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { connectionApprovals, kenReviews } from "./ken-reviews.ts";
+import { connectionApprovals, kenReviews, kenRunCap } from "./ken-reviews.ts";
 import type { RouteContext } from "./pass.ts";
 import type { Meter } from "../host/room-council.ts";
 import type { Store, StoreChange } from "../store.ts";
@@ -13,7 +13,7 @@ afterEach(() => {
   while (folders.length) rmSync(folders.pop()!, { force: true, recursive: true });
 });
 
-function make() {
+function make(usd?: { cap: number; charge: number }) {
   const directory = mkdtempSync(join(tmpdir(), "ken-review-"));
   folders.push(directory);
   const file = join(directory, "ken-reviews.json");
@@ -23,9 +23,10 @@ function make() {
     unit: "CAD", warning: 5, language: "en", first, everyDays: 7 };
   const statement = { asOf: first, source: "Bank A", unit: "CAD", opening: 60, receipts: 40, payments: 20, statement: 80,
     restricted: 10, due: 30, receivables: 900, floor: 25, capacity: [1], limit: 1, offers: [], risks: [], context: "Internal" };
-  const control = { defer: false, connection: "connection1", capped: false, closed: false, archived: false, paused: false, shared: "Earlier case", cap: 1000, now: first };
+  const control = { defer: false, basis: "No offers", connection: "connection1", capped: false, closed: false, archived: false, paused: false, shared: "Earlier case", cap: 1000, periodOnly: false, now: first };
   const room = { id: "group", name: "One", get memberIds() { return people.map(a => a.id); } };
   const missing = new Set<string>();
+  const history = vi.fn(() => []), pulse = vi.fn(() => undefined);
   let emit = (_event: StoreChange) => {};
   const store = {
     onChange(listener: typeof emit) { emit = listener; return () => {}; },
@@ -33,14 +34,15 @@ function make() {
     groupTaskByThread: (_group: string, thread: string) => missing.has(thread) ? undefined : {
       closedAt: control.closed ? first : undefined, archivedAt: control.archived ? first : undefined,
     },
-    boundedActivePath: () => [], roomPulse: () => undefined,
+    boundedActivePath: history, roomPulse: pulse,
   } as unknown as Store;
   const instance = { driverKind: "openai-compat", instanceId: "local" };
   const calls: string[] = [];
   const signals: AbortSignal[] = [];
   const book = vi.fn();
+  const beforeUsage = vi.fn<() => Promise<void>>();
   const meter = (): Omit<Meter, "checkBudget"> => ({
-    threadId: "task", prices: () => null, refreshUsage: async () => {}, cap: () => ({ tokens: control.cap }),
+    threadId: "task", prices: () => null, refreshUsage: async () => {}, cap: () => usd ? { usd: usd.cap } : control.periodOnly ? {} : { tokens: control.cap },
     book, eligible: ((id: string) => {
       const actor = people.find(a => a.id === id);
       if (!actor || control.paused) return;
@@ -51,16 +53,21 @@ function make() {
           expect(opts.requireIsolatedText).toBe(true);
           calls.push(prompt);
           signals.push(opts.signal);
-          opts.onUsage({ model: actor.model, input: 12, output: 8, costUsd: 0.01 });
+          await beforeUsage();
+          if (control.periodOnly) await new Promise(resolve => setTimeout(resolve, 5));
+          opts.onUsage({ model: actor.model, input: 12, output: 8, costUsd: usd?.charge ?? 0.01 });
           if (id === "ops") return JSON.stringify({ pick: 0, constraint: "Available" });
           if (id === "cfo") return JSON.stringify({ available: 40, variance: 0, warning: "Balance reconciled" });
           if (prompt.includes("As Ken delegate")) return JSON.stringify({ finance: "cfo", operations: "ops", instructions: "Review" });
-          return JSON.stringify({ pick: control.defer ? null : 0, basis: "No offers", next: "Check demand", reverse: "New offer" });
+          return JSON.stringify({ pick: control.defer ? null : 0, basis: control.basis, next: "Check demand", reverse: "New offer" });
         } };
     }) as Meter["eligible"],
   });
   const open = () => kenReviews({ directory, store, meter, connections: () => () => control.connection,
-    assertBudget(_id, personWaiting) { if (!personWaiting && control.capped) throw new Error("Unattended cap reached"); },
+    assertBudget(_id, personWaiting) {
+      if (control.periodOnly && book.mock.calls.length >= 2) throw Object.assign(new Error("Daily budget"), { code: "spend_cap" });
+      if (!personWaiting && control.capped) throw new Error("Unattended cap reached");
+    },
     now: () => control.now, shared: (_room, _thread, id) => id === "excerpt" ? { id, text: control.shared } : { id: "later", text: "Later unrelated lesson" } });
   let host = open();
   async function request(body?: unknown, owner = true, thread = "task") {
@@ -78,17 +85,20 @@ function make() {
     const { key, revision } = (await request()).schedule!;
     return request({ key, revision, action, data });
   };
-  return { setup, directory, file, request, submit, statement, people, control, calls, signals, book, missing,
+  return { setup, directory, file, request, submit, statement, people, control, calls, signals, book, beforeUsage, missing, history, pulse, room,
     emit: (event: StoreChange) => emit(event), restart: () => { host = open(); }, tick: () => host.tick() };
 }
 
-it("does not replay a paid review from a same-home backup without new consent", async () => {
+it.each(["waiting", "running"])("requires the right consent for a same-home backup taken while %s", async state => {
   const x = make();
   await x.request(x.setup);
   await x.submit("statement", x.statement);
   const { key, revision } = (await x.request()).schedule!;
   const options = { password: "review test fixture only" };
-  const backup = await createWorkspaceBackup(x.directory, options);
+  let backup!: Awaited<ReturnType<typeof createWorkspaceBackup>>;
+  const capture = async () => { backup = await createWorkspaceBackup(x.directory, options); };
+  if (state === "running") x.beforeUsage.mockImplementationOnce(capture);
+  else await capture();
   await x.tick();
   expect(x.calls).toHaveLength(4);
   const staged = await stageWorkspaceBackup(x.directory, backup.path, options);
@@ -98,13 +108,140 @@ it("does not replay a paid review from a same-home backup without new consent", 
   await x.tick();
   expect(x.calls).toHaveLength(4);
   const restored = (await x.request()).schedule!;
-  expect(restored).toMatchObject({ state: "paused", pending: true, revision: revision + 1 });
+  expect(restored).toMatchObject({ state: "paused", pending: true, revision: revision + (state === "running" ? 2 : 1) });
   expect(restored.key).not.toBe(key);
   expect((await x.request({ action: "resume", key, revision })).code).toBe(409);
-  expect((await x.submit("resume")).code).toBe(200);
+  if (state === "running") {
+    expect(restored.failure).toBe("interrupted");
+    expect((await x.submit("resume")).code).toBe(409);
+    expect((await x.submit("resume", { retry: true })).code).toBe(200);
+  } else {
+    expect(restored.failure).toBeUndefined();
+    expect((await x.submit("resume")).code).toBe(200);
+  }
   await x.tick();
   expect(x.calls).toHaveLength(8);
 }, 30_000);
+
+it("reads history once per dispatch but still invalidates changed context before calling a second person", async () => {
+  const x = make();
+  await x.request(x.setup);
+  await x.submit("statement", x.statement);
+  expect(x.history).not.toHaveBeenCalled();
+  x.beforeUsage.mockImplementationOnce(async () => { x.room.name = "Different scope"; });
+  await x.tick();
+  expect(x.calls).toHaveLength(1);
+  expect((await x.request()).schedule).toMatchObject({ state: "blocked", failure: "review" });
+  expect(x.history).toHaveBeenCalledTimes(1);
+  expect(x.pulse).toHaveBeenCalledTimes(1);
+});
+
+it("preserves a plain pause and resume before any request starts", async () => {
+  const x = make();
+  await x.request(x.setup);
+  await x.submit("statement", x.statement);
+  expect((await x.submit("pause")).code).toBe(200);
+  x.restart();
+  await x.tick();
+  expect(x.calls).toHaveLength(0);
+  expect((await x.request()).schedule?.failure).toBeUndefined();
+  expect((await x.submit("resume")).code).toBe(200);
+  await x.tick();
+  expect(x.book).toHaveBeenCalledTimes(4);
+});
+
+it.each([[0.45, 3], [0.450000001, 4]])("checks the USD %s cap before Ken makes his final call", async (cap, calls) => {
+  const x = make({ cap, charge: 0.15 });
+  await x.request(x.setup);
+  await x.submit("statement", x.statement);
+  await x.tick();
+  expect(x.calls).toHaveLength(calls);
+  expect(x.book).toHaveBeenCalledTimes(calls);
+  const schedule = (await x.request()).schedule;
+  if (calls === 3) {
+    expect(schedule).toMatchObject({ count: 0, pending: true, failure: "budget" });
+    expect((await x.submit("resume")).code).toBe(409);
+    await x.tick();
+    expect(x.calls).toHaveLength(3);
+  } else {
+    expect(schedule).toMatchObject({ count: 1, pending: false });
+  }
+});
+
+it("stops before the chair when irregularly priced receipts exactly consume the allowance", async () => {
+  const price = { cap: 0.45, charge: 0 };
+  const x = make(price);
+  const charges = [0.12600000000000003, 0.1395, 0.18449999999999997];
+  x.beforeUsage.mockImplementation(async () => { price.charge = charges.shift() ?? 1; });
+  await x.request(x.setup);
+  await x.submit("statement", x.statement);
+  await x.tick();
+  expect(x.calls).toHaveLength(3);
+  expect(x.book).toHaveBeenCalledTimes(3);
+  expect((await x.request()).schedule).toMatchObject({ count: 0, pending: true, failure: "budget" });
+});
+
+it("requires consent when the receipt reaches the cap after a pause", async () => {
+  const x = make();
+  x.control.cap = 20;
+  await x.request(x.setup);
+  await x.submit("statement", x.statement);
+  x.beforeUsage.mockImplementationOnce(async () => { await x.submit("pause"); });
+  await x.tick();
+  expect(x.signals[0]?.aborted).toBe(true);
+  expect(x.book).toHaveBeenCalledTimes(1);
+  expect((await x.request()).schedule).toMatchObject({ state: "paused", failure: "interrupted", pending: true, count: 0 });
+  expect((await x.submit("resume")).code).toBe(409);
+  x.control.cap = 1000;
+  x.restart();
+  await x.submit("pause");
+  expect((await x.submit("resume", { retry: "true" })).code).toBe(409);
+  expect((await x.submit("resume", { retry: true, extra: 1 })).code).toBe(409);
+  await x.tick();
+  expect(x.calls).toHaveLength(1);
+  expect((await x.submit("resume", { retry: true })).code).toBe(200);
+  await Promise.all([x.tick(), x.tick()]);
+  expect(x.book).toHaveBeenCalledTimes(5);
+  expect((await x.request()).schedule).toMatchObject({ state: "waiting", pending: false, count: 1 });
+});
+
+it("requires consent after a provider timeout even if only an earlier call reported usage", async () => {
+  const x = make();
+  await x.request(x.setup);
+  await x.submit("statement", x.statement);
+  x.beforeUsage.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new DOMException("Timeout", "TimeoutError"));
+  await x.tick();
+  expect(x.book.mock.calls.length).toBeGreaterThan(0);
+  const charged = x.book.mock.calls.length;
+  x.restart();
+  expect((await x.request()).schedule).toMatchObject({ state: "blocked", failure: "review", pending: true });
+  expect((await x.submit("resume")).code).toBe(409);
+  await x.tick();
+  expect(x.book).toHaveBeenCalledTimes(charged);
+  expect((await x.submit("resume", { retry: true })).code).toBe(200);
+  await x.tick();
+  expect((await x.request()).schedule).toMatchObject({ state: "waiting", pending: false, count: 1 });
+});
+
+it("retains the retry requirement when replacing the statement after a crash", async () => {
+  const x = make();
+  await x.request(x.setup);
+  await x.submit("statement", x.statement);
+  const [entry] = JSON.parse(readFileSync(x.file, "utf8"));
+  writeFileSync(x.file, JSON.stringify([{ ...entry, state: "running" }]));
+  x.restart();
+  const { key, revision } = (await x.request()).schedule!;
+  expect((await x.submit("resume")).code).toBe(409);
+  expect((await x.submit("statement", { ...x.statement, source: "Bank B" })).code).toBe(200);
+  expect((await x.request()).schedule).toMatchObject({ state: "blocked", failure: "interrupted", pending: true });
+  expect((await x.request({ key, revision, action: "resume", data: { retry: true } })).code).toBe(409);
+  expect((await x.submit("resume")).code).toBe(409);
+  await x.tick();
+  expect(x.calls).toHaveLength(0);
+  expect((await x.submit("resume", { retry: true })).code).toBe(200);
+  await x.tick();
+  expect((await x.request()).schedule?.last.source).toBe("Bank B");
+});
 
 it("aborts a deleted task during a metered request and removes only its journal", async () => {
   const x = make();
@@ -303,6 +440,110 @@ it.each(["reconcile", "expired", "liquidity"])("keeps a corrected %s statement p
   expect((await x.request()).schedule).toMatchObject({ state: "waiting", count: 1, pending: false });
 });
 
+it("keeps earlier advice historical after changing the objective until a new report is ready", async () => {
+  const x = make();
+  await x.request(x.setup);
+  await x.submit("statement", x.statement);
+  await x.tick();
+  const { key, revision } = (await x.request()).schedule!;
+  const data = { ...x.setup.data, goal: "Protect service continuity. Suspend new sales." };
+  expect((await x.request({ ...x.setup, action: "update", key, revision, data })).code).toBe(200);
+  x.restart();
+  expect((await x.request()).schedule).toMatchObject({ superseded: true, count: 1, config: { goal: data.goal } });
+  x.control.now++;
+  await x.submit("statement", { ...x.statement, asOf: x.control.now, source: "New scope" });
+  await x.tick();
+  const { schedule } = await x.request();
+  expect(schedule?.count).toBe(2);
+  expect(schedule?.superseded).toBeFalsy();
+});
+
+it("distinguishes an unsupported decision without publishing it or spending again on restart", async () => {
+  const x = make();
+  x.control.basis = "Ken has transferred the funds.";
+  await x.request(x.setup);
+  await x.submit("statement", x.statement);
+  await x.tick();
+  x.restart();
+  await x.tick();
+  const { schedule } = await x.request();
+  expect(schedule).toMatchObject({ state: "blocked", failure: "review", invalidDecision: true, count: 0, retryConsent: true });
+  expect(JSON.stringify(schedule)).not.toContain(x.control.basis);
+  expect((await x.submit("resume")).code).toBe(409);
+  expect(x.calls).toHaveLength(4);
+  x.control.basis = "No offers";
+  expect((await x.submit("resume", { retry: true })).code).toBe(200);
+  await x.tick();
+  expect((await x.request()).schedule?.invalidDecision).toBeUndefined();
+  expect((await x.request()).schedule?.count).toBe(1);
+});
+
+it("exposes the same upload window that statement validation enforces", async () => {
+  const x = make();
+  const first = x.control.now + 7 * 86_400_000;
+  expect((await x.request({ ...x.setup, data: { ...x.setup.data, first } })).code).toBe(200);
+  const opens = first - 86_400_000;
+  expect((await x.request()).schedule?.statementOpensAt).toBe(opens);
+  x.control.now = opens - 1;
+  expect((await x.submit("statement", { ...x.statement, asOf: x.control.now })).code).toBe(409);
+  x.control.now = opens;
+  expect((await x.request()).schedule?.statementOpensAt).toBeUndefined();
+  expect((await x.submit("statement", { ...x.statement, asOf: opens })).code).toBe(200);
+});
+
+it("only reconsiders an active recommendation early after pause, fresh evidence and cost consent", async () => {
+  const x = make();
+  await x.request(x.setup);
+  await x.submit("statement", x.statement);
+  await x.tick();
+  const { due } = (await x.request()).schedule!;
+  x.control.now += 86400000;
+  const update = { ...x.statement, asOf: x.control.now, source: "Revised evidence" };
+  expect((await x.request()).schedule?.statementOpensAt).toBe(due - 86_400_000);
+  expect((await x.submit("correct", update)).code).toBe(409);
+  await x.submit("pause");
+  expect((await x.submit("correct", x.statement)).code).toBe(409);
+  expect((await x.submit("statement", update)).code).toBe(409);
+  expect((await x.submit("correct", update)).code).toBe(200);
+  x.restart();
+  await x.tick();
+  expect(x.calls).toHaveLength(4);
+  const pending = (await x.request()).schedule!;
+  expect(pending).toMatchObject({ retryConsent: true, pending: true, state: "paused" });
+  expect(pending.pendingStatement).toEqual({ source: update.source, asOf: update.asOf });
+  expect(pending.statementOpensAt).toBeUndefined();
+  expect((await x.submit("resume")).code).toBe(409);
+  expect((await x.submit("resume", { retry: true })).code).toBe(200);
+  await Promise.all([x.tick(), x.tick()]);
+  expect(x.calls).toHaveLength(7);
+  expect((await x.request()).schedule).toMatchObject({ count: 2, pending: false, due });
+});
+
+it.each(["expired", "reconcile", "liquidity"])("clears a corrected %s failure without losing early review consent", async failure => {
+  const x = make();
+  await x.request(x.setup);
+  await x.submit("statement", x.statement);
+  await x.tick();
+  await x.submit("pause");
+  x.control.now += 86400000;
+  const clean = { ...x.statement, source: "Adjustment", asOf: x.control.now };
+  const change = failure === "reconcile" ? { opening: 1 } : failure === "liquidity" ? { floor: 41 } : {};
+  expect((await x.submit("correct", { ...clean, ...change })).code).toBe(200);
+  if (failure === "expired") x.control.now += 86400001;
+  await x.submit("resume", { retry: true });
+  await x.tick();
+  expect((await x.request()).schedule).toMatchObject({ state: "blocked", failure });
+  expect((await x.submit("statement", { ...clean, asOf: x.control.now })).code).toBe(200);
+  const { schedule } = await x.request();
+  expect(schedule).toMatchObject({ state: "paused", pending: true, retryConsent: true });
+  expect(schedule?.failure).toBeUndefined();
+  expect((await x.submit("resume")).code).toBe(409);
+  expect(x.calls).toHaveLength(4);
+  expect((await x.submit("resume", { retry: true })).code).toBe(200);
+  await x.tick();
+  expect(x.calls).toHaveLength(7);
+});
+
 it("allows fresh evidence after deferral only on explicit resume, keeping the next regular date", async () => {
   const x = make();
   x.control.defer = true;
@@ -313,6 +554,7 @@ it("allows fresh evidence after deferral only on explicit resume, keeping the ne
   expect((await x.request()).schedule).toMatchObject({ state: "paused", due, count: 1 });
   x.control.now += 2 * 86_400_000;
   const update = { ...x.statement, asOf: x.control.now, source: "Inspection" };
+  expect((await x.request()).schedule?.statementOpensAt).toBeUndefined();
   expect((await x.submit("statement", { ...update, asOf: x.control.now - 86_400_001 })).code).toBe(409);
   expect((await x.submit("statement", update)).code).toBe(200);
   x.restart();
@@ -328,4 +570,148 @@ it("allows fresh evidence after deferral only on explicit resume, keeping the ne
   expect((await x.request()).schedule).toMatchObject({ state: "waiting", due, pending: false, count: 2 });
   await x.submit("pause");
   expect((await x.submit("statement", { ...update, asOf: ++x.control.now, source: "Unscheduled" })).code).toBe(409);
+});
+
+it("recognizes shared limits even without a per-run cap", () => {
+  expect(kenRunCap(undefined, undefined, {})).toBeUndefined();
+  expect(kenRunCap({ run: { tokens: 0 }, bots: {} }, 0, { OMB_USAGE_CAP_DAILY_USD: "0" })).toBeUndefined();
+  expect(kenRunCap({ server: { dailyUsd: 5 } }, undefined, { OMB_USAGE_CAP_DAILY_USD: "0" })).toBeUndefined();
+  expect(kenRunCap({ bots: { one: { monthlyTokens: 5 } } }, undefined, {})).toEqual({});
+  expect(kenRunCap(undefined, 50, {})).toEqual({});
+  expect(kenRunCap(undefined, undefined, { OMB_USAGE_CAP_DAILY_USD: "10" })).toEqual({});
+  expect(kenRunCap({ server: { monthlyTokens: 100 } })).toEqual({});
+  expect(kenRunCap({ run: { tokens: 50 } })).toEqual({ tokens: 50 });
+});
+
+it("waits for delayed receipts under period-only caps and requires consent on retry", async () => {
+  const x = make();
+  x.control.periodOnly = true;
+  await x.request(x.setup);
+  await x.submit("statement", x.statement);
+  await x.tick();
+  expect(x.calls).toHaveLength(2);
+  expect(x.book).toHaveBeenCalledTimes(2);
+  expect((await x.request()).schedule).toMatchObject({ state: "blocked", failure: "budget", pending: true });
+  x.restart();
+  x.control.periodOnly = false;
+  expect((await x.submit("resume")).code).toBe(409);
+  await x.tick();
+  expect(x.calls).toHaveLength(2);
+  expect((await x.submit("resume", { retry: true })).code).toBe(200);
+});
+
+it("requires fresh owner consent after a metered stop, even after restarting", async () => {
+  const x = make();
+  x.control.cap = 60;
+  await x.request(x.setup);
+  await x.submit("statement", x.statement);
+  await x.tick();
+  expect(x.calls).toHaveLength(3);
+  expect((await x.request()).schedule).toMatchObject({ state: "blocked", failure: "budget", pending: true });
+  x.restart();
+  x.control.cap = 1000;
+  expect((await x.submit("resume")).code).toBe(409);
+  expect((await x.submit("statement", x.statement)).code).toBe(200);
+  expect((await x.request()).schedule).toMatchObject({ failure: "budget", pending: true });
+  expect((await x.submit("resume")).code).toBe(409);
+  await x.tick();
+  expect(x.calls).toHaveLength(3);
+  expect((await x.submit("resume", { retry: true })).code).toBe(200);
+  await x.tick();
+  expect(x.calls).toHaveLength(7);
+  expect((await x.request()).schedule).toMatchObject({ state: "waiting", pending: false });
+});
+
+it.each(["waiting", "paused", "running", "blocked", "legacy"])(
+  "requires fresh selection on restored %s statements before any metered work", async state => {
+    const x = make();
+    await x.request(x.setup);
+    const { key, revision } = (await x.request()).schedule!;
+    const data = { ...x.statement, offers: ["BLOCKED", "OK"].map((id, i) => ({
+      id, cost: 5, advance: 0, credit: 0, revenue: i ? 30 : 999, requires: [1], eligible: true,
+    })) };
+    const reviewScope = { source: data.source, asOf: data.asOf, offers: ["OK"], covers: [] };
+    const body = { action: "statement", key, revision, data, reviewScope };
+    expect((await x.submit("statement", data)).code).toBe(409);
+    expect((await x.submit("statement", { ...data, reviewScope })).code).toBe(409);
+    expect((await x.request(body, false)).code).not.toBe(200);
+    expect((await x.request({ ...body, key: "another" })).code).toBe(409);
+    expect((await x.request({ ...body, revision: revision + 1 })).code).toBe(409);
+    expect(x.calls).toHaveLength(0);
+    expect((await x.request(body)).code).toBe(200);
+    expect((await x.request(body)).code).toBe(409);
+    const previous = (await x.request()).schedule!;
+    const [saved] = JSON.parse(readFileSync(x.file, "utf8"));
+    expect(saved.latest).not.toHaveProperty("reviewScope");
+    if (state === "legacy") saved.latest.reviewScope = { ...reviewScope, offers: ["BLOCKED", "OK"] };
+    else saved.state = state;
+    if (state === "blocked") saved.failure = "budget";
+    writeFileSync(x.file, JSON.stringify([saved]));
+    x.restart();
+    await Promise.all([x.tick(), x.tick()]);
+    const restored = (await x.request()).schedule!;
+    expect(restored).toMatchObject({ pending: true, selectionRequired: true, count: 0 });
+    expect(JSON.parse(readFileSync(x.file, "utf8"))[0].latest).not.toHaveProperty("reviewScope");
+    if (state === "running") expect(restored).toMatchObject({ failure: "interrupted", retryConsent: true });
+    if (state === "waiting" || state === "legacy") {
+      expect(restored).toMatchObject({ state: "blocked", failure: "approval" });
+    }
+    if (state === "paused") expect(restored.state).toBe("paused");
+    if (state === "blocked") expect(restored).toMatchObject({ state, failure: "budget", retryConsent: true });
+    expect(restored.revision).toBe(previous.revision + 1);
+    expect((await x.request({ ...body, revision: previous.revision })).code).toBe(409);
+    expect((await x.submit("resume")).code).toBe(409);
+    expect((await x.submit("resume", { retry: true })).code).toBe(409);
+    expect((await x.submit("statement", data)).code).toBe(409);
+    expect((await x.request({ ...body, revision: restored.revision })).code).toBe(200);
+    expect((await x.request()).schedule!.selectionRequired).toBeUndefined();
+    await x.tick();
+    expect(x.calls).toHaveLength(0);
+    expect(x.book).not.toHaveBeenCalled();
+    const retry = state === "running" || state === "blocked";
+    if (retry) expect((await x.submit("resume")).code).toBe(409);
+    expect((await x.submit("resume", retry ? { retry: true } : undefined)).code).toBe(200);
+    await x.tick();
+    const last = (await x.request()).schedule!.last;
+    expect(last.analysis.options[last.decision.pick].jobs).toEqual(["OK"]);
+    expect(x.calls).toHaveLength(4);
+  });
+
+it.each([{ offers: null }, { risks: undefined }, { source: { invalid: true } }])(
+  "isolates malformed restored books from the next schedule (%j)", async corrupt => {
+    const x = make();
+    await x.request(x.setup);
+    await x.submit("statement", x.statement);
+    const [valid] = JSON.parse(readFileSync(x.file, "utf8"));
+    const invalid = { ...valid, key: "broken", threadId: "broken", latest: { ...valid.latest, ...corrupt } };
+    writeFileSync(x.file, JSON.stringify([invalid, valid]));
+    x.restart();
+    await x.tick();
+    const [blocked, completed] = JSON.parse(readFileSync(x.file, "utf8"));
+    expect(blocked).toMatchObject({ state: "blocked", failure: "malformed" });
+    expect(completed.results).toHaveLength(1);
+    expect(x.calls).toHaveLength(4);
+  });
+
+it("invalidates a paused risk-only selection without changing the next review date", async () => {
+  const x = make();
+  await x.request(x.setup);
+  const data = { ...x.statement, risks: [{ id: "M", signal: "Delay", cost: 1, avoidedBps: 1000,
+    exposure: [3, 4, 5], probabilityBps: [1000, 2000, 3000], source: "Survey" }] };
+  const reviewScope = { source: data.source, asOf: data.asOf, offers: [], covers: ["M"] };
+  const { key, revision } = (await x.request()).schedule!;
+  const body = { action: "statement", key, revision, data, reviewScope };
+  expect((await x.request(body)).code).toBe(200);
+  expect((await x.submit("pause")).code).toBe(200);
+  const paused = (await x.request()).schedule!;
+  x.restart();
+  const fresh = (await x.request()).schedule!;
+  expect(fresh).toMatchObject({ state: "paused", due: paused.due, selectionRequired: true, revision: paused.revision + 1 });
+  expect((await x.request({ ...body, revision: paused.revision })).code).toBe(409);
+  expect((await x.submit("resume")).code).toBe(409);
+  await x.tick();
+  expect(x.book).not.toHaveBeenCalled();
+  expect(x.calls).toHaveLength(0);
+  expect((await x.request({ ...body, revision: fresh.revision })).code).toBe(200);
+  expect((await x.submit("resume")).code).toBe(200);
 });

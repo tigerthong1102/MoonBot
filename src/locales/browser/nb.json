@@ -15,6 +15,7 @@
   "model.guide.economy": "Rimelig tekstbehandling",
   "brand.slogan": "Sett sammen ditt eget KI-team",
   "native.accountChat.deviceLogin": "Opprett konto eller logg inn",
+  "browser.preparationFailed": "Kunne ikke bruke de lagrede påloggingsopplysningene. Lukk denne nettleseren og prøv igjen.",
   "native.accountChat.browserOpen": "Åpne i nettleseren",
   "native.accountChat.deviceMatch": "Skriv inn denne koden i nettleseren, og gå deretter tilbake hit for å logge inn.",
   "native.accountChat.deviceExpired": "Denne enhetskoden er ikke lenger gyldig. Start innloggingen på nytt.",

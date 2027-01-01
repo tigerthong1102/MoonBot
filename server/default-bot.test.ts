@@ -193,7 +193,7 @@ describe("Ken, every person's helper", () => {
     const maus = boot(store)!;
     expect(store.bot(maus.id)?.chiefOfStaff).toBe(true);
     expect(briefChief(store)?.id).toBe(maus.id);
-    expect(intros(store, maus)[0]?.text).toContain("Hey! I'm Ken. I'm new here. I'm your AI CEO.");
+    expect(intros(store, maus)[0]?.text).toContain("Hi, I’m Ken, your AI CEO at StartupBot. What’s your top priority today?");
   });
 
   it("makes an adopted Ken the Chief when its place has none left", () => {

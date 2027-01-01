@@ -47,7 +47,7 @@ function useEmailSignup(onVerified: () => void) {
   if (visible === null) return <div aria-hidden="true" className="mt-5 h-[92px] max-[479px]:h-[136px]" />;
   return (
     <div data-account-entry="" className="mt-5 w-[380px] max-w-full">
-      <EmailCodeForm inlineSignup browser={browser && {
+      <EmailCodeForm direct={account.direct} inlineSignup browser={browser && {
         open: browser.open,
         device: async (email, code) => {
           const result = await browser.device(email, code);
@@ -58,7 +58,7 @@ function useEmailSignup(onVerified: () => void) {
         const result = await account.verify(email, code);
         if (result === "ok") setVerified(true);
         return result;
-      }} complete={() => setVisible(false)} />
+      }} complete={() => { setVerified(true); setVisible(false); }} />
       <p className="mt-3 text-[12px] leading-4 text-ink-secondary">{t("onboarding.meet.orConnect")}</p>
     </div>
   );

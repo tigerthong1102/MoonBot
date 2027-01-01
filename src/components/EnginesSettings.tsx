@@ -126,7 +126,7 @@ function CustomPicker({ instance, cliDefault, onClose, onSaved }: {
             setSelected(e.target.value);
             setManual("");
           }}
-          aria-label={t("engines.detectedAria", { name: instance.displayName })}
+          aria-label={t("engines.detectedAria", { name: engineDisplayName(instance) })}
           disabled={busy}
         >
           <option value="">{t("engines.selectBinary")}</option>
@@ -146,7 +146,7 @@ function CustomPicker({ instance, cliDefault, onClose, onSaved }: {
           save();
         }}
         placeholder={candidates?.length ? t("engines.manualPath") : "/absolute/path/to/cli"}
-        aria-label={t("engines.customAria", { name: instance.displayName })}
+        aria-label={t("engines.customAria", { name: engineDisplayName(instance) })}
         spellCheck={false}
         disabled={busy}
         className="w-full rounded-lg border border-hairline/40 bg-inset px-3 py-2 font-mono text-[12px] text-ink placeholder:font-sans placeholder:text-ink-secondary focus:outline-none disabled:opacity-50"
@@ -382,16 +382,16 @@ function EngineAccountAction({ instance, action, cli = false, removeBody = "acco
   };
   return <>
     <div className="flex flex-wrap items-center gap-2">
-      <button type="button" disabled={running || usedBy > 0} onClick={() => setConfirming(true)} aria-label={remove ? undefined : t("accounts.signOutAria", { name: instance.displayName })} className={cn("rounded-lg px-2.5 py-1.5 text-[12px] font-medium disabled:cursor-not-allowed disabled:opacity-50", remove ? "text-danger hover:bg-danger/10" : "text-ink-secondary hover:bg-raised hover:text-ink")}>
+      <button type="button" disabled={running || usedBy > 0} onClick={() => setConfirming(true)} aria-label={remove ? undefined : t("accounts.signOutAria", { name: engineDisplayName(instance) })} className={cn("rounded-lg px-2.5 py-1.5 text-[12px] font-medium disabled:cursor-not-allowed disabled:opacity-50", remove ? "text-danger hover:bg-danger/10" : "text-ink-secondary hover:bg-raised hover:text-ink")}>
         {running ? <Loader2 size={13} className="animate-spin" /> : label}
       </button>
       {usedBy > 0 && <p className="text-[11px] text-ink-secondary">{t("accounts.inUse", { count: String(usedBy) })}</p>}
     </div>
     {error && <p role="alert" className="text-[12px] text-danger">{error}</p>}
-    <ConfirmDialog open={confirming} title={t(remove ? "accounts.removeTitle" : "accounts.signOutTitle", { name: instance.displayName })}
+    <ConfirmDialog open={confirming} title={t(remove ? "accounts.removeTitle" : "accounts.signOutTitle", { name: engineDisplayName(instance) })}
       body={remove ? t(removeBody) : cli
         // The CLI's own sign-in is the one removed: its files in the home folder of the computer this app runs on.
-        ? <>{t("accounts.signOutBody")}<span data-sign-out-cli="" className="mt-2 block">{t("accounts.signOutCliBody", { name: instance.displayName })}</span></>
+        ? <>{t("accounts.signOutBody")}<span data-sign-out-cli="" className="mt-2 block">{t("accounts.signOutCliBody", { name: engineDisplayName(instance) })}</span></>
         : t("accounts.signOutBody")}
       confirmLabel={label} tone="neutral" pending={running} onCancel={() => { if (!running) setConfirming(false); }} onConfirm={() => void run()} />
   </>;
@@ -504,7 +504,7 @@ function ProviderRow({ instance, ready, open, onToggle, compact, children }: {
   const cliStatus = ready && cli ? cliUpdateStatus(cli.row) : null;
   return <ProviderSettingsRow id={instance.instanceId} ready={ready} compact={compact} open={open} onToggle={onToggle}
     mark={<InstanceProviderMark instance={instance} size={18} subtle />}
-    name={accountGroupOf(instance) === "antigravity" ? accountGroupTitle("antigravity") : instance.displayName}
+    name={accountGroupOf(instance) === "antigravity" ? accountGroupTitle("antigravity") : engineDisplayName(instance)}
     status={status} extra={cliStatus && <span data-cli-update-status="">{` · ${cliStatus}`}</span>}>
     {children}
   </ProviderSettingsRow>;

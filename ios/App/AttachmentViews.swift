@@ -24,6 +24,22 @@ private func decodeAttachmentThumbnail(_ data: Data, maximumPixelSize: Int) -> S
     )
 }
 
+nonisolated func plusPhoto(_ data: Data, name: String) async throws -> PendingMessageAttachment {
+    guard data.count <= AttachmentPolicy.maximumImageBytes else {
+        throw AttachmentImportError.tooLarge(name, AttachmentPolicy.maximumImageBytes)
+    }
+    guard let image = decodeAttachmentThumbnail(data, maximumPixelSize: PlusAttachments.maximumPixels).value,
+          max(image.width, image.height) <= PlusAttachments.maximumPixels else { throw AttachmentImportError.unreadable(name) }
+    for quality: CGFloat in [0.88, 0.75, 0.60, 0.45, 0.30] {
+        try Task.checkCancellation()
+        if let encoded = UIImage(cgImage: image).jpegData(compressionQuality: quality),
+           encoded.count <= PlusAttachments.maximumImageBytes {
+            return PendingMessageAttachment(data: encoded, name: name, mime: "image/jpeg", kind: .image)
+        }
+    }
+    throw AttachmentImportError.tooLarge(name, PlusAttachments.maximumImageBytes)
+}
+
 enum AttachmentImportError: LocalizedError {
     case unreadable(String)
     case unsupported(String)
@@ -52,10 +68,11 @@ struct PendingAttachmentChip: View {
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(attachment.name)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.footnote.weight(.semibold))
+                    .truncationMode(.middle)
                     .lineLimit(1)
                 Text(ByteCountFormatter.string(fromByteCount: Int64(attachment.data.count), countStyle: .file))
-                    .font(.system(size: 11))
+                    .font(.caption2)
                     .foregroundStyle(Color.secondary)
             }
 
@@ -65,6 +82,8 @@ struct PendingAttachmentChip: View {
                     .foregroundStyle(Color.secondary)
                     .frame(width: 24, height: 24)
                     .background(Color.secondary.opacity(0.12), in: Circle())
+                    .frame(width: CompanionSpacing.tapTarget, height: CompanionSpacing.tapTarget)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Remove \(attachment.name)")

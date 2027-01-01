@@ -9,6 +9,7 @@ function listen(channel, handler) {
 
 // Signal-only subscriptions never forward the Electron event or any payload to the page.
 const subscribeToSignal = channel => callback => listen(channel, () => callback());
+const subscribeToValue = channel => callback => listen(channel, (_event, value) => callback(value));
 
 // Sandboxed preloads get Electron's restricted `require`, which cannot load sibling CommonJS files.
 const desktopRemoteClient = process.argv.includes("--openmausbot-remote-client");
@@ -211,11 +212,15 @@ const bridge = {
   platform: process.platform,
   ...(personalAccountEnabled ? {
     personalAccount: {
+      direct: sharedAccountEnabled && process.argv.includes("--startupbot-direct-account")
+        ? input => ipcRenderer.invoke("personal-account:direct", input) : undefined,
       open: () => ipcRenderer.invoke("personal-account:open"),
       state: () => ipcRenderer.invoke("personal-account:state"),
       friendCode: sharedAccountEnabled ? (sender, locale) => ipcRenderer.invoke("personal-account:friend-code", sender, locale) : undefined,
       inviteFriend: sharedAccountEnabled ? (sender, email, lang) => ipcRenderer.invoke("personal-account:invite-friend", sender, email, lang) : undefined,
+      localOwner: () => ipcRenderer.invoke("personal-account:local-owner"),
       discovery: sharedAccountEnabled ? (body) => ipcRenderer.invoke("personal-account:discovery", body) : undefined,
+      businessApi: sharedAccountEnabled ? (body) => ipcRenderer.invoke("business:request", body) : undefined,
       zaloShop: sharedAccountEnabled ? (body) => ipcRenderer.invoke("personal-account:zalo-shop", body) : undefined,
       profile: () => ipcRenderer.invoke("personal-account:profile"),
       signOut: () => ipcRenderer.invoke("personal-account:sign-out"),
@@ -705,9 +710,7 @@ const bridge = {
     // Cancel trial / Cancel plan and Keep my plan: the survey's words only; main names the Cloud from the verified session.
     cancelPlan: survey => ipcRenderer.invoke("cloud-account:cancelPlan", survey ?? null),
     keepPlan: () => ipcRenderer.invoke("cloud-account:keepPlan"),
-    onState: cb => {
-      return listen("cloud-account:state-changed", (_event, state) => cb(state));
-    },
+    onState: subscribeToValue("cloud-account:state-changed"),
     files: {
       state: () => ipcRenderer.invoke("files:state"),
       pickFolder: () => ipcRenderer.invoke("files:pick"),
@@ -719,9 +722,7 @@ const bridge = {
       setOutputs: enabled => ipcRenderer.invoke("files:outputs", enabled),
       open: target => ipcRenderer.invoke("files:open", target),
       moreSpace: () => ipcRenderer.invoke("files:more-space"),
-      onState: cb => {
-        return listen("files:state-changed", (_event, state) => cb(state));
-      },
+      onState: subscribeToValue("files:state-changed"),
     },
   } : undefined,
   // Either page: the one-time move's line.
@@ -816,6 +817,15 @@ const bridge = {
     dismiss: key => ipcRenderer.invoke("two-places:dismiss", String(key)),
     onChanged: subscribeToSignal("two-places:changed"),
   },
+  paidPlanChat: sharedAccountEnabled && !desktopRemoteClient && process.argv.includes("--omb-company-desktop=1") ? {
+    status: billing => ipcRenderer.invoke("paid-plan:status", billing === true),
+    openBilling: (target, lang, scope) => navigator.userActivation?.isActive === true
+      ? ipcRenderer.invoke("paid-plan:billing", { target, lang, scope }) : Promise.resolve("failed"),
+    prepare: model => ipcRenderer.invoke("paid-plan:prepare", { model: String(model) }),
+    start: input => invokeWithPlainError("paid-plan:start", input),
+    cancel: streamId => ipcRenderer.invoke("paid-plan:cancel", String(streamId)),
+    onStream: subscribeToValue("paid-plan:stream"),
+  } : undefined,
   // Who is signed in on this device: this app's own pages only (main checks the sender). No token ever comes through here.
   accounts: process.argv.includes("--omb-company-desktop=1") ? {
     list: () => ipcRenderer.invoke("accounts:list"),
@@ -871,9 +881,7 @@ const bridge = {
     cancelEnrollment: () => ipcRenderer.invoke("organization:cancel"),
     refresh: () => ipcRenderer.invoke("organization:refresh"),
     disconnect: () => ipcRenderer.invoke("organization:disconnect"),
-    onState: cb => {
-      return listen("organization:state-changed", (_event, state) => cb(state));
-    },
+    onState: subscribeToValue("organization:state-changed"),
   } : undefined,
   companyBackups: process.argv.includes("--omb-company-desktop=1") ? {
     state: () => ipcRenderer.invoke("company-backups:state"),
@@ -884,9 +892,7 @@ const bridge = {
     restore: input => ipcRenderer.invoke("company-backups:restore", input),
     delete: input => ipcRenderer.invoke("company-backups:delete", input),
     cancel: () => ipcRenderer.invoke("company-backups:cancel"),
-    onState: cb => {
-      return listen("company-backups:state-changed", (_event, state) => cb(state));
-    },
+    onState: subscribeToValue("company-backups:state-changed"),
   } : undefined,
   computerSharing: {
     state: id => ipcRenderer.invoke("sharing:state", id),

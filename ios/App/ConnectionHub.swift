@@ -1,12 +1,13 @@
 import SwiftUI
 import CompanionCore
 
-struct ConnectionHub: View {
+struct ConnectionHub<Search: View>: View {
+    let search: Search
     let showUpdates: () -> Void
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Text("Connect an app or plugin", tableName: "ConnectAPI")
+            HStack(spacing: CompanionSpacing.tight) {
+                Text("Connect Apps")
                     .font(CompanionType.title)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
@@ -20,6 +21,7 @@ struct ConnectionHub: View {
                 }
                 .accessibilityLabel(Text("Connect"))
                 .accessibilityIdentifier("hub-add-app")
+                search
                 NavigationLink {
                     ConnectionUtilityHub(showUpdates: showUpdates)
                 } label: {
@@ -31,6 +33,7 @@ struct ConnectionHub: View {
                 .accessibilityIdentifier("hub-utilities")
             }
             .padding(.horizontal, CompanionLayout.listInset)
+            .padding(.vertical, CompanionSpacing.tight)
             ConnectedAppsView(embedded: true)
         }
     }
@@ -44,14 +47,9 @@ private struct ConnectionUtilityHub: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CompanionSpacing.section) {
-                if let id = session.connection?.id, session.isMobileAccount {
-                    ConnectionGroup(title: Text("Services")) {
-                        DirectChatButton {
-                            ConnectionRouteRow(title: Text("Chat with your API key", tableName: "DirectChat"), icon: "key")
-                        }
-                        link(Text(verbatim: "OpenRouter"), "point.3.connected.trianglepath.dotted", "openrouter", last: true) {
-                            PersonalRouterView(connectionID: id)
-                        }
+                ConnectionGroup(title: Text("Services")) {
+                    link(Text("Connect AI", tableName: "DirectChat"), "sparkles", "ai", last: true) {
+                        AIConnections().id(session.clientRevision)
                     }
                 }
 
@@ -71,7 +69,9 @@ private struct ConnectionUtilityHub: View {
                             link(Text("AI Twin"), "sparkles", "workspace-twin") { AiTwinView() }
                         }
                     }
-                    link(Text("Computers"), "laptopcomputer", "computers", last: true) { ConnectedComputersView() }
+                    ComputerConnectionActions(identifier: "hub-computers") { title, icon, last in
+                        ConnectionRouteRow(title: title, icon: icon, last: last)
+                    }
                 }
 
                 ConnectionGroup(title: Text("More")) {

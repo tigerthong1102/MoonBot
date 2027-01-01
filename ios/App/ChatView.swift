@@ -15,6 +15,7 @@ struct ChatView: View {
     @EnvironmentObject private var session: Session
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
     @State private var draft = ""
@@ -25,6 +26,15 @@ struct ChatView: View {
         let active: Bool
         let retry: Int
         var key: TemporaryChatText.Key { .init(store: store, revision: revision, thread: thread) }
+
+        func microphone(current: DraftRequest, verified: DraftRequest?, phase: ScenePhase,
+                        unavailable: Bool, editable: Bool) -> SpeechDictation.Readiness {
+            guard active, key == current.key, retry == current.retry, editable, phase != .background else { return .cancelled }
+            guard phase == .active, current.active else { return .waiting }
+            guard store != nil else { return .ready }
+            if unavailable { return .cancelled }
+            return verified == self ? .ready : .waiting
+        }
     }
     private var draftRequest: DraftRequest {
         DraftRequest(store: session.localDrafts.flatMap { $0.enabled ? $0 : nil },
@@ -35,11 +45,13 @@ struct ChatView: View {
     @State private var verifiedDraft: DraftRequest?
     @State private var permissionRequest: SendApproval?
     @State private var personalApproval: SendApproval?
+    @State private var batchReview: AccountBatchReview?
+    @State private var batchTask: Task<Void, Never>?
+    @State private var createdAgentCount: Int?
     @State private var deferredSharing = false
-    @State private var accountRequest: SendApproval?
-    @State private var confirmedRequest: SendApproval?
     @State private var draftScope: CompanionClient.DraftScope?
     @State private var draftUnavailable = false
+    @State private var oversizedPaste = false
     @State private var excludedDraft: String?
 
     private func restoreDraft(_ request: DraftRequest) async {
@@ -67,6 +79,8 @@ struct ChatView: View {
             guard !Task.isCancelled, draftRequest == request else { return }
             verifiedDraft = nil
             draftUnavailable = true
+            cancelDictation()
+            discardVoice()
         }
     }
 
@@ -92,9 +106,15 @@ struct ChatView: View {
         try? request.store?.clear(request.thread, scope: scope)
     }
 
-    private func replaceComposerText(_ text: String) {
+    @discardableResult
+    private func replaceComposerText(_ text: String) -> Bool {
+        guard draftRequest.store == nil || LocalChatDrafts.accepts(text) else {
+            oversizedPaste = true
+            return false
+        }
         draft = text
         persistDraft(text)
+        return true
     }
 
     private func persistDraft(_ text: String) {
@@ -113,6 +133,7 @@ struct ChatView: View {
     @State private var showingTasks = false
     @State private var showingComputer = false
     @State private var showingPlus = false
+    @State private var showingConnectedApps = false
     @State private var showingProfile = false
     @State private var showCommandHUD = false
     @State private var typedCommandQuery: String?
@@ -130,6 +151,7 @@ struct ChatView: View {
     }
 
     @State private var textImport: TextImportTarget?
+    @State private var selecting: SelectableText?
     @State private var showingFileImporter = false
     @State private var selectedPhotos: [PhotosPickerItem] = []
     @State private var attachments: [PendingMessageAttachment] = []
@@ -156,12 +178,37 @@ struct ChatView: View {
     @State private var fileDownloadRequestID: UUID?
     @State private var threadOpenTask: Task<Void, Never>?
     @State private var acceptsNextHardwareLineBreak = false
-    private var steerSettled: Bool { queuedSends.isEmpty || !current.busy }
 
     @State private var steering = false
     @FocusState private var composerFocused: Bool
     @StateObject private var dictation = SpeechDictation()
+    @State private var voiceMessage: VoiceMessage?
     @State private var dictationRequest: DraftRequest?
+    @State private var dictationPhase = ScenePhase.inactive
+
+    private var dictating: Bool { dictation.isStarting || dictation.isListening }
+
+    private func cancelDictation() {
+        dictationRequest = nil
+        dictation.stop()
+    }
+
+    private func toggleDictation() {
+        composerFocused = false
+        if dictating { dictation.finish(); return }
+        let request = draftRequest
+        let original = draft
+        guard request.active, !current.shopReadOnly, request.store == nil || verifiedDraft == request else { return }
+        dictationRequest = request
+        dictation.toggle(capturing: original) {
+            guard dictationRequest == request, draft == original else { return .cancelled }
+            return request.microphone(
+                current: draftRequest, verified: verifiedDraft, phase: dictationPhase,
+                unavailable: draftUnavailable || temporaryText.blocked.contains(request.key),
+                editable: !current.shopReadOnly && !sendingMessage && !preparingAttachments && !selectedThreadWasRemoved
+            )
+        }
+    }
     @State private var islandExpanded = false
     @State private var islandVisible = false
     @State private var facePhase: CGFloat = 0
@@ -183,10 +230,18 @@ struct ChatView: View {
               threadId == launch.context.threadID, !selectedThreadWasRemoved,
               request.store == nil || (verifiedDraft == request && draftScope != nil && !draftUnavailable),
               let incoming = launch.payload.take() else { return }
+        if let fileSource = launch.fileSource, !session.isMobileAccount {
+            guard canAddAttachment else { return }
+            switch fileSource {
+            case .files: showingFileImporter = true
+            case .photos: showingPhotoPicker = true
+            }
+            if incoming.isEmpty { return }
+        }
         let merged = HomeChatLaunch.combinedDraft(existing: draft, incoming: incoming)
+        guard replaceComposerText(merged.text) else { return }
         launch.payload.stage(merged.text)
-        replaceComposerText(merged.text)
-        if merged.send, !launch.reviewOnly, !draftUnavailable, canSend { submit() }
+        if merged.send, !launch.reviewOnly, !launch.openAttachments, !draftUnavailable, canSend { submit() }
     }
 
     static let liveBubbleId = "companion.live"
@@ -223,8 +278,10 @@ struct ChatView: View {
         session.state.visibleTranscript(forThread: threadId)
     }
 
+    @State private var revealedHit: String?
     private var rows: [TranscriptRow] {
-        transcriptRows(messages, detail: ActivityDetail(rawValue: activityDetail) ?? .full)
+        transcriptRows(messages, detail: ActivityDetail(rawValue: activityDetail) ?? .full,
+                       revealing: session.focusedMessageId ?? revealedHit)
     }
 
     private var storedChips: [ActionChipItem] {
@@ -234,20 +291,58 @@ struct ChatView: View {
         }
     }
 
-    private var unreadElsewhere: Int {
-        let mine = current.unread ? 1 : 0
-        return max(0, session.state.unreadCount - mine)
+    private var canShowReceipt: Bool {
+        session.status == .live && !selectedThreadWasRemoved &&
+        !showingPlus && !showingProfile && !showingTasks && !showingConnectedApps && !showingComputer &&
+        !showingPhotoPicker && !showingFileImporter && !oversizedPaste && !showCommandHUD &&
+        selecting == nil && session.actionError == nil && textImport == nil && shareFile == nil &&
+        voiceMessage == nil && filePreview == nil && permissionRequest == nil && personalApproval == nil
+    }
+
+    struct PairedReceipt: Hashable {
+        let revision: UUID
+        let streamEpoch: UInt64
+        let conversationID: String
+        let throughID: String
+
+        init?(_ chat: Chat, state: CompanionState, revision: UUID, streamEpoch: UInt64?, mobile: Bool, phase: ScenePhase) {
+            guard !mobile, phase == .active, let streamEpoch, chat.unread,
+                  let tail = state.unreadPairedTail(for: chat) else { return nil }
+            self.revision = revision
+            self.streamEpoch = streamEpoch
+            conversationID = chat.conversationID
+            throughID = tail
+        }
+    }
+
+    private var pairedReceipt: PairedReceipt? {
+        guard canShowReceipt, !session.pairingRequested, batchReview == nil else { return nil }
+        if let focus = session.focusedMessageId, messages.contains(where: { $0.id == focus }) { return nil }
+        return PairedReceipt(current, state: session.state, revision: session.clientRevision,
+                                streamEpoch: session.hasActivePairedReadSession ? session.pairedReadStreamEpoch : nil,
+                                mobile: session.isMobileAccount, phase: scenePhase)
+    }
+
+    private var unreadReplyID: String? {
+        guard scenePhase == .active, current.unread, canShowReceipt else { return nil }
+        guard session.isMobileAccount, case let .bot(bot) = current else { return nil }
+        return bot.tasks?.first { $0.threadId == bot.threadId }?.unreadThroughId
+    }
+
+    private var unreadElsewhere: MessageNotice {
+        session.state.messageNotices(excluding: current.threadId)
     }
 
     @ViewBuilder
     private var chatContent: some View {
         let transcript = rows
+        let throughID = unreadReplyID
+        let paired = pairedReceipt
         VStack(spacing: 0) {
+            conversationHeader.id(threadId)
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 6) {
-                        Color.clear.frame(height: 72)
-
                         if session.state.hasMore[threadId] == true {
                             Button("Load earlier messages") {
                                 let anchor = transcript.first?.id
@@ -276,6 +371,7 @@ struct ChatView: View {
                                     MessageRow(
                                         chat: current,
                                         message: message,
+                                        selectText: { selecting = SelectableText(text: $0) },
                                         endsRun: endsRun(at: index, in: transcript),
                                         openLink: openLink,
                                         openThread: openThread,
@@ -285,8 +381,22 @@ struct ChatView: View {
                                             composerFocused = true
                                         }
                                     )
+                                    .background {
+                                        if session.isMobileAccount, throughID == message.id, message.canAcknowledgeReply {
+                                            VisibleReplyReceipt(id: message.id, chat: current)
+                                                .id(message.id)
+                                        }
+                                    }
                                 case let .activityRun(items):
                                     ActivityRunChip(items: items, openThread: openThread)
+                                }
+                            }
+                            .background {
+                                if index == transcript.count - 1 {
+                                    if let paired {
+                                        VisibleReplyReceipt(id: paired.throughID, chat: current, paired: paired)
+                                            .id(paired)
+                                    }
                                 }
                             }
                             .id(row.id)
@@ -311,49 +421,6 @@ struct ChatView: View {
                     .frame(maxWidth: .infinity)
                 }
                 .background { ChatPaperView().opacity(0.26) }
-                .safeAreaInset(edge: .top, spacing: 0) { headerBar }
-                .overlay(alignment: .top) { headerFace }
-                .overlay(alignment: .top) {
-                    let topInset = IslandGeometry.topInset
-                    let hasIsland = IslandGeometry.hasIsland(topInset: topInset)
-                    let islandSide: CGFloat = 220
-                    let islandFaceCentre = IslandGeometry.top + IslandGeometry.size.height + (islandSide - IslandGeometry.size.height) / 2
-                    let headerFaceCentre = topInset + headerAvatarSize / 2 - 4
-                    let faceSize = headerAvatarSize + (132 - headerAvatarSize) * facePhase
-                    let faceCentre = headerFaceCentre + (islandFaceCentre - headerFaceCentre) * facePhase
-                    ZStack(alignment: .top) {
-                        if islandVisible {
-                            IslandShell(expanded: islandExpanded, hasIsland: hasIsland, expandedSize: CGSize(width: islandSide, height: islandSide)) {
-                                Color.clear
-                            }
-                        }
-                        ChatAvatarView(chat: current, size: faceSize, state: MausState.forChat(current, in: session.state), animated: MausState.forChat(current, in: session.state).showsActivity || islandExpanded, comets: islandExpanded)
-                            .offset(y: faceCentre - faceSize / 2)
-                            .allowsHitTesting(false)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .top)
-                    .ignoresSafeArea(edges: .top)
-                }
-                .task {
-                    guard CompanionLayout.supportsIslandPresentation, !reduceMotion else { return }
-                    let intro = IslandIntro(rawValue: islandIntro) ?? .defaultValue
-                    switch intro {
-                    case .never:
-                        return
-                    case .oncePerBot:
-                        guard !IslandSeen.contains(islandIntroID, in: islandSeen) else { return }
-                        islandSeen = IslandSeen.adding(islandIntroID, to: islandSeen)
-                    case .always:
-                        break
-                    }
-                    islandVisible = true
-                    try? await Task.sleep(for: .milliseconds(40))
-                    withAnimation(.spring(response: 0.5, dampingFraction: 0.8)) { islandExpanded = true; facePhase = 1 }
-                    try? await Task.sleep(for: .milliseconds(1000))
-                    withAnimation(.spring(response: 0.55, dampingFraction: 0.82)) { islandExpanded = false; facePhase = 0 }
-                    try? await Task.sleep(for: .milliseconds(600))
-                    islandVisible = false
-                }
                 .defaultScrollAnchor(.bottom)
                 .simultaneousGesture(TapGesture().onEnded {
                     if composerFocused { composerFocused = false }
@@ -371,13 +438,15 @@ struct ChatView: View {
                     guard let messageId,
                           messages.contains(where: { $0.id == messageId })
                     else { return }
-                    withAnimation { proxy.scrollTo(messageId, anchor: .center) }
+                    revealedHit = messageId
+                    proxy.scrollTo(messageId, anchor: .center)
                     session.consumeFocus(messageId)
                 }
                 .task {
                     guard let messageId = session.focusedMessageId,
                           messages.contains(where: { $0.id == messageId })
                     else { return }
+                    revealedHit = messageId
                     proxy.scrollTo(messageId, anchor: .center)
                     session.consumeFocus(messageId)
                 }
@@ -399,6 +468,10 @@ struct ChatView: View {
                 if !draft.isEmpty { Text(verbatim: draft).textSelection(.enabled).lineLimit(4) }
             } else if draftRequest.store != nil && verifiedDraft != draftRequest {
                 if draftRequest.active {
+                    if dictating {
+                        Button("Stop dictation", action: cancelDictation)
+                            .frame(minHeight: CompanionSpacing.tapTarget)
+                    }
                     temporaryComposer
                     if draftUnavailable || temporaryText.blocked.contains(draftRequest.key) {
                         draftWarning
@@ -431,6 +504,7 @@ struct ChatView: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .navigationBarBackButtonHidden(true)
+        .navigationDestination(isPresented: $showingConnectedApps) { ConnectedAppsView() }
         .navigationDestination(isPresented: $showingComputer) {
             if case let .bot(bot) = current { ComputerView(bot: bot) }
         }
@@ -438,18 +512,27 @@ struct ChatView: View {
 
     private var threadContent: some View {
         chatContent
-        .onChange(of: draftRequest.key) { _, key in temporaryText.retainSession(of: key) }
+        .onChange(of: draftRequest.key) { _, key in
+            if dictationRequest?.key != key { cancelDictation() }
+            discardVoice()
+            temporaryText.retainSession(of: key)
+        }
+        .onChange(of: current.shopReadOnly) { _, readOnly in
+            if readOnly { cancelDictation() }
+        }
         .task(id: draftRequest) { [request = draftRequest] in
             await restoreDraft(request)
             finishHomeLaunch(request)
         }
-        .onChange(of: draft) { _, _ in persistDraft(draft) }
+        .onChange(of: draft) { _, text in
+            if !text.isEmpty { createdAgentCount = nil }
+            persistDraft(text)
+        }
         .task(id: threadId) {
             if selectedThreadWasRemoved { dismiss(); return }
             let openedChat = current
             if let connection = session.connection { ThreadShortcuts(connection).visited(openedChat) }
             await session.loadThreadIfNeeded(openedChat.threadId)
-            if openedChat.unread { await session.markRead(openedChat) }
 #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("-open-plus") { showingPlus = true }
             if ProcessInfo.processInfo.arguments.contains("-open-profile") { showingProfile = true }
@@ -462,12 +545,11 @@ struct ChatView: View {
             let requestedThread = threadId
             if !loaded { Task { await session.loadThreadIfNeeded(requestedThread) } }
         }
-        .onChange(of: current.unread) { _, unread in
-            let readChat = current
-            if unread { Task { await session.markRead(readChat) } }
-        }
         .onChange(of: threadId) { previous, next in
+            resetBatchReview()
+            revealedHit = nil
             permissionRequest = nil
+            selecting = nil
             textImport = nil
             dictation.stop()
             threadDrafts[previous] = ComposerSnapshot(text: draft, scope: draftScope, excluded: excludedDraft, council: council, attachments: attachments, error: attachmentError)
@@ -488,14 +570,16 @@ struct ChatView: View {
             cancelThreadOpen()
         }
         .onChange(of: session.clientRevision) { _, _ in
-            accountRequest = nil
-            confirmedRequest = nil
+            resetBatchReview()
             deferredSharing = false
             permissionRequest = nil
+            selecting = nil
             textImport = nil
             cancelThreadOpen()
         }
         .onDisappear {
+            discardVoice()
+            resetBatchReview()
             permissionRequest = nil
             textImport = nil
             dictation.stop()
@@ -506,12 +590,19 @@ struct ChatView: View {
 
     private var conversation: some View {
         threadContent
-        .onChange(of: steerSettled) { _, settled in
-            if settled { steering = false }
+        .sheet(item: $voiceMessage, content: voiceSheet)
+        .onChange(of: voiceMessage == nil ? nil : voiceOwner) { _, owner in
+            if let voiceMessage, voiceMessage.owner != owner { discardVoice() }
         }
-        .onChange(of: scenePhase) { _, phase in
-            if phase != .active { dictation.stop() }
-            if phase == .background { accountRequest = nil; confirmedRequest = nil; permissionRequest = nil; personalApproval = nil; textImport = nil }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            dictationPhase = phase
+            if phase == .background || (phase == .inactive && voiceMessage?.requestingPermission == false) { discardVoice() }
+            if phase != .active {
+                batchReview = nil
+                verifiedDraft = nil
+            }
+            if phase == .background || (phase != .active && dictation.isListening) { cancelDictation() }
+            if phase == .background { permissionRequest = nil; personalApproval = nil; textImport = nil }
         }
         .onChange(of: showingComputer) { _, shown in
             if shown { dictation.stop() }
@@ -529,11 +620,12 @@ struct ChatView: View {
             let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey]
             let value = (raw as? NSNumber)?.uintValue ?? (raw as? UInt)
             if value == AVAudioSession.InterruptionType.began.rawValue {
+                discardVoice()
                 dictation.stop()
             }
         }
         .onReceive(dictation.$transcript.dropFirst()) { spoken in
-            guard !spoken.isEmpty, let request = dictationRequest,
+            guard !spoken.isEmpty, !current.shopReadOnly, let request = dictationRequest,
                   request == draftRequest, request.active,
                   request.store == nil || request == verifiedDraft else { return }
             replaceComposerText(Dictation.draft(base: dictation.base, transcript: spoken))
@@ -545,12 +637,17 @@ struct ChatView: View {
 
     var body: some View {
         conversation
+        .onChange(of: session.liveChatRevision) { _, _ in
+            permissionRequest = nil
+            personalApproval = nil
+        }
         .alert(Text(verbatim: "Use your OpenAI key?"), isPresented: Binding(
             get: { personalApproval != nil }, set: { if !$0 { personalApproval = nil } }
         ), presenting: personalApproval) { pending in
             Button("Cancel", role: .cancel) { personalApproval = nil }
             Button(String("Send with OpenAI")) {
-                guard pending.context == sendContext, pending.context.request.active,
+                guard pending.context == sendContext, pending.context.request.active, scenePhase == .active,
+                      pending.context.liveRevision != nil,
                       current.personalOpenAI, session.isMobileAccount, session.allowsAI else { return }
                 personalApproval = nil
                 submit(pending.explicitText, commandQuery: pending.commandQuery, personalApproved: true)
@@ -558,8 +655,11 @@ struct ChatView: View {
         } message: { _ in
             Text(verbatim: PersonalQuote.notice)
         }
-        .sheet(item: $accountRequest, onDismiss: finishAccountRequest) { pending in
-            accountSharingSheet(pending)
+        .sheet(item: $batchReview) { review in
+            AccountBatchConfirmation(review: review, confirm: { createAgents(review) }, cancel: { batchReview = nil })
+                .onChange(of: session.accountWorkspaceScope) { _, scope in
+                    if review.workspace != scope { batchReview = nil }
+                }
         }
         .sheet(isPresented: $showingTasks) {
             if current.supportsTasks {
@@ -569,6 +669,7 @@ struct ChatView: View {
         .sheet(isPresented: $showingProfile) {
             if case let .bot(bot) = current { AgentProfileView(bot: bot) }
         }
+        .sheet(item: $selecting) { SelectableTextSheet(text: $0.text) }
         .sheet(item: $textImport) { target in
             MobileTextImportSheet { text in
                 guard scenePhase == .active, session.isMobileAccount,
@@ -578,8 +679,13 @@ struct ChatView: View {
                 textImport = nil
             }
         }
+        .alert(Text("Size limit", tableName: "BotMemoryUsage"), isPresented: $oversizedPaste) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Shorten your question or remove an attachment.")
+        }
         .sheet(item: $shareFile) { file in
-            ActivityShareSheet(items: [file.url])
+            ActivityShareSheet(file: file)
         }
         .photosPicker(
             isPresented: $showingPhotoPicker,
@@ -610,17 +716,11 @@ struct ChatView: View {
             HStack(spacing: 4) {
                 Image(systemName: "chevron.left")
                     .font(CompanionType.title)
-                if unreadElsewhere > 0 {
-                    Text("\(unreadElsewhere)")
-                        .font(CompanionType.detail.weight(.semibold))
-                        .padding(.horizontal, 7)
-                        .frame(minWidth: 22, minHeight: 22)
-                        .background(Capsule().fill(Color.secondary.opacity(0.22)))
-                }
+                UnreadMessageCount(notice: unreadElsewhere)
             }
             .foregroundStyle(Color.primary)
             .padding(.leading, 12)
-            .padding(.trailing, unreadElsewhere > 0 ? 8 : 12)
+            .padding(.trailing, unreadElsewhere.count != nil ? 8 : 12)
             .frame(minWidth: 44, minHeight: 44)
             .background(.ultraThinMaterial, in: Capsule())
             .contentShape(Rectangle())
@@ -641,6 +741,58 @@ struct ChatView: View {
 
     private var headerAvatarSize: CGFloat { session.isMobileAccount ? 48 : 60 }
 
+    private var conversationHeader: some View {
+        ZStack(alignment: .top) {
+            headerBar
+            headerFace
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .overlay(alignment: .top) {
+            let topInset = IslandGeometry.topInset
+            let hasIsland = IslandGeometry.hasIsland(topInset: topInset)
+            let islandSide: CGFloat = 220
+            let islandFaceCentre = IslandGeometry.top + IslandGeometry.size.height + (islandSide - IslandGeometry.size.height) / 2
+            let headerFaceCentre = topInset + headerAvatarSize / 2 - 4
+            let faceSize = headerAvatarSize + (132 - headerAvatarSize) * facePhase
+            let faceCentre = headerFaceCentre + (islandFaceCentre - headerFaceCentre) * facePhase
+            ZStack(alignment: .top) {
+                if islandVisible {
+                    IslandShell(expanded: islandExpanded, hasIsland: hasIsland, expandedSize: CGSize(width: islandSide, height: islandSide)) {
+                        Color.clear
+                    }
+                }
+                if !inlineBotFace {
+                    chatFace(size: faceSize)
+                        .offset(y: faceCentre - faceSize / 2)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .top)
+            .ignoresSafeArea(edges: .top)
+        }
+        .task {
+            guard CompanionLayout.supportsIslandPresentation, !reduceMotion else { return }
+            let intro = IslandIntro(rawValue: islandIntro) ?? .defaultValue
+            switch intro {
+            case .never:
+                return
+            case .oncePerBot:
+                guard !IslandSeen.contains(islandIntroID, in: islandSeen) else { return }
+                islandSeen = IslandSeen.adding(islandIntroID, to: islandSeen)
+            case .always:
+                break
+            }
+            islandVisible = true
+            try? await Task.sleep(for: .milliseconds(40))
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.8)) { islandExpanded = true; facePhase = 1 }
+            try? await Task.sleep(for: .milliseconds(1000))
+            withAnimation(.spring(response: 0.55, dampingFraction: 0.82)) { islandExpanded = false; facePhase = 0 }
+            try? await Task.sleep(for: .milliseconds(600))
+            islandVisible = false
+        }
+    }
+
     private var headerBar: some View {
         HStack(alignment: .top) {
             Color.clear.frame(width: 44, height: 44).allowsHitTesting(false)
@@ -659,7 +811,6 @@ struct ChatView: View {
         .padding(.horizontal, CompanionSpacing.row)
         .padding(.top, 4)
         .padding(.bottom, 8)
-        .frame(minHeight: session.isMobileAccount ? 94 : 0, alignment: .top)
         .frame(maxWidth: CompanionLayout.headerWidth)
         .frame(maxWidth: .infinity)
         .background(
@@ -678,20 +829,34 @@ struct ChatView: View {
         )
     }
 
+    private var inlineBotFace: Bool {
+        guard !islandVisible, case let .bot(bot) = current else { return false }
+        return session.botLookFile(bot) != nil
+    }
+
+    private func chatFace(size: CGFloat) -> some View {
+        let state = MausState.forChat(current, in: session.state)
+        return ChatAvatarView(chat: current, size: size, state: state, animated: state.showsActivity || islandExpanded, comets: islandExpanded)
+    }
+
     private var headerFace: some View {
         VStack(spacing: session.isMobileAccount ? 2 : 6) {
-            if case .bot = current {
+            if case let .bot(bot) = current {
                 Button { showingProfile = true } label: {
-                    Color.clear
-                        .frame(width: headerAvatarSize, height: headerAvatarSize)
-                        .contentShape(Circle())
+                    Group {
+                        if inlineBotFace { chatFace(size: headerAvatarSize) }
+                        else { Color.clear }
+                    }
+                    .frame(width: headerAvatarSize, height: headerAvatarSize)
+                    .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
-                .disabled(session.isMobileAccount)
+                .disabled(session.isMobileAccount && session.botLookFile(bot) == nil)
+                .accessibilityIdentifier("chat-bot-profile")
                 .allowsHitTesting(!islandVisible)
                 .accessibilityHidden(islandVisible)
                 .accessibilityLabel("Open \(current.name) settings")
-                .accessibilityHint("Changes this bot's model, profile, notifications, and voice")
+                .accessibilityHint(session.isMobileAccount ? Text("Bot settings") : Text("Changes this bot's model, profile, notifications, and voice"))
             } else {
                 Color.clear.frame(width: headerAvatarSize, height: headerAvatarSize)
             }
@@ -740,39 +905,43 @@ struct ChatView: View {
                     .ignoresSafeArea()
                     .onTapGesture { withAnimation(.snappy(duration: 0.28)) { showingPlus = false } }
 
-                VStack(spacing: 0) {
-                    ForEach(plusActions) { action in
-                        Button {
-                            withAnimation(.snappy(duration: 0.28)) { showingPlus = false }
-                            action.run()
-                        } label: {
-                            HStack(spacing: 16) {
-                                Image(systemName: action.systemImage)
-                                    .font(.system(size: 20, weight: .medium))
-                                    .foregroundStyle(action.destructive ? Color.red : Color.primary)
-                                    .frame(width: 44, height: 44)
-                                    .background(Circle().fill(Color.primary.opacity(0.10)))
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(action.title)
-                                        .font(.system(size: 19, weight: .medium))
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach(plusActions) { action in
+                            Button {
+                                withAnimation(.snappy(duration: 0.28)) { showingPlus = false }
+                                action.run()
+                            } label: {
+                                HStack(spacing: 16) {
+                                    Image(systemName: action.systemImage)
+                                        .font(.system(size: 20, weight: .medium))
                                         .foregroundStyle(action.destructive ? Color.red : Color.primary)
-                                    Text(action.subtitle)
-                                        .font(CompanionType.detail)
-                                        .foregroundStyle(Color.secondary)
+                                        .frame(width: 44, height: 44)
+                                        .background(Circle().fill(Color.primary.opacity(0.10)))
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(action.title)
+                                            .font(.body.weight(.medium))
+                                            .foregroundStyle(action.destructive ? Color.red : Color.primary)
+                                        Text(action.subtitle)
+                                            .font(CompanionType.detail)
+                                            .foregroundStyle(Color.secondary)
+                                    }
+                                    Spacer(minLength: 0)
                                 }
-                                Spacer(minLength: 0)
+                                .padding(.horizontal, 18)
+                                .padding(.vertical, 6)
+                                .frame(minHeight: 64)
+                                .contentShape(Rectangle())
                             }
-                            .padding(.horizontal, 18)
-                            .frame(height: 64)
-                            .contentShape(Rectangle())
+                            .buttonStyle(.plain)
+                            .disabled(action.disabled)
+                            .opacity(action.disabled ? 0.45 : 1)
                         }
-                        .buttonStyle(.plain)
-                        .disabled(action.disabled)
-                        .opacity(action.disabled ? 0.45 : 1)
                     }
                 }
+                .scrollBounceBehavior(.basedOnSize)
                 .padding(.vertical, 10)
-                .frame(maxWidth: readingWidth.maximum, alignment: .leading)
+                .frame(maxWidth: readingWidth.maximum, maxHeight: CGFloat(plusActions.count * 72 + 20), alignment: .leading)
                 .glassSheet(cornerRadius: 30)
                 .padding(.horizontal, 12)
                 .padding(.bottom, 70)
@@ -793,10 +962,55 @@ struct ChatView: View {
         let run: () -> Void
     }
 
-    private var plusActions: [PlusAction] {
-        let canAddAttachment = (!supportsCouncil || council == .off) && attachments.count < AttachmentPolicy.maximumItems
+    private var canAddAttachment: Bool {
+        (!supportsCouncil || council == .off) && attachments.count < AttachmentPolicy.maximumItems
             && !preparingAttachments && !sendingMessage && !session.isMobileAccount
+    }
+
+    private var voiceOwner: VoiceMessage.Owner? {
+        guard canAddAttachment, current.isBot, !current.shopReadOnly, !selectedThreadWasRemoved, !dictating,
+              session.status != .unauthorized, session.status != .unpaired, let connection = session.connection else { return nil }
+        return .init(connection: connection.id, revision: session.clientRevision, conversation: current.conversationID,
+                     thread: threadId, draft: Data(draft.utf8), attachments: attachments.map(\.id))
+    }
+
+    private func discardVoice() {
+        voiceMessage?.close()
+        voiceMessage = nil
+    }
+
+    private var voiceReadiness: SpeechDictation.Readiness {
+        guard dictationPhase != .background else { return .cancelled }
+        guard dictationPhase == .active else { return .waiting }
+        let request = draftRequest
+        guard request.store != nil else { return .ready }
+        if temporaryText.blocked.contains(request.key) || draftUnavailable { return .cancelled }
+        return verifiedDraft == request ? .ready : .waiting
+    }
+
+    private func voiceSheet(_ message: VoiceMessage) -> some View {
+        VoiceMessageSheet(message: message, readiness: {
+            guard voiceMessage === message, message.owner == voiceOwner else { return .cancelled }
+            return voiceReadiness
+        }, add: {
+            guard voiceMessage === message, message.owner == voiceOwner, voiceReadiness == .ready,
+                  message.phase == .review, !message.transcribing, let audio = message.attachment else { return }
+            do { try AttachmentPolicy.validate(attachments + [audio]) }
+            catch { message.exceedsLimit = true; return }
+            guard replaceComposerText(VoiceClip.draft(draft, adding: message.transcript)) else { return }
+            attachments.append(audio)
+            attachmentError = nil
+            discardVoice()
+        }, discard: {
+            if voiceMessage === message { discardVoice() }
+        })
+    }
+
+    private var plusActions: [PlusAction] {
         var out: [PlusAction] = [
+            PlusAction(id: "connect", systemImage: "link", title: "Connect Apps", subtitle: "Connect") {
+                showingConnectedApps = true
+            },
             PlusAction(
                 id: "photos", systemImage: "photo.on.rectangle", title: "Photo Library",
                 subtitle: "Add a photo to this message", disabled: !canAddAttachment
@@ -813,6 +1027,14 @@ struct ChatView: View {
             ) { showingFileImporter = true },
         ]
         if case let .bot(bot) = current {
+            if !session.isMobileAccount {
+                out.append(PlusAction(id: "voice", systemImage: "waveform", title: "Voice",
+                                      subtitle: "Add to draft", disabled: voiceOwner == nil || voiceReadiness != .ready) {
+                    guard let owner = voiceOwner, voiceReadiness == .ready, voiceMessage == nil else { return }
+                    cancelDictation()
+                    voiceMessage = VoiceMessage(owner: owner)
+                })
+            }
             out.append(PlusAction(
                 id: "task", systemImage: "plus.square.on.square", title: "New thread",
                 subtitle: "Start a fresh thread with \(bot.name)"
@@ -872,11 +1094,13 @@ struct ChatView: View {
                 }
             }
         })
-        if current.busy, case let .bot(bot) = current {
+        if current.busy, case let .bot(bot) = current,
+           session.isMobileAccount || session.state.liveTurns[bot.threadId] != nil || queuedSends.isEmpty {
+            let observed = session.state.liveTurns[bot.threadId]
             out.append(PlusAction(
                 id: "stop", systemImage: "stop.fill", title: "Interrupt",
                 subtitle: "Stop the current turn", destructive: true
-            ) { Task { await session.interrupt(bot: bot) } })
+            ) { Task { await session.interrupt(bot: bot, observedTurn: observed) } })
         }
         return session.isMobileAccount ? out.filter { $0.id != "photos" } : out
     }
@@ -921,9 +1145,11 @@ struct ChatView: View {
         let scope = draftScope
         return Self.composerBinding(text: $draft, lineBreak: $acceptsNextHardwareLineBreak,
                                     isCurrent: {
-                                        request == draftRequest && scope == draftScope &&
+                                        !dictating && request == draftRequest && scope == draftScope &&
                                         (request.store == nil || verifiedDraft == request)
                                     },
+                                    byteLimit: request.store == nil ? nil : LocalChatDrafts.maxBytes,
+                                    onOverflow: { oversizedPaste = true },
                                     save: { value in
                                         persistDraft(value)
                                         typedCommandQuery = value.hasPrefix("/") && !CommandSkillHUDView.matching(commandOptions, text: value).isEmpty ? value : nil
@@ -933,6 +1159,7 @@ struct ChatView: View {
 
     static func composerBinding(text: Binding<String>, lineBreak: Binding<Bool>,
                                 isCurrent: @escaping () -> Bool,
+                                byteLimit: Int? = nil, onOverflow: @escaping () -> Void = {},
                                 save: @escaping (String) -> Void, submit: @escaping () -> Void) -> Binding<String> {
         Binding(get: { text.wrappedValue }, set: { proposed in
             guard isCurrent() else { return }
@@ -940,6 +1167,10 @@ struct ChatView: View {
                 lineBreak.wrappedValue = false
             } else if ComposerKeyboard.shouldSubmit(previousText: text.wrappedValue, proposedText: proposed) {
                 submit()
+                return
+            }
+            if !LocalChatDrafts.accepts(proposed, limit: byteLimit), proposed.utf8.count >= text.wrappedValue.utf8.count {
+                onOverflow()
                 return
             }
             text.wrappedValue = proposed
@@ -960,16 +1191,17 @@ struct ChatView: View {
         return session.steeringInstanceIds.contains(bot.modelSelection.instanceId)
     }
 
-    private var injectNow: (() -> Void)? {
-        guard case let .bot(bot) = current else { return nil }
+    private func steer(_ send: QueuedSend) -> (() -> Void)? {
+        guard case let .bot(bot) = current, engineCanSteer, current.busy, !session.isMobileAccount else { return nil }
+        let revision = session.clientRevision
         return {
+            guard !steering else { return }
             Haptics.impact(.medium)
             dictation.stop()
             steering = true
             Task {
-                await session.interrupt(bot: bot)
-                try? await Task.sleep(for: .seconds(20))
-                steering = false
+                defer { steering = false }
+                await session.steerQueued(send, bot: bot, revision: revision)
             }
         }
     }
@@ -1019,12 +1251,20 @@ struct ChatView: View {
             let draft: Data
             let attachments: [PendingMessageAttachment]
             let council: RoomCouncilMode
+            var selection: ModelSelection? = nil
+            var recipient: String? = nil
+            var liveRevision: UUID? = nil
         }
 
         let id = UUID()
         let context: Context
         let explicitText: String?
         let commandQuery: String?
+
+        static func personal(context: Context, explicitText: String?, commandQuery: String?) -> Self? {
+            guard context.liveRevision != nil, context.request.active else { return nil }
+            return Self(context: context, explicitText: explicitText, commandQuery: commandQuery)
+        }
 
         static func take(_ pending: inout Self?, id: UUID, context: Context) -> Self? {
             guard let current = pending, current.id == id else { return nil }
@@ -1033,13 +1273,93 @@ struct ChatView: View {
         }
     }
 
+    private var selectedRoute: ModelSelection? {
+        guard case let .bot(bot) = current, !selectedThreadWasRemoved else { return nil }
+        return bot.tasks?.first(where: { $0.threadId == selectedThreadId })?.modelSelection
+    }
+
+    private var recipient: String? {
+        guard let route = selectedRoute else { return nil }
+        if session.isMobileAccount { return route.accountRecipient }
+        return session.pairedRecipients[route.instanceId]?[route.model]
+    }
+
     private var sendContext: SendApproval.Context {
         .init(request: draftRequest, scope: draftScope, conversation: current.conversationID,
-              draft: Data(draft.utf8), attachments: attachments, council: supportsCouncil ? council : .off)
+              draft: Data(draft.utf8), attachments: attachments, council: supportsCouncil ? council : .off,
+              selection: selectedRoute, recipient: recipient, liveRevision: session.liveChatRevision)
+    }
+
+    private var isAgentBatchDraft: Bool {
+        guard session.isMobileAccount, case let .bot(bot) = current, bot.chiefOfStaff == true else { return false }
+        return AccountAgentBatch.attempted(draft)
+    }
+
+    private func resetBatchReview() {
+        batchTask?.cancel()
+        batchReview = nil
+        createdAgentCount = nil
+    }
+
+    private func reviewAgents(_ command: AccountAgentBatch.Command) {
+        let context = sendContext
+        permissionRequest = nil
+        personalApproval = nil
+        guard case let .create(batch) = command, batchReview == nil, !selectedThreadWasRemoved else {
+            attachmentError = String(localized: "Unable to create", table: "AccountWorkspace", locale: AppLanguage.currentLocale)
+            return
+        }
+        attachmentError = nil
+        sendingMessage = true
+        batchTask = Task { @MainActor in
+            defer { sendingMessage = false; batchTask = nil }
+            do {
+                let review = try await AccountBatchReview.prepare(batch, chat: current, session: session, context: context)
+                guard !Task.isCancelled, context == sendContext, review.matches(session) else { return }
+                composerFocused = false
+                batchReview = review
+            } catch {
+                if !Task.isCancelled, context == sendContext {
+                    attachmentError = String(localized: "Unable to create", table: "AccountWorkspace", locale: AppLanguage.currentLocale)
+                }
+            }
+        }
+    }
+
+    private func createAgents(_ review: AccountBatchReview) {
+        guard batchReview?.id == review.id else { return }
+        batchReview = nil
+        guard !sendingMessage, review.matches(session), review.context == sendContext else { return }
+        let submitted = draft
+        sendingMessage = true
+        batchTask = Task { @MainActor in
+            defer { sendingMessage = false; batchTask = nil }
+            do {
+                let request = try await review.create(session) {
+                    review.context == sendContext && scenePhase == .active && !selectedThreadWasRemoved
+                }
+                guard !Task.isCancelled, review.workspace.identity == session.accountWorkspaceIdentity else { return }
+                if review.context.request.key == draftRequest.key, draft.utf8.elementsEqual(submitted.utf8) {
+                    if let launch = homeLaunch, session.owns(launch) {
+                        launch.payload.acknowledgeSend(submitted: submitted, ordinary: true)
+                    }
+                    replaceComposerText("")
+                    createdAgentCount = review.batch.count
+                }
+                request.acknowledge()
+                Haptics.success()
+                await session.refresh()
+            } catch {
+                guard !Task.isCancelled, review.workspace.identity == session.accountWorkspaceIdentity,
+                      review.context.request.key == draftRequest.key else { return }
+                attachmentError = String(localized: "Creation not confirmed. Retry the same request.",
+                                         table: "AccountWorkspace", locale: AppLanguage.currentLocale)
+            }
+        }
     }
 
     private func submit(_ explicitText: String? = nil, commandQuery: String? = nil, approving revision: UUID? = nil, personalApproved: Bool = false) {
-        guard !current.shopReadOnly else { return }
+        guard voiceMessage == nil, !current.shopReadOnly else { return }
         // This also cancels an in-flight permission prompt before it can
         // open the microphone after the message has already been sent.
         dictation.stop()
@@ -1068,27 +1388,32 @@ struct ChatView: View {
                 return
             }
         }
-        if session.isMobileAccount && !session.allowsAI {
-            guard revision == nil, !personalApproved, request.active else { return }
-            composerFocused = false
-            accountRequest = SendApproval(context: sendContext, explicitText: explicitText, commandQuery: commandQuery)
+        if explicitText == nil, isAgentBatchDraft {
+            reviewAgents(AccountAgentBatch.parse(draft))
             return
         }
+        let approvedLiveRevision = revision != nil || personalApproved ? session.liveChatRevision : nil
         if let revision {
-            guard !session.isMobileAccount, revision == request.revision else { return }
-            session.allowAI(true, for: revision)
-            guard session.allowsAI else { return }
+            guard !session.allowsAI, request.active, scenePhase == .active, !selectedThreadWasRemoved,
+                  revision == request.revision, let approvedLiveRevision,
+                  session.approveChatSend(for: revision, liveRevision: approvedLiveRevision) else { return }
         } else if !session.allowsAI {
+            guard !personalApproved, request.active else { return }
             deferredSharing = false
             permissionRequest = SendApproval(context: sendContext, explicitText: explicitText, commandQuery: commandQuery)
             return
         }
         if session.isMobileAccount && chatAtSend.personalOpenAI && !personalApproved {
             guard outgoingAttachments.isEmpty else { attachmentError = "This chat supports text only."; return }
-            personalApproval = SendApproval(context: sendContext, explicitText: explicitText, commandQuery: commandQuery)
+            guard let approval = SendApproval.personal(context: sendContext, explicitText: explicitText, commandQuery: commandQuery) else {
+                attachmentError = AppLanguage.message("Lost the connection.")
+                return
+            }
+            attachmentError = nil
+            personalApproval = approval
             return
         }
-        guard !personalApproved || (session.isMobileAccount && chatAtSend.personalOpenAI) else { return }
+        guard !personalApproved || (session.isMobileAccount && chatAtSend.personalOpenAI && approvedLiveRevision != nil) else { return }
         sendingMessage = true
         attachmentError = nil
         showCommandHUD = false
@@ -1099,6 +1424,7 @@ struct ChatView: View {
                 text: modeAtSend.message(text),
                 attachments: outgoingAttachments,
                 to: chatAtSend, draftScope: scope, expectedRevision: request.revision,
+                approvedLiveRevision: approvedLiveRevision,
                 prepareScopedSend: {
                     guard request == draftRequest, verifiedDraft == request, let store = request.store,
                           let scope, draftScope == scope else { return false }
@@ -1282,8 +1608,8 @@ struct ChatView: View {
         let name = url.lastPathComponent.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { throw AttachmentImportError.unreadable("that file") }
         let inferred = values.contentType ?? UTType(filenameExtension: url.pathExtension)
-        let mime = AttachmentPolicy.normalizedMIME(
-            inferred?.preferredMIMEType ?? "application/octet-stream"
+        let mime = AttachmentPolicy.importMIME(
+            inferred?.preferredMIMEType ?? "application/octet-stream", filename: name
         )
         guard let kind = AttachmentPolicy.kind(forMIME: mime) else {
             throw AttachmentImportError.unsupported(name)
@@ -1410,9 +1736,9 @@ struct ChatView: View {
             .textFieldStyle(.roundedBorder)
             .lineLimit(1...4)
             .id(request.key)
-            if temporaryText.canUse(key: request.key, verified: scope, composer: draft) {
+            if !dictating && temporaryText.canUse(key: request.key, verified: scope, composer: draft) {
                 Button {
-                    guard request == draftRequest, verifiedDraft == request, scope == draftScope,
+                    guard !dictating, request == draftRequest, verifiedDraft == request, scope == draftScope,
                           let text = temporaryText.take(key: request.key, verified: scope, composer: draft) else { return }
                     replaceComposerText(text)
                 } label: {
@@ -1433,52 +1759,9 @@ struct ChatView: View {
             .font(CompanionType.detail)
     }
 
-    // Only the explicit action below can authorize this exact draft. Toggling
-    // Privacy, swiping away the sheet or changing accounts never sends it.
-    private func accountSharingSheet(_ pending: SendApproval) -> some View {
-        NavigationStack {
-            Form {
-                Section {
-                    Toggle(isOn: Binding(get: { session.allowsAI }, set: { allowed in
-                        session.allowAI(allowed, for: pending.context.request.revision)
-                    })) { ProductPrivacyCopy.sharing }
-                    .accessibilityIdentifier("privacy-ai-sharing")
-                } footer: { ProductPrivacyCopy.chatDisclosure }
-                if pending.context == sendContext, canSend || pending.explicitText != nil, !session.allowsAI {
-                    Button {
-                        guard accountRequest?.id == pending.id, pending.context == sendContext,
-                              pending.context.request.active, !session.allowsAI else { return }
-                        confirmedRequest = pending
-                        accountRequest = nil
-                    } label: {
-                        ProductPrivacyCopy.allowAndSend.frame(maxWidth: .infinity, minHeight: 32)
-                    }
-                    .buttonStyle(.borderedProminent)
-                }
-            }
-            .navigationTitle(ProductPrivacyCopy.title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { accountRequest = nil }
-                }
-            }
-        }
-        .presentationDetents([.medium, .large])
-    }
-
-    private func finishAccountRequest() {
-        guard let id = confirmedRequest?.id,
-              let accepted = SendApproval.take(&confirmedRequest, id: id, context: sendContext),
-              scenePhase == .active, session.isMobileAccount, !session.allowsAI,
-              !selectedThreadWasRemoved, !current.busy else { return }
-        session.allowAI(true, for: accepted.context.request.revision)
-        guard session.allowsAI else { return }
-        submit(accepted.explicitText, commandQuery: accepted.commandQuery)
-    }
-
     private var showsSharingAction: Bool {
-        !session.isMobileAccount && !session.allowsAI && !deferredSharing && (canSend || permissionRequest != nil)
+        !session.allowsAI && !deferredSharing && (canSend || permissionRequest != nil) && !isAgentBatchDraft
+            && !dictation.isStarting && !dictation.isListening
     }
 
     private var sharingAction: some View {
@@ -1488,21 +1771,27 @@ struct ChatView: View {
             if let text = pending?.explicitText {
                 Text(verbatim: text).lineLimit(2)
             }
+            let disclosureLimit: CGFloat = verticalSizeClass == .compact ? 84 : 200
             ViewThatFits(in: .vertical) {
                 sharingDisclosure
-                ScrollView { sharingDisclosure }.frame(height: 100)
+                ScrollView { sharingDisclosure }
+                    .frame(height: disclosureLimit)
+                    .scrollIndicators(.visible)
             }
-            .frame(maxHeight: 110)
+            .frame(maxHeight: disclosureLimit, alignment: .bottom)
+            .layoutPriority(1)
             HStack {
                 Button {
                     deferredSharing = true
                     permissionRequest = nil
                 } label: {
-                    ProductPrivacyCopy.decline.frame(minHeight: 44)
+                    ProductPrivacyCopy.decline.foregroundStyle(Color.primary).frame(minHeight: 44)
                 }
+                .tint(Color.primary)
                 Spacer()
                 Button {
-                    guard !selectedThreadWasRemoved, context.request.active, context == sendContext else { return }
+                    guard !selectedThreadWasRemoved, context.request.active, context == sendContext,
+                          scenePhase == .active, !session.allowsAI else { return }
                     if let pending {
                         guard let accepted = SendApproval.take(&permissionRequest, id: pending.id, context: context) else { return }
                         submit(accepted.explicitText, commandQuery: accepted.commandQuery, approving: context.request.revision)
@@ -1510,19 +1799,23 @@ struct ChatView: View {
                         submit(approving: context.request.revision)
                     }
                 } label: {
-                    ProductPrivacyCopy.allowAndSend.frame(minHeight: 32)
+                    ProductPrivacyCopy.allowAndSend.foregroundStyle(.white).frame(minHeight: 32)
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(sendingMessage || preparingAttachments || (session.isMobileAccount && current.busy))
+                .tint(Color(red: 0.02, green: 0.34, blue: 0.73))
+                .disabled(context.liveRevision == nil || sendingMessage || preparingAttachments || (session.isMobileAccount && current.busy))
             }
         }
         .padding(.horizontal, 8)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("sharing-inline")
         .onChange(of: context) { _, _ in permissionRequest = nil }
         .onDisappear { permissionRequest = nil }
     }
 
     private var sharingDisclosure: some View {
-        (session.isMobileAccount ? ProductPrivacyCopy.chatDisclosure : ProductPrivacyCopy.sendDisclosure)
+        (session.isMobileAccount ? ProductPrivacyCopy.chatDisclosure(recipient: recipient)
+                                 : ProductPrivacyCopy.sendDisclosure(recipient: recipient))
             .font(CompanionType.detail)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -1542,7 +1835,8 @@ struct ChatView: View {
                     Text(preparingAttachments ? "Preparing attachments…" : "Sending…")
                         .font(CompanionType.detail.weight(.medium))
                     if sendingMessage, session.isMobileAccount, current.busy, case let .bot(bot) = current {
-                        Button("Interrupt", role: .destructive) { Task { await session.interrupt(bot: bot) } }
+                        let observed = session.state.liveTurns[bot.threadId]
+                        Button("Interrupt", role: .destructive) { Task { await session.interrupt(bot: bot, observedTurn: observed) } }
                             .accessibilityIdentifier("mobile-stop-turn")
                     }
                 }
@@ -1567,6 +1861,15 @@ struct ChatView: View {
             }
 
             if draftUnavailable { draftWarning }
+            if let count = createdAgentCount {
+                HStack {
+                    Label("Done", systemImage: "checkmark.circle")
+                    Text(verbatim: count.formatted())
+                    Text("AI Agents")
+                }
+                .font(CompanionType.detail)
+                .accessibilityElement(children: .combine)
+            }
             if let error = fileOpenError ?? attachmentError {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Image(systemName: "exclamationmark.triangle.fill")
@@ -1646,11 +1949,12 @@ struct ChatView: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
 
+            if let first = queuedSends.first, let action = steer(first) {
+                SteerQueueButton(count: queuedSends.count, isSteering: steering, onSteer: action)
+            }
             ForEach(queuedSends) { send in
                 QueuedSendRow(
                     send: send,
-                    onSteer: injectNow,
-                    isSteering: steering,
                     onCancel: { Task { await session.cancelQueued(send, in: current) } }
                 )
                 .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -1664,10 +1968,9 @@ struct ChatView: View {
                         composerFocused = false
                         withAnimation(.snappy(duration: 0.28)) { showingPlus.toggle() }
                     } label: {
-                        Image(systemName: "plus")
+                        Image(systemName: showingPlus ? "xmark" : "paperclip")
                             .font(.system(size: 20, weight: .medium))
                             .foregroundStyle(showingPlus ? Color(uiColor: .systemBackground) : Color.primary)
-                            .rotationEffect(.degrees(showingPlus ? 45 : 0))
                             .frame(width: 44, height: 44)
                             .background(Circle().fill(showingPlus ? Color.primary : Color.clear))
                             .contentShape(Circle())
@@ -1728,12 +2031,10 @@ struct ChatView: View {
                             }
                             .onSubmit { submit() }
 
-                        Button {
-                            composerFocused = false
-                            dictationRequest = draftRequest
-                            dictation.toggle(capturing: draft)
-                        } label: {
+                        Button(action: toggleDictation) {
                             Image(systemName: dictation.isListening ? "mic.fill" : "mic")
+                                .opacity(dictation.isStarting ? 0 : 1)
+                                .overlay { if dictation.isStarting { ProgressView().controlSize(.small) } }
                                 .font(CompanionType.content.weight(.semibold))
                                 .foregroundStyle(dictation.isListening ? Color.red : Color.primary)
                                 .frame(width: 32, height: 32)
@@ -1749,10 +2050,10 @@ struct ChatView: View {
                         .buttonStyle(.plain)
                         .disabled(preparingAttachments || sendingMessage)
                         .padding(.bottom, 6)
-                        .accessibilityLabel(dictation.isListening ? "Stop dictation" : "Start dictation")
+                        .accessibilityLabel((dictation.isListening || dictation.isStarting) ? "Stop dictation" : "Start dictation")
 
                         if !showsSharingAction {
-                            let needsSharing = session.isMobileAccount && !current.busy && !session.allowsAI
+                            let needsSharing = session.isMobileAccount && !current.busy && !session.allowsAI && !isAgentBatchDraft
                             let sendLabel: LocalizedStringKey = session.isMobileAccount && current.busy
                                 ? "Wait for this turn to finish"
                                 : willQueue ? "Queue this message for when the turn finishes"
@@ -1791,6 +2092,7 @@ struct ChatView: View {
 struct MessageRow: View {
     let chat: Chat
     let message: Message
+    let selectText: (String) -> Void
     var endsRun = true
     let openLink: (URL, Message) -> OpenURLAction.Result
     var openThread: ((ThreadRef) -> Void)? = nil
@@ -1799,7 +2101,6 @@ struct MessageRow: View {
     @EnvironmentObject private var session: Session
     @State private var editingText = ""
     @State private var showingEdit = false
-    @State private var selecting: SelectableText?
 
     private static let reactionChoices = ["👍", "❤️", "😂", "🎉", "👀"]
 
@@ -1888,7 +2189,7 @@ struct MessageRow: View {
                     PlatformBridge.copyToPasteboard(visibleText)
                 }
                 Button("Select Text", systemImage: "selection.pin.in.out") {
-                    selecting = SelectableText(text: visibleText)
+                    selectText(visibleText)
                 }
             }
             if session.allowsAI, !session.isMobileAccount,
@@ -1918,7 +2219,6 @@ struct MessageRow: View {
         } message: {
             Text("This creates a new version and continues from there.")
         }
-        .sheet(item: $selecting) { SelectableTextSheet(text: $0.text) }
     }
 
     @ViewBuilder
@@ -1940,7 +2240,7 @@ struct MessageRow: View {
                     useDraftText?(text)
                 } : nil
                 NativeDraftBlockCard(block: block, canEdit: canEdit, useText: guardedInsert) { text in
-                    try await session.saveDraftBlock(threadId: chat.threadId, messageId: message.id, botId: block.botId, text: text, scope: scope)
+                    try await session.saveDraftBlock(threadId: chat.threadId, messageId: message.id, botId: block.botId, text: text, scope: scope, baseEditedAt: block.editedAt)
                 }
                 .id(session.draftBlockEditorIdentity)
             } else if message.role == .user, (message.text ?? "").isEmpty,
@@ -1999,9 +2299,10 @@ struct MessageRow: View {
     }
 }
 
-private struct ShareFile: Identifiable {
+private final class ShareFile: Identifiable, Sendable {
     let url: URL
-    var id: String { url.path }
+    init(url: URL) { self.url = url }
+    deinit { ChatExportFiles.remove(url) }
 }
 
 struct SelectableText: Identifiable {
@@ -2010,10 +2311,12 @@ struct SelectableText: Identifiable {
 }
 
 private struct ActivityShareSheet: UIViewControllerRepresentable {
-    let items: [Any]
+    let file: ShareFile
 
     func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: items, applicationActivities: nil)
+        let controller = UIActivityViewController(activityItems: [file.url], applicationActivities: nil)
+        controller.completionWithItemsHandler = { [file] _, _, _, _ in ChatExportFiles.remove(file.url) }
+        return controller
     }
 
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
@@ -2642,6 +2945,18 @@ struct CardView: View {
 
     private var tint: Color { MausPalette.color(chat.color) }
 
+    private var disclosure: Text {
+        let route: ModelSelection?
+        if case let .bot(bot) = chat {
+            route = bot.tasks?.first(where: { $0.threadId == chat.threadId })?.modelSelection
+        } else {
+            route = nil
+        }
+        if session.isMobileAccount { return ProductPrivacyCopy.chatDisclosure(recipient: route?.accountRecipient) }
+        let recipient = route.flatMap { session.pairedRecipients[$0.instanceId]?[$0.model] }
+        return ProductPrivacyCopy.sendDisclosure(recipient: recipient)
+    }
+
     var body: some View {
         if let card = message.card {
             let key = QuestionSelections.Key(revision: session.clientRevision, thread: chat.threadId, message: message.id, at: message.at)
@@ -2649,7 +2964,8 @@ struct CardView: View {
                 if card.isPending {
                     Label("\(chat.name) is waiting on you", systemImage: "hand.raised.fill")
                         .font(CompanionType.detail.weight(.semibold))
-                        .foregroundStyle(tint)
+                        .foregroundStyle(Color.primary)
+                        .accessibilityIdentifier("pending-card-heading")
                 }
                 Text(card.title)
                     .font(.system(size: 16, weight: .semibold))
@@ -2728,11 +3044,10 @@ struct CardView: View {
 
                 if card.isPending {
                     if let request = card.questionRequest {
-                        StructuredQuestionCardView(chat: chat, card: card, request: request, key: key)
+                        StructuredQuestionCardView(chat: chat, card: card, request: request, key: key, disclosure: disclosure)
                     } else if !card.isPermission && !session.allowsAI {
                         let revision = session.clientRevision
-                        ProductPrivacyCopy.disclosure
-                            .font(CompanionType.detail).foregroundStyle(.secondary)
+                        disclosure.font(CompanionType.detail).foregroundStyle(Color.primary)
                         Button {
                             session.allowAI(true, for: revision)
                         } label: {

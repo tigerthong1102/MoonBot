@@ -15,6 +15,7 @@
   "model.guide.economy": "Lacné spracovanie textu",
   "brand.slogan": "Zostavte si vlastný tím AI agentov",
   "native.accountChat.deviceLogin": "Vytvoriť konto alebo sa prihlásiť",
+  "browser.preparationFailed": "Uložené prihlasovacie údaje sa nepodarilo použiť. Zatvorte tento prehliadač a skúste to znova.",
   "native.accountChat.browserOpen": "Otvoriť v prehliadači",
   "native.accountChat.deviceMatch": "Zadajte tento kód v prehliadači a potom sa sem vráťte a prihláste sa.",
   "native.accountChat.deviceExpired": "Tento kód zariadenia už neplatí. Spustite prihlasovanie znova.",

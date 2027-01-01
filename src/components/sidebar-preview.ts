@@ -1,3 +1,5 @@
+import { isDefaultCeo } from "../../shared/default-bot";
+import { welcomePreview } from "@/lib/ken-welcome";
 import { approvalCardOutcome } from "./ApprovalCard";
 import type { Bot, Group, InstanceInfo, Message } from "@/state/store";
 import type { RoutineRunCardData } from "../../shared/routine-run";
@@ -66,7 +68,7 @@ export function lastLine(bot: Bot, visible: Message[], instances: InstanceInfo[]
   if (!newest) return "";
   const last = quotedLine(visible, newest, advanced);
   if (last.kind === "options" && last.card) {
-    // MausBot's intro by its first line, as each mode's intro says it.
+    if (last.helperIntro && last.kenWelcome && isDefaultCeo(bot)) return welcomePreview(last.id, bot.name);
     if (last.helperIntro) return t(advanced ? "helperIntro.title" : bot.chiefOfStaff ? "helperIntro.hello" : "helperIntro.hi.helper", { name: bot.name });
     return (last.card.requestId && last.card.tool && !last.card.questionRequest && approvalCardOutcome(last.card)) || last.card.title;
   }

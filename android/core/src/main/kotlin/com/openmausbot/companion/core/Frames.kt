@@ -42,6 +42,7 @@ data class RuntimeEvent(
     val delta: String? = null,
     val streamKind: String? = null,
     val mobileTurnId: String? = null,
+    val turnId: String? = null,
 )
 
 @Serializable(with = FrameSerializer::class)
@@ -52,6 +53,7 @@ sealed interface Frame {
     data class MessagesCleared(val threadId: String) : Frame
     data class Thread(val threadId: String, val activeLeafId: String?) : Frame
     data class Bot(val bot: com.openmausbot.companion.core.Bot) : Frame
+    data class Sections(val sections: List<String>) : Frame
     data class BotDeleted(val botId: String) : Frame
     data class BotQueued(val queues: Map<String, List<QueuedSend>>) : Frame
     data class Room(val room: com.openmausbot.companion.core.Room) : Frame
@@ -114,6 +116,7 @@ object FrameSerializer : KSerializer<Frame> {
                 objectValue.required("bot"),
             ))
             "bot.deleted" -> Frame.BotDeleted(objectValue.requiredString("botId"))
+            "sections" -> objectValue.sectionOrderOrNull()?.let { Frame.Sections(it) } ?: Frame.Unknown(kind)
             "bot.queued" -> decodeBotQueued(objectValue) ?: Frame.Unknown(kind)
             "group" -> Frame.Room(input.json.decodeFromJsonElement(
                 com.openmausbot.companion.core.Room.serializer(),
@@ -234,6 +237,10 @@ private fun Frame.toJsonObject(output: JsonEncoder): JsonObject = buildJsonObjec
         is Frame.BotDeleted -> {
             put("kind", "bot.deleted")
             put("botId", botId)
+        }
+        is Frame.Sections -> {
+            put("kind", "sections")
+            put("sections", output.json.encodeToJsonElement(sections))
         }
         is Frame.BotQueued -> {
             put("kind", "bot.queued")

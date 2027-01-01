@@ -15,6 +15,7 @@
   "model.guide.economy": "ដំណើរការអត្ថបទក្នុងតម្លៃទាប",
   "brand.slogan": "បង្កើតក្រុម AI របស់អ្នក",
   "native.accountChat.deviceLogin": "បង្កើតគណនី ឬចូលគណនី",
+  "browser.preparationFailed": "មិនអាចប្រើព័ត៌មានចូលគណនីដែលបានរក្សាទុកបានទេ។ សូមបិទកម្មវិធីរុករកនេះ រួចព្យាយាមម្តងទៀត។",
   "native.accountChat.browserOpen": "បើកក្នុងកម្មវិធីរុករក",
   "native.accountChat.deviceMatch": "សូមបញ្ចូលលេខកូដនេះក្នុងកម្មវិធីរុករក រួចត្រឡប់មកទីនេះវិញដើម្បីចូលគណនី។",
   "native.accountChat.deviceExpired": "លេខកូដឧបករណ៍នេះលែងមានសុពលភាពហើយ។ សូមចាប់ផ្ដើមចូលគណនីម្ដងទៀត។",

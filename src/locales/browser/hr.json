@@ -15,6 +15,7 @@
   "model.guide.economy": "Povoljna obrada teksta",
   "brand.slogan": "Okupite svoj tim AI agenata",
   "native.accountChat.deviceLogin": "Registracija ili prijava",
+  "browser.preparationFailed": "Spremljeni podaci za prijavu nisu se mogli upotrijebiti. Zatvorite ovaj preglednik i pokušajte ponovno.",
   "native.accountChat.browserOpen": "Otvori u pregledniku",
   "native.accountChat.deviceMatch": "Unesite ovaj kod u pregledniku, a zatim se vratite ovamo da biste se prijavili.",
   "native.accountChat.deviceExpired": "Ovaj kod uređaja više ne vrijedi. Ponovno pokrenite prijavu.",

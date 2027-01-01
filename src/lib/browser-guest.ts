@@ -13,12 +13,13 @@ export function keepGuestDraft(sessionId: string, text: string) {
     else sessionStorage.removeItem(key);
   } catch {}
 }
-export function takeGuestDraft() {
+export function takeGuestDraft(sessionId?: string) {
   try {
     const raw = sessionStorage.getItem(key);
     if (!raw) return;
     sessionStorage.removeItem(key);
     const pending = JSON.parse(raw);
+    if (sessionId !== undefined && pending.sessionId !== sessionId) return;
     if (pending.expires > Date.now() && pending.sessionId === localStorage.getItem("startupbot.web.session")
       && typeof pending.text === "string") return pending.text as string;
   } catch {}

@@ -1,4 +1,4 @@
-export function installTranscript({el,call,t,expire}) {
+export function installTranscript({el,call,t,expire,locale}) {
   const panel = el("webHistory");
   const body = el("webHistoryRows");
   let timer, previous, generation = 0;
@@ -27,6 +27,12 @@ export function installTranscript({el,call,t,expire}) {
       const signature=JSON.stringify([query,page]);
       if (!background || previous!==signature) {
         body.replaceChildren();
+        if (query.thread && page.title) {
+          const title=document.createElement("strong");
+          title.dir="auto";
+          title.textContent=page.title;
+          body.append(title);
+        }
         if (query.thread) button(t("history"),()=>load());
         if (query.thread) button(t("openBrowser"),async()=>{
           try { await call("resumeTranscript",{thread:query.thread}); }
@@ -40,7 +46,9 @@ export function installTranscript({el,call,t,expire}) {
           const line=document.createElement("p");
           line.className=msg.role==="user"?"web-user":"web-bot";
           line.dir="auto";
-          line.textContent=(msg.name?msg.name+" · ":"")+msg.text;
+          const sender=msg.role==="user"?t("you"):msg.name;
+          const time=Number.isFinite(msg.at)?new Date(msg.at).toLocaleString(locale):undefined;
+          line.textContent=[sender,time,msg.text].filter(Boolean).join(" · ");
           body.append(line);
           for (const photo of msg.photos??[]) {
             const {jpeg}=await call("transcript",{photo});

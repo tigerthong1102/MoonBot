@@ -21,13 +21,15 @@ private final class ConnectorRequestStub: URLProtocol {
         Self.capturedBody = Self.readBody(from: request)
         let response = HTTPURLResponse(
             url: request.url!,
-            statusCode: Self.statusCode,
+            statusCode: request.url?.path == "/.well-known/openmausbot/environment" ? 200 : Self.statusCode,
             httpVersion: "HTTP/1.1",
             headerFields: ["Content-Type": "application/json"]
         )!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         let body: Data
         switch request.url?.path {
+        case "/.well-known/openmausbot/environment":
+            body = Data(#"{"environmentId":"startupbot-mobile:https://mobile.example.test","label":"Fixture"}"#.utf8)
         case "/api/connectors/connected": body = Self.connectedBody ?? Self.responseBody
         case "/api/connectors/catalog": body = Self.catalogBody ?? Self.responseBody
         default: body = Self.responseBody
@@ -83,6 +85,77 @@ final class ConnectedAppsClientTests: XCTestCase {
         session = nil
         client = nil
         super.tearDown()
+    }
+
+    func testMobileRetailUsesAccountEndpointAndNeverFallsBackToWorkspace() async throws {
+        var cloud = try XCTUnwrap(Connection.parse("https://mobile.example.test"))
+        cloud.serverEnvironmentId = "startupbot-mobile:https://mobile.example.test"
+        let phone = CompanionClient(connection: cloud, token: "sb_mobile_synthetic", session: session)
+        var action = RetailRequest("connect", binding: String(repeating: "b", count: 64))
+        action.provider = "sapo"
+        action.store = "demo"
+        action.secret = "fixture"
+        action.key = "fixture"
+        action.consent = true
+        ConnectorRequestStub.responseBody = Data(#"{"provider":"sapo","store":"demo","id":"sent"}"#.utf8)
+        let link = try await phone.retailConnection(action)
+        XCTAssertEqual(link.id, "sent")
+        let request = try XCTUnwrap(ConnectorRequestStub.capturedRequest)
+        XCTAssertEqual(request.url?.absoluteString, "https://mobile.example.test/api/connections/retail")
+        XCTAssertEqual(request.cachePolicy, .reloadIgnoringLocalCacheData)
+        XCTAssertFalse(request.httpShouldHandleCookies)
+        let body = try XCTUnwrap(try JSONSerialization.jsonObject(with: XCTUnwrap(ConnectorRequestStub.capturedBody)) as? [String: Any])
+        XCTAssertEqual(body["consent"] as? Bool, true)
+        XCTAssertEqual(body["provider"] as? String, "sapo")
+        XCTAssertNil(body["order"])
+        do { _ = try await client.retailConnection(action); XCTFail("Paired route must not receive store credentials") }
+        catch APIError.badURL {}
+        XCTAssertEqual(ConnectorRequestStub.methods, ["GET", "POST"])
+    }
+
+    func testOnlyExplicitStaleRetailTransferRequiresAnotherPreview() async throws {
+        var cloud = try XCTUnwrap(Connection.parse("https://mobile.example.test"))
+        cloud.serverEnvironmentId = "startupbot-mobile:https://mobile.example.test"
+        let phone = CompanionClient(connection: cloud, token: "sb_mobile_synthetic", session: session)
+        for (action, status, code, refused) in [
+            ("transfer", 409, "retail_preview_required", true),
+            ("transfer", 409, "shop_changed", false),
+            ("transfer", 409, "check_destination", false),
+            ("transfer", 503, "retail_preview_required", false),
+            ("applyPrices", 409, "retail_preview_required", false)
+        ] {
+            ConnectorRequestStub.statusCode = status
+            ConnectorRequestStub.responseBody = try JSONEncoder().encode(["error": code])
+            do {
+                _ = try await phone.retailConnection(RetailRequest(action))
+                XCTFail("A conflict cannot confirm a transfer")
+            } catch RetailRequest.TransferError.previewRequired {
+                XCTAssertTrue(refused)
+            } catch APIError.status(let actual, _) {
+                XCTAssertFalse(refused)
+                XCTAssertEqual(actual, status)
+            }
+        }
+        XCTAssertEqual(ConnectorRequestStub.methods, Array(repeating: ["GET", "POST"], count: 5).flatMap { $0 })
+    }
+
+    func testRetailTransfersRequireEligiblePickupAndRememberTheOriginalDestination() throws {
+        let base = #""phase":"kitchen","total":90000,"pickup":true,"fee":0,"id":"DH001""#
+        let order: (String) throws -> RetailConnection.Order = { extra in
+            try JSONDecoder().decode(RetailConnection.Order.self, from: Data(("{" + base + extra + "}").utf8))
+        }
+        XCTAssertTrue(try order("").eligible)
+        for issue in ["hold", "hasInstruction", "unsupportedQuantity", "paymentReview", "sample"] {
+            XCTAssertFalse(try order(",\"" + issue + "\":true").eligible)
+        }
+        let moved = try order(#","transfer":{"state":"unknown","provider":"sapo","destination":{"store":"previous"}}"#)
+        XCTAssertFalse(moved.eligible)
+        XCTAssertEqual(moved.transfer?.destination?.store, "previous")
+        XCTAssertEqual(moved.transferReference, "DH001")
+        let pending = try order(#","transfer":{"state":"unknown","provider":"sapo","shopCode":"B123"}"#)
+        XCTAssertEqual(pending.transferReference, "DH001 B123")
+        let sent = try order(#","transfer":{"state":"submitted","provider":"kiotviet","shopCode":"B123","remote":"123"}"#)
+        XCTAssertEqual(sent.transferReference, "DH001")
     }
 
     func testLoadsCompleteAccountInventoryRatherThanInferringItFromTheCatalog() async throws {

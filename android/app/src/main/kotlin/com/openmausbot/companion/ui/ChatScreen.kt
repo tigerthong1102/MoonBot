@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -107,6 +106,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.AttachmentPolicy
 import com.openmausbot.companion.core.Chat
@@ -114,22 +114,29 @@ import com.openmausbot.companion.core.RoomCouncilMode
 import com.openmausbot.companion.core.ChatTarget
 import com.openmausbot.companion.core.CompanionState
 import com.openmausbot.companion.core.Dictation
+import com.openmausbot.companion.dictation.VoiceMessage
 import com.openmausbot.companion.core.DisplayedMessageAttachment
 import com.openmausbot.companion.core.DownloadedFile
 import com.openmausbot.companion.core.LocalMessageLink
 import com.openmausbot.companion.core.Message
+import com.openmausbot.companion.core.MobileChatSharing
 import com.openmausbot.companion.core.NativeFileReviewTarget
 import com.openmausbot.companion.core.NativeFileReviewScope
 import com.openmausbot.companion.core.PendingMessageAttachment
 import com.openmausbot.companion.core.QueuedSend
 import com.openmausbot.companion.core.Session
+import com.openmausbot.companion.core.AgentBatchCommand
 import com.openmausbot.companion.core.ThreadRef
 import com.openmausbot.companion.core.TranscriptRow
+import com.openmausbot.companion.core.chat
 import com.openmausbot.companion.core.target
 import com.openmausbot.companion.core.transcriptRows
+import com.openmausbot.companion.core.unreadElsewhere
+import com.openmausbot.companion.storage.hasLegacyChiefTitle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -159,7 +166,9 @@ fun ChatScreen(
         is ThreadResolution.Result.Open -> {
             val resolved = (destination as? Destination.Thread)?.let { resolution.chat.target }
             LaunchedEffect(resolved) { if (resolved != null) onResolved(resolved) }
-            LoadedChat(resolution.chat, state, onBack, onOpenComputer, onOpenOverview, retainsDraft, onResolved, onOpenChat)
+            key(state.clearRevisions[resolution.chat.threadId]) {
+                LoadedChat(resolution.chat, state, onBack, onOpenComputer, onOpenOverview, retainsDraft, onResolved, onOpenChat)
+            }
         }
     }
 }
@@ -214,28 +223,30 @@ internal fun LoadedChat(
         ?.let { it in steeringInstanceIds }
         ?: false
     var steering by remember(threadId) { mutableStateOf(false) }
-    LaunchedEffect(queuedSends.size, chat.busy) {
-        if (queuedSends.isEmpty() || !chat.busy) steering = false
-    }
-    LaunchedEffect(steering) {
-        if (steering) {
-            delay(20_000)
-            steering = false
-        }
-    }
-    val steerNow: (() -> Unit)? = steerTarget?.let { target ->
-        {
-            haptics.play(HapticCue.SELECT)
-            dictation.stop()
-            steering = true
-            scope.launch { session.interrupt(target) }
+    val steerEpoch = session.clientEpoch.collectAsState().value
+    val queuedNotice = stringResource(R.string.ui_steer) + " · " + stringResource(R.string.ui_attention_queued)
+    val steerNow: ((String) -> Unit)? = steerTarget?.takeIf { engineCanSteer && chat.busy }?.let { target ->
+        { queueId ->
+            if (!steering) {
+                haptics.play(HapticCue.SELECT)
+                dictation.stop()
+                steering = true
+                scope.launch {
+                    try { session.steerQueued(queueId, target, steerEpoch, queuedNotice) }
+                    finally { steering = false }
+                }
+            }
         }
     }
     var showingTasks by remember { mutableStateOf(false) }
     var creatingThread by remember(chatId) { mutableStateOf(false) }
     var showingProfile by rememberSaveable { mutableStateOf(false) }
     var showingPlus by remember(threadId) { mutableStateOf(false) }
-    var showingCall by remember { mutableStateOf(false) }
+    val connection by session.connection.collectAsState()
+    var callRequest by remember(session, chatId, threadId, connection?.id, steerEpoch) {
+        mutableStateOf<MobileChatSharing.Choice?>(null)
+    }
+    val showingCall = callRequest != null
     val focusManager = LocalFocusManager.current
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
@@ -402,8 +413,10 @@ internal fun LoadedChat(
     val rawTranscript = remember(state, threadId) { state.visibleTranscript(threadId) }
     val activityDetail by environment.chatPreferences.activityDetail.collectAsState()
     val quickReplies by environment.chatPreferences.quickReplies.collectAsState()
-    val transcript = remember(rawTranscript, activityDetail) {
-        transcriptRows(rawTranscript, activityDetail)
+    var revealedActivity by remember(connection?.id, threadId, activityDetail) { mutableStateOf<String?>(null) }
+    val revealing = focusedMessageId ?: revealedActivity
+    val transcript = remember(rawTranscript, activityDetail, revealing) {
+        transcriptRows(rawTranscript, activityDetail, revealing)
     }
     var expandedTurns by remember(threadId) { mutableStateOf(emptySet<String>()) }
     var revealedTurnMessageId by remember(threadId) { mutableStateOf<String?>(null) }
@@ -436,7 +449,6 @@ internal fun LoadedChat(
     val draft = composer.text
     val supportsCouncil = (chat as? Chat.RoomChat)?.room?.let { it.councilAvailable && it.dm != true } == true
     val supportsBoard = supportsCouncil && (chat as? Chat.RoomChat)?.room?.kenBoardAvailable == true
-    val connection by session.connection.collectAsState()
     val editorGeneration by session.draftBlockEditorGeneration.collectAsState()
     val draftEditors = rememberDraftBlockEditors(
         com.openmausbot.companion.core.DraftBlockEditorIdentity(connection?.id, editorGeneration),
@@ -526,6 +538,18 @@ internal fun LoadedChat(
     }
     val canImportText = textImportDestination != null && requestedTextImport == null &&
         !preparingAttachments && !sendingMessage && !dictationLocked
+    val sharing = session.mobileSharing.choice.collectAsState().value
+    val liveEpoch = session.workspaceLiveEpoch.collectAsState().value
+    val ownerId = connection?.id
+    val cleared = state.clearRevisions[threadId]
+    val revision = composer.editRevision
+    val selectedModel = chat.consentModel()
+    val attachmentIds = attachments.map { it.id }
+    val voiceDestination = VoiceDestination(chatId, threadId, ownerId, cleared, selectedModel,
+        attachmentIds, revision, steerEpoch, sharing)
+    var voiceReview by remember(attachmentDraft, voiceDestination) {
+        mutableStateOf(attachmentDraft.resume(voiceDestination))
+    }
 
     DisposableEffect(lifecycleOwner, threadId) {
         dictation.bind(lifecycleOwner)
@@ -540,17 +564,14 @@ internal fun LoadedChat(
         }
     }
 
-    LaunchedEffect(threadId, dictation, textImport) {
-        var first = true
-        dictation.transcript.collect { next ->
-            if (first) {
-                first = false
-                return@collect
+    if (!showingCall) {
+        LaunchedEffect(composer, dictation, textImport) {
+            dictation.transcript.drop(1).collect { next ->
+                if (callRequest != null || textImport.pending != null) return@collect
+                val merged = Dictation.draft(base = dictation.base, transcript = next)
+                composer.onDictation(merged)
+                publishFrom(composer)
             }
-            if (textImport.pending != null) return@collect
-            val merged = Dictation.draft(base = dictation.base, transcript = next)
-            composer.onDictation(merged)
-            publishFrom(composer)
         }
     }
     LaunchedEffect(dictationListening) {
@@ -559,7 +580,6 @@ internal fun LoadedChat(
     LaunchedEffect(showingPlus) { if (showingPlus) dictation.stop() }
     LaunchedEffect(showingTasks) { if (showingTasks) dictation.stop() }
     LaunchedEffect(showingProfile) { if (showingProfile) dictation.stop() }
-    LaunchedEffect(showingCall) { if (showingCall) dictation.stop() }
 
     val liveCount = if (tail == TranscriptTail.NONE) 0 else 1
     if (home == null) {
@@ -568,8 +588,17 @@ internal fun LoadedChat(
             environment.chatPreferences.rememberThread(chat, connection?.id)
         }
 
-        LaunchedEffect(threadId, chat.unread) {
-            if (chat.unread) session.markRead(chat)
+        val positioningSearch = focusedMessageId?.let { target ->
+            transcript.any { it.id == target || it.containsMessage(target) }
+        } == true
+        if (chat.unread) {
+            val pendingShare by environment.shareInbox.pending.collectAsState()
+            val actionError by session.actionErrorFlow.collectAsState()
+            ChatReadReceipt(chat, state, listState, steerEpoch, desktopControls,
+                roomTail = rawTranscript.lastOrNull()?.id,
+                roomRowKey = transcript.lastOrNull()?.id,
+                covered = voiceReview != null || positioningSearch || showingPlus || showingTasks || showingProfile || showingCall ||
+                    reviewingFile || filePreview != null || pendingShare != null || actionError != null)
         }
         LaunchedEffect(threadId, state.hasLoadedPage(threadId)) {
             session.loadThreadIfNeeded(threadId)
@@ -580,12 +609,12 @@ internal fun LoadedChat(
 
         var settled by remember(threadId) { mutableStateOf(false) }
         LaunchedEffect(threadId, itemCount) {
-            if (settled || itemCount == 0) return@LaunchedEffect
+            if (settled || itemCount == 0 || positioningSearch) return@LaunchedEffect
             listState.scrollToItem(itemCount - 1)
             settled = true
         }
         LaunchedEffect(threadId, transcript.lastOrNull()?.id) {
-            if (!settled || itemCount == 0) return@LaunchedEffect
+            if (!settled || itemCount == 0 || positioningSearch) return@LaunchedEffect
             listState.animateScrollToItem(itemCount - 1)
         }
         LaunchedEffect(threadId, tail, liveText?.length ?: 0) {
@@ -599,8 +628,10 @@ internal fun LoadedChat(
             }
             if (index < 0) return@LaunchedEffect
             val turn = transcript[index] as? TranscriptRow.AssistantTurn
+            revealedActivity = target.takeIf { transcript[index].kind == Message.Kind.ACTIVITY }
             if (turn != null) expandedTurns = expandedTurns + turn.turnId
             listState.scrollToItem(headerCount + index)
+            settled = true
             if (turn != null) {
                 revealedTurnMessageId = target
             } else {
@@ -610,7 +641,10 @@ internal fun LoadedChat(
         }
     }
     val bot = (chat as? Chat.BotChat)?.bot
-    val commands = if (desktopControls) SlashCommands.forChat(chat) else {
+    val canUsePrompt = attachments.isEmpty() && (draft.isEmpty() || SlashCommands.opensOnDraft(draft))
+    val commands = if (desktopControls) {
+        SlashCommands.forChat(chat).filterNot { it.effect is SlashEffect.Send && !canUsePrompt }
+    } else {
         SlashCommands.IN_ROOM.filter { it.effect == SlashEffect.OpenTasks && chat.supportsTasks }
     }
     val pickPdf = if (!desktopControls && connection != null) {
@@ -618,28 +652,36 @@ internal fun LoadedChat(
         key(connection?.id, clientEpoch, threadId, composer) {
             rememberPdfImport(
                 guard = { connection?.id?.let(session::mobileDraftGuard) },
-                append = { text ->
+                append = { text, _ ->
                     composer.onTypedChange(MobileTextImport.append(composer.text, text))
                     publishFrom(composer)
                 },
             )
         }
     } else null
-    val onAction: (ChatActionId) -> Unit = { action ->
+    fun onAction(action: ChatActionId, addVoice: () -> Unit) {
         when (action) {
+            ChatActionId.VOICE_NOTE -> addVoice()
+            ChatActionId.DICTATE -> if (home?.current?.invoke() == true && !preparingAttachments && !sendingMessage && !dictationLocked) {
+                focusManager.clearFocus()
+                dictation.toggle(capturing = composer.text)
+            }
+            ChatActionId.CONNECT_APPS -> if (home?.current?.invoke() == true) {
+                dictation.stop()
+                focusManager.clearFocus()
+                home.openApps()
+            }
             ChatActionId.PDF -> if (canImportText) pickPdf?.invoke() else Unit
-            ChatActionId.PHOTOS -> {
+            ChatActionId.PHOTOS -> if (canAddAttachment) {
                 pickerDraft = attachmentDraft
                 pickPhotos.launch(
                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
                 )
             }
             ChatActionId.FILES -> {
-                if (desktopControls) {
+                if (canAddAttachment) {
                     pickerDraft = attachmentDraft
-                    pickFiles.launch(
-                        (AttachmentPolicy.IMAGE_MIME_TYPES + AttachmentPolicy.DOCUMENT_MIME_TYPES).toTypedArray(),
-                    )
+                    pickFiles.launch(AttachmentPolicy.PICKER_MIME_TYPES.toTypedArray())
                 } else if (canImportText) {
                     requestedTextImport = textImportDestination?.saveRequest()
                     try {
@@ -676,25 +718,90 @@ internal fun LoadedChat(
             ChatActionId.SETTINGS -> if (bot != null) showingProfile = true
             ChatActionId.SHARE_MARKDOWN -> share(scope, environment, threadId, ShareFormat.MARKDOWN)
             ChatActionId.SHARE_JSON -> share(scope, environment, threadId, ShareFormat.JSON)
-            ChatActionId.INTERRUPT -> if (bot != null) scope.launch { session.interrupt(bot) }
+            ChatActionId.INTERRUPT -> if (bot != null) scope.launch { session.interrupt(bot, state.liveTurns[threadId]) }
         }
-        Unit
     }
 
-    fun clearDraft() {
-        composer.onTypedChange("")
-        publishFrom(composer)
+    val recipients by session.providerRecipients.collectAsState()
+    fun currentRecipient(labels: Map<Pair<String, String>, String>) =
+        if (desktopControls) selectedModel?.let { labels[it.instanceId to it.model] }
+        else confirmedRecipient(selectedModel)
+    val recipient = currentRecipient(recipients)
+    val batchDraft = remember(desktopControls, bot?.chiefOfStaff, draft) {
+        !desktopControls && bot?.chiefOfStaff == true && AgentBatchCommand.attempted(draft)
     }
-
-    val sharing by session.mobileSharing.choice.collectAsState()
-    val homeEpoch = if (home != null) session.workspaceLiveEpoch.collectAsState().value else null
-    var showPrivacy by remember(chat.threadId, connection?.id, draft, attachments.toList(), homeEpoch, sharing.takeIf { home != null }) {
+    val needsSharing = !batchDraft && ownerId != null && (sharing?.connectionId != ownerId || !sharing.allowed)
+    val hasContent = draft.isNotBlank() || (desktopControls && attachmentIds.isNotEmpty())
+    var sharingDeferred by remember(composer, chatId, threadId, sharing, hasContent) {
         mutableStateOf(false)
     }
-    val needsSharing = !desktopControls && (sharing?.connectionId != connection?.id || sharing?.allowed != true)
+    val presentation = remember(composer, chatId, threadId, ownerId, cleared, selectedModel, recipient, attachmentIds) { Any() }
+    val currentPresentation by rememberUpdatedState(presentation)
+    fun currentComposer(): Boolean =
+        scope.isActive && callRequest == null && currentPresentation === presentation &&
+            lifecycleOwner.lifecycle.currentState == Lifecycle.State.RESUMED &&
+            session.connection.value?.id == ownerId && session.clientEpoch.value == steerEpoch &&
+            session.workspaceLiveEpoch.value == liveEpoch && session.status.value == Session.Status.Live &&
+            session.state.value.clearRevisions[threadId] == cleared &&
+            currentRecipient(session.providerRecipients.value) == recipient &&
+            session.state.value.chat(chat.target)?.let { (desktopControls || !it.busy) && it.consentModel() == selectedModel } == true &&
+            composer.text == draft && composer.editRevision == revision && attachments.map { it.id } == attachmentIds
+
+    fun consentCurrent() = hasContent && currentComposer()
+
+    fun canRecordVoice() = bot != null && ownerId != null && desktopControls && currentComposer() &&
+        session.state.value.chat(chat.target)?.shopReadOnly == false && (home == null || home.current()) &&
+        !preparingAttachments && !sendingMessage && !showingTasks && !showingProfile &&
+        session.mobileSharing.choice.value === sharing && canAddAttachment
+
+    voiceReview?.let { review ->
+        val live = session.status.collectAsState().value == Session.Status.Live
+        fun discardReview() {
+            attachmentDraft.discard(review)
+            if (voiceReview === review) voiceReview = null
+        }
+        LaunchedEffect(live, recipient, review) {
+            if (live && recipient != null && recipient != review.recipient) discardReview()
+        }
+        fun canAttach() = voiceReview === review && recipient == review.recipient && canRecordVoice()
+        key(review) {
+            VoiceMessageDialog(
+                review = review,
+                onRecorded = { attachmentDraft.retain(review) },
+                connected = live && recipient == review.recipient,
+                current = ::canAttach,
+                captureCurrent = { review.epoch == session.workspaceLiveEpoch.value && canAttach() },
+                dismiss = ::discardReview,
+                attach = { file, words ->
+                    if (canAttach()) {
+                        AttachmentPolicy.validate(attachments + file)
+                        attachments.add(file)
+                        attachmentError = null
+                        if (words.isNotBlank()) {
+                            composer.onDictation(VoiceMessage.draft(composer.text, words))
+                            publishFrom(composer)
+                        }
+                        discardReview()
+                    }
+                },
+            )
+        }
+    }
+
+    var showingBatch by remember(presentation, revision, liveEpoch) { mutableStateOf(false) }
+    if (showingBatch && batchDraft && bot != null) {
+        AgentBatchDialog(draft, bot.id,
+            presented = { showingBatch && currentComposer() && (home == null || home.current()) },
+            onCreated = { if (composer.onSendResult(true, draft, revision)) publishFrom(composer) },
+            onDismiss = { showingBatch = false },
+        )
+    }
+
     fun submit(explicitText: String? = null, allowAndSend: Boolean = false) {
         if (chat.shopReadOnly) return
-        if (home != null && (!home.current() || session.workspaceLiveEpoch.value != homeEpoch)) return
+        if (home != null && (!home.current() || session.workspaceLiveEpoch.value != liveEpoch)) return
+        if (allowAndSend && (!needsSharing || sharingDeferred || !consentCurrent() ||
+            explicitText != null || (!desktopControls && attachments.isNotEmpty()) || dictationLocked)) return
         // Cancels an in-flight permission prompt before it can open the
         // microphone after the message has already been sent.
         dictation.stop()
@@ -706,28 +813,40 @@ internal fun LoadedChat(
         if (council != RoomCouncilMode.OFF && attachments.isNotEmpty()) return
         if (text.isEmpty() && (council != RoomCouncilMode.OFF || attachments.isEmpty())) return
         if (preparingAttachments || sendingMessage || (!desktopControls && chat.busy)) return
-        if (!desktopControls) {
+        if (batchDraft && explicitText == null) {
+            if (!allowAndSend && attachments.isEmpty() && !dictationLocked && currentComposer()) {
+                focusManager.clearFocus()
+                attachmentError = null
+                showingPlus = false
+                showingBatch = true
+            }
+            return
+        }
+        if (ownerId != null) {
             val choice = session.mobileSharing.choice.value ?: return
-            if (choice.connectionId != connection?.id || choice !== sharing) return
+            if (choice.connectionId != ownerId || choice !== sharing) return
             if (!choice.allowed) {
                 if (!allowAndSend) {
                     if (explicitText == null) {
                         focusManager.clearFocus()
-                        showPrivacy = true
+                        sharingDeferred = false
                     }
                     return
                 }
                 if (!session.mobileSharing.set(choice, true)) return
             }
         }
-        val guard = if (home == null) null else {
-            session.captureHomeDispatch(home.current) ?: run {
+        val approval = session.mobileSharing.choice.value?.takeIf { it.connectionId == ownerId && it.allowed } ?: return
+        val guard = if (home == null && !allowAndSend) null else {
+            session.captureHomeDispatch {
+                (home == null || home.current()) && (!allowAndSend || consentCurrent())
+            } ?: run {
                 attachmentError = context.getString(R.string.ui_send_failure)
                 return
             }
         }
         val outgoing = attachments.toList()
-        val revisionAtSend = if (home == null) null else composer.editRevision
+        val revisionAtSend = if (home == null && !allowAndSend) null else composer.editRevision
         val draftAtSend = draft
         val originConnectionId = connection?.id
         sendingMessage = true
@@ -736,7 +855,7 @@ internal fun LoadedChat(
         scope.launch {
             val sent = try {
                 if (home?.current?.invoke() == false) return@launch
-                session.send(council.message(text), outgoing, chat, originConnectionId, guard)
+                session.send(council.message(text), outgoing, chat, originConnectionId, guard, approval)
             } finally {
                 sendingMessage = false
             }
@@ -744,7 +863,13 @@ internal fun LoadedChat(
             val settled = composer.onSendResult(sent, draftAtSend, revisionAtSend)
             if (settled) publishFrom(composer)
             if (!sent) {
-                attachmentError = session.actionError ?: context.getString(R.string.ui_send_failure)
+                attachmentError = when (val failure = session.actionError) {
+                    Session.UNCONFIRMED_SEND_LIMIT -> context.getString(R.string.ui_send_unconfirmed_limit)
+                    Session.MOBILE_MESSAGE_TOO_LONG -> context.getString(R.string.share_too_much_text)
+                    Session.UNCONFIRMED_SEND_MODEL_CHANGED -> context.getString(R.string.ui_retry_original_model)
+                    null -> context.getString(R.string.ui_send_failure)
+                    else -> failure
+                }
                 session.actionError = null
                 return@launch
             }
@@ -754,34 +879,35 @@ internal fun LoadedChat(
         }
     }
 
-    if (showPrivacy && !desktopControls) {
-        PrivacyDialog(
-            fromComposer = true,
-            allowAndSend = if (needsSharing && !chat.busy) ({
-                if (showPrivacy) {
-                    showPrivacy = false
-                    submit(allowAndSend = true)
-                }
-            }) else null,
-        ) { showPrivacy = false }
-    }
-
     fun selectCommand(command: SlashCommand) {
+        if (!hudOpen || command !in commands || composer.editRevision != revision || composer.text != draft) return
         CompanionHaptics.forCommand(command.effect)?.let { haptics.play(it) }
         when (val effect = command.effect) {
             SlashEffect.OpenComputer -> {
                 dictation.stop()
-                clearDraft()
+                if (SlashCommands.opensOnDraft(draft)) composer.onTypedChange("")
                 if (bot != null) onOpenComputer(bot.id)
             }
 
             SlashEffect.OpenTasks -> {
                 dictation.stop()
-                clearDraft()
+                if (SlashCommands.opensOnDraft(draft)) composer.onTypedChange("")
                 showingTasks = true
             }
 
-            is SlashEffect.Send -> submit(context.getString(effect.prompt))
+            is SlashEffect.Send -> {
+                if (attachments.isNotEmpty() || chat.shopReadOnly || sendingMessage || preparingAttachments || !currentComposer()) return
+                val prompt = context.getString(effect.prompt)
+                if (needsSharing || session.mobileSharing.choice.value !== sharing) {
+                    dictation.stop()
+                    focusManager.clearFocus()
+                    composer.council = RoomCouncilMode.OFF
+                    composer.onTypedChange(prompt)
+                    sharingDeferred = false
+                } else {
+                    submit(prompt)
+                }
+            }
         }
         hudOpen = false
     }
@@ -817,7 +943,14 @@ internal fun LoadedChat(
                     },
             ) {
                 if (home != null) {
-                    home.welcome()
+                    home.welcome {
+                        scope.isActive && composer.editRevision == revision && composer.text.isEmpty() &&
+                            attachments.isEmpty() && !preparingAttachments && !sendingMessage && !showingPlus &&
+                            !showingTasks && !showingProfile && !showingCall && !reviewingFile && filePreview == null &&
+                            !dictation.isListening.value && !dictation.isStarting.value && requestedTextImport == null &&
+                            textImport.pending == null && environment.shareInbox.pending.value == null &&
+                            session.actionErrorFlow.value == null && !session.pairingRequested.value
+                    }
                 } else {
                     val reading = LocalReading.current
                     ReadingPaper(0.26f)
@@ -847,6 +980,7 @@ internal fun LoadedChat(
                                             val freshRows = transcriptRows(
                                                 fresh.visibleTranscript(threadId),
                                                 activityDetail,
+                                                revealing,
                                             )
                                             val index = freshRows.indexOfFirst { row ->
                                                 row.id == anchor || row.containsMessage(anchor)
@@ -938,8 +1072,9 @@ internal fun LoadedChat(
                         face = remember(chat, rawTranscript) {
                             MausState.forChat(chat, rawTranscript.lastOrNull())
                         },
-                        unreadElsewhere = remember(state, chat) {
-                            (state.unreadCount - if (chat.unread) 1 else 0).coerceAtLeast(0)
+                        unreadElsewhere = remember(state.bots, state.rooms, state.messages,
+                            state.activeLeafIds, state.pendingEdits, chat.threadId) {
+                            state.unreadElsewhere(chat.threadId)
                         },
                         onBack = { leaveToRoster() },
                         onOpenThreads = {
@@ -952,8 +1087,12 @@ internal fun LoadedChat(
                             if (bot != null) onOpenComputer(bot.id)
                         },
                         onCall = {
+                            val choice = session.mobileSharing.choice.value ?: return@ChatHeader
+                            if (chat.shopReadOnly || choice.connectionId != ownerId || !currentComposer()) return@ChatHeader
+                            if (choice.allowed && choice !== sharing) return@ChatHeader
+                            dictation.stop()
                             focusManager.clearFocus()
-                            showingCall = true
+                            callRequest = choice
                         },
                         onOpenProfile = {
                             if (bot != null) {
@@ -979,6 +1118,7 @@ internal fun LoadedChat(
                     .widthIn(max = LocalReading.current?.maximum ?: CHAT_CONTENT_MAX_WIDTH),
                 name = chat.name,
                 homePrompt = home != null && chat.name == "Ken",
+                homeTools = home != null,
                 draft = draft,
                 council = composer.council.takeIf { supportsCouncil },
                 councilRoom = (chat as? Chat.RoomChat)?.room,
@@ -1046,6 +1186,23 @@ internal fun LoadedChat(
                     dictation.toggle(capturing = draft)
                 },
                 needsSharing = needsSharing,
+                sharingNotice = {
+                    if (needsSharing && !showingCall && !sharingDeferred && hasContent) {
+                        key(presentation, sharing, revision, liveEpoch) {
+                            val notice = rememberCoroutineScope()
+                            val status by session.status.collectAsState()
+                            ChatSharingNotice(
+                                recipient = recipient,
+                                paired = desktopControls,
+                                enabled = status == Session.Status.Live && sharing != null && sharing.connectionId == ownerId &&
+                                    (desktopControls || !chat.busy) && !dictationLocked && !sendingMessage && !preparingAttachments &&
+                                    (desktopControls || attachments.isEmpty()),
+                                onNotNow = { if (notice.isActive) sharingDeferred = true },
+                                onAllow = { if (notice.isActive) submit(allowAndSend = true) },
+                            )
+                        }
+                    }
+                },
                 onSend = { submit() },
                 onToggleHud = {
                     dictation.stop()
@@ -1061,15 +1218,29 @@ internal fun LoadedChat(
             )
         }
 
+        val canInterrupt = queuedSends.isEmpty() || state.liveTurns[threadId] != null ||
+            steerTarget?.tasks?.firstOrNull { it.threadId == threadId }?.mobileTurnId != null
+        val voiceEnabled = showingPlus && session.status.collectAsState().value == Session.Status.Live &&
+            !dictationLocked && canRecordVoice()
         PlusSheet(
             open = showingPlus,
-            actions = remember(chat, pendingApproval, canAddAttachment, desktopControls, canImportText) {
-                ChatActions.sheet(chat, pendingApproval, canAddAttachment, desktopControls, canImportText)
+            actions = (if (home != null) {
+                ChatActions.homeTools(desktopControls, canAddAttachment, canImportText,
+                    !preparingAttachments && !sendingMessage && !dictationLocked)
+            } else remember(chat, pendingApproval, canAddAttachment, desktopControls, canImportText, canInterrupt) {
+                ChatActions.sheet(chat, pendingApproval, canAddAttachment, desktopControls, canImportText, canInterrupt)
+            }).map { action ->
+                if (action.id == ChatActionId.VOICE_NOTE) action.copy(enabled = action.enabled && voiceEnabled) else action
             },
             onDismiss = { showingPlus = false },
             onAction = {
                 showingPlus = false
-                onAction(it)
+                onAction(it) {
+                    if (canRecordVoice() && !dictation.locksComposer()) {
+                        focusManager.clearFocus()
+                        voiceReview = VoiceReview(voiceDestination, liveEpoch, recipient)
+                    }
+                }
             },
         )
     }
@@ -1113,8 +1284,21 @@ internal fun LoadedChat(
         NativeFileReviewSheet(session = session, scope = review, onDismiss = { reviewingFile = false })
     }
 
-    if (showingCall && bot != null) {
-        CallScreen(bot = bot, onDismiss = { showingCall = false })
+    if (bot != null) callRequest?.let { choice ->
+        if (!choice.allowed) {
+            PrivacyDialog(
+                fromComposer = true,
+                canChangeSharing = {
+                    scope.isActive && callRequest === choice && session.clientEpoch.value == steerEpoch &&
+                        session.connection.value?.id == choice.connectionId &&
+                        session.mobileSharing.choice.value?.connectionId == choice.connectionId
+                },
+                directDisclosure = recipient,
+                close = { callRequest = null },
+            )
+        } else {
+            CallScreen(bot, choice, steerEpoch, onDismiss = { callRequest = null })
+        }
     }
 }
 
@@ -1160,7 +1344,7 @@ private fun ChatHeader(
     chat: Chat,
     desktopControls: Boolean,
     face: MausState,
-    unreadElsewhere: Int,
+    unreadElsewhere: Int?,
     onBack: () -> Unit,
     onWatchComputer: () -> Unit,
     onCall: () -> Unit,
@@ -1224,7 +1408,7 @@ private fun ChatHeader(
                 chat = chat,
                 size = 60.dp,
                 state = face,
-                modifier = if (chat is Chat.BotChat && desktopControls) {
+                modifier = if (chat is Chat.BotChat && (desktopControls || phoneBotLookOwner(chat.bot) != null)) {
                     Modifier
                         .clickable(role = Role.Button, onClick = onOpenProfile)
                         .semantics { contentDescription = settingsLabel }
@@ -1232,22 +1416,23 @@ private fun ChatHeader(
                     Modifier
                 },
             )
-            NamePill(chat = chat, onOpen = if (chat.supportsTasks) onOpenThreads else onOpenProfile)
+            NamePill(chat, mobile = !desktopControls, onOpen = if (chat.supportsTasks) onOpenThreads else onOpenProfile)
         }
     }
 }
 
 @Composable
-private fun BackPill(unreadElsewhere: Int, onBack: () -> Unit) {
+private fun BackPill(unreadElsewhere: Int?, onBack: () -> Unit) {
     Row(
         modifier = Modifier
             .chromeCapsule()
             .clip(CircleShape)
             .heightIn(min = MIN_TOUCH_TARGET)
             .clickable(role = Role.Button, onClick = onBack)
+            .unreadState(unreadElsewhere != 0)
             .padding(
                 start = 14.dp,
-                end = if (unreadElsewhere > 0) 10.dp else 14.dp,
+                end = if (unreadElsewhere != null && unreadElsewhere > 0) 10.dp else 14.dp,
             ),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1257,24 +1442,19 @@ private fun BackPill(unreadElsewhere: Int, onBack: () -> Unit) {
             contentDescription = stringResource(R.string.ui_back),
             modifier = Modifier.size(20.dp),
         )
-        if (unreadElsewhere > 0) {
-            Text(
-                text = "$unreadElsewhere",
-                fontSize = CompanionType.detail,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier = Modifier
-                    .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape)
-                    .defaultMinSize(minWidth = 22.dp, minHeight = 22.dp)
-                    .padding(horizontal = 7.dp, vertical = 2.dp),
-                textAlign = TextAlign.Center,
-            )
-        }
+        UnreadCount(unreadElsewhere)
     }
 }
 
+internal fun Chat.namePillSubtitle(title: String, mobile: Boolean): String {
+    if (!mobile || this !is Chat.BotChat || bot.chiefOfStaff != true || id != threadId) return title
+    val task = bot.tasks?.firstOrNull { it.threadId == threadId } ?: return title
+    if (task.titleMode == "manual") return title
+    return if (title == name || bot.hasLegacyChiefTitle(task)) "" else title
+}
+
 @Composable
-private fun NamePill(chat: Chat, onOpen: () -> Unit) {
+private fun NamePill(chat: Chat, mobile: Boolean, onOpen: () -> Unit) {
     val hasThreads = chat.supportsTasks
     Row(
         modifier = Modifier
@@ -1302,11 +1482,8 @@ private fun NamePill(chat: Chat, onOpen: () -> Unit) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
         )
-        val subtitle = if (hasThreads) chat.localizedThreadTitle() else chat.subtitle
-        val legacyChief = (chat as? Chat.BotChat)?.bot?.let {
-            it.chiefOfStaff == true && it.id == it.threadId && it.name == "Ken" && it.title == "CEO"
-        } == true && LocalCompanion.current.session.connection.collectAsState().value?.isMobileAccount == true
-        if (subtitle.isNotEmpty() && !(legacyChief && subtitle == "StartupBot")) {
+        val subtitle = chat.namePillSubtitle(if (hasThreads) chat.localizedThreadTitle() else chat.subtitle, mobile)
+        if (subtitle.isNotEmpty()) {
             Text(
                 text = subtitle,
                 fontSize = CompanionType.detail,
@@ -1407,7 +1584,12 @@ private fun BoxScope.PlusSheet(
                             color = tint.copy(alpha = alpha),
                         )
                         Text(
-                            text = action.subject?.let { stringResource(action.subtitle, it) } ?: stringResource(action.subtitle),
+                            text = when {
+                                action.id == ChatActionId.VOICE_NOTE -> stringResource(action.subtitle) + " · WAV · 01:00"
+                                action.title == R.string.chat_choose_file -> stringResource(action.subtitle) + " · MP3 · M4A · WAV"
+                                action.subject != null -> stringResource(action.subtitle, action.subject)
+                                else -> stringResource(action.subtitle)
+                            },
                             fontSize = CompanionType.detail,
                             color = secondaryTint.copy(alpha = alpha),
                         )
@@ -1442,6 +1624,10 @@ private fun ComposerStatusLine(text: String) {
 private fun ChatActionIcon(id: ChatActionId, tint: Color) {
     val modifier = Modifier.size(22.dp)
     when (id) {
+        ChatActionId.DICTATE, ChatActionId.VOICE_NOTE ->
+            Icon(painterResource(R.drawable.ic_mic), null, tint = tint, modifier = modifier)
+        ChatActionId.CONNECT_APPS ->
+            ConnectMark()
         ChatActionId.PHOTOS ->
             Icon(painterResource(R.drawable.ic_photo), null, tint = tint, modifier = modifier)
         ChatActionId.FILES, ChatActionId.PDF ->
@@ -1462,10 +1648,34 @@ private fun ChatActionIcon(id: ChatActionId, tint: Color) {
 }
 
 @Composable
+private fun ChatSharingNotice(recipient: String?, paired: Boolean, enabled: Boolean, onNotNow: () -> Unit, onAllow: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().heightIn(max = 188.dp).verticalScroll(rememberScrollState())
+            .padding(horizontal = 6.dp),
+    ) {
+        Text(when {
+            paired && recipient != null -> recipient + "\n" + stringResource(R.string.startupbot_paired_disclosure)
+            paired -> stringResource(R.string.startupbot_paired_examples)
+            recipient == null -> stringResource(R.string.startupbot_chat_disclosure)
+            else -> stringResource(R.string.startupbot_chat_recipient, recipient)
+        }, style = MaterialTheme.typography.bodySmall)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = onNotNow, modifier = Modifier.weight(1f, fill = false)) {
+                Text(stringResource(R.string.ui_not_now))
+            }
+            TextButton(onClick = onAllow, enabled = enabled, modifier = Modifier.weight(2f, fill = false)) {
+                Text(stringResource(R.string.startupbot_allow_and_send))
+            }
+        }
+    }
+}
+
+@Composable
 private fun Composer(
     modifier: Modifier = Modifier,
     name: String,
     homePrompt: Boolean,
+    homeTools: Boolean,
     draft: String,
     council: RoomCouncilMode?,
     councilRoom: com.openmausbot.companion.core.Room?,
@@ -1480,6 +1690,7 @@ private fun Composer(
     onDraftChange: (String) -> Unit,
     onToggleDictation: () -> Unit,
     needsSharing: Boolean,
+    sharingNotice: @Composable () -> Unit,
     onSend: () -> Unit,
     onToggleHud: () -> Unit,
     onCloseHud: () -> Unit,
@@ -1494,7 +1705,7 @@ private fun Composer(
     engineCanSteer: Boolean,
     queuedSends: List<QueuedSend>,
     steering: Boolean,
-    onSteer: (() -> Unit)?,
+    onSteer: ((String) -> Unit)?,
     onCancelQueued: (QueuedSend) -> Unit,
     onEditQueued: (QueuedSend) -> Unit,
     openingFileName: String?,
@@ -1502,7 +1713,8 @@ private fun Composer(
     onRemoveAttachment: (PendingMessageAttachment) -> Unit,
     onDismissError: () -> Unit,
 ) {
-    val canSend = !mobileBusy && AttachmentImportRules.canSend(draft, attachments.size, preparing, sending) &&
+    val pendingCommand = accessory == ComposerAccessory.HUD && draft == "/"
+    val canSend = !pendingCommand && !mobileBusy && AttachmentImportRules.canSend(draft, attachments.size, preparing, sending) &&
         (council == null || council == RoomCouncilMode.OFF || (draft.isNotBlank() && attachments.isEmpty()))
     val inFlight = preparing || sending
     val turn = animateFloatAsState(
@@ -1521,9 +1733,9 @@ private fun Composer(
         }
         if (dictationError != null) {
             Text(
-                text = dictationError,
+                text = dictationErrorText(dictationError),
                 fontSize = CompanionType.detail,
-                color = Color(0xFFFF9800),
+                color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(horizontal = 4.dp),
             )
         }
@@ -1562,10 +1774,11 @@ private fun Composer(
                 )
             }
         }
-        queuedSends.forEach { queued ->
+        queuedSends.forEachIndexed { index, queued ->
             QueuedSendRow(
                 send = queued,
-                onSteer = onSteer,
+                queueSize = queuedSends.size,
+                onSteer = if (index == 0 && onSteer != null) ({ onSteer(queued.queueId) }) else null,
                 steering = steering,
                 onEdit = { onEditQueued(queued) },
                 onCancel = { onCancelQueued(queued) },
@@ -1602,6 +1815,7 @@ private fun Composer(
 
             ComposerAccessory.NONE -> Unit
         }
+        if (!pendingCommand) sharingNotice()
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1624,7 +1838,12 @@ private fun Composer(
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
+                    if (homeTools && !plusOpen) Icon(
+                        painter = painterResource(R.drawable.ic_attach_file),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(22.dp),
+                    ) else Icon(
                         imageVector = Icons.Filled.Add,
                         contentDescription = null,
                         tint = if (plusOpen) {
@@ -1718,7 +1937,7 @@ private fun Composer(
                 TouchTarget(
                     onClick = onToggleDictation,
                     enabled = !preparing,
-                    contentDescription = if (dictationListening) {
+                    contentDescription = if (dictationLocked) {
                         stringResource(R.string.ui_stop_dictation)
                     } else {
                         stringResource(R.string.ui_start_dictation)
@@ -1738,7 +1957,9 @@ private fun Composer(
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
+                        if (dictationLocked && !dictationListening) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        } else Icon(
                             painter = painterResource(R.drawable.ic_mic),
                             contentDescription = null,
                             tint = if (dictationListening) Color.Red else MaterialTheme.colorScheme.onSurface,

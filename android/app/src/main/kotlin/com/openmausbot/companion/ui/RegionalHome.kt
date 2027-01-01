@@ -35,9 +35,18 @@ internal data class House(val region: String, val id: String, val name: String, 
 
 internal class HomeCatalog(source: String) {
     val regions: Map<String, List<House>>
+    private val featured: JSONObject?
+    fun orderedRegions(locale: Locale): List<Pair<String, String>> {
+        val codes = featured?.optJSONArray(locale.language)
+        val first = List(codes?.length() ?: 0) { codes?.optString(it).orEmpty() }
+        return regions.keys.filter { it != "001" }.map {
+            it to Locale.Builder().setRegion(it).build().getDisplayCountry(locale)
+        }.sortedWith(compareBy({ first.indexOf(it.first).takeIf { i -> i >= 0 } ?: Int.MAX_VALUE }, { it.second }))
+    }
     init {
         val root = JSONObject(source)
         require(root.getInt("version") == 2 && root.getInt("viewBox") == 32 && root.getString("defaultRegion") == "001")
+        featured = root.optJSONObject("featuredByLanguage")
         val designs = root.getJSONArray("designs")
         val houses = List(designs.length()) {
             val design = designs.getJSONObject(it)
@@ -92,7 +101,9 @@ internal class HomePreferences(
 
     @Composable fun selected(): House? {
         val device = deviceRegion()
-        return catalog?.select(region.ifBlank { device }, style, seed)
+        val synced = LocalAccountIcons.current?.home
+        val code = synced?.substringBefore(":") ?: region
+        return catalog?.select(code.ifBlank { device }, synced ?: style, seed)
     }
 }
 
@@ -141,17 +152,29 @@ internal fun ConnectMark() {
 
 @Composable
 private fun HouseOption(label: String, house: House, selected: Boolean, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected, role = Role.RadioButton, onClick = onClick),
+    val enabled = LocalAccountIcons.current?.saving != true
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         HouseIcon(house)
         Text(label, Modifier.weight(1f))
-        RadioButton(selected, onClick = null)
+        RadioButton(selected, onClick = null, enabled = enabled)
     }
 }
 
 @Composable
 internal fun HomeIconSettings(prefs: HomePreferences) {
     val catalog = prefs.catalog ?: return
+    val icons = LocalAccountIcons.current
+    val region = icons?.home?.substringBefore(":") ?: prefs.region
+    val style = icons?.home ?: prefs.style
+    fun choose(code: String, variant: String = "") {
+        if (icons == null) prefs.choose(code, variant)
+        else icons.choose("home", when {
+            variant.isNotEmpty() -> variant
+            code.isEmpty() -> ""
+            else -> catalog.select(code, "", prefs.seed).id
+        })
+    }
     val selected = prefs.selected() ?: return
     val locale = LocalConfiguration.current.locales[0]
     val description = if (selected.region == "001") {
@@ -160,19 +183,15 @@ internal fun HomeIconSettings(prefs: HomePreferences) {
         val name = Locale.Builder().setRegion(selected.region).build().getDisplayCountry(locale)
         name + " · " + selected.name
     }
-    var open by remember { mutableStateOf(false) }
-    TextButton(onClick = { open = true }, modifier = Modifier.semantics { stateDescription = description }) {
+    var open by remember(icons) { mutableStateOf(false) }
+    TextButton(enabled = icons == null || icons.snapshot != null, onClick = { open = true }, modifier = Modifier.semantics { stateDescription = description }) {
         HouseIcon(selected)
         Spacer(Modifier.width(8.dp))
         Text(stringResource(R.string.hub_home_icon))
     }
     if (!open) return
     val device = prefs.deviceRegion()
-    val options = remember(catalog, locale) {
-        catalog.regions.keys.filter { it != "001" }.associateWith {
-            Locale.Builder().setRegion(it).build().getDisplayCountry(locale)
-        }.toList().sortedBy { it.second }
-    }
+    val options = remember(catalog, locale) { catalog.orderedRegions(locale) }
     var query by remember { mutableStateOf("") }
     AlertDialog(onDismissRequest = { open = false },
         title = { Text(stringResource(R.string.hub_home_icon)) },
@@ -180,29 +199,44 @@ internal fun HomeIconSettings(prefs: HomePreferences) {
         text = {
             LazyColumn(Modifier.selectableGroup()) {
                 item {
-                    Text(stringResource(R.string.hub_home_local))
+                    if (icons == null) Text(stringResource(R.string.hub_home_local))
                     if (selected.region != "001") {
                         Text(stringResource(R.string.hub_home_style), style = MaterialTheme.typography.titleSmall)
+                        val automatic = catalog.select(selected.region, "", prefs.seed)
+                        val suggestsPreset = icons != null && region.isNotEmpty()
+                        if (suggestsPreset) {
+                            TextButton(onClick = { choose(region, automatic.id) }, enabled = icons?.saving != true) {
+                                HouseIcon(automatic)
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.hub_home_auto_style) + " · " + automatic.name)
+                            }
+                        }
                         Column(Modifier.selectableGroup()) {
-                            HouseOption(stringResource(R.string.hub_home_auto_style),
-                                catalog.select(selected.region, "", prefs.seed), prefs.style != selected.id) { prefs.choose(prefs.region) }
+                            if (!suggestsPreset) {
+                                HouseOption(stringResource(R.string.hub_home_auto_style),
+                                    automatic, style != selected.id) { choose(region) }
+                            }
                             catalog.regions.getValue(selected.region).forEach { house ->
-                                HouseOption(house.name, house, prefs.style == house.id) { prefs.choose(prefs.region, house.id) }
+                                HouseOption(house.name, house, (suggestsPreset && selected.id == house.id) || style == house.id) {
+                                    choose(region, house.id)
+                                }
                             }
                         }
                     }
                     OutlinedTextField(query, { query = it }, singleLine = true,
                         label = { Text(stringResource(R.string.hub_home_region)) })
                     HouseOption(stringResource(R.string.share_automatic), catalog.select(device, "", prefs.seed),
-                        prefs.region.isEmpty()) { prefs.choose("") }
+                        region.isEmpty()) { choose("") }
                     HouseOption(stringResource(R.string.hub_home_neutral), catalog.select("001", "", prefs.seed),
-                        prefs.region == "001") { prefs.choose("001") }
+                        region == "001") { choose("001") }
                 }
                 items(options.filter { (code, name) ->
-                    code.contains(query.trim(), true) || name.contains(query.trim(), true)
+                    code.contains(query.trim(), true) || name.contains(query.trim(), true) ||
+                        (code == "GB" && query.trim().equals("UK", true)) ||
+                        catalog.regions.getValue(code).any { it.name.contains(query.trim(), true) }
                 }, key = { it.first }) { (code, name) ->
-                    HouseOption(name, catalog.select(code, "", prefs.seed), prefs.region == code) {
-                        prefs.choose(code)
+                    HouseOption(name, if (code == selected.region) selected else catalog.select(code, "", prefs.seed), region == code) {
+                        if (region != code) choose(code)
                         query = ""
                     }
                 }

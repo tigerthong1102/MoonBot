@@ -425,6 +425,101 @@ final class StoreTests: XCTestCase {
         XCTAssertEqual(state.hasMore[id], true)
     }
 
+    func testSelectedAccountThreadRetainsScrollbackOnlyWhenItsPageIsDeferredAndTaskUnchanged() throws {
+        var bot = try XCTUnwrap(fleet().bots.first)
+        let id = bot.threadId
+        var task = BotTask(threadId: id, title: "Chat", createdAt: 1)
+        bot.tasks = [task]
+        bot.messages = nil
+        bot.hasMore = nil
+        bot.activeLeafId = nil
+        var state = CompanionState()
+        state.hydrate(Fleet(bots: [bot], groups: []))
+        XCTAssertFalse(state.hasLoadedPage(forThread: id))
+        var reply = message("reply", at: 2)
+        reply.parentId = "older"
+        state.merge(ThreadPage(messages: [reply], hasMore: true, activeLeafId: reply.id), intoThread: id)
+        state.prepend(ThreadPage(messages: [message("older")], hasMore: false), toThread: id)
+        func refresh(_ next: Bot) -> CompanionState {
+            var refreshed = state
+            XCTAssertTrue(refreshed.hydrate(Fleet(bots: [next], groups: []), ifCursorMatches: nil, retainingAccountHistory: true))
+            return refreshed
+        }
+        let retained = refresh(bot)
+        XCTAssertEqual(retained.visibleTranscript(forThread: id).map(\.id), ["older", "reply"])
+        XCTAssertEqual(retained.activeLeafIds[id], reply.id)
+        XCTAssertEqual(retained.hasMore[id], false)
+
+        var cleared = bot
+        cleared.messages = []
+        cleared.hasMore = false
+        let empty = refresh(cleared)
+        XCTAssertTrue(empty.hasLoadedPage(forThread: id))
+        XCTAssertTrue(empty.transcript(forThread: id).isEmpty)
+        XCTAssertNil(empty.activeLeafIds[id])
+
+        var changed = bot
+        task.updatedAt = 3
+        changed.tasks = [task]
+        var removed = bot
+        removed.tasks = []
+        var hidden = bot
+        hidden.hidden = true
+        var replaced = bot
+        replaced.id = "another-bot"
+        for next in [changed, removed, hidden, replaced] {
+            let refreshed = refresh(next)
+            XCTAssertFalse(refreshed.hasLoadedPage(forThread: id))
+            XCTAssertTrue(refreshed.transcript(forThread: id).isEmpty)
+            XCTAssertNil(refreshed.activeLeafIds[id])
+        }
+    }
+
+    func testReadingASiblingRetainsItsPagesUntilTheTranscriptChanges() throws {
+        var bot = try XCTUnwrap(fleet().bots.first)
+        let id = bot.threadId
+        var task = BotTask(threadId: id, title: "Chat", createdAt: 1, unread: true, unreadCount: 2,
+                           unreadThroughId: "b-answer", unreadThroughAt: 2)
+        var reply = message("b-answer", at: 2)
+        reply.parentId = "a"
+        bot.tasks = [task]
+        bot.messages = [reply]
+        bot.hasMore = true
+        bot.activeLeafId = reply.id
+        var state = CompanionState()
+        state.hydrate(Fleet(bots: [bot], groups: []))
+        state.prepend(ThreadPage(messages: [message("a")], hasMore: false), toThread: id)
+        bot.threadId = "other"
+        bot.messages = []
+        bot.activeLeafId = nil
+        func refresh(_ next: BotTask) -> CompanionState {
+            var refreshed = state
+            bot.tasks = [next]
+            XCTAssertTrue(refreshed.hydrate(Fleet(bots: [bot], groups: []), ifCursorMatches: nil, retainingAccountHistory: true))
+            return refreshed
+        }
+        task.unreadCount = 1
+        task.lastReadMessageId = "a"
+        state = refresh(task)
+        XCTAssertEqual(state.messages[id]?.map(\.id), ["a", "b-answer"])
+        task.unread = false
+        task.lastReadMessageId = reply.id
+        task.unreadCount = nil
+        task.unreadThroughId = nil
+        task.unreadThroughAt = nil
+        state = refresh(task)
+        XCTAssertEqual(state.messages[id]?.map(\.id), ["a", "b-answer"])
+        XCTAssertEqual(state.hasMore[id], false)
+        XCTAssertEqual(state.activeLeafIds[id], reply.id)
+        XCTAssertEqual(state.bots.first?.tasks?.first?.unread, false)
+        var changed = task
+        changed.updatedAt = 3
+        XCTAssertFalse(refresh(changed).hasLoadedPage(forThread: id))
+        task.unread = true
+        task.unreadThroughId = "new-answer"
+        XCTAssertFalse(refresh(task).hasLoadedPage(forThread: id))
+    }
+
     func testAccountRefreshKeepsLoadedPagesOnlyAcrossMatchingHistory() throws {
         var bot = try XCTUnwrap(fleet().bots.first)
         let id = bot.threadId
@@ -864,6 +959,36 @@ final class StreamingTests: XCTestCase {
             state.apply(.runtime(RuntimeEvent(type: ending, threadId: "t1", delta: nil, streamKind: nil)))
             XCTAssertNil(state.streaming["t1"], "\(ending) should end the live bubble")
         }
+    }
+
+    func testOnlyAnExplicitPlanOnlyAccountReplacesTheEmptyRoster() throws {
+        var state = CompanionState()
+        let plan = try JSONDecoder().decode(Fleet.self, from: Data(#"{"bots":[],"groups":[],"planOnly":true}"#.utf8))
+        state.hydrate(plan)
+        XCTAssertTrue(state.planOnly)
+        for json in [#"{"bots":[],"groups":[]}"#, #"{"planOnly":"true"}"#] {
+            state.hydrate(try JSONDecoder().decode(Fleet.self, from: Data(json.utf8)))
+            XCTAssertFalse(state.planOnly)
+        }
+    }
+
+    func testDelayedCompletionCannotClearTheNextTurn() throws {
+        var state = CompanionState()
+        let start = try JSONDecoder().decode(RuntimeEvent.self, from: Data(
+            #"{"type":"turn.started","threadId":"t1","turnId":"B"}"#.utf8))
+        state.apply(.runtime(RuntimeEvent(type: "turn.started", threadId: "t1", turnId: "A")))
+        state.apply(delta("Reply A"))
+        state.apply(.runtime(start))
+        state.apply(delta("Reply B"))
+        state.apply(.runtime(start))
+        state.apply(.runtime(RuntimeEvent(type: "turn.completed", threadId: "t1", turnId: "A")))
+        XCTAssertEqual(state.liveTurns["t1"], "B")
+        XCTAssertEqual(state.streaming["t1"], "Reply B")
+        state.apply(.runtime(RuntimeEvent(type: "turn.completed", threadId: "t1", turnId: "B")))
+        XCTAssertNil(state.liveTurns["t1"])
+        state.apply(.runtime(start))
+        state.resetCursor("new:0")
+        XCTAssertTrue(state.liveTurns.isEmpty)
     }
 
     func testThreadsStreamIndependently() {

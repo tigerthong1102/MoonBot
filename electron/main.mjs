@@ -10,7 +10,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { createPublicationReviewOwner } from "./publication-review-owner.mjs";
 import { showInboxReview } from "./twin-inbox-review-window.mjs";
 import { receiveTwinReview } from "./twin-owner-review.mjs";
-import { inboxProof, startInboxAuthority } from "./twin-inbox-authority.mjs";
+import { inboxProof, startInboxAuthority, twinSettingsProof } from "./twin-inbox-authority.mjs";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -1076,7 +1076,7 @@ async function startServerOn(port, dataDir = runningDataDir ?? startupEnvironmen
     // Fail-closed until this process sends the private connection; never a descriptor inherited from the shell.
     OMB_DESKTOP_PARENT: "1",
     OMB_DISABLE_MODEL_MANIFEST_FETCH: "1",
-    OMB_DISABLE_ANNOUNCEMENTS: "1",
+    OMB_DISABLE_ANNOUNCEMENTS: "1", STARTUPBOT_KEN_WELCOME: process.env.OMB_SMOKE_TEST === "1" || process.env.CI || process.env.OMB_DISABLE_ANNOUNCEMENTS === "1" || process.env.STARTUPBOT_KEN_WELCOME === "0" ? "0" : "1",
     OMB_EXTENSION_IDS: extensionIds(process.env, app.isPackaged),
     OMB_DESKTOP_LAUNCH_ID: desktopLaunchId, ...(nativeText.prefs.analytics() === false ? { OMB_USAGE_DATA_OPTED_OUT: "1" } : {}),
     OMB_STATIC_DIR: path.join(process.resourcesPath, "ui"),
@@ -1484,6 +1484,7 @@ function activeOrigin() {
 }
 
 const inbox = createPersonalInbox({ safeStorage,
+  planCredentials: app.isPackaged ? { read: () => secureCredentialState?.read(), update: updateSecureCredentialDocument } : undefined,
   window: () => mainWindow && !mainWindow.isDestroyed() ? mainWindow : createWindow(), locale: nativeText.intlTag, languageKey: nativeText.language,
   isLocal: win => senderIsLocal({ sender: win.webContents }), showLocal: () => switchEnvironment(LOCAL_ID), inboxProof: (path, body) => inboxProof(serverProc, path, body), localRequest: (...args) => localServerRequest(...args),
   localRuntime: () => serverReady ? serverProc : null, translate: (key, params) => nativeT(key, params),
@@ -1920,6 +1921,7 @@ function createWindow({ deferNavigation = false } = {}) {
       preload: path.join(__dirname, "preload.cjs"),
       additionalArguments: [...desktopCompanionRendererArguments(rendererOrigin(), desktopRemoteAccess),
         ...(process.env.STARTUPBOT_MOBILE_DESKTOP_HANDOFF === "1" ? ["--startupbot-mobile-handoff"] : []),
+        ...(inbox.directAccountEnabled ? ["--startupbot-direct-account"] : []),
         ...(inbox.sharedAccountEnabled ? ["--startupbot-shared-account"] : inbox.origin() ? ["--startupbot-personal-inbox"] : []),
         ...(app.isPackaged && !desktopRemoteAccess ? ["--omb-company-desktop=1"] : []), `--omb-app-version=${app.getVersion()}`, ...(linuxSoftwareRendering ? [SOFTWARE_RENDERING_ARG] : [])],
     },
@@ -2550,6 +2552,7 @@ const savedWorkspace = id => {
 const cloudLook = createCloudLook({ store: lookFile(() => path.join(app.getPath("userData"), cloudTarget(process.env).look), fs), accountId: () => cloudAccount?.state().account?.id ?? null,
   homeEntry: cloudHomeEntry, saveEntry: (origin, look) => persistEnvironments(withEnvironmentLook(environmentsState, origin, look)), listedName: () => homeLook(cloudAccount?.state())?.name ?? null });
 const cloudBuy = installCloudBuy({ ipcMain, guard: localWorkspaceOnly, client: ensureCloudAccount, offersReady: cloudOffersReady, clipboard, look: cloudLook });
+inbox.installPlanChat(ipcMain, localWorkspaceOnly);
 const settingsFile = createSettingsFile({ here: () => localPageShown({ remoteAccess: Boolean(desktopRemoteAccess), pageUrl: mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents.getURL() : "", localOrigin: rendererOrigin(), homePath: HOME_SCREEN_PATH }), dataDir: () => runningDataDir ?? startupEnvironmentDir(environmentsState, desktopDataDir()), request: (...args) => localServerRequest(...args), shell, dialog, fs, t: nativeT, log: slog }); const localServerRequest = (route, init = {}) => (serverProc && serverReady ? fetch(`http://127.0.0.1:${SERVER_PORT}${route}`, { ...init, redirect: "error", credentials: "omit", headers: { ...init.headers, [DESKTOP_MUTATION_HEADER]: desktopMutationToken } }) : Promise.reject(new Error("not running"))); launchRecord.deliverWith((part) => localServerRequest("/api/diagnostics/launch", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(part), signal: AbortSignal.timeout(5_000) }).then((res) => res.json()));
 const extensionLogin = installExtensionLogin({ ipcMain, guard: localWorkspaceOnly, local: localServerRequest, log: slog, recordStore: jsonFile(path.join(app.getPath("userData"), "extension-grants.json")), fetch, cookieFetch: (...args) => session.defaultSession.fetch(...args),
   account: () => cloudAccount, environments: () => environmentsState.environments, myCloud, cloudAsleep: () => cloudPower.asleep(), lending: () => ({ environment: lendingTarget.environment(), sharing: computerSharing }) });
@@ -2824,11 +2827,11 @@ app.whenReady().then(async () => { launchRecord.mark("ready");
     }
   }
   installServerSessions({ app, defaultSession: session.defaultSession, serverPort: () => SERVER_PORT,
-    profileReadProof: details => {
+    settingsProof: (details, path) => {
       const contents = mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents;
       if (!serverReady || !serverProc || !contents || details.webContentsId !== contents.id ||
           details.frame !== contents.mainFrame || details.initiatorOrigin !== rendererOrigin() || details.resourceType !== "xhr" || !senderIsLocal({ sender: contents })) return {};
-      return inboxProof(serverProc, "/api/ai-twin");
+      return twinSettingsProof(serverProc, path, details.method, details.uploadData);
     },
     ownerToken: () => (app.isPackaged && serverReady ? desktopMutationToken : null) });
   if (app.isPackaged) app.setAsDefaultProtocolClient("startupbot");

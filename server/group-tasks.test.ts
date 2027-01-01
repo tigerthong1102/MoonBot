@@ -15,6 +15,9 @@ async function freshStore() {
 }
 
 afterEach(async () => {
+  const { flushNativeLogs } = await import("./drivers/native.ts");
+  process.off("exit", flushNativeLogs);
+  flushNativeLogs();
   const { closeMessageDb } = await import("./message-db.ts");
   closeMessageDb();
   vi.unstubAllEnvs();

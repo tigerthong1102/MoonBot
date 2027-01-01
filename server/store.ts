@@ -1,5 +1,6 @@
 /* Modified for StartupBot. */ import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { createStoreThreadReads } from "./store-thread-reads.ts";
+import { addSettledUsage, type SettledUsage } from "../shared/task-usage.ts";
 import { createHash } from "node:crypto";
 import { activeMessagePath, boundedActivePath, boundedCompleteEvidence, chargeCachedTwinHistory } from "./bounded-active-path.ts";
 import { join } from "node:path"; import { isDeepStrictEqual } from "node:util";
@@ -25,7 +26,7 @@ import { workspaceDir } from "./workspace.ts"; import { createThreadOwnerIndex, 
 import type { Destination } from "./surface.ts";
 import { newId, type ModelSelection } from "./contracts.ts";
 import { pickBotName } from "./names.ts";
-import { rotationColor } from "./bot-look.ts";
+import { personalLook, rotationColor } from "./bot-look.ts";
 import { redactBotAuthored } from "./message-redaction.ts";
 import { AVATAR_FOCUS_CENTER, AVATAR_ZOOM_MIN, botAvatarProfile, clampAvatarFocus, clampAvatarZoom } from "../shared/bot-avatar.ts";
 import { approvalModeFor, botLevelOnItsEngine, isApprovalMode, modelSwitchNeedsAsk, threadApproval, type ApprovalMode } from "../shared/approval-mode.ts";
@@ -1264,7 +1265,7 @@ export class Store {
         const createdAt = Date.now();
         const modelSelection = this.newBotSelection(operation.fields.modelSelection);
         next = { id: operation.botId, threadId: operation.threadId, name: operation.fields.name,
-          title: "", description: "", soul: "", notifications: true, color: rotationColor(nextBots.length), unread: false,
+          title: "", description: "", soul: "", notifications: true, color: rotationColor(nextBots.length), mascotBody: operation.fields.mascotBody ?? personalLook(nextBots, botOwner(chief)).mascotBody, unread: false,
           resumeCursors: {}, createdAt, ...operation.fields, ...avatar, modelSelection,
           ...workBotPermissions.bot,
           ...(!request.workBotOffer && newBotApproval ? { approvalMode: newBotApproval, autoApprove: newBotApproval === "auto" } : {}),
@@ -1755,37 +1756,11 @@ export class Store {
   addTaskUsage(
     botId: string,
     threadId: string,
-    turn: { input?: number; output?: number; cachedInput?: number; costUsd: number | null; context?: { tokens?: number; window?: number } },
+    turn: SettledUsage,
   ): TaskUsage | null {
     const task = this.taskByThread(botId, threadId);
     if (!task) return null;
-    const prev: TaskUsage = { input: 0, output: 0, costUsd: null, turns: 0, ...task.usage };
-    const cost = typeof turn.costUsd === "number" && Number.isFinite(turn.costUsd) ? turn.costUsd : null;
-    const prevCost = typeof prev.costUsd === "number" ? prev.costUsd : null;
-    // Providers occasionally report NaN or a negative on a partial turn.
-    const clean = (n: number | undefined) => (typeof n === "number" && Number.isFinite(n) ? Math.max(0, Math.trunc(n)) : 0);
-    const cachedKnown = typeof prev.cachedInput === "number" || typeof turn.cachedInput === "number";
-    const prevInput = clean(prev.input);
-    const turnInput = clean(turn.input);
-    const nextCachedInput = Math.min(clean(prev.cachedInput), prevInput)
-      + Math.min(clean(turn.cachedInput), turnInput);
-    const contextTokens = clean(turn.context?.tokens);
-    const contextWindow = clean(turn.context?.window);
-    task.usage = {
-      input: prevInput + turnInput,
-      output: prev.output + clean(turn.output),
-      ...(cachedKnown ? { cachedInput: nextCachedInput } : {}),
-      costUsd: cost === null ? prevCost : (prevCost ?? 0) + cost,
-      turns: prev.turns + 1,
-      lastTurn: {
-        input: turnInput, output: clean(turn.output),
-        ...(typeof turn.cachedInput === "number" ? { cachedInput: Math.min(clean(turn.cachedInput), turnInput) } : {}),
-        costUsd: cost,
-      },
-      ...(contextTokens > 0
-        ? { context: { tokens: contextTokens, ...(contextWindow > 0 ? { window: contextWindow } : {}) } }
-        : prev.context ? { context: prev.context } : {}),
-    };
+    task.usage = addSettledUsage(task.usage, turn);
     saveRegistryFor("bots.json", "the thread's usage", () => this.saveBotThread(botId, threadId, "later"));
     this.emit({ type: "bot", botId, threadId });
     return task.usage;
@@ -2234,6 +2209,6 @@ export class Store {
   /** A new place's first bot is its MausBot and its Chief; a Team Cloud's (`defaultBot: false`) is the team's Chief only. */
   seedIfEmpty({ defaultBot = true, intro, language }: { language?: string; defaultBot?: boolean; intro?: DefaultBotIntro } = {}) {
     if (!this.needsSeed()) return;
-    if (defaultBot) createDefaultBot(this, { language, chief: (id) => this.setChiefOfStaff(id), ...(intro ? { intro } : {}) }); else this.setChiefOfStaff(this.createBot({ name: DEFAULT_BOT_NAME, title: CEO_TITLE, visibility: "everyone" }).id);
+    if (defaultBot) createDefaultBot(this, { language, chief: (id) => this.setChiefOfStaff(id), ...(intro ? { intro } : {}) }); else this.setChiefOfStaff(this.createBot({ name: DEFAULT_BOT_NAME, title: CEO_TITLE, visibility: "everyone", mascotBody: personalLook(this.bots, null, language).mascotBody }).id);
   }
 }

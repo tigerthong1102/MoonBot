@@ -138,6 +138,57 @@ test("erasing browser history invalidates stale paid work before any dispatch or
   assert.equal(calls.length, 1);
 });
 
+test("a companion cannot spend a draft or continue a conversation after another session erases history", async (t) => {
+  const f = await startMobileFixture();
+  const { s, ai, calls } = inferenceFixture();
+  t.after(async () => {
+    await f.close();
+    s.db.close();
+  });
+  bindIssuer(s, f.settings.accountOrigin);
+  f.settings.commercial = consumption(s, ai, ["a"]);
+  const cookie = await f.login("a");
+  const email = "a@example.test";
+  await f.call("/code", null, { email });
+  const { token } = await (await f.call("/login", null, { email, otp: "12345678", client: "companion" })).json();
+  const send = (route, body, generation) => fetch(f.url + "/api/commercial-" + route, {
+    method: "POST",
+    headers: {
+      authorization: "Bearer " + token, "content-type": "application/json",
+      ...(generation !== undefined && { "x-startupbot-history-generation": String(generation) }),
+    },
+    body: JSON.stringify(body),
+  });
+  const { period, models } = f.settings.commercial.usage("a");
+  const plan = { account: "a", period, model: models[0] };
+  const chat = { ...plan, kind: "chat", operation: "step", budget: 50000, task: randomUUID(), text: "First", step: 0 };
+  const first = await send("work", chat, 0);
+  assert.equal(first.status, 200);
+  const { continuation } = await first.json();
+  assert.ok(continuation);
+  const erase = await f.call("/history/erase", cookie, {
+    account: "a", historyGeneration: 0, confirm: "erase-standalone-history",
+  });
+  assert.equal(erase.status, 200);
+  const { historyGeneration } = await erase.json();
+  assert.equal(historyGeneration, 1);
+  const next = { ...chat, step: 1, text: "Continue", continuation };
+  const draft = { ...plan, id: randomUUID(), text: "Old draft" };
+  for (const generation of [undefined, 0, "01", "invalid"]) {
+    for (const [route, body] of [["work", next], ["draft", draft]]) {
+      const result = await send(route, body, generation);
+      assert.equal(result.status, 409);
+      assert.equal(typeof (await result.json()).error, "string");
+    }
+  }
+  assert.equal((await send("work", { ...next, historyGeneration: 0 }, 1)).status, 409);
+  assert.equal(calls.length, 1);
+  assert.equal(s.active("a").pending, 0);
+  assert.equal((await send("draft", { ...draft, id: randomUUID(), text: "Fresh" }, 1)).status, 200);
+  assert.equal((await send("work", { ...chat, task: randomUUID() }, 1)).status, 200);
+  assert.equal(calls.length, 3);
+});
+
 test("displayed spending headroom includes the staging key, customer ceiling, holds, windows and suspensions", async () => {
   const { s, ai } = inferenceFixture();
   const snapshot = () => consumption(s, ai, ["a"]).usage("a");

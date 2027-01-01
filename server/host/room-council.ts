@@ -1,18 +1,27 @@
-import { kenRoomStatus } from "../ken-room-status.ts";
+import { kenRoomCheckpoint } from "../ken-room-status.ts";
 import { randomUUID } from "node:crypto";
 import type { BotRecord, Store } from "../store.ts";
 import type { ProviderInstance } from "../contracts.ts";
 import { boardChair, boardLeader, runCouncil, type CouncilMember } from "../room-council.ts";
 import { serverLine } from "../server-lines.ts";
+import { UsdTotal } from "../prices.ts";
+import { RunBudgetReached } from "../cap-tokens.ts";
 import { measuredSpend } from "../model-prices.ts";
 import type { PriceList } from "../prices.ts";
 import type { UsageRow, UsageTrigger } from "../usage-ledger.ts";
-import type { UsageCapsConfig } from "../usage-caps-config.ts";
+import { CAP_FIELDS, effectiveCaps, type UsageCapsConfig } from "../usage-caps.ts";
+
+export function hasSharedCouncilCap(caps: UsageCapsConfig | undefined, monthlyUsd?: number, env = process.env) {
+  if ((monthlyUsd ?? 0) > 0) return true;
+  const { stops, server } = effectiveCaps(caps, env);
+  return stops === "everything" && CAP_FIELDS.some(({ field }) => (server[field] ?? 0) > 0);
+}
 
 interface CouncilInput {
   store: Store; threadId: string; messageId: string; language?: string; signal: AbortSignal; chairId?: string;
   members: BotRecord[]; selectedCount?: number; botIds: Set<string>; question: { question: string; critique: boolean; board?: boolean; twin?: boolean }; twinAnswer?(): string | undefined; trigger?: UsageTrigger;
   eligible(id: string): { bot: BotRecord; instance: ProviderInstance; model: string; seat: CouncilMember["seat"]; call: NonNullable<ProviderInstance["generateText"]> } | undefined;
+  sharedCap: boolean;
   checkBudget(id: string): void; cap(): UsageCapsConfig["run"]; prices(): PriceList | null;
   book(row: Omit<UsageRow, "at" | "costSource">, tokensReported: boolean): void;
   refreshUsage(): Promise<void>;
@@ -21,7 +30,7 @@ interface CouncilInput {
 export type Meter = Pick<CouncilInput, "threadId" | "trigger" | "eligible" | "checkBudget" | "book" | "prices" | "cap" | "refreshUsage">;
 
 export function meteredCouncil(input: Meter, checkStatus: () => void, timeoutMs = 120000) {
-  const councilUsage: { tokens: number | null; usd: number | null } = { tokens: 0, usd: 0 };
+  const councilUsage: { tokens: number | null; usd: UsdTotal | null } = { tokens: 0, usd: new UsdTotal() };
   return async (writer: NonNullable<ReturnType<Meter["eligible"]>>, prompt: string, signal: AbortSignal) => {
     const live = input.eligible(writer.bot.id);
     if (!live || live.model !== writer.model || live.instance !== writer.instance ||
@@ -35,7 +44,7 @@ export function meteredCouncil(input: Meter, checkStatus: () => void, timeoutMs 
       input.checkBudget(writer.bot.id);
       const cap = input.cap();
       if ((cap?.tokens && (councilUsage.tokens === null || councilUsage.tokens >= cap.tokens)) ||
-          (cap?.usd && (councilUsage.usd === null || councilUsage.usd >= cap.usd))) throw new Error("Council budget reached");
+          (cap?.usd && (councilUsage.usd === null || councilUsage.usd.reaches(cap.usd)))) throw new RunBudgetReached("Council budget reached");
     };
     checkBudget();
     let reported = false;
@@ -51,7 +60,8 @@ export function meteredCouncil(input: Meter, checkStatus: () => void, timeoutMs 
             input: usage.input ?? 0, output: usage.output ?? 0, cachedInput: usage.cachedInput,
             costUsd: usage.costUsd ?? null, trigger: input.trigger ?? { kind: "owner" as const } };
           councilUsage.tokens = councilUsage.tokens === null || tokens === null ? null : councilUsage.tokens + tokens;
-          councilUsage.usd = councilUsage.usd === null || cost === null ? null : councilUsage.usd + cost;
+          if (cost === null || (typeof cost === "number" && (!Number.isFinite(cost) || cost < 0))) councilUsage.usd = null;
+          else councilUsage.usd?.add(cost);
           input.book(row, tokens !== null);
         },
       });
@@ -72,9 +82,10 @@ export function meteredCouncil(input: Meter, checkStatus: () => void, timeoutMs 
 export async function invokeRoomCouncil(input: CouncilInput) {
   const readStatus = () => {
     const group = input.store.groupByThread(input.threadId);
-    return group && kenRoomStatus(input.store, group.id, input.threadId, input.messageId);
+    return group && kenRoomCheckpoint(input.store, group.id, input.threadId);
   };
   const checkpoint = readStatus();
+  const status = checkpoint?.facts(input.messageId);
   const checkStatus = () => {
     if (!checkpoint || readStatus()?.revision !== checkpoint.revision) throw new Error("Task status changed");
   };
@@ -100,7 +111,8 @@ export async function invokeRoomCouncil(input: CouncilInput) {
   }
 
   for (const candidate of candidates) input.botIds.add(candidate.id);
-  await runCouncil({ ...input.question, status: checkpoint?.facts, ownerBrief, selectedCount: input.selectedCount, members: candidates, chairId: input.chairId, signal: input.signal, language: input.language,
+  const cap = input.cap();
+  await runCouncil({ ...input.question, serialize: input.sharedCap || !!(cap?.tokens || cap?.usd), status, ownerBrief, selectedCount: input.selectedCount, members: candidates, chairId: input.chairId, signal: input.signal, language: input.language,
     notice: body => { input.store.appendMessage(input.threadId, { role: "bot", kind: "activity", replyToId: input.messageId, tool: { name: body, ok: false } }); },
     post: (member, phase, body) => {
       checkStatus();

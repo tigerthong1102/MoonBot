@@ -23,17 +23,18 @@ export function trialAnswer(prompt, language) {
     ? "Same-day delivery in the city for orders placed before 2 pm." : "Sample message received. Nothing was sent to Zalo.");
 }
 
-export function saveTrialTurn(db, owner, body, answer, shopLink=false) {
+export function saveTrialTurn(db, owner, body, answer, {shopLink,models,config}) {
   const {thread,id,prompt} = body;
   const previous = db.prepare("SELECT thread,prompt,answer,state FROM mobile_turns WHERE owner=? AND id=?").get(owner,id);
   if (previous) {
     if (previous.thread!==thread || previous.prompt!==prompt || previous.state!=="zalo_trial") throw new Fault(409,"request_exists");
+    if (body.model !== undefined && models.turn.get(owner,id)?.model !== body.model) throw new Fault(409,"request_conflict");
     return previous.answer;
   }
   if (body.expectedLast !== undefined && !currentTurn(db,owner,thread,body.expectedLast)) throw new Fault(409,"history_changed");
+  const policy = body.model === undefined ? null : models.resolve(config,body.model);
   const now = Date.now();
   if (!db.prepare("SELECT 1 FROM mobile_threads WHERE owner=? AND id=?").get(owner,thread)) {
-    if (db.prepare("SELECT count(*) n FROM mobile_threads WHERE owner=?").get(owner).n >= 50) throw new Fault(409,"history_full");
     db.prepare("INSERT INTO mobile_threads VALUES (?,?,?,?)").run(owner,thread,shopLink?"Zalo · Kết nối":"Zalo Bot · Demo",now);
   }
   const state = db.prepare("SELECT count(*) n, max(created) latest, max(state IN ('running','stopping')) busy FROM mobile_turns WHERE owner=? AND thread=?").get(owner,thread);
@@ -43,6 +44,7 @@ export function saveTrialTurn(db, owner, body, answer, shopLink=false) {
   if (!shopLink) answer = trialOrders(db,owner,thread,{id,prompt,created:at}) ?? answer;
   db.prepare("INSERT INTO mobile_turns(owner,thread,id,prompt,answer,state,created) VALUES(?,?,?,?,?,'zalo_trial',?)")
     .run(owner,thread,id,prompt,answer,at);
+  if (policy) models.record.run(owner,id,policy.model,models.signature(policy));
   db.prepare("UPDATE mobile_threads SET updated=? WHERE owner=? AND id=?").run(at,owner,thread);
   return answer;
 }

@@ -72,13 +72,30 @@ class OpenMausApp : Application() {
         permissions = CompanionPermissions(this)
         onboarding = OnboardingPreferences(this)
         val sharing = getSharedPreferences("startupbot.mobile.chat.sharing", MODE_PRIVATE)
+        val pairingTokens = KeystoreTokenStore(this)
         session = Session(
             scope = appScope,
             connectionStore = DataStoreConnectionStore(this),
-            tokenStore = KeystoreTokenStore(this),
+            deviceReferences = { owner,chief,question ->
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching {
+                        val file=owner.database(noBackupFilesDir)
+                        if (!file.exists()) emptyList() else com.openmausbot.companion.storage.PhoneTwinChat(file).use {
+                            it.memory.recall(if (chief) "ken" else "personal",question)
+                        }
+                    }.getOrDefault(emptyList())
+                }
+            },
+            tokenStore = pairingTokens,
+            forgetBotLooks = { id ->
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    com.openmausbot.companion.ui.PhoneBotLooks.forget(this@OpenMausApp, id)
+                }
+            },
             mobileSharing = com.openmausbot.companion.core.MobileChatSharing(
                 read = { sharing.getString(it, null) },
                 write = { key, value -> sharing.edit().putString(key, value).apply() },
+                readPairing = pairingTokens::read,
             ),
             onboardingStore = onboarding,
             deviceNameProvider = {

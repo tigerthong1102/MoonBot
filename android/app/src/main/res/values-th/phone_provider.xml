@@ -1,0 +1,30 @@
+<resources>
+    <string name="plus_api_fallback">API สำรอง</string>
+    <string name="plus_api_fallback_hint">เฉพาะแชตนี้ เมื่อโควตาหมด ระบบจะเปิดแชต API ใหม่ก่อนส่ง โดยไม่ส่งต่อเนื้อหาใด ๆ การใช้ API อาจมีค่าใช้จ่าย</string>
+    <string name="plus_image_model">เลือกรุ่นที่รองรับรูปภาพ</string>
+    <string name="plus_image_limit">ไฟล์แนบเกินขีดจำกัด โปรดนำไฟล์ออกหรือใช้รูปที่เล็กลง</string>
+    <string name="phone_provider_incomplete">คำตอบไม่สมบูรณ์</string>
+    <string name="phone_provider_too_long">ข้อความยาวเกินไป โปรดย่อข้อความหรือล้างแชต</string>
+    <string name="phone_provider_key">คีย์ API</string>
+    <string name="phone_provider_cost">ผู้ให้บริการจะได้รับการสนทนานี้และอาจคิดค่าบริการ โดยไม่ใช้เครดิต StartupBot</string>
+    <string name="phone_provider_routing">OpenRouter จะส่งต่อการสนทนานี้ไปยังผู้ให้บริการโมเดลด้วย</string>
+    <string name="phone_provider_failed">ไม่ได้รับคำตอบ โปรดตรวจสอบการเชื่อมต่อและบัญชีกับผู้ให้บริการก่อนลองอีกครั้ง</string>
+    <string name="phone_provider_confirm">ส่งการสนทนานี้ไหม</string>
+    <string name="phone_provider_clear">ล้างแชต</string>
+    <string name="phone_provider_change">เมื่อเปลี่ยนคีย์หรือโมเดล ระบบจะลบการสนทนา</string>
+    <string name="phone_provider_delete">ลบคีย์นี้ออกจากอุปกรณ์ไหม</string>
+    <string name="phone_provider_replace">เปลี่ยนคีย์</string>
+    <string name="phone_provider_invalid">ตรวจสอบคีย์ API และรหัสโมเดลของคุณ</string>
+    <string name="phone_provider_manual">รหัสโมเดล</string>
+    <string name="phone_provider_you">คุณ</string>
+    <string name="phone_provider_exit">เมื่อปิด ระบบจะลบการสนทนานี้และการเปลี่ยนแปลงที่ยังไม่ได้บันทึก</string>
+    <string name="phone_provider_not_listed">โมเดลนี้ไม่อยู่ในรายการแล้ว โปรดเลือกโมเดลอื่น</string>
+    <string name="ui_discard_changes">ทิ้งการเปลี่ยนแปลงที่ยังไม่ได้บันทึกไหม</string>
+    <string name="ui_discard_edits">ทิ้งการเปลี่ยนแปลง</string>
+    <string name="phone_connect_ai">เชื่อมต่อ AI</string>
+    <string name="phone_subscriptions">การสมัครใช้บริการ</string>
+    <string name="phone_home_hint">เชื่อมต่อ AI เพื่อเริ่มต้น</string>
+    <string name="provider_subscription_hint">มีแพ็กเกจอยู่แล้วใช่ไหม เชื่อมต่อบนคอมพิวเตอร์ก่อน แล้วจับคู่กับโทรศัพท์</string>
+    <string name="updates_empty_title">ไม่มีรายการที่ต้องดำเนินการ</string>
+    <string name="updates_empty_description">เมื่อบอตหยุดรอคำตอบ กำลังทำงาน หรือทำงานเสร็จ สถานะจะแสดงที่นี่</string>
+</resources>

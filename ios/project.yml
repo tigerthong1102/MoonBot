@@ -9,8 +9,8 @@ options:
 
 settings:
   base:
-    MARKETING_VERSION: "1.0.3"
-    CURRENT_PROJECT_VERSION: "27"
+    MARKETING_VERSION: "1.1.8"
+    CURRENT_PROJECT_VERSION: "28"
 
 packages:
   Firebase:
@@ -39,6 +39,10 @@ targets:
     sources:
       - path: App
         excludes: ["GoogleService-Info.plist"]
+      - path: ../shared/mobile-ai-providers.json
+        buildPhase: resources
+      - path: ../shared/direct-models.json
+        buildPhase: resources
       - path: ../shared/localization/ken-investment.json
       - path: ../shared/friend-invites/invitations.json
       - path: AppShared
@@ -52,6 +56,9 @@ targets:
         type: folder
         buildPhase: resources
       - path: ../shared/animal-library
+        type: folder
+        buildPhase: resources
+      - path: ../public/tinyasr
         type: folder
         buildPhase: resources
       - path: ../public/animals
@@ -81,6 +88,7 @@ targets:
           STARTUPBOT_PUSH_ENV: development
         Release:
           STARTUPBOT_PUSH_ENV: production
+          STARTUPBOT_AI_BILLING_ORIGIN: https://app.startupbot.ai
     entitlements:
       path: App/StartupBot.entitlements
       properties:
@@ -103,7 +111,6 @@ targets:
         GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_PERSONALIZATION_SIGNALS: false
         GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_STORAGE: false
         GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_USER_DATA: false
-        NSFaceIDUsageDescription: Unlock the private AI Twin chat on this phone.
         StartupBotMobileOrigin: $(STARTUPBOT_MOBILE_ORIGIN)
         StartupBotAIBillingOrigin: $(STARTUPBOT_AI_BILLING_ORIGIN)
         StartupBotInboxOrigin: $(STARTUPBOT_INBOX_ORIGIN)
@@ -156,6 +163,8 @@ targets:
     platform: iOS
     sources:
       - path: AppTests
+      - path: ../shared/direct-chat-cases.json
+        buildPhase: resources
     dependencies:
       - target: StartupBot
       - package: CompanionCore

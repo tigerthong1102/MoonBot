@@ -1,6 +1,6 @@
 /* Modified for StartupBot. */ import { randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { parseBotMessageOptions } from "./bot-message-options.ts";
+import { CARD_WAITING_BODY, parseBotMessageOptions, waitsOnCard } from "./bot-message-options.ts";
 import { guardedSendSchema } from "./guarded-send-schema.ts";
 
 import { legacySourceRequest } from "../../shared/source-evidence.ts";
@@ -9,7 +9,6 @@ import { approvalModeFor } from "../../shared/approval-mode.ts";
 import { isPersistentQuestionCard } from "../../shared/ask-question.ts";
 import { normalizeReaction, reactionAnswer } from "../../shared/reactions.ts";
 import type { WidgetAction } from "../../shared/widget.ts";
-import { personWait } from "../../shared/person-wait.ts";
 import type { ResolvedSender } from "../../shared/wire.ts";
 import { admit } from "../admission.ts";
 import { dismissQuestionCard } from "../card-dismissal.ts";
@@ -32,7 +31,9 @@ import type { ReplyTarget } from "../replies.ts";
 import { withWorkBotUploadSend } from "../work-bot-upload-context.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import type { RoutineManager } from "../routines.ts";
-import { acceptedSendMatch, parseSendId } from "../send-idempotency.ts";
+import { acceptedSendMatch, pairedSendRefusal, parseSendId, type SendSequencer } from "../send-idempotency.ts";
+import { cancelledChatFollowup } from "../message-db.ts";
+import { canSteerReferences, heldSteerPrompt, localReferenceSend } from "../host/local-memory.ts";
 import type { DirectSendInput, DirectSendReceipt } from "../direct-send.ts";
 import { cancelSteeredMessage, holdSteeredQueue, needsLessonTurn, queuedSteerSender, queuedSteeredMessage, restoreHeldSteeredQueue, settleHeldSteeredQueue } from "../steer-queue.ts";
 import { routeRunOwners, type Actor, type RouteRunOwners } from "../host/run-owner.ts";
@@ -91,6 +92,7 @@ export interface BotMessageRouteDeps {
   DirectSendRefused: abstract new (...args: never[]) => { readonly status: number; readonly body: Record<string, unknown> };
   acceptDirectSend(input: DirectSendInput, guardedStart?: (currentAtStart: BotRecord) => Promise<DirectSendReceipt>): Promise<DirectSendReceipt>;
   directSendRefusal(botId: string, threadId: string, admit?: boolean): { status: number; body: Record<string, unknown> } | null;
+  sendSequencer?: Pick<SendSequencer, "pending">;
   transferredSend?(botId: string, threadId: string, sendId: string): boolean;
   startTurn(botId: string, text: string, opts?: {
     threadId?: string; replyTo?: Message; sendId?: string; sender?: ResolvedSender; trigger?: UsageTrigger; relayed?: boolean;
@@ -114,6 +116,7 @@ export interface BotMessageRouteDeps {
   activeGroupTurnForBot(botId: string, threadId?: string): { group: GroupRecord; threadId: string } | null;
   runningTurnInstance(bot: BotRecord | null | undefined, threadId: string): RunningInstance;
   engineSteersImages(instance: RunningInstance | undefined): boolean;
+  steerWithReferences(bot: BotRecord, thread: string, sendId: string | undefined, text: string): string;
   resolveReplyTarget(threadId: string, value: unknown): Message | undefined;
   turnSelection(botId: string, threadId: string): ModelSelection | undefined;
   policyModelRefusal(instance: { instanceId: string; driverKind: string }): string | undefined;
@@ -168,20 +171,6 @@ export interface BotMessageRouteDeps {
   /** The answer to someone's ask to chat with a team bot; null for any other card. */
   resolveAccessRequest?(threadId: string, requestId: string, behavior: string, message: unknown): { status: number; body: unknown } | null;
 }
-
-const WAITING_CARD_KINDS: ReadonlySet<string> = new Set(["question", "approval", "password", "sign-in"]);
-
-/** A question, approval, sign-in or credential request still open in this conversation. */
-const waitsOnCard = (messages: readonly Message[]): boolean =>
-  messages.some((message) => {
-    const wait = personWait(message);
-    return wait !== null && WAITING_CARD_KINDS.has(wait.kind);
-  });
-
-const CARD_WAITING_BODY = {
-  error: "a question, approval, sign-in or credential request is waiting in this conversation, so nothing was sent; answer it, then send again",
-  code: "card_waiting",
-};
 
 const CONTEXT_BREAKDOWN_WAIT_MS = 5_000;
 
@@ -261,11 +250,18 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       if (guardedBody?.data?.reaction !== undefined && (!reactionAnswer(relayed) || !body.replyToId || !guardedBody.data.onBehalfOf)) {
         return json(res, 400, { error: "a relayed reaction is a 👍 or 👎 on the message in replyToId, made by the person in onBehalfOf" });
       }
+      const botId = m[1];
+      const decline = (status: number, failure: Record<string, unknown>) =>
+        json(res, status, guarded || nativeFileReview ? failure : pairedSendRefusal(req, auth, body, { botId }, failure,
+          (thread, id) => deps.sendSequencer?.pending("bot:" + botId + ":" + thread + ":" + id) === false &&
+            Boolean(store.taskByThread(botId, thread)) && !cloudGuestSendRefusal(auth, thread) && !deps.transferredSend?.(botId, thread, id) &&
+            !cancelledChatFollowup("bot", botId, thread, id) && !queuedSteeredMessage(botId, thread, id) &&
+            !store.messagesFor(thread).some((message) => message.sendId === id)));
       const textRefused = pressed || fromAnApp ? null : messageTextRefusal(body.text);
-      if (textRefused) return json(res, 400, { error: textRefused });
+      if (textRefused) return decline(400, { error: textRefused });
       const typed = pressed || fromAnApp ? "" : relayed ?? String(body.text ?? "").trim();
-      if (!pressed && !fromAnApp && !typed && !carriesFileComment(body.pointed)) return json(res, 400, { error: "text required" });
-      if (legacySourceRequest(typed)) return json(res, 409, { error: "Update the app and ask from the document library to keep source material separate from commands." });
+      if (!pressed && !fromAnApp && !typed && !carriesFileComment(body.pointed)) return decline(400, { error: "text required" });
+      if (legacySourceRequest(typed)) return decline(409, { error: "Update the app and ask from the document library to keep source material separate from commands." });
       const bot = store.bot(m[1]);
       if (!bot) return json(res, 404, { error: "no such bot" });
       requirePinnedClientThread(bot.id, body.threadId);
@@ -313,7 +309,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       if (answered === "handled") return json(res, 202, { ok: true, threadId, handled: true });
       if (answered === "refused") return json(res, 403, userError("serverError.chat.ownerOrAdmin"));
       const refused = directSendRefusal(bot.id, threadId);
-      if (refused) return json(res, refused.status, refused.body);
+      if (refused) return decline(refused.status, refused.body);
       // Even an exact retry cannot authorize a different file snapshot.
       if (nativeReview && !await deps.nativeFileCommentAllowed!(auth, bot.id, nativeReview)) {
         return json(res, 409, { error: "This file or conversation changed; open the linked file again." });
@@ -447,7 +443,8 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
           ...(apps?.length && !press && !appSent ? { apps } : {}),
         }, guardedStart));
         const receipt = !retried && !guarded && !pressed && !app && !appSent && !relayed && !pointing && !pageOpen && !mentions?.length && !apps?.length && !browserPageSent && !dataContext && sendId && deps.captureDesktopTwinSend
-          ? await deps.captureDesktopTwinSend(auth, threadId, sendId, text, send) : await send();
+          ? await deps.captureDesktopTwinSend(auth, threadId, sendId, text,
+            localReferenceSend(auth, !!ownWindowSend, threadId, sendId, body.localMemory, send)) : await send();
         ownWindowSettled?.(true);
         press?.settle("queueId" in receipt ? receipt.queueId : undefined);
         appContext?.deliver();
@@ -503,17 +500,17 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const steerAdmission = admit("direct-busy", {
         carriesImages: !steerInput || steerInput.images.length > 0,
         engineCanSteerImages: Boolean(steerInput) && engineSteersImages(instance),
-        engineCanSteer,
+        engineCanSteer: engineCanSteer && canSteerReferences(auth, held.items),
       });
       if (steerAdmission.action === "queue" && steerAdmission.blockedBy) {
         restoreHeldSteeredQueue(held);
         return json(res, 200, { ok: true, queued: true, threadId: bot.threadId, blockedBy: steerAdmission.blockedBy });
       }
-      const prompt = (steerInput?.texts ?? held.items.map((item) => item.prompt)).join("\n\n");
       const images = steerInput?.images ?? [];
       const steerTarget = handoffs.current(bot.threadId);
       let steered: SteerOutcome = "refused";
-      if (steerAdmission.action === "steer" && instance?.adapter.steer) {
+      if (steerAdmission.action === "steer" && instance?.adapter.steer && currentAtStart) {
+        const prompt = heldSteerPrompt(currentAtStart, held.items, steerInput?.texts, deps.steerWithReferences);
         steered = await (images.length > 0
           ? instance.adapter.steer(bot.threadId, prompt, images)
           : instance.adapter.steer(bot.threadId, prompt))

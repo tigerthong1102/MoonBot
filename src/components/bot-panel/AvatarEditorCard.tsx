@@ -1,4 +1,6 @@
 // Modified for StartupBot.
+import { AccountChiefPicker } from "../AccountChiefPicker";
+import { accountChief, useAccountIcons } from "@/lib/account-icons";
 import { AnimalGallery } from "../AnimalGallery";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ChevronDown, ImagePlus, Loader2, Trash2 } from "lucide-react";
@@ -43,6 +45,7 @@ export function AvatarEditorCard({ bot, activeState, onPatch, onClose }: {
   onPatch: (patch: AvatarPatch) => void;
   onClose: () => void;
 }) {
+  const sync = useAccountIcons();
   const image = useAvatarImage(bot, onPatch);
   const { fileRef, crop, uploading, generating, busy, error, upload, removeImage, generate } = image;
   const showsImage = crop !== "mascot" && Boolean(bot.avatarUrl);
@@ -50,13 +53,13 @@ export function AvatarEditorCard({ bot, activeState, onPatch, onClose }: {
   const tabsRef = useRef<HTMLDivElement>(null);
   // The card is a dialog: focus moves into it, onto the tab it opened on, so Escape and Tab work from the start.
   useEffect(() => {
-    tabsRef.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
+    tabsRef.current?.querySelector<HTMLElement>('[aria-selected="true"], [data-account-chief] button')?.focus();
   }, []);
   const pickMascot = (patch: AvatarPatch) => onPatch(crop === "mascot" ? patch : { ...patch, avatarCrop: "mascot" });
   const body = bot.mascotBody ?? "cursor";
   const state = useStoreSelector((s) => ({ config: s.config }), sameFields), bots = useBotsApartFromTurns(), dispatch = useStoreDispatch();
   const team = useTeamPeople();
-  const othersToMatch = bots.filter((other) => other.id !== bot.id && (other.mascotBody ?? "cursor") !== body
+  const othersToMatch = bots.filter((other) => other.id !== bot.id && !accountChief(other) && (other.mascotBody ?? "cursor") !== body
     && (team ? mayRename(other, team) : !state.config?.team));
   const festival = useFestivalDress();
   const costume = wornBody(bot.mascotBody, bot.color, festival);
@@ -87,6 +90,13 @@ export function AvatarEditorCard({ bot, activeState, onPatch, onClose }: {
     onClose();
   };
 
+  if (accountChief(bot) && (sync?.icons || sync?.resolving || sync?.failed)) return (
+    <div ref={tabsRef} role="dialog" aria-label={t("botPanel.avatar.edit")} data-panel-avatar-editor data-look="popover"
+      onKeyDown={onKeyDown}
+      className="popover-surface absolute inset-x-[-5px] top-[80px] z-30 max-h-[65vh] overflow-y-auto rounded-2xl bg-menu text-left shadow-2xl">
+      <AccountChiefPicker bot={bot} />
+    </div>
+  );
   return (
     <div
       role="dialog"

@@ -8,6 +8,7 @@ import {browserTranscript} from "./account-transcript.mjs";
 import {clearPictures,pictureUsage,reservePictures,pagePictures,photoSelection,pictureResponse,pictureSchema,savePictures,unlinkPictures} from "./pictures.mjs";
 import {configureRoom,planRoom,answerRoom} from "./room-turns.mjs";
 import { normalizeConnectorScopes } from "../../shared/connector-scopes.ts";
+import {allowedMemory,withMemory} from "../../shared/account-memory.ts";
 import {webTwin} from "./twin.mjs";
 import {webIntent} from "./web-search.mjs";
 import {webToday} from "./today.mjs";
@@ -59,10 +60,10 @@ function applyAppearance(a,data){
     a.mascotBodyColor=value?.toLowerCase() ?? null;
   }
 }
-function bot(name,existing,language) {
+function bot(name,existing,language,reserved) {
   const main = task("Main");
   return { id:uuid(), threadId:main.threadId, mainThreadId:main.threadId, name, title:"", description:"",
-    soul:"", soulHash:emptySoul, createdAt:main.createdAt, notifications:true, ...newLook(existing,language), mascotMaterial:"matte",
+    soul:"", soulHash:emptySoul, createdAt:main.createdAt, notifications:true, ...newLook(existing,language,reserved), mascotMaterial:"matte",
     avatarUrl:null, approvalMode:"ask", autoApprove:false, unread:false,
     modelSelection:defaultModel, waitingForTeammates:false, tasks:[main] };
 }
@@ -70,6 +71,8 @@ const schema = [
   ...pictureSchema,
   "CREATE TABLE IF NOT EXISTS meta (id INTEGER PRIMARY KEY, revision INTEGER NOT NULL, owner TEXT NOT NULL, prefs TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS agents (id TEXT PRIMARY KEY, data TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS web_twin_usage (at INTEGER NOT NULL, provider TEXT NOT NULL, model TEXT NOT NULL, input INTEGER, output INTEGER, nanos INTEGER)",
+  "CREATE INDEX IF NOT EXISTS web_twin_usage_time ON web_twin_usage(at)",
   "CREATE TABLE IF NOT EXISTS messages (seq INTEGER PRIMARY KEY, thread TEXT NOT NULL, data TEXT NOT NULL, send TEXT UNIQUE)",
   "CREATE INDEX IF NOT EXISTS messages_thread ON messages(thread,seq)",
   "CREATE INDEX IF NOT EXISTS messages_children ON messages(thread,json_extract(data,'$.parentId'),seq)",
@@ -384,8 +387,12 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
     const payload=intent==="command"?{...input,text:text.slice(7).trim()}:data.webImage?{...input,webImage:data.webImage}:input;
     // The reference is part of the transcript. Only expand it for ordinary
     // chat, never silently add its contents to search or connected apps.
-    const turn=quote && !search && !apps.length && prefs().webSettings?.includeHistory!==false
+    const originalTurn=quote && !search && !apps.length && prefs().webSettings?.includeHistory!==false
       ? {...payload,text:promptWithReply(payload.text,quote)} : payload;
+    const privacy=prefs().webSettings;
+    const excerpts=!room && !apps.length && !search && !intent && !data.webImage && a.memoryEnabled!==false && privacy?.includeProfile!==false && privacy?.includeNotes!==false
+      ? allowedMemory(data.localMemory,isDefaultCeo(a)?"ken":"personal") : [];
+    const turn=excerpts.length ? {...originalTurn,text:withMemory(originalTurn.text,excerpts)} : originalTurn;
     // Only a definite 429, only direct text, and only a different model
     // on the same credential. Never replay an ambiguous billable request.
     const backup=a.webBackupModel, beforeRequest=cursor();
@@ -489,7 +496,11 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
       turn.controller.abort();
       return json({stopped:true});
     }
-    if (path==="/api/web/twin") return webTwin({sql,transaction,selection,temporary},method,data,generate);
+    if (read && path==="/api/web/twin" && url.searchParams.get("references")==="1") {
+      const privacy = prefs().webSettings;
+      return json({allowReferences:privacy?.includeNotes!==false && privacy?.includeProfile!==false});
+    }
+    if (path==="/api/web/twin") return webTwin({sql,transaction,selection,temporary,privacy:prefs().webSettings,statusOnly:read && url.searchParams.get("status")==="1"},method,data,generate);
     if (post && path==="/api/suggested-reply") {
       const {threadId,botId,after,webSelection}=data;
       const empty=()=>json({text:null});
@@ -531,8 +542,21 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
         COALESCE(SUM(json_extract(data,'$.webUsage.nanos')),0) AS nanos FROM messages
         WHERE json_extract(data,'$.role')='bot' AND json_extract(data,'$.webCopy') IS NULL AND json_extract(data,'$.modelSelection.model') IS NOT NULL
           AND json_extract(data,'$.at')>=? AND json_extract(data,'$.at')<?
-          AND (? IS NULL OR thread IN (SELECT json_extract(value,'$.threadId') FROM agents, json_each(agents.data,'$.tasks') WHERE agents.id=?))
-        GROUP BY 1,2 ORDER BY messages DESC`,start,end,botId,botId);
+          AND (? IS NULL OR json_extract(data,'$.from.botId')=?
+            OR (json_extract(data,'$.from.botId') IS NULL AND thread IN
+              (SELECT json_extract(value,'$.threadId') FROM agents, json_each(agents.data,'$.tasks') WHERE agents.id=?)))
+        GROUP BY 1,2 ORDER BY messages DESC`,start,end,botId,botId,botId);
+      if(botId===null){
+        for(const preview of sql(`SELECT provider,model,COUNT(*) AS messages,COUNT(input) AS measured,
+          COALESCE(SUM(input),0) AS input,COALESCE(SUM(output),0) AS output,
+          COUNT(nanos) AS priced,COALESCE(SUM(nanos),0) AS nanos
+          FROM web_twin_usage WHERE at>=? AND at<? GROUP BY provider,model`,start,end)){
+          const row=rows.find(item=>item.provider===preview.provider && item.model===preview.model);
+          if(row)for(const key of ["messages","measured","input","output","priced","nanos"])row[key]+=preview[key];
+          else rows.push(preview);
+        }
+        rows.sort((a,b)=>b.messages-a.messages);
+      }
       for(const row of rows)if(!row.priced){delete row.priced;delete row.nanos;}
       return json({rows});
     }
@@ -556,13 +580,15 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
       if (importing && (!clean(data.name,100) || Object.keys(data).length!==5 ||
           ["name","title","description","soul"].some(k=>typeof data[k]!=="string" ||
             data[k].length>(k==="name"?100:k==="soul"?24000:500)))) return fail(422,"Invalid profile");
-      const a = bot(clean(data.name,100) || "Nova",agents(),language);
       if (typeof data.soul==="string" && new TextEncoder().encode(data.soul).length>24000) return fail(422,"Instructions too long");
-      for (const k of ["title","description","soul","color","mascotBody"]) if (data[k]) a[k]=clean(data[k], k==="soul"?24000:500);
+      const soul = (data.soul ? clean(data.soul,24000) : "") || (!importing && prefs().webSettings?.newInstructions) || "";
+      const soulHash = soul ? await digest(soul) : emptySoul;
+      const a = bot(clean(data.name,100) || "Nova",agents(),language,data.reservedMascot);
+      a.soul = soul;
+      a.soulHash = soulHash;
+      for (const k of ["title","description","color","mascotBody"]) if (data[k]) a[k]=clean(data[k],500);
       const invalidAppearance=applyAppearance(a,data);
       if (invalidAppearance) return invalidAppearance;
-      if(!importing && !a.soul && prefs().webSettings?.newInstructions) a.soul=prefs().webSettings.newInstructions;
-      if(a.soul) a.soulHash=await digest(a.soul);
       if (prefs().sections?.includes(data.section)) a.section=data.section;
       const invalid=choose(a,null,data) || saveRoutes(a,data);
       if (invalid) return invalid;

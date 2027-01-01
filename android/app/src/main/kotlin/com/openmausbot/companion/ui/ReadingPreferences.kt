@@ -208,6 +208,7 @@ internal fun ReadingSettings() {
             appearance.select(AppearanceChoice.entries[it])
         }
         HomeIconSettings(appearance.home)
+        LocalAccountIcons.current?.let { AccountIconSettings(it) }
     }
     ReadingChoice(stringResource(R.string.reading_text), listOf(stringResource(R.string.reading_default),
         stringResource(R.string.reading_large), "XL", "XXL"), prefs.size) { prefs.save(size = it) }

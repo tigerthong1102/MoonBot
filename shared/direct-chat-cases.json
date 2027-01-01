@@ -1,0 +1,50 @@
+{
+  "openai": {
+    "keep": ["gpt-5.4-mini", "ft:gpt-5.4-mini:some-pro:custom"],
+    "drop": ["gpt-5.4-pro", "gpt-5-codex", "o3-deep-research", "computer-use-preview", "gpt-4o-search-preview", "gpt-3.5-turbo-instruct", "gpt-image-2", "dall-e-3", "ft:dall-e-2:team:custom"]
+  },
+  "anthropic": {
+    "keep": ["claude-haiku-4-5", "claude-future"],
+    "drop": ["speech-only"]
+  },
+  "gemini": {
+    "keep": ["gemini-3.1-pro-preview", "gemini-2.5-flash-lite"],
+    "drop": ["gemini-2.5-flash", "gemini-omni-1.2-flash", "gemini-2.5-flash-image", "veo-3", "imagen-4", "lyria-1"]
+  },
+  "openrouter": {
+    "keep": ["openai/gpt-5.4-pro", "provider/model:free"],
+    "drop": ["openai/gpt-oss-120b:BATCH", "openai/dall-e-3", "google/gemini-omni-1.2-flash"]
+  },
+  "grok": {
+    "keep": ["grok-4.7"],
+    "drop": ["grok-imagine-image-2.0", "grok-imagine", "grok-voice-1"]
+  },
+  "deepseek": {
+    "keep": ["deepseek-v4-pro", "deepseek-flash"],
+    "drop": ["deepseek-v4-flash", "deepseek-v4-flash-vision-exp"]
+  },
+  "groq": {
+    "keep": ["openai/gpt-oss-20b"],
+    "drop": ["canopylabs/orpheus-v1-english", "whisper-large-v3", "llama-prompt-guard"]
+  },
+  "mistral": {
+    "keep": ["mistral-small-latest", "codestral-latest"],
+    "drop": ["mistral-ocr-latest", "voxtral-mini-transcribe", "mistral-embed"]
+  },
+  "minimax": {
+    "keep": ["MiniMax-M3.1-Flash"],
+    "drop": ["music-2.5", "speech-2.8", "hailuo-2.3"]
+  },
+  "kimi": {
+    "keep": ["kimi-k3.1-pro", "kimi-k3.1-pro-highspeed"],
+    "drop": ["kimi-k2.5"]
+  },
+  "qwen": {
+    "keep": ["qwen-plus", "qwen3-coder-next"],
+    "drop": ["qwen-tts", "qwen3-asr-flash", "qwen-image", "wan2.6-t2v", "text-embedding-v4"]
+  },
+  "glm": {
+    "keep": ["glm-5.4", "glm-4.6v"],
+    "drop": ["glm-image", "glm-asr-2512", "cogview-4", "cogvideox-3", "vidu-2"]
+  }
+}

@@ -27,13 +27,14 @@ enum RegionalHomeIconRenderer {
     }()
 }
 
-/// Device appearance only. Region formatting, variant and installation seed are
-/// local preferences; not nationality, physical location, account or billing data.
 struct RegionalHomeIconSettingsRow: View {
     @Environment(\.locale) private var locale
     @Environment(\.colorScheme) private var scheme
-    @AppStorage(RegionalHomeCatalog.regionKey) private var overrideRegion = RegionalHomeCatalog.automatic
-    @AppStorage(RegionalHomeCatalog.variantKey) private var variantID = RegionalHomeCatalog.automatic
+    @EnvironmentObject private var session: Session
+    @AppStorage(RegionalHomeCatalog.regionKey) private var localRegion = RegionalHomeCatalog.automatic
+    @AppStorage(RegionalHomeCatalog.variantKey) private var localVariant = RegionalHomeCatalog.automatic
+    private var variantID: String { session.accountHome ?? localVariant }
+    private var overrideRegion: String { session.accountHomeRegion ?? localRegion }
     @State private var deviceRegion = Locale.current.region?.identifier
 
     private var current: RegionalHomeDesign {
@@ -76,12 +77,24 @@ struct RegionalHomeIconSettingsRow: View {
 struct RegionalHomeIconPicker: View {
     @Environment(\.locale) private var locale
     @Environment(\.colorScheme) private var scheme
-    @AppStorage(RegionalHomeCatalog.regionKey) private var overrideRegion = RegionalHomeCatalog.automatic
-    @AppStorage(RegionalHomeCatalog.variantKey) private var variantID = RegionalHomeCatalog.automatic
+    @EnvironmentObject private var session: Session
+    @AppStorage(RegionalHomeCatalog.regionKey) private var localRegion = RegionalHomeCatalog.automatic
+    @AppStorage(RegionalHomeCatalog.variantKey) private var localVariant = RegionalHomeCatalog.automatic
+    private var variantID: String { session.accountHome ?? localVariant }
+    private var overrideRegion: String { session.accountHomeRegion ?? localRegion }
     @State private var deviceRegion = Locale.current.region?.identifier
     @State private var search = ""
     @State private var searchPresented = false
 
+    private func select(_ region: String, _ variant: String = "") {
+        if session.isMobileAccount {
+            let id = variant.isEmpty && !region.isEmpty ? catalog.design(override: region, deviceRegion: nil).id : variant
+            session.saveIcon(home: true, value: id)
+        } else {
+            localRegion = region
+            localVariant = variant
+        }
+    }
     private let catalog = RegionalHomeCatalog.bundled
     private var current: RegionalHomeDesign {
         catalog.design(override: overrideRegion, deviceRegion: deviceRegion, variant: variantID)
@@ -90,17 +103,22 @@ struct RegionalHomeIconPicker: View {
     private var automaticStyle: RegionalHomeDesign {
         catalog.design(override: overrideRegion, deviceRegion: deviceRegion)
     }
+    private var suggestsPreset: Bool { session.isMobileAccount && !overrideRegion.isEmpty }
     private func name(_ region: String) -> String {
         locale.localizedString(forRegionCode: region) ?? region
     }
 
     private var matches: [String] {
         let term = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        return catalog.regions.filter {
+        let featured = catalog.featuredByLanguage?[locale.language.languageCode?.identifier ?? ""] ?? []
+        let ordered = catalog.regions.filter {
             $0 != RegionalHomeCatalog.neutralRegion &&
             (term.isEmpty || name($0).localizedCaseInsensitiveContains(term) ||
+             ($0 == "GB" && term.lowercased() == "uk") ||
+             catalog.choices(for: $0).contains { $0.name.localizedCaseInsensitiveContains(term) } ||
              $0.localizedCaseInsensitiveContains(term))
         }.sorted { name($0).localizedStandardCompare(name($1)) == .orderedAscending }
+        return featured.filter(ordered.contains) + ordered.filter { !featured.contains($0) }
     }
 
     var body: some View {
@@ -112,14 +130,17 @@ struct RegionalHomeIconPicker: View {
                             .font(.headline)
                         if choices.count > 1 {
                             Button {
-                                variantID = RegionalHomeCatalog.automatic
+                                select(overrideRegion, suggestsPreset ? automaticStyle.id : "")
                             } label: {
                                 HStack {
                                     Image(uiImage: RegionalHomeIconRenderer.home(automaticStyle, dark: scheme == .dark))
                                         .accessibilityHidden(true)
                                     Text("Automatic style", tableName: "RegionalHome")
+                                    if suggestsPreset {
+                                        Text(verbatim: automaticStyle.name).foregroundStyle(.secondary)
+                                    }
                                     Spacer()
-                                    if variantID != current.id {
+                                    if !suggestsPreset && variantID != current.id {
                                         Image(systemName: "checkmark").foregroundStyle(Color.accentColor)
                                             .accessibilityHidden(true)
                                     }
@@ -128,7 +149,7 @@ struct RegionalHomeIconPicker: View {
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .accessibilityAddTraits(variantID != current.id ? .isSelected : [])
+                            .accessibilityAddTraits(!suggestsPreset && variantID != current.id ? .isSelected : [])
                             .accessibilityIdentifier("home-style-auto")
                         }
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: CompanionSpacing.small)],
@@ -153,13 +174,16 @@ struct RegionalHomeIconPicker: View {
                                          label: Text("Neutral", tableName: "RegionalHome"))
                         }
                         ForEach(matches, id: \.self) { region in
-                            regionChoice(catalog.design(override: region, deviceRegion: nil),
+                            regionChoice(region == current.region ? current : catalog.design(override: region, deviceRegion: nil),
                                          value: region, label: Text(verbatim: name(region)))
                         }
                     }
-                    Text("Home icon appearance stays on this device.", tableName: "RegionalHome")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                    if session.isMobileAccount {
+                        if session.iconSync.failed { AccountIconSaveWarning() }
+                    } else {
+                        Text("Home icon appearance stays on this device.", tableName: "RegionalHome")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
                 }
                 .padding(CompanionLayout.listInset)
             }
@@ -170,6 +194,7 @@ struct RegionalHomeIconPicker: View {
                 withAnimation { proxy.scrollTo("regional-home-styles", anchor: .top) }
             }
         }
+        .disabled(session.isMobileAccount && session.iconSync.saving)
         .navigationTitle(Text("Home icon", tableName: "RegionalHome"))
         .navigationBarTitleDisplayMode(.inline)
         .onReceive(NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification)) { _ in
@@ -200,7 +225,7 @@ struct RegionalHomeIconPicker: View {
     private func styleChoice(_ design: RegionalHomeDesign) -> some View {
         let isNeutral = design.region == RegionalHomeCatalog.neutralRegion
         return Button {
-            variantID = design.id
+            select(session.isMobileAccount ? design.region : overrideRegion, design.id)
         } label: {
             tile(design, label: isNeutral ? Text("Neutral", tableName: "RegionalHome") : Text(verbatim: design.name),
                  selected: current.id == design.id, size: 48, minHeight: 120)
@@ -213,8 +238,7 @@ struct RegionalHomeIconPicker: View {
     private func regionChoice(_ design: RegionalHomeDesign, value: String, label: Text) -> some View {
         Button {
             if overrideRegion != value {
-                variantID = RegionalHomeCatalog.automatic
-                overrideRegion = value
+                select(value)
             }
             searchPresented = false
             search = ""

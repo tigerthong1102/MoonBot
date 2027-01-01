@@ -7,6 +7,7 @@ import { pilotServer } from "../../apps/ai-pilot/server.mjs";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { startMobileFixture } from "./mobile-chat-fixture.mjs";
 import { mobileTranscript } from "../../apps/ai-pilot/account-transcript.mjs";
+import { mobileCatalog } from "../../apps/ai-pilot/mobile-catalog.mjs";
 
 const specOverride=vi.hoisted(()=>({}));
 vi.mock("../../apps/ai-pilot/mobile-openai-specs.mjs",()=>({
@@ -28,11 +29,12 @@ async function signIn(name, desktopDrafts = "deny") {
   expect(environment).toEqual(await (await fetch(fixture.url + "/.well-known/openmausbot/environment")).json());
   return token;
 }
-function request(token, path, body) {
+function request(token, path, body, headers) {
   return fetch(fixture.url + path, { method:body ? "POST" : "GET",
-    headers:{ authorization:"Bearer " + token, "content-type":"application/json" },
+    headers:{ ...headers, authorization:"Bearer " + token, "content-type":"application/json" },
     body:body && JSON.stringify(body) });
 }
+const accountRoster = {"X-StartupBot-Account-Roster":"2"};
 
 async function acknowledgeGroupConsent(token,owner,group) {
   const consentPath="/api/account-groups/"+group.id+"/consent";
@@ -226,6 +228,71 @@ it("continues a web OpenRouter conversation natively only after its owner select
   expect((await request(token,route,send)).status).toBe(200);
   expect((await (await fixture.call("/threads",web)).json()).threads[0].provider).toBe("managed");
   expect((await (await post("/history",{thread})).json()).turns.map(t=>t.prompt)).toEqual(["Translate a greeting",send.text]);
+});
+
+it("generates an explicitly approved mobile Twin draft with no saved conversation or duplicate charge",async()=>{
+  fixture.settings.mobileAccountChat=true;
+  const email="alice@example.test";
+  await fixture.call("/code",null,{email});
+  const {token,connectionId}=await (await fixture.call("/login",null,{client:"companion",email,otp:"12345678"})).json();
+  fixture.grant("alice");
+  const source={name:"SKILL.md",text:"Use OrchidExample salutations",kind:"skill",scope:"twin"};
+  const input={question:"How should I say hello?",connection:connectionId,id:randomUUID(),localMemory:[source],consent:"one-managed-twin-draft"};
+  const preview=change=>request(token,"/api/device-twin/preview",{...input,...change});
+  expect((await preview({consent:""})).status).toBe(400);
+  expect((await preview({connection:"other"})).status).toBe(409);
+  expect((await preview({localMemory:[{...source,scope:"personal"}]})).status).toBe(400);
+  expect(fixture.generations).toHaveLength(0);
+  const reply=await preview({});
+  expect(reply.status).toBe(200);
+  expect(await reply.json()).toEqual({draft:"Xin chào"});
+  expect((await preview({})).status).toBe(409);
+  expect(fixture.generations).toHaveLength(1);
+  expect(fixture.generations[0].messages.at(-1).content).toContain("OrchidExample");
+  expect(fixture.generations[0].tools).toBeUndefined();
+  const history=await (await request(token,"/api/bots")).text();
+  expect(history).not.toContain("OrchidExample");
+  expect(history).not.toContain(input.question);
+  expect(history).not.toContain("Xin chào");
+});
+
+it("rejects a completed Twin draft when the owner signed out during generation", async () => {
+  fixture.settings.mobileAccountChat = true;
+  const email = "alice@example.test";
+  await fixture.call("/code",null,{email});
+  const {token,connectionId} = await (await fixture.call("/login",null,{client:"companion",email,otp:"12345678"})).json();
+  fixture.grant("alice");
+  const started = Promise.withResolvers();
+  const resume = Promise.withResolvers();
+  fixture.behavior.onProviderStream = () => started.resolve();
+  fixture.behavior.chatGate = resume.promise;
+  const pending = request(token,"/api/device-twin/preview",{
+    id:randomUUID(), connection:connectionId, consent:"one-managed-twin-draft", question:"Say hello",
+    localMemory:[{scope:"twin",kind:"skill",name:"SKILL.md",text:"Greet the reader by name"}],
+  });
+  try {
+    await Promise.race([started.promise, pending.then(response=>{throw Error("Draft ended early: "+response.status);})]);
+    expect((await request(token,"/api/auth/logout",{})).status).toBe(200);
+  } finally {
+    resume.resolve();
+  }
+  const response = await pending;
+  expect(response.status).toBe(401);
+  expect(await response.json()).toEqual({error:"Sign in to continue."});
+});
+
+it("sends local Ken references to the model on this phone without attaching them to history",async()=>{
+  const token=await signIn("alice");
+  fixture.grant("alice");
+  const [bot]=(await (await request(token,"/api/bots")).json()).bots;
+  expect(bot.chiefOfStaff).toBe(true);
+  const send=scope=>request(token,"/api/bots/"+bot.id+"/messages",{threadId:bot.threadId,sendId:randomUUID(),text:"Hello",
+    localMemory:[{scope,name:"SKILL.md",text:"LocalOrchidMarker",kind:"skill"}]});
+  expect((await send("ken")).status).toBe(200);
+  expect(fixture.generations[0].messages.at(-1).content).toContain("LocalOrchidMarker");
+  expect((await send("twin")).status).toBe(200);
+  expect(JSON.stringify(fixture.generations[1])).not.toContain("LocalOrchidMarker");
+  expect(await (await request(token,"/api/bots")).text()).not.toContain("LocalOrchidMarker");
 });
 
 it("hydrates the original companion roster, sends without a paired computer, and restores the reply on another phone", async () => {
@@ -562,6 +629,35 @@ it("deletes and renames tasks only in their owning native roster", async () => {
   expect((await mutate(next.threadId,"DELETE")).status).toBe(409);
 });
 
+it("keeps the same sender and separate titles when searching siblings after deleting the root", async () => {
+  const owner = "search-siblings", token = await signIn(owner), db = fixture.ledger.db;
+  const list = async () => (await (await request(token,"/api/bots")).json()).bots[0];
+  const root = await list();
+  const path = "/api/bots/"+root.id+"/tasks";
+  const titles = ["Draft one","Draft two"], ids=[];
+  for (const title of titles) {
+    const {bot} = await (await request(token,path,{title})).json();
+    ids.push(bot.threadId);
+    db.prepare("INSERT INTO mobile_turns(owner,thread,id,prompt,answer,state,created) VALUES (?,?,?,?,?,'complete',?)")
+      .run(owner,bot.threadId,randomUUID(),"find-sibling","ok",Date.now());
+  }
+  const removed = await fetch(fixture.url+path+"/"+root.threadId,{method:"DELETE",headers:{authorization:"Bearer "+token}});
+  expect(removed.status).toBe(200);
+  const current = await list();
+  const {hits} = await (await request(token,"/api/search?q=find-sibling")).json();
+  expect(hits.map(h=>h.task).sort()).toEqual(titles);
+  expect(hits.map(h=>h.name)).toEqual([current.name,current.name]);
+  expect(current.chiefOfStaff).toBe(false);
+  for (const selected of ids) {
+    expect((await request(token,path+"/"+selected,{})).status).toBe(200);
+    const active=await list();
+    expect(active.name).toBe(titles[ids.indexOf(selected)]);
+    const page=await (await request(token,"/api/search?q=find-sibling")).json();
+    expect(page.hits.map(h=>h.name)).toEqual([active.name,active.name]);
+    for (const thread of ids) expect(mobileTranscript(db,owner,{thread}).messages.at(-1).name).toBe(active.name);
+  }
+});
+
 it("uses the existing native answer card to hand a private draft to the selected desktop", async () => {
   fixture.settings.mobileDesktopHandoff = true;
   const token = await signIn("alice","allow");
@@ -624,22 +720,195 @@ it("shows the newest desktop receipt and pages through every earlier message in 
   expect((await request(token,path+"&before=missing")).status).toBe(404);
 });
 
-it("can reclaim space from a full account with 50 legacy standalone conversations in the native picker", async () => {
+it("reads one fresh model catalog for the entire roster per request", async () => {
+  const token = await signIn("catalog-once");
+  for (const name of ["Atlas","Design","Research"]) {
+    expect((await request(token,"/api/account-agents",{name,requestId:randomUUID()})).status).toBe(201);
+  }
+  const file = fixture.settings.catalog;
+  const read = vi.fn(()=>file);
+  Object.defineProperty(fixture.settings,"catalog",{get:read,configurable:true});
+  const erase = await request(token,"/api/mobile-history/erase",{
+    account:"catalog-once",historyGeneration:0,confirm:"erase-standalone-history",
+  });
+  expect(erase.status).toBe(200);
+  read.mockClear();
+  for (const path of ["/api/bots","/api/account-agents"]) {
+    const response = await request(token,path,undefined,accountRoster);
+    expect(response.status).toBe(200);
+    expect((await response.json()).bots).toHaveLength(4);
+    expect(read).toHaveBeenCalledTimes(1);
+    read.mockClear();
+  }
+});
+
+it("hydrates the complete fleet within the transcript byte budget and pages deferred threads on demand", async () => {
+  const owner = "large-fleet", token = await signIn(owner);
+  for (const count of [100,100,100,50]) {
+    const created = await request(token,"/api/account-agents",{account:owner,historyGeneration:0,count,requestId:randomUUID()});
+    expect(created.status).toBe(200);
+    expect((await created.json()).createdCount).toBe(count);
+  }
+  const {bots} = await (await request(token,"/api/bots?messages=1")).json();
+  expect(bots).toHaveLength(351);
+  expect(bots.every(bot=>bot.messages.length===0 && bot.hasMore===false)).toBe(true);
+  const [empty, ...remaining] = bots;
+  const emptyTail = remaining.pop();
+  const prompt = "🐶".repeat(1024)+"\\".repeat(4096);
+  expect(Buffer.byteLength(prompt)).toBe(8192);
+  expect(remaining.length * 25 * Buffer.byteLength(prompt)).toBeGreaterThan(64 * 1024 * 1024);
+  const turns = new Map();
+  const insert = fixture.ledger.db.prepare("INSERT INTO mobile_turns(owner,thread,id,prompt,answer,state,created) VALUES (?,?,?,?,?,'complete',?)");
+  fixture.ledger.tx(() => {
+    for (const {threadId} of remaining) {
+      const ids = [];
+      for (let i=0; i<26; i++) {
+        const id = randomUUID();
+        insert.run(owner,threadId,id,prompt,"answer "+i,i);
+        ids.push(id,id+"-answer");
+      }
+      turns.set(threadId,ids);
+    }
+  });
+  await fixture.reopen();
+  for (const path of ["/api/bots?messages=50","/api/account-agents"]) {
+    const response = await request(token,path,undefined,accountRoster);
+    expect(response.status).toBe(200);
+    const raw = Buffer.from(await response.arrayBuffer());
+    expect(raw.length).toBeLessThan(64 * 1024 * 1024);
+    const result = JSON.parse(raw.toString("utf8"));
+    if (path === "/api/account-agents") expect(result.separateAgentCreation).toBe(true);
+    expect(result.bots.map(bot=>bot.id)).toEqual(bots.map(bot=>bot.id));
+    expect(result.bots.every(bot=>bot.tasks.some(task=>task.threadId===bot.threadId))).toBe(true);
+    expect(result.bots[0]).toMatchObject({threadId:empty.threadId,messages:[],hasMore:false});
+    const pages = result.bots.filter(bot=>bot.messages !== undefined);
+    expect(pages.length).toBeGreaterThan(1);
+    const bytes = pages.reduce((sum,{messages,activeLeafId,hasMore}) =>
+      sum + Buffer.byteLength(JSON.stringify({messages,activeLeafId,hasMore})),0);
+    expect(bytes).toBeLessThanOrEqual(8 * 1024 * 1024);
+    const deferred = result.bots.find(bot=>!bot.messages && turns.has(bot.threadId));
+    expect(deferred).toBeDefined();
+    expect(deferred.unread).toBe(true);
+    expect(deferred.tasks.find(t=>t.threadId===deferred.threadId)).toMatchObject({
+      unread:true,unreadCount:26,unreadThroughId:turns.get(deferred.threadId).at(-1),
+    });
+    expect(deferred).not.toHaveProperty("activeLeafId");
+    expect(deferred).not.toHaveProperty("hasMore");
+    for (const bot of [pages[1],deferred]) {
+      const endpoint = "/api/threads/"+bot.threadId+"/messages?limit=50";
+      const page = bot.messages ? bot : await (await request(token,endpoint)).json();
+      const ids = turns.get(bot.threadId);
+      expect(page.messages.map(m=>m.id)).toEqual(ids.slice(-50));
+      expect(page.activeLeafId).toBe(ids.at(-1));
+      expect(page.hasMore).toBe(true);
+      const older = await (await request(token,endpoint+"&before="+page.messages[0].id)).json();
+      expect(older.messages.map(m=>m.id)).toEqual(ids.slice(0,2));
+      expect(older.messages[1].id).toBe(page.messages[0].parentId);
+      expect(older.hasMore).toBe(false);
+    }
+    expect(result.bots.at(-1)).not.toHaveProperty("messages");
+    const fresh = await request(token,"/api/threads/"+emptyTail.threadId+"/messages?limit=50");
+    expect(await fresh.json()).toMatchObject({messages:[],hasMore:false});
+  }
+  const compact = await (await request(token,"/api/account-agents?messages=1")).json();
+  expect(compact.bots).toHaveLength(351);
+  expect(compact.bots.every(bot=>bot.messages.length === (turns.has(bot.threadId) ? 1 : 0))).toBe(true);
+  expect(fixture.generations).toHaveLength(0);
+},30_000);
+
+it("keeps all 50 legacy standalone conversations visible when a new thread is added", async () => {
   const token = await signIn("alice");
   const insert = fixture.ledger.db.prepare("INSERT INTO mobile_threads VALUES ('alice',?,?,?)");
   for (let i = 0; i < 50; i++) insert.run(randomUUID(),"Legacy "+i,i);
-  expect((await request(token,"/api/bots",{})).status).toBe(409);
+  expect((await request(token,"/api/bots",{})).status).toBe(201);
   const {bots} = await (await request(token,"/api/bots")).json();
   expect(bots).toHaveLength(1);
-  expect(bots[0].tasks).toHaveLength(50);
+  expect(bots[0].tasks).toHaveLength(51);
+  expect(bots[0].tasks.some(task=>task.title==="Legacy 0")).toBe(true);
   const route = "/api/bots/"+bots[0].id+"/tasks/"+bots[0].tasks[0].threadId;
   const deleted = await fetch(fixture.url+route,{method:"DELETE",headers:{authorization:"Bearer "+token}});
   expect(deleted.status).toBe(200);
   const {bot} = await (await request(token,"/api/bots",{})).json();
   expect(bot.id).toBe(bots[0].id);
-  expect(bot.tasks).toHaveLength(50);
+  expect(bot.tasks).toHaveLength(51);
   expect(bot.threadId).not.toBe(bots[0].tasks[0].threadId);
 });
+
+it("upgrades old looks and creates a hundred dogs once without changing existing agents", async () => {
+  const path = "/api/account-agents", account = "ken-dogs";
+  const token = await signIn(account);
+  const initial = await request(token,path,{requestId:randomUUID(),name:"Agent 1"});
+  const {bot} = await initial.json();
+  fixture.ledger.db.exec(`
+    ALTER TABLE mobile_agent_looks RENAME TO previous_looks;
+    CREATE TABLE mobile_agent_looks(
+      owner TEXT NOT NULL,agent TEXT NOT NULL,color TEXT NOT NULL,mascotBody TEXT NOT NULL,
+      PRIMARY KEY(owner,agent), UNIQUE(owner,mascotBody),
+      FOREIGN KEY(owner,agent) REFERENCES mobile_account_agents(owner,id) ON DELETE CASCADE);
+    INSERT INTO mobile_agent_looks SELECT * FROM previous_looks;
+    DROP TABLE previous_looks;`);
+  await fixture.reopen();
+  const body = {account,historyGeneration:0,count:100,mascotBody:"animal-dog",requestId:randomUUID()};
+  const post = payload => request(token,path,payload);
+  for (const payload of [{count:101},{count:2.5},{count:0},{mascotBody:"fake"},{name:"Ken"}])
+    expect((await post({...body,...payload})).status).toBe(400);
+  expect((await post({...body,historyGeneration:1})).status).toBe(409);
+  expect((await request(await signIn("other-dogs"),path,body)).status).toBe(409);
+  const catalogPath = fixture.settings.catalog;
+  const catalogRead = vi.fn(() => catalogPath);
+  Object.defineProperty(fixture.settings, "catalog", { configurable:true, get:catalogRead });
+  try {
+    expect(await (await post(body)).json()).toEqual({createdCount:100,requestId:body.requestId});
+    expect(catalogRead).toHaveBeenCalledTimes(1);
+  } finally {
+    Object.defineProperty(fixture.settings, "catalog", { configurable:true, writable:true, value:catalogPath });
+  }
+  await fixture.reopen();
+  expect((await post(body)).status).toBe(200);
+  expect((await post({...body,mascotBody:"animal-cat"})).status).toBe(409);
+  expect((await post({name:"Agent 1",requestId:body.requestId})).status).toBe(409);
+  const {bots} = await (await request(token,path)).json();
+  expect(bots.find(entry=>entry.id===bot.id)).toMatchObject({name:bot.name,mascotBody:bot.mascotBody});
+  const dogs = bots.filter(entry=>!entry.chiefOfStaff && entry.id!==bot.id);
+  expect(dogs).toHaveLength(100);
+  expect(dogs.every(entry=>entry.mascotBody==="animal-dog")).toBe(true);
+  for (const key of ["name","id","threadId"]) expect(new Set(bots.map(entry=>entry[key])).size).toBe(102);
+});
+
+it("retains distinct IDs across a large agent directory, repeated names and large groups", async () => {
+  const token = await signIn("large-team");
+  const ids = [(await (await request(token,"/api/account-agents")).json()).bots[0].id];
+  for (let i=1; i<=100; i++) {
+    const response = await request(token,"/api/account-agents",{name:"An",requestId:randomUUID()});
+    expect(response.status).toBe(201);
+    const { bot } = await response.json();
+    ids.push(bot.id);
+  }
+  expect(new Set(ids).size).toBe(101);
+  const rosters = [ids,ids.slice(0,13),ids.slice(0,12)];
+  for (let i=0; i<31; i++) {
+    const memberIds = rosters[i] ?? [ids[0],ids[i]];
+    const response = await request(token,"/api/account-groups",{name:"Group "+i,memberIds,requestId:randomUUID()},accountRoster);
+    expect(response.status).toBe(201);
+    expect((await response.json()).group.memberIds).toEqual(memberIds);
+  }
+  const roster = await (await request(token,"/api/bots")).json();
+  expect(roster.bots.map(bot=>bot.id).sort()).toEqual([...ids].sort());
+  expect(roster.bots.filter(bot=>bot.chiefOfStaff)).toHaveLength(1);
+  const list = async headers => (await (await request(token,"/api/account-groups",undefined,headers)).json()).groups;
+  const all = await list(accountRoster);
+  expect(all).toHaveLength(31);
+  expect(all.find(g=>g.name==="Group 1").memberIds).toEqual(ids.slice(0,13));
+  const legacy = await list();
+  expect(legacy).toEqual(all.filter(g=>g.memberIds.length<=12));
+  expect(legacy).toHaveLength(29);
+  expect(legacy.find(g=>g.name==="Group 2").memberIds).toEqual(ids.slice(0,12));
+  expect(await list({"X-StartupBot-Account-Roster":"unknown"})).toEqual(legacy);
+  expect(await list(accountRoster)).toEqual(all);
+  const outsider = await signIn("different-team");
+  expect((await (await request(outsider,"/api/account-groups",undefined,accountRoster)).json()).groups).toEqual([]);
+  expect((await request(outsider,"/api/bots/"+ids[100]+"/tasks",{})).status).toBe(404);
+},30000);
 
 it("finds Vietnamese text and literal punctuation only in the owner's saved history and opens old results", async () => {
   const token = await signIn("alice");
@@ -652,7 +921,7 @@ it("finds Vietnamese text and literal punctuation only in the owner's saved hist
   const {hits} = await (await request(token,search)).json();
   expect(hits.map(h=>h.messageId)).toEqual([target+"-answer",target]);
   for (const hit of hits) {
-    expect(hit).toMatchObject({botId:bot.id,threadId:bot.threadId,onActivePath:true,kind:"text"});
+    expect(hit).toMatchObject({botId:bot.id,threadId:bot.threadId,onActivePath:true,kind:"text",previewSafe:true});
     expect(hit.snippet.slice(hit.matchStart,hit.matchStart+hit.matchLength).toLowerCase()).toBe("báo cáo (*)");
     const page = await (await request(token,"/api/threads/"+bot.threadId+"/messages?around="+hit.messageId)).json();
     expect(page.messages.at(-1).id).toBe(hit.messageId);
@@ -660,6 +929,24 @@ it("finds Vietnamese text and literal punctuation only in the owner's saved hist
   }
   expect((await (await request(token,search+"&limit=1")).json()).hits).toHaveLength(1);
   expect((await (await request(await signIn("bob"),search)).json()).hits).toEqual([]);
+});
+
+it("opens a mobile search result without returning private file details in its preview", async () => {
+  const token = await signIn("alice");
+  const {bots:[bot]} = await (await request(token,"/api/bots")).json();
+  const id = randomUUID();
+  const path = "directory/".repeat(16) + "invoice.pdf";
+  const prompt = '<attached-file path="' + path + '"/>';
+  const answer = path + " ".repeat(120) + "<FILE-REF/>";
+  fixture.ledger.db.prepare("INSERT INTO mobile_turns(owner,thread,id,prompt,answer,state,created) VALUES (?,?,?,?,?,'complete',?)")
+    .run("alice",bot.threadId,id,prompt,answer,1);
+  const {hits} = await (await request(token,"/api/search?q=invoice.pdf")).json();
+  expect(hits.map(hit=>hit.messageId)).toEqual([id+"-answer",id]);
+  for (const hit of hits) {
+    expect(hit).toMatchObject({botId:bot.id,threadId:bot.threadId,previewSafe:false,snippet:"",matchStart:0,matchLength:0});
+    const page = await (await request(token,"/api/threads/"+bot.threadId+"/messages?around="+hit.messageId)).json();
+    expect(page.messages.at(-1).id).toBe(hit.messageId);
+  }
 });
 
 it("exports a whole private mobile conversation in the formats the original share sheets consume", async () => {
@@ -1078,6 +1365,111 @@ it.each(["interrupted","stopped"])("does not infer a legacy preference from a ne
   expect(db.prepare("SELECT model FROM mobile_thread_models WHERE owner=? AND thread=?").get(account,thread)).toBeUndefined();
   expect(await (await send({})).text()).toContain("complete");
   expect(fixture.generations.map(g => g.model)).toEqual([alternate.model,fixture.config.model]);
+});
+
+it("binds localized native refusals to the unadmitted send and thread without certifying an existing turn", async () => {
+  fixture.settings.mobileAccountChat = true;
+  const token = await signIn("alice");
+  const {bots:[bot]} = await (await request(token,"/api/bots")).json();
+  const path = "/api/bots/"+bot.id+"/messages";
+  const threadId = bot.threadId, sendId = randomUUID();
+  const body = {threadId,sendId,text:"Keep this draft"};
+  const turn = fixture.ledger.db.prepare("SELECT state FROM mobile_turns WHERE owner=? AND id=?");
+  const messages = mobileCatalog("vi").messages;
+  async function refused(input,status,reason) {
+    const response = await fetch(fixture.url + path, {method:"POST",
+      headers:{authorization:"Bearer " + token,"content-type":"application/json","accept-language":"vi"},
+      body:JSON.stringify(input)});
+    expect(response.status).toBe(status);
+    const reply = await response.json();
+    expect(reply).toEqual({error:messages[reason],unadmitted:{sendId,threadId}});
+    expect(reply.error).not.toBe(reason);
+    expect(turn.get("alice",sendId)).toBeUndefined();
+    expect(fixture.generations).toHaveLength(0);
+  }
+  await refused({...body,text:"\uFEFF"},400,"invalid_message");
+  await refused({...body,text:"🐕".repeat(2048)+"x"},400,"invalid_message");
+  await refused({...body,text:"Zalo demo:"},400,"invalid_message");
+  await refused({...body,text:"Zalo demo: one\ntwo"},400,"invalid_message");
+  await refused(body,402,"personal_credit_exhausted");
+  const malformed = await request(token,path,{...body,sendId:"invalid"});
+  expect(malformed.status).toBe(400);
+  expect(await malformed.json()).not.toHaveProperty("unadmitted");
+  const wrong = await request(token,path,{...body,threadId:randomUUID()});
+  expect(wrong.status).toBe(404);
+  expect(await wrong.json()).not.toHaveProperty("unadmitted");
+  fixture.grant("alice");
+  const seed = fixture.ledger.db.prepare("INSERT INTO mobile_turns(owner,thread,id,prompt,state,created) VALUES (?,?,?,?,?,?)");
+  for (const [state,count] of [["running",1],["complete",80]]) {
+    for (let i=0;i<count;i++) seed.run("alice",threadId,randomUUID(),"Older",state,Date.now());
+    await refused(body,409,state === "running" ? "turn_in_progress" : "thread_full");
+    fixture.ledger.db.prepare("DELETE FROM mobile_turns WHERE owner=? AND thread=?").run("alice",threadId);
+  }
+  expect((await request(token,path,body)).status).toBe(200);
+  const conflict = await request(token,path,{...body,text:"A different draft"});
+  expect(conflict.status).toBe(409);
+  expect(await conflict.json()).not.toHaveProperty("unadmitted");
+  expect(fixture.generations).toHaveLength(1);
+});
+
+it("only certifies a scoped invalid message for the verified thread and an unused send ID", async () => {
+  fixture.settings.mobileAccountChat = true;
+  const token = await signIn("alice");
+  const {bots:[bot]} = await (await request(token,"/api/bots")).json();
+  const threadId = bot.threadId, sendId = randomUUID();
+  const path = "/api/bots/"+bot.id+"/scoped-messages";
+  const page = await (await request(token,"/api/threads/"+threadId+"/messages?limit=1")).json();
+  const scope = {account:page.account,historyGeneration:page.historyGeneration,threadInstance:page.threadInstance};
+  const input = {...scope,threadId,sendId,text:"\uFEFF"};
+  for (const text of [input.text,"🐕".repeat(2048)+"x","Zalo demo:","Zalo demo: one\ntwo"]) {
+    const response = await request(token,path,{...input,text});
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({error:mobileCatalog("en").messages.invalid_message,
+      unadmitted:{sendId,threadId,scope}});
+  }
+  for (const mismatch of [{account:"other"},{historyGeneration:scope.historyGeneration+1},{threadInstance:randomUUID()}]) {
+    const response = await request(token,path,{...input,...mismatch});
+    expect(response.status).toBe(409);
+    expect(await response.json()).not.toHaveProperty("unadmitted");
+  }
+  const malformed = await request(token,path,{...input,sendId:"invalid"});
+  expect(malformed.status).toBe(400);
+  expect(await malformed.json()).not.toHaveProperty("unadmitted");
+  expect(fixture.generations).toHaveLength(0);
+  fixture.grant("alice");
+  expect((await request(token,path,{...input,text:"Valid draft"})).status).toBe(200);
+  for (const id of [sendId,sendId.toUpperCase()]) {
+    const conflict = await request(token,path,{...input,sendId:id});
+    expect([400,409]).toContain(conflict.status);
+    expect(await conflict.json()).not.toHaveProperty("unadmitted");
+  }
+  expect(fixture.generations).toHaveLength(1);
+});
+
+it("proves a missing model was refused before native admission with and without a scope", async () => {
+  const token = await signIn("alice");
+  fixture.grant("alice");
+  const {bots:[bot]} = await (await request(token,"/api/bots")).json();
+  const threadId = bot.threadId;
+  const page = await (await request(token,"/api/threads/"+threadId+"/messages?limit=1")).json();
+  const scope = {account:page.account,historyGeneration:page.historyGeneration,threadInstance:page.threadInstance};
+  const turn = fixture.ledger.db.prepare("SELECT state FROM mobile_turns WHERE owner=? AND id=?");
+  for (const scoped of [false,true]) {
+    const path = "/api/bots/"+bot.id+(scoped ? "/scoped-messages" : "/messages");
+    const sendId = randomUUID();
+    const draft = {...(scoped && scope),threadId,sendId,text:"Same draft",model:"retired/model"};
+    const response = await request(token,path,draft);
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({error:mobileCatalog("en").messages.model_unavailable,
+      unadmitted:{sendId,threadId,...(scoped && {scope})}});
+    expect(turn.get("alice",sendId)).toBeUndefined();
+    const retry = {...draft,sendId:randomUUID(),model:fixture.config.model};
+    expect((await request(token,path,retry)).status).toBe(200);
+    const conflict = await request(token,path,{...draft,sendId:retry.sendId});
+    expect(conflict.status).toBe(409);
+    expect(await conflict.json()).not.toHaveProperty("unadmitted");
+  }
+  expect(fixture.generations).toHaveLength(2);
 });
 
 it("confirms only a scoped pre-admission credit refusal, then accepts one explicit retry after funding", async () => {
@@ -1780,6 +2172,8 @@ it("marks only one verified canonical native mobile Chief; ambiguous and missing
     fleets.set(owner,bots);
   }
   expect(fleets.get(names[0])[0]).toMatchObject({id:old,threadId:old,name:"Ken",title:"CEO",chiefOfStaff:true});
+  expect(fleets.get(names[0])[0].tasks[0].title).toBe("Ken");
+  expect(fleets.get(names[1])[0].tasks[0].title).toBe("My Custom CEO");
   expect(fleets.get(names[1])[0]).toMatchObject({id:custom,threadId:custom,name:"My Custom CEO",chiefOfStaff:true});
   expect(fleets.get(names[2])[0]).toMatchObject({name:"Ken",title:"CEO",chiefOfStaff:true});
   // Labels and role carry authority too: don't present ambiguous groups as Ken/CEO.
@@ -1820,7 +2214,10 @@ it("persists distinct account agents and account-group conversation membership",
   const {bot:agent} = await create.json();
   expect(agent).toMatchObject({name:"Research",chiefOfStaff:false,title:""});
   expect(agent.id).not.toBe(initial.id);
-  expect((await request(alice,"/api/account-agents",payload)).status).toBe(200);
+  expect(agent.mascotBody).toMatch(/^animal-/);
+  const repeat = await request(alice,"/api/account-agents",payload);
+  expect(repeat.status).toBe(200);
+  expect((await repeat.json()).bot).toMatchObject({id:agent.id,mascotBody:agent.mascotBody,color:agent.color});
   expect((await request(alice,"/api/account-agents",{name:"Different",requestId})).status).toBe(409);
   expect((await request(alice,"/api/account-agents",{name:"Denied",requestId:randomUUID(),role:"chief"})).status).toBe(400);
   expect((await request("invalid-session","/api/account-agents",payload)).status).toBe(401);
@@ -1902,6 +2299,208 @@ it("does not choose a Chief from an ambiguous legacy account merely to create a 
   expect(listing.bots.every(b=>!b.chiefOfStaff)).toBe(true);
 });
 
+it("labels only the verified legacy chief root in account history", async () => {
+  const owner="title-fixture", token=await signIn(owner), db=fixture.ledger.db;
+  fixture.grant(owner);
+  const bot=(await (await request(token,"/api/bots")).json()).bots[0];
+  expect((await request(token,"/api/bots/"+bot.id+"/messages",{
+    threadId:bot.threadId,sendId:randomUUID(),text:"Hello"})).status).toBe(200);
+  db.prepare("INSERT OR IGNORE INTO mobile_account_agents VALUES(?,?,?,?,?,NULL)").run(owner,bot.id,"Ken","chief",1);
+  const setTitle=title=>db.prepare("UPDATE mobile_threads SET title=? WHERE owner=? AND id=?").run(title,owner,bot.id);
+  const title=()=>mobileTranscript(db,owner,{}).threads.find(t=>t.id===bot.id).title;
+  setTitle("StartupBot");
+  db.prepare("INSERT OR REPLACE INTO mobile_native_task_preferences VALUES(?,?,?)").run(owner,bot.id,JSON.stringify({pinned:true}));
+  expect(title()).toBe("Ken");
+  const search=async()=> (await (await request(token,"/api/search?q=Hello")).json()).hits[0];
+  expect(await search()).toMatchObject({name:"Ken",task:""});
+  expect(db.prepare("SELECT title FROM mobile_threads WHERE owner=? AND id=?").get(owner,bot.id).title).toBe("StartupBot");
+  setTitle("Project");
+  expect(title()).toBe("Project");
+  expect(await search()).toMatchObject({name:"Ken",task:"Project"});
+  setTitle("");
+  expect(title()).toBe("Ken");
+  setTitle("StartupBot");
+  db.prepare("UPDATE mobile_account_agents SET role='agent' WHERE owner=? AND id=?").run(owner,bot.id);
+  expect(title()).toBe("StartupBot");
+  db.prepare("DELETE FROM mobile_account_agents WHERE owner=?").run(owner);
+  expect(title()).toBe("Ken");
+  const other=randomUUID();
+  db.prepare("INSERT INTO mobile_threads VALUES(?,?,?,?)").run(owner,other,"Another bot",1);
+  db.prepare("INSERT INTO mobile_native_task_groups VALUES(?,?,?)").run(owner,other,other);
+  expect(title()).toBe("StartupBot");
+  expect(await search()).toMatchObject({name:"StartupBot",task:""});
+  expect(mobileTranscript(db,owner,{thread:bot.id}).messages.at(-1).name).toBe("StartupBot");
+});
+
+it("keeps Ken as the sender when the first web thread is renamed before mobile is opened", async () => {
+  const owner="web-first", web=await fixture.login(owner), db=fixture.ledger.db, thread=randomUUID();
+  db.prepare("INSERT INTO mobile_threads VALUES(?,?,?,?)").run(owner,thread,"StartupBot",1);
+  db.prepare("INSERT INTO mobile_turns(owner,thread,id,prompt,answer,state,created) VALUES (?,?,?,?,?,'complete',?)")
+    .run(owner,thread,randomUUID(),"Hello","Hi",1);
+  const rename=title=>fixture.call("/rename",web,{account:owner,thread,title});
+  expect((await rename("Q1")).status).toBe(200);
+  expect(mobileTranscript(db,owner,{thread}).messages.at(-1).name).toBe("Ken");
+  await fixture.reopen();
+  const token=await signIn(owner);
+  const {bots}=await (await request(token,"/api/bots",undefined,accountRoster)).json();
+  expect(bots).toMatchObject([{id:thread,name:"Ken",chiefOfStaff:true,tasks:[{threadId:thread,title:"Q1",titleMode:"manual"}]}]);
+  expect((await (await request(token,"/api/search?q=Hello")).json()).hits[0]).toMatchObject({name:"Ken",task:"Q1"});
+});
+
+it.each(["plain","roster","profile"])("keeps the legacy chief name when the first prompt matches it (%s)", async mode => {
+  const owner="named-chief", token=await signIn(owner), web=await fixture.login(owner);
+  const db=fixture.ledger.db, thread=randomUUID();
+  fixture.grant(owner);
+  db.prepare("INSERT INTO mobile_threads VALUES(?,?,?,?)").run(owner,thread,"Mia",1);
+  db.prepare("INSERT INTO mobile_native_task_preferences VALUES(?,?,?)").run(owner,thread,JSON.stringify({pinned:true}));
+  const roster=async()=> (await (await request(token,"/api/bots",undefined,accountRoster)).json()).bots;
+  const addAgent=async()=>expect((await request(token,"/api/account-agents",{name:"Research",requestId:randomUUID()})).status).toBe(201);
+  if (mode!=="plain") expect(await roster()).toMatchObject([{name:"Mia"}]);
+  if (mode==="profile") await addAgent();
+  const sent=await fixture.call("/send",web,{account:owner,thread,id:randomUUID(),save:true,prompt:"  Mia  "});
+  expect(sent.status).toBe(200);
+  await sent.text();
+  expect((await roster()).find(bot=>bot.id===thread)).toMatchObject({name:"Mia",tasks:[{pinned:true}]});
+  expect(mobileTranscript(db,owner,{thread}).messages.at(-1).name).toBe("Mia");
+  if (mode!=="profile") await addAgent();
+  await fixture.reopen();
+  expect((await roster()).find(bot=>bot.id===thread)?.name).toBe("Mia");
+});
+
+it.each([false,true])("never persists an auto-generated title as Ken's name (roster first: %s)", async rosterFirst => {
+  const owner="web-prompt", web=await fixture.login(owner), db=fixture.ledger.db, thread=randomUUID();
+  const token=await signIn(owner);
+  const prompt="  Draft a project budget for Friday. "+"Điều khoản riêng tư ".repeat(5);
+  const title=prompt.trim().slice(0,80);
+  db.prepare("INSERT INTO mobile_threads VALUES(?,?,?,?)").run(owner,thread,title,1);
+  db.prepare("INSERT INTO mobile_turns(owner,thread,id,prompt,answer,state,created) VALUES (?,?,?,?,?,'complete',?)")
+    .run(owner,thread,randomUUID(),prompt,"Here is a draft",1);
+  const roster=async()=> (await (await request(token,"/api/bots",undefined,accountRoster)).json()).bots;
+  expect(mobileTranscript(db,owner,{thread}).messages.at(-1).name).toBe("Ken");
+  if (rosterFirst) expect(await roster()).toMatchObject([{name:"Ken",tasks:[{title}]}]);
+  expect((await fixture.call("/rename",web,{account:owner,thread,title:"Q1"})).status).toBe(200);
+  expect(mobileTranscript(db,owner,{thread}).messages.at(-1).name).toBe("Ken");
+  expect((await (await request(token,"/api/search?q=budget")).json()).hits[0]).toMatchObject({name:"Ken",task:"Q1"});
+  expect((await request(token,"/api/account-agents",{name:"Design",requestId:randomUUID()})).status).toBe(201);
+  const scope=await (await request(token,"/api/mobile-history")).json();
+  expect((await request(token,"/api/mobile-history/erase",{...scope,confirm:"erase-standalone-history"})).status).toBe(200);
+  await fixture.reopen();
+  expect((await roster()).find(b=>b.chiefOfStaff)).toMatchObject({id:thread,name:"Ken"});
+});
+
+it.each(["copied","renamed","retitled","manual","preserved","different","prior"])("upgrades a saved chief without reviving a first prompt after erase (%s)", async mode => {
+  const owner="old-web", token=await signIn(owner), db=fixture.ledger.db, thread=randomUUID();
+  const prompt="  Prepare a confidential budget. "+"Mục tiêu dự án ".repeat(5);
+  const title=prompt.trim().slice(0,80);
+  const saved=mode==="different" ? "Mia" : title;
+  const changedTitle=mode==="renamed" || mode==="retitled";
+  const expected=mode==="copied" || changedTitle ? "Ken" : saved;
+  db.prepare("INSERT INTO mobile_threads VALUES(?,?,?,?)").run(owner,thread,title,1);
+  db.prepare("INSERT INTO mobile_turns(owner,thread,id,prompt,answer,state,created) VALUES (?,?,?,?,?,'complete',?)")
+    .run(owner,thread,randomUUID(),prompt,"Done",1);
+  if (mode==="manual" || mode==="preserved") {
+    const prefs=mode==="manual" ? {titleMode:"manual"} : {legacyChiefName:saved};
+    db.prepare("INSERT INTO mobile_native_task_preferences VALUES(?,?,?)").run(owner,thread,JSON.stringify(prefs));
+  }
+  expect((await request(token,"/api/account-agents",{name:"Research",requestId:randomUUID()})).status).toBe(201);
+  expect(db.prepare("UPDATE mobile_account_agents SET name=? WHERE owner=? AND role='chief' AND id=?")
+    .run(saved,owner,thread).changes).toBe(1);
+  if (mode==="renamed") db.prepare("UPDATE mobile_threads SET title='Q1' WHERE owner=? AND id=?").run(owner,thread);
+  if (mode==="retitled") {
+    const web=await fixture.login(owner);
+    expect((await fixture.call("/rename",web,{account:owner,thread,title:"Q1"})).status).toBe(200);
+  }
+  if (mode==="prior") db.prepare("UPDATE mobile_account_agents SET created=0 WHERE owner=? AND id=?").run(owner,thread);
+  await fixture.reopen();
+  const roster=async()=> (await (await request(token,"/api/bots",undefined,accountRoster)).json()).bots;
+  expect(mobileTranscript(fixture.ledger.db,owner,{thread}).messages.at(-1).name).toBe(expected);
+  expect((await roster()).find(b=>b.chiefOfStaff)).toMatchObject({id:thread,name:expected,tasks:[{title:changedTitle ? "Q1" : title}]});
+  const scope=await (await request(token,"/api/mobile-history")).json();
+  expect((await request(token,"/api/mobile-history/erase",{...scope,confirm:"erase-standalone-history"})).status).toBe(200);
+  await fixture.reopen();
+  const reopened=await roster();
+  expect(reopened.find(b=>b.chiefOfStaff)).toMatchObject({id:thread,name:expected});
+  expect(reopened.find(b=>!b.chiefOfStaff)?.name).toBe("Research");
+  if (expected==="Ken") expect(JSON.stringify(reopened)).not.toContain(title);
+});
+
+it("does not promote an ambiguous root when renaming on the web", async () => {
+  const owner="several-roots", web=await fixture.login(owner), db=fixture.ledger.db;
+  const [a,b]=[randomUUID(),randomUUID()];
+  for (const id of [a,b]) {
+    db.prepare("INSERT INTO mobile_threads VALUES(?,?,?,?)").run(owner,id,"StartupBot",1);
+    db.prepare("INSERT INTO mobile_native_task_groups VALUES(?,?,?)").run(owner,id,id);
+  }
+  expect((await fixture.call("/rename",web,{account:owner,thread:a,title:"Q2"})).status).toBe(200);
+  const prefs=db.prepare("SELECT value FROM mobile_native_task_preferences WHERE owner=? AND thread=?").get(owner,a);
+  expect(JSON.parse(prefs.value)).toEqual({titleMode:"manual"});
+});
+
+it.each([
+  ["native","Ken","Ken"],
+  ["web","StartupBot","Ken"],
+  ["native","My Chief","My Chief"],
+  ["web","My Chief","My Chief"],
+  ["native","Hello","Hello",true],
+  ["web","Hello","Hello",true],
+])("keeps the unprofiled chief's identity across a %s rename of %s", async (client,original,name,renameFirst=false) => {
+  const owner="solo-chief", token=await signIn(owner);
+  const roster=async()=> (await (await request(token,"/api/bots",undefined,accountRoster)).json()).bots;
+  const [root]=await roster();
+  if (original!=="Ken") fixture.ledger.db.prepare("UPDATE mobile_threads SET title=? WHERE owner=? AND id=?").run(original,owner,root.id);
+  const reply=()=>fixture.ledger.db.prepare("INSERT INTO mobile_turns(owner,thread,id,prompt,answer,state,created) VALUES (?,?,?,?,?,'complete',?)")
+    .run(owner,root.id,randomUUID(),"Hello","Hi",Date.now());
+  if (!renameFirst) reply();
+  const patch=body=>fetch(fixture.url+"/api/bots/"+root.id+"/tasks/"+root.id,{
+    method:"PATCH",headers:{authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify(body)});
+  const web=await fixture.login(owner);
+  const rename=title=>fixture.call("/rename",web,{account:owner,thread:root.id,title});
+  expect((await patch({pinned:true})).status).toBe(200);
+  const check=async(title,unreadCount)=>{
+    const bot=(await roster()).find(b=>b.id===root.id);
+    expect(bot).toMatchObject({name,chiefOfStaff:true,tasks:[{threadId:root.id,title,titleMode:"manual",pinned:true,unreadCount}]});
+    expect(bot.tasks[0]).not.toHaveProperty("legacyChiefName");
+    expect(mobileTranscript(fixture.ledger.db,owner,{thread:root.id}).messages.at(-1).name).toBe(name);
+    expect((await (await request(token,"/api/search?q=Hello")).json()).hits[0]).toMatchObject({name,task:title});
+  };
+  expect((await (client==="native" ? patch({title:"Pilot"}) : rename("Pilot"))).status).toBe(200);
+  if (renameFirst) reply();
+  await check("Pilot",1);
+  await fixture.reopen();
+  expect((await (client==="native" ? rename("StartupBot") : patch({title:"StartupBot"}))).status).toBe(200);
+  reply();
+  await check("StartupBot",2);
+  expect(fixture.ledger.db.prepare("SELECT count(*) n FROM mobile_account_agents WHERE owner=?").get(owner).n).toBe(0);
+  expect((await request(token,"/api/account-agents",{name:"Research",requestId:randomUUID()})).status).toBe(201);
+  await check("StartupBot",2);
+});
+
+it.each(["native","web"])("preserves a manual StartupBot chief thread title after a %s rename", async client => {
+  const owner="manual-title", token=await signIn(owner);
+  const {bots:[root]}=await (await request(token,"/api/bots")).json();
+  expect((await request(token,"/api/account-agents",{name:"Research",requestId:randomUUID()})).status).toBe(201);
+  fixture.ledger.db.prepare("INSERT INTO mobile_turns(owner,thread,id,prompt,answer,state,created) VALUES (?,?,?,?,?,'complete',?)")
+    .run(owner,root.id,randomUUID(),"Hello","Hi",1);
+  const patch=body=>fetch(fixture.url+"/api/bots/"+root.id+"/tasks/"+root.id,{
+    method:"PATCH",headers:{authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify(body)});
+  expect((await patch({pinned:true})).status).toBe(200);
+  const expected={threadId:root.id,title:"StartupBot",titleMode:"manual",pinned:true};
+  if (client==="native") {
+    expect((await patch({title:"Project"})).status).toBe(200);
+    const {bot}=await (await patch({title:"StartupBot"})).json();
+    expect(bot.tasks[0]).toMatchObject(expected);
+  } else {
+    const web=await fixture.login(owner);
+    expect((await fixture.call("/rename",web,{account:owner,thread:root.id,title:"StartupBot"})).status).toBe(200);
+  }
+  await fixture.reopen();
+  const bots=(await (await request(token,"/api/bots")).json()).bots;
+  expect(bots.find(b=>b.id===root.id)).toMatchObject({name:"Ken",chiefOfStaff:true,tasks:[expected]});
+  expect(mobileTranscript(fixture.ledger.db,owner,{}).threads).toEqual([{id:root.id,title:"StartupBot",updated:expect.any(Number)}]);
+  expect((await (await request(token,"/api/search?q=Hello")).json()).hits[0]).toMatchObject({name:"Ken",task:"StartupBot"});
+  expect((await (await request(token,"/api/threads/"+root.id+"/export?format=json")).json()).name).toBe("StartupBot");
+});
+
 it("reads a pre-profile snapshot with legacy transcript speaker fallback", async () => {
   const token=await signIn("legacy-snapshot");
   fixture.grant("legacy-snapshot");
@@ -1909,6 +2508,9 @@ it("reads a pre-profile snapshot with legacy transcript speaker fallback", async
   expect((await request(token,"/api/bots/"+bot.id+"/messages",{
     threadId:bot.threadId,sendId:randomUUID(),text:"Legacy conversation"})).status).toBe(200);
   fixture.ledger.db.exec("DROP TABLE mobile_account_group_turns; DROP TABLE mobile_account_group_threads; DROP TABLE mobile_account_group_defaults; DROP TABLE mobile_account_group_members; DROP TABLE mobile_account_groups; DROP TABLE mobile_account_agents");
+  fixture.ledger.db.exec("DROP TABLE mobile_native_task_preferences");
+  fixture.ledger.db.prepare("UPDATE mobile_threads SET title='StartupBot' WHERE owner=? AND id=?").run("legacy-snapshot",bot.threadId);
+  expect(mobileTranscript(fixture.ledger.db,"legacy-snapshot",{}).threads[0].title).toBe("Ken");
   expect(mobileTranscript(fixture.ledger.db,"legacy-snapshot",{thread:bot.threadId}).messages.at(-1).name).toBe("Ken");
 });
 
@@ -1936,6 +2538,9 @@ it("runs real managed account group messages with member routing, owner isolatio
   expect((await request(alice,"/api/account-groups/"+group.id+"/export?format=markdown")).status).toBe(200);
   expect((await request(alice,path,{threadId:group.threadId,text:"Denied",sendId:randomUUID(),responderId:randomUUID(),consent})).status).toBe(409);
   const input={threadId:group.threadId,text:"What is 2+2?",sendId:randomUUID(),consent};
+  const invalid = await request(alice,path,{...input,text:"\uFEFF"});
+  expect(invalid.status).toBe(400);
+  expect(await invalid.json()).toEqual({error:expect.any(String),unadmitted:{sendId:input.sendId,threadId:input.threadId}});
   fixture.behavior.delay=12000;
   let provider, feed, outsider, secondary, sending;
   fixture.behavior.onProviderStream=stream=>{provider=stream};
@@ -2151,4 +2756,41 @@ it("projects only exact owner group ledger state and never mistakes restart-idle
   const solo=await request(alice,"/api/bots/"+member.id+"/messages",{threadId:member.threadId,sendId:randomUUID(),text:"Solo message"});
   expect(solo.status).toBe(200);
   expect((await (await request(alice,"/api/threads/"+member.threadId+"/messages")).json()).messages.every(m=>m.mobileTurnState===undefined)).toBe(true);
+});
+it("keeps a four-department studio's assigned tasks and distinct mascots across a restart", async () => {
+  const token = await signIn("studio-qa");
+  fixture.behavior.appearance = owner => Response.json({ owner, mascot:"animal-dog-2", mascotRevision:"v2" });
+  const list = async () => (await (await request(token, "/api/account-agents")).json()).bots;
+  const chief = (await list())[0];
+  const agents = [];
+  for (const [name, title] of [
+    ["Account", "Confirm coffee brief"],
+    ["Creative", "Write 30 second script"],
+    ["Production", "Prepare shot list"],
+    ["Post", "Check final edit"],
+  ]) {
+    const result = await request(token, "/api/account-agents", { name, requestId: randomUUID() });
+    expect(result.status).toBe(201);
+    const { bot } = await result.json();
+    const create = await request(token, "/api/bots/" + bot.id + "/tasks", { title });
+    expect(create.status).toBe(200);
+    expect((await create.json()).bot).toMatchObject({id:bot.id, mascotBody:bot.mascotBody});
+    agents.push({ id: bot.id, mascotBody: bot.mascotBody, name, title });
+  }
+  expect(new Set(agents.map(a => a.mascotBody.replace(/-[23]$/, ""))).size).toBe(agents.length);
+  expect(agents.some(a => a.mascotBody.startsWith("animal-dog"))).toBe(false);
+  const memberIds = [chief.id, ...agents.map(a => a.id)];
+  const group = await request(token, "/api/account-groups", { name: "May Studio QA", memberIds, requestId: randomUUID() });
+  expect(group.status).toBe(201);
+  await fixture.reopen();
+  const current = await list();
+  expect(current).toHaveLength(5);
+  for (const { title, ...agent } of agents) {
+    const bot = current.find(b => b.id === agent.id);
+    expect(bot).toMatchObject(agent);
+    expect(bot.tasks.some(task => task.title === title)).toBe(true);
+  }
+  const groups = (await (await request(token, "/api/account-groups")).json()).groups;
+  expect(groups).toMatchObject([{ name: "May Studio QA", memberIds }]);
+  expect(fixture.generations).toHaveLength(0);
 });

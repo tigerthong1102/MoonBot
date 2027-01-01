@@ -94,7 +94,7 @@ struct NativeFileReviewView: View {
             .padding()
             .navigationTitle(Text("Review file", tableName: "NativeFileReview"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() }.disabled(sending) } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton { dismiss() }.disabled(sending) } }
         }
         .interactiveDismissDisabled(sending)
         .task {

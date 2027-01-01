@@ -206,6 +206,29 @@ test("Open in Default App saves a private copy with its type's extension, then o
   }
 });
 
+test("WebM audio and video open and save with distinct file types", async () => {
+  const { dir, done } = scratch();
+  try {
+    const { downloads, webContents, opened, told } = mediaDownloads(dir);
+    for (const [mime, extension] of [["audio/webm;codecs=opus", ".weba"], ["video/webm", ".webm"]]) {
+      const url = `${CLOUD}/api/attachments/note${extension}`;
+      assert.equal(mediaLink(url), true);
+      const item = downloadItem({ url, filename: "note", mime });
+      assert.equal(savedName(item), "note" + extension);
+      assert.equal(downloads.start(webContents, url, "open"), true);
+      assert.equal(downloads.claim(item), true);
+      assert.equal(item.cancelled, false);
+      assert.equal(path.extname(item.savePath), extension);
+      item.emit("done", {}, "completed");
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.equal(opened.at(-1), item.savePath);
+    }
+    assert.deepEqual(told, []);
+  } finally {
+    done();
+  }
+});
+
 test("Open in Default App refuses a file that is not a picture, video or audio", async () => {
   const { dir, done } = scratch();
   try {

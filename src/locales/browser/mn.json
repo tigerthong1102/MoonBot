@@ -15,6 +15,7 @@
   "model.guide.economy": "Хямд текст боловсруулалт",
   "brand.slogan": "Өөрийн AI багаа бүрдүүлээрэй",
   "native.accountChat.deviceLogin": "Бүртгүүлэх эсвэл нэвтрэх",
+  "browser.preparationFailed": "Хадгалсан нэвтрэх мэдээллийг ашиглаж чадсангүй. Энэ хөтчийг хаагаад дахин оролдоно уу.",
   "native.accountChat.browserOpen": "Хөтөч дээр нээх",
   "native.accountChat.deviceMatch": "Энэ кодыг хөтөч дээрээ оруулна уу. Дараа нь нэвтрэхийн тулд энд буцаж ирнэ үү.",
   "native.accountChat.deviceExpired": "Төхөөрөмжийн энэ код хүчингүй болсон. Нэвтрэх үйлдлийг эхнээс нь хийнэ үү.",

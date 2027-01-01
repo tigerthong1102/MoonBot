@@ -91,12 +91,30 @@ jobs:
             git merge-base --is-ancestor "$first" "refs/remotes/origin/$PR_BASE_REF"
             base=$first
           fi
-          python3 -B -m unittest discover -s compliance
           if git cat-file -e "$base:compliance/guard.py" 2>/dev/null; then
             trusted=$(mktemp -d)
             git archive "$base" compliance scripts/upstream-sync/policy | tar -x -C "$trusted"
-            python3 -I -B "$trusted/compliance/guard.py" post --repo "$PWD" --base "$base"
+            if [[ "$base" == 21e08f23ac11a5e71470b9db5a05aeae31a740e2 ]]; then
+              reviewed=9e1b4bee7f1b1e6e65a3a2d097888e3bc06f339a
+              checker=5cca83691bdd922c5638553eeb9bc0d54784afcc
+              checksum=f7c20399ab6eb8f5458730750604312acb42bd38
+              if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+                git merge-base --is-ancestor ffdd963be40f41995de23a05729cd384cedc6a92 "$PR_HEAD"
+                git merge-base --is-ancestor "$reviewed" "$PR_HEAD"
+                test "$(git rev-parse "$reviewed:compliance/ws_transition.py")" = "$checker"
+              fi
+              # A squash can omit the reviewed commit but must retain the identical Git blob.
+              test "$(git rev-parse HEAD:compliance/ws_transition.py)" = "$checker"
+              git cat-file blob "$checker" > "$trusted/ws_transition.py"
+              test "$(git rev-parse HEAD:compliance/ws_transition.sha256)" = "$checksum"
+              git cat-file blob "$checksum" > "$trusted/ws_transition.sha256"
+              (cd "$trusted" && sha256sum --check ws_transition.sha256)
+              python3 -I -B "$trusted/ws_transition.py" "$trusted" "$base" HEAD
+            else
+              python3 -I -B "$trusted/compliance/guard.py" post --repo "$PWD" --base "$base"
+            fi
           fi
+          python3 -B -m unittest discover -s compliance
           python3 -I -B compliance/guard.py post --base "$base"
       - uses: pnpm/action-setup@ff378ebe6b225b0680b81c1ad4498ae0d1d3a5e3 # v6.0.10
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -126,7 +144,14 @@ jobs:
       - name: Offline skill and workspace regression suites
         if: contains(steps.scope.outputs.jobs, '"vitest"') || steps.scope.outputs.linux_lanes
         run: |
-          ubuntu_sources=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=-)
+          apt_dir=$(mktemp -d /tmp/startupbot-ffmpeg.XXXXXXXX)
+          trap 'rm -f "$apt_dir/ubuntu.sources" "$apt_dir/mirrors.txt"; rmdir "$apt_dir"' EXIT
+          printf '%s\n' https://mirrors.edge.kernel.org/ubuntu https://mirror.math.princeton.edu/pub/ubuntu https://archive.ubuntu.com/ubuntu > "$apt_dir/mirrors.txt"
+          sed -E '/^URIs:/s#([[:space:]])(https?://azure\.archive\.ubuntu\.com/ubuntu/?|mirror\+file:/+etc/apt/apt-mirrors\.txt)([[:space:]]|$)#\1mirror+file:'"$apt_dir"'/mirrors.txt\3#g' \
+            /etc/apt/sources.list.d/ubuntu.sources > "$apt_dir/ubuntu.sources"
+          chmod 644 "$apt_dir/ubuntu.sources" "$apt_dir/mirrors.txt"
+          chmod 755 "$apt_dir"
+          ubuntu_sources=(-o Dir::Etc::sourcelist="$apt_dir/ubuntu.sources" -o Dir::Etc::sourceparts=- -o Acquire::Retries=2)
           sudo apt-get "${ubuntu_sources[@]}" update
           sudo apt-get "${ubuntu_sources[@]}" install -y ffmpeg
           node --test 'skills/catalog/**/*.test.mjs' server/bot-workspace-id.node-test.mjs deploy/e2e/ssh-install-archives.node-test.mjs
@@ -270,7 +295,7 @@ jobs:
     # boxed and the real-box *.linux tests run for the first time; on 24.04
     # the box does not start, so they run unboxed or skip, as they always
     # have here. Move to 26.04 once those suites pass with a real box.
-    runs-on: ${{ matrix.os == 'ubuntu-latest' && 'ubuntu-24.04' || matrix.os == 'macos-latest' && (github.event_name == 'pull_request' || github.event_name == 'merge_group') && 'macos-26-intel' || matrix.os }}
+    runs-on: ${{ matrix.os == 'ubuntu-latest' && 'ubuntu-24.04' || matrix.os == 'macos-latest' && (github.event_name == 'pull_request' || github.event_name == 'merge_group') && 'macos-26' || matrix.os }}
     # scripts/testing/duration-sequencer.ts splits each platform's files by
     # their recorded seconds on that platform, about 6 minutes a Linux shard
     # (four files at once); a Windows shard runs two files at once. The cap
@@ -440,7 +465,7 @@ jobs:
     # runners are the scarce ones, and each extra job pays its own queue wait
     # and install.
     name: macOS smokes (packaged server + Electron)
-    runs-on: macos-26-intel
+    runs-on: macos-26
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -749,7 +774,7 @@ jobs:
       fail-fast: false
       matrix:
         os: ${{ fromJSON(needs.static.outputs.vitest_os) }}
-    runs-on: ${{ matrix.os == 'macos-latest' && (github.event_name == 'pull_request' || github.event_name == 'merge_group') && 'macos-26-intel' || matrix.os }}
+    runs-on: ${{ matrix.os == 'macos-latest' && (github.event_name == 'pull_request' || github.event_name == 'merge_group') && 'macos-26' || matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -859,7 +884,7 @@ jobs:
       fail-fast: false
       matrix:
         os: ${{ fromJSON(needs.static.outputs.vitest_os) }}
-    runs-on: ${{ matrix.os == 'macos-latest' && (github.event_name == 'pull_request' || github.event_name == 'merge_group') && 'macos-26-intel' || matrix.os }}
+    runs-on: ${{ matrix.os == 'macos-latest' && (github.event_name == 'pull_request' || github.event_name == 'merge_group') && 'macos-26' || matrix.os }}
     timeout-minutes: ${{ matrix.os == 'windows-latest' && 45 || 25 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

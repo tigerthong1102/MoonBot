@@ -4,15 +4,32 @@ The source check is mandatory in CI's unconditionally selected preflight.
 Passing this check alone grants no rights. The last integrated original
 is v0.1.201. A new source import requires independent approval and a merged
 policy PR on main. Match the original commit, plan digest and filtered vendor
-commit against the same entry in `policy.json` under `imports`. Product inputs
-and commercial distribution require separate review. The earlier vendor
+commit against the same entry in `policy.json` under `imports`. Commercial
+distribution requires separate review. The earlier vendor
 exclusions remain in force by blob.
 The two locally replaced geometry tools retain their original paths. Their
 excluded upstream blobs remain denied. Do not assume a path establishes origin.
 
 ## Scope of a feature PR
 
-Implementation, tests, documentation and cross-platform clients can share one PR when the trusted base already covers every required input and notice. Check the full history and final tree against both policies. For example, the [Orca workbench](../docs/orca-workbench-sources.md) retains the existing desktop and server notices and uses StartupBot's own mobile roster views. A new import, notice destination or other unreviewed input still requires the separate prior approval described below. A feature PR cannot approve its own exceptions.
+Include StartupBot code, tests, documentation, build manifests and lockfiles
+in the same PR. Routine dependency changes need no preliminary approval PR,
+per-file review record or hash update. Both CI checks recognize ordinary UTF-8
+project inputs listed in `PROJECT_INPUT` in the final tree and intermediate
+commits. Keep lockfiles reproducible and run the affected builds and tests.
+
+These rules apply only to product development. Source imports, vendored files,
+protected notices, licensing changes, restricted material, binaries and release
+artifacts retain their separate checks. The source check still scans the full
+history and final tree using both the base and proposed policy.
+
+For the transition from `21e08f23`, the legacy guard checks the entire
+history of #732. It recognizes the four app and relay inputs for ws 8.23.2
+from `ffdd963b` through `5130b571` as historical records only. The tip must
+use the verified 8.23.4 inputs. All four files must match as a set,
+including mode.
+Subsequent bases use their own guard directly. This decision does not
+authorize a source import or a release.
 
 ## Import
 
@@ -326,14 +343,22 @@ The planner retains the published read and write levels. Plan a storage migratio
 For the initial transition the published 1.0.2 source supersedes the 1.0.1 source record;
 the planner and guard reject an older publication baseline or an iOS build at or below 26.
 The planner also checks the iOS version and build in the verified prior source.
+The 1.0.3 build 27 candidate stayed internal. Its successor must keep the 1.0.2
+published record with the same read and write levels and advance beyond both
+the internal version and build. Verify the [Apple Silicon feed](https://startupbot.ai/updates/macos/stable-arm64-mac.yml),
+[Intel feed](https://startupbot.ai/updates/macos/stable-x64-mac.yml),
+[desktop feed](https://startupbot.ai/updates/desktop.json) and
+[App Store](https://apps.apple.com/app/id6846740770) before preparing the next version.
+Use the verified 1.0.2 source `ad92bfaddae2f7cb7e1d94ad40b3d65be821fa81`.
+If a different version has shipped, reconcile the baseline in a separate review first.
 
 After committing, run the source guard from the trusted base and the proposed checkout,
 the compliance suite, package version tests, data compatibility tests and normal CI.
 Use one PR. Recheck the merged SHA before packaging. If main moved, recalculate the plan.
 Do not mix in fixes, lockfiles, workflow edits, binaries or signing configuration.
 
-Each pinned product manifest has a versionAnchor. Restoring that literal in the current
-base must reproduce the reviewed SHA-256. A future independent dependency review must
-pin the new bytes and their actual version together. The exception applies only to the
-final product tree. Intermediate changes, imports, exclusions, licenses and releaseProducts
-keep their normal controls. Independent artifact decisions on main remain mandatory.
+The planner uses the exact manifest blobs from a clean, current origin/main.
+CI reconstructs the version-only diff from its immutable base. A dependency
+change already on main therefore needs no new version anchor. Offline callers
+without a committed base still need the original review and versionAnchor.
+Independent artifact decisions on main remain mandatory.

@@ -15,6 +15,7 @@
   "model.guide.economy": "Teks kos rendah",
   "brand.slogan": "Bina pasukan AI anda",
   "native.accountChat.deviceLogin": "Daftar atau log masuk",
+  "browser.preparationFailed": "Maklumat log masuk yang disimpan tidak dapat digunakan. Tutup pelayar ini dan cuba lagi.",
   "native.accountChat.browserOpen": "Buka dalam pelayar",
   "native.accountChat.deviceMatch": "Masukkan kod ini dalam pelayar anda, kemudian kembali ke sini untuk log masuk.",
   "native.accountChat.deviceExpired": "Kod peranti ini tidak lagi sah. Mulakan semula proses log masuk.",

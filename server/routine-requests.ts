@@ -20,7 +20,7 @@ import {
   type RoutineToolScheduleInput,
 } from "./routine-request-schemas.ts";
 import { runsOnce } from "../shared/limit-reset.ts";
-import { limitResetOccurrence, noFutureResumeMessage } from "./routine-schedules.ts"; import { heldRoutineOf, routineOf, routineWhereOf } from "./routine-list.ts";
+import { keepResetModel, limitResetOccurrence, noFutureResumeMessage, savedContinuationReset, type SavedContinuation } from "./routine-schedules.ts"; import { heldRoutineOf, routineOf, routineWhereOf } from "./routine-list.ts";
 import {
   intervalHasRestrictions,
   nextOccurrence,
@@ -92,6 +92,8 @@ export interface RoutineRequestServiceOptions {
 export interface ProposeRoutineRequestArgs {
   botId: string;
   threadId: string;
+  /** Set by Continue from the stopped thread, outside the tool's proposal. */
+  continuationModel?: string;
   /** Untrusted model output; normalized by routineProposalSchema in propose(). */
   proposal: unknown;
   requestMessageId?: () => string | undefined;
@@ -441,6 +443,7 @@ function effectiveSchedule(
   current: RoutineRequestSchedule,
   incoming: RoutineRequestScheduleChanges,
 ): RoutineRequestSchedule {
+  if (current.type === "limit_reset" && incoming.type === "limit_reset") return keepResetModel(current, incoming);
   if (incoming.type === "cron" || incoming.type === "limit_reset") return { ...incoming };
   if (incoming.type !== "interval") {
     return incoming.type === "once"
@@ -469,39 +472,34 @@ function effectiveSchedule(
 /** Names an engine and says when its usage limit resets, for a limit-reset routine's card. */
 export interface LimitResetEngines {
   name(engine: string): string;
-  resetAt(engine: string): number | null;
+  resetAt(engine: string, model?: string, previous?: SavedContinuation): number | null;
   /** The engine a bot works on now, for a limit-reset routine that names none. */
   botEngine(botId: string): string | undefined;
 }
 
 /** A stored routine's schedule as a request names it: a limit-reset time is the engine's, never part of the request. */
 function requestSchedule(schedule: RoutineSchedule): RoutineRequestSchedule {
-  if (schedule.type === "limit_reset") return { type: "limit_reset", engine: schedule.engine, repeat: schedule.repeat };
+  if (schedule.type === "limit_reset") return { type: "limit_reset", engine: schedule.engine, repeat: schedule.repeat,
+    ...(schedule.resetModel ? { resetModel: schedule.resetModel } : {}) };
   if (schedule.type === "interval") {
     return { ...schedule, ...(schedule.weekdays ? { weekdays: [...schedule.weekdays] } : {}), ...(schedule.window ? { window: { ...schedule.window } } : {}) };
   }
   return schedule.type === "daily" ? { ...schedule, weekdays: [...schedule.weekdays] } : { ...schedule };
 }
 
-function nextForOperation(operation: RoutineRequestOperation, manager: RoutineManager, now: number, engines?: LimitResetEngines): number | null {
-  const limit = operation.action === "create" || operation.action === "update" ? effectiveDefinition(operation, manager)?.schedule : undefined;
-  if (limit?.type === "limit_reset") return limitResetOccurrence(engines?.resetAt(limit.engine) ?? null);
-  if (operation.action === "create") {
-    if (operation.routine.schedule.type === "interval" && operation.routine.schedule.anchorAt === undefined) return null;
-    return nextOccurrence(asSchedule(operation.routine.schedule, now), now);
+function nextForOperation(operation: RoutineRequestOperation, manager: RoutineManager, current: Routine | null, schedule: RoutineRequestSchedule, now: number, engines?: LimitResetEngines): number | null {
+  if (schedule.type === "limit_reset" && (operation.action === "create" || operation.action === "update" || (operation.action === "resume" && schedule.resetModel))) {
+    const previous = savedContinuationReset(schedule, current?.schedule);
+    return limitResetOccurrence(engines?.resetAt(schedule.engine, schedule.resetModel, previous) ?? null, current ? manager.lastScheduledFor(current.id) : undefined);
   }
-  const current = routineOf(manager, operation.routineId);
-  if (!current) return null;
-  if (operation.action === "pause" || operation.action === "delete") return null;
-  if (operation.action === "run_now") return now;
-  if (operation.action === "resume") return nextOccurrence(current.schedule, now);
-  if (!("changes" in operation)) return null;
-  if (!current.enabled) return null;
-  const definition = effectiveDefinition(operation, manager);
-  if (!definition) return null;
-  if (definition.schedule.type === "interval" && definition.schedule.anchorAt === undefined) return null;
-  const schedule = asSchedule(definition.schedule, now);
-  return nextOccurrence(schedule, now);
+  if (operation.action !== "create") {
+    if (!current || operation.action === "pause" || operation.action === "delete") return null;
+    if (operation.action === "run_now") return now;
+    if (operation.action === "resume") return nextOccurrence(current.schedule, now);
+    if (!("changes" in operation) || !current.enabled) return null;
+  }
+  if (schedule.type === "interval" && schedule.anchorAt === undefined) return null;
+  return nextOccurrence(asSchedule(schedule, now), now);
 }
 
 export function scheduleText(schedule: RoutineRequestSchedule, timeZone: string, engines?: LimitResetEngines, language?: string): string {
@@ -606,13 +604,13 @@ function cardCopy(
       tool: "manage_routine",
     };
   }
-  const nextRunAt = nextForOperation(operation, manager, now, engines);
   const scheduleTimeZone = definition.schedule.type === "cron" ? definition.schedule.timeZone : timeZone;
   const when = operation.action === "run_now" ? "Now" : scheduleText(definition.schedule, timeZone, engines, language);
   const destination = definition.runOn === "cloud" ? "Bot’s current model on its cloud desktop" : "Bot’s current model, where it usually works";
   const current = operation.action === "create"
     ? null
     : routineOf(manager, operation.routineId) ?? null;
+  const nextRunAt = nextForOperation(operation, manager, current, definition.schedule, now, engines);
   const remainsPaused = operation.action === "update" && current?.enabled === false;
   const deferredInterval = definition.schedule.type === "interval" && definition.schedule.anchorAt === undefined;
   const deferredRestrictedInterval = deferredInterval &&
@@ -932,6 +930,9 @@ export class RoutineRequestService {
       throw new RoutineRequestError(schemaIssue(parsedProposal.error, "Invalid routine proposal"));
     }
     const operation = normalizedOperation(this.routines, botId, parsedProposal.data, at, this.engines);
+    if (args.continuationModel && operation.action === "create" && operation.routine.schedule.type === "limit_reset") {
+      operation.routine.schedule.resetModel = args.continuationModel;
+    }
     if (operation.forBot && this.validateTarget) {
       const refusal = this.validateTarget(botId, operation.forBot);
       if (refusal) throw new RoutineRequestError(refusal, 403);

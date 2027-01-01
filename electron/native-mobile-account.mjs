@@ -4,7 +4,7 @@ import { accountTask, accountPlanner } from "./account-actions.mjs";
 import { validDeviceGrant } from "./control-plane-client.mjs";
 import { randomUUID } from "node:crypto";
 
-const { zaloOrdersCommand, zaloSetupCommand, zaloReportCommand, zaloFinanceCommand } = await import(import.meta.url.includes("/app.asar/")
+const { zaloOrdersCommand, zaloSetupCommand, zaloReportCommand, zaloFinanceCommand, zaloExportTarget } = await import(import.meta.url.includes("/app.asar/")
   ? "../../ui/zalo/zalo-command.mjs" : "../shared/zalo-command.mjs");
 export const MAX_MESSAGE_BYTES = 8192;
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
@@ -188,6 +188,8 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
           bot.tasks.map((t) => ({
             id: t.threadId,
             bot: bot.id,
+            botName: bot.name,
+            chief: bot.chiefOfStaff === true,
             selected: t.threadId === bot.threadId,
             personal: t.provider === "openai-direct" && t.payer === "personal" && t.modelSelection?.instanceId === "openai-personal",
             phoneOnly: t.provider === "openai-direct" && (t.modelSelection?.instanceId !== "openai-personal" || t.payer !== "personal"),
@@ -205,7 +207,9 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
       drafts.clear();
       return {empty:true};
     }
-    const current = threadId ? threads.find((t) => t.id === threadId) : threads.find((t) => t.selected);
+    const current = threadId ? threads.find(t => t.id === threadId)
+      : threads.find(t => t.id === view?.threadId && t.selected)
+        ?? threads.find(t => t.selected && t.chief) ?? threads.find(t => t.selected);
     if (!current || !uuid.test(current.bot) || !uuid.test(current.id)) {
       view = undefined;
       throw Error("removed");
@@ -254,7 +258,10 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
       viewId: binding.id,
       validViews: Array.from(drafts.values(), saved => saved.id),
       before: cursor,
-      messages: messages.map((m) => ({ id: m.id, role: m.role, text: m.kind === "text" ? m.text : null })),
+      messages: messages.map(m => ({
+        id: m.id, role: m.role, text: m.kind === "text" ? m.text : null,
+        ...(m.role === "bot" && {name: m.from?.name || (current.chief ? current.botName : undefined)}),
+      })),
     };
   }
   async function run(op, args = {}) {
@@ -442,12 +449,12 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
         if (binding.pending && binding.pending.text !== args.text) throw Error("uncertain");
         const finance=view.zaloShop && !binding.pending && zaloFinanceCommand(args.text);
         if (finance) {
-          await openBrowser(origin+"/mobile#zalo-books-"+finance.period+(finance.format?"-export-"+finance.format:""));
+          await openBrowser(origin+"/mobile#zalo-books-"+finance.period+(finance.format?"-export-"+zaloExportTarget(args.text,finance.format):""));
           return {ok:true};
         }
         const report=view.zaloShop && !binding.pending && zaloReportCommand(args.text);
         if (view.zaloShop && !binding.pending && (report || zaloSetupCommand(args.text) || zaloOrdersCommand(args.text))) {
-          await openBrowser(origin+"/mobile#zalo"+(report?"-export-"+report:""));
+          await openBrowser(origin+"/mobile#zalo"+(report?"-export-"+zaloExportTarget(args.text,report):""));
           return {ok:true};
         }
         if (view.zaloThreads?.includes(view.threadId)) throw Error("conflict");
@@ -523,9 +530,9 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
         "invalid",
         "removed",
       ];
-      return {
-        error: lifetime.signal.aborted ? "expired" : safe.includes(err.message) ? err.message : "unavailable",
-      };
+      const error = lifetime.signal.aborted ? "expired" : safe.includes(err.message) ? err.message : "unavailable";
+      if (op === "login" && direct && device?.poll && error === "unavailable") return {step:"pending"};
+      return { error };
     } finally {
       if (!independent) busy = false;
     }

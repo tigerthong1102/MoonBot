@@ -2,6 +2,7 @@
 package com.openmausbot.companion.ui
 
 import com.openmausbot.companion.ProductAnalytics
+import com.openmausbot.companion.dictation.TinySpeechEngine
 
 import android.content.ActivityNotFoundException
 import android.content.ClipData
@@ -91,8 +92,8 @@ internal fun openLanguageSettings(context: Context) {
 @Composable
 internal fun PrivacyDialog(
     fromComposer: Boolean = false,
-    allowAndSend: (() -> Unit)? = null,
     canChangeSharing: () -> Boolean = { true },
+    directDisclosure: String? = null,
     close: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -119,7 +120,13 @@ internal fun PrivacyDialog(
                         Text(stringResource(R.string.startupbot_sharing), modifier = Modifier.weight(1f))
                         androidx.compose.material3.Switch(checked = choice.allowed, onCheckedChange = null)
                     }
-                    Footnote(stringResource(R.string.startupbot_chat_disclosure))
+                    if (directDisclosure != null) {
+                        Footnote(directDisclosure)
+                        Footnote(stringResource(R.string.startupbot_paired_disclosure))
+                    } else {
+                        Footnote(stringResource(if (connection?.isMobileAccount == true)
+                            R.string.startupbot_chat_disclosure else R.string.startupbot_paired_examples))
+                    }
                 }
                 if (fromComposer) return@Column
                 connection?.takeIf { it.isMobileAccount }?.let { account ->
@@ -143,24 +150,17 @@ internal fun PrivacyDialog(
                 Footnote(stringResource(R.string.google_analytics_details))
             }
         },
-        dismissButton = {
-            if (allowAndSend != null) TextButton(onClick = close) { Text(stringResource(R.string.ui_done)) }
-        },
         confirmButton = {
-            if (allowAndSend != null) {
-                TextButton(enabled = canChangeSharing(), onClick = { if (canChangeSharing()) allowAndSend() }) {
-                    Text(stringResource(R.string.startupbot_allow_and_send))
-                }
-            } else {
-                TextButton(onClick = close) { Text(stringResource(R.string.ui_done)) }
-            }
+            TextButton(onClick = close) { Text(stringResource(R.string.ui_done)) }
         },
     )
 }
 
 @Composable
-fun SettingsScreen(
+internal fun SettingsScreen(
     onBack: () -> Unit,
+    accountDraft: androidx.compose.runtime.MutableState<PlanConversation?>? = null,
+    hasHomeDraft: () -> Boolean = { false },
     onOpenRoutines: (() -> Unit)? = null,
     onOpenConnectedApps: (() -> Unit)? = null,
     onOpenVoice: (() -> Unit)? = null,
@@ -171,8 +171,18 @@ fun SettingsScreen(
     val session = environment.session
     val connection by session.connection.collectAsState()
     val connections by session.connections.collectAsState()
+    val placeLabels = workspaceLabels(connections)
     val mobileAccount = connection?.isMobileAccount == true
     val status by session.status.collectAsState()
+    val epoch by session.clientEpoch.collectAsState()
+    val accountState by session.state.collectAsState()
+    val accountKey = connection?.takeIf { status != Session.Status.Unauthorized }?.id
+    val retainedPlan = accountDraft ?: connection?.takeIf { it.isMobileAccount }?.let { rememberPlanDraft(session, it.id) }
+    var showingProvider by rememberSaveable(accountKey, epoch) { mutableStateOf(false) }
+    if (showingProvider && accountKey != null) {
+        ConnectAI(accountKey, epoch) { showingProvider = false }
+        return
+    }
     val activityDetail by environment.chatPreferences.activityDetail.collectAsState()
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboard.current
@@ -189,7 +199,7 @@ fun SettingsScreen(
         val epoch by session.clientEpoch.collectAsState()
         val restoreState by session.restoreState.collectAsState()
         val twinScope = remember(connection, status, epoch, restoreState) { session.phoneTwinScope }
-        PhoneTwinChatScreen(twinScope, { session.phoneTwinScope }) { showingLocalTwin = false }
+        PhoneTwinChatScreen(twinScope, { session.phoneTwinScope },session) { showingLocalTwin = false }
         return
     }
     var showingTwin by remember(connection?.id) { mutableStateOf(false) }
@@ -217,14 +227,27 @@ fun SettingsScreen(
         return
     }
 
-    var editingAddress by remember { mutableStateOf(false) }
-    var addressText by remember { mutableStateOf("") }
-    var addressError by remember { mutableStateOf<String?>(null) }
-    var showingFullAddress by remember { mutableStateOf(false) }
-    var addressCopied by remember { mutableStateOf(false) }
+    var editingAddress by remember(connection?.id) { mutableStateOf(false) }
+    var addressText by remember(connection?.id) { mutableStateOf("") }
+    var addressError by remember(connection?.id) { mutableStateOf<String?>(null) }
+    var showingFullAddress by remember(connection?.id) { mutableStateOf(false) }
+    var addressCopied by remember(connection?.id) { mutableStateOf(false) }
     var reconnecting by remember { mutableStateOf(false) }
     var confirmingUnpair by remember(connection?.id) { mutableStateOf<(() -> Unit)?>(null) }
     var pendingComputerRemoval by remember { mutableStateOf<Pair<Connection, () -> Unit>?>(null) }
+    var pendingSwitch by remember(epoch, connections) { mutableStateOf<Connection?>(null) }
+    fun switchTo(computer: Connection) {
+        if (session.clientEpoch.value != epoch || computer !in session.connections.value ||
+            computer.id == session.connection.value?.id) return
+        haptics.play(TactileAction.SWITCH_COMPUTER)
+        session.switchComputer(computer.id)
+    }
+    pendingSwitch?.let { computer ->
+        DiscardEditsDialog(onCancel = { pendingSwitch = null }, onDiscard = {
+            pendingSwitch = null
+            switchTo(computer)
+        })
+    }
     var choosingActivity by remember { mutableStateOf(false) }
     var editingQuickReplies by remember { mutableStateOf(false) }
 
@@ -245,20 +268,32 @@ fun SettingsScreen(
             modifier = Modifier
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = CompanionSpacing.section, vertical = CompanionSpacing.row),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            verticalArrangement = Arrangement.spacedBy(CompanionSpacing.row),
         ) {
             connection?.takeIf { it.isMobileAccount }?.let { account ->
                 key(account.id) {
                     SettingsSection(stringResource(R.string.usage_account)) {
-                        if (status != Session.Status.Unauthorized) AiPlansButton()
-                        AccountTranscriptButton(session, account.id)
-                        AccountUsageButton(session, account.id)
+                        if (accountKey != null) ConnectAIRow { showingProvider = true }
+                        if (status != Session.Status.Unauthorized) {
+                            AiPlansButton(session, account.id)
+                        }
+                        if (retainedPlan != null) AccountUsageButton(session, account.id, retained = retainedPlan)
                         MobileSecurityButton(account)
                     }
                 }
             }
 
             SettingsSection(null) {
+                if (!mobileAccount && accountKey != null) ConnectAIRow { showingProvider = true }
+                connection?.let { current ->
+                    val allowed = if (current.isMobileAccount) !accountState.planOnly
+                        else !current.pairedWithServer || current.serverScopes?.contains("admin") == true
+                    if (allowed && status != Session.Status.Unauthorized) {
+                        key(current.id, current.serverEnvironmentId, current.localPairingId, epoch) {
+                            EngineQuotaButton(session, current.id, current.isMobileAccount, accountState)
+                        }
+                    }
+                }
                 val context = LocalContext.current
                 val origin = mobileChatOrigin()?.toString()?.trimEnd('/')
                 InviteFriendsButton(session, connection?.takeIf {
@@ -269,8 +304,8 @@ fun SettingsScreen(
                 }
             }
 
-            SettingsSection(stringResource(R.string.ui_computer)) {
-                val bound = connection
+            val bound = connection?.takeUnless { it.isMobileAccount }
+            SettingsSection(if (bound != null) stringResource(R.string.ui_computer) else null) {
                 if (bound != null) {
                     val address = SettingsPolicy.addressText(bound)
                     SettingsRow(stringResource(R.string.ui_name), bound.name)
@@ -297,6 +332,11 @@ fun SettingsScreen(
                     }
                 } else if (onConnect != null) {
                     SettingsButton(stringResource(R.string.ui_connect_a_computer), onClick = onConnect)
+                } else if (mobileAccount && accountKey != null) {
+                    SettingsButton(stringResource(R.string.ui_connect_a_computer)) {
+                        if (session.connection.value?.id == accountKey && session.clientEpoch.value == epoch &&
+                            session.status.value != Session.Status.Unauthorized) session.beginPairing()
+                    }
                 }
                 SettingsRow(stringResource(R.string.ui_connection), SettingsPolicy.statusText(resources, status))
                 if (bound != null) {
@@ -307,25 +347,15 @@ fun SettingsScreen(
                 }
             }
 
-            val otherComputers = connections.filter { it.id != connection?.id }
-            if (otherComputers.isNotEmpty()) {
-                SettingsSection(stringResource(R.string.ui_other_computers)) {
-                    otherComputers.forEach { computer ->
-                        SettingsButton(stringResource(R.string.ui_use, computer.name)) {
-                            haptics.play(TactileAction.SWITCH_COMPUTER)
-                            session.switchComputer(computer.id)
-                        }
-                        SettingsButton(stringResource(R.string.ui_remove, computer.name), destructive = true) {
-                            pendingComputerRemoval = computer to session.prepareRemoval(computer.id, signOut = false)
-                        }
-                    }
-                    Footnote(stringResource(R.string.ui_each_computer_is_paired_separately_only_the_selected_computer_is))
-                }
-            }
+            SavedWorkspaceChoices(connections, connection?.id, labels = placeLabels, onChoose = { computer ->
+                if (hasHomeDraft()) pendingSwitch = computer else switchTo(computer)
+            }, onRemove = { computer ->
+                pendingComputerRemoval = computer to session.prepareRemoval(computer.id, signOut = false)
+            })
 
             if (connection != null) {
                 SettingsSection(stringResource(R.string.ui_troubleshooting)) {
-                    Footnote(troubleshootingText(resources, status))
+                    if (status != Session.Status.Live) Footnote(troubleshootingText(resources, status))
                     SettingsButton(
                         text = stringResource(R.string.ui_try_reconnecting),
                         enabled = !reconnecting,
@@ -357,19 +387,6 @@ fun SettingsScreen(
                     text = if (alwaysOnEnabled) stringResource(R.string.ui_turn_off) else stringResource(R.string.ui_turn_on),
                     onClick = environment.onToggleAlwaysOn,
                 )
-                if (mobileAccount) {
-                    Footnote(stringResource(R.string.today_open_receipts))
-                    Footnote(stringResource(R.string.mobile_routines_notifications_unavailable))
-                }
-                Footnote(
-                    if (mobileAccount) {
-                        stringResource(R.string.mobile_routines_background_limits)
-                    } else if (alwaysOnEnabled) {
-                        stringResource(R.string.settings_background_on)
-                    } else {
-                        stringResource(R.string.settings_background_off)
-                    },
-                )
             }
 
             if (LocalReading.current != null) {
@@ -377,18 +394,21 @@ fun SettingsScreen(
             }
 
             SettingsSection(stringResource(R.string.ui_chat)) {
+                val context = LocalContext.current
                 if (inboxOrigin != null) SettingsButton(stringResource(R.string.ui_messages)) { showingInbox = true }
+                MessageAlertSettings(environment.chatPreferences) {
+                    com.openmausbot.companion.InboxDelivery.refresh(context)
+                }
+                TinyDictationPreference()
                 SettingsRow(stringResource(R.string.ui_activity), activityDetail.label)
                 SettingsButton(stringResource(R.string.ui_change_activity_detail)) { choosingActivity = true }
-                SettingsButton(stringResource(R.string.phone_twin_title)) { showingLocalTwin = true }
+                SettingsButton(stringResource(R.string.phone_twin_title)+" · "+stringResource(R.string.workspace_resource_memory)) { showingLocalTwin = true }
                 SettingsButton(stringResource(R.string.ui_quick_replies)) { editingQuickReplies = true }
-                Footnote(activityDetail.caption)
-                MobileChatButton()
-                connection?.takeIf { it.isMobileAccount }?.let { account ->
+                MobileChatButton(hasHomeDraft = hasHomeDraft)
+                connection?.takeIf { it.isMobileAccount && !accountState.planOnly }?.let { account ->
                     key(account.id) {
                         NativeTodayButton(session, account.id)
                         ManagedAiScheduleButton(session, account.id)
-                        EraseMobileHistoryButton(session)
                     }
                 }
             }
@@ -432,7 +452,6 @@ fun SettingsScreen(
                                 onClick = openVoice,
                             )
                         }
-                        Footnote(stringResource(R.string.ui_settingspolicy_workspace_footer))
                     }
                 }
             }
@@ -447,7 +466,6 @@ fun SettingsScreen(
                         }),
                         destructive = true,
                     ) { confirmingUnpair = session.prepareRemoval(connection?.id, signOut = true) }
-                    if (!mobileAccount) Footnote(stringResource(R.string.ui_settingspolicy_unpair_footer))
                 }
             }
 
@@ -476,13 +494,15 @@ fun SettingsScreen(
                 if (showAddress) SelectionContainer { Text(privacy) }
             }
 
-            SettingsSection(stringResource(R.string.ui_not_here)) {
-                Footnote(stringResource(R.string.ui_settingspolicy_not_here))
+            connection?.takeIf { it.isMobileAccount && !accountState.planOnly }?.let { account ->
+                key(account.id) {
+                    SettingsSection(null) { EraseMobileHistoryButton(session) }
+                }
             }
         }
     }
 
-    if (editingAddress) {
+    if (editingAddress && !mobileAccount && connection != null) {
         AlertDialog(
             onDismissRequest = { editingAddress = false },
             title = { Text(stringResource(R.string.ui_edit_address)) },
@@ -529,7 +549,7 @@ fun SettingsScreen(
             title = {
                 Text(when {
                     mobileAccount -> stringResource(R.string.mobile_sign_out)
-                    connections.size > 1 -> stringResource(R.string.ui_remove_163, connection?.name.orEmpty())
+                    connections.size > 1 -> stringResource(R.string.ui_remove_163, connection?.let { placeLabels[it.id] ?: it.name }.orEmpty())
                     else -> stringResource(R.string.ui_settingspolicy_unpair_confirm_title)
                 })
             },
@@ -570,7 +590,7 @@ fun SettingsScreen(
     pendingComputerRemoval?.let { (computer, remove) ->
         AlertDialog(
             onDismissRequest = { pendingComputerRemoval = null },
-            title = { Text(stringResource(R.string.ui_remove_163, computer.name)) },
+            title = { Text(stringResource(R.string.ui_remove_163, placeLabels[computer.id] ?: computer.name)) },
             text = {
                 val message = if (computer.isMobileAccount) R.string.mobile_logout_confirmation
                     else R.string.ui_this_removes_the_saved_connection_from_this_phone_only
@@ -636,8 +656,50 @@ fun SettingsScreen(
 }
 
 @Composable
+internal fun workspaceLabels(connections: List<Connection>): Map<String, String> {
+    val computer = stringResource(R.string.ui_computer)
+    val account = stringResource(R.string.usage_account)
+    return remember(connections, computer, account) {
+        buildMap {
+            connections.groupBy { it.name.trim().lowercase() }.values.forEach { sameName ->
+                if (sameName.size > 1) sameName.sortedBy { it.id }.forEachIndexed { index, item ->
+                    val kind = if (item.isMobileAccount) account else computer
+                    put(item.id, "$kind #${index + 1} · ${item.name}")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SavedWorkspaceChoices(
+    connections: List<Connection>,
+    activeId: String?,
+    confirmSeparately: Boolean = false,
+    labels: Map<String, String> = workspaceLabels(connections),
+    onRemove: ((Connection) -> Unit)? = null,
+    onChoose: (Connection) -> Unit,
+) {
+    val alternatives = connections.filter { it.id != activeId }
+    alternatives.groupBy { it.isMobileAccount }.forEach { (account, entries) ->
+        SettingsSection(stringResource(if (account) R.string.usage_account else R.string.ui_other_computers)) {
+            entries.forEach { computer ->
+                val name = labels[computer.id] ?: computer.name
+                val label = if (confirmSeparately) name else stringResource(R.string.ui_use, name)
+                SettingsButton(label) { onChoose(computer) }
+                if (onRemove != null) {
+                    SettingsButton(stringResource(R.string.ui_remove, name), destructive = true) {
+                        onRemove(computer)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun SettingsSection(title: String?, content: @Composable () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(CompanionSpacing.tight)) {
         title?.let {
             Text(
                 text = it.uppercase(),
@@ -774,6 +836,71 @@ internal fun shortenedAddress(address: String): String {
 
 
 @Composable
+private fun TinyDictationPreference() {
+    val context = LocalContext.current
+    var enabled by remember(context) { mutableStateOf(TinySpeechEngine.enabled(context)) }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = MIN_TOUCH_TARGET).toggleable(enabled, role = Role.Switch) { value ->
+            TinySpeechEngine.preferences(context).edit().putBoolean("tinyasr", value).apply()
+            enabled = value
+        },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("TinyASR", modifier = Modifier.weight(1f))
+        androidx.compose.material3.Switch(checked = enabled, onCheckedChange = null)
+    }
+    if (enabled) TinyLanguagePicker()
+}
+
+@Composable
+private fun TinyLanguagePicker() {
+    val context = LocalContext.current
+    val prefs = remember(context) { TinySpeechEngine.preferences(context) }
+    var selected by remember(prefs) { mutableStateOf(prefs.getString(TinySpeechEngine.LANGUAGE, "").orEmpty()) }
+    var languages by remember(context) { mutableStateOf(emptyMap<String, String>()) }
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(context) {
+        languages = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { TinySpeechEngine.languages(context) }.getOrDefault(emptyMap())
+        }
+    }
+    if (languages.isEmpty()) return
+    val system = stringResource(R.string.appearance_system)
+    val title = "TinyASR · " + stringResource(R.string.ui_language)
+    SettingsButton(title, trailing = { Text(languages[selected] ?: system) }) { expanded = true }
+    if (expanded) {
+        AlertDialog(
+            onDismissRequest = { expanded = false },
+            title = { Text(title) },
+            text = {
+                val choices = listOf("" to system) + languages.toList()
+                androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                    items(choices.size, key = { choices[it].first }) { index ->
+                        val (code, name) = choices[index]
+                        val current = selected == code
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = MIN_TOUCH_TARGET)
+                                .selectable(current, role = Role.RadioButton) {
+                                    prefs.edit().putString(TinySpeechEngine.LANGUAGE, code).apply()
+                                    selected = code
+                                    expanded = false
+                                },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = current, onClick = null)
+                            Text(name, Modifier.padding(start = 12.dp))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { expanded = false }) { Text(stringResource(R.string.ui_ken_status_close)) }
+            },
+        )
+    }
+}
+
+@Composable
 private fun DraftPromptPreference(session: Session, id: String) {
     val epoch by session.clientEpoch.collectAsState()
     val coroutine = rememberCoroutineScope()
@@ -811,13 +938,12 @@ private fun EraseMobileHistoryButton(session: Session) {
     val language = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].toLanguageTag()
     var busy by remember { mutableStateOf(false) }
     var erase by remember { mutableStateOf<(suspend () -> Unit)?>(null) }
-    Text(stringResource(R.string.mobile_save_history), style = MaterialTheme.typography.bodySmall)
-    TextButton(enabled = !busy, onClick = {
+    SettingsButton(stringResource(R.string.mobile_erase_history), enabled = !busy) {
         busy = true
         scope.launch {
             try { erase = session.prepareMobileHistoryErasure(language) } finally { busy = false }
         }
-    }) { Text(stringResource(R.string.mobile_erase_history), color = MaterialTheme.colorScheme.error) }
+    }
     erase?.let { confirmed ->
         AlertDialog(
             onDismissRequest = { erase = null },

@@ -91,11 +91,13 @@ export const VITEST_SUBSETS = {
       "scripts/inbox-startup.test.mjs",
       "scripts/vietnamese-locales.test.mjs",
       "scripts/testing/opc-business.test.mjs",
+      "scripts/testing/opc-ui.test.mjs",
       "scripts/startupbot-runtime-branding.test.ts",
       "scripts/testing/bot-tools-ui.e2e.test.ts",
       "scripts/testing/department-access-ui.e2e.test.ts",
       "scripts/testing/department-reach-ui.e2e.test.ts",
       "scripts/testing/home-chief-slogan.test.mjs",
+      "scripts/testing/mobile-ai-providers.test.ts",
       "scripts/testing/key-readback.e2e.test.ts",
       "scripts/testing/mobile-bootstrap.test.mjs",
       "scripts/testing/mobile-composer-retry.test.mjs",
@@ -324,9 +326,7 @@ export const SRC_OUTSIDE_RENDERER = [
   "src/locales/index.ts",
 ];
 
-/** Renderer files every test loads through vite.config.ts's setupFiles (src/testing/all-locales.ts), with English, which
- * the server's lines and many tests outside the renderer read. */
-export const WEB_SHARED = ["src/locales/en.json", "src/testing/all-locales.ts"];
+export const WEB_SHARED = ["src/locales/en.json", "src/testing/all-locales.ts", "public/animals/catalog.json"];
 
 export const DOCS = /^(?:[^/]+\.md|docs\/.+\.md|\.github\/FUNDING\.yml)$/;
 

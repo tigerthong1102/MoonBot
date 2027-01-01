@@ -6,6 +6,8 @@ final class RegionalHomeIconTests: XCTestCase {
     func testCatalogHasThreeIndependentArchitecturesForEachOf69Regions() {
         let catalog = RegionalHomeCatalog.bundled
         XCTAssertEqual(catalog.version, 2)
+        XCTAssertEqual(catalog.featuredByLanguage?["en"]?.prefix(3), ["GB", "AU", "NZ"])
+        XCTAssertEqual(catalog.featuredByLanguage?["en"]?.flatMap { catalog.choices(for: $0) }.count, 36)
         XCTAssertEqual(catalog.designs.count, 208)
         XCTAssertEqual(Set(catalog.designs.map(\.region)).count, 70)
         XCTAssertEqual(Set(catalog.designs.map(\.id)).count, 208)

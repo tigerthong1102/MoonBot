@@ -147,6 +147,7 @@ final class ProfileClientTests: XCTestCase {
         let request = try XCTUnwrap(ProfileRequestStub.capturedRequest)
         XCTAssertEqual(request.httpMethod, "POST")
         XCTAssertEqual(request.url?.path, "/api/draft-block")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "If-Match"), #""draft-0""#)
         let body = try XCTUnwrap(ProfileRequestStub.capturedBody)
         XCTAssertEqual(try JSONSerialization.jsonObject(with: body) as? [String: String], [
             "threadId": "t1", "messageId": "m1", "text": "Bản nháp mới\nسلام",
@@ -155,7 +156,8 @@ final class ProfileClientTests: XCTestCase {
 
     func testDraftBlockAuthoritativeReceiptAndRevokedSession() async throws {
         ProfileRequestStub.responseBody = Data(#"{"ok":true,"draftBlock":{"botId":"b1","text":"Server redacted","editedAt":45}}"#.utf8)
-        let receipt = try await client.saveDraftBlock(threadId: "t", messageId: "m", text: "Original")
+        let receipt = try await client.saveDraftBlock(threadId: "t", messageId: "m", text: "Original", baseEditedAt: 43)
+        XCTAssertEqual(ProfileRequestStub.capturedRequest?.value(forHTTPHeaderField: "If-Match"), #""draft-43""#)
         XCTAssertEqual(receipt.draftBlock?.text, "Server redacted")
         ProfileRequestStub.statusCode = 401
         ProfileRequestStub.responseBody = Data(#"{"error":"Unauthorized"}"#.utf8)
@@ -274,6 +276,24 @@ final class ProfileClientTests: XCTestCase {
         XCTAssertTrue(DraftBlockCardData.accepts("\u{0085}"))
         XCTAssertTrue(DraftBlockCardData.accepts(String(repeating: "😀", count: 50_000)))
         XCTAssertFalse(DraftBlockCardData.accepts(String(repeating: "😀", count: 50_001)))
+    }
+
+    func testRemoteEditRequiresReconciliation() {
+        var edit = DraftBlockEditState("Initial")
+        edit.text = "Local"
+        edit.observe("Initial")
+        XCTAssertFalse(edit.hasConflict)
+        edit.observe("Desktop", editedAt: 42)
+        XCTAssertTrue(edit.hasConflict)
+        XCTAssertEqual(edit.text, "Local")
+        edit.text = "Still local"
+        XCTAssertTrue(edit.hasConflict)
+        edit.cancel()
+        XCTAssertEqual(edit.text, "Desktop")
+        XCTAssertFalse(edit.hasConflict)
+        edit.text = "Merged"
+        edit.observe("Merged", editedAt: 43)
+        XCTAssertFalse(edit.hasConflict)
     }
 
     func testDraftBlockEditStateFollowsCleanUpdatesAndKeepsDirtyEdits() {

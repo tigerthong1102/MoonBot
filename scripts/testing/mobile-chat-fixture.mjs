@@ -5,14 +5,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Ledger, catalog } from "../../apps/ai-pilot/ledger.mjs";
 import { pilotServer } from "../../apps/ai-pilot/server.mjs";
+import { accountIssuer } from "../../electron/account-sign-in.mjs";
 
-export async function startMobileFixture({ mobileOrigin = "https://mobile.example.test", mobileReminderEditing = false, accountWorkspaceMetadataPreview = true, accountWorkspaceConversationEnabled = true, openLedger = file => new Ledger(file) } = {}) {
+export async function startMobileFixture({ mobileOrigin = "https://mobile.example.test", mobilePlus = false, mobileReminderEditing = false, accountWorkspaceMetadataPreview = true, accountWorkspaceConversationEnabled = true, openLedger = file => new Ledger(file) } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "startupbot-mobile-"));
   const file = join(dir, "pilot.sqlite");
   let ledger = openLedger(file);
   const config = catalog(new URL("../../apps/ai-pilot/catalog.example.json", import.meta.url));
   config.managedLimits = { enabled:true, dailyMicros:1000000, monthlyMicros:2000000, requestsPerMinute:10, concurrent:2 };
-  const settings = { origin:"http://127.0.0.1", accountOrigin:"https://account.example.test", mobileOrigin, mobileReminderEditing, accountWorkspaceMetadataPreview, accountWorkspaceConversationEnabled,
+  const settings = { origin:"http://127.0.0.1", accountOrigin:mobilePlus ? accountIssuer : "https://account.example.test",
+    mobileOrigin, mobilePlus, mobileReminderEditing, accountWorkspaceMetadataPreview, accountWorkspaceConversationEnabled,
     catalog:join(dir, "catalog.json"), masterKey:randomBytes(32).toString("base64"), managementKey:"fixture-only" };
   const save = () => writeFileSync(settings.catalog, JSON.stringify(config));
   save();
@@ -34,6 +36,7 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
   }
   const http = async (raw, init) => {
     const url = new URL(raw), body = init.body instanceof FormData ? init.body : init.body ? JSON.parse(init.body) : {};
+    if (url.origin === "https://billing.startupbot.ai" && behavior.mobilePlan) return behavior.mobilePlan(url,body,init);
     if (behavior.zalo && ["https://bot-api.zaloplatforms.com","https://bot.zaloplatforms.com"].includes(url.origin))
       return behavior.zalo(url,body,init);
     if (url.href === "https://api.openai.com/v1/chat/completions" && behavior.openAI) return behavior.openAI(init);
@@ -41,6 +44,8 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
       if (url.pathname.startsWith("/v1/device/") && behavior.device) return behavior.device(url.pathname,body,init);
       if (behavior.authOffline) throw new Error("fixture offline");
       const token = new Headers(init.headers).get("authorization")?.slice(7);
+      if (url.pathname === "/v1/connections/zalo" && tokens.has(token) && behavior.shopConnection)
+        return behavior.shopConnection(body,tokens.get(token),token);
       if (url.pathname === "/api/auth/account-deletion/request-code" && tokens.has(token)) {
         deletionCodes.set(token,body.proof);
         return Response.json({sent:true});
@@ -68,6 +73,10 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
         const user = { id:body.email.split("@")[0], email:body.email, emailVerified:true }, bearer = randomUUID();
         tokens.set(bearer, user);
         return Response.json({ user }, { headers:{ "set-auth-token":bearer } });
+      }
+      if (url.pathname === "/v1/discovery" && tokens.has(token) && body.action === "appearance.read") {
+        if (behavior.appearance) return behavior.appearance(tokens.get(token).id);
+        return Response.json({ owner:tokens.get(token).id, mascot:"", mascotRevision:"", home:"", homeRevision:"" });
       }
       if (url.pathname === "/v1/me" && tokens.has(token)) {
         const user = tokens.get(token);

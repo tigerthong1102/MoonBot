@@ -8,6 +8,7 @@ import { SIDEBAR_INLINE, useMediaQuery } from "@/lib/use-media-query";
 import type { LocaleKey } from "@/locales";
 import { api, currentTaskBot, openBotThread, visibleMessages, type Bot, type Message } from "@/state/store";
 import { lastLine } from "../sidebar-preview";
+import { useWelcomePreviews } from "@/lib/ken-welcome";
 import { formatUpdatedAt, isArchived, isWorking, mainThreadFirst, orderedThreadList, SidebarThreadRow, stampClock, threadRecency, threadRowActions, threadUpdatedLabel, useRelativeNow } from "../SidebarThreadRow";
 import { filterTasks } from "../TaskPicker";
 import { useConversationSide } from "../TeamSideSwitch";
@@ -261,6 +262,7 @@ function useThreadRows(bot: Bot, threads: ReturnType<typeof useBotThreads>, list
     const { onRename, onRegenerateTitle, onDelete, onMove, onPin, onSetMain, onArchive, onMemory } = threadRowActions(bot.id, dispatch);
     return { onRename, onRegenerateTitle, onDelete, onMove, onPin, onSetMain, onArchive, onMemory };
   }, [bot.id, dispatch]);
+  useWelcomePreviews();
   const recent = useRecentMessages(bot, listed, threads.transcriptGeneration);
   const preview = (threadId: string) => {
     const messages = recent(threadId);

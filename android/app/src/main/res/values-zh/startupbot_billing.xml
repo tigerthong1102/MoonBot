@@ -1,0 +1,18 @@
+<resources>
+    <string name="billing_title">套餐与账单</string>
+    <string name="billing_current">当前套餐 · %1$s</string>
+    <string name="billing_active">当前套餐</string>
+    <string name="billing_inactive">没有生效的套餐</string>
+    <string name="billing_monthly">每月 %1$d 美元</string>
+    <string name="billing_terms">价格以美元计，不含税。请在浏览器中核对变更内容后再确认。</string>
+    <string name="billing_choose">选择 %1$s</string>
+    <string name="billing_upgrade">升级到 %1$s</string>
+    <string name="billing_downgrade">降级到 %1$s</string>
+    <string name="billing_resume">继续付款</string>
+    <string name="billing_manage_plan">管理套餐</string>
+    <string name="billing_manage">查看发票</string>
+    <string name="billing_loading">正在核实当前套餐…</string>
+    <string name="billing_unavailable">无法核实当前套餐。</string>
+    <string name="billing_opening">正在打开账单页面…</string>
+    <string name="billing_failed">无法打开账单页面。请刷新套餐信息后重试。</string>
+</resources>

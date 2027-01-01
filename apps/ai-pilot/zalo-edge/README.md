@@ -4,8 +4,31 @@ The Apps picker and the composer open the same store panel in the current
 window. Use the signed-in StartupBot account. Do not start a second browser
 session, give the customer a merchant URL or send a bot token through chat.
 A user can paste a Bot API token, verify the returned bot and explicitly
-approve inbox access. Selling requires an approved catalog. A bot token
+approve the connection. When a shop has no prices yet, new clients request
+automatic sales on the first approved catalog. Until then only the inbox
+is active. Explicit inbox-only connections retain their original permissions. A bot token
 and an OA grant have separate authorization flows.
+
+## Returning buyers
+
+Use only private events supplied by the official bot and still retained by
+the shop. The [Bot API](https://bot.zapps.me/docs/apis/getUpdates/) describes
+new updates. This integration does not import personal chats or fetch
+pre-connection history. A short reply can complete an open price or booking
+question without creating an order or confirming availability.
+
+A greeting can suggest a basket delivered at least twice. “Như cũ” chooses
+the most frequent recent basket. “Như lần trước” chooses the latest one.
+Check every unit, price and remaining quantity in the current catalog. A
+repeat creates at most a draft, without copying addresses, payment or notes.
+It still needs the customer's new confirmation before dispatch.
+
+Keep at most 12 completed baskets of up to 12 lines in a separate encrypted
+record per shop and customer. The default deadline is the existing seven-day
+permission. “Nhớ món 90 ngày” or “Remember my orders for 90 days” opts in to
+a fixed 90-day preference window without extending chat access. “Quên món”,
+“Forget my orders” or withdrawal deletes the preference. Disconnection
+removes private records with the endpoint. The financial journal stays separate.
 
 ## Shared service
 
@@ -23,13 +46,20 @@ and an OA grant have separate authorization flows.
   session. Electron uses the signed account partition on the local client.
   The Vite plugin packages the scripts, export workers and fonts locally.
   Native iOS and Android clients need their own qualified releases.
-- Each StartupBot account has one bot slot here. A global directory guards
-  bot ownership. A separate object holds each merchant's orders and books.
+- A verified StartupBot owner can add official bots without a fixed bot count from
+  Operations overview. Provider limits, storage and rate limits still apply.
+  The original main slot stays intact. A global directory
+  guards bot ownership. Each owner's object separates encrypted channels,
+  message destinations, consent, outboxes, limits, order numbers and books by
+  bot. Reports sum the owner's books, including disconnected accounts.
+  A message to a personal Zalo contact does not grant a bot contact permission.
   Changing a bot must never replace a webhook managed by someone else.
-- Initial enrollment allows 12 sends per rolling 24 hours. The merchant can
-  approve another cap up to 1,000 at enrollment. Two outbound sends per
-  second is the application limit per shop. Check the merchant's actual
-  Zalo plan independently. No automatic purchases are made.
+- With BOT_ALLOW_PLAN=1 the confirmation screen offers the merchant's own
+  Zalo plan. A confirmed plan has no extra daily cap. A merchant can choose a
+  lower budget from 1 to 1,000 sends per rolling 24 hours. Existing approvals
+  stay unchanged. Older clients without plan approval default to 12.
+  Keep the per-shop pacing of two sends per second. Zalo still enforces its
+  own plan. StartupBot does not purchase additional messages.
 
 When rolling back, disable new enrollment first. Preserve webhook routing
 and encrypted stores. Confirm an actual inbound receipt separately from a
@@ -78,11 +108,15 @@ conversations and orders. Only admin can enroll, change settings or disconnect.
 
 Set INBOX_MODE to direct only with merchant approval. Otherwise only the
 paired test conversation is eligible. Verify a new bot with begin before
-activate. Use inboxOnly and disable automation until the owner has approved
-their own catalog. The direct inbox can send rule-based acknowledgments.
-Sales automation requires separate approval. No model or billing provider is
-called by the inbox. The 12 attempts per rolling 24 hours are a pilot safety
-limit. They are independent of Zalo's own plan and do not measure its balance.
+activate. Use whenPriced with automation and explicit owner consent to prepare a
+shop without creating a catalog. Retain inboxOnly for inbox-only consent. The direct inbox can send rule-based acknowledgments.
+Sales require approved prices and customer confirmation. No model or billing provider is
+called by the inbox. The single-store default is 12 attempts per rolling
+24 hours. With explicit approval from the owner, a direct inbox deployment
+can set BOT_OWNER_PLAN=1 to use the owner's Zalo plan without a second cap.
+This flag cannot override a shared tenant's allowance. Before switching,
+check for pending sends. To restore the previous policy, revert the worker
+version with its bindings. Usage counts do not measure Zalo's balance.
 Messages waiting longer than 15 minutes are cancelled. An uncertain receipt
 halts automatic delivery until the owner resolves it.
 

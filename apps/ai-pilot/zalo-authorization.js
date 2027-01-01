@@ -10,7 +10,7 @@ export const terms=[
   "Trong Sổ ca, bạn có thể tạm dừng hoặc ngắt kết nối. Ngắt sẽ dừng nhận tin và xóa liên kết khi hoàn tất. Có thể thu hồi mã tại Zalo. Tin đã gửi hoặc đang chuyển và tệp đã chia sẻ có thể không thu hồi được.",
   "StartupBot là dịch vụ độc lập. Trong phạm vi pháp luật cho phép, StartupBot không chịu trách nhiệm cho thiệt hại do bạn sử dụng trái quyền, nhập sai dữ liệu hoặc thay đổi dịch vụ ngoài kiểm soát của StartupBot. Điều này không loại trừ nghĩa vụ bảo vệ dữ liệu hay trách nhiệm bắt buộc của StartupBot."
 ];
-const english=[
+export const english=[
   "Connect only a bot you are authorized to manage. Never use another person's token or use this service for spam, impersonation or unauthorized collection.",
   "StartupBot uses the token to verify the bot and its connection. After approval it stores the token encrypted, receives new private bot events, replies, processes orders and keeps business records. It does not import personal Zalo history or contacts.",
   "You are responsible for rights to the data, notices and consent, prices, recipients, payment accounts, taxes and Zalo plan charges. Only pair people who need order data.",
@@ -28,4 +28,15 @@ export function termsPanel(parent,authorization){
   link.href="https://bot.zapps.me/docs/terms/";link.target="_blank";link.rel="noopener noreferrer";
   link.textContent=tr("Điều khoản Zalo Bot Platform","Zalo Bot Platform terms");box.append(link);
   parent.append(box);
+  if(authorization?.mode==="sales"){
+    const help=document.createElement("details");
+    const label=document.createElement("summary");
+    label.textContent=tr("Gợi ý cho khách quen","Returning customers");
+    const copy=document.createElement("p");
+    copy.textContent=tr(
+      "Trong 7 ngày, Ken có thể gợi ý từ đơn đã giao. Khách nhắn “Như cũ” để xem giá mới và chốt lại. Chỉ khi khách nhắn “Nhớ món 90 ngày”, Ken mới lưu riêng mặt hàng và số lượng trong 90 ngày. Nhắn “Quên món” để xóa gợi ý.",
+      "For seven days, Ken can suggest previous purchases. Customers can send “The usual” for a new quote to confirm. Only “Remember my orders for 90 days” saves items and quantities for 90 days. Send “Forget my orders” to erase suggestions.");
+    help.append(label,copy);
+    parent.append(help);
+  }
 }

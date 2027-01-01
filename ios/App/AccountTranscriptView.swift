@@ -9,6 +9,7 @@ struct AccountTranscriptView: View {
     let connectionID: String
     let revision: UUID
     var thread: String?
+    var threadTitle: String?
     @State private var before: String?
     @State private var page: CompanionClient.Transcript?
     @State private var failed = false
@@ -29,9 +30,15 @@ struct AccountTranscriptView: View {
                     if threads.isEmpty { Text("Nothing to show yet") }
                     ForEach(threads) { row in
                         NavigationLink {
-                            AccountTranscriptView(connectionID: connectionID, revision: revision, thread: row.id)
+                            AccountTranscriptView(connectionID: connectionID, revision: revision, thread: row.id, threadTitle: row.title)
                         } label: {
-                            Text(verbatim: row.title).lineLimit(3)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(verbatim: row.title).lineLimit(2).foregroundStyle(Color.primary)
+                                if row.updated > 0 {
+                                    Text(Date(timeIntervalSince1970: Double(row.updated) / 1000), format: .dateTime.month().day().hour().minute())
+                                        .font(.caption).foregroundStyle(Color.primary.opacity(0.68))
+                                }
+                            }
                         }
                     }
                 } else if let lines = page.messages {
@@ -51,6 +58,7 @@ struct AccountTranscriptView: View {
                             Label {
                                 Text(Date(timeIntervalSince1970: Double(line.at) / 1000), format: .dateTime.month().day().hour().minute())
                                 if let name = line.name { Text(verbatim: name) }
+                                else if line.role == "user" { Text("You", tableName: "DirectChat") }
                             } icon: { Image(systemName: line.role == "user" ? "person" : "sparkles") }
                             .font(.caption).foregroundStyle(.secondary)
                             Text(verbatim: line.text).textSelection(.enabled)
@@ -62,7 +70,9 @@ struct AccountTranscriptView: View {
                 }
             } else { ProgressView() }
         }
-        .navigationTitle("Chats")
+        .navigationTitle(active && page?.messages != nil
+            ? (page?.title ?? threadTitle).map { Text(verbatim: $0) } ?? Text("Web chats", tableName: "ThreadShortcuts")
+            : Text("Web chats", tableName: "ThreadShortcuts"))
         .refreshable { refresh += 1 }
         .task(id: "\(active)-\(before ?? "")-\(refresh)") {
             page = nil

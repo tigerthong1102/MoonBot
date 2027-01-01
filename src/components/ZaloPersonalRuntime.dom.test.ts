@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
 import { act, createElement } from "react";
-import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { setLocale } from "@/lib/i18n";
 import { ZaloPersonalRuntime } from "./ZaloPersonalRuntime";
 
+beforeEach(() => { vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); });
 afterEach(() => { vi.unstubAllGlobals(); setLocale("en"); });
 
 it("discards directory results that arrive after consent is withdrawn", async () => {
@@ -26,7 +26,7 @@ it("discards directory results that arrive after consent is withdrawn", async ()
     await act(async () => { consent.click(); });
     await act(async () => { finish(Response.json({ friends: [{ id: "321", name: "Private fixture" }], hasMore: false })); });
     expect(host.textContent).not.toContain("Private fixture");
-  } finally { flushSync(() => root.unmount()); }
+  } finally { await act(async () => root.unmount()); }
 });
 
 it("requires new automatic consent after enrolling another conversation", async () => {
@@ -52,7 +52,7 @@ it("requires new automatic consent after enrolling another conversation", async 
     await act(async () => { Array.from(host.querySelectorAll("button")).find(button => button.textContent?.includes("Start receiving"))!.click(); });
     expect(requests.find(row => row.action === "start")).toMatchObject({ grantId: second });
     expect(requests.find(row => row.action === "start")).not.toHaveProperty("autoConfirmed");
-  } finally { flushSync(() => root.unmount()); }
+  } finally { await act(async () => root.unmount()); }
 });
 
 it("shows the active automatic destination after reopening settings", async () => {
@@ -64,7 +64,7 @@ it("shows the active automatic destination after reopening settings", async () =
   });
   const host = document.createElement("div"), root = createRoot(host);
   try { await act(async () => { root.render(createElement(ZaloPersonalRuntime, { accounts: ["123"] })); }); expect(host.textContent).toContain("Automatic reply destination: Direct message: 321 / 321"); }
-  finally { flushSync(() => root.unmount()); }
+  finally { await act(async () => root.unmount()); }
 });
 
 it("restores the active scope when settings reopen", async () => {
@@ -79,7 +79,7 @@ it("restores the active scope when settings reopen", async () => {
     await act(async () => { root.render(createElement(ZaloPersonalRuntime, { accounts: ["123"] })); });
     const selects = host.querySelectorAll("select"); expect(selects[selects.length - 1]?.value).toBe(grantId);
     expect(Array.from(host.querySelectorAll("button")).find(button => button.textContent?.includes("Show received messages"))?.disabled).toBe(false);
-  } finally { flushSync(() => root.unmount()); }
+  } finally { await act(async () => root.unmount()); }
 });
 
 it("requires owner consent before enabling an explicit direct scope", async () => {
@@ -134,7 +134,7 @@ it("requires owner consent before enabling an explicit direct scope", async () =
     const revoke = Array.from(host.querySelectorAll("button")).find(button => button.textContent?.includes("Xóa quyền"))!;
     await act(async () => { revoke.click(); });
     expect(host.textContent).not.toContain("Hội thoại được chọn để tự trả lời:");
-  } finally { flushSync(() => root.unmount()); }
+  } finally { await act(async () => root.unmount()); }
 });
 
 it("loads contacts only with consent and fills the chosen direct conversation", async () => {
@@ -157,7 +157,7 @@ it("loads contacts only with consent and fills the chosen direct conversation", 
     const friend = Array.from(host.querySelectorAll("button")).find(button => button.textContent?.includes("Fixture"))!;
     await act(async () => { friend.click(); });
     expect(host.querySelector<HTMLInputElement>('input[pattern]')!.value).toBe("321");
-  } finally { flushSync(() => root.unmount()); }
+  } finally { await act(async () => root.unmount()); }
 });
 
 it("requires explicit consent for the private self-command scope", async () => {
@@ -180,5 +180,5 @@ it("requires explicit consent for the private self-command scope", async () => {
     expect(requests.find(row => row.action === "self-enroll")).toEqual({ action: "self-enroll", accountId: "123", confirmed: true });
     expect(host.textContent).toContain("Gửi /startupbot theo sau bởi câu hỏi");
     expect(host.querySelector<HTMLInputElement>("input[type=checkbox]:checked")).toBeNull();
-  } finally { flushSync(() => root.unmount()); }
+  } finally { await act(async () => root.unmount()); }
 });

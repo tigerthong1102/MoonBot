@@ -9,6 +9,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -61,15 +63,19 @@ private fun ReviewDialog(session: Session, id: String, state: CompanionState, cl
         busy = true
         scope.launch {
             try {
-                val result = session.workspaceReview(id, change)
+                val result = session.workspaceReview(id, change, onDenied = close)
                 failed = result == null
                 if (result != null) {
                     board = result
-                    val sent = submitted
-                    if (sent != null && result.notes.any { it.id == sent.id && it.text == sent.text }) {
+                    submitted?.let { sent ->
                         submitted = null
-                        if (draft == sent.text) draft = ""
-                        if (editing?.id == sent.id) editing = null
+                        val saved = result.notes.firstOrNull { it.id == sent.id }
+                        if (saved == sent && draft == sent.text) {
+                            draft = ""
+                            editing = null
+                        } else if (saved == sent || (saved != null && editing == null)) {
+                            editing = sent
+                        }
                     }
                 }
             } finally { busy = false }
@@ -78,13 +84,20 @@ private fun ReviewDialog(session: Session, id: String, state: CompanionState, cl
 
     LaunchedEffect(id) { sync() }
     val ready = !busy && !failed
-    Dialog(onDismissRequest = { if (!busy && draft.isEmpty()) close() }) {
+    val hasDraft = editing != null || draft.isNotEmpty()
+    val edited = draft != editing?.text.orEmpty()
+    var confirming by remember { mutableStateOf(false) }
+    fun requestClose() {
+        if (busy) return
+        if (edited) confirming = true else close()
+    }
+    Dialog(onDismissRequest = ::requestClose) {
         Surface(shape = MaterialTheme.shapes.large) {
             Column(Modifier.fillMaxWidth().padding(12.dp)) {
                 Row {
                     TextButton(onClick = { sync() }, enabled = !busy) { Text(stringResource(R.string.ui_refresh)) }
                     Spacer(Modifier.weight(1f))
-                    TextButton(onClick = close, enabled = !busy) { Text(stringResource(R.string.usage_close)) }
+                    SheetCloseButton(::requestClose, enabled = !busy)
                 }
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (failed) Text(stringResource(R.string.ui_run_failed), color = MaterialTheme.colorScheme.error)
@@ -118,7 +131,7 @@ private fun ReviewDialog(session: Session, id: String, state: CompanionState, cl
                             var menu by remember { mutableStateOf(false) }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.weight(1f)) {
-                                    if (chat != null) TextButton(onClick = { open(chat) }, enabled = ready) { Text(pin.label) }
+                                    if (chat != null) TextButton(onClick = { open(chat) }, enabled = ready && !hasDraft) { Text(pin.label) }
                                     else Text(pin.label)
                                 }
                                 Box {
@@ -149,7 +162,7 @@ private fun ReviewDialog(session: Session, id: String, state: CompanionState, cl
                                         else current.notes.map { if (it == original) sent else it }
                                     sync(current.copy(notes = updated), sent)
                                 }) { Text(stringResource(R.string.ui_save)) }
-                                if (original != null) TextButton(enabled = !busy, onClick = { draft = ""; editing = null }) {
+                                if (hasDraft) TextButton(enabled = !busy, onClick = { draft = ""; editing = null; submitted = null }) {
                                     Text(stringResource(R.string.twin_profile_cancel))
                                 }
                             }
@@ -159,13 +172,14 @@ private fun ReviewDialog(session: Session, id: String, state: CompanionState, cl
                                 Text(note.text, textDecoration = if (note.done) TextDecoration.LineThrough else null)
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
+                                val doneLabel = stringResource(R.string.ui_done)
                                 Checkbox(note.done, { done ->
                                     sync(current.copy(notes = current.notes.map { if (it == note) it.copy(done = done) else it }))
-                                }, enabled = ready)
-                                TextButton(onClick = { editing = note; draft = note.text }, enabled = ready && editing == null && draft.isEmpty()) {
+                                }, modifier = Modifier.semantics { contentDescription = doneLabel }, enabled = ready && editing?.id != note.id)
+                                TextButton(onClick = { editing = note; draft = note.text }, enabled = ready && !hasDraft) {
                                     Text(stringResource(R.string.ui_edit))
                                 }
-                                TextButton(onClick = { sync(current.copy(notes = current.notes - note)) }, enabled = ready) {
+                                TextButton(onClick = { sync(current.copy(notes = current.notes - note)) }, enabled = ready && editing?.id != note.id) {
                                     Text(stringResource(R.string.ui_delete_9))
                                 }
                             }
@@ -174,5 +188,8 @@ private fun ReviewDialog(session: Session, id: String, state: CompanionState, cl
                 }
             }
         }
+    }
+    if (confirming && !busy) {
+        DiscardEditsDialog(onCancel = { confirming = false }, onDiscard = { if (!busy) close() })
     }
 }

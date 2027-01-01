@@ -266,19 +266,34 @@ class AccountGroupConsentTest {
         session.disconnect()
     }
 
+    @Test fun mobileAccountNegotiatesEachRosterSnapshot() = runTest {
+        val fixture = Fixture()
+        val mobile = CompanionClient(connection, "sb_mobile_fixture", fixture.http)
+        mobile.fleet()
+        mobile.accountAgentCapabilities()
+        mobile.accountGroups()
+        assertEquals(mapOf("/api/bots" to "2", "/api/account-agents" to "2", "/api/account-groups" to "2"),
+            fixture.rosterHeaders)
+    }
+
     private inner class Fixture {
         var advertised = capability
         var state = AccountGroupConsent(owner,v,a,false,room)
         var consentGets = 0
         val decisions = mutableListOf<Pair<String,Boolean>>()
         val sends = mutableListOf<kotlinx.serialization.json.JsonObject>()
-        private val http = OkHttpClient.Builder().addInterceptor { chain ->
+        val rosterHeaders = java.util.concurrent.ConcurrentHashMap<String, String>()
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
             val request = chain.request()
             val path = request.url.encodedPath
             val method = request.method
+            if (path == "/api/bots" || path == "/api/account-agents" || path == "/api/account-groups") {
+                rosterHeaders[path] = request.header("X-StartupBot-Account-Roster").orEmpty()
+            }
             var status = 200
             val body = when (path) {
                 "/.well-known/openmausbot/environment" -> """{"environmentId":"startupbot-mobile:$url","label":"Fixture"}"""
+                "/api/bots" -> """{"bots":[],"groups":[]}"""
                 "/api/mobile-history" -> """{"account":"$owner","historyGeneration":1,"draftPrompts":false}"""
                 "/api/account-agents" -> CompanionJson.encodeToString(AccountAgentCapabilities.serializer(),advertised)
                 "/api/account-groups" -> CompanionJson.encodeToString(AccountGroups.serializer(),groups)

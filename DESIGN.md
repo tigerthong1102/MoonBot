@@ -41,7 +41,9 @@ The app has three places: the **sidebar** (bots and conversations), the
 where they belong instead of adding new places.
 
 - **No new header buttons.** The chat header shows the bot, its model and its
-  screen; Advanced mode's composer shows the model under its field instead. Anything else goes in the bot panel, a menu or the command palette.
+  screen. Both modes show the model name once in the header. The picker
+  opens account and reasoning controls. Anything else goes in the bot panel,
+  a menu or the command palette.
   A button that exists only while the conversation has what it shows (its
   pinned message) is fine: it opens a menu and is gone when there is nothing
   to show. One exception: **New thread** (a plus, also ⌘T) sits at the end of the
@@ -60,6 +62,12 @@ where they belong instead of adding new places.
   usage caps and choose whether they stop all new work or unattended work,
   because spending limits depend on the owner's budget and cannot be chosen
   safely for everyone. Keep these controls together in Settings.
+  **Browser annotation keys** are a narrow exception for people whose
+  keyboard layout or assistive tools conflict with single-letter shortcuts.
+  Keep A, G and D as the defaults. In Keyboard Shortcuts, let people reassign
+  or disable just these three actions and restore the defaults together.
+  Keep choices local to the device. The keys apply only to browser annotation
+  tools and must leave text entry, composition and modified keystrokes alone.
   **Share AI usage statistics** is a desktop-only exception because people
   may want to share general usage data while keeping model choices, token
   counts and costs private. Keep this switch in Settings → Privacy. Show it
@@ -80,6 +88,12 @@ where they belong instead of adding new places.
   photo on the device. Messages may override the chat defaults and list
   previews for direct chats, groups or one conversation. These choices affect
   only the viewer and never change another member's view.
+  Composer dictation is an exception on macOS, Windows, iOS and Android.
+  People may speak a different language from the interface or prefer their
+  existing recognizer to downloading a language pack. Keep the TinyASR switch
+  and spoken language together in Settings on each device. Default to TinyASR
+  and automatic language selection. Respect an explicit Scribe choice on
+  desktop and keep the previous recognizer available as a fallback.
   A desktop-only Zalo Bot authentication pilot may use an internal release
   gate while its owner identity, secure local execution and real-provider
   acceptance remain unverified. The gate does not represent a user setting.
@@ -609,9 +623,8 @@ on. Simple is the default for new installs.
   threads as a tree under its row), Simple may offer a shortcut to the same
   thing there instead of a second copy of it: a menu, or the threads unfolded
   under the bot's row, that opens on a click of a small chevron, never on
-  hover. A second: Advanced mode's composer puts
-  the field on its own line with a footer row under it, and the model and
-  effort picker sits in that footer, next to the + menu both modes share.
+  hover. Advanced mode's composer puts the field on its own line with
+  a footer for attachments and conversation tools.
 - **Switching modes never loses data.**
 
 ## 14. Accessibility

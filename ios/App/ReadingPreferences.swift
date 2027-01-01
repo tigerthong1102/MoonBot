@@ -156,6 +156,37 @@ struct ChatPaperView: View {
     }
 }
 
+private struct AccountMascotRow: View {
+    @EnvironmentObject private var session: Session
+    @State private var editing = false
+
+    var body: some View {
+        if session.isMobileAccount && session.homeChief == nil {
+            Button { editing = true } label: {
+                HStack {
+                    MausFaceStill(color: "chrome", size: 36, bodyId: session.accountMascot,
+                                  at: Date(timeIntervalSinceReferenceDate: 0))
+                    Text(verbatim: "Ken · " + AnimalCatalog.title(AppLanguage.currentLocale))
+                }
+            }
+            .disabled(session.status != .live || session.iconSync.saving)
+            .sheet(isPresented: $editing) { [revision = session.clientRevision] in
+                AnimalPicker(selected: session.accountMascot) { id in
+                    guard revision == session.clientRevision, session.status == .live else { return }
+                    session.saveIcon(home: false, value: id)
+                    editing = false
+                }
+            }
+            .onChange(of: session.clientRevision) { _, _ in editing = false }
+            if let snapshot = session.iconSync.snapshot, !snapshot.mascot.isEmpty {
+                Button("Default") { session.saveIcon(home: false, value: "") }
+                    .disabled(session.status != .live || session.iconSync.saving)
+            }
+            if session.iconSync.failed { AccountIconSaveWarning() }
+        }
+    }
+}
+
 struct ReadingSettings: View {
     @AppStorage("reading.size") private var size = ReadingSize.system
     @AppStorage("reading.width") private var width = ReadingWidth.standard
@@ -169,6 +200,7 @@ struct ReadingSettings: View {
         Section {
             AppearanceSettingsRow()
             RegionalHomeIconSettingsRow()
+            AccountMascotRow()
             Picker(selection: $size) {
                 Text("reading_default", tableName: "Reading").tag(ReadingSize.system)
                 Text("reading_large", tableName: "Reading").tag(ReadingSize.large)

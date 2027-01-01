@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
 import { act, createElement } from "react";
-import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { setLocale } from "@/lib/i18n";
 import { ZaloOwnerDiscovery } from "./ZaloOwnerDiscovery";
 
+beforeEach(() => { vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); });
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); setLocale("en"); });
 
 it.each(["normal", "lost approval", "lost approval and inspection", "webhook unknown"])("walks the owner through supervised pairing and revocation with %s", async mode => {
@@ -41,7 +41,7 @@ it.each(["normal", "lost approval", "lost approval and inspection", "webhook unk
   const host = document.createElement("div"), root = createRoot(host);
   const button = (text: string) => Array.from(host.querySelectorAll("button")).find(element => element.textContent === text)!;
   try {
-    flushSync(() => root.render(createElement(ZaloOwnerDiscovery)));
+    await act(async () => root.render(createElement(ZaloOwnerDiscovery)));
     await act(async () => {});
     await act(async () => { button("Hiện mã QR").click(); });
     expect(host.querySelector("svg")).not.toBeNull();
@@ -74,7 +74,7 @@ it.each(["normal", "lost approval", "lost approval and inspection", "webhook unk
     await act(async () => { button("Xác nhận ngắt và xóa").click(); });
     expect(button("Hiện mã QR")).toBeDefined();
     expect(calls.filter(call => call.endsWith(":approve"))).toHaveLength(2);
-  } finally { flushSync(() => root.unmount()); }
+  } finally { await act(async () => root.unmount()); }
 });
 
 it.each(["receipt-unknown", "network", "cancel", "malformed"])("requires checking the chat after an uncertain %s poll", async mode => {
@@ -103,7 +103,7 @@ it.each(["receipt-unknown", "network", "cancel", "malformed"])("requires checkin
   const host = document.createElement("div"), root = createRoot(host);
   const button = (text: string) => Array.from(host.querySelectorAll("button")).find(element => element.textContent === text)!;
   try {
-    flushSync(() => root.render(createElement(ZaloOwnerDiscovery)));
+    await act(async () => root.render(createElement(ZaloOwnerDiscovery)));
     await act(async () => {});
     for (const text of ["Hiện mã QR", "Tôi đã quét mã", "Đúng bot của tôi"]) await act(async () => { button(text).click(); });
     await act(async () => { host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click(); });
@@ -114,7 +114,7 @@ it.each(["receipt-unknown", "network", "cancel", "malformed"])("requires checkin
     expect(button("Hiện mã QR").disabled).toBe(true);
     await act(async () => { button("Tôi đã kiểm tra chat").click(); });
     expect(button("Hiện mã QR").disabled).toBe(false);
-  } finally { flushSync(() => root.unmount()); }
+  } finally { await act(async () => root.unmount()); }
 });
 
 it("restores a previously paired chat without a provider login", async () => {
@@ -131,11 +131,11 @@ it("restores a previously paired chat without a provider login", async () => {
   const host = document.createElement("div"), root = createRoot(host);
   const button = (text: string) => Array.from(host.querySelectorAll("button")).find(element => element.textContent === text)!;
   try {
-    flushSync(() => root.render(createElement(ZaloOwnerDiscovery)));
+    await act(async () => root.render(createElement(ZaloOwnerDiscovery)));
     await act(async () => {});
     expect(host.textContent).toContain("Đã ghép chat thử");
     expect(button("Ngắt ghép chat")).toBeDefined();
-  } finally { flushSync(() => root.unmount()); }
+  } finally { await act(async () => root.unmount()); }
 });
 
 it("does not tell the owner to send until the polling request is dispatched", async () => {
@@ -161,7 +161,7 @@ it("does not tell the owner to send until the polling request is dispatched", as
   const host = document.createElement("div"), root = createRoot(host);
   const button = (text: string) => Array.from(host.querySelectorAll("button")).find(element => element.textContent === text)!;
   try {
-    flushSync(() => root.render(createElement(ZaloOwnerDiscovery)));
+    await act(async () => root.render(createElement(ZaloOwnerDiscovery)));
     await act(async () => {});
     for (const text of ["Hiện mã QR", "Tôi đã quét mã", "Đúng bot của tôi"]) await act(async () => { button(text).click(); });
     await act(async () => { host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click(); });
@@ -175,7 +175,7 @@ it("does not tell the owner to send until the polling request is dispatched", as
     expect(host.querySelector("code")?.textContent).toBe("STARTUPBOT-ABCDEFGHIJKLMNOPQRSTUVWX");
     await act(async () => { button("Ngắt kết nối").click(); });
     await act(async () => { button("Tôi đã kiểm tra chat").click(); });
-  } finally { flushSync(() => root.unmount()); }
+  } finally { await act(async () => root.unmount()); }
 });
 
 it("requires inspection to succeed before offering a new pairing", async () => {
@@ -197,14 +197,14 @@ it("requires inspection to succeed before offering a new pairing", async () => {
   const host = document.createElement("div"), root = createRoot(host);
   const button = (text: string) => Array.from(host.querySelectorAll("button")).find(element => element.textContent === text);
   try {
-    flushSync(() => root.render(createElement(ZaloOwnerDiscovery)));
+    await act(async () => root.render(createElement(ZaloOwnerDiscovery)));
     await act(async () => {});
     for (const text of ["Hiện mã QR", "Tôi đã quét mã", "Đúng bot của tôi"]) await act(async () => { button(text)!.click(); });
     expect(button("Tạo mã ghép")).toBeUndefined();
     expect(button("Kiểm tra chat đã ghép")).toBeDefined();
     await act(async () => { button("Kiểm tra chat đã ghép")!.click(); });
     expect(button("Tạo mã ghép")?.disabled).toBe(true);
-  } finally { flushSync(() => root.unmount()); }
+  } finally { await act(async () => root.unmount()); }
 });
 
 it("reconciles a hidden window after an approval response is lost", async () => {
@@ -234,7 +234,7 @@ it("reconciles a hidden window after an approval response is lost", async () => 
   const host = document.createElement("div"), root = createRoot(host);
   const button = (text: string) => Array.from(host.querySelectorAll("button")).find(element => element.textContent === text)!;
   try {
-    flushSync(() => root.render(createElement(ZaloOwnerDiscovery))); await act(async () => {});
+    await act(async () => root.render(createElement(ZaloOwnerDiscovery))); await act(async () => {});
     for (const text of ["Hiện mã QR", "Tôi đã quét mã", "Đúng bot của tôi"]) await act(async () => { button(text).click(); });
     await act(async () => { host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click(); });
     await act(async () => { button("Tạo mã ghép").click(); });
@@ -245,7 +245,7 @@ it("reconciles a hidden window after an approval response is lost", async () => 
     expect(button("Hiện mã QR").disabled).toBe(true);
     await act(async () => { visibility = "visible"; document.dispatchEvent(new Event("visibilitychange")); });
     expect(host.textContent).toContain("Đã ghép chat thử");
-  } finally { flushSync(() => root.unmount()); }
+  } finally { await act(async () => root.unmount()); }
 });
 
 it("retains an uncertain-poll warning when Settings is reopened", async () => {
@@ -260,13 +260,13 @@ it("retains an uncertain-poll warning when Settings is reopened", async () => {
   const host = document.createElement("div"), root = createRoot(host);
   const button = (text: string) => Array.from(host.querySelectorAll("button")).find(element => element.textContent === text)!;
   try {
-    flushSync(() => root.render(createElement(ZaloOwnerDiscovery))); await act(async () => {});
+    await act(async () => root.render(createElement(ZaloOwnerDiscovery))); await act(async () => {});
     expect(button("Hiện mã QR").disabled).toBe(true);
     await act(async () => { button("Tôi đã kiểm tra chat").click(); });
     expect(button("Hiện mã QR").disabled).toBe(false);
     expect(window.localStorage.getItem("startupbot-zalo-poll-warning")).toBeNull();
   } finally {
-    flushSync(() => root.unmount());
+    await act(async () => root.unmount());
     if (previous) Object.defineProperty(window, "localStorage", previous); else Reflect.deleteProperty(window, "localStorage");
   }
 });
@@ -285,12 +285,12 @@ it("cancels a QR request if the window is hidden before its response", async () 
   const host = document.createElement("div"), root = createRoot(host);
   const button = (text: string) => Array.from(host.querySelectorAll("button")).find(element => element.textContent === text)!;
   try {
-    flushSync(() => root.render(createElement(ZaloOwnerDiscovery))); await act(async () => {});
+    await act(async () => root.render(createElement(ZaloOwnerDiscovery))); await act(async () => {});
     await act(async () => { button("Hiện mã QR").click(); });
     await act(async () => { visibility = "hidden"; document.dispatchEvent(new Event("visibilitychange")); });
     await act(async () => { respond(Response.json({ state: "pending", id, loginUrl: "https://zalo.me/s/fixture", expires })); });
     expect(host.querySelector("svg")).toBeNull();
-  } finally { flushSync(() => root.unmount()); }
+  } finally { await act(async () => root.unmount()); }
 });
 
 it.each(["lost", "malformed"])("keeps erasure pending after a %s response until cleanup is confirmed", async mode => {
@@ -316,7 +316,7 @@ it.each(["lost", "malformed"])("keeps erasure pending after a %s response until 
   const host = document.createElement("div"), root = createRoot(host);
   const button = (text: string) => Array.from(host.querySelectorAll("button")).find(element => element.textContent === text);
   try {
-    flushSync(() => root.render(createElement(ZaloOwnerDiscovery))); await act(async () => {});
+    await act(async () => root.render(createElement(ZaloOwnerDiscovery))); await act(async () => {});
     await act(async () => { button("bot-a")!.click(); });
     await act(async () => { button("Ngắt ghép chat")!.click(); });
     expect(button("Xác nhận ngắt và xóa")).toBeDefined();
@@ -331,7 +331,7 @@ it.each(["lost", "malformed"])("keeps erasure pending after a %s response until 
     expect(host.textContent).toContain("chat-a");
     expect(host.textContent).not.toContain("chat-b");
     expect(grants).toHaveLength(1);
-  } finally { flushSync(() => root.unmount()); }
+  } finally { await act(async () => root.unmount()); }
 });
 
 it("connects a dedicated Bot token once, waits after consent and reviews a single reply without entering it again", async () => {
@@ -367,7 +367,7 @@ it("connects a dedicated Bot token once, waits after consent and reviews a singl
   const submit = () => act(async () => { host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
   const consent = () => act(async () => { host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click(); });
   try {
-    flushSync(() => root.render(createElement(ZaloOwnerDiscovery, { approvedSendPilot: true })));
+    await act(async () => root.render(createElement(ZaloOwnerDiscovery, { approvedSendPilot: true })));
     await act(async () => {});
     const field = host.querySelector<HTMLInputElement>('input[type="password"]')!;
     field.value = "123:fake"; await submit();
@@ -397,5 +397,5 @@ it("connects a dedicated Bot token once, waits after consent and reviews a singl
     expect(calls.filter(body => body.token)).toHaveLength(1);
     expect(calls.at(-1)).toEqual({ action: "send", approvedByOwner: true, accountId: "bot", grantId,
       sourceId: "first", text: "Đã nhận", actionId: "fixture", digest: "proof" });
-  } finally { flushSync(() => root.unmount()); }
+  } finally { await act(async () => root.unmount()); }
 });

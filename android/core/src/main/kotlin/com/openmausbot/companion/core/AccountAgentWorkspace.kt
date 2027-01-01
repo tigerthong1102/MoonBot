@@ -270,8 +270,11 @@ object AccountAgentRules {
     private val forbidden = Regex("[\\p{Cc}\\u202a-\\u202e\\u2066-\\u2069]")
     fun id(value: String): Boolean = uuid.matches(value)
     fun name(value: String): String? = value.trim().takeIf { it.isNotEmpty() && it.length <= 80 && !forbidden.containsMatchIn(it) }
-    fun members(ids: List<String>): Boolean = ids.size in 2..12 && ids.distinct().size == ids.size && ids.all(::id)
-    fun text(value: String): Boolean = value.isNotBlank() && value.toByteArray(Charsets.UTF_8).size <= 8192
+    fun members(ids: List<String>): Boolean = ids.size >= 2 && ids.distinct().size == ids.size && ids.all(::id)
+    internal fun trimText(value: String): String = value.trim { it.isWhitespace() || it == '\uFEFF' }
+
+    fun text(value: String): Boolean =
+        trimText(value).isNotEmpty() && value.toByteArray(Charsets.UTF_8).size <= 8192
     fun validCreatedAgent(bot: Bot, input: AccountCreateAgent, known: List<Bot>): Boolean =
         id(bot.id) && id(bot.threadId) && bot.chiefOfStaff == false && bot.name == input.name &&
             known.none { it.chiefOfStaff == true && (it.id == bot.id || it.id == bot.threadId ||

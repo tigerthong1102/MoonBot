@@ -33,7 +33,7 @@ import { clientGroupPatchViolation, requestSource, type RequestAuth } from "../r
 import type { RoomContextTracker } from "../room-context.ts";
 import { parseConversationTurnTimeout } from "../room-turn-timeout.ts";
 import type { RoutineManager } from "../routines.ts";
-import { acceptedSendMatch, parseSendId, parseStopId, sendFingerprint, StopReceipts, taskCreationKey, type SendSequencer } from "../send-idempotency.ts";
+import { acceptedSendMatch, pairedSendRefusal, parseSendId, parseStopId, sendFingerprint, StopReceipts, taskCreationKey, type SendSequencer } from "../send-idempotency.ts";
 import type { SkillReview } from "../skill-review.ts";
 import { assertWithinBudget } from "../spend.ts";
 import { mentionedBots, type BotRecord, type GroupRecord, type GroupTaskPatch, type Message, type Store } from "../store.ts";
@@ -72,7 +72,7 @@ export interface ChannelRouteDeps {
   actorKey(auth: RequestAuth & { kind: "session" }): string;
   threadStarters: Pick<ThreadStarters, "set">;
   phoneSecretSubmissions: Pick<PhoneSecretSubmissionRegistry, "hasGroup" | "hasThread">;
-  sendSequencer: Pick<SendSequencer, "run">;
+  sendSequencer: Pick<SendSequencer, "run" | "pending">;
   roomMemberContexts: Pick<RoomContextTracker, "request">;
   skillReview: Pick<SkillReview, "dropThread">;
   groupSpeakers: ReadonlyMap<string, { botId: string }>;
@@ -141,6 +141,14 @@ export interface ChannelRouteDeps {
 const createGroupTaskRequestSchema = z.object({ title: z.string().optional(), activate: z.boolean().optional() });
 /** The most threads one read request may name. */
 const MAX_READ_THREADS = 500;
+
+class RejectedGroupMessage extends Error {
+  readonly status: 400 | 409;
+  constructor(status: 400 | 409, reason: string) {
+    super(reason);
+    this.status = status;
+  }
+}
 
 type StopAnswer = { status: 200 | 403 | 409; body: { ok: true } | { error: string; code?: "stop_not_yours" } };
 
@@ -431,6 +439,10 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
         : !store.groupTaskByThread(room.id, threadId))) {
         return json(res, 404, { error: "no such channel task" });
       }
+      if (body?.throughId !== undefined && (typeof body.throughId !== "string" ||
+          body.throughId !== readCursor(threadId).lastReadMessageId)) {
+        return json(res, 409, { error: "The conversation has changed" });
+      }
       sawThread(threadId);
       deps.threadRead?.(auth, threadId);
       const personal = deps.personMarkRoom?.(auth, room, false, threadId);
@@ -473,10 +485,19 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
       if (!body || typeof body !== "object" || Array.isArray(body)) {
         return json(res, 400, { error: "body must be a JSON object" });
       }
+      const groupId = m[1];
+      const decline = (status: 400 | 409, failure: Record<string, unknown>) =>
+        json(res, status, pairedSendRefusal(req, auth, body, { groupId }, failure, (thread, id) => {
+          const target = store.group(groupId);
+          return !!target && (target.threadId === thread || !!store.groupTaskByThread(groupId, thread)) &&
+            !sendSequencer.pending("group:" + groupId + ":" + thread + ":" + id) &&
+            !cancelledChatFollowup("channel", groupId, thread, id) && !queuedChannelMessage(groupId, thread, id) &&
+            !store.messagesFor(thread).some((message) => message.sendId === id);
+        }));
       const textRefused = messageTextRefusal(body.text);
-      if (textRefused) return json(res, 400, { error: textRefused });
+      if (textRefused) return decline(400, { error: textRefused });
       const text = String(body.text ?? "").trim();
-      if (!text) return json(res, 400, { error: "text required" });
+      if (!text) return decline(400, { error: "text required" });
       const group = store.group(m[1]);
       if (!group) return json(res, 404, { error: "no such group" });
       if (body.mode !== undefined && body.mode !== "chat" && body.mode !== "goal") {
@@ -496,7 +517,7 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
       try {
         assertWithinBudget(cfg, DATA_DIR);
       } catch (error) {
-        return json(res, 409, { error: error instanceof Error ? error.message : String(error), code: "spend_cap" });
+        return decline(409, { error: error instanceof Error ? error.message : String(error), code: "spend_cap" });
       }
       const ownsThread = group.dm
         ? group.threadId === threadId
@@ -558,13 +579,13 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
             });
           }
           const advisory = councilRequest(text);
-          if (/^(?:@AI(?:Twin|Council)\.|@AICouncil\s+@AITwin\.)/i.test(text)) throw Object.assign(new Error("Use @AITwin or @AICouncil in this group."), { status: 400 });
+          if (/^(?:@AI(?:Twin|Council)\.|@AICouncil\s+@AITwin\.)/i.test(text)) throw new RejectedGroupMessage(400, "Use @AITwin or @AICouncil in this group.");
           if ((advisory || /^(?:@AITwin|\/twin)(?:[\s,:：]|$)/i.test(text)) &&
               (current.dm || via || pointing || channelMode !== "chat" || (trigger.kind !== "owner" && trigger.kind !== "user"))) {
-            throw Object.assign(new Error("Advisors require a direct group question."), { status: 409 });
+            throw new RejectedGroupMessage(409, "Advisors require a direct group question.");
           }
           const shared = advisory?.twin ? deps.sharedAnswer?.(current, threadId, replyTo?.id) : undefined;
-          if (advisory?.twin && !shared) throw Object.assign(new Error(serverLine(cfg.language, "server.roomCouncil.shareTwin")), { status: 409 });
+          if (advisory?.twin && !shared) throw new RejectedGroupMessage(409, serverLine(cfg.language, "server.roomCouncil.shareTwin"));
           if (channelMode === "chat" && !via && !pointing) {
             const twin = deps.twinReply?.({ auth, group: current, threadId, text, replyTo, sendId }, groupThreadIsWorking(current.id, threadId));
             if (twin && "message" in twin) return { ok: true as const, threadId, message: twin.message };
@@ -575,7 +596,7 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
               return { ok: true as const, queued: true as const, queueId: queued.id, threadId };
             }
           }
-          if (/^(?:@AITwin|\/twin)(?:[\s,:：]|$)/i.test(text)) throw Object.assign(new Error("AI Twin needs an approved answer for this question in this group. Check AI Twin → Answer in groups."), { status: 409 });
+          if (/^(?:@AITwin|\/twin)(?:[\s,:：]|$)/i.test(text)) throw new RejectedGroupMessage(409, "AI Twin needs an approved answer for this question in this group. Check AI Twin → Answer in groups.");
           const members = current.memberIds.map((id) => store.bot(id)).filter((bot): bot is BotRecord => Boolean(bot));
           // A new pick only (a retry above keeps its receipt): every page bot must still be here and free to answer.
           const pageBotIds = roomPickBots(pick);
@@ -589,7 +610,7 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
           const sameName = auth.kind === "loopback" && !browserOrigin
             ? sameNameRefusalForBots(text, members, mentions, current.name, "sent")
             : sameNameRefusal(text, members, mentions, conversationLanguage(threadId));
-          if (sameName) throw Object.assign(new Error(sameName), { status: 409 });
+          if (sameName) throw new RejectedGroupMessage(409, sameName);
           if (channelMode === "chat" && !owners.stopRefusal(auth, threadId)) applyRoomHoldsFromMessage(current.id, text, mentions);
           const board = !advisory && channelMode === "chat" && !via && (trigger.kind === "user" || trigger.kind === "owner") ? deps.boardReply?.(current.id, threadId, text) ?? null : null;
           const lineText = board?.text ?? text, lineMentions = board ? [...new Set([...(mentions ?? []), board.botId])] : mentions;
@@ -614,7 +635,11 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
           board?.resume();
           return { ok: true as const, threadId, message };
         },
-      );
+      ).catch((error: unknown) => {
+        if (error instanceof RejectedGroupMessage) return error;
+        throw error;
+      });
+      if (receipt instanceof RejectedGroupMessage) return decline(receipt.status, { error: receipt.message });
       return json(res, 202, receipt);
     }
     m = path.match(/^\/api\/groups\/([\w-]+)\/queue\/([\w-]+)$/);

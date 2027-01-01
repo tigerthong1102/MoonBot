@@ -117,6 +117,8 @@ export interface SearchHit {
   role: string;
   kind: string;
   snippet: string;
+  /** The server checked the complete source before clipping. Older servers omit this field. */
+  previewSafe?: boolean;
   /** Where the match starts in `snippet`, and how long it is, in UTF-16 code units. */
   matchStart: number;
   matchLength: number;

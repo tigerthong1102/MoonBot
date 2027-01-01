@@ -2,7 +2,7 @@
     <string name="account_agent_new">새 AI Agent</string>
     <string name="account_agent_name">AI Agent 이름</string>
     <string name="account_group_name">그룹 이름</string>
-    <string name="account_group_member_help">계정에서 AI Agents 2~12개를 선택하세요.</string>
+    <string name="account_group_member_help">AI Agents를 2개 이상 선택하세요.</string>
     <string name="account_group_default_responder">기본 응답자</string>
     <string name="account_group_managed">관리형 그룹 · 매번 선택한 AI Agent 하나가 응답</string>
     <string name="account_group_unavailable">이 대화를 이용할 수 없습니다. 그룹 목록으로 돌아가 다시 시도하세요.</string>

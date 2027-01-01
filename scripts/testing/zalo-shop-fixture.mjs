@@ -2,11 +2,12 @@ import {termsVersion} from "../../apps/ai-pilot/zalo-authorization.js";
 import { randomBytes,randomUUID } from "node:crypto";
 import { startMobileFixture } from "./mobile-chat-fixture.mjs";
 
-export async function shopFixture(overrides={},second=false,secondShop=undefined) {
+export async function shopFixture({zaloInboxDesk,...overrides}={},second=false,secondShop=undefined) {
   const f=await startMobileFixture();
   const shop={products:[{name:"Cơm gà",price:45000,limit:160},{name:"Cơm chay",price:35000,limit:100}],fee:15000};
   const cfg={owner:"alice",token:"17:synthetic-only",botId:"17",shop,limit:1000,...overrides};
   f.settings.mobileAccountChat=true;
+  if(zaloInboxDesk!==undefined)f.settings.zaloInboxDesk=zaloInboxDesk;
   f.settings.zaloShop={key:randomBytes(32),shops:[cfg]};
   const bot={url:"",secret:"",verified:true,sent:[],calls:[],lose:false,id:"17"};
   const west={...bot,sent:[],calls:[],id:"18"};
@@ -48,8 +49,15 @@ export async function shopFixture(overrides={},second=false,secondShop=undefined
     }
     throw Error("unexpected API");
   };
-  await f.reopen();
-  const cookie=await f.login("alice");
+  let cookie;
+  try {
+    await f.reopen();
+    cookie=await f.login("alice");
+  } catch(error) {
+    try { await f.close(); }
+    catch(cleanup) { throw new AggregateError([error,cleanup],"Zalo fixture setup and cleanup failed"); }
+    throw error;
+  }
   const call=(body,c=cookie)=>f.call("/zalo-shop",c,{account:"alice",historyGeneration:0,...body});
   async function command(action,extra={},row) {
     const response=await call({action,...extra,thread:row?.thread,revision:row?.revision});

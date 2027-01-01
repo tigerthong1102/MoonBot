@@ -16,6 +16,9 @@ const STORE_REFUSALS: readonly UserErrorKey[] = ["serverError.department.notFoun
 
 const ORDER_INVALID = "sections must be a non-empty array of distinct department names";
 
+const MAX_SECTION_BOT_IDS = 100;
+const sectionBotIds = z.array(z.string().regex(/^[\w-]+$/)).max(MAX_SECTION_BOT_IDS);
+
 const personSchema = z.object({
   id: z.string().min(1).max(200).optional(),
   name: z.string().min(1).max(120),
@@ -57,7 +60,6 @@ export function storeRefusal(error: string): { error: string; errorKey?: UserErr
 export interface SidebarSectionRouteDeps {
   store: Store;
   teamComputers: TeamComputers;
-  maxBots: number;
   assertTeamComputerChangeIdle(before: BotRecord, after: BotRecord): void;
   wireBot(bot: BotRecord): WireBot;
   /** The same filter the live department list (the `sections` frame) applies to this caller. */
@@ -88,10 +90,9 @@ const departmentMetaFor = (deps: SidebarSectionRouteDeps, auth: RequestAuth): De
 
 export function createSidebarSectionRoutes(deps: SidebarSectionRouteDeps): RouteHandler {
   const { store, teamComputers, assertTeamComputerChangeIdle, wireBot } = deps;
-  const MAX_WORKSPACE_BOTS = deps.maxBots;
   const createSidebarSectionSchema = z.object({
     name: z.string(),
-    botIds: z.array(z.string().regex(/^[\w-]+$/)).max(MAX_WORKSPACE_BOTS).default([]),
+    botIds: sectionBotIds.default([]),
     people: z.array(personSchema).max(200).optional(),
     // Sent by an app from before the group row was always there; accepted and ignored.
     createDefaultGroup: z.boolean().optional(),
@@ -179,8 +180,7 @@ export function createSidebarSectionRoutes(deps: SidebarSectionRouteDeps): Route
     if (method === "PUT" && (path === "/api/sidebar-sections" || leadMove)) {
       const section = url.searchParams.get("section")?.trim();
       if (!section || !store.sections.includes(section) || (leadMove && !deps.mayManage(auth, section))) return json(res, 404, userError("serverError.department.notFound"));
-      const ids = z.array(z.string().regex(/^[\w-]+$/)).max(MAX_WORKSPACE_BOTS);
-      const parsed = z.object({ addBotIds: ids, removeBotIds: ids }).strict().safeParse(await readBody(req));
+      const parsed = z.object({ addBotIds: sectionBotIds, removeBotIds: sectionBotIds }).strict().safeParse(await readBody(req));
       if (!parsed.success) return json(res, 400, { error: "Provide addBotIds and removeBotIds" });
       if (leadMove && [...parsed.data.addBotIds, ...parsed.data.removeBotIds].some((id) => !deps.mayEditBot(auth, id))) {
         return json(res, 403, { error: "Only people who can edit a bot can move it into or out of this department." });
@@ -202,7 +202,7 @@ export function createSidebarSectionRoutes(deps: SidebarSectionRouteDeps): Route
     if (method === "POST" && path === "/api/sidebar-sections") {
       const parsed = createSidebarSectionSchema.safeParse(await readBody(req));
       if (!parsed.success) {
-        return json(res, 400, { error: "Provide a department name and up to 100 valid botIds" });
+        return json(res, 400, { error: `Provide a department name and up to ${MAX_SECTION_BOT_IDS} valid botIds` });
       }
       const name = parsed.data.name.trim();
       if (name.length > 60) {

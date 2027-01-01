@@ -22,12 +22,26 @@ internal object MobileConnectorDirectory {
     )
     private val slug = Regex("[A-Za-z0-9_-]{1,128}")
 
+    private val webSlug = Regex("[a-z][a-z0-9_-]{0,84}")
+
+    fun counterUrl(id: String): String? = when (id) {
+        "printer", "pos", "kiotviet", "sapo" -> "https://app.startupbot.ai/#counter-$id"
+        else -> null
+    }
+
+    fun featuredUrl(card: ConnectorCard, bundled: List<ConnectorCard>): String? {
+        if (!webSlug.matches(card.slug) || bundled.singleOrNull { it.slug == card.slug } != card) return null
+        return "https://app.startupbot.ai/#connect-${card.slug}"
+    }
+
     fun bundled(text: String): List<ConnectorCard> =
         CompanionJson.decodeFromString(ListSerializer(ConnectorCard.serializer()), text)
 
+    private val wordBoundary = Regex("""[^\p{L}\p{N}]+""")
+
     fun grouped(
         cards: List<ConnectorCard>, featured: List<ConnectorCard>, query: String,
-        labels: Map<String, String>,
+        labels: Map<String, String>, exactShop: Boolean = false,
     ): Map<String, List<ConnectorCard>> {
         val terms = query.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
         val curated = featured.associateBy { it.slug }
@@ -38,9 +52,13 @@ internal object MobileConnectorDirectory {
             if (unique[card.slug] != 1) continue
             val tags = card.categories.orEmpty().ifEmpty { curated[card.slug]?.categories.orEmpty() }
             val category = categories.keys.firstOrNull { it in tags } ?: "Other apps"
-            val words = listOf(card.label, card.slug, card.blurb, category, labels[category].orEmpty()) +
-                tags + tags.mapNotNull(labels::get)
-            if (terms.all { term -> words.any { it.contains(term, ignoreCase = true) } }) {
+            val details = listOf(card.blurb, category, labels[category].orEmpty()) + tags + tags.mapNotNull(labels::get)
+            fun matches(term: String): Boolean {
+                if (card.label.contains(term, true) || card.slug.contains(term, true)) return true
+                if (!exactShop) return details.any { it.contains(term, ignoreCase = true) }
+                return details.any { detail -> detail.split(wordBoundary).any { it.equals(term, ignoreCase = true) } }
+            }
+            if (terms.all(::matches)) {
                 grouped.getOrPut(category) { mutableListOf() }.add(card)
             }
         }

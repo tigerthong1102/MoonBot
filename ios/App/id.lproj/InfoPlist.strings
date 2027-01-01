@@ -2,4 +2,3 @@
 "NSCameraUsageDescription" = "StartupBot hanya menggunakan kamera untuk memindai kode QR penyandingan yang ditampilkan di komputer Anda.";
 "NSMicrophoneUsageDescription" = "StartupBot menggunakan mikrofon saat Anda mendiktekan pesan atau merekam pesan suara.";
 "NSSpeechRecognitionUsageDescription" = "Dengan StartupBot, Anda bisa mendiktekan pesan. Jika didukung, pengenalan ucapan dilakukan di perangkat ini. Jika tidak, audio Anda mungkin dikirim ke Apple untuk pengenalan ucapan.";
-"NSFaceIDUsageDescription" = "Face ID digunakan untuk membuka kunci chat pribadi AI Twin di ponsel ini.";

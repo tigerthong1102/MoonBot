@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { loadBundledSkills, selectBundledSkills } from "./skill-library.ts";
 import { composeExecutionPrompt } from "./routine-execution.ts";
 import { runScript } from "./routine-script-runner.ts";
@@ -263,29 +263,49 @@ describe("Ken competitor watch", () => {
     expect(await run(scope, terms.state, end)).toMatchObject({ ok: true, done: true });
   });
 
-  it("holds on missing and inconsistent references, with no arbitrary source text or stale comparison in a report", async () => {
+  describe("missing or inconsistent references", () => {
     const row = ["local","USD","annual","900","1","catalog",String(now),"VN_BenTre"];
-    let values = [row];
-    const run = watch("competitors", async () => ({ values }));
-    const baseline = await run(scope);
-    expect(baseline.ok).toBe(true);
-    if (!baseline.ok) return;
-    expect(await run({ ...scope, area: "VN_Hue" }, baseline.state)).toMatchObject({ ok: false });
-    for (const bad of [[], [row,row], [row.slice(0,7)], [[...row.slice(0,7),"VN_Hue"]], [[...row.slice(0,5),"PRIVATE",String(now),"VN_BenTre"]],
-      [["local","EUR",...row.slice(2)]], [["local","USD","monthly",...row.slice(3)]],
-      [[...row.slice(0,3),"910",...row.slice(4)]], [[...row.slice(0,6),String(now+100),"VN_BenTre"]]]) {
-      values = bad;
-      const result = await run(scope, baseline.state);
+    let baseline: ScriptInput["state"];
+    beforeAll(async () => {
+      const run = watch("competitors", async () => ({ values: [row] }));
+      const initial = await run(scope);
+      if (!initial.ok || initial.state === undefined) throw new Error("Could not establish the approved competitor reference");
+      baseline = initial.state;
+    });
+
+    it("rejects changed scope and expires the old comparison", async () => {
+      const run = watch("competitors", async () => ({ values: [row] }));
+      expect(await run({ ...scope, area: "VN_Hue" }, baseline)).toMatchObject({ ok: false });
+      expect(await run(scope, baseline, now + 7_200_001)).toMatchObject({
+        ok: true, send: { prompt: expect.stringContaining('"unknown"') },
+      });
+    });
+
+    const invalid: [string, string[][]][] = [
+      ["empty", []],
+      ["duplicate", [row, row]],
+      ["missing area", [row.slice(0, 7)]],
+      ["wrong area", [[...row.slice(0, 7), "VN_Hue"]]],
+      ["unapproved source", [[...row.slice(0, 5), "PRIVATE", String(now), "VN_BenTre"]]],
+      ["wrong currency", [["local", "EUR", ...row.slice(2)]]],
+      ["wrong period", [["local", "USD", "monthly", ...row.slice(3)]]],
+      ["changed price at the same timestamp", [[...row.slice(0, 3), "910", ...row.slice(4)]]],
+      ["future timestamp", [[...row.slice(0, 6), String(now + 100), "VN_BenTre"]]],
+    ];
+    it.each(invalid)("withholds %s, suppresses repeats and reports recovery", async (_, bad) => {
+      let values = bad;
+      const run = watch("competitors", async () => ({ values }));
+      const result = await run(scope, baseline);
       expect(result).toMatchObject({ ok: true, send: { prompt: expect.stringContaining('"unknown"') } });
       if (!result.ok) return;
       expect(result.send?.prompt).not.toContain("PRIVATE");
-      expect(await run(scope,result.state)).not.toHaveProperty("send");
-      values = [[...row.slice(0,3),"800","1","catalog",String(now+1),"VN_BenTre"]];
-      const recovery = await run(scope,result.state,now+1);
+      const repeat = await run(scope, result.state);
+      expect(repeat.ok).toBe(true);
+      expect(repeat).not.toHaveProperty("send");
+      values = [[...row.slice(0, 3), "800", "1", "catalog", String(now + 1), "VN_BenTre"]];
+      const recovery = await run(scope, result.state, now + 1);
       expect(recovery).toMatchObject({ ok: true, send: { prompt: expect.stringContaining('"restored"') } });
-    }
-    values = [row];
-    expect(await run(scope,baseline.state,now+7_200_001)).toMatchObject({ ok: true, send: { prompt: expect.stringContaining('"unknown"') } });
+    });
   });
 });
 

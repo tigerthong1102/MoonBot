@@ -292,7 +292,15 @@ describe("control-omb ui drives the real renderer", () => {
     const nextModel = options.find((option: any) => option.id !== originalModel && !option.needsCliUpdate);
     // The picker sets this chat's model only; the bot's own model stays for its other chats.
     const threadModel = async () => (await savedBot()).tasks.find((task: any) => task.threadId === originalBot.threadId).modelSelection.model;
-    await ui("click", info.ui, "--name", originalLabel);
+    const headerModel = "document.querySelector('button[data-chat-model]')";
+    let triggerLabel = "";
+    await expect.poll(async () => {
+      triggerLabel = (await ui("eval", info.ui, "--js", headerModel + "?.getAttribute('aria-label')")).result;
+      return triggerLabel === originalModel ? null : triggerLabel;
+    }, { timeout: 10_000 }).toBeTypeOf("string");
+    expect(triggerLabel.split(" · ")[1]).toBe(originalLabel);
+    expect(await ui("eval", info.ui, "--js", headerModel + "?.innerText.trim()")).toMatchObject({ result: originalLabel });
+    await ui("click", info.ui, "--name", triggerLabel);
     await expect.poll(async () => (await ui("snapshot", info.ui)).snapshot, { timeout: 10_000 }).toContain("Pepper's model");
     mkdirSync(evidenceDir, { recursive: true });
     await ui("screenshot", info.ui, "--out", join(evidenceDir, "model-picker.png"));

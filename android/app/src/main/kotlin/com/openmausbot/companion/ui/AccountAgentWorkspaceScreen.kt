@@ -3,6 +3,9 @@ package com.openmausbot.companion.ui
 import androidx.activity.compose.BackHandler
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,13 +26,13 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.openmausbot.companion.R
@@ -38,20 +41,54 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+internal class AccountWorkspaceIdentity(workspace: AccountAgentWorkspace) {
+    private val scope = workspace.scope
+    private val account = workspace.account
+    private val generation = workspace.historyGeneration
+
+    fun matches(next: AccountAgentWorkspace) =
+        next.scope.connectionId == scope.connectionId && next.scope.owner == scope.owner &&
+            next.scope.clientEpoch == scope.clientEpoch && next.account == account && next.historyGeneration == generation
+}
+
+internal class AccountCreationDraft(workspace: AccountAgentWorkspace) {
+    private val identity = AccountWorkspaceIdentity(workspace)
+    var agentName = ""
+    var groupName = ""
+    var memberIds = emptyList<String>()
+    var responderId: String? = null
+    var adding = false
+    var awaitingAgent: String? = null
+    val edited get() = agentName.isNotBlank() || groupName.isNotBlank() || memberIds.isNotEmpty()
+
+    fun matches(next: AccountAgentWorkspace) = identity.matches(next)
+
+    fun visibleMembers(bots: List<Bot>): List<String> {
+        val allowed = bots.filter { it.hidden != true }.mapTo(mutableSetOf()) { it.id }
+        return memberIds.filter { it in allowed }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun AccountAgentCreateSheet(workspace: AccountAgentWorkspace, onCreated: (Bot) -> Unit, onDismiss: () -> Unit) {
+internal fun AccountAgentCreateSheet(
+    workspace: AccountAgentWorkspace,
+    onCreated: (Bot) -> Unit,
+    draft: AccountCreationDraft? = null,
+    onDismiss: () -> Unit,
+) {
     val session = LocalCompanion.current.session
     val scope = rememberCoroutineScope()
     val retained = remember(workspace.scope, workspace.historyGeneration) { session.retainedAccountAgent(workspace) }
-    var name by remember(workspace.scope, workspace.historyGeneration) { mutableStateOf(retained?.name.orEmpty()) }
+    val saved = draft?.takeIf { it.matches(workspace) }
+    var name by remember(workspace.scope, workspace.historyGeneration) { mutableStateOf(retained?.name ?: saved?.agentName.orEmpty()) }
     var attempt by remember(workspace.scope, workspace.historyGeneration) { mutableStateOf(retained) }
     var running by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(retained != null) }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.account_agent_new), style = MaterialTheme.typography.titleLarge)
-            OutlinedTextField(name, { name = it }, enabled = attempt == null && !running,
+    EditableSheet(running, attempt == null && name.isNotBlank(), onDismiss) { close ->
+        Column(Modifier.imePadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            DismissibleSheetTitle(stringResource(R.string.account_agent_new), close, enabled = !running)
+            OutlinedTextField(name, { name = it; saved?.agentName = it }, enabled = attempt == null && !running,
                 label = { Text(stringResource(R.string.account_agent_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             if (failed) Text(stringResource(if (attempt != null) R.string.account_operation_retry else R.string.ui_something_went_wrong), color = MaterialTheme.colorScheme.error)
             Button(enabled = !running && AccountAgentRules.name(name) != null && session.permitsAccountWorkspace(workspace), onClick = {
@@ -75,60 +112,149 @@ internal fun AccountAgentCreateSheet(workspace: AccountAgentWorkspace, onCreated
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun AccountGroupCreateSheet(workspace: AccountAgentWorkspace, onCreated: (AccountGroup) -> Unit, onDismiss: () -> Unit) {
+internal fun AccountGroupCreateSheet(
+    workspace: AccountAgentWorkspace,
+    onCreated: (AccountGroup) -> Unit,
+    onWorkspaceChanged: (AccountAgentWorkspace) -> Unit = {},
+    draft: AccountCreationDraft? = null,
+    onDismiss: () -> Unit,
+) {
     val session = LocalCompanion.current.session
     val scope = rememberCoroutineScope()
-    val bots = workspace.agents.bots
+    val bots = remember(workspace.agents.bots) { workspace.agents.bots.filter { it.hidden != true } }
+    val labels = remember(bots) { NewGroupRules.agentLabels(bots) }
     val retained = remember(workspace.scope, workspace.historyGeneration) { session.retainedAccountGroup(workspace) }
-    var name by remember(workspace.scope, workspace.historyGeneration) { mutableStateOf(retained?.name.orEmpty()) }
-    var members by remember(workspace.scope, workspace.historyGeneration) { mutableStateOf(retained?.memberIds.orEmpty()) }
-    var responder by remember(workspace.scope, workspace.historyGeneration) { mutableStateOf(retained?.responderId) }
+    val saved = draft?.takeIf { it.matches(workspace) }
+    var name by remember(workspace.scope, workspace.historyGeneration) { mutableStateOf(retained?.name ?: saved?.groupName.orEmpty()) }
+    var members by remember(workspace.scope, workspace.historyGeneration) {
+        mutableStateOf(retained?.memberIds ?: saved?.visibleMembers(bots).orEmpty())
+    }
+    var responder by remember(workspace.scope, workspace.historyGeneration) {
+        mutableStateOf(retained?.responderId ?: saved?.responderId?.takeIf { it in members } ?: members.firstOrNull())
+    }
     var attempt by remember(workspace.scope, workspace.historyGeneration) { mutableStateOf(retained) }
     var running by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(retained != null) }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.ui_new_group), style = MaterialTheme.typography.titleLarge)
-            OutlinedTextField(name, { name = it }, enabled = attempt == null && !running,
-                label = { Text(stringResource(R.string.account_group_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            Text(stringResource(R.string.account_group_member_help), style = MaterialTheme.typography.bodySmall)
-            LazyColumn(Modifier.heightIn(max = 260.dp)) {
-                items(bots, key = { it.id }) { bot ->
-                    BotPickRow(bot, bot.id in members) {
-                        if (attempt == null && !running) {
-                            members = if (bot.id in members) members - bot.id else if (members.size < 12) members + bot.id else members
-                            if (responder !in members) responder = members.firstOrNull()
+    var adding by remember { mutableStateOf(saved?.adding == true && workspace.agents.agentCreationSupported && retained == null) }
+    var awaitingAgent by remember { mutableStateOf(saved?.awaitingAgent?.takeUnless { id -> bots.any { it.id == id } }) }
+    var refreshFailed by remember { mutableStateOf(awaitingAgent != null) }
+    fun updateMembers(next: List<String>, preferred: String? = responder) {
+        members = next
+        responder = preferred?.takeIf { it in next } ?: next.firstOrNull()
+        saved?.memberIds = members
+        saved?.responderId = responder
+    }
+    SideEffect {
+        saved?.memberIds = members
+        saved?.responderId = responder
+        saved?.adding = adding
+        saved?.awaitingAgent = awaitingAgent
+    }
+    fun refreshAgents() {
+        if (running || !session.permitsAccountWorkspace(workspace)) return
+        running = true
+        refreshFailed = false
+        scope.launch {
+            try {
+                val next = session.discoverAccountWorkspace(workspace.scope)
+                if (!session.permitsAccountWorkspace(workspace)) return@launch
+                if (next == null) {
+                    refreshFailed = true
+                    return@launch
+                }
+                if (next.account != workspace.account || next.historyGeneration != workspace.historyGeneration) {
+                    onDismiss()
+                    onWorkspaceChanged(next)
+                    return@launch
+                }
+                if (!NewGroupRules.accountFormAvailable(next)) {
+                    refreshFailed = true
+                    onWorkspaceChanged(next)
+                    return@launch
+                }
+                val current = next.agents.bots.filter { it.hidden != true }.mapTo(mutableSetOf()) { it.id }
+                updateMembers(members.filter { it in current })
+                if (awaitingAgent?.let { it in current } == true) awaitingAgent = null
+                refreshFailed = awaitingAgent != null
+                onWorkspaceChanged(next)
+            } finally {
+                running = false
+            }
+        }
+    }
+    if (adding && workspace.agents.agentCreationSupported && session.permitsAccountWorkspace(workspace)) {
+        AccountAgentCreateSheet(workspace, draft = saved, onCreated = { added ->
+            adding = false
+            saved?.agentName = ""
+            saved?.adding = false
+            saved?.awaitingAgent = added.id
+            awaitingAgent = added.id
+            refreshAgents()
+        }, onDismiss = { adding = false; saved?.agentName = ""; saved?.adding = false })
+        return
+    }
+    fun canSubmit() = !running && !refreshFailed && NewGroupRules.accountFormAvailable(workspace) &&
+        session.permitsAccountWorkspace(workspace) && AccountAgentRules.name(name) != null &&
+        AccountAgentRules.members(members) && responder in members &&
+        (attempt != null || members.all { id -> bots.any { it.id == id } })
+    EditableSheet(running, attempt == null && (name.isNotBlank() || members.isNotEmpty()), onDismiss) { close ->
+        LazyColumn(Modifier.fillMaxWidth().imePadding().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item {
+                DismissibleSheetTitle(stringResource(R.string.ui_new_group), close, enabled = !running)
+                OutlinedTextField(name, { name = it; saved?.groupName = it }, enabled = attempt == null && !running,
+                    label = { Text(stringResource(R.string.account_group_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Text(stringResource(R.string.account_group_member_help), style = MaterialTheme.typography.bodySmall)
+                if (attempt == null && (bots.size < 2 || refreshFailed)) {
+                    if (refreshFailed) Text(stringResource(R.string.ui_something_went_wrong), color = MaterialTheme.colorScheme.error)
+                    if (!refreshFailed && workspace.agents.agentCreationSupported) {
+                        TextButton(onClick = { if (session.permitsAccountWorkspace(workspace)) adding = true },
+                            enabled = !running && session.permitsAccountWorkspace(workspace)) {
+                            Text(stringResource(R.string.account_agent_new))
+                        }
+                    } else {
+                        TextButton(onClick = { refreshAgents() }, enabled = !running && session.permitsAccountWorkspace(workspace)) {
+                            Text(stringResource(if (refreshFailed) R.string.ui_retry else R.string.ui_refresh))
                         }
                     }
                 }
             }
-            Text(stringResource(R.string.account_group_default_responder), style = MaterialTheme.typography.titleSmall)
-            androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(bots.filter { it.id in members }, key = { it.id }) { bot ->
-                    FilterChip(selected = responder == bot.id, enabled = attempt == null && !running,
-                        onClick = { responder = bot.id }, label = { Text(bot.name) })
+            items(bots, key = { it.id }) { bot ->
+                BotPickRow(bot, bot.id in members, label = labels.getValue(bot.id), enabled = attempt == null && !running) {
+                    if (attempt == null && !running) {
+                        updateMembers(if (bot.id in members) members - bot.id else members + bot.id)
+                    }
                 }
             }
-            if (failed) Text(stringResource(if (attempt != null) R.string.account_operation_retry else R.string.ui_something_went_wrong), color = MaterialTheme.colorScheme.error)
-            Button(enabled = !running && AccountAgentRules.name(name) != null &&
-                AccountAgentRules.members(members) && responder in members && session.permitsAccountWorkspace(workspace),
-                onClick = {
-                    val validName = AccountAgentRules.name(name) ?: return@Button
-                    val chosen = responder ?: return@Button
-                    val input = session.beginAccountGroup(workspace,validName,members,chosen) ?: return@Button
-                    attempt = input
-                    running = true
-                    scope.launch {
-                        try {
-                            val group = session.createAccountGroup(workspace, input)
-                            if (group != null && session.permitsAccountWorkspace(workspace)) onCreated(group) else failed = true
-                        } finally {
-                            if (session.permitsAccountWorkspace(workspace)) attempt = session.retainedAccountGroup(workspace)
-                            running = false
-                        }
+            item {
+                Text(stringResource(R.string.account_group_default_responder), style = MaterialTheme.typography.titleSmall)
+                androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(bots.filter { it.id in members }, key = { it.id }) { bot ->
+                        FilterChip(selected = responder == bot.id, enabled = attempt == null && !running,
+                            modifier = Modifier.testTag("group-responder.${bot.id}"),
+                            onClick = { updateMembers(members, bot.id) }, label = { Text(labels.getValue(bot.id)) })
                     }
-                }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(if (attempt != null) R.string.ui_retry else R.string.ui_create)) }
-            Spacer(Modifier.size(12.dp))
+                }
+                if (failed) Text(stringResource(if (attempt != null) R.string.account_operation_retry else R.string.ui_something_went_wrong), color = MaterialTheme.colorScheme.error)
+                Button(enabled = canSubmit(),
+                    onClick = {
+                        if (!canSubmit()) return@Button
+                        val validName = AccountAgentRules.name(name) ?: return@Button
+                        val chosen = responder ?: return@Button
+                        val input = session.beginAccountGroup(workspace,validName,members,chosen) ?: return@Button
+                        attempt = input
+                        running = true
+                        scope.launch {
+                            try {
+                                val group = session.createAccountGroup(workspace, input)
+                                if (group != null && session.permitsAccountWorkspace(workspace)) onCreated(group) else failed = true
+                            } finally {
+                                if (session.permitsAccountWorkspace(workspace)) attempt = session.retainedAccountGroup(workspace)
+                                running = false
+                            }
+                        }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(if (attempt != null) R.string.ui_retry else R.string.ui_create)) }
+                Spacer(Modifier.size(12.dp))
+            }
         }
     }
 }
@@ -139,9 +265,27 @@ private data class GroupPrivacyPrompt(
     val presentation: Long,
 )
 
+internal class AccountGroupAgentLabels(bots: List<Bot>) {
+    val byId = NewGroupRules.agentLabels(bots)
+    private val names = bots.associate { it.id to it.name }
+
+    fun sender(message: AccountGroupMessage, group: AccountGroup): String? {
+        val recorded = AccountAgentRules.senderName(message, group) ?: return null
+        val id = message.from?.botId ?: return null
+        if (message.role != Message.Role.BOT || !AccountAgentRules.id(id) || names[id] != recorded) return recorded
+        return byId[id] ?: recorded
+    }
+}
+
 @Composable
 internal fun AccountGroupChatScreen(workspace: AccountAgentWorkspace, initial: AccountGroup, onBack: () -> Unit) {
     val session = LocalCompanion.current.session
+    val labels = remember(workspace.agents.bots) { AccountGroupAgentLabels(workspace.agents.bots) }
+    val groupLabels = remember(workspace) { NewGroupRules.accountGroupLabels(NewGroupRules.openableGroups(workspace)) }
+    fun verifiedLabel(page: AccountGroupPage?, permitted: Boolean): String? {
+        val name = AccountAgentRules.verifiedGroupTitle(page, initial, permitted) ?: return null
+        return groupLabels[initial.id]?.takeIf { name == initial.name } ?: name
+    }
     val scope = rememberCoroutineScope()
     val list = rememberLazyListState()
     var page by remember(workspace.scope, workspace.historyGeneration, initial.threadId) { mutableStateOf<AccountGroupPage?>(null) }
@@ -315,7 +459,7 @@ internal fun AccountGroupChatScreen(workspace: AccountAgentWorkspace, initial: A
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             HeaderBackButton(onBack)
             Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                val verifiedTitle = AccountAgentRules.verifiedGroupTitle(current,initial,canPublish(presented))
+                val verifiedTitle = verifiedLabel(current, canPublish(presented))
                 Text(verifiedTitle ?: stringResource(R.string.ui_groups), style = MaterialTheme.typography.titleLarge)
                 if (verifiedTitle != null) Text(stringResource(R.string.account_group_managed), style = MaterialTheme.typography.bodySmall)
             }
@@ -324,7 +468,6 @@ internal fun AccountGroupChatScreen(workspace: AccountAgentWorkspace, initial: A
         }
         if (!session.permitsAccountWorkspace(workspace) || (loaded && current == null)) {
             Text(stringResource(R.string.account_group_unavailable), color = MaterialTheme.colorScheme.error)
-            TextButton(onClick = onBack) { Text(stringResource(R.string.ui_back)) }
         } else if (current == null) {
             CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
         } else {
@@ -351,7 +494,7 @@ internal fun AccountGroupChatScreen(workspace: AccountAgentWorkspace, initial: A
                     val user = message.role == Message.Role.USER
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (user) Alignment.End else Alignment.Start) {
                         Text(if (user) stringResource(R.string.account_group_you)
-                            else AccountAgentRules.senderName(message,current.group) ?: stringResource(R.string.account_group_unknown_sender),
+                            else labels.sender(message, current.group) ?: stringResource(R.string.account_group_unknown_sender),
                             style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         message.text?.let { text ->
                             Text(text, Modifier.background(if (user) MaterialTheme.colorScheme.primaryContainer
@@ -364,7 +507,7 @@ internal fun AccountGroupChatScreen(workspace: AccountAgentWorkspace, initial: A
             val pending = attempt
             val waitingForLedger = pending?.awaitingLedger(current) == true
             if (current.group.busy || pending?.ledgerRunning(current) == true) {
-                val name = workspace.agents.bots.firstOrNull { it.id == current.group.busyBotId }?.name
+                val name = current.group.busyBotId?.let { labels.byId[it] }
                 Text(name?.let { stringResource(R.string.account_group_working, it) }
                     ?: stringResource(R.string.account_group_busy), style = MaterialTheme.typography.bodySmall)
             }
@@ -387,9 +530,9 @@ internal fun AccountGroupChatScreen(workspace: AccountAgentWorkspace, initial: A
             Text(stringResource(R.string.account_group_responder), style = MaterialTheme.typography.labelMedium)
             androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(current.group.memberIds, key = { it }) { id ->
-                    val name = workspace.agents.bots.firstOrNull { it.id == id }?.name
-                        ?: stringResource(R.string.account_group_unknown_sender)
+                    val name = labels.byId[id] ?: stringResource(R.string.account_group_unknown_sender)
                     FilterChip(selected = responder == id, enabled = pending == null && !sending && privacyPrompt == null && !current.group.busy,
+                        modifier = Modifier.testTag("group-responder.$id"),
                         onClick = {
                             if (canPublish(presented)) session.editAccountGroupDraft(workspace,current.group,draft,id)?.let { responder = it.responder; failed = false; consentChanged = false }
                         }, label = { Text(name) })
@@ -415,10 +558,10 @@ internal fun AccountGroupChatScreen(workspace: AccountAgentWorkspace, initial: A
     privacyPrompt?.takeIf { canPublish(it.presentation) && page?.matches(initial) == true }?.let { prompt ->
         AlertDialog(
             onDismissRequest = { if (privacyPrompt === prompt) privacyPrompt = null },
-            title = { Text(AccountAgentRules.verifiedGroupTitle(page, initial, canPublish(prompt.presentation))
+            title = { Text(verifiedLabel(page, canPublish(prompt.presentation))
                 ?: stringResource(R.string.startupbot_privacy_title)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.account_group_consent_disclosure))
                     Text(stringResource(if (prompt.capture.state.accepted) R.string.account_group_consent_state_on else R.string.account_group_consent_state_off), style = MaterialTheme.typography.labelLarge)
                     Text(stringResource(R.string.startupbot_chat_disclosure))
@@ -447,7 +590,7 @@ internal fun AccountGroupChatScreen(workspace: AccountAgentWorkspace, initial: A
                 }
             },
             dismissButton = {
-                Row {
+                androidx.compose.foundation.layout.FlowRow {
                     TextButton(onClick = { if (privacyPrompt === prompt) privacyPrompt = null }) {
                         Text(stringResource(R.string.ui_cancel))
                     }

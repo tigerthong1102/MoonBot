@@ -105,13 +105,17 @@ object AttachmentImport {
     private const val PHOTO_MAX_PIXELS = 3_072
 
     fun readDocument(resolver: ContentResolver, uri: Uri, remainingBytes: Int): PendingMessageAttachment {
-        val name = safeName(displayName(resolver, uri) ?: "that file")
-        val mime = AttachmentPolicy.normalizedMime(
+        if (uri.scheme != ContentResolver.SCHEME_CONTENT) throw AttachmentImportException(AttachmentImportRules.unreadable("that file"))
+        val rawName = displayName(resolver, uri) ?: "that file"
+        val name = safeName(rawName)
+        val mime = AttachmentPolicy.documentMime(
+            name,
             resolver.getType(uri)?.takeIf { it.isNotBlank() && it != "*/*" }
-                ?: mimeForName(name)
+                ?: mimeForName(name)?.takeUnless { it.startsWith("audio/") }
                 ?: "application/octet-stream",
         )
-        val kind = AttachmentPolicy.kindForMime(mime) ?: throw AttachmentImportException(AttachmentImportRules.unsupported(name))
+        if (mime.startsWith("audio/") && rawName != name) throw AttachmentImportException(AttachmentImportRules.unsupported(name))
+        val kind = AttachmentPolicy.kindForDocument(name, mime) ?: throw AttachmentImportException(AttachmentImportRules.unsupported(name))
         val limit = AttachmentImportRules.readLimit(kind, remainingBytes)
         val data = readBounded(resolver, uri, limit)
             ?: throw AttachmentImportException(AttachmentImportRules.tooLarge(name, limit))
@@ -150,7 +154,7 @@ object AttachmentImport {
         )
     }
 
-    private fun readBounded(resolver: ContentResolver, uri: Uri, limit: Int): ByteArray? {
+    internal fun readBounded(resolver: ContentResolver, uri: Uri, limit: Int): ByteArray? {
         val input = runCatching { resolver.openInputStream(uri) }.getOrNull() ?: return ByteArray(0)
         input.use { source ->
             val out = ByteArrayOutputStream()
@@ -183,8 +187,10 @@ object AttachmentImport {
         return if (written) out.toByteArray() else null
     }
 
+    internal fun pickedName(resolver: ContentResolver, uri: Uri): String =
+        safeName(displayName(resolver, uri) ?: "file")
+
     private fun displayName(resolver: ContentResolver, uri: Uri): String? {
-        if (uri.scheme == ContentResolver.SCHEME_FILE) return uri.lastPathSegment
         val cursor = runCatching {
             resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
         }.getOrNull()

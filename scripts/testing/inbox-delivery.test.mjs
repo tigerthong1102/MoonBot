@@ -68,6 +68,83 @@ it("saves an Android attachment without push and clears pending downloads on sig
   expect(messages.slice(3)).toEqual([{ action: "inboxReady", user: "bob" }]);
 });
 
+it("accepts the Android channel only in a standalone HTTPS document from a native sender", () => {
+  vi.stubGlobal("location", new URL("https://inbox.example.test/?mobile=android"));
+  const available = vi.fn();
+  const native = () => new MessageEvent("message", { data: "startupbot-mobile-voice", ports: [{ postMessage: vi.fn() }] });
+  vi.stubGlobal("opener", {});
+  connectMobileVoice(vi.fn(), available);
+  window.dispatchEvent(native());
+  expect(available).not.toHaveBeenCalled();
+  vi.unstubAllGlobals();
+  vi.stubGlobal("location", new URL("https://inbox.example.test/?mobile=android"));
+  connectMobileVoice(vi.fn(), available);
+  for (const sender of [{ source: window }, { origin: "https://other.example.test" }]) {
+    window.dispatchEvent(new MessageEvent("message", { ...sender, data: "startupbot-mobile-voice", ports: [{}] }));
+  }
+  expect(available).not.toHaveBeenCalled();
+  window.dispatchEvent(native());
+  expect(available).toHaveBeenCalledOnce();
+  expect(available.mock.calls[0][0].caption).toBeUndefined();
+});
+
+it("only offers Android clip captions after the current native port confirms support", async () => {
+  vi.stubGlobal("location", new URL("https://inbox.example.test/?mobile=android"));
+  vi.stubGlobal("navigator", { language: "vi-VN" });
+  const connect = () => {
+    const port = { postMessage: vi.fn() };
+    const available = vi.fn();
+    connectMobileVoice(vi.fn(), available);
+    const nonce = crypto.randomUUID();
+    window.dispatchEvent(new CustomEvent("startupbot-android-voice", { detail: nonce }));
+    window.dispatchEvent(new MessageEvent("message", { data: "startupbot-mobile-voice", origin: "null", ports: [port] }));
+    expect(available.mock.calls[0][0].caption).toBeUndefined();
+    return { port, available, nonce };
+  };
+  const stale = connect(), active = connect();
+  const response = nonce => ({ data: JSON.stringify({ action: "voiceCapabilities", caption: true, nonce }) });
+  stale.port.onmessage(response(stale.nonce));
+  active.port.onmessage(response());
+  active.port.onmessage(response(stale.nonce));
+  expect(stale.available).toHaveBeenCalledOnce();
+  expect(active.available).toHaveBeenCalledOnce();
+  active.port.onmessage(response(active.nonce));
+  active.port.onmessage(response(active.nonce));
+  expect(active.available).toHaveBeenCalledTimes(2);
+  const bridge = active.available.mock.calls[1][0];
+  vi.stubGlobal("OfflineAudioContext", class {
+    async decodeAudioData() {
+      return { length: 2, duration: 2 / 16000, sampleRate: 16000, getChannelData: () => Float32Array.of(1, -1) };
+    }
+  });
+  active.port.postMessage.mockClear();
+  await bridge.caption(new Blob(["clip"]), "old", () => false);
+  expect(active.port.postMessage).not.toHaveBeenCalled();
+  await bridge.caption(new Blob(["clip"]), "current", () => true);
+  expect(active.port.postMessage).toHaveBeenCalledOnce();
+  expect(JSON.parse(active.port.postMessage.mock.calls[0][0])).toMatchObject({
+    action: "caption", id: "current", language: "vi-VN", pcm: "/38BgA==",
+  });
+});
+
+it("requires an active, trusted captured touch before granting a mobile hold", () => {
+  vi.stubGlobal("location", new URL("https://inbox.example.test/?mobile=ios"));
+  vi.stubGlobal("webkit", {messageHandlers:{startupbotVoice:{postMessage: vi.fn()}}});
+  vi.stubGlobal("navigator", {userActivation: {isActive:false}});
+  const bridge = connectMobileVoice(vi.fn(), vi.fn());
+  const mic = document.createElement("button");
+  mic.id = "dictate-voice";
+  document.body.append(mic);
+  try {
+    const event = new PointerEvent("pointerdown", { pointerId:1, pointerType:"touch", isPrimary:true, button:0 });
+    mic.hasPointerCapture = () => true;
+    mic.dispatchEvent(event);
+    expect(bridge.requestHeldMicrophone(event)).toBe(false);
+    expect(bridge.requestHeldMicrophone({isTrusted:true})).toBe(false);
+    expect(bridge.requestMicrophone()).toBe(false);
+  } finally { mic.remove(); }
+});
+
 it("resumes out-of-order binary transfers without replaying accepted chunks", async () => {
   localStorage.setItem(key, "initial");
   const parts = Array.from({ length: 7 }, (_, i) => new Blob([String(i)], { type: "application/octet-stream" }));

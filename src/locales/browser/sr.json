@@ -15,6 +15,7 @@
   "model.guide.economy": "Повољна обрада текста",
   "brand.slogan": "Саставите свој тим агената вештачке интелигенције",
   "native.accountChat.deviceLogin": "Регистрација или пријава",
+  "browser.preparationFailed": "Сачувани подаци за пријављивање нису могли да се користе. Затворите овај прегледач и покушајте поново.",
   "native.accountChat.browserOpen": "Отвори у прегледачу",
   "native.accountChat.deviceMatch": "Унесите овај код у прегледачу, а затим се вратите овде да бисте се пријавили.",
   "native.accountChat.deviceExpired": "Овај код уређаја више не важи. Започните пријаву поново.",

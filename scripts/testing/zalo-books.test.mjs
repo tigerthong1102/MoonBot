@@ -25,6 +25,16 @@ it("keeps owner reports local and ignores questions, negations and external dest
     const answer=await f.call("/send",cookie,{id:crypto.randomUUID(),thread:crypto.randomUUID(),account:"alice",prompt,save:true});
     expect(await answer.text()).toContain("https://mobile.example.test/mobile#"+route);
   }
+  for(const [prompt,question] of [
+    ["Ken, xuất sổ Zalo tháng 12/2025 ra XLM","Mình hiểu “XLM” là “XML”"],
+    ["Export Zalo receivables this month as XLM","I read “XLM” as “XML”"],
+  ]){
+    const response=await f.call("/send",cookie,{id:crypto.randomUUID(),thread:crypto.randomUUID(),account:"alice",prompt,save:true});
+    const text=await response.text();
+    expect(text).toContain(question);
+    expect(text).toContain(prompt.replace("XLM","XML"));
+    expect(text).not.toContain("#zalo");
+  }
   expect(f.generations).toHaveLength(0);
 },30000);
 function workbook(change=()=>{}) {
@@ -38,7 +48,7 @@ it("imports the editable template and reordered Vietnamese columns",()=>{
   expect(()=>readPriceList(X,new Uint8Array(524289))).toThrow();
   expect(()=>readPriceList(X,new Uint8Array(workbook()).slice(0,-22))).toThrow();
   expect(readPriceList(X,exportPrices(X))[1]).toEqual({name:"Xoài cát",price:48000,limit:50,unit:"kg"});
-  expect(readPriceList(X,workbook())).toEqual([{name:"Cơm chiên",price:50000,limit:40,unit:"suất"}]);
+  expect(readPriceList(X,workbook())).toEqual([{name:"Cơm chiên",price:50000,limit:40,unit:"suất",stockBasis:"physical"}]);
 });
 it.each([
   ["fractional numeric VND",s=>{s.D2={t:"n",v:50.001};}],

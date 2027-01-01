@@ -59,16 +59,49 @@ it("executes the native verdict including intentional and unexpected skips", () 
   expect(workflow.on.pull_request.paths).toBeUndefined();
   expect(workflow.jobs.gate.if).toBe("${{ !cancelled() }}");
   const code = workflow.jobs.gate.steps[0].run.split("'")[1];
-  const check = (required, result, ios = result) => spawnSync(process.execPath, ["--input-type=module", "-e", code], {
-    env: { RESULTS: JSON.stringify({ scope: { result: "success", outputs: { required } }, catalogs: { result }, android: { result }, ios: { result: ios } }) },
-  }).status;
-  expect(check("true", "success")).toBe(0);
-  expect(check("false", "skipped")).toBe(0);
-  expect(check("", "skipped")).toBe(1);
-  for (const state of ["cancelled", "skipped", "failure", "neutral", "abandoned", "timed_out"]) expect(check("true", "success", state)).toBe(1);
+  const { gate } = workflow.jobs;
+  expect(gate.needs).toEqual(["scope", "catalogs", "android", "ios", "swift", "simulator"]);
+  const check = (event, required, changes = {}) => {
+    const expected = required === "true" ? "success" : "skipped";
+    const jobs = Object.fromEntries(gate.needs.map(name => [name, { result: expected }]));
+    jobs.scope = { result: "success", outputs: { required } };
+    if (event === "schedule" || event === "workflow_dispatch") {
+      jobs.swift.result = jobs.simulator.result = "skipped";
+    }
+    return spawnSync(process.execPath, ["--input-type=module", "-e", code], {
+      env: { GITHUB_EVENT_NAME: event, RESULTS: JSON.stringify({ ...jobs, ...changes }) },
+    }).status;
+  };
+  for (const event of ["pull_request", "merge_group", "schedule", "workflow_dispatch"]) {
+    expect(check(event, "true")).toBe(0);
+    expect(check(event, "false")).toBe(0);
+    expect(check(event, "")).toBe(1);
+  }
+  for (const job of ["ios", "swift", "simulator"]) {
+    for (const result of ["cancelled", "skipped", "failure", "neutral", "abandoned", "timed_out", undefined]) {
+      expect(check("pull_request", "true", { [job]: { result } })).toBe(1);
+    }
+  }
+  expect(check("merge_group", "true", { simulator: { result: "failure" } })).toBe(1);
+  expect(check("schedule", "true", { ios: { result: "skipped" } })).toBe(1);
 });
 
-it("runs Twin and Zalo macOS pull request checks on Intel", () => {
+it("allows an Intel desktop update smoke only on explicit manual dispatch", () => {
+  const workflow = parse(readFileSync(new URL("../.github/workflows/desktop-update-smoke.yml", import.meta.url), "utf8"));
+  const job = workflow.jobs.packaged;
+  const runners = (event_name, macos_runner) => job.strategy.matrix.os.map(entry => {
+    const github = { event_name };
+    const os = interpolate(entry, { github, inputs: { macos_runner } });
+    return interpolate(job["runs-on"], { github, matrix: { os } });
+  });
+  expect(workflow.on.workflow_dispatch.inputs.macos_runner.default).toBe("macos-26");
+  for (const event of ["pull_request", "merge_group", "workflow_dispatch"]) {
+    expect(runners(event)).toEqual(["macos-26", "windows-latest"]);
+    expect(runners(event, "macos-26-intel")).toEqual([event === "workflow_dispatch" ? "macos-26-intel" : "macos-26", "windows-latest"]);
+  }
+});
+
+it("runs Twin and Zalo macOS pull request checks on Apple Silicon", () => {
   for (const [file, name] of [["twin-review-window", "review-window"], ["zalo-qualification", "lab"]]) {
     const job = parse(readFileSync(new URL(`../.github/workflows/${file}.yml`, import.meta.url), "utf8")).jobs[name];
     const runners = event_name => job.strategy.matrix.os.map(entry => {
@@ -76,41 +109,102 @@ it("runs Twin and Zalo macOS pull request checks on Intel", () => {
       return interpolate(job["runs-on"], { github, matrix: { os: interpolate(entry, { github }) } });
     });
     const linux = name === "lab" ? "ubuntu-latest" : "ubuntu-24.04";
-    expect(runners("pull_request").sort()).toEqual(["macos-26-intel", linux, "windows-latest"]);
+    expect(runners("pull_request").sort()).toEqual(["macos-26", linux, "windows-latest"]);
     if (name === "lab") expect(runners("workflow_dispatch")).toContain("macos-15");
   }
 });
 
-it("keeps every PR and merge group iOS attempt on Intel with the validated simulator", () => {
-  const { jobs: { ios } } = parse(readFileSync(new URL("../.github/workflows/startupbot-vietnamese.yml", import.meta.url), "utf8"));
+it("reuses only pinned Swift dependencies and limits cache writes to the main schedule", () => {
+  const { jobs: { ios, simulator } } = parse(readFileSync(new URL("../.github/workflows/startupbot-vietnamese.yml", import.meta.url), "utf8"));
+  const caches = ios.steps.filter(step => step.uses?.startsWith("actions/cache/"));
+  expect(caches).toHaveLength(2);
+  const [restore, save] = caches;
+  expect(restore.uses).toMatch(/^actions\/cache\/restore@[a-f0-9]{40}$/);
+  expect(save.uses).toBe(restore.uses.replace("/restore@", "/save@"));
+  expect(restore.with).toEqual({
+    path: "${{ runner.temp }}/DerivedData/SourcePackages",
+    key: "ios-spm-17C52-v1-${{ hashFiles('ios/Package.resolved', 'ios/Package.swift', 'ios/project.yml') }}",
+  });
+  expect(save.with).toEqual({ path: restore.with.path, key: "${{ steps.packages.outputs.cache-primary-key }}" });
+  expect(save.if).toBe("github.event_name == 'schedule' && github.ref == 'refs/heads/main' && steps.packages.outputs.cache-hit != 'true' && steps.packages.outputs.cache-primary-key != ''");
+  const build = ios.steps.find(step => step.run?.includes("build_for_testing.py"));
+  expect(ios.steps.indexOf(restore)).toBeLessThan(ios.steps.findIndex(step => step.run === "swift test"));
+  expect(ios.steps.indexOf(save)).toBeGreaterThan(ios.steps.indexOf(build));
+  expect(build.if).toBeUndefined();
+  expect(build.run).toContain("-skipPackageUpdates -onlyUsePackageVersionsFromResolvedFile");
+  expect(build.run).toContain("settings+=(-jobs 4)");
+  expect(simulator.steps.some(step => step.uses?.startsWith("actions/cache"))).toBe(false);
+});
+
+it("keeps every PR and merge group iOS attempt on Apple Silicon with the validated simulator", () => {
+  const { jobs: { ios, simulator, swift } } = parse(readFileSync(new URL("../.github/workflows/startupbot-vietnamese.yml", import.meta.url), "utf8"));
+  const fullSwift = ios.steps.find(step => step.run === "swift test");
+  const plan = ios.steps.find(step => step.id === "plan");
   for (const event_name of ["pull_request", "merge_group", "schedule", "workflow_dispatch"]) {
-    const intel = event_name === "pull_request" || event_name === "merge_group";
+    const sharded = event_name === "pull_request" || event_name === "merge_group";
     for (const run_attempt of ["1", "2", "3"]) {
       const github = { event_name, run_attempt };
-      expect(interpolate(ios["runs-on"], { github })).toBe(intel ? "macos-26-intel" : "macos-26");
-      expect(interpolate(ios.env.EXPECTED_ARCH, { github })).toBe(intel ? "x86_64" : "arm64");
+      for (const required of ["true", "false"]) {
+        const needs = { scope: { outputs: { required } } };
+        const enabled = job => interpolate("${{ " + job.if + " }}", { github, needs });
+        expect(enabled(ios)).toBe(required === "true");
+        expect(enabled(simulator)).toBe(sharded && required === "true");
+        expect(enabled(swift)).toBe(sharded && required === "true");
+        expect(enabled(fullSwift)).toBe(!sharded);
+        expect(enabled(plan)).toBe(sharded);
+      }
     }
   }
   expect(ios.strategy).toBeUndefined();
-  expect(ios["timeout-minutes"]).toBe(130);
-  expect(ios.env.DEVELOPER_DIR).toBe("/Applications/Xcode_26.2.app/Contents/Developer");
-  const verify = ios.steps.findIndex(step => step.name === "Verify hosted iOS toolchain");
-  const swift = ios.steps.findIndex(step => step.run?.includes("swift test"));
-  const simulator = ios.steps.findIndex(step => step.run?.includes("xcodebuild test-without-building"));
-  expect(verify).toBeGreaterThanOrEqual(0);
-  expect(swift).toBeGreaterThan(verify);
-  expect(simulator).toBeGreaterThan(swift);
-  for (const fragment of ["runtime=com.apple.CoreSimulator.SimRuntime.iOS-26-2",
-    "device=com.apple.CoreSimulator.SimDeviceType.iPhone-16e", 'simctl create StartupBot-Vietnamese "$device" "$runtime"',
-    'simctl bootstatus "$simulator" -b', "build_for_testing.py", "-parallel-testing-enabled NO"]) {
-    expect(ios.steps[simulator].run).toContain(fragment);
+  expect(swift.needs).toBe("scope");
+  expect(swift.steps.at(-1).run).toBe("swift test");
+  expect(simulator.needs).toEqual(["scope", "ios"]);
+  expect(simulator.strategy).toEqual({
+    "fail-fast": false, "max-parallel": 5, matrix: { shard: "${{ fromJSON(needs.ios.outputs.shards) }}" },
+  });
+  for (const job of [ios, swift, simulator]) {
+    expect(job["runs-on"]).toBe("macos-26");
+    expect(job["timeout-minutes"]).toBe(130);
+    expect(job.env.DEVELOPER_DIR).toBe("/Applications/Xcode_26.2.app/Contents/Developer");
+    const toolchain = job.steps[job === simulator ? 0 : 1];
+    expect(toolchain).toEqual(ios.steps[1]);
+    expect(toolchain.name).toBe("Verify hosted iOS toolchain");
+    expect(job["continue-on-error"]).toBeUndefined();
   }
+  const boot = ios.steps.find(step => step.run?.includes("simctl create"));
+  expect(simulator.steps[1]).toEqual(boot);
+  expect(simulator.steps.some(step => step.uses?.startsWith("actions/checkout"))).toBe(false);
+  for (const fragment of ["runtime=com.apple.CoreSimulator.SimRuntime.iOS-26-2",
+    "device=com.apple.CoreSimulator.SimDeviceType.iPhone-16e", 'simctl create StartupBot-Vietnamese "$device" "$runtime"']) {
+    expect(boot.run).toContain(fragment);
+  }
+  const build = ios.steps.find(step => step.run?.includes("build_for_testing.py"));
+  expect(ios.steps.indexOf(fullSwift)).toBeGreaterThan(1);
+  expect(ios.steps.indexOf(build)).toBeGreaterThan(ios.steps.indexOf(fullSwift));
+  expect(ios.steps.indexOf(plan)).toBeGreaterThan(ios.steps.indexOf(build));
+  expect(build.run).toContain("xcodebuild test-without-building");
+  expect(build.run).toContain("-parallel-testing-enabled NO");
+  expect(plan.run).toContain("run_simulator.py plan");
+  expect(plan.run).toContain('tar -cf - run_simulator.py -C "$build" Products plan.json');
+  expect(plan.run).toContain('plutil -replace StartupBotUITests.PreferredScreenCaptureFormat -string screenshots "$build"/Products/*.xctestrun');
+  expect(plan.run.indexOf("plutil -replace")).toBeLessThan(plan.run.indexOf("run_simulator.py plan"));
+  expect(build.run).not.toContain("PreferredScreenCaptureFormat");
+  const test = simulator.steps.find(step => step.run?.includes("run_simulator.py test"));
+  expect(test.env.COUNT).toBe("${{ strategy.job-total }}");
+  expect(test.env.INDEX).toBe("${{ strategy.job-index }}");
+  expect(test.env.DIGEST).toBe("${{ needs.ios.outputs.digest }}");
+  expect(test.run.indexOf("shasum -a 256")).toBeGreaterThan(-1);
+  expect(test.run.indexOf("tar -xzf")).toBeGreaterThan(test.run.indexOf("shasum -a 256"));
+  expect(test.run.indexOf('cd "$RUNNER_TEMP"')).toBeGreaterThan(test.run.indexOf("shasum -a 256"));
+  expect(test.run.indexOf("run_simulator.py test")).toBeGreaterThan(test.run.indexOf("tar -xzf"));
+  expect(simulator.steps.at(-1).with.name).toContain("strategy.job-index");
+  for (const step of [build, test]) expect(step.run).toContain('simctl bootstatus "$SIMULATOR_ID" -b');
 });
 
 it.skipIf(process.platform === "win32")("rejects a missing or incompatible iOS toolchain before any build", () => {
   const { jobs: { ios } } = parse(readFileSync(new URL("../.github/workflows/startupbot-vietnamese.yml", import.meta.url), "utf8"));
   const guard = ios.steps.find(step => step.name === "Verify hosted iOS toolchain").run;
-  const env = { RUNNER_ENVIRONMENT: "github-hosted", EXPECTED_ARCH: "x86_64", ARCH: "x86_64", XCODE: "Xcode 26.2\nBuild version 17C52", OS_SDK: "26.2", SIM_SDK: "26.2", XCRUN_RC: "0" };
+  const env = { RUNNER_ENVIRONMENT: "github-hosted", ARCH: "arm64", XCODE: "Xcode 26.2\nBuild version 17C52", OS_SDK: "26.2", SIM_SDK: "26.2", XCRUN_RC: "0" };
   const stubs = [
     'uname() { test "$*" = "-m" && echo "$ARCH"; }',
     'xcodebuild() { test "$*" = "-version" && printf "%s\\n" "$XCODE"; }',
@@ -118,8 +212,7 @@ it.skipIf(process.platform === "win32")("rejects a missing or incompatible iOS t
   ].join("\n");
   const exec = changes => spawnSync("/bin/bash", ["-euc", stubs + "\n" + guard], { env: { ...env, ...changes } }).status;
   expect(exec({})).toBe(0);
-  expect(exec({ EXPECTED_ARCH: "arm64", ARCH: "arm64" })).toBe(0);
-  for (const mismatch of [{ RUNNER_ENVIRONMENT: "self-hosted" }, { ARCH: "arm64" }, { EXPECTED_ARCH: "arm64" },
+  for (const mismatch of [{ RUNNER_ENVIRONMENT: "self-hosted" }, { ARCH: "x86_64" }, { ARCH: "" },
     { XCODE: "Xcode 26.2\nBuild version 17C99" }, { XCODE: "Xcode 26.3\nBuild version 17C529" },
     { OS_SDK: "26.1" }, { SIM_SDK: "" }, { XCRUN_RC: "1" }]) expect(exec(mismatch)).toBe(1);
 });

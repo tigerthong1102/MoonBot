@@ -15,11 +15,13 @@ type Props = {
   profile: Profile;
   busy: boolean;
   close: () => void;
+  onEdit?: () => void;
+  stale?: boolean;
   save: (action: Action, values?: Choices) => void;
 };
-export function UpdateChoices({ profile, busy, close, save }: Props) {
+export function UpdateChoices({ profile, busy, close, save, onEdit, stale }: Props) {
   const { follow, mute, learn, measure, enabled } = profile.settings;
-  const [choices, set] = useState<Choices>({
+  const initial: Choices = {
     follow,
     mute,
     learn,
@@ -27,9 +29,21 @@ export function UpdateChoices({ profile, busy, close, save }: Props) {
     less: profile.settings.less ?? [],
     questions: !!profile.settings.questions,
     alerts: profile.settings.alerts === true,
-  });
-  const [ticket, showTicket] = useState("");
+  };
+  const [choices, setChoices] = useState(initial);
+  const [revision, setRevision] = useState(profile.revision);
+  function set(next: Parameters<typeof setChoices>[0]) {
+    onEdit?.();
+    setChoices(next);
+  }
+  const [receipt, setReceipt] = useState<{ revision: string; text: string }>();
+  const ticket = receipt && receipt.revision === profile.revision ? receipt.text : "";
   const [decided, decide] = useState(enabled && follow.length > 0);
+  if (revision !== profile.revision) {
+    setRevision(profile.revision);
+    setChoices(initial);
+    decide(enabled && follow.length > 0);
+  }
   async function help(grant: boolean) {
     try {
       const data = (await discoveryRequest({
@@ -38,9 +52,9 @@ export function UpdateChoices({ profile, busy, close, save }: Props) {
         owner: profile.owner,
         revision: profile.revision,
       })) as { ticket?: string };
-      showTicket(data?.ticket ?? "");
+      setReceipt({ revision, text: data?.ticket ?? "" });
     } catch {
-      showTicket(t("personalUpdates.pleaseTryAgain"));
+      setReceipt({ revision, text: t("personalUpdates.pleaseTryAgain") });
     }
   }
   function toggle(topic: Subject, key: "follow" | "mute") {
@@ -63,7 +77,7 @@ export function UpdateChoices({ profile, busy, close, save }: Props) {
         {t("personalUpdates.backToStories")}
       </button>
       <p>{t("personalUpdates.chooseTopicsToFollowOr")}</p>
-      <fieldset disabled={busy} className="mt-2 space-y-2">
+      <fieldset disabled={busy || stale} className="mt-2 space-y-2">
         {subjects.map((topic) => (
           <div key={topic} className="flex flex-wrap items-center justify-between gap-1">
             <span className="min-w-0 flex-1 basis-24">

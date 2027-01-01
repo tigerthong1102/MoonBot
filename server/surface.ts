@@ -1,4 +1,6 @@
 // Modified for StartupBot.
+import { BrowserPreparationError } from "../shared/browser-preparation.ts";
+import type { WorkOrigin } from "./peer-provenance.ts";
 import type { Surface } from "../shared/wire.ts";
 import { canWorkOnCloud, type CloudEngine } from "../shared/cloud-computer.ts";
 import { canUseMcpServer } from "../shared/tool-scope.ts";
@@ -18,6 +20,7 @@ export interface MountedSurfaces {
 }
 
 export interface SurfacePlan {
+  browserUnavailable?: true;
   computer: ComputerWant;
   browser: boolean;
   pinned: Surface | null;
@@ -106,13 +109,40 @@ export function ownCloudStateWithin(status: Promise<{ box?: { state?: string | n
   ]).finally(() => clearTimeout(timer));
 }
 
-/** Opens the built-in browser for a turn. Beside a computer it is extra: a browser that fails to open is left out and
- * the turn goes on with the computer alone, never failed. Where the browser is the only place, its failure stands. */
-export async function openBrowserBeside<T>(open: () => Promise<T | null>, computer: Surface | null, skipped: (error: unknown) => void): Promise<T | null> {
+export function directBrowserTurn(turn: {
+  personLine: boolean; workBotHandoff: boolean; origin: WorkOrigin; handed?: WorkOrigin; continued?: WorkOrigin; unattended?: boolean;
+}) {
+  return turn.personLine && !turn.workBotHandoff && turn.origin.kind === "user" && !turn.handed && !turn.continued && !turn.unattended;
+}
+
+type ChatBrowser = {
+  plan: SurfacePlan;
+  bot: () => { computer?: Destination; browser?: boolean; browserProfile?: string } | null | undefined;
+  task: () => { surface?: Surface; surfaceSource?: "auto" | "user"; openedBy?: unknown } | null | undefined;
+};
+
+function automaticBrowser({ plan, bot, task }: ChatBrowser): boolean {
+  const current = bot(), thread = task();
+  if (!current || !thread || current.computer !== undefined || current.browser === false || current.browserProfile
+    || !plan.browser || plan.botOpened || thread.openedBy || thread.surfaceSource === "user") return false;
+  if (plan.pinned === "browser") return thread.surface === "browser" && thread.surfaceSource === "auto";
+  return plan.computer === undefined && !plan.pinned && !thread.surface;
+}
+
+export async function openBrowserBeside<T>(
+  open: () => Promise<T | null>,
+  computer: Surface | null,
+  skipped: (error: unknown) => void,
+  directChat?: ChatBrowser,
+): Promise<T | null> {
+  const optional = !computer && directChat && automaticBrowser(directChat);
   try {
     return await open();
   } catch (error) {
-    if (!computer) throw error;
+    if (!computer) {
+      if (!(error instanceof BrowserPreparationError) || !optional || !directChat || !automaticBrowser(directChat)) throw error;
+      directChat.plan.browserUnavailable = true;
+    }
     skipped(error);
     return null;
   }
@@ -294,7 +324,7 @@ export function computerSelectionPrompt(opts: { cloudHome?: boolean } = {}): str
  * `lentToServer`: the same on any other server, for a person who lends it a computer. */
 export function surfacePrompt(
   mounted: MountedSurfaces,
-  opts: { pinned?: Surface | null; note?: string; canSelect?: boolean; selectionRules?: boolean; cloudHome?: boolean; botOpened?: boolean;
+  opts: { pinned?: Surface | null; browserUnavailable?: boolean; note?: string; canSelect?: boolean; selectionRules?: boolean; cloudHome?: boolean; botOpened?: boolean;
     ownComputer?: ReadonlyArray<{ name: string; platform: LentPlatform | null }>;
     lentToServer?: ReadonlyArray<{ name: string; platform: LentPlatform | null }>;
     /** The bot's Works on is Auto: no place of its own was chosen (Off refuses the lent screen, and a chosen place is the person's). */
@@ -303,6 +333,9 @@ export function surfacePrompt(
      * app runs this server (false: a server no app launched, whose This computer no bot can use). */
     thisComputer?: { bot: string; botId?: string; platform: NodeJS.Platform; desktopApp?: boolean } } = {},
 ): string {
+  if (opts.browserUnavailable && !mounted.browser && !mounted.computer) {
+    return " No browser or computer is mounted. Answer questions that need neither. If the task needs the browser, tell the user to close the bot’s browser and retry. Do not switch to a different computer, browser, or profile." + (opts.note ?? "");
+  }
   const reportBack = opts.botOpened && !opts.canSelect;
   const computer = mounted.computer ? surfaceLabel(mounted.computer) : null;
   let text = "";

@@ -1,5 +1,6 @@
 // Modified for StartupBot.
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
@@ -9,6 +10,35 @@ import { interpolate } from "./testing/github-expression.ts";
 
 const workflow = parse(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
 const requiredRuntimeJobs = SELECTABLE_JOBS;
+
+it("uses the reviewed transition blob with the trusted base before running candidate tests", () => {
+  const preflight = workflow.jobs.static.steps[1].run as string;
+  const file = readFileSync(new URL("../compliance/ws_transition.py", import.meta.url), "utf8").replaceAll("\r\n", "\n");
+  const checksum = readFileSync(new URL("../compliance/ws_transition.sha256", import.meta.url), "utf8").replaceAll("\r\n", "\n");
+  const expected = "8f7d78a560cc0c081d6c250426b6901453423ec283eb82171dafd990e66dcda2";
+  expect(checksum).toBe(`${expected}  ws_transition.py\n`);
+  expect(createHash("sha256").update(file).digest("hex")).toBe(expected);
+  const steps = [
+    "reviewed=9e1b4bee7f1b1e6e65a3a2d097888e3bc06f339a",
+    "checker=5cca83691bdd922c5638553eeb9bc0d54784afcc",
+    "checksum=f7c20399ab6eb8f5458730750604312acb42bd38",
+    'git merge-base --is-ancestor "$reviewed" "$PR_HEAD"',
+    'test "$(git rev-parse "$reviewed:compliance/ws_transition.py")" = "$checker"',
+    'test "$(git rev-parse HEAD:compliance/ws_transition.py)" = "$checker"',
+    'git cat-file blob "$checker" > "$trusted/ws_transition.py"',
+    'test "$(git rev-parse HEAD:compliance/ws_transition.sha256)" = "$checksum"',
+    'git cat-file blob "$checksum" > "$trusted/ws_transition.sha256"',
+    '(cd "$trusted" && sha256sum --check ws_transition.sha256)',
+    'python3 -I -B "$trusted/ws_transition.py" "$trusted" "$base" HEAD',
+    "python3 -B -m unittest discover -s compliance",
+  ];
+  let previous = -1;
+  for (const step of steps) {
+    expect(preflight.indexOf(step), step).toBeGreaterThan(previous);
+    previous = preflight.indexOf(step);
+  }
+  expect(preflight).not.toContain("python3 -I -B compliance/ws_transition.py");
+});
 
 function runGate(needs: Record<string, unknown>) {
   // Execute the actual gate, not a duplicate of its success/failure logic.
@@ -115,12 +145,12 @@ describe("CI concurrency", () => {
     expect(interpolate(workflow.jobs.vitest["runs-on"], { github: { event_name: "pull_request" }, matrix: { os: "ubuntu-latest" } })).toBe("ubuntu-24.04");
   });
 
-  it("routes macOS matrix jobs to Intel even when a PR falls back to the full matrix", () => {
+  it("routes macOS matrix jobs to Apple Silicon even when a PR falls back to the full matrix", () => {
     for (const job of [workflow.jobs.vitest, workflow.jobs["browser-identity"], workflow.jobs["browser-driver"]]) {
       for (const event_name of ["pull_request", "merge_group", "schedule", "workflow_dispatch"]) {
         const runner = (os: string) => interpolate(job["runs-on"], { github: { event_name }, matrix: { os } });
-        const intel = event_name === "pull_request" || event_name === "merge_group";
-        expect(runner("macos-latest")).toBe(intel ? "macos-26-intel" : "macos-latest");
+        const review = event_name === "pull_request" || event_name === "merge_group";
+        expect(runner("macos-latest")).toBe(review ? "macos-26" : "macos-latest");
         expect(runner("windows-latest")).toBe("windows-latest");
         expect(runner("ubuntu-latest")).toBe(job === workflow.jobs.vitest ? "ubuntu-24.04" : "ubuntu-latest");
       }
@@ -166,7 +196,7 @@ describe("CI concurrency", () => {
       .filter(([, job]) => String(job["runs-on"]).startsWith("macos-") || JSON.stringify(job.strategy?.matrix?.os ?? "").includes("macos"))
       .map(([name]) => name);
     expect(macosJobs.sort()).toEqual(["electron-smokes"]);
-    expect(workflow.jobs["electron-smokes"]["runs-on"]).toBe("macos-26-intel");
+    expect(workflow.jobs["electron-smokes"]["runs-on"]).toBe("macos-26");
     const smokes = workflow.jobs["electron-smokes"].steps.map((step: { run?: string }) => step.run);
     expect(smokes).toContain("pnpm test:packaged-server");
   });

@@ -165,22 +165,25 @@ export function frameForBot(frame: unknown, own: string, threads: Set<string>): 
   if (!record(frame) || typeof frame.kind !== "string") return null;
   switch (frame.kind) {
     case "hello": case "ping": case "power": return frame;
-    case "bot": {
-      const bot = frame.bot;
-      if (!record(bot) || bot.id !== own) return null;
-      learnThreads(bot, threads);
-      return frame;
-    }
+    case "bot": return learnThreads(frame.bot, own, threads) ? frame : null;
     case "bot.deleted": return frame.botId === own ? frame : null;
+    case "messages.cleared": {
+      const { threadId, botId } = frame;
+      if (botId !== undefined && botId !== own) return null;
+      if (typeof threadId !== "string" || !OWN_ID.test(threadId) || !threads.has(threadId)) return null;
+      return { kind: frame.kind, threadId };
+    }
     case "runtime": return record(frame.event) && typeof frame.event.threadId === "string" && threads.has(frame.event.threadId) ? frame : null;
     default: return BOT_FRAMES.has(frame.kind) && typeof frame.threadId === "string" && threads.has(frame.threadId) ? frame : null;
   }
 }
 
-function learnThreads(bot: Record<string, unknown>, threads: Set<string>): void {
+function learnThreads(bot: unknown, own: string, threads: Set<string>): boolean {
+  if (!record(bot) || bot.id !== own) return false;
   if (typeof bot.threadId === "string") threads.add(bot.threadId);
   if (typeof bot.mainThreadId === "string") threads.add(bot.mainThreadId);
   if (Array.isArray(bot.tasks)) for (const task of bot.tasks) if (record(task) && typeof task.threadId === "string") threads.add(task.threadId);
+  return true;
 }
 
 /** Image kinds a page may draw inline from My Cloud: raster pictures only, never SVG (it can carry script). */
@@ -466,8 +469,7 @@ export function createPlaceProxy({ fetch: fetchImpl = globalThis.fetch as Fetch,
     }
     if (!seed.ok) { const refused = answer(ctx, place, seed); spent(place, own, seed); return refused; }
     const seeded = await seed.json().catch(() => null) as { bot?: Record<string, unknown> } | null;
-    if (!record(seeded?.bot)) return refuse(res, json, 502, "serverError.place.unsupported", "place_unsupported", place);
-    learnThreads(seeded.bot, threads);
+    if (!learnThreads(seeded?.bot, bot, threads)) return refuse(res, json, 502, "serverError.place.unsupported", "place_unsupported", place);
     const since = url.searchParams.get("since") ?? (typeof req.headers["last-event-id"] === "string" ? req.headers["last-event-id"] : null);
     const query = new URLSearchParams({ window: "1", frames: "thread", screens: "off", ...(since ? { since } : {}) });
     let upstream: Response;

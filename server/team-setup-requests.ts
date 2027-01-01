@@ -11,6 +11,8 @@ import { z } from "zod";
 import { soulDiffLines } from "../shared/line-diff.ts";
 import { newId, type ModelSelection } from "./contracts.ts";
 import { fitsOnOneLine, parseBotProfilePatch } from "./bot-profile.ts";
+import { isAnimalBody } from "../shared/bot-body.ts";
+import { BOT_PROFILE_LIMITS } from "../shared/bot-profile.ts";
 import { profileSnapshot } from "./profile-revision.ts";
 import { recordProfileChange, type HistoryActor } from "./profile-versions.ts";
 import { validateBotCwd } from "./bot-cwd.ts";
@@ -24,12 +26,13 @@ import type { TeamSetupFields, TeamSetupOperation, TeamSetupRequest, TeamSetupRe
 
 const section = (value?: string) => value?.trim() || "";
 const teamName = z.string().trim().min(1).max(60).refine(fitsOnOneLine).refine((value) => redactSecretsInText(value) === value, "Team names cannot contain credentials");
-const FIELD_LABELS: Record<string, string> = { name: "Name", title: "Title", description: "Description", section: "Department", cwd: "Working folder" };
+const FIELD_LABELS: Record<string, string> = { name: "Name", title: "Title", description: "Description", section: "Department", cwd: "Working folder", mascotBody: "Mascot" };
 const modelSelectionText = (selection: ModelSelection) =>
   `${selection.instanceId}/${selection.model}${selection.variant ? ` (variant ${selection.variant})` : " (no variant)"}${selection.effort ? ` (effort ${selection.effort})` : ""}`;
 /** One setup may edit a whole department at once (a model switch, an added rule), but each new bot still needs a close review. */
 const MAX_SETUP_BOTS = 40;
 const MAX_NEW_BOTS = 8;
+const MAX_NUMBERED_BOTS = 100;
 const WORK_OFFER_TIMEOUT_MS = 8_000;
 function workBotExcerpt(text: string): string {
   const display = text.includes("<attached-") ? splitTranscriptAttachments(text).display : text;
@@ -39,6 +42,7 @@ function workBotExcerpt(text: string): string {
 const fieldsSchema = z.object({
   modelWorkload: z.enum(["routine", "analysis", "critical"]).optional(),
   chiefOfStaff: z.boolean().optional(),
+  mascotBody: z.string().trim().min(1).max(80).optional(),
   name: z.string().optional(), title: z.string().optional(), description: z.string().optional(), soul: z.string().optional(),
   soulAppend: z.string().trim().min(1).optional(),
   cwd: z.string().optional(),
@@ -52,7 +56,7 @@ const planSchema = z.object({
   reason: z.string().trim().min(1).max(500),
   newTeams: z.array(teamName).max(8).default([]),
   operations: z.array(z.discriminatedUnion("action", [
-    z.object({ action: z.literal("create"), key: z.string().trim().min(1).max(80), fields: fieldsSchema }).strict(),
+    z.object({ action: z.literal("create"), key: z.string().trim().min(1).max(80), count: z.number().int().min(2).max(MAX_NUMBERED_BOTS).optional(), fields: fieldsSchema }).strict(),
     z.object({ action: z.literal("update"), botId: z.string().min(1).max(128), fields: fieldsSchema }).strict(),
   ])).min(1).max(MAX_SETUP_BOTS, `Review at most ${MAX_SETUP_BOTS} bots in one setup`),
 }).strict();
@@ -62,7 +66,7 @@ function takenKeys(path: readonly PropertyKey[]): string | undefined {
   const last = path.at(-1);
   if (last === "fields") return Object.keys(fieldsSchema.shape).join(", ");
   if (last === "modelSelection") return "instanceId, model, effort, variant";
-  if (path.length === 2 && path[0] === "operations") return "action, key (create) or botId (update), fields";
+  if (path.length === 2 && path[0] === "operations") return "action, key and optional count (create) or botId (update), fields";
   return path.length ? undefined : Object.keys(planSchema.shape).join(", ");
 }
 
@@ -136,7 +140,6 @@ interface Options {
   validateChange?(before: BotRecord, fields: TeamSetupFields): void;
   /** Why this MCP server cannot be given to this bot (unknown, or another bot's own); null when it can. */
   mcpServerProblem?(name: string, botId: string): string | null;
-  maxBots: number;
   ownsThread(botId: string, threadId: string): boolean;
   /** `request` only for a reviewed deletion; Undo of a creation deletes without one. */
   deleteBot(botId: string, revalidate: () => void, request?: TeamSetupRequest): Promise<void>;
@@ -172,10 +175,15 @@ export class TeamSetupRequestService {
 
   private fields(input: z.infer<typeof fieldsSchema>, current?: BotRecord): TeamSetupFields {
     const { section: targetSection, modelSelection, chiefOfStaff, cwd: rawCwd, mcpServers, ...profile } = input;
+    if (profile.mascotBody !== undefined) {
+      if (current) throw new TeamSetupError("mascotBody is for new bots only");
+      if (isAnimalBody(`animal-${profile.mascotBody}`)) profile.mascotBody = `animal-${profile.mascotBody}`;
+    }
     const safe = Object.fromEntries(Object.entries(profile).map(([key, value]) => [key, redactSecretsInText(value!)]));
     const parsed = parseBotProfilePatch(safe, true);
     if (!parsed.ok) throw new TeamSetupError(parsed.error);
-    const result: TeamSetupFields = { ...parsed.patch };
+    const { mascotBody, ...attributes } = parsed.patch;
+    const result: TeamSetupFields = { ...attributes, ...(mascotBody ? { mascotBody } : {}) };
     if (targetSection !== undefined) result.section = targetSection;
     if (chiefOfStaff !== undefined) result.chiefOfStaff = chiefOfStaff;
     if (rawCwd !== undefined) {
@@ -243,8 +251,6 @@ export class TeamSetupRequestService {
       const at = projected.findIndex((bot) => bot.id === operation.botId);
       if (at < 0) projected.push(next); else projected[at] = next;
     }
-    const creating = request.operations.filter((op) => op.action === "create").length;
-    if (this.options.store.bots.length + creating > this.options.maxBots) throw new TeamSetupError("This setup exceeds the workspace bot limit", 409);
     for (const name of request.newTeams) if (!request.operations.some((op) => section(op.fields.section) === name)) throw new TeamSetupError(`New team ${JSON.stringify(name)} needs a specialist in this setup`);
     for (const operation of request.operations) {
       const candidate = projected.find((bot) => bot.id === operation.botId)!;
@@ -266,7 +272,12 @@ export class TeamSetupRequestService {
     if (!parsed.success) throw new TeamSetupError(planProblem(parsed.error));
     const chief = this.chief(args.botId);
     const combined = new Map<string, typeof parsed.data.operations[number]>();
+    let count: number | undefined;
     for (const operation of parsed.data.operations) {
+      if (operation.action === "create" && operation.count !== undefined) {
+        if (parsed.data.operations.length !== 1 || operation.fields.chiefOfStaff) throw new TeamSetupError("Use count with one create operation for ordinary specialists");
+        count = operation.count;
+      }
       const key = operation.action === "create" ? `create:${operation.key}` : `update:${operation.botId}`;
       const previous = combined.get(key);
       if (operation.fields.soul !== undefined && operation.fields.soulAppend !== undefined) throw new TeamSetupError("Use either soul or soulAppend for a bot, not both");
@@ -307,11 +318,23 @@ export class TeamSetupRequestService {
         ...(target ? { expectedRevision: teamSetupRevision(target, fields) } : {}),
       };
     });
+    if (count !== undefined) {
+      const template = operations[0]!;
+      const name = template.fields.name?.trim();
+      if (!name || `${name} ${count}`.length > BOT_PROFILE_LIMITS.name) throw new TeamSetupError("Give the bots a short name with room for a number");
+      if (Buffer.byteLength(JSON.stringify(template.fields)) * count > MAX_NEW_BOTS * BOT_PROFILE_LIMITS.soul) {
+        throw new TeamSetupError("Shorten the shared instructions or request fewer bots in this batch");
+      }
+      for (let index = 0; index < count; index++) {
+        operations[index] = { action: "create", botId: index ? newId() : template.botId, threadId: index ? newId() : template.threadId,
+          fields: { ...template.fields, name: `${name} ${index + 1}` } };
+      }
+    }
     const requesterScope: TeamSetupFields = {};
     for (const operation of operations) if (operation.botId === chief.id) Object.assign(requesterScope, operation.fields);
     const request: TeamSetupRequest = { version: 1, requestId: newId(), botId: args.botId, threadId: args.threadId,
       reason: redactSecretsInText(parsed.data.reason), createdAt: Date.now(), requesterRevision: teamSetupRevision(chief, requesterScope),
-      newTeams: [...new Set(parsed.data.newTeams)], operations };
+      newTeams: [...new Set(parsed.data.newTeams)], operations, ...(count === undefined ? {} : { numberedBatch: true }) };
     this.validate(request, false);
     return request;
   }
@@ -344,13 +367,13 @@ export class TeamSetupRequestService {
   }
 
   private async classifyMessage(botId: string, threadId: string, text: string, owner: string, messageId: string, writer: () => SideJobText | null | undefined, abort?: AbortSignal, contextBlock?: () => "files" | "data" | undefined) {
-    const { store, maxBots } = this.options;
+    const { store } = this.options;
     const bot = store.projectBotForTask?.(botId, threadId) ?? store.bot(botId);
     const eligible = () => {
       const current = store.bot(botId);
       const rows = store.activePath(threadId);
       return !abort?.aborted && current?.defaultBot && !current.hidden && defaultBotPerson(current) === owner && chiefLevel(current) &&
-        store.bots.length < maxBots && this.options.ownsThread(botId, threadId) &&
+        this.options.ownsThread(botId, threadId) &&
         rows.some(row => row.id === messageId && row.role === "user" && row.text === text) &&
         !rows.some(row => row.card?.teamSetupRequest?.workBotOffer?.sourceMessageId === messageId);
     };
@@ -438,6 +461,7 @@ export class TeamSetupRequestService {
   }
 
   private grant(request: TeamSetupRequest): DirectApply | null {
+    if (request.numberedBatch) return null;
     const chief = this.options.store.bot(request.botId);
     if (chief && isDefaultCeo(chief) && (touchesMcp(request) || request.newTeams.length || request.operations.some(op => op.action === "create"))) return null;
     const targets = [...request.operations.flatMap((operation) => operation.action === "update" ? [operation.botId] : []), ...(request.deletion ? [request.deletion.botId] : [])];
@@ -468,7 +492,10 @@ export class TeamSetupRequestService {
         lines.push(`Authorize @${chief.name} to coordinate and propose setup changes in these new departments.`);
       }
     }
-    for (const operation of request.operations) {
+    if (request.numberedBatch) {
+      lines.push(`Create ${request.operations.length} bots, @${request.operations[0]!.fields.name} through @${request.operations.at(-1)!.fields.name}, with these shared settings:`);
+    }
+    for (const operation of request.numberedBatch ? request.operations.slice(0, 1) : request.operations) {
       const current = this.options.store.bot(operation.botId);
       lines.push(`\n${operation.action === "create" ? "Create" : "Update"} @${operation.fields.name ?? current?.name} (${operation.action === "create" ? "new bot" : operation.botId})`);
       for (const [key, value] of Object.entries(operation.fields)) {
@@ -500,7 +527,8 @@ export class TeamSetupRequestService {
     if (!request.deletion) {
       lines.push("\nDefault models apply to groups and new threads. Every existing thread keeps its current model and permissions.");
       if (request.operations.some((operation) => operation.action === "create")) {
-        lines.push(`New bots stay owner-owned after creation: the same connected apps as @${chief.name}, the workspace's default access level, a private workspace by default, avatar untouched.`);
+        const look = request.operations.some(op => op.fields.mascotBody) ? "the requested mascots where specified" : "a randomly selected mascot";
+        lines.push(`New bots stay owner-owned after creation: the same connected apps as @${chief.name}, the workspace's default access level, a private workspace by default, ${look}.`);
       }
       lines.push(touchesMcp(request) ? "Other execution permissions are unchanged." : "Existing execution permissions are unchanged.");
     }

@@ -1,4 +1,5 @@
 import { groupDisplayName } from "@/lib/group-name";
+import { movesThreadToTop } from "../../shared/wire";
 import { useState, type JSX } from "react";
 import { useStoreDispatch } from "@/state/store-select";
 import { Activity, Copy, Download, Gauge, MessagesSquare, MoreHorizontal, Search, SquarePen, Timer } from "lucide-react";
@@ -46,7 +47,12 @@ function useRoomMoreItems(group: Group) {
   const threads = showThreads ? [] : orderedThreadList(group.tasks ?? []);
   const usage = groupUsageSummary(group.usage);
   const feed = useRoomFeed(group);
-  const { openStatus, statusDialog } = useConversationStatus(group, !feed, () => closeRoomPanel());
+  const reviewTask = feed && group.kenReviewsAvailable === true
+    ? group.tasks?.find(task => task.threadId === group.threadId && task.archivedAt === undefined) : undefined;
+  const { openStatus, statusDialog } = useConversationStatus(group, !feed || !!reviewTask, () => closeRoomPanel());
+  const showStatus = !feed || (reviewTask && (hasMessages || !group.hasMore) && !messages.some(message =>
+    message.kind === "text" && movesThreadToTop(message) &&
+      (message.role === "bot" || !("aside" in message) || message.aside == null)));
   const items: SidebarMenuItem[] = [
     {
       key: "find",
@@ -56,9 +62,11 @@ function useRoomMoreItems(group: Group) {
       trailing: <ShortcutHint id="find-conversation" />,
       onSelect: () => requestChatFind(group.threadId),
     },
-    ...(openStatus ? [{
+    ...(openStatus && showStatus ? [{
       key: "status",
       label: t("room.kenStatus"),
+      subtitle: reviewTask && (group.tasks?.length ?? 0) > 1
+        ? localizedTaskTitle(reviewTask.title || t("task.newShort")) : undefined,
       icon: <Activity size={16} />,
       onSelect: openStatus,
     }] : []),

@@ -1,7 +1,7 @@
 import { hostedPromotions } from "./hosted-promotions.mjs";
 import { hostedUpgrades } from "./hosted-upgrades.mjs";
 import { randomUUID } from "node:crypto";
-import { digest } from "../ledger.mjs";
+import { digest, Fault } from "../ledger.mjs";
 import { readPaidSubscription } from "./bundle-grants.mjs";
 import { requireState as check } from "./periods.mjs";
 
@@ -38,15 +38,27 @@ export function hostedBilling(s, adapter) {
         provider TEXT NOT NULL,merchant TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS hosted_orders(orderId TEXT PRIMARY KEY REFERENCES orders(id),
         product TEXT NOT NULL,session TEXT UNIQUE);
+      CREATE TABLE IF NOT EXISTS hosted_open_attempts(orderId TEXT NOT NULL REFERENCES hosted_orders(orderId),
+        payment TEXT NOT NULL,PRIMARY KEY(orderId,payment));
+      CREATE TABLE IF NOT EXISTS hosted_checkout_windows(orderId TEXT PRIMARY KEY REFERENCES hosted_orders(orderId),
+        resumeUntil INTEGER NOT NULL,retireAfter INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS hosted_plan_changes(orderId TEXT PRIMARY KEY REFERENCES hosted_orders(orderId),
         grantId TEXT NOT NULL REFERENCES grants(id),plan TEXT NOT NULL,product TEXT NOT NULL,
         changeId TEXT,request TEXT UNIQUE);
+      CREATE TABLE IF NOT EXISTS hosted_ending_products(orderId TEXT PRIMARY KEY REFERENCES hosted_orders(orderId),
+        grantId TEXT NOT NULL REFERENCES grants(id),plan TEXT NOT NULL,product TEXT NOT NULL,changeId TEXT,request TEXT);
       CREATE TABLE IF NOT EXISTS hosted_cancellations(orderId TEXT PRIMARY KEY REFERENCES hosted_orders(orderId),
         grantId TEXT NOT NULL REFERENCES grants(id),request TEXT UNIQUE NOT NULL);
       CREATE TABLE IF NOT EXISTS hosted_events(id TEXT PRIMARY KEY,kind TEXT NOT NULL,resource TEXT NOT NULL,
         hash TEXT NOT NULL,state TEXT NOT NULL,attempts INTEGER DEFAULT 0,nextAt INTEGER DEFAULT 0);
+      CREATE TABLE IF NOT EXISTS hosted_payment_notices(
+        payment TEXT PRIMARY KEY,orderId TEXT REFERENCES hosted_orders(orderId),observed INTEGER NOT NULL);
+      CREATE INDEX IF NOT EXISTS hosted_notice_order ON hosted_payment_notices(orderId,observed);
       CREATE INDEX IF NOT EXISTS hosted_queue ON hosted_events(state,nextAt);
     `);
+    if (!s.all("PRAGMA table_info(hosted_ending_products)").some(col => col.name === "request")) {
+      db.exec("ALTER TABLE hosted_ending_products ADD COLUMN request TEXT");
+    }
     run("INSERT OR IGNORE INTO hosted_merchant VALUES(1,?,?)", provider, merchant);
     check(get("SELECT 1 FROM hosted_merchant WHERE provider=? AND merchant=?", provider, merchant) &&
       !get("SELECT 1 FROM orders o LEFT JOIN hosted_orders h ON h.orderId=o.id WHERE o.currency='USD' AND h.orderId IS NULL"),
@@ -60,7 +72,34 @@ export function hostedBilling(s, adapter) {
     return () => { listener = undefined; };
   }
 
+  // A signed success or a positive provider read outranks an older empty
+  // checkout projection. Persist the association before the next async read.
+  // Never grant from this table. Only reconcile() can verify a purchase.
+  function rememberNotice(payment, { order, session }) {
+    const local = get(`SELECT h.orderId FROM hosted_orders h JOIN ai_contracts c ON c.orderId=h.orderId
+      WHERE c.state='pending' AND c.retired=0 AND
+        (h.session=? OR (h.orderId=? AND (h.session IS NULL OR ? IS NULL)))
+      ORDER BY CASE WHEN h.session=? THEN 0 ELSE 1 END LIMIT 1`,
+      session ?? null, order ?? null, session ?? null, session ?? null);
+    if (!local && (session || order)) return;
+    run(`INSERT INTO hosted_payment_notices VALUES(?,?,?) ON CONFLICT(payment) DO UPDATE
+      SET orderId=excluded.orderId WHERE hosted_payment_notices.orderId IS NULL AND excluded.orderId IS NOT NULL`,
+      payment, local?.orderId ?? null, Date.now());
+  }
+
+  function ensureUnpaid(order, retiring = false) {
+    // An ID-only notice cannot identify the buyer yet. Defer retiring checkouts
+    // that existed at delivery until the payment read identifies the session.
+    // Exhausting the provider retries is not proof that a checkout is unpaid.
+    // Never attach the notice or grant to a buyer by time alone.
+    check(!get("SELECT 1 FROM hosted_payment_notices WHERE orderId=?", order), "checkout_in_review");
+    if (retiring && get(`SELECT 1 FROM hosted_payment_notices WHERE orderId IS NULL
+      AND observed >= (SELECT created FROM orders WHERE id=?) LIMIT 1`, order))
+      throw Object.assign(new Fault(409, "checkout_in_review"), { unboundNotice: true });
+  }
+
   function expireOrder(order) {
+    ensureUnpaid(order, true);
     check(run(`UPDATE ai_contracts SET state='canceled',retired=1 WHERE orderId=?
       AND state='pending' AND subscription IS NULL AND retired=0`, order).changes, "subscription_changed");
     run("UPDATE orders SET state='expired',url=NULL WHERE id=?", order);
@@ -73,18 +112,33 @@ export function hostedBilling(s, adapter) {
     const order = get("SELECT session FROM hosted_orders WHERE orderId=?", c.orderId);
     check(order?.session && c.session === ref(order.session), "checkout_in_review");
     const status = await readStatus("checkout:" + c.orderId + ":" + order.session, () => adapter.session(order.session));
-    await authorize();
+    tx(() => {
+      if (status.expiresAt) run(`INSERT INTO hosted_checkout_windows VALUES(?,?,?)
+        ON CONFLICT(orderId) DO UPDATE SET resumeUntil=min(resumeUntil,excluded.resumeUntil),
+        retireAfter=max(retireAfter,excluded.retireAfter)`, c.orderId, status.expiresAt, status.expiresAt);
+      if (status.terminal) run("DELETE FROM hosted_open_attempts WHERE orderId=? AND payment=?", c.orderId, status.terminal);
+      else if (status.processing && !status.paid)
+        run("INSERT OR IGNORE INTO hosted_open_attempts VALUES(?,?)", c.orderId, status.processing);
+    });
     if (status.paid) {
       const id = "readback:" + status.paid;
-      run("INSERT OR IGNORE INTO hosted_events(id,kind,resource,hash,state) VALUES(?,'payment',?,?,'queued')",
-        id, status.paid, digest(id));
+      tx(() => {
+        rememberNotice(status.paid, {session:order.session, order:c.orderId});
+        run("INSERT OR IGNORE INTO hosted_events(id,kind,resource,hash,state) VALUES(?,'payment',?,?,'queued')",
+          id, status.paid, digest(id));
+      });
       listener?.queued();
     }
-    check(!status.paid && !status.processing, "checkout_in_review");
-    if (status.expired) {
+    await authorize();
+    check(!status.paid && !status.processing &&
+      !get("SELECT 1 FROM hosted_open_attempts WHERE orderId=?", c.orderId), "checkout_in_review");
+    const window = get("SELECT resumeUntil,retireAfter FROM hosted_checkout_windows WHERE orderId=?", c.orderId);
+    if (status.expired && (!window || Date.now() >= window.retireAfter)) {
       tx(() => expireOrder(c.orderId));
       check(false, "checkout_expired");
     }
+    check(!window || Date.now() < window.resumeUntil, "checkout_in_review");
+    ensureUnpaid(c.orderId);
     const current = s.contract(c.owner);
     check(current?.orderId === c.orderId && current.state === "pending" && current.session === c.session,
       "subscription_changed");
@@ -106,7 +160,10 @@ export function hostedBilling(s, adapter) {
       const pinned = pending ? prior.revision : revision;
       const offer = s.catalog.read(pinned).plans.find((p) => p.id === plan);
       if (pending) marketing.matches(prior.orderId, offer, selection);
-      if (pending && prior.url) return prior.url;
+      if (pending && prior.url) {
+        ensureUnpaid(prior.orderId);
+        return prior.url;
+      }
       check(offer?.available, "sale_paused");
       const original = pending && get("SELECT product FROM hosted_orders WHERE orderId=?", prior.orderId);
       const product = await adapter.offer(original ? { ...offer, price: original.product } : offer);
@@ -167,6 +224,8 @@ export function hostedBilling(s, adapter) {
         check(get("SELECT 1 FROM hosted_events WHERE id=? AND hash=?", id, hash), "event_conflict");
         return;
       }
+      if (kind === "payment" && !get("SELECT 1 FROM grants WHERE payment=?",ref(resource)))
+        rememberNotice(resource,event);
       if (kind === "hold") {
         run("INSERT OR IGNORE INTO ai_adjustment_holds(payment,event) VALUES(?,?)", ref(resource), ref(id));
         s.freezeInTransaction(ref(resource), "provider_adjustment");
@@ -182,6 +241,9 @@ export function hostedBilling(s, adapter) {
   }
   const currentContract = owner => contract("c.owner", owner);
   const pendingChange = c => get("SELECT * FROM hosted_plan_changes WHERE orderId=?", c.orderId);
+  const endingProduct = (c, g) => get(
+    "SELECT * FROM hosted_ending_products WHERE orderId=? AND grantId=?", c.orderId, g.id,
+  );
   const pendingCancellation = c => get("SELECT * FROM hosted_cancellations WHERE orderId=?", c.orderId);
   const latest = c => get(`SELECT g.*,p.plan FROM grants g JOIN ai_periods p ON p.grantId=g.id
     WHERE g.orderId=? ORDER BY g.start DESC LIMIT 1`, c.orderId);
@@ -190,15 +252,19 @@ export function hostedBilling(s, adapter) {
     check(offer, "subscription_changed");
     return offer;
   }
+  function holdReadback(payment) {
+    run("INSERT OR IGNORE INTO ai_adjustment_holds(payment,event) VALUES(?,?)", payment, "readback:" + payment);
+  }
   const upgrades = hostedUpgrades(s, adapter, {
     tx, ref, busy, currentContract, terms, latest, matchesPeriod, pendingChange, pendingCancellation,
-    reconcile, applyState, readStatus, notify: () => listener?.queued(),
+    reconcile, applyState, readStatus, holdReadback, notify: () => listener?.queued(),
   });
   function matchesPeriod(c, g, sub) {
     check(c.subscription === ref(sub.id) && c.customer === ref(sub.customer) && c.orderId === sub.order,
       "subscription_changed");
     if (sub.state !== "active" && c.product !== sub.product) {
-      const change = pendingChange(c);
+      // A terminal notice may still identify the product from the retired schedule.
+      const change = pendingChange(c) ?? (sub.state === "canceled" && endingProduct(c, g));
       check(change?.grantId === g.id && change.product === sub.product &&
         terms(c, change.plan).amount === sub.amount, "subscription_changed");
       return;
@@ -209,9 +275,28 @@ export function hostedBilling(s, adapter) {
   function applyState(c, sub) {
     check(c.state !== "canceled" || sub.state === "canceled", "subscription_changed");
     const scheduledAction = sub.state === "active" && !sub.renews ? "cancel" : null;
-    if (scheduledAction) check(!sub.scheduled && !c.nextPlan && !pendingChange(c), "subscription_changed");
     const intent = pendingCancellation(c);
-    if (intent && (scheduledAction || sub.state === "canceled")) finishCancellation(intent, "cancellation_confirmed");
+    const change = pendingChange(c);
+    const ending = scheduledAction || sub.state === "canceled";
+    if (ending && c.nextPlan) {
+      // A verified cancellation can arrive after a delayed downgrade was confirmed.
+      // Only retire the matching local schedule once Dodo reports it is gone.
+      check(!sub.scheduled && change?.changeId && change.plan === c.nextPlan &&
+        change.grantId === latest(c)?.id, "subscription_changed");
+      retireChange(change);
+    } else if ((intent || ending) && change?.request && !change.changeId && !c.nextPlan) {
+      // Portal cancellations have no local intent. Bind the uncertain request to this period too.
+      check(change.grantId === latest(c)?.id && (!intent || change.grantId === intent.grantId), "subscription_changed");
+      if (ending) {
+        check(!sub.scheduled, "subscription_changed");
+        retireChange(change);
+      } else if (sub.state === "active" && sub.renews && sub.scheduled) {
+        syncChange(c, latest(c), sub);
+        finishCancellation(intent, "late_schedule_before_cancellation");
+      }
+    }
+    if (scheduledAction) check(!sub.scheduled && !pendingChange(c), "subscription_changed");
+    if (intent && ending) finishCancellation(intent, "cancellation_confirmed");
     if (c.state === sub.state && c.renew === Number(sub.renews) && c.nextAt === sub.nextAt &&
         c.scheduledAction === scheduledAction) return;
     check(run(`UPDATE ai_contracts SET state=?,renew=?,nextAt=?,updated=max(updated+1,?),scheduledAction=? WHERE orderId=?
@@ -230,6 +315,7 @@ export function hostedBilling(s, adapter) {
       const c = currentContract(owner);
       const g = s.current(owner);
       const intent = c && pendingCancellation(c);
+      const abandoned = selection && g?.frozen && c && pendingChange(c)?.request;
       function validate(snapshot) {
         const now = currentContract(owner);
         const paid = s.current(owner);
@@ -237,10 +323,16 @@ export function hostedBilling(s, adapter) {
           now.subscription === snapshot.subscription && now.customer === snapshot.customer &&
           now.product === snapshot.product && now.updated === snapshot.updated && now.revision === snapshot.revision &&
           now.state === "active" && now.renew === 1 && !now.scheduledAction && now.nextAt === g.end &&
-          paid?.id === g.id && !paid.frozen && paid.plan === g.plan && paid.start === g.start && paid.end === g.end &&
+          paid?.id === g.id && paid.frozen === g.frozen && paid.plan === g.plan && paid.start === g.start && paid.end === g.end &&
           paid.orderId === now.orderId && latest(now)?.id === g.id, "subscription_changed");
         check(!now.nextPlan, "keep_plan_first");
-        check(!pendingChange(now) && !upgrades.pending(now), "checkout_in_review");
+        const change = pendingChange(now);
+        if (change) {
+          check(abandoned && change.request === abandoned && !change.changeId && change.grantId === g.id &&
+            get("SELECT 1 FROM hosted_events WHERE id=? AND state='review' AND kind='subscription' AND resource=?",
+              "change:" + abandoned, c.subscription.slice(provider.length + 1)), "checkout_in_review");
+        }
+        check(!upgrades.pending(now), "checkout_in_review");
       }
       validate(c);
       check(selection ? selection.plan === g.plan : intent, "subscription_changed");
@@ -249,23 +341,41 @@ export function hostedBilling(s, adapter) {
       const id = c.subscription.slice(provider.length + 1);
       const before = await adapter.subscription(id);
       matchesPeriod(c, g, before);
-      check(before.state === "active" && !before.scheduled, "subscription_changed");
-      await authorize();
+      check(before.state === "active" && (!before.scheduled || abandoned), "subscription_changed");
+      const confirmation = await authorize();
+      if (g.frozen) check(confirmation?.confirmedFrozenGrant === g.id, "subscription_changed");
+      if (abandoned) check(confirmation?.confirmedChange === abandoned, "subscription_changed");
+      if (before.scheduled) {
+        tx(() => {
+          validate(c);
+          check(before.renews && pendingChange(c)?.request === abandoned, "subscription_changed");
+          syncChange(c, g, before);
+          if (intent) finishCancellation(intent, "late_schedule_before_cancellation");
+        });
+        check(false, "subscription_changed");
+      }
       const key = intent?.request ?? randomUUID();
       const event = "cancel:" + key;
       const staged = tx(() => {
         validate(c);
         check(pendingCancellation(c)?.request === intent?.request, "subscription_changed");
+        if (abandoned && !before.renews && !intent) {
+          const change = pendingChange(c);
+          check(change?.request === abandoned, "subscription_changed");
+          retireChange(change);
+          s.audit("plan_change_superseded_by_cancel", c.orderId, { grant: g.id });
+        }
         if (!before.renews) return applyState(c, before);
         if (!selection) return;
         check(s.catalog.read().revision === selection.revision, "stale_catalog");
+        const checkAt = Math.min(Date.now() + 30000, Math.max(Date.now() + 500, g.end - 60000));
         if (intent) {
           check(run("UPDATE hosted_events SET state='queued',attempts=0,nextAt=? WHERE id=?",
-            Date.now() + 30000, event).changes, "subscription_changed");
+            checkAt, event).changes, "subscription_changed");
         } else {
           run("INSERT INTO hosted_cancellations(orderId,grantId,request) VALUES(?,?,?)", c.orderId, g.id, key);
           run(`INSERT INTO hosted_events(id,kind,resource,hash,state,nextAt)
-            VALUES(?,'subscription',?,?,'queued',?)`, event, id, digest(event), Date.now() + 30000);
+            VALUES(?,'subscription',?,?,'queued',?)`, event, id, digest(event), checkAt);
         }
         run("UPDATE ai_contracts SET updated=max(updated+1,?) WHERE orderId=?", Date.now(), c.orderId);
         s.audit("cancellation_requested", c.orderId, { grant: g.id, end: g.end });
@@ -310,6 +420,11 @@ export function hostedBilling(s, adapter) {
   }
   function closeRequest(change) {
     if (change.request) run("UPDATE hosted_events SET state='processed' WHERE id=?", "change:" + change.request);
+  }
+  function retireChange(change) {
+    run(`INSERT OR REPLACE INTO hosted_ending_products(orderId,grantId,plan,product,changeId,request)
+      VALUES(?,?,?,?,?,?)`, change.orderId, change.grantId, change.plan, change.product, change.changeId, change.request);
+    clearChange(change);
   }
   function clearChange(change) {
     closeRequest(change);
@@ -356,7 +471,7 @@ export function hostedBilling(s, adapter) {
         check(g && c?.subscription?.startsWith(provider + ":") && now?.subscription === c.subscription &&
           now.updated === c.updated && now.customer === c.customer && now.product === c.product &&
           now.state === "active" && now.renew && now.nextAt === g.end &&
-          paid?.id === g.id && !paid.frozen && paid.orderId === c.orderId &&
+          paid?.id === g.id && (!paid.frozen || keep) && paid.frozen === g.frozen && paid.orderId === c.orderId &&
           (keep ? now.nextPlan && plan === g.plan : !now.nextPlan && plan !== g.plan), "subscription_changed");
         if (keep) check(s.catalog.read().revision === revision, "stale_catalog");
         else {
@@ -369,9 +484,11 @@ export function hostedBilling(s, adapter) {
       check(keep || target.amount < terms(c, g.plan).amount, "upgrade_quote_required");
       check(keep || (target.available && (adapter.canSchedule?.(target) ?? true)), "sale_paused");
       const change = pendingChange(c);
-      check(keep ? change?.changeId : !change, "checkout_in_review");
+      const retry = change?.request;
+      check(keep ? change?.changeId && change.grantId === g.id && change.plan === c.nextPlan :
+        !change || (retry && !change.changeId && change.grantId === g.id && change.plan === plan), "checkout_in_review");
       const product = keep ? c.product : await adapter.offer(target);
-      check(keep || product !== c.product, "subscription_changed");
+      check(keep || (product !== c.product && (!retry || product === change.product)), "subscription_changed");
       const upgrade = !keep && target.allowance > g.credits;
       const funding = s.funding;
       if (upgrade) {
@@ -381,19 +498,26 @@ export function hostedBilling(s, adapter) {
       const id = c.subscription.slice(provider.length + 1);
       const before = await adapter.subscription(id);
       matchesPeriod(c, g, before);
-      const retry = keep && change.request;
-      check(before.renews && (Boolean(before.scheduled) === keep || retry), "subscription_changed");
-      if (keep && before.scheduled) verifyChange(c, g, change, before.scheduled);
-      await authorize();
+      check(before.state === "active" && before.renews && (Boolean(before.scheduled) === keep || retry), "subscription_changed");
+      if (before.scheduled) verifyChange(c, g, change, before.scheduled);
+      const confirmation = await authorize();
+      if (g.frozen) check(confirmation?.confirmedFrozenGrant === g.id, "subscription_changed");
+      if (retry && !keep) check(confirmation?.confirmedChange === retry, "checkout_in_review");
       const key = retry || randomUUID();
       const event = "change:" + key;
+      const applied = retry && Boolean(before.scheduled) !== keep;
+      const checkAt = Math.min(Date.now() + 30000, Math.max(Date.now() + 500, g.end - 60000));
       tx(() => {
         validate();
         if (retry) {
           check(pendingChange(c)?.request === key, "subscription_changed");
-          if (!before.scheduled) return syncChange(c, g, before);
+          if (applied) return syncChange(c, g, before);
+          if (upgrade) {
+            check(funding === s.funding, "funding_unknown");
+            funding.requireCoverage("upgrade");
+          }
           check(run("UPDATE hosted_events SET state='queued',attempts=0,nextAt=? WHERE id=?",
-            Date.now() + 30000, event).changes, "subscription_changed");
+            checkAt, event).changes, "subscription_changed");
           return;
         }
         if (keep) {
@@ -408,9 +532,9 @@ export function hostedBilling(s, adapter) {
           }
         }
         run(`INSERT INTO hosted_events(id,kind,resource,hash,state,nextAt)
-          VALUES(?,'subscription',?,?,'queued',?)`, event, id, digest(event), Date.now() + 30000);
+          VALUES(?,'subscription',?,?,'queued',?)`, event, id, digest(event), checkAt);
       });
-      if (retry && !before.scheduled) return;
+      if (applied) return;
       try {
         if (keep) await adapter.keep(id, key);
         else await adapter.schedule(id, product, key);
@@ -444,11 +568,33 @@ export function hostedBilling(s, adapter) {
     const payment = ref(id);
     // A replay can describe an earlier product and billing window on this same subscription.
     const recorded = () => get("SELECT 1 FROM grants WHERE payment=?", payment);
-    if (recorded()) return;
+    if (recorded()) {
+      run("DELETE FROM hosted_payment_notices WHERE payment=?",id);
+      return;
+    }
     const p = await adapter.payment(id);
+    if (p.oneTime) {
+      // A verified receipt for another ledger can clear only its own unbound notice.
+      tx(() => {
+        check(p.id === id && p.order && p.session &&
+          !get("SELECT 1 FROM hosted_orders WHERE orderId=? OR session=?", p.order, p.session) &&
+          !get("SELECT 1 FROM hosted_payment_notices WHERE payment=? AND orderId IS NOT NULL", id), "payment_review");
+        run("DELETE FROM hosted_payment_notices WHERE payment=? AND orderId IS NULL", id);
+      });
+      return;
+    }
+    tx(() => {
+      if (!p.upgrade && !p.renewal && (p.order || p.session)) rememberNotice(id,p);
+      run("DELETE FROM hosted_payment_notices WHERE payment=? AND orderId IS NULL",id);
+    });
+    const held = p.heldPeriod || p.heldRenewal;
+    function notifyActive(grant) {
+      if (grant && !held && get("SELECT 1 FROM ai_periods WHERE grantId=? AND frozen=0", grant)) listener?.active(grant);
+    }
+    // Dodo may carry a paid upgrade's metadata into later receipts. Only
+    // a verified past reference can continue to the normal period checks.
     if (p.upgrade && !upgrades.historical(p)) {
-      const grant = await upgrades.settle(p);
-      if (grant) listener?.active(grant);
+      notifyActive(await upgrades.settle(p));
       return;
     }
     const sub = await readPaidSubscription(adapter, marketing.fullPricePayment(p));
@@ -459,17 +605,21 @@ export function hostedBilling(s, adapter) {
         (!p.renewal || p.session == null || p.session === c.checkout), "payment_review");
       const prior = latest(c);
       upgrades.supersede(c, prior, p, sub);
-      const change = pendingChange(c);
+      let change = pendingChange(c);
       let plan = prior?.plan ?? c.sku;
       if (p.renewal) {
         check(prior && prior.end === p.start && c.customer === ref(sub.customer), "renewal_review");
         if (sub.product !== c.product) {
+          // Only a verified, contiguous payment can recover a retired downgrade.
+          const retired = !change && c.nextPlan === null && c.state !== "canceled" &&
+            endingProduct(c, prior);
+          if (retired?.changeId || retired?.request) change = retired;
           check(change?.grantId === prior.id && change.product === sub.product &&
             terms(c, change.plan).amount === p.amount, "renewal_review");
-          if (change.changeId) check(change.plan === c.nextPlan, "renewal_review");
+          if (change.changeId && !retired) check(change.plan === c.nextPlan, "renewal_review");
           else {
-            // The switch may have settled before the first successful GET.
-            check(change.request && c.nextPlan === null && run(
+            // The switch may also have settled before the first successful GET.
+            check((retired?.changeId || change.request) && c.nextPlan === null && run(
               "UPDATE ai_contracts SET nextPlan=? WHERE orderId=? AND nextPlan IS NULL AND retired=0",
               change.plan, c.orderId,
             ).changes, "renewal_review");
@@ -484,6 +634,13 @@ export function hostedBilling(s, adapter) {
           payment, c.orderId, ref(p.session)).changes, "payment_review");
       }
       marketing.redeem(c.orderId, payment, p, terms(c, plan).amount);
+      if (held) {
+        // Only a known downgrade at the verified renewal boundary can change
+        // products under a hold. The hold and period commit atomically.
+        check(!p.planChange || (p.renewal && change?.plan === plan &&
+          terms(c, prior.plan).amount > p.amount), "renewal_review");
+        holdReadback(payment);
+      }
       const grantId = s.grant(s.contract(c.owner, c.orderId), {
         payment, subscription: ref(sub.id), plan, start: p.start, end: p.end,
         tax: p.tax, fee: null, invoice: null, confirmedInitialWindow: !p.renewal,
@@ -493,6 +650,7 @@ export function hostedBilling(s, adapter) {
         clearChange(change);
         run("UPDATE hosted_orders SET product=? WHERE orderId=?", sub.product, c.orderId);
       }
+      if (p.renewal) run("DELETE FROM hosted_ending_products WHERE orderId=? AND grantId=?", c.orderId, prior.id);
       const intent = pendingCancellation(c);
       if (intent) {
         check(intent.grantId === prior?.id, "renewal_review");
@@ -503,10 +661,11 @@ export function hostedBilling(s, adapter) {
       applyState(active, sub);
       return grantId;
     });
-    if (grant) listener?.active(grant);
+    run("DELETE FROM hosted_payment_notices WHERE payment=?",id);
+    notifyActive(grant);
   }
 
-  async function refresh(id) {
+  async function refresh(id, event) {
     const before = contract("c.subscription", ref(id));
     if (!before) return;
     const sub = await adapter.subscription(id);
@@ -519,7 +678,24 @@ export function hostedBilling(s, adapter) {
       matchesPeriod(c, g, sub);
       applyState(c, sub);
       const intent = pendingCancellation(c);
-      if (intent) return "cancel:" + intent.request;
+      const change = pendingChange(c);
+      const unchanged = change?.request && sub.state === "active" && sub.renews &&
+        Boolean(change.changeId) === Boolean(sub.scheduled);
+      // A paused subscription hides its schedule, so neither write is confirmed.
+      if (intent || unchanged || (change?.request && sub.state === "paused")) {
+        if (event.id !== (intent ? "cancel:" + intent.request : "change:" + change.request)) return;
+        if (unchanged && sub.scheduled) verifyChange(c, g, change, sub.scheduled);
+        // Seeing the old state does not prove a write failed. Bound the GETs
+        // and keep the intent for explicit recovery, never replay a write.
+        const now = Date.now();
+        const review = event.attempts >= 2 || g.end <= now + 300000;
+        const changed = run(`UPDATE hosted_events SET state=?,attempts=attempts+1,nextAt=?
+          WHERE id=? AND state='queued' AND attempts=? AND nextAt<=?`,
+          review ? "review" : "queued", now + 30000, event.id, event.attempts, now);
+        if (changed.changes && review) s.audit(intent ? "cancellation_review" : "plan_change_review",
+          c.orderId, { grant: (intent ?? change).grantId });
+        return event.id;
+      }
       if (sub.state === "active" && sub.renews) syncChange(c, g, sub);
     });
   }
@@ -569,15 +745,14 @@ export function hostedBilling(s, adapter) {
           });
         } else if (event.kind === "promotion") await checkPromotion(event.resource);
         else if (event.kind === "upgrade") check(!await upgrades.poll(event.resource), "upgrade_pending");
-        else if (await refresh(event.resource) === event.id) {
-          run("UPDATE hosted_events SET nextAt=? WHERE id=? AND state='queued'", Date.now() + 300000, event.id);
-          continue;
-        }
+        else if (await refresh(event.resource, event) === event.id) continue;
         run("UPDATE hosted_events SET state='processed' WHERE id=?", event.id);
-      } catch {
+      } catch (error) {
+        const retryAt = error?.status === 429 && Number.isSafeInteger(error.retryAt) ? error.retryAt : 0;
         run("UPDATE hosted_events SET state=?,attempts=attempts+1,nextAt=? WHERE id=? AND state='queued'",
           event.attempts >= 15 ? "review" : "queued",
-          Date.now() + Math.min(300000, 1000 * 2 ** event.attempts), event.id);
+          Math.max(retryAt, Date.now() + Math.min(300000, 1000 * 2 ** event.attempts)), event.id);
+        if (retryAt > Date.now()) break;
       }
     }
   }

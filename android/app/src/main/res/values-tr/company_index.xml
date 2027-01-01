@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="company_index_title">Şirketim</string>
+    <string name="company_index_title">İşletme profilleri</string>
+    <string name="company_index_not_enabled">Bu hesapta işletme profilleri kullanılamıyor.</string>
     <string name="company_index_note">Şirketlerinizin salt okunur listesi. Burada hiçbir şirket işi başlatılmaz.</string>
     <string name="company_index_unavailable">Şirket listesi yüklenemedi. Hesabınızı kontrol edin veya yenileyin.</string>
     <string name="company_index_review_only">Yalnızca inceleme erişimi.</string>

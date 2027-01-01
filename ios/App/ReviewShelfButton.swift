@@ -15,7 +15,6 @@ struct ReviewShelfButton: View {
                 Text("Notes")
             }.frame(minHeight: 44)
         }
-        .padding(.horizontal, CompanionSpacing.section)
         .sheet(isPresented: $presented) {
             ReviewShelf(connectionID: connectionID) { chat in
                 presented = false
@@ -35,8 +34,12 @@ private struct ReviewShelf: View {
     @State private var busy = false
     @State private var failed = false
     @State private var draft = ""
+    @State private var confirmDiscard = false
+    private var edited: Bool { draft != (editing?.text ?? "") }
     @State private var editing: WorkspaceReview.Note?
     @State private var submitted: WorkspaceReview.Note?
+
+    private var hasDraft: Bool { editing != nil || !draft.isEmpty }
 
     private func sync(_ change: WorkspaceReview? = nil) async {
         guard !busy, session.connection?.id == connectionID else { return }
@@ -46,10 +49,16 @@ private struct ReviewShelf: View {
             let result = try await session.workspaceReview(connectionID: connectionID, change: change)
             board = result
             failed = false
-            if let sent = submitted, result.notes.contains(where: { $0.id == sent.id && $0.text == sent.text }) {
+            if let sent = submitted {
                 submitted = nil
-                if sent.text == draft { draft = "" }
-                if editing?.id == sent.id { editing = nil }
+                if let saved = result.notes.first(where: { $0.id == sent.id }) {
+                    if saved == sent && draft == sent.text {
+                        draft = ""
+                        editing = nil
+                    } else if saved == sent || editing == nil {
+                        editing = sent
+                    }
+                }
             }
         } catch APIError.status(let code, _) where code == 401 || code == 403 {
             board = nil
@@ -86,6 +95,7 @@ private struct ReviewShelf: View {
                     HStack {
                         if let chat = destination(pin) {
                             Button { open(chat) } label: { Text(verbatim: pin.label) }
+                                .disabled(hasDraft)
                         } else { Text(verbatim: pin.label) }
                         Spacer()
                         Menu {
@@ -116,7 +126,7 @@ private struct ReviewShelf: View {
 
     @ViewBuilder private func notes(_ current: WorkspaceReview) -> some View {
         Section("Notes") {
-            TextField("Notes", text: $draft, axis: .vertical).lineLimit(1...6)
+            TextField("Notes", text: $draft, axis: .vertical).lineLimit(1...6).disabled(busy)
             let index = editing.flatMap { current.notes.firstIndex(of: $0) }
             HStack {
                 Button("Save") {
@@ -128,9 +138,12 @@ private struct ReviewShelf: View {
                         else { value.notes.append(sent) }
                     }
                 }
-                .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || draft.utf16.count > 2048 ||
+                .disabled(busy || failed || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || draft.utf16.count > 2048 ||
                           (editing == nil ? current.notes.count >= 24 : index == nil))
-                if editing != nil { Button("Cancel") { editing = nil; draft = "" } }
+                if hasDraft {
+                    Button("Cancel") { editing = nil; draft = ""; submitted = nil }
+                        .disabled(busy)
+                }
                 Spacer()
                 Text(verbatim: "\(draft.utf16.count)/2048").font(.caption)
             }.buttonStyle(.borderless)
@@ -141,13 +154,17 @@ private struct ReviewShelf: View {
                     HStack {
                         Button { update(current) { value in
                             if let i = value.notes.firstIndex(of: note) { value.notes[i].done.toggle() }
-                        } } label: { Label("Done", systemImage: note.done ? "checkmark.circle.fill" : "circle") }
+                        } } label: {
+                            Label("Done", systemImage: note.done ? "checkmark.circle.fill" : "circle").frame(minHeight: 44)
+                        }
+                        .accessibilityIdentifier("review-note-completion")
+                        .accessibilityAddTraits(note.done ? .isSelected : [])
                         Spacer()
-                        Button("Edit") { editing = note; draft = note.text }.disabled(!draft.isEmpty || editing != nil)
+                        Button("Edit") { editing = note; draft = note.text }.disabled(hasDraft)
                         Button("Delete", role: .destructive) {
                             update(current) { $0.notes.removeAll { $0.id == note.id } }
                         }
-                    }.buttonStyle(.borderless)
+                    }.buttonStyle(.borderless).disabled(busy || failed || editing?.id == note.id)
                 }
             }
         }
@@ -160,17 +177,27 @@ private struct ReviewShelf: View {
                 if failed { Text("Failed").foregroundStyle(.red) }
                 if let board {
                     pins(board).disabled(busy || failed)
-                    notes(board).disabled(busy || failed)
+                    notes(board)
                 }
             }
             .navigationTitle("Notes")
             .toolbar {
                 Button { Task { await sync() } } label: { Label("Refresh", systemImage: "arrow.clockwise") }
                     .disabled(busy)
-                Button("Close") { dismiss() }.disabled(busy)
+                SheetCloseButton {
+                    if edited { confirmDiscard = true } else { dismiss() }
+                }
+                .disabled(busy)
+                .confirmationDialog(Text("Discard unsaved changes?", tableName: "StartupBotMobile"),
+                                    isPresented: $confirmDiscard, titleVisibility: .visible) {
+                    Button(role: .destructive) {
+                        if !busy { dismiss() }
+                    } label: { Text("Discard changes", tableName: "StartupBotMobile") }
+                    Button("Cancel", role: .cancel) {}
+                }
             }
         }
-        .interactiveDismissDisabled(busy || !draft.isEmpty)
+        .interactiveDismissDisabled(busy || hasDraft)
         .task { await sync() }
         .onChange(of: phase) { _, next in
             if next == .active && !busy { Task { await sync() } }

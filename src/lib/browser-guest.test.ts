@@ -24,3 +24,10 @@ it("discards pending text on another account or an expired handoff", () => {
   vi.advanceTimersByTime(300001);
   expect(takeGuestDraft()).toBeUndefined();
 });
+
+it("requires the verified account even when the storage marker is stale", () => {
+  localStorage.setItem("startupbot.web.session", "A");
+  keepGuestDraft("A", "Not for B");
+  expect(takeGuestDraft("B")).toBeUndefined();
+  expect(takeGuestDraft("A")).toBeUndefined();
+});

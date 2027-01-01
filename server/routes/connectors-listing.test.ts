@@ -76,8 +76,10 @@ describe("the Apps page's listing routes", () => {
     try {
       expect(await connectedServicesInventory({})).toEqual({ complete: true, services: { gmail } });
       const legacy = await read();
-      expect(legacy).toMatchObject({ inventoryComplete: false, services: { gmail } });
+      expect(legacy).toMatchObject({ inventoryComplete: false, verifyFirstConnection: true, services: { gmail } });
       expect(legacy).not.toHaveProperty("accountDisconnectScope");
+      const unprivileged = await call("GET", "/api/connectors/connected", {}, { kind: "loopback", trust: "service", scopes: ["client"] });
+      expect(unprivileged.answer![2]).not.toHaveProperty("verifyFirstConnection");
       wire = { complete: true, services: { gmail } };
       expect(await read()).toMatchObject({ inventoryComplete: true, accountDisconnectScope: "account-v1", services: { gmail } });
       for (const partial of [
@@ -92,6 +94,7 @@ describe("the Apps page's listing routes", () => {
       ]) {
         wire = partial;
         const answer = await read();
+        if ("complete" in partial) expect(answer).not.toHaveProperty("verifyFirstConnection");
         expect(answer).toHaveProperty("inventoryComplete", false);
         expect(answer).not.toHaveProperty("accountDisconnectScope");
       }

@@ -1,7 +1,7 @@
 // The live stream of a My Cloud bot open in place never wakes My Cloud by itself: once it has gone quiet it opens again
 // only after main says My Cloud is awake (the Admin's word), on a retry or on the person's input.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { keepLive, resetPlaceChatForTest } from "./place-chat";
+import { beginPlaceSelection, keepLive, noteChosen, resetPlaceChatForTest } from "./place-chat";
 
 class Source {
   onopen: (() => void) | null = null; onerror: (() => void) | null = null; onmessage: ((event: { data: string; lastEventId?: string }) => void) | null = null;
@@ -28,7 +28,7 @@ afterEach(() => {
 });
 
 it("after My Cloud agrees to sleep, the person's input reconnects only once main says it is awake, and asks at most every 10 s", async () => {
-  keepLive("cloud:scout", () => {}, platform());
+  keepLive("cloud:scout", () => true, platform());
   made[0]!.onopen?.();
   made[0]!.onmessage?.({ data: JSON.stringify({ kind: "power", state: "sleeping" }) });
   expect(made[0]!.closed).toBe(true);
@@ -52,7 +52,7 @@ it("after My Cloud agrees to sleep, the person's input reconnects only once main
 });
 
 it("a dropped stream retries only after main says My Cloud is awake, and never keeps retrying while it sleeps", async () => {
-  keepLive("cloud:scout", () => {}, platform());
+  keepLive("cloud:scout", () => true, platform());
   made[0]!.onopen?.();
   made[0]!.onerror?.();
   await vi.advanceTimersByTimeAsync(60_000);
@@ -67,7 +67,7 @@ it("a dropped stream retries only after main says My Cloud is awake, and never k
 });
 
 it("a first open that never connects tries again at once, even while the Admin's word lags, then opens My Cloud's page", async () => {
-  const cannot = vi.fn();
+  const cannot = vi.fn(async () => true);
   keepLive("cloud:scout", cannot, platform());
   made[0]!.onerror?.();
   await vi.advanceTimersByTimeAsync(1_000);
@@ -77,11 +77,81 @@ it("a first open that never connects tries again at once, even while the Admin's
   expect(made).toHaveLength(3);
   made[2]!.onerror?.();
   expect(cannot).toHaveBeenCalledOnce();
+  await vi.advanceTimersByTimeAsync(60_000);
+  target.dispatchEvent(new Event("keydown"));
+  await settle();
+  expect(made).toHaveLength(3);
   expect(awake).not.toHaveBeenCalled();
 });
 
+async function threeFailures() {
+  made[0]!.onerror?.();
+  await vi.advanceTimersByTimeAsync(1_000);
+  made[1]!.onerror?.();
+  await vi.advanceTimersByTimeAsync(2_000);
+  made[2]!.onerror?.();
+  await settle();
+}
+
+it.each(["refused", "threw"])("retries the stream without repeating a native open that %s", async outcome => {
+  const cannot = vi.fn(async () => {
+    if (outcome === "threw") throw new Error("not listed");
+    return false;
+  });
+  awake.mockResolvedValue(true);
+  keepLive("cloud:scout", cannot, platform());
+  await threeFailures();
+  expect(cannot).toHaveBeenCalledOnce();
+  await vi.advanceTimersByTimeAsync(4_999);
+  expect(made).toHaveLength(3);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(made).toHaveLength(4);
+  made[3]!.onerror?.();
+  await vi.advanceTimersByTimeAsync(15_000);
+  expect(made).toHaveLength(5);
+  expect(cannot).toHaveBeenCalledOnce();
+});
+
+it("does not wake a sleeping Cloud after a refused window, but still listens for user input", async () => {
+  const cannot = vi.fn(() => false);
+  keepLive("cloud:scout", cannot, platform());
+  await threeFailures();
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(made).toHaveLength(3);
+  expect(awake).toHaveBeenCalledOnce();
+  awake.mockResolvedValue(true);
+  target.dispatchEvent(new Event("keydown"));
+  await settle();
+  expect(made).toHaveLength(4);
+  expect(cannot).toHaveBeenCalledOnce();
+});
+
+it.each(["selection", "files", "replaced"])("ignores a late native refusal while the chat is inactive (%s)", async cause => {
+  const answer = Promise.withResolvers<boolean>();
+  const cannot = vi.fn(() => answer.promise);
+  awake.mockResolvedValue(true);
+  noteChosen("cloud:scout");
+  keepLive("cloud:scout", cannot, platform());
+  await threeFailures();
+  const pending = cause === "selection" ? beginPlaceSelection() : undefined;
+  if (cause === "files") noteChosen("cloud:scout", false);
+  if (cause === "replaced") {
+    noteChosen("cloud:atlas");
+    keepLive("cloud:atlas", () => true, platform());
+  }
+  answer.resolve(false);
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(made.filter(s => s.url.includes("scout"))).toHaveLength(3);
+  expect(awake).not.toHaveBeenCalled();
+  pending?.finish();
+  if (cause === "files") noteChosen("cloud:scout");
+  await vi.advanceTimersByTimeAsync(15_000);
+  expect(made.filter(s => s.url.includes("scout"))).toHaveLength(cause === "replaced" ? 3 : 4);
+  expect(cannot).toHaveBeenCalledOnce();
+});
+
 it("reads the bot again as background work when the stream starts over", async () => {
-  keepLive("cloud:scout", () => {}, platform());
+  keepLive("cloud:scout", () => true, platform());
   made[0]!.onmessage?.({ data: JSON.stringify({ kind: "hello", cursor: "s:1", resumed: false }) });
   await settle();
   const [path, init] = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0]!;
@@ -92,7 +162,7 @@ it("reads the bot again as background work when the stream starts over", async (
 it("a bot on a server of the person's own streams on its own place's route and never asks whether My Cloud is awake", async () => {
   const openInPlace = vi.fn(async () => ({ ok: true }));
   vi.stubGlobal("window", { ogb: { placesTogether: { openInPlace } } });
-  keepLive("s0123abcd:scout", () => {}, platform());
+  keepLive("s0123abcd:scout", () => true, platform());
   expect(made[0]!.url).toBe("/api/places/s0123abcd/events?bot=s0123abcd%3Ascout");
   made[0]!.onopen?.();
   made[0]!.onerror?.();

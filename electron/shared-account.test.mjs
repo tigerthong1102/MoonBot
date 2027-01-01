@@ -10,6 +10,43 @@ function fixture() {
 }
 
 describe("StartupBot shared email account", () => {
+  it.each(["success", "offline", "unavailable"])("rejects a late owner read after sign-out (%s)", async result => {
+    const {account,storage} = fixture();
+    const started = Promise.withResolvers();
+    const session = Promise.withResolvers();
+    storage.cookies.get.mockResolvedValueOnce([{}]);
+    storage.fetch.mockImplementationOnce(() => { started.resolve(); return session.promise; })
+      .mockResolvedValueOnce(Response.json({ok:true}));
+    const before = account.localOwner();
+    await started.promise;
+    await account.signOut();
+    expect(await account.localOwner()).toBe("device");
+    if (result === "offline") session.reject(new TypeError("offline"));
+    else if (result === "unavailable") session.resolve(new Response(null,{status:503}));
+    else session.resolve(Response.json({user,session:{userId:user.id}}));
+    expect(await before).toBeNull();
+  });
+
+  it("preserves an account lookup failure when there was no session change", async () => {
+    const {account,storage} = fixture();
+    storage.cookies.get.mockResolvedValueOnce([{}]);
+    storage.fetch.mockRejectedValueOnce(new TypeError("offline"));
+    await expect(account.localOwner()).rejects.toThrow("offline");
+  });
+
+  it("separates verified memory owners, including users who share a display email", async () => {
+    const { account, storage } = fixture();
+    expect(await account.localOwner()).toBe("device");
+    storage.cookies.get.mockResolvedValue([{}]);
+    for (const id of ["first","first","second"]) storage.fetch.mockResolvedValueOnce(Response.json({user:{...user,id},session:{userId:id}}));
+    const first = await account.localOwner();
+    expect(first).toMatch(/^[a-f0-9]{64}$/);
+    expect(await account.localOwner()).toBe(first);
+    expect(await account.localOwner()).not.toBe(first);
+    storage.fetch.mockResolvedValueOnce(Response.json({user,session:{userId:"different"}}));
+    expect(await account.localOwner()).toBeNull();
+  });
+
   it("binds the invitation to the displayed account and never retries or forwards private responses", async () => {
     const { account, storage } = fixture();
     const send = () => account.inviteFriend(email, "friend@example.test", "vi");
@@ -41,6 +78,22 @@ describe("StartupBot shared email account", () => {
       method:"POST",body:JSON.stringify(body),credentials:"include",cache:"no-store",redirect:"error",
       headers:{Origin:origin},
     }]);
+  });
+
+  it("does not start a discovery write after the profile check exhausted its deadline", async () => {
+    const { account, storage } = fixture();
+    const time = vi.spyOn(Date, "now").mockReturnValue(100000);
+    try {
+      storage.cookies.get.mockResolvedValue([{}]);
+      storage.fetch.mockImplementationOnce(async () => {
+        time.mockReturnValue(116000);
+        return Response.json({ user, session: { userId: user.id } });
+      }).mockResolvedValueOnce(Response.json({ ok: true }));
+      await expect(account.discovery({action:"disable",owner:user.id,revision:"v1"})).rejects.toThrow();
+      expect(storage.fetch).toHaveBeenCalledTimes(1);
+    } finally {
+      time.mockRestore();
+    }
   });
 
   it("keeps discovery in the signed account partition and rejects stale changes", async () => {

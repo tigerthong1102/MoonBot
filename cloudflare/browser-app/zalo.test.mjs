@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import {randomBytes} from "node:crypto";
 import {authorize,vault} from "./auth.mjs";
 
-test("Zalo requires the same signed StartupBot session and no AI provider",async()=>{
-  const origin="https://app.startupbot.ai",url=origin+"/api/connections/zalo";
+for(const name of ["zalo","business"])test(name+" requires the same signed StartupBot session and no AI provider",async()=>{
+  const origin="https://app.startupbot.ai",url=origin+"/api/connections/"+name;
   const calls=[];
   let revoked=false;
   const env={
@@ -15,7 +15,7 @@ test("Zalo requires the same signed StartupBot session and no AI provider",async
       assert.equal(req.headers.get("authorization"),"Bearer verified");
       if(new URL(req.url).pathname==="/v1/me")
         return Response.json({user:{id:"alice",email:"seller@example.test",emailVerified:true}});
-      assert.equal(new URL(req.url).pathname,"/v1/connections/zalo");
+      assert.equal(new URL(req.url).pathname,"/v1/connections/"+name);
       calls.push(await req.json());
       return Response.json({error:{code:"account_changed"}},{status:409,headers:{"set-cookie":"blocked=1"}});
     }},

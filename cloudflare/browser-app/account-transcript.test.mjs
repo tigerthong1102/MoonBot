@@ -25,7 +25,14 @@ test("the selected branch, user photos, pagination and deletion are reflected wi
   assert.deepEqual(w.readTranscript({}).threads.map(t=>t.id),[thread]);
   const page=w.readTranscript({thread});
   const older=w.readTranscript({thread,before:page.before});
+  assert.equal(page.title,w.readTranscript({}).threads[0].title);
+  assert.equal(older.title,page.title);
+  const renamed=await w.handle(new URL("/api/bots/"+bot.id+"/tasks/"+thread,origin),"PATCH",{title:"Revised"});
+  assert.equal(renamed.status,200);
+  assert.equal(w.readTranscript({thread}).title,bot.name+" · Revised");
   const all=older.messages.concat(page.messages);
+  assert.equal(all.filter(line=>line.role==="bot" && line.name===bot.name).length,12);
+  assert.ok(all.filter(line=>line.role==="user").every(line=>!line.name));
   assert.equal(all.length,24);
   assert.equal(new Set(all.map(m=>m.id)).size,24);
   assert.equal(all[0].photos.length,1);

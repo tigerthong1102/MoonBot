@@ -16,6 +16,7 @@ import {
   handoffAttachmentImagePreview,
   imageAttachmentFromFile,
   instanceTakesImages,
+  intakeFiles,
   isImageFile,
   optimisticImageAttachment,
   PREVIEW_MAX_BYTES,
@@ -534,7 +535,11 @@ describe("private document intake", () => {
     ["Voice note.opus", "audio/ogg; codecs=opus", "audio/ogg"],
     ["Recording.M4A", "application/octet-stream", "audio/mp4"],
     ["recording.wav", "audio/x-wav", "audio/x-wav"],
-  ])("uploads %s as audio without a local path", async (name, type, mime) => {
+    ["startupbot-voice.weba", "audio/webm", "audio/webm"],
+    ["recording.weba", "", "audio/webm"],
+    ["audio.webm", "audio/webm; codecs=opus", "audio/webm"],
+    ["movie.webm", "video/webm", "video/webm"],
+  ])("uploads %s as media without a local path", async (name, type, mime) => {
     const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({
       path: "/private/attachments/recording.opus", name, bytes: 3,
     }), { status: 201, headers: { "content-type": "application/json" } }));
@@ -625,6 +630,26 @@ describe("private document intake", () => {
         ),
         expect.objectContaining({ method: "POST", body: file }),
       );
+    } finally {
+      fetch.mockRestore();
+    }
+  });
+
+  it.each(["network", "busy"])("does not retry a cancelled voice upload after a %s error", async failure => {
+    const controller = new AbortController();
+    const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
+      controller.abort();
+      if (failure === "network") throw new TypeError("offline");
+      return new Response("busy", { status: 503 });
+    });
+    try {
+      const clip = new File(["audio"], "startupbot-voice.weba", { type: "audio/webm" });
+      const result = await intakeFiles([clip], {
+        getPath: () => "", allowImages: false, uploadImage: async () => null, fileSignal: controller.signal,
+      });
+      expect(fetch).toHaveBeenCalledOnce();
+      expect(fetch.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+      expect(result.attachments).toEqual([]);
     } finally {
       fetch.mockRestore();
     }

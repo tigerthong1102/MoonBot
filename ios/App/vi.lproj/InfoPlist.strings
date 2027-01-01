@@ -2,4 +2,3 @@
 "NSCameraUsageDescription" = "StartupBot chỉ dùng camera để quét mã QR ghép nối hiển thị trên máy tính của bạn.";
 "NSMicrophoneUsageDescription" = "StartupBot dùng micrô khi bạn đọc để soạn tin nhắn hoặc ghi âm tin nhắn thoại.";
 "NSSpeechRecognitionUsageDescription" = "StartupBot chuyển lời bạn nói thành văn bản để bạn soạn tin nhắn. Nếu được hỗ trợ, việc nhận dạng giọng nói diễn ra trên thiết bị này. Nếu không, âm thanh có thể được gửi đến Apple để nhận dạng.";
-"NSFaceIDUsageDescription" = "Mở khóa cuộc trò chuyện AI Twin riêng trên điện thoại này.";

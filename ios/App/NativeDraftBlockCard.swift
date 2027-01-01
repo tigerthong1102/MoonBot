@@ -51,6 +51,7 @@ struct NativeDraftBlockCard: View {
             if canEdit && changed {
                 HStack {
                     Button("Save") {
+                        guard !edit.hasConflict, block.editedAt == edit.editedAt else { return }
                         let submitted = text
                         let baseline = edit
                         edit.beginSave()
@@ -75,7 +76,7 @@ struct NativeDraftBlockCard: View {
                         }
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(!valid || saving || edit.awaitingConfirmation)
+                    .disabled(!valid || saving || edit.awaitingConfirmation || edit.hasConflict || block.editedAt != edit.editedAt)
                     .accessibilityIdentifier("native-draft-block-save")
                     Button("Cancel") {
                         edit.cancel()
@@ -90,7 +91,11 @@ struct NativeDraftBlockCard: View {
                 HStack { copyButton; insertButton }
                 VStack(alignment: .leading) { copyButton; insertButton }
             }
-            if edit.awaitingConfirmation {
+            if canEdit && edit.hasConflict {
+                Text("draft_block_edited", tableName: "DraftBlock").font(.caption).foregroundStyle(.secondary)
+                Text(verbatim: edit.saved).textSelection(.enabled)
+                    .accessibilityIdentifier("native-draft-block-remote")
+            } else if edit.awaitingConfirmation {
                 Text("draft_block_pending", tableName: "DraftBlock").font(.caption).foregroundStyle(.secondary)
             } else if failed {
                 Text("draft_block_save_failed", tableName: "DraftBlock").font(.caption).foregroundStyle(.red)

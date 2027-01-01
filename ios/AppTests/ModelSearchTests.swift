@@ -1,8 +1,21 @@
+import UIKit
 import XCTest
 import CompanionCore
 @testable import StartupBot
 
 final class ModelSearchTests: XCTestCase {
+    func testEffortChoicesAreScopedToTheSelectedModelAndAccount() throws {
+        let json = #"{"instanceId":"provider","driverKind":"codex","access":"api","snapshot":{"state":"available","authenticated":true},"capabilities":{"effortLevels":["low","high"]},"models":{"default":"fast","options":[{"id":"fast","label":"Fast","effortLevels":["low","low"]},{"id":"off","label":"Off","effortLevels":[]},{"id":"normal","label":"Normal"},{"id":"malformed","label":"Malformed","effortLevels":[true]}]}}"#
+        var instance = try JSONDecoder().decode(Instance.self, from: Data(json.utf8))
+        XCTAssertEqual(instance.offeredEfforts(for: "fast"), ["low"])
+        XCTAssertEqual(instance.offeredEfforts(for: "normal"), ["low", "high"])
+        XCTAssertEqual(instance.offeredEfforts(for: "off"), [])
+        XCTAssertEqual(instance.offeredEfforts(for: "malformed"), [])
+        instance.snapshot.authenticated = false
+        XCTAssertFalse(instance.hasConfirmedModelCatalog)
+        XCTAssertEqual(instance.offeredEfforts(for: "fast"), [])
+    }
+
     func testProviderChangeNeedsAnOfferedChatModel() throws {
         let data = Data(#"{"default":"","options":[{"id":"chat","label":"Chat"}],"otherModels":[{"id":"vector","label":"Vector"}]}"#.utf8)
         var models = try JSONDecoder().decode(ModelCatalog.self, from: data)
@@ -34,6 +47,25 @@ final class ModelSearchTests: XCTestCase {
         XCTAssertTrue(verified.hasConfirmedModelCatalog)
         XCTAssertEqual(verified.chatChoices(includeDefault: true), ["chat"])
         XCTAssertNotNil(verified.displayTokenRates(verified.models.options.first))
+    }
+
+    @MainActor
+    func testDesktopCatalogAndDirectAPIChoicesRemainSeparate() throws {
+        let catalog = AIProviderCatalog.current
+        XCTAssertEqual(catalog.registrationKeys.compactMap(\.api),
+                       [.openAI, .claude, .gemini, .openRouter, .grok, .deepSeek])
+        XCTAssertEqual(catalog.registrationKeys.compactMap { $0.logo },
+                       ["chatgpt", "claude", "gemini", "openrouter", "grok", "deepseek"])
+        for logo in Set(catalog.providers.compactMap({ $0.logo })) {
+            XCTAssertNotNil(UIImage(named: "provider_" + logo))
+        }
+        XCTAssertEqual(catalog.shortcuts.map(\.name), ["ChatGPT", "Claude", "Gemini", "OpenRouter", "Grok", "DeepSeek"])
+        XCTAssertEqual(Set(catalog.providers.map(\.id)).count, catalog.providers.count)
+        XCTAssertEqual(Set(catalog.keys.compactMap(\.api)), Set(DirectProvider.allCases))
+        XCTAssertEqual(catalog.keys.count, DirectProvider.allCases.count)
+        XCTAssertNil(try XCTUnwrap(catalog.providers.first { $0.id == "chatgpt" }).api)
+        XCTAssertEqual(catalog.providers.first { $0.id == "openai" }?.api, .openAI)
+        XCTAssertEqual(catalog.keys.first { $0.matches("Z.ai") }?.api, .glm)
     }
 
     func testFullProviderCatalogSearch() {

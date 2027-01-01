@@ -133,9 +133,13 @@ export function arrangeOneList(entries: readonly ArrangedBot[]): Promise<boolean
 const ownServer = (place: string | undefined): place is string => Boolean(place) && place !== "cloud" && place !== "computer";
 
 /** Opens one of the other place's bots there. `place`: the key of the server it lives on, when it is one. */
-export function openOtherPlaceBot(id: string, place?: string): void {
-  const page = bridge();
-  void (ownServer(place) ? page?.open(id, place) : page?.open(id))?.catch(() => {});
+export async function openOtherPlaceBot(id: string, place?: string): Promise<boolean> {
+  try {
+    const page = bridge();
+    return await (ownServer(place) ? page?.open(id, place) : page?.open(id)) === true;
+  } catch {
+    return false;
+  }
 }
 
 /** The name the person gave the server of their own a placed id (`s<8 hex>:<id>`) or a place's key belongs to, as main

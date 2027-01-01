@@ -7,6 +7,7 @@ import kotlinx.serialization.Serializable
 data class ConnectionRegistry(
     val connections: List<Connection> = emptyList(),
     val activeConnectionId: String? = null,
+    val accountDesktops: List<AccountDesktopLink> = emptyList(),
 ) {
     val activeConnection: Connection?
         get() = activeConnectionId?.let(::connection)
@@ -17,7 +18,11 @@ data class ConnectionRegistry(
         val unique = connections.distinctBy(Connection::id)
         val active = activeConnectionId?.takeIf { candidate -> unique.any { it.id == candidate } }
             ?: unique.firstOrNull()?.id
-        return ConnectionRegistryUnchecked(unique, active).value
+        val links = if (accountDesktops.isEmpty()) emptyList() else {
+            val owners = unique.mapNotNull { PhoneTwinOwner.from(it)?.directoryKey }.toSet()
+            accountDesktops.filter { link -> link.owner in owners && unique.any(link::matches) }
+        }
+        return ConnectionRegistry(unique, active, links)
     }
 
     fun upsert(connection: Connection, makeActive: Boolean = true): ConnectionRegistry {
@@ -25,19 +30,20 @@ data class ConnectionRegistry(
         val next = if (position < 0) connections + connection else connections.toMutableList().apply {
             set(position, connection)
         }
-        return ConnectionRegistryUnchecked(
+        return ConnectionRegistry(
             next,
             if (makeActive || activeConnectionId == null) connection.id else activeConnectionId,
-        ).value.normalized()
+            accountDesktops,
+        ).normalized()
     }
 
     fun select(id: String): ConnectionRegistry? =
-        if (connections.any { it.id == id }) ConnectionRegistryUnchecked(connections, id).value else null
+        if (connections.any { it.id == id }) copy(activeConnectionId = id) else null
 
     fun remove(id: String): ConnectionRegistry {
         val next = connections.filterNot { it.id == id }
         val active = if (activeConnectionId == id) next.firstOrNull()?.id else activeConnectionId
-        return ConnectionRegistryUnchecked(next, active).value.normalized()
+        return ConnectionRegistry(next, active, accountDesktops).normalized()
     }
 
     fun matchingConnection(candidate: Connection): Connection? {
@@ -54,7 +60,7 @@ data class ConnectionRegistry(
             val unique = connections.distinctBy(Connection::id)
             val active = activeConnectionId?.takeIf { candidate -> unique.any { it.id == candidate } }
                 ?: unique.firstOrNull()?.id
-            return ConnectionRegistryUnchecked(unique, active).value
+            return ConnectionRegistry(unique, active)
         }
     }
 }
@@ -63,11 +69,3 @@ data class ConnectionRegistryRestore(
     val registry: ConnectionRegistry,
     val migratedLegacyConnection: Boolean,
 )
-
-private data class ConnectionRegistryUnchecked(
-    val connections: List<Connection>,
-    val active: String?,
-) {
-    val value: ConnectionRegistry
-        get() = ConnectionRegistry(connections, active)
-}

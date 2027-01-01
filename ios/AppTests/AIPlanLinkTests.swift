@@ -1,4 +1,6 @@
 import CompanionCore
+import SwiftUI
+import UIKit
 import XCTest
 @testable import StartupBot
 
@@ -255,6 +257,27 @@ final class AIPlanLinkTests: XCTestCase {
             }
         }.value
         XCTAssertFalse(result)
+    }
+
+    func testSmallBillingTextHasContrastOnBothAppearances() {
+        for scheme in [ColorScheme.light, .dark] {
+            var environment = EnvironmentValues()
+            environment.colorScheme = scheme
+            let palette = AIPlanPalette(scheme: scheme)
+            func luminance(_ color: Color) -> Double {
+                let rgb = color.resolve(in: environment)
+                return 0.2126 * Double(rgb.linearRed) + 0.7152 * Double(rgb.linearGreen) + 0.0722 * Double(rgb.linearBlue)
+            }
+            let traits = UITraitCollection(userInterfaceStyle: scheme == .dark ? .dark : .light)
+            let card = Color(uiColor: UIColor.secondarySystemGroupedBackground.resolvedColor(with: traits))
+            let list = Color(uiColor: UIColor.systemGroupedBackground.resolvedColor(with: traits))
+            for (text, surface) in [(palette.action, palette.capsule), (palette.action, card),
+                                    (palette.caption, card), (palette.caption, list)] {
+                let a = luminance(text)
+                let b = luminance(surface)
+                XCTAssertGreaterThanOrEqual((max(a, b) + 0.05) / (min(a, b) + 0.05), 4.5, "\(scheme)")
+            }
+        }
     }
 
     func testPlanPickerAndBillingActionsAreLocalized() throws {

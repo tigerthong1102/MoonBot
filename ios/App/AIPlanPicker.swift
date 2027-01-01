@@ -1,7 +1,19 @@
 import CompanionCore
 import SwiftUI
 
+// Match the billing page's accent, muted text and capsule in both appearances.
+// The system accent on its own translucent tint can lose contrast at caption sizes.
+struct AIPlanPalette {
+    let scheme: ColorScheme
+
+    var action: Color { Color(hex: scheme == .dark ? "#9bb9ff" : "#354bae") }
+    var caption: Color { Color(hex: scheme == .dark ? "#b8c0d9" : "#465370") }
+    var capsule: Color { Color(hex: scheme == .dark ? "#1a203a" : "#edf1fc") }
+}
+
 struct AIPlanPicker: View {
+    @Environment(\.colorScheme) private var scheme
+    private var palette: AIPlanPalette { AIPlanPalette(scheme: scheme) }
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     let plan: AIPlanStatus
@@ -18,7 +30,7 @@ struct AIPlanPicker: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 5) {
                             Text("Current plan", tableName: "StartupBotMobile")
-                                .font(.subheadline).foregroundStyle(.secondary)
+                                .font(.subheadline).foregroundStyle(palette.caption)
                             Group {
                                 switch plan {
                                 case .loading: ProgressView()
@@ -54,8 +66,10 @@ struct AIPlanPicker: View {
                     }
                 } header: {
                     Text("Monthly plans (USD)", tableName: "StartupBotMobile")
+                        .foregroundStyle(palette.caption)
                 }
             }
+            .tint(palette.action)
             .contentMargins(.top, 12, for: .scrollContent)
             .listSectionSpacing(.compact)
             .disabled(pending != nil)
@@ -73,8 +87,8 @@ struct AIPlanPicker: View {
                             .labelStyle(.iconOnly)
                             .font(.headline)
                             .frame(width: 44, height: 44)
-                            .foregroundStyle(.tint)
-                            .background(Color.accentColor.opacity(0.12), in: Circle())
+                            .foregroundStyle(palette.action)
+                            .background(palette.capsule, in: Circle())
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -98,7 +112,7 @@ struct AIPlanPicker: View {
             HStack {
                 Text(verbatim: tier.rawValue.capitalized).font(.body.weight(.medium))
                 if current {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.tint)
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(palette.action)
                         .accessibilityLabel(Text("Current plan", tableName: "StartupBotMobile"))
                 }
                 Spacer()
@@ -124,10 +138,10 @@ struct AIPlanPicker: View {
                     }
                     .font(.subheadline.weight(.semibold))
                     .fixedSize(horizontal: false, vertical: true)
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(palette.action)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 7)
-                    .background(Color.accentColor.opacity(0.12), in: Capsule())
+                    .background(palette.capsule, in: Capsule())
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
                 }

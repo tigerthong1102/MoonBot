@@ -48,7 +48,7 @@ button,.btn{font:inherit;font-size:14px;font-weight:580;min-height:42px;border-r
 .compareAction{display:grid;place-items:center;color:var(--accent);padding:0}
 .compareAction:hover,.choice.muted:hover{box-shadow:inset 0 0 0 1px var(--accent)}
 article .choice.primary,.btn{background:var(--ink);color:var(--paper)}
-.btn:hover,button:hover{opacity:.82}
+@media(hover:hover) and (pointer:fine){a.btn:hover,button:enabled:hover{filter:brightness(.95)}}
 button:active{transform:scale(.985)}
 .note{margin:16px 0 10px}
 details{border-bottom:1px solid var(--line)}

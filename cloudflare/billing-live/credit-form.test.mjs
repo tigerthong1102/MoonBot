@@ -88,6 +88,19 @@ test('inactive accounts see the monthly plan requirement before any amount or ch
  assert.equal(calls.length,1);
 });
 
+test('touch selection keeps the chosen credit amount legible without enabling purchase',async t=>{
+ const {win,get}=await browser(t,true);
+ const pick=get('amountPicks').querySelector('[data-pick="25"]');
+ pick.click();
+ assert.equal(pick.getAttribute('aria-pressed'),'true');
+ assert.equal(get('creditPay').disabled,true);
+ // Simulate a touch browser retaining :hover after the finger lifts.
+ const style=win.document.querySelector('style');
+ style.textContent=style.textContent.replaceAll(':hover','.heldHover');
+ pick.classList.add('heldHover');
+ assert.equal(Number(win.getComputedStyle(pick).opacity||1),1);
+});
+
 test('compiled form checks custom price, requires consent and dispatches only one hosted checkout',async t=>{
  const {win,get,calls,navigations}=await browser(t,true);
  assert.equal(get('creditPay').hidden,false);

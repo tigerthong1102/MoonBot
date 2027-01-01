@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "./api";
+import { saveWelcomeHints } from "@/lib/cloud-welcome";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -27,6 +28,14 @@ describe("configuration responses", () => {
     const abort = new DOMException("Request aborted", name);
     respondWith(new Response(new ReadableStream({ start(controller) { controller.error(abort); } })));
     await expect(api("/api/config", { method: "PUT" })).rejects.toBe(abort);
+  });
+
+  it("does not replay a welcome write when a successful reply was cut short", async () => {
+    const send = respondWith(new Response('{"onboarding":'));
+    const dispatch = vi.fn();
+    expect(await saveWelcomeHints(undefined, ["cloud-welcome-engine"], dispatch, async () => {})).toBe(false);
+    expect(send.mock.calls.filter(([path]) => path === "/api/config")).toHaveLength(1);
+    expect(dispatch).not.toHaveBeenCalled();
   });
 
   it("accepts older snapshots without room preferences", async () => {

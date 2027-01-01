@@ -2848,9 +2848,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       {
         key: "config",
         request: async () => {
+          const previous = store.getState().config;
           const config = await api<ConfigStatus>("/api/config");
           return () => {
-            if (dropsConfig(store.getState().config, config)) throw new Error("Empty configuration snapshot");
+            if (store.getState().config !== previous) return;
+            if (dropsConfig(previous, config)) throw new Error("Empty configuration snapshot");
             rawDispatch({ type: "configStatus", config });
           };
         },

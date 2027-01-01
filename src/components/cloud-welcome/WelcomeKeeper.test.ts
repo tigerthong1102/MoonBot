@@ -36,7 +36,7 @@ vi.mock("@/components/EngineSetup", () => ({ EngineSetup: () => null }));
 vi.mock("@/components/TeamLibraryPanel", () => ({ TeamLibraryPanel: () => null }));
 import { CloudWelcome } from "./CloudWelcome";
 import { WelcomeKeeper } from "./WelcomeKeeper";
-import { resetCloudWelcome, useCloudWelcome } from "@/lib/cloud-welcome";
+import { resetCloudWelcome, saveWelcomeHints, useCloudWelcome } from "@/lib/cloud-welcome";
 
 const owner = { hosted: false, canSave: true, cloudHome: true };
 
@@ -89,6 +89,18 @@ afterEach(() => {
 });
 
 describe("an end of the welcome kept on this device", () => {
+  it("checks the saved record before retrying after a lost write confirmation", async () => {
+    resetCloudWelcome();
+    fixture.api.mockImplementationOnce(async () => {
+      server.onboarding.hintsSeen = ["cloud-welcome-done"];
+      throw new Error("Interrupted response");
+    });
+    expect(await saveWelcomeHints(fixture.state.config.onboarding, ["cloud-welcome-done"], fixture.dispatch, async () => {})).toBe(false);
+    flushSync(() => root.render(createElement(Harness)));
+    await vi.waitFor(() => expect(localStorage.getItem("omb.cloudWelcome.done")).toBeNull());
+    expect(fixture.api.mock.calls.map(([, init]: [string, RequestInit?]) => init?.method ?? "GET")).toEqual(["PUT", "GET"]);
+  });
+
   it("keeps the welcome away, reaches the Cloud's record when it can, and is then let go", async () => {
     localStorage.setItem("omb.cloudWelcome.done", "1");
     resetCloudWelcome();

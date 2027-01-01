@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { createElement } from "react";
+import { configStatusFromFrame } from "@/lib/config-status-frame";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -34,7 +35,8 @@ let root: Root | undefined;
 const holds = new Map<string, ReturnType<typeof deferred<Response>>>();
 const queuedResponses = new Map<string, Promise<Response>[]>();
 const requests: string[] = [];
-function Probe() { state = useStore().state; return null; }
+let dispatch!: ReturnType<typeof useStore>["dispatch"];
+function Probe() { ({ state, dispatch } = useStore()); return null; }
 
 beforeEach(() => {
   holds.clear(); queuedResponses.clear(); requests.length = 0;
@@ -108,6 +110,24 @@ describe("chat hydration and slow peripheral requests", () => {
     config.resolve(json({ profile: { name: "Stale profile", email: "" } }));
     await vi.waitFor(() => expect(state.config?.profile?.name).toBe("Live profile"));
     expect(requests.filter(path => path === "/api/instances").length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("does not undo a confirmed save when a prior settings read finishes without a live frame", async () => {
+    const late = deferred<Response>();
+    holds.set("/api/config", late);
+    await mount();
+    await vi.waitFor(() => expect(requests).toContain("/api/config"));
+    const confirmed = configStatusFromFrame({
+      composio: { configured: false }, box: { configured: false }, vps: { configured: false, sshAlias: "" },
+      rooms: { turnTimeoutMinutes: 45 }, localVm: { mode: "shared", maxInstances: 1 },
+      language: "vi", profile: { name: "Ken", email: "" },
+    });
+    flushSync(() => dispatch({ type: "configStatus", config: confirmed }));
+    const old = json({ ...confirmed, rooms: { turnTimeoutMinutes: 10 } });
+    late.resolve(old);
+    await vi.waitFor(() => expect(old.bodyUsed).toBe(true));
+    await new Promise<void>((done) => setTimeout(done, 0));
+    expect(state.config).toEqual(confirmed);
   });
 
   it("keeps the last settings while retrying an empty snapshot after reconnect", async () => {

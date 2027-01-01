@@ -109,7 +109,11 @@ export async function saveWelcomeHints(
   const hintsSeen = [...new Set([...(record?.hintsSeen ?? []), ...snapshot.early, ...ids])];
   const put = () => api<ConfigStatus>("/api/config", { method: "PUT", body: JSON.stringify({ onboarding: { hintsSeen } }) });
   try {
-    const config = await put().catch(async () => { await wait(WELCOME_SAVE_RETRY_MS); return put(); });
+    const config = await put().catch(async (error: unknown) => {
+      if (!(error instanceof Error && "status" in error && error.status === 409)) throw error;
+      await wait(WELCOME_SAVE_RETRY_MS);
+      return put();
+    });
     dispatch({ type: "configStatus", config });
     return true;
   } catch {

@@ -23,7 +23,10 @@ export function useBrowserDictation(enabled: boolean) {
       setCatalog(null);
     }, 8000);
     void serverFetch("/tinyasr/tinyasr-catalog.json", { signal: controller.signal, credentials: "omit" })
-      .then(response => response.json())
+      .then(response => {
+        if (!response.ok) throw Error("TinyASR catalog");
+        return response.json();
+      })
       .then((data: Catalog) => {
         if (controller.signal.aborted) return;
         if (!data.routes || !data.models || !data.system) throw Error("TinyASR catalog");
@@ -36,6 +39,15 @@ export function useBrowserDictation(enabled: boolean) {
   const choice = catalog && (Object.hasOwn(catalog.routes, spoken) || Object.hasOwn(catalog.system, spoken)) ? spoken : "";
   const locale = activeLocale();
   return { catalog, choice, select, appLanguage: localePacks[locale] ?? locale };
+}
+
+export function dictationService(catalog: Catalog | null | undefined, id: string, native: boolean) {
+  if (!catalog) return;
+  if (Object.hasOwn(catalog.routes, id)) {
+    const model = catalog.routes[id]?.model;
+    return model && catalog.models[model]?.bytes > 0 ? "tiny" : undefined;
+  }
+  if (native && Object.hasOwn(catalog.system, id)) return "native";
 }
 
 export function BrowserDictation({ native, settings, start }: {

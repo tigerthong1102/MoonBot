@@ -368,8 +368,7 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
-    func testCancellingAnActiveSearchClearsTheQueryAndKeepsExpandedThreads() {
-        let app = launchPreview()
+    private func openSearchFromExpandedThreads(in app: XCUIApplication) {
         let threads = app.buttons["threads-toggle.preview-pepper"]
         threads.tap()
         let expandedRow = app.buttons["thread.preview-gmail"]
@@ -378,6 +377,14 @@ final class ThreadNavigationUITests: XCTestCase {
         let open = app.buttons["open-roster-search"]
         XCTAssertTrue(open.wait(for: \.isHittable, toEqual: true, timeout: 5))
         open.tap()
+    }
+
+    @MainActor
+    func testCancellingAnActiveSearchClearsTheQueryAndKeepsExpandedThreads() {
+        let app = launchPreview()
+        openSearchFromExpandedThreads(in: app)
+        let threads = app.buttons["threads-toggle.preview-pepper"]
+        let open = app.buttons["open-roster-search"]
         let search = app.textFields["roster-search"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()
@@ -404,8 +411,7 @@ final class ThreadNavigationUITests: XCTestCase {
     @MainActor
     func testHomeSearchFindsSiblingTitlesAndFolders() {
         let app = launchPreview()
-        app.buttons["threads-toggle.preview-pepper"].tap()
-        app.buttons["open-roster-search"].tap()
+        openSearchFromExpandedThreads(in: app)
         let search = app.textFields["roster-search"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()

@@ -167,7 +167,6 @@ final class LocalizationLayoutTests: XCTestCase {
                 XCTFail("Email field is not ready for input (\(tag))")
                 continue
             }
-            let keyboard = app.keyboards.firstMatch
             let address = "layout@example.invalid"
             try await typeEmail(address, into: email, context: tag)
             let cancel = skip
@@ -176,7 +175,7 @@ final class LocalizationLayoutTests: XCTestCase {
             XCTAssertTrue(email.isHittable, tag)
             XCTAssertTrue(cancel.exists, tag)
             XCTAssertLessThanOrEqual(email.frame.maxX, screen.maxX - 12, tag)
-            if keyboard.exists {
+            if try keyboardFrame(in: app) != nil {
                 let tutorial = app.buttons["Continue"].firstMatch
                 // This system prompt is optional. Avoid XCTest's failure diagnostics when it is absent.
                 let deadline = ContinuousClock.now.advanced(by: .seconds(1))
@@ -185,27 +184,31 @@ final class LocalizationLayoutTests: XCTestCase {
                 }
                 if tutorial.exists, tutorial.isHittable, tutorial.frame.minY >= email.frame.maxY {
                     tutorial.tap()
-                    if !tutorial.waitForNonExistence(timeout: 1), tutorial.isHittable, tutorial.frame.minY >= keyboard.frame.minY {
+                    if !tutorial.waitForNonExistence(timeout: 1), tutorial.isHittable,
+                       let frame = try keyboardFrame(in: app), tutorial.frame.minY >= frame.minY {
                         tutorial.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
                     }
                     XCTAssertTrue(tutorial.waitForNonExistence(timeout: 4), tag)
                 }
-                XCTAssertLessThanOrEqual(email.frame.maxY, keyboard.frame.minY + 1, tag)
+                let frame = try XCTUnwrap(keyboardFrame(in: app), "Keyboard disappeared after typing (\(tag))")
+                XCTAssertLessThanOrEqual(email.frame.maxY, frame.minY + 1, tag)
                 snapshot(app, "\(tag)-keyboard")
             }
             // XCTest can exclude the 45-point input candidate bar from the keyboard frame.
-            var visibleBottom: CGFloat { keyboard.exists ? keyboard.frame.minY - 48 : screen.maxY }
             for _ in 0..<2 {
+                let frame = try keyboardFrame(in: app)
+                let visibleBottom = frame.map { $0.minY - 48 } ?? screen.maxY
                 if send.isHittable && send.frame.maxY <= visibleBottom { break }
                 let origin = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
                 let top = max(64, cancel.frame.maxY + 15)
-                let bottom = keyboard.exists ? keyboard.frame.minY - 82 : screen.maxY - 32
+                let bottom = frame.map { $0.minY - 82 } ?? (screen.maxY - 32)
                 origin.withOffset(CGVector(dx: 0, dy: bottom)).press(
                     forDuration: 0.04, thenDragTo: origin.withOffset(CGVector(dx: 0, dy: top))
                 )
             }
             XCTAssertTrue(send.isHittable, tag)
             let visibleSendFrame = send.frame
+            let visibleBottom = try keyboardFrame(in: app).map { $0.minY - 48 } ?? screen.maxY
             XCTAssertLessThanOrEqual(visibleSendFrame.maxY, visibleBottom, tag)
             XCTAssertGreaterThanOrEqual(visibleSendFrame.minX, screen.minX + 12, tag)
             XCTAssertLessThanOrEqual(visibleSendFrame.maxX, screen.maxX - 12, tag)
@@ -237,21 +240,32 @@ final class LocalizationLayoutTests: XCTestCase {
         XCTAssertLessThanOrEqual(ContinuousClock.now, deadline, context, file: file, line: line)
     }
 
+    // The keyboard can disappear between separate exists and frame queries during activation.
+    // Read both from one hierarchy. A failed app snapshot must still fail the test.
+    @MainActor
+    private func keyboardFrame(in app: XCUIApplication) throws -> CGRect? {
+        var pending = Array(try app.snapshot().children.reversed())
+        while let node = pending.popLast() {
+            if node.elementType == .keyboard { return node.frame }
+            pending.append(contentsOf: node.children.reversed())
+        }
+        return nil
+    }
+
     @MainActor
     private func focusEmptyField(_ field: XCUIElement, in app: XCUIApplication) async throws -> Bool {
         guard app.wait(for: .runningForeground, timeout: 5),
               try await app.hasStableVisibleFrame(field),
               try await app.waitForHitTarget(field) else { return false }
         let screen = app.frame
-        let keyboard = app.keyboards.firstMatch
         // During activation iOS can expose only a miniature keyboard preview overlapping the
         // field. Wait for the docked keyboard below it, or field focus with a hardware keyboard.
         func ready(within timeout: Duration) async throws -> Bool {
             let deadline = ContinuousClock.now.advanced(by: timeout)
             repeat {
                 guard app.state == .runningForeground, field.exists else { return false }
-                if keyboard.exists {
-                    let visible = screen.intersection(keyboard.frame)
+                if let frame = try keyboardFrame(in: app) {
+                    let visible = screen.intersection(frame)
                     if !visible.isEmpty, visible.width >= screen.width / 2,
                        visible.minY + 1 >= field.frame.maxY, field.isHittable { return true }
                 } else if field.hasFocus && field.isHittable {

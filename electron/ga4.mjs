@@ -10,7 +10,7 @@ const events = new Set(["ai_turn", "message_sent", "bot_created", "connector_con
   "mcp_connected", "computer_started", "computer_sharing_enabled", "automation_started",
   "room_created", "onboarding_completed", "mcp_apps_changed", "automations_opened", "computer_use_opened", "ai_twin_opened"]);
 export function analyticsSilenced({ packaged, env, home }) {
-  if (env.CI || env.OMB_SMOKE_TEST === "1" || env.STARTUPBOT_ANALYTICS_EXCLUDE === "1") return true;
+  if (env.CI != null || env.OMB_SMOKE_TEST === "1" || env.STARTUPBOT_ANALYTICS_EXCLUDE === "1") return true;
   if (!packaged) return env.STARTUPBOT_GA4_QA !== "1";
   const automated = ["CODEX_THREAD_ID", "CODEX_CI", "PLAYWRIGHT_TEST_BASE_URL", "PLAYWRIGHT_WORKER_INDEX",
     "TEST_WORKER_INDEX", "VITEST", "XCTestConfigurationFilePath", "XCTestBundlePath"].some(key => env[key] != null);

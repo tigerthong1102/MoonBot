@@ -10,6 +10,14 @@ private func windowName(_ window: String?) -> Text? {
     }
 }
 
+extension EngineQuota {
+    static func settingsSelections(_ bots: [Bot]) -> Set<ModelSelection>? {
+        let selections = visibleSelections(bots)
+        if selections.isEmpty && bots.contains(where: { $0.hidden != true }) { return nil }
+        return selections
+    }
+}
+
 struct EngineQuotaButton: View {
     static func botNames(_ bots: [Bot]) -> [String: String] {
         AgentDirectory.displayNames(bots.filter { $0.hidden != true && !$0.id.isEmpty && $0.id != "private" })
@@ -30,9 +38,7 @@ struct EngineQuotaButton: View {
     private var taskKey: String { "\(ready)-\(refresh)-\(open)" }
 
     var body: some View {
-        let bots = session.state.bots
-        let selections = EngineQuota.visibleSelections(bots)
-        if !session.isMobileAccount, !selections.isEmpty || !bots.contains(where: { $0.hidden != true }) {
+        if !session.isMobileAccount, let selections = EngineQuota.settingsSelections(session.state.bots) {
             usageButton(selections)
         }
     }

@@ -242,7 +242,8 @@ private struct UsageSnapshot: View {
     @State private var lookup: PaidBalanceLookup?
     @State private var quota: (poll: PlusPoll, report: EngineQuota?)?
     private var quotaPoll: PlusPoll? {
-        guard !session.state.planOnly, let scope = plusScope else { return nil }
+        guard !session.state.planOnly, let scope = plusScope,
+              EngineQuota.settingsSelections(session.state.bots) != nil else { return nil }
         return PlusPoll(scope: scope, refresh: refresh)
     }
     private var plusScope: AccountWorkspaceScope? {

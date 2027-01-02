@@ -5,6 +5,17 @@ import XCTest
 @testable import StartupBot
 
 extension AccountWorkspaceSessionTests {
+    func testUsageKeepsBalanceWithoutQueryingLocalOnlyModels() {
+        let local = ModelSelection(instanceId: "desktopOllama", model: "ollama::local")
+        let remote = ModelSelection(instanceId: "codex", model: "default")
+        var bot = Bot(id: "local", threadId: "local", name: "Offline", title: "", description: "",
+                      notifications: false, color: "green", unread: false, modelSelection: local, createdAt: 1)
+        XCTAssertNil(EngineQuota.settingsSelections([bot]))
+        XCTAssertEqual(EngineQuota.settingsSelections([]), [])
+        bot.tasks = [BotTask(threadId: "online", title: "", createdAt: 1, modelSelection: remote)]
+        XCTAssertEqual(EngineQuota.settingsSelections([bot]), [remote])
+    }
+
     private enum UsageRead { case balance, quota }
     private enum UsageReply { case current, replacedClient, restarted, disconnected, unavailable }
 

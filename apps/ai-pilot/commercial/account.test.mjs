@@ -162,6 +162,10 @@ test("account session, sign out, revoked issuer and administrator boundaries", a
   const profile = await (await post("/account", a)).json();
   assert.equal(profile.email, "a@example.org");
   assert.equal(profile.friendCode, "a".repeat(24));
+  assert.equal(profile.referralLabels.commission, "Commission");
+  const localized = await (await post("/account", a, { referralLocale: "vi-VN" })).json();
+  assert.equal(localized.referralLabels.commission, "Hoa hồng");
+  assert.equal(localized.referralLabels.tag, "vi");
   assert.equal((await (await post("/account", b)).json()).friendCode, undefined);
   assert.equal((await post("/admin", a)).status, 403);
   assert.equal(

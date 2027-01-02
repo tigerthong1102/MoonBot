@@ -6,6 +6,7 @@ import { FriendSpark } from "./FriendSpark";
 import { BrowserLanguageDialog } from "./BrowserLanguage";
 import {
   ArrowUpRight,
+  ChartNoAxesColumn,
   Archive,
   ArrowDownToLine,
   ArrowLeftRight,
@@ -545,6 +546,12 @@ export function profileMenuItems({
     label: import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" ? inviteEdition(activeLocale()).strings.menu : t("friendInvite.menu"),
     icon: <FriendSpark size={16} aria-hidden="true" />, onSelect: inviteFriend,
   } : null;
+  const edition = inviteEdition(activeLocale());
+  const referrals: SidebarMenuItem | null = friends && import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" ? {
+    key: "referrals", label: edition.strings.dashboard, wrap: true,
+    icon: <ChartNoAxesColumn size={16} aria-hidden="true" />,
+    onSelect: () => window.open("/referrals?lang=" + encodeURIComponent(edition.id), "_blank", "noopener,noreferrer"),
+  } : null;
   const settings: SidebarMenuItem = { key: "settings", label: t("sidebar.menu.settings"), icon: <SettingsIcon size={16} />, trailing: settingsKeyHint(), onSelect: onSettings };
   const support: SidebarMenuItem | null = sidebarShortcuts ? null : { key: "support", label: t("sidebar.menu.helpShort"), icon: <LifeBuoy size={16} />, submenu: help, onSelect: () => {} };
   const news: SidebarMenuItem | null = announcements && !sidebarShortcuts ? { key: "announcements", label: t("announcements.title"), icon: <Megaphone size={16} />, active: announcements.active,
@@ -559,8 +566,8 @@ export function profileMenuItems({
       : accounts.filter((item) => item.key === "accounts-sign-out"))];
   // Plan & billing follows Settings (Simple's own places sit between them); both modes end with Help, then Sign out.
   const groups = simple
-    ? [move, present(raised), present(account, compare, inviting), present(twin, phone, connectPhone, friends, settings), simple.tools, present(plan, switchPlace), present(news, support), out]
-    : [move, present(raised), present(account, compare, inviting), present(twin, phone, connectPhone, friends, settings, plan), present(switchPlace, news, support), out];
+    ? [move, present(raised), present(account, compare, inviting), present(twin, phone, connectPhone, friends, referrals, settings), simple.tools, present(plan, switchPlace), present(news, support), out]
+    : [move, present(raised), present(account, compare, inviting), present(twin, phone, connectPhone, friends, referrals, settings, plan), present(switchPlace, news, support), out];
   return groups.filter((group) => group.length > 0)
     .flatMap((group, at) => group.map((item, index) => (at > 0 && index === 0 ? { ...item, separatorBefore: true } : item)));
 }

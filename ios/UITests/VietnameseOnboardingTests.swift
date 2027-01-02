@@ -15,6 +15,48 @@ final class VietnameseOnboardingTests: XCTestCase {
     }
 
     @MainActor
+    func testOptionalInviteAcceptsPastedShortLinkBeforeRequestingEmail() async throws {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-startupbot.ga4.optIn", "NO",
+            "-AppleLanguages", "(vi)", "-AppleLocale", "vi_VN", "-companion.prefs.language", "vi",
+            "-store-preview", "-offline-computer-preview", "-companion.onboarding.notificationsSeen", "YES"
+        ]
+        app.launch()
+        let open = app.buttons["Đăng ký hoặc đăng nhập"]
+        XCTAssertTrue(open.waitForExistence(timeout: 12))
+        open.tap()
+        let email = app.textFields["mobile-login-email"]
+        XCTAssertTrue(email.waitForExistence(timeout: 5))
+        email.tap()
+        email.typeText("tester@example.invalid")
+        let next = app.buttons["mobile-login-send"]
+        // On iPad, typeText can temporarily hide the keyboard and move the sheet.
+        let deadline = ContinuousClock.now.advanced(by: .seconds(5))
+        var frame = next.frame
+        var stableSince = ContinuousClock.now
+        while stableSince.duration(to: .now) < .seconds(1) {
+            guard ContinuousClock.now < deadline else { return XCTFail("Email action did not settle") }
+            try await Task.sleep(for: .milliseconds(150))
+            let current = next.frame
+            if current != frame || !next.isHittable || !next.isEnabled {
+                frame = current
+                stableSince = .now
+            }
+        }
+        next.tap()
+        let field = app.textFields["mobile-login-invitation"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertTrue(next.isEnabled)
+        field.tap()
+        field.typeText("https://app.startupbot.ai/")
+        XCTAssertFalse(next.isEnabled)
+        field.typeText("K7N3Q8TX52")
+        XCTAssertTrue(next.isEnabled)
+        XCTAssertFalse(app.secureTextFields["mobile-login-password"].exists)
+    }
+
+    @MainActor
     func testOfflineComputerAllowsStandaloneSignIn() {
         let app = XCUIApplication()
         app.launchArguments = [

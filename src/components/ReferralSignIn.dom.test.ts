@@ -2,9 +2,9 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import entry from "../../cloudflare/browser-app/referral-entry.json";
-import login from "../../cloudflare/startupbot-accounts/referral-login.json";
-import factors from "../../cloudflare/startupbot-accounts/referral-factor.json";
+import entry from "../../shared/friend-invites/referral-entry.json";
+import login from "../../shared/friend-invites/referral-login.json";
+import factors from "../../shared/friend-invites/referral-factor.json";
 import { referralSignIn } from "./ReferralSignIn";
 
 vi.mock("@/lib/i18n", () => ({ activeLocale: () => "fa", loadLocale: async () => {} }));
@@ -136,6 +136,20 @@ it.each([
   expect(alert).toContain(http === 401 ? login.fa[4] : http === 429 ? factors.fa[3] : message);
   expect(form.querySelector<HTMLButtonElement>("[data-primary]")!.disabled).toBe(false);
   expect(location.replace).not.toHaveBeenCalled();
+});
+
+it.each([false, true])("retains dashboard intent on the account fallback and stays put on identity conflict (overview=%s)", async overview => {
+  const suffix = overview ? "&view=overview" : "";
+  history.replaceState(null, "", route + suffix);
+  const reload = vi.spyOn(location, "reload").mockImplementation(() => {});
+  const form = await emailForm();
+  expect(document.querySelector<HTMLAnchorElement>("a")?.hash).toBe("#referrals=fa" + suffix);
+  request.mockResolvedValueOnce(new Response(null, { status: 409 }));
+  await act(async () => form.requestSubmit());
+  expect(form.querySelector('[role="alert"]')?.textContent).toContain(entry.fa[3]);
+  expect(location.search).toBe("?lang=fa" + suffix);
+  expect(location.replace).not.toHaveBeenCalled();
+  expect(reload).not.toHaveBeenCalled();
 });
 
 it("releases a stalled request and ignores its late response during a retry", async () => {

@@ -1,4 +1,5 @@
 import { retireShops } from "./zalo-lifecycle";
+import { continueReferrals, issueHandoff } from "./referral-handoff";
 import { referralDashboard } from "./referral-dashboard";
 import { drainNotices } from "./referral-notices";
 import { expireReferrals, referralProfile, serviceKey, type InviteEnv } from "./referrals";
@@ -15,7 +16,8 @@ const methods = new Map([
   ["/api/auth/sign-out","POST"], ["/api/auth/revoke-sessions","POST"],
   ["/api/auth/get-session","GET"], ["/api/auth/list-sessions","GET"],
   ["/api/auth/revoke-session","POST"], ["/api/auth/revoke-other-sessions","POST"],
-  ["/v1/referrals","POST"], ["/v1/connections/zalo","POST"], ["/v1/connections/business","POST"],
+  ["/v1/referral-sources","POST"], ["/v1/referrals","POST"], ["/v1/connections/zalo","POST"], ["/v1/connections/business","POST"],
+  ["/account/referrals","POST"],
   ["/v1/friend-referral","POST"], ["/v1/friend-invites","POST"], ["/v1/discovery","POST"], ["/v1/me","GET"], ["/v1/mobile-schedule-proof","POST"], ["/v1/mobile-schedule-proof/check","POST"],
 ]);
 
@@ -28,6 +30,7 @@ export default {
       if (url.origin !== env.BETTER_AUTH_URL) return errorResponse(404,"not_found");
       if (input.headers.has("Origin") && input.headers.get("Origin") !== url.origin) return errorResponse(403,"origin_denied");
       if (input.method === "POST" && input.headers.get("sec-fetch-site") === "cross-site") return errorResponse(403,"origin_denied");
+      if (input.method === "GET" && url.pathname === "/account/referrals") return continueReferrals(input);
       if (input.method === "GET" && url.pathname === "/v1/discovery/pin") {
         return Response.json({ href: await readPin(env.DB, url.searchParams.get("lang") ?? "") }, {
           headers: { "cache-control": "public, max-age=30", "x-content-type-options": "nosniff" },
@@ -38,8 +41,24 @@ export default {
           !isSecurityRoute(url.pathname, input.method) && !isExtensionRoute(url.pathname, input.method))
         return errorResponse(404, "not_found");
       const req = await withBoundedRequestBody(input);
+      if (url.pathname === "/v1/referral-sources") {
+        if (url.search || ["origin","authorization","cookie"].some(name=>req.headers.has(name)) ||
+            !serviceKey(env.STARTUPBOT_REFERRAL_SERVICE_KEY,req.headers.get("x-startupbot-referral")) ||
+            !serviceKey(env.STARTUPBOT_FRIEND_REPORT_KEY,req.headers.get("x-startupbot-friend-report")))
+          return errorResponse(404,"not_found");
+        const codes = await readBoundedJSON(req,2048);
+        if (!Array.isArray(codes) || !codes.length || codes.length>50 ||
+            !codes.every(code=>typeof code==="string" && /^(?:[A-Z][A-Z0-9]{8}[0-9]|[a-f0-9]{24})$/.test(code)))
+          return errorResponse(400,"invalid_request");
+        const rows = await env.DB.prepare(`SELECT code,owner FROM sb_friend_codes
+          WHERE code IN (${codes.map(()=>"?").join(",")}) AND EXISTS
+            (SELECT 1 FROM sb_friend_joins j WHERE j.code=sb_friend_codes.code)`)
+          .bind(...codes).all<{code:string;owner:string|null}>();
+        return json(rows.results);
+      }
       const language = req.headers.get("x-inbox-language") === "en" ? "en" : "vi";
       const auth = createAuth(env,ctx,{authBaseURL:url.origin,allowedOrigins:new Set([url.origin]),emailFrom:env.EMAIL_FROM},crypto.randomUUID(),"StartupBot",language);
+      if (url.pathname === "/account/referrals") return await issueHandoff(req,env,auth);
       if (url.pathname === "/v1/referrals") return await referralDashboard(req,env,auth);
       if (url.pathname === "/v1/friend-invites" || url.pathname === "/v1/friend-referral")
         return await inviteFriend(req, env, auth, ctx, url.pathname === "/v1/friend-referral");
@@ -98,3 +117,4 @@ export default {
 };
 export { ZaloOwnerStatus } from "./zalo-owner";
 export { LegacySignIn } from "./legacy";
+export { ReferralPortal } from "./referral-portal";

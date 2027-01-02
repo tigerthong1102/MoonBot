@@ -296,7 +296,7 @@ function pendingProfile() {
 
 async function returnedCheckout(read, run) {
   const before = window.location.href;
-  window.history.replaceState(null, "", "/?checkout=returned");
+  window.history.replaceState(null, "", "/?checkout=returned&lang=vi");
   const requests = [];
   vi.useFakeTimers();
   try {
@@ -334,8 +334,8 @@ it("treats a checkout return as a bounded read-only wait and displays the verifi
       expect(document.querySelector("#draft").hidden).toBe(true);
       await vi.advanceTimersByTimeAsync(90000);
       expect(requests).toEqual([
-        ["/account", {}],
-        ["/account", { view: "pending-buyer" }],
+        ["/account", { referralLocale: "vi" }],
+        ["/account", { referralLocale: "vi", view: "pending-buyer" }],
       ]);
       expect(document.querySelector("#summary").textContent).toContain("Đang hoạt động");
       expect(document.querySelector("#workspace").hidden).toBe(false);
@@ -589,6 +589,27 @@ it("does not present an unresolved adjustment as a final balance", async () => {
   await vi.waitFor(() => expect(document.querySelector(".receipt")?.textContent).toContain("Đang kiểm tra"));
   expect(document.querySelector(".receipt").textContent).not.toContain("Còn lại");
   expect(document.querySelector(".receipt dd").textContent).toBe("$22.95");
+});
+
+it("shows one localized friend balance across policy changes", async () => {
+  const row = { friend: true, state: "approved", amount: 190, minimumCents: 20000 };
+  const profile = {
+    ...pendingProfile(),
+    state: "none",
+    paddlePending: undefined,
+    referrals: [{ ...row, policy: 3 }, { ...row, policy: 2 }],
+    commissionSummary: [{ ...row, amount: 380 }],
+    referralLabels: {
+      tag: "vi", dir: "ltr", dashboard: "Giới thiệu", balance: "Số dư hoa hồng",
+      firstMinimum: "Tối thiểu", noMinimum: "Lần sau", payoutRequirements: "Xác minh",
+      amounts: { 380: "3,80 USD", 20000: "200 USD" },
+    },
+  };
+  await start(async () => Response.json(profile));
+  const cards = () => [...document.querySelectorAll("#referral article")];
+  await vi.waitFor(() => expect(cards()).toHaveLength(1));
+  expect(cards()[0].textContent).toContain("Số dư hoa hồng · 3,80 USD");
+  expect(cards()[0].textContent).toContain("Tối thiểu · 200 USD");
 });
 
 it("keeps separate commission minimums, method holds and recorded reversals visible", async () => {

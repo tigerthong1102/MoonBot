@@ -5,10 +5,21 @@ struct CompanyOwner: Equatable, Sendable {
     let account: String
     let historyGeneration: Int
 
+    private struct Changed: Error {}
+
+    func verify(expected: CompanyOwner?) throws {
+        guard !account.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, historyGeneration >= 0 else {
+            throw URLError(.cannotParseResponse)
+        }
+        if let expected, self != expected {
+            throw URLError(.cannotParseResponse, userInfo: [NSUnderlyingErrorKey: Changed()])
+        }
+    }
+
     static func requiresVerification(after error: Error) -> Bool {
         switch error {
         case let error as URLError where error.code == .cannotParseResponse:
-            return true
+            return error.userInfo[NSUnderlyingErrorKey] is Changed
         case APIError.status(code: 409, message: "account_changed"),
              APIError.status(code: 409, message: "history_changed"):
             return true

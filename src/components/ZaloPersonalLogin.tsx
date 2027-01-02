@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { serverFetch } from "@/lib/relay-server";
 import { useEffect, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
@@ -109,7 +110,7 @@ export function ZaloPersonalLogin() {
       <button type="button" className="ui-button justify-self-start" disabled={busy || !confirmed} onClick={() => void save()}>{t("zaloPersonal.save")}</button></>}
     {status?.state === "saved" && <p role="status">{t("zaloPersonal.saved")}</p>}
     {!failed && (status?.state === "failed" || status?.state === "expired") && <p role="alert">{t("zaloPersonal.failed")}</p>}
-    {attempt && <button type="button" className="ui-button justify-self-start" disabled={busy} onClick={cancel}>{t("zaloPersonal.close")}</button>}
+    {attempt && <button type="button" className="ui-button justify-self-start" disabled={busy} onClick={cancel} title={t("zaloPersonal.close")}><ActionIcon label={t("zaloPersonal.close")} name="X" /></button>}
     {accounts.length > 0 && <ZaloPersonalRuntime accounts={accounts} />}
   </section>;
 }

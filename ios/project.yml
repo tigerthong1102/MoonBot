@@ -58,6 +58,9 @@ targets:
       - path: ../shared/animal-library
         type: folder
         buildPhase: resources
+      - path: ../public/tinyasr
+        type: folder
+        buildPhase: resources
       - path: ../public/animals
         type: folder
         buildPhase: resources
@@ -85,6 +88,7 @@ targets:
           STARTUPBOT_PUSH_ENV: development
         Release:
           STARTUPBOT_PUSH_ENV: production
+          STARTUPBOT_AI_BILLING_ORIGIN: https://app.startupbot.ai
     entitlements:
       path: App/StartupBot.entitlements
       properties:

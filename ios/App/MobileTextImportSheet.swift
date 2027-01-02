@@ -13,8 +13,19 @@ struct MobileTextImportSheet: View {
     @State private var image: CGImage?
     @State private var busy = false
     @State private var showingOriginal = false
-    @State private var error: LocalizedStringKey?
-    let add: (String) throws -> Void
+    @State private var error: Text?
+    private let sizeError: Text
+    private let add: (String, String) throws -> Void
+
+    init(add: @escaping (String) throws -> Void) {
+        sizeError = Text("The file and draft together must fit within 8 KiB.")
+        self.add = { _, text in try add(text) }
+    }
+
+    init(addNamed: @escaping (String, String) throws -> Void) {
+        sizeError = Text("Attachments exceed the limit. Remove a file or use smaller photos.", tableName: "DirectChat")
+        self.add = addNamed
+    }
 
     var body: some View {
         NavigationStack {
@@ -29,7 +40,7 @@ struct MobileTextImportSheet: View {
                     }
                 }
                 if busy { ProgressView() }
-                if let error { Text(error).foregroundStyle(.red) }
+                if let error { error.foregroundStyle(.red) }
                 if let text {
                     if let image {
                         Section("Original page") {
@@ -44,7 +55,9 @@ struct MobileTextImportSheet: View {
                     }
                     Section("Preview") { Text(verbatim: text) }
                     Button {
-                        do { try add(text) }
+                        guard let file else { return }
+                        let label = file.lastPathComponent + (pdf == nil ? "" : " · " + String(page + 1))
+                        do { try add(label, text) }
                         catch { show(error) }
                     } label: {
                         if image != nil { Text("Add text from page \(page + 1) to draft") }
@@ -108,16 +121,16 @@ struct MobileTextImportSheet: View {
     private func show(_ failure: Error) {
         if let issue = failure as? MobilePDFPage.Problem {
             switch issue {
-            case .invalid: error = "Choose a readable, unencrypted PDF that allows copying."
-            case .limit: error = "PDF limit exceeded. Choose a smaller document or page."
-            case .unsupportedPage: error = "This page could not be imported as text. Choose another page."
+            case .invalid: error = Text("Choose a readable, unencrypted PDF that allows copying.")
+            case .limit: error = Text("PDF limit exceeded. Choose a smaller document or page.")
+            case .unsupportedPage: error = Text("This page could not be imported as text. Choose another page.")
             }
         } else if let problem = failure as? MobileTextDraft.Problem, problem == .tooLarge {
-            error = "The file and draft together must fit within 8 KiB."
+            error = sizeError
         } else if file?.pathExtension.lowercased() == "pdf" {
-            error = "Choose a readable, unencrypted PDF that allows copying."
+            error = Text("Choose a readable, unencrypted PDF that allows copying.")
         } else {
-            error = "Choose a nonempty UTF-8 .txt, .md or .csv file."
+            error = Text("Choose a nonempty UTF-8 .txt, .md or .csv file.")
         }
     }
 }
@@ -143,7 +156,7 @@ private struct OriginalPDFPage: View {
             }
             .navigationTitle("Original page")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { SheetDoneButton { dismiss() } } }
         }
     }
 }

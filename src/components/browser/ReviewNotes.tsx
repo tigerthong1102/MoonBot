@@ -3,9 +3,8 @@ import { api } from "@/state/api";
 import { t } from "@/lib/i18n";
 import { randomUuid } from "@/lib/random-uuid";
 import { REVIEW_PATH, validReview } from "../../../shared/workspace-review";
+import { notifyReviewSaved } from "@/lib/review-updates";
 import type { Note } from "./evidence-batch";
-
-export const boardChanged = "startupbot-workspace-review-changed";
 
 export function selectedComments(notes: Note[]) {
   return notes.flatMap(note => {
@@ -41,7 +40,7 @@ export function ReviewNotes({ notes }: { notes: Note[] }) {
         const response = await api<unknown>(REVIEW_PATH, { ...init, method: "POST", body: JSON.stringify(next) });
         if (!validReview(response) || !additions.every(a => response.notes.some(n => n.id === a.id))) throw Error();
       }
-      window.dispatchEvent(new Event(boardChanged));
+      notifyReviewSaved(true);
       if (!controller.signal.aborted) setState("saved");
     } catch {
       if (!controller.signal.aborted) setState("failed");

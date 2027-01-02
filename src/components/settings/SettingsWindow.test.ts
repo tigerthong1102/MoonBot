@@ -1,8 +1,9 @@
 // Modified for StartupBot.
 import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "@/lib/i18n";
+import * as media from "@/lib/use-media-query";
 import type { AppSettingsSection } from "@/state/store";
 import type { Switch } from "../SettingsPrimitives";
 
@@ -33,7 +34,7 @@ import { SettingsModal } from "../SettingsModal";
 import { preloadSettingsPages } from "./pages/SettingsPageBody";
 import { profileMenuItems } from "../SidebarProfileMenu";
 
-beforeAll(() => preloadSettingsPages());
+await preloadSettingsPages();
 
 const COMPANION = { state: () => new Promise(() => {}) };
 const desktopHere = (extra: Record<string, unknown> = {}) => ({ ogb: { platform: "darwin", companion: COMPANION, environments: { state: () => new Promise(() => {}) }, ...extra } });
@@ -53,6 +54,25 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); setLocale("en"); });
 
 const render = (section: AppSettingsSection = fixture.section) => { fixture.section = section; return renderToStaticMarkup(createElement(SettingsModal)); };
+
+it("keeps a wrapping usage title between two named icon controls on a phone", () => {
+  const narrow = vi.spyOn(media, "useMediaQuery").mockImplementation((query, fallback) => query === media.PHONE_LAYOUT || !!fallback);
+  try {
+    for (const width of [390, 320, 360]) {
+      vi.stubGlobal("window", { ...desktopHere(), innerWidth: width });
+      const html = render("usage");
+      const header = html.slice(html.indexOf("data-settings-back"), html.indexOf("</h2>"));
+      expect(header).toContain('aria-label="Back"');
+      expect(header).toContain("h-11");
+      expect(header).toContain("w-11");
+      expect(header).toContain("Usage and limits");
+      expect(header).not.toContain("truncate");
+      expect(html).toContain('aria-label="Close settings"');
+    }
+  } finally {
+    narrow.mockRestore();
+  }
+});
 const navPages = (html: string) => [...html.matchAll(/data-settings-page="([a-z]+)"/g)].map((match) => match[1]);
 
 describe("AI plan access in Account settings", () => {
@@ -72,6 +92,7 @@ describe("AI plan access in Account settings", () => {
         expect(html).toContain(block);
         expect(html).toContain('data-plan-browser=""');
         expect(html).toContain('data-billing-browser=""');
+        expect(html).not.toContain('data-credits-browser=""');
         expect(html.match(/title="Open in browser · billing-test\.startupbot\.ai"/g)).toHaveLength(2);
         expect(html).toContain('href="' + origin + '/?lang=en#billing" target="_blank" rel="noopener noreferrer"');
         expect(html).toContain("Compare plans");
@@ -80,6 +101,46 @@ describe("AI plan access in Account settings", () => {
         expect(html).not.toContain("127.0.0.1:8537");
       }
     }
+  });
+
+  it.each(["https://billing.startupbot.ai", "https://app.startupbot.ai"])("keeps price comparison inside local settings for %s", portal => {
+    vi.stubEnv(flag, portal);
+    const openExternal = vi.fn(), openBilling = vi.fn();
+    vi.stubGlobal("window", desktopHere({ openExternal, paidPlanChat: { status: vi.fn(), openBilling } }));
+    for (const advanced of [false, true]) {
+      fixture.advanced = advanced;
+      const html = render("plan");
+      expect(html.match(/data-ai-tier="/g)).toHaveLength(6);
+      expect(html).toContain("Billing and invoices");
+      expect(html).toContain("Buy Startup AI Credit");
+      expect(html).not.toContain("app.startupbot.ai/billing");
+      expect(html).not.toContain("billing.startupbot.ai");
+      const account = render("account");
+      expect(account).toContain("Compare plans");
+      expect(account).not.toContain("app.startupbot.ai/billing");
+      expect(account).not.toContain('data-ai-tier=');
+    }
+    fixture.admin = false;
+    expect(render("plan")).not.toContain('data-ai-tier=');
+    expect(openExternal).not.toHaveBeenCalled();
+    expect(openBilling).not.toHaveBeenCalled();
+  });
+
+  it("opens AI billing, comparison and credit information without Cloud pairing", () => {
+    vi.stubEnv(flag, origin);
+    vi.stubGlobal("window", desktopHere({ paidPlanChat: { status: vi.fn() } }));
+    const html = render("plan");
+    expect(html).toContain('data-settings-page-open="plan"');
+    expect(html.match(/data-credits-browser=""/g)).toHaveLength(1);
+    expect(html).toContain("Buy Startup AI Credit");
+    expect(html).not.toContain("Add AI credits");
+    expect(html.match(/data-billing-browser=""/g)).toHaveLength(1);
+    expect(html.match(/data-plan-browser=""/g)).toHaveLength(1);
+    expect(html).toContain('href="' + origin + '/?lang=en#billing"');
+    expect(html).toContain('href="' + origin + '/?lang=en#plans"');
+    expect(render("account")).not.toContain('data-credits-browser=""');
+    fixture.admin = false;
+    expect(render("plan")).not.toContain('data-credits-browser=""');
   });
 
   it("hides an absent, untrusted or noncanonical portal without falling back to the test wallet", () => {

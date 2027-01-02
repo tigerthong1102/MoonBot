@@ -140,6 +140,7 @@ function kenLabels(tag) {
       if (pack[key]) fields["kenGoal.company." + action] = pack[key];
     }
     if (pack["native.company.previewLanguage"]) fields["kenGoal.company.prompt"] = pack["native.company.previewLanguage"];
+    if (pack["native.common.cancel"]) fields["kenGoal.company.cancel"] = pack["native.common.cancel"];
     return fields;
   };
   const selected = nativeLanguage(tag);

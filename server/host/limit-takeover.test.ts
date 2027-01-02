@@ -618,6 +618,101 @@ it("sends a signed-out AI's turns only to the backups a turn its AI never starte
   expect(instance.heldAtStart(KAI, on("claude", "claude-opus-5-5"))).toEqual({ scope: "signed-out" });
 });
 
+describe("a conversation moved from Go to Zen while its monthly window was full", () => {
+  const from = on("opencode", "opencode-go/kimi-k2");
+  const to = on("opencode", "opencode/big-pickle");
+  const end = NOW + 24 * HOUR;
+  function moved() {
+    const dir = freshDir();
+    let now = NOW;
+    const makeClock = () => new LimitResetClock({
+      accounts: () => [{ id: "opencode", name: "OpenCode", driver: "opencode", environment: {} }],
+      now: () => now, loadUsage: async () => { throw Error("offline"); },
+    });
+    let clock = makeClock();
+    const usage = (monthly?: number, at = now) => clock.noteUsage({
+      fetchedAt: new Date(at).toISOString(),
+      providers: [{ id: "opencode", name: "OpenCode", driver: "opencode", ok: true, error: null,
+        ...parseOpenCodeUsage({ usage: {
+          rolling: { percent: 12, resetsAt: new Date(NOW + HOUR).toISOString() },
+          ...(monthly !== undefined ? { monthly: { percent: monthly, resetsAt: new Date(end).toISOString() } } : {}),
+        } }) }],
+    });
+    const blockedUntil = (id: string, model?: string) => clock.blockedUntil(id, model);
+    const switchBack = vi.fn(() => true);
+    const create = () => new LimitFailovers({
+      file: join(dir, "limit-failovers.json"), now: () => now, blockedUntil,
+      meterReading: (id, model) => clock.failoverMeter(id, model),
+      threadModel: () => to, switchBack, note: () => {}, engineName: id => id,
+    });
+    let failovers = create();
+    usage(100);
+    const { instance } = takeover({
+      engines: () => [engine("opencode", "opencode", [from.model, to.model])], chosen: () => [to], blockedUntil,
+      resetAt: (id, model) => clock.resetAt(id, model), holdScope: (id, model) => clock.holdScope(id, model),
+      meterOnly: (id, model) => clock.meterOnly(id, model), record: row => failovers.record(row),
+    }, dir);
+    const held = instance.heldAtStart(KAI, from);
+    expect(held).toEqual({ scope: "model", resetsAt: end });
+    instance.carriedOn(KAI, "t1", from, to, held!);
+    expect(failovers.list()[0]).toMatchObject({ meter: true, resetsAt: end, meterWindows: ["opencode/monthly"] });
+    return {
+      at: (time: number) => { now = time; }, usage, switchBack, refresh: () => failovers.refreshMeters(),
+      offline: () => clock.refresh(true), blocked: () => blockedUntil(from.instanceId, from.model),
+      restart: () => { clock = makeClock(); failovers = create(); },
+      restore: () => failovers.restore("kai", "t1"),
+    };
+  }
+
+  it("keeps the known reset after a failed poll and a restart until the deadline", async () => {
+    const f = moved();
+    f.at(NOW + 60_000);
+    await f.offline();
+    expect(f.blocked()).toBeNull();
+    expect(f.restore()).toBe(false);
+    f.restart();
+    f.at(end - 1);
+    expect(f.restore()).toBe(false);
+    expect(f.switchBack).not.toHaveBeenCalled();
+    f.at(end);
+    expect(f.restore()).toBe(true);
+    expect(f.switchBack).toHaveBeenCalledTimes(1);
+  });
+
+  it("remembers a recovered window for a later turn and honours a subsequent hold", () => {
+    for (const blockedAgain of [false, true]) {
+      const f = moved();
+      f.at(NOW + 60_000);
+      f.usage(0);
+      f.refresh();
+      if (blockedAgain) {
+        f.at(NOW + 120_000);
+        f.usage(100);
+        f.refresh();
+      }
+      f.at(NOW + 7 * 60_000);
+      f.restart();
+      expect(f.restore()).toBe(!blockedAgain);
+    }
+  });
+
+  it("returns early only on a fresh reading that includes the held Go window", () => {
+    const f = moved();
+    f.restart();
+    f.at(NOW + 60_000);
+    f.usage(10, NOW - 1);
+    expect(f.restore()).toBe(false);
+    f.usage();
+    expect(f.restore(), "a healthy rolling window cannot certify the month").toBe(false);
+    f.usage(100);
+    expect(f.restore()).toBe(false);
+    f.usage(0);
+    expect(f.restore()).toBe(true);
+    expect(f.restore()).toBe(false);
+    expect(f.switchBack).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("a conversation moved off Codex while its window was full", () => {
   const rolling = (credits?: unknown) => ({ fetchedAt: new Date(NOW).toISOString(), providers: [{ id: "codex", name: "Codex", driver: "codex", ok: true, error: null, ...parseCodexUsage({
     rate_limit: { secondary_window: { used_percent: 100, limit_window_seconds: 7 * 86400, reset_at: Math.floor((NOW + 90 * HOUR) / 1000) } },
@@ -632,12 +727,14 @@ describe("a conversation moved off Codex while its window was full", () => {
     if (refused) clock.noteLimit("codex", NOW + 2 * HOUR);
     let current = on("claude", "claude-sonnet-5");
     const failovers = new LimitFailovers({ file: join(dir, "limit-failovers.json"), now: () => now.at, blockedUntil: (id, model) => clock.blockedUntil(id, model),
+      meterReading: (id, model) => clock.failoverMeter(id, model),
       threadModel: () => current, switchBack: (row) => { current = row.from; return true; }, note: () => {}, engineName: (id) => NAMES[id] ?? id });
     const { instance } = takeover({ chosen: () => [on("claude", "claude-sonnet-5")], blockedUntil: (id, model) => clock.blockedUntil(id, model),
+      holdScope: (id, model) => clock.holdScope(id, model),
       resetAt: (id, model) => clock.resetAt(id, model), meterOnly: (id, model) => clock.meterOnly(id, model), record: (row) => failovers.record(row), now: () => now.at }, dir);
     const codexOn = on("codex", "gpt-6");
     const held = instance.heldAtStart(KAI, codexOn);
-    expect(held).toMatchObject({ scope: "engine" });
+    expect(held).toMatchObject({ scope: refused ? "engine" : "model" });
     instance.carriedOn(KAI, "t1", codexOn, on("claude", "claude-sonnet-5"), held!);
     current = on("claude", "claude-sonnet-5");
     return { clock, failovers, instance, now, codexOn, held: held! };

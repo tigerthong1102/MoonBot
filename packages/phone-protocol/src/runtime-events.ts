@@ -74,11 +74,26 @@ export type RuntimeEvent = RuntimeEventBase &
          * again repeats nothing. */
         unsent?: true;
         cost?: number | null;
+        /** Decimal subtotal when numeric rounding would lose receipt precision. */
+        costUsdExact?: string;
+        /** At least one round omitted token counts. Known counts are a subtotal. */
+        usageIncomplete?: true;
+        /** For mixed receipts, cost stays null. Only the rounds without a provider charge need pricing. */
+        partialCost?: {
+          reported: { cost: number; costUsdExact?: string };
+          unpriced: { input: number; output: number; cachedInput: number } | null;
+        };
+        /** Measured spend for the cap when a full price is missing, independent of token coverage. */
+        capCostUsd?: number;
+        /** Decimal precision of the measured subtotal, independent of the full turn price. */
+        capCostUsdExact?: string;
         denials?: string[];
         /** THIS turn's token total, as the provider reports it at the end: the
          * one figure the harness accumulates. thread.token-usage.updated means
-         * something different per driver and must never be summed. */
-        usage?: { input: number; output: number; cachedInput?: number };
+         * something different per driver and must never be summed. When partial
+         * is true, one or more calls omitted input or output and these totals
+         * count only the calls that reported both. */
+        usage?: { input: number; output: number; cachedInput?: number; partial?: boolean };
       }
     | {
         /** A resumable terminal: the turn exhausted its model/tool budget and
@@ -215,6 +230,8 @@ export type RuntimeEvent = RuntimeEventBase &
       }
     | {
         type: "thread.token-usage.updated"; input: number; output: number; cachedInput?: number;
+        /** A context reading without a token report. The zero input and output fields are placeholders. */
+        contextOnly?: true;
         /** What the model's window held on the most recent model call — the
          * whole prompt, cache reads included — and the window's size when the
          * driver knows it. The figure that predicts the next message's cost. */

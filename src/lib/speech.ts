@@ -2,6 +2,7 @@ import { DEEPSEEK_RECORDING_MAX_MS } from "../../shared/deepseek-voice";
 import { keyEntry, savedState, type KeyId } from "@/components/keys/key-catalog";
 import type { LocaleKey } from "@/locales";
 import type { ConfigStatus } from "@/state/store";
+import { stopTinyDictation } from "./tiny-dictation";
 import { desktopCapabilitiesNow } from "./desktop";
 import { fishSpeech, type SpeechBridge } from "./fish-speech";
 
@@ -53,8 +54,26 @@ export function speechBridge(config: ConfigStatus | null | undefined): SpeechBri
 /** The page's recorder hears a clip only at its end, so stopping the mic must finish it. */
 export const recordsClips = (bridge: SpeechBridge | Window["ogb"]) => bridge === fishSpeech || bridge === deepseekSpeech;
 
+const composers = new Set<() => void>();
+const observers = new Set<() => void>();
+export const composerListening = () => composers.size > 0;
+export function observeComposerListening(observer: () => void) {
+  observers.add(observer);
+  return () => { observers.delete(observer); };
+}
+export function registerComposerListening(revoke: () => void) {
+  composers.add(revoke);
+  for (const notify of observers) notify();
+  return () => {
+    composers.delete(revoke);
+    for (const notify of observers) notify();
+  };
+}
+
 /** Stops whichever bridge is listening, for a caller that cannot know which one started. */
 export function stopListening(): void {
+  for (const revoke of composers) revoke();
+  stopTinyDictation();
   void fishSpeech.speechStop();
   void globalThis.window?.ogb?.speechStop?.();
 }

@@ -142,15 +142,29 @@ extension Session {
 
 struct PlanChatLink: View {
     let connectionID: String
+    var plan: String? = nil
+    var plus: MobilePlusEntry? = nil
 
     var body: some View {
         NavigationLink {
-            AccountUsageView(connectionID: connectionID)
+            if let plus {
+                MobilePlusChat(entry: plus)
+            } else if plan == nil {
+                PlanOnlyChat(connectionID: connectionID)
+            } else {
+                AccountUsageView(connectionID: connectionID, fromChat: true)
+            }
         } label: {
-            Label("Chat", systemImage: "bubble.left.and.bubble.right")
-                .frame(minHeight: CompanionSpacing.tapTarget)
+            Label {
+                HStack(spacing: CompanionSpacing.tight) {
+                    Text("Chat")
+                    if let title = plus?.plan.displayName ?? plan { Text(verbatim: "· " + title) }
+                }
+            } icon: { Image(systemName: "bubble.left.and.bubble.right") }
+            .font(CompanionType.content)
+            .frame(minHeight: CompanionSpacing.tapTarget)
         }
-        .accessibilityHint(Text("Balance and usage", tableName: "StartupBotMobile"))
+        .accessibilityHint(Text("Choose a model for this thread"))
         .accessibilityIdentifier("plan-chat-link")
     }
 }
@@ -290,6 +304,8 @@ struct HomeChatStarter: View {
                 if !focused.wrappedValue || capturing {
                     Button(action: toggleDictation) {
                         Image(systemName: capturing ? "stop.fill" : "mic")
+                            .opacity(dictation.isStarting ? 0 : 1)
+                            .overlay { if dictation.isStarting { ProgressView().controlSize(.small) } }
                             .foregroundStyle(capturing ? Color.red : Color.primary)
                             .frame(width: CompanionSpacing.tapTarget, height: CompanionSpacing.tapTarget)
                             .contentShape(Rectangle())
@@ -387,7 +403,13 @@ struct HomeChatStarter: View {
         guard ready, !requiresReview, let context = session.homeLaunchContext else { return }
         focused.wrappedValue = false
         speechContext = context
-        dictation.toggle(capturing: draft)
+        let original = draft
+        dictation.toggle(capturing: original) {
+            guard speechContext == context, session.homeLaunchContext == context, session.status == .live,
+                  !launching, importing == nil, draft == original, !requiresReview,
+                  !(session.isMobileAccount && session.homeChief?.currentTaskBusy == true) else { return .cancelled }
+            return .ready
+        }
     }
 
     private func addAttachment(_ source: HomeChatLaunch.FileSource) {
@@ -483,7 +505,7 @@ struct HomeChiefWelcome: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { editingAvatar = false }
+                        SheetDoneButton { editingAvatar = false }
                     }
                 }
             }

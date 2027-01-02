@@ -43,9 +43,13 @@ struct PDFHostStartup {
     let deadline: ContinuousClock.Instant
     private(set) var recoveryAt: ContinuousClock.Instant?
 
-    init(now: ContinuousClock.Instant) {
+    static func loadingHost(at now: ContinuousClock.Instant) -> Self {
+        Self(now: now, initialRecoveryDelay: .seconds(45))
+    }
+
+    init(now: ContinuousClock.Instant, initialRecoveryDelay: Duration = .seconds(60)) {
         deadline = now.advanced(by: .seconds(120))
-        recoveryAt = now.advanced(by: .seconds(60))
+        recoveryAt = now.advanced(by: initialRecoveryDelay)
     }
 
     mutating func committed(at now: ContinuousClock.Instant) {
@@ -75,13 +79,17 @@ final class PDFSandboxRunner: NSObject, WKURLSchemeHandler, WKNavigationDelegate
     private var web: WKWebView?
     private var pending: CheckedContinuation<Output, Error>?
     private var timer: Task<Void, Never>?
-    private var deadline: ContinuousClock.Instant?
     private var startup: PDFHostStartup?
-    private var recovery: Task<Void, Never>?
+    private var startupWatch: Task<Void, Never>?
+    private var deadline: ContinuousClock.Instant?
     private var stopTimer: Task<Void, Never>?
     private var finishing = false
     private enum Phase: String { case loading, startingWorker, processing }
     private var phase = Phase.loading
+    private static let entry = URL(string: "startupbotpdf://bundle/index.html")!
+    private let logger = Logger(subsystem: "ai.startupbot.ios", category: "PDF")
+    private var operation: String { page == nil ? "open" : "preview" }
+    private var loadStage = "requested"
     private var pixels = Data()
 
     private init(data: Data, page: Int?) { self.data = data; self.page = page }
@@ -99,52 +107,52 @@ final class PDFSandboxRunner: NSObject, WKURLSchemeHandler, WKNavigationDelegate
             try await withCheckedThrowingContinuation { continuation in
                 guard !Task.isCancelled else { continuation.resume(throwing: CancellationError()); return }
                 pending = continuation
-                let startup = PDFHostStartup(now: .now)
+                guard let file = Bundle.module.url(forResource: "host.js", withExtension: nil, subdirectory: "PdfSandbox"),
+                      let host = try? String(contentsOf: file, encoding: .utf8), !host.isEmpty else {
+                    finish(.failure(MobilePDFPage.Problem.invalid)); return
+                }
+                let startup = PDFHostStartup.loadingHost(at: .now)
                 self.startup = startup
                 armTimer(until: startup.deadline)
-                scheduleRecovery()
-                loadHost()
+                loadHost(host)
+                // Only replace an inert page. No worker, PDF bytes or independent second deadline.
+                guard pending != nil, phase == .loading else { return }
+                startupWatch = Task { [weak self] in
+                    while let next = self?.startup?.recoveryAt {
+                        do { try await Task.sleep(until: next, clock: .continuous) } catch { return }
+                        guard !Task.isCancelled, let self, self.pending != nil, !self.finishing,
+                              self.phase == .loading, self.checkDeadline() else { return }
+                        guard self.startup?.claimRecovery(at: .now) == true else { continue }
+                        self.logger.notice("Replacing stalled PDF host during \(self.operation, privacy: .public) at \(self.loadStage, privacy: .public)")
+                        self.detach()
+                        self.loadHost(host)
+                        return
+                    }
+                }
             }
         } onCancel: {
             Task { @MainActor [weak self] in self?.finish(.failure(CancellationError())) }
         }
     }
 
-    private func loadHost() {
+    private func loadHost(_ source: String) {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
-        // The parser view is deliberately detached. Keep its worker
-        // schedulable until completion or the existing hard deadline.
         if #available(macOS 14.0, iOS 17.0, *) {
             config.preferences.inactiveSchedulingPolicy = .none
         }
         config.setURLSchemeHandler(self, forURLScheme: "startupbotpdf")
         config.userContentController.add(self, name: "result")
+        config.userContentController.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentEnd,
+                                                               forMainFrameOnly: true))
         let view = WKWebView(frame: .zero, configuration: config)
         view.navigationDelegate = self
         web = view
+        loadStage = "requested"
         guard checkDeadline() else { return }
-        view.load(URLRequest(url: URL(string: "startupbotpdf://bundle/index.html")!))
-    }
-
-    private func scheduleRecovery() {
-        recovery?.cancel()
-        guard let next = startup?.recoveryAt else { return }
-        recovery = Task { [weak self] in
-            try? await Task.sleep(until: next, clock: .continuous)
-            guard !Task.isCancelled else { return }
-            self?.recoverStalledHost()
+        guard view.load(URLRequest(url: Self.entry)) != nil else {
+            finish(.failure(MobilePDFPage.Problem.invalid)); return
         }
-    }
-
-    // Until didFinish, the host has neither a worker nor document bytes.
-    // Both views share one startup deadline. Never replay a PDF.
-    private func recoverStalledHost() {
-        guard pending != nil, !finishing, phase == .loading, checkDeadline(),
-              startup?.claimRecovery(at: .now) == true else { return }
-        discardHost()
-        Logger(subsystem: "ai.startupbot.ios", category: "PDF").notice("Replacing stalled PDF host")
-        loadHost()
     }
 
     private func armTimer(until limit: ContinuousClock.Instant) {
@@ -159,7 +167,7 @@ final class PDFSandboxRunner: NSObject, WKURLSchemeHandler, WKNavigationDelegate
 
     private func expire() {
         guard pending != nil, !finishing else { return }
-        Logger(subsystem: "ai.startupbot.ios", category: "PDF").error("PDF deadline reached during \(self.phase.rawValue, privacy: .public)")
+        logger.error("PDF deadline reached during \(self.operation, privacy: .public) at \(self.phase.rawValue, privacy: .public) / \(self.loadStage, privacy: .public)")
         finish(.failure(MobilePDFPage.Problem.limit))
     }
 
@@ -174,6 +182,7 @@ final class PDFSandboxRunner: NSObject, WKURLSchemeHandler, WKNavigationDelegate
         guard pending != nil, !finishing else { return }
         finishing = true
         timer?.cancel(); timer = nil
+        startupWatch?.cancel(); startupWatch = nil
         guard phase != .loading, let view = web else { complete(result); return }
         // Do not start another parser until WebKit confirms the worker was
         // terminated. If the page cannot acknowledge termination, fail closed.
@@ -194,12 +203,13 @@ final class PDFSandboxRunner: NSObject, WKURLSchemeHandler, WKNavigationDelegate
         guard let continuation = pending else { return }
         pending = nil
         stopTimer?.cancel(); stopTimer = nil
-        discardHost()
+        startupWatch?.cancel(); startupWatch = nil
+        startup = nil
+        detach()
         continuation.resume(with: result)
     }
 
-    private func discardHost() {
-        recovery?.cancel(); recovery = nil
+    private func detach() {
         guard let view = web else { return }
         web = nil
         view.navigationDelegate = nil
@@ -209,19 +219,8 @@ final class PDFSandboxRunner: NSObject, WKURLSchemeHandler, WKNavigationDelegate
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         guard webView === web, phase == .loading, !finishing else { return }
+        loadStage = "committed"
         startup?.committed(at: .now)
-        scheduleRecovery()
-    }
-
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        guard pending != nil, !finishing, webView === web, phase == .loading else { return }
-        guard checkDeadline() else { return }
-        recovery?.cancel(); recovery = nil
-        startup = nil
-        phase = .startingWorker
-        webView.evaluateJavaScript("window.prepare()") { [weak self] _, error in
-            if error != nil { self?.finish(.failure(MobilePDFPage.Problem.invalid)) }
-        }
     }
 
     private func dispatchPDF(_ view: WKWebView) {
@@ -243,6 +242,20 @@ final class PDFSandboxRunner: NSObject, WKURLSchemeHandler, WKNavigationDelegate
         guard checkDeadline() else { return }
         guard let payload = message.body as? [String: Any] else {
             finish(.failure(MobilePDFPage.Problem.invalid)); return
+        }
+        if payload["hostReady"] != nil {
+            guard phase == .loading, payload.count == 1, payload["hostReady"] as? Bool == true,
+                  message.frameInfo.request.url == Self.entry else {
+                finish(.failure(MobilePDFPage.Problem.invalid)); return
+            }
+            startupWatch?.cancel(); startupWatch = nil
+            startup = nil
+            phase = .startingWorker
+            loadStage = "hostReady"
+            view.evaluateJavaScript("window.prepare()") { [weak self] _, error in
+                if error != nil { self?.finish(.failure(MobilePDFPage.Problem.invalid)) }
+            }
+            return
         }
         if payload["ready"] != nil {
             guard phase == .startingWorker, payload.count == 1, payload["ready"] as? Bool == true else {
@@ -310,13 +323,12 @@ final class PDFSandboxRunner: NSObject, WKURLSchemeHandler, WKNavigationDelegate
     }
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-        let url = navigationAction.request.url
-        decisionHandler(webView === web && url?.scheme == "startupbotpdf" && url?.host == "bundle" ? .allow : .cancel)
+        decisionHandler(webView === web && phase == .loading && navigationAction.request.url == Self.entry ? .allow : .cancel)
     }
 
     func webView(_ webView: WKWebView, start urlSchemeTask: WKURLSchemeTask) {
         guard webView === web, let url = urlSchemeTask.request.url, url.scheme == "startupbotpdf", url.host == "bundle",
-              ["index.html", "host.js", "worker.js", "pdfium.js", "pdfium.wasm"].contains(url.lastPathComponent),
+              ["index.html", "worker.js", "pdfium.js", "pdfium.wasm"].contains(url.lastPathComponent),
               url.path == "/" + url.lastPathComponent,
               let resource = Bundle.module.url(forResource: url.lastPathComponent, withExtension: nil, subdirectory: "PdfSandbox"),
               let bytes = try? Data(contentsOf: resource, options: .mappedIfSafe) else {
@@ -329,6 +341,7 @@ final class PDFSandboxRunner: NSObject, WKURLSchemeHandler, WKNavigationDelegate
         ]) else {
             urlSchemeTask.didFailWithError(MobilePDFPage.Problem.invalid); return
         }
+        if url == Self.entry { loadStage = "served" }
         urlSchemeTask.didReceive(response)
         urlSchemeTask.didReceive(bytes)
         urlSchemeTask.didFinish()

@@ -226,6 +226,7 @@ export function memoryLibrary({id,content,node,t,button,request,guardEditor,pick
       const selection=group("memoryCompanies"),work=group("memoryWork");
       const approved=field("approved");
       approved.type="checkbox";
+      approved.parentElement.prepend(approved);
       approved.checked=prior?.approved ?? false;
       form.append(node("small",t("memoryExplain")));
       const validation=node("small");

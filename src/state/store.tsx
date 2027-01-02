@@ -85,7 +85,7 @@ import { useShowThreads } from "@/lib/thread-preferences";
 import { speechOwner, spokenReplyStream } from "@/lib/spoken-reply-stream";
 import { t } from "@/lib/i18n";
 export { formatTime } from "@/lib/clock-time";
-import { createBotPatchQueue, flushWhenLeaving, keepaliveFits, type BotUpdatePatch } from "./bot-patch-queue"; import { createNewTaskOnce } from "./new-task-once"; import { createNewChat, reduceNewChat, type NewChatAction, type NewChat } from "./new-chat";
+import { createBotPatchQueue, sameExecutionSettings, flushWhenLeaving, keepaliveFits, pairedAgentUpdate, type BotUpdatePatch } from "./bot-patch-queue"; import { createNewTaskOnce } from "./new-task-once"; import { createNewChat, reduceNewChat, type NewChatAction, type NewChat } from "./new-chat";
 import { liveCallFromFrame, nextLiveCallLookup } from "./live-call";
 import { isNoAiRefusal, useChatErrorClear } from "./chat-error";
 import { openLiveEvents, placeFrames, publishLiveFrame, publishMissedFrames, withoutScreenPixels } from "@/lib/live-events"; import { beginPlaceSelection, keptPlaceBots } from "@/lib/place-chat";
@@ -135,7 +135,7 @@ export type SecretRequestCardData = Omit<import("../../shared/wire").SecretReque
 
 export type ComputerControlState = { held: boolean; helpReason: string | null; help?: import("../../shared/wire").ComputerHelpRef | null };
 
-export interface Message extends Pick<import("../../shared/wire").WireMessage, "kenDecision" | "widget" | "app" | "automated" | "waitId" | "fromApp" | "pointed" | "routedBy" | "quickModel" | "automation" | "publishedPage" | "template" | "media" | "sender" | "setupSuggestion" | "settingsCard" | "emailDraft" | "draftBlock" | "helperIntro" | "kenWelcome" | "helperFollowup" | "setupOffer" | "savedSteps" | "setupChoices" | "setupChoicesPending" | "setupChoicesUpdating" | "setupRequest" | "relay" | "inbox" | "reach" | "handoffRefused" | "sentDirectly" | "doneWhen" | "checkBack" | "checkRound" | "handoff" | "bugReport" | "engineCompaction" | "itemId" | "stoppedBy" | "askedBy" | "spawn" | "subagent" | "workBotRouting" | "workBotExecutionUncertain" | "workBotReviewHold" | "workBotCopy"> {
+export interface Message extends Pick<import("../../shared/wire").WireMessage, "kenDecision" | "widget" | "app" | "automated" | "waitId" | "fromApp" | "pointed" | "routedBy" | "quickModel" | "automation" | "publishedPage" | "template" | "media" | "sender" | "setupSuggestion" | "settingsCard" | "emailDraft" | "draftBlock" | "helperIntro" | "kenWelcome" | "helperFollowup" | "initialGreeting" | "setupOffer" | "savedSteps" | "setupChoices" | "setupChoicesPending" | "setupChoicesUpdating" | "setupRequest" | "relay" | "inbox" | "reach" | "handoffRefused" | "sentDirectly" | "doneWhen" | "checkBack" | "checkRound" | "handoff" | "bugReport" | "engineCompaction" | "itemId" | "stoppedBy" | "askedBy" | "spawn" | "subagent" | "workBotRouting" | "workBotExecutionUncertain" | "workBotReviewHold" | "workBotCopy"> {
   webDocuments?: WebFileParts; webPhoto?: boolean; webGallery?: {names: string[]; auto: boolean};
   id: string;
   role: "bot" | "user";
@@ -182,7 +182,7 @@ export interface Message extends Pick<import("../../shared/wire").WireMessage, "
 
 export type GroupDefaultResponder = import("../../shared/wire").GroupDefaultResponder;
 
-export interface Group extends Pick<WireGroup, "sharedSkills" | "memberContext" | "queue" | "chiefAbsent" | "farMembers" | "turnsPerMember" | "defaultKind" | "crossDepartment" | "councilAvailable" | "kenBoardAvailable" | "kenReviewsAvailable" | "kenBoardState" | "kenBoardIds"> {
+export interface Group extends Pick<WireGroup, "sharedSkills" | "memberContext" | "queue" | "chiefAbsent" | "farMembers" | "turnsPerMember" | "defaultKind" | "crossDepartment" | "councilAvailable" | "kenBoardAvailable" | "kenReviewsAvailable" | "kenBoardState" | "kenBoardIds" | "kenBoardTasks"> {
   usage?: GroupThreadUsage | null;
   id: string;
   threadId: string;
@@ -280,15 +280,7 @@ export interface ThreadCloser {
   at: number;
 }
 
-export interface TaskUsage {
-  input: number;
-  output: number;
-  cachedInput?: number;
-  costUsd: number | null;
-  turns: number;
-  lastTurn?: { input: number; output: number; cachedInput?: number; costUsd: number | null };
-  context?: { tokens: number; window?: number };
-}
+export type TaskUsage = import("../../shared/wire").TaskUsage;
 
 export interface Bot extends DefaultBotFields, Pick<WireBot, "councilRole" | "mascotFaceColor" | "mascotBodyColor" | "mascotMaterial" | "access" | "yourAccess" | "onlyPeopleAdded" | "departmentShared" | "departmentPlusPeople" | "voicePlaybackRate" | "liveOverride" | "newThreadModel" | "groupUsername"> {
   toolScope?: ToolScope;
@@ -509,6 +501,7 @@ export interface AppState {
   notice: { kind: "thread-gone" | "bot-gone" | "steer-images" | "note"; botName: string | null; text?: string; threadId?: string } | null;
   revealThread: { threadId: string; nonce: number } | null;
   newChat?: NewChat | null;
+  newChatRevision?: number;
   mascotMotion: {
     botId: string;
     nonce: number;
@@ -663,7 +656,8 @@ export type Action =
   | { type: "renameTask"; botId: string; threadId: string; title: string }
   | { type: "regenerateTaskTitle"; botId: string; threadId: string; onSettled?: (ok: boolean) => void }
   | { type: "deleteTask"; botId: string; threadId: string }
-  | { type: "newBot"; section?: string; preserveSelection?: boolean; onCreated?: (bot: Bot) => void; onError?: (message: string) => void }
+  | { type: "settleBoard"; bots: Bot[]; ready(): void; failed(reason: unknown): void }
+  | { type: "newBot"; councilAdvisor?: boolean; section?: string; preserveSelection?: boolean; onCreated?: (bot: Bot) => void; onError?: (message: string) => void }
   | { type: "botCreationPending"; on: boolean }
   | { type: "updateTask"; botId: string; threadId: string; patch: TaskUpdatePatch }
   | { type: "refreshTaskPermissions"; botId: string; threadId: string; acknowledgeLocalAuto?: boolean }
@@ -690,7 +684,7 @@ export type Action =
   | { type: "dataView"; view: AppState["dataView"] }
   | { type: "loadDataSheet"; botId: string; onError?: (message: string) => void }
   | { type: "modelVariantRuntime"; event: RuntimeEvent }
-  | { type: "setModel"; botId: string; selection: ModelSelection; threadId?: string; updateBotDefault?: boolean; resetApprovalToAsk?: boolean }
+  | { type: "setModel"; botId: string; selection: ModelSelection; threadId?: string; recover?: { threadId: string; snapshot: NonNullable<BotUpdatePatch["recoverySnapshot"]> }; updateBotDefault?: boolean; resetApprovalToAsk?: boolean }
   | { type: "interrupt"; botId: string; threadId?: string; onError?: () => void }
   | { type: "connected"; value: boolean }
   | { type: "error"; message: string | null }
@@ -1316,7 +1310,10 @@ function reduceApp(state: AppState, action: Action): AppState {
         return updateBot(picked, action.botId, (bot) => ({ ...bot, tasks: bot.tasks?.map((task) => task.threadId !== action.threadId ? task
           : { ...task, followsBotModel: Boolean(action.updateBotDefault) || sameModelSelection(action.selection, bot.modelSelection) }) }));
       }
-      return reconcileModelVariantSessions(updateBot(state, action.botId, (b) => ({ ...b, modelSelection: action.selection, tasks: followBotModel(action.selection, b.tasks) })));
+      return reconcileModelVariantSessions(updateBot(state, action.botId, (b) => ({
+        ...b, modelSelection: action.selection, tasks: followBotModel(action.selection, b.tasks),
+        ...(action.resetApprovalToAsk ? { approvalMode: "ask" as const, autoApprove: false, alwaysAllow: [] } : {}),
+      })));
     case "updateTask": {
       const patch = taskPatchFields(action.patch);
       return reconcileModelVariantSessions(updateBot(state, action.botId, (bot) => ({
@@ -1504,7 +1501,7 @@ function reduceApp(state: AppState, action: Action): AppState {
       const {
         acknowledgeLocalAuto: _localAck,
         applyToAllThreads: _allThreads,
-        keepThreadModels: _keepThreadModels, threadId: _threadId, mainThreadChoice,
+        keepThreadModels: _keepThreadModels, recoverySnapshot: _recoverySnapshot, threadId: _threadId, mainThreadChoice,
         computer, imageModelSelection,
         connectorTools,
         connectorScopes, phoneApps, liveOverride,
@@ -1641,7 +1638,7 @@ function reduceApp(state: AppState, action: Action): AppState {
     case "regenerateTaskTitle":
       return state;
     case "newTask":
-      return action.cwd !== undefined ? state : { ...closeUnpinnedTray(state), selectedId: action.botId, activeView: "chat" };
+      return action.cwd !== undefined ? state : { ...closeUnpinnedTray(state), selectedId: action.botId, activeView: "chat", newChatRevision: (state.newChatRevision ?? 0) + 1 };
     case "switchTask": {
       const { [action.threadId]: _old, ...backgroundThreadEvents } = state.backgroundThreadEvents;
       return updateBot({ ...closeTrayUnlessShown(state, action.botId, action.threadId), backgroundThreadEvents, selectedId: action.botId, forkPanel: null, activeView: "chat", revealThread: { threadId: action.threadId, nonce: (state.revealThread?.nonce ?? 0) + 1 } }, action.botId,
@@ -1693,6 +1690,7 @@ function reduceApp(state: AppState, action: Action): AppState {
     }
     case "newBot":
       return action.preserveSelection ? state : { ...state, settingsOpen: false, appSettingsOpen: false, pluginsOpen: false, shortcutsOpen: false };
+    case "settleBoard":
     case "duplicateBot":
     case "createProject":
     case "updateProject":
@@ -1865,7 +1863,7 @@ export async function persistTaskApproval(
     if (Object.keys(ordinary).length) await request(`/api/bots/${botId}/tasks/${threadId}`, { method: "PATCH", body: JSON.stringify(ordinary) });
     return bridge.setMode(botId, mode, { threadId, threadOnly: true, acknowledgeLocalAuto: acknowledgeLocalAuto === true });
   }
-  const result = await request(`/api/bots/${botId}/tasks/${threadId}`, { method: "PATCH", body: JSON.stringify({ ...ordinary, approvalMode, autoApprove, acknowledgeLocalAuto }) });
+  const result = await request(`/api/bots/${botId}/tasks/${threadId}`, { method: "PATCH", body: JSON.stringify({ ...ordinary, approvalMode, autoApprove, acknowledgeLocalAuto, requireFollowing: ordinary.updateBotDefault && ordinary.resetApprovalToAsk || undefined }) });
   return result.bot;
 }
 
@@ -1890,6 +1888,13 @@ export async function persistBotUpdate(
   const viaBridge = approvalMode === "custom" || leavesCustom ||
     (approvalMode === "full" && trustedApprovals !== undefined);
 
+  if (typeof window !== "undefined" && window.ogb?.remoteClient?.active && ordinaryPatch.keepThreadModels && ordinaryPatch.modelSelection) {
+    const split = pairedAgentUpdate(patch);
+    if (!split) throw new Error(t("approvalMode.levelNeedsDesktopApp"));
+    if (split.other) await persistBotUpdate(botId, split.other, signal, request, trustedApprovals, currentBot, leaving);
+    const body = JSON.stringify(split.model);
+    return (await request(`/api/bots/${botId}`, { method: "PATCH", body, signal, keepalive: leaving && keepaliveFits(body) })).bot;
+  }
   if (!viaBridge) {
     const body = JSON.stringify(
       approvalMode === undefined ? ordinaryPatch : {
@@ -2073,15 +2078,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       await Promise.all([taskWrite, ...defaultWrites.map((write) => write.execution), ...expectedBots.map(async (expected) => {
         const persisted = await botPatchQueue.flush(expected.id);
         if (!persisted) return;
-        const expectedSelection = expected.modelSelection;
-        if (
-          approvalModeFor(persisted) !== approvalModeFor(expected) ||
-          (persisted.memoryEnabled !== false) !== (expected.memoryEnabled !== false) ||
-          persisted.modelSelection.instanceId !== expectedSelection.instanceId ||
-          persisted.modelSelection.model !== expectedSelection.model ||
-          persisted.modelSelection.effort !== expectedSelection.effort ||
-          persisted.modelSelection.variant !== expectedSelection.variant
-        ) {
+        if (!sameExecutionSettings(persisted, expected)) {
           throw new Error(t("approvalMode.settingsNotSaved"));
         }
       })]);
@@ -2455,6 +2452,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           }
           break;
         }
+        case "settleBoard":
+          void waitForExecutionSettings(action.bots).then(action.ready, action.failed);
+          break;
         case "newBot": { if (stoppedAtBotLimit(stateRef.current)) break;
           // A double click lands before React paints the pending state.
           if (creatingBot || stateRef.current.botCreationPending) break;
@@ -2624,7 +2624,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           if (botBeforeUpdate) {
             botPatchQueue.enqueue(
               action.botId,
-              { modelSelection: action.selection, threadId: botBeforeUpdate.switchingTo ?? botBeforeUpdate.threadId },
+              { modelSelection: action.selection, threadId: action.recover?.threadId ?? botBeforeUpdate.switchingTo ?? botBeforeUpdate.threadId,
+                ...(!action.recover?.snapshot.thread && { keepThreadModels: true }), ...(action.recover && { recoverySnapshot: action.recover.snapshot }), ...(action.resetApprovalToAsk ? { approvalMode: "ask" as const, autoApprove: false, alwaysAllow: [] } : {}) },
               botBeforeUpdate,
             );
           }

@@ -1,3 +1,5 @@
+import type { ResetWindowDeadline } from "../shared/limit-reset.ts";
+import type { SavedContinuation } from "./routine-schedules.ts";
 import type { RoutineBlock, RoutineRunTrigger } from "../shared/routines.ts";
 import type { Routine, RoutineRun, RoutineRunOn } from "./routines.ts";
 import type { RoutineChecks } from "./routine-check-types.ts";
@@ -59,7 +61,8 @@ export interface RoutineManagerOptions {
   /** The turn in this thread is a routine's own, not one a person started there while its run waits on teammates. */
   routineTurn?: (threadId: string) => boolean; /** The thread's latest turn is one a person started there by typing (false when not known, e.g. after a restart). */ personTurn?: (threadId: string) => boolean;
   /** When an engine's usage limit resets (epoch ms), or null while that is not known. */
-  limitResetAt?: (engine: string) => number | null;
+  limitResetAt?: (engine: string, model?: string, previous?: SavedContinuation) => number | null;
+  limitResetWindows?: (engine: string, model: string, previous?: SavedContinuation) => ResetWindowDeadline[];
   /** The bot has a backup engine to continue on when its own engine's usage limit refuses a run, or it is signed out. */
   limitBackup?: (botId: string, scope?: "engine" | "model" | "credits" | "signed-out") => boolean;
   /** Work this thread handed to another bot is still open, so its wait is not only on the person. */

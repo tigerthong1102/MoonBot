@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { themeCssProblem, THEME_LIMITS, type ThemeExport, type ThemeFile, type ThemeHistoryItem, type ThemeList } from "../../shared/theme";
@@ -78,7 +79,7 @@ function ThemeEditor({ id, act, onClose, onDelete }: { id: string; act: Act; onC
           <button type="button" className="ui-button ui-button-sm" data-danger="" onClick={onDelete}>{t("common.delete")}</button>
         </div>
         <button type="button" className="ui-button" onClick={onClose}>{t("common.cancel")}</button>
-        <button type="button" className="ui-button ui-button-primary" disabled={saving || Boolean(problem) || !file.name.trim()} onClick={() => void save()}>{t("common.save")}</button>
+        <button type="button" className="ui-button ui-button-primary" disabled={saving || Boolean(problem) || !file.name.trim()} onClick={() => void save()} title={t("common.save")}><ActionIcon label={t("common.save")} name="Check" /></button>
       </SettingsFormFoot>
     </div>
   );
@@ -167,9 +168,7 @@ export function CustomThemesSettings() {
     setEditing(null);
     await loadTheme();
     setStatus(<>{t("settings.customThemes.deleted", { name })}{" "}
-      <button type="button" className="text-accent-text hover:underline" onClick={() => void act(() => api("/api/themes/import", { method: "POST", body: JSON.stringify(kept) }))}>
-        {t("common.undo")}
-      </button></>);
+      <button type="button" className="text-accent-text hover:underline" onClick={() => void act(() => api("/api/themes/import", { method: "POST", body: JSON.stringify(kept) }))} title={t("common.undo")}><ActionIcon label={t("common.undo")} name="Undo2" /></button></>);
   });
   const keys = isMacPlatform() ? "⌘⌥⇧R" : "Ctrl+Alt+Shift+R";
 
@@ -191,7 +190,7 @@ export function CustomThemesSettings() {
               <SettingRow key={theme.id} title={theme.name}
                 subtitle={worn === theme.id ? t("settings.customThemes.inUse") : theme.assets.length ? t("settings.customThemes.files", { count: theme.assets.length }) : undefined}>
                 <div className="flex items-center gap-1.5">
-                  <button type="button" className="ui-button" onClick={() => setEditing(theme.id)}>{t("settings.customThemes.edit")}</button>
+                  <button type="button" className="ui-button" onClick={() => setEditing(theme.id)} title={t("settings.customThemes.edit")}><ActionIcon label={t("settings.customThemes.edit")} name="Pencil" /></button>
                   {worn === theme.id
                     ? <button type="button" className="ui-button" onClick={() => void act(() => chooseTheme(null))}>{t("settings.customThemes.takeOff")}</button>
                     : <button type="button" className="ui-button ui-button-primary" onClick={() => void act(() => chooseTheme(theme.id))}>{t("settings.customThemes.use")}</button>}

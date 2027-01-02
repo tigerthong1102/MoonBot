@@ -232,15 +232,32 @@ suite("S4 identity, quietness, exit and speed on real Chrome", () => {
     const coldPage = fx.page("/cold", "<!doctype html><title>cold</title><p>first page</p>");
     const bareStarts: number[] = [];
     const coldStarts: number[] = [];
+    const startupSamples = [];
     for (let i = 0; i < 10; i++) {
-      bareStarts.push(await bareChromeStart(coldPage));
-      const started = Date.now();
+      const bare = await bareChromeStart(coldPage);
+      bareStarts.push(bare);
+      const started = performance.now();
       const cold = await startChrome(`cold-${i}`, { takeFirstNavigation: false });
-      const first = await cold.browser.waitForPage();
-      await openOwnPage(first, coldPage, DEFAULT_NAVIGATION_TIMEOUT_MS);
-      coldStarts.push(Date.now() - started);
-      await cold.close();
+      try {
+        const launched = performance.now();
+        const first = await cold.browser.waitForPage();
+        const ready = performance.now();
+        await openOwnPage(first, coldPage, DEFAULT_NAVIGATION_TIMEOUT_MS);
+        const loaded = performance.now();
+        coldStarts.push(loaded - started);
+        startupSamples.push({
+          pair: i + 1,
+          chromeMs: Math.round(bare),
+          driverMs: Math.round(loaded - started),
+          launchMs: Math.round(launched - started),
+          firstPageMs: Math.round(ready - launched),
+          navigationMs: Math.round(loaded - ready),
+        });
+      } finally {
+        await cold.close();
+      }
     }
+    console.log(`omb-cdp startup samples (ms): ${JSON.stringify(startupSamples)}`);
     const run = await startChrome("latency", { launch: { userAgent: calibrated.userAgent }, browser: { identity: calibrated } });
     running.push(run);
     const page = await run.browser.waitForPage();

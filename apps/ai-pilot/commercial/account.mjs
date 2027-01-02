@@ -12,6 +12,9 @@ import { createRequire } from "node:module";
 import { requireDraft } from "./draft-contract.mjs";
 import { checkoutGeneration, checkoutView, paymentReported } from "./unpaid-checkout.mjs";
 import { createServer } from "node:http";
+import { referralAmounts } from "../../../shared/friend-invites/currency.mjs";
+import { referralLabels } from "../../../shared/friend-invites/rewards.mjs";
+import { reconcileOnStart } from "./friend-referrals.mjs";
 import { checkReportKey, referralReport } from "./referral-report.mjs";
 import { readFileSync } from "node:fs";
 import { ControlPlaneError, createControlPlaneClient, validDeviceGrant } from "../../../electron/control-plane-client.mjs";
@@ -215,7 +218,9 @@ export async function liveAccountServer(s, raw, env, ai, { client, http } = {}) 
   const authority = client ?? createControlPlaneClient({
     baseURL: config.accounts, referralKey: env.STARTUPBOT_REFERRAL_SERVICE_KEY,
   });
-  return { server: createAccount(s, config, payments, ai, authority, env.STARTUPBOT_FRIEND_REPORT_KEY), payments, owners: config.owners };
+  const server = createAccount(s, config, payments, ai, authority, env.STARTUPBOT_FRIEND_REPORT_KEY);
+  reconcileOnStart(server, s, config.accounts, env);
+  return { server, payments, owners: config.owners };
 }
 
 export function invoiceDownloads() {
@@ -279,6 +284,7 @@ function createAccount(
     ["/rate-ui.js", "rate-ui.js"],
     ["/economics.js", "economics.js"],
     ["/usage-ui.js", "usage-ui.js"],
+    ["/compact-action.js", "compact-action.js"],
     ["/work-ui.js", "work-ui.js"],
     ["/memory-ui.js", "memory-ui.js"],
     ["/recurring-ui.js", "recurring-ui.js"],
@@ -387,7 +393,7 @@ function createAccount(
           .replace('<html lang="vi">', '<html lang="vi" data-billing="' + (config.liveAccess === "verified" ? "verified" : "listed") + '">')
           .replace(/<!--sandbox-->[\s\S]*?<!--end-sandbox-->/g, "")
           .replace("AI · Thử nghiệm riêng", "AI · Thanh toán thật")
-          .replace("Quản lý thử nghiệm", "Quản lý gói AI")
+          .replace("Quản lý thử nghiệm", "Quản lý Startup AI Plan")
           .replace("Nhập email được mời.", config.liveAccess === "verified" ? "Nhập email của bạn." : "Nhập email được mời."));
         return res.end(data);
       }
@@ -406,7 +412,9 @@ function createAccount(
       if (req.method !== "POST") return json({ error: "not_found" }, 404);
       if (path === "/internal/friend-report") {
         checkReportKey(req.headers, reportKey);
-        return json(referralReport(s, JSON.parse((await bytes(req)).toString("utf8"))));
+        const report = referralReport(s, JSON.parse((await bytes(req)).toString("utf8")), Date.now(), reportKey);
+        if ("rewards" in report) report.enrolling = !!(acceptingReferrals() && s.referrals.friends.invitationPolicy());
+        return json(report);
       }
       if (path === "/webhooks/payos" && billing.payos?.api) {
         await vn.webhook(JSON.parse((await bytes(req)).toString("utf8")));
@@ -542,11 +550,15 @@ function createAccount(
       if (path === "/account") {
         const contract = s.contract(owner);
         const managed = contract?.subscription && !s.restartable(contract);
+        const details = account(s, owner, billing, view);
+        const labels = referralLabels(body.referralLocale);
+        const amounts = referralAmounts(labels.tag, details.commissionSummary.filter(r=>r.friend)
+          .flatMap(r=>[r.amount,r.recorded,r.minimumCents]));
         return json({
           environment: s.environment,
           accepting: accepting() && (!live || !!managed || config.owners.canCheckout(owner)),
           payos: vn?.view(owner),
-          ...account(s, owner, billing, view),
+          ...details,
           marketing: billing.provider === "dodo" ? s.promotions.available(owner) : undefined,
           billingBusiness: billing.provider === "dodo" && contract?.subscription?.startsWith("dodo:") &&
             /^bus_[A-Za-z0-9_-]{1,124}$/.test(config.dodo?.businessId) ? config.dodo.businessId : undefined,
@@ -556,6 +568,7 @@ function createAccount(
           modelTerms: live && owner !== config.admin ? { revision: managedTermsRevision, accepted: acceptedTerms(s, owner) } : undefined,
           scheduling: !!ai.recurring && owner !== config.admin,
 
+          referralLabels: {...labels, amounts},
           friendCode: owner !== config.admin && user.referral && acceptingReferrals() && s.referrals.friends.invitationPolicy()
             ? user.referral.code : undefined,
           code: acceptingReferrals() && (!live || owner !== config.admin) ? s.referrals.code(owner) : undefined,

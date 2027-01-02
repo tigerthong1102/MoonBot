@@ -28,6 +28,18 @@ internal class LoginRequestBody(json: String) : RequestBody() {
 class NativeAccountLogin internal constructor(private val http: OkHttpClient) {
     constructor() : this(isolated)
     companion object {
+        fun invitationCode(input: String): String {
+            val text = input.trim()
+            val prefix = "https://app.startupbot.ai/"
+            val code = if (text.startsWith(prefix, ignoreCase = true)) {
+                val path = text.drop(prefix.length).lowercase().removeSuffix("/")
+                if (path.matches(Regex("invite/[a-f0-9]{24}/[a-z-]{2,10}"))) return path.split("/")[1]
+                if (path.length != 10) return text
+                path
+            } else text
+            return if (code.length == 10) code.uppercase() else code.lowercase()
+        }
+
         const val ISSUER = "https://startupbot-accounts.startupbot-pilot-038904.workers.dev"
         const val CHECK = "$ISSUER/account/mobile-check"
         private val isolated = OkHttpClient.Builder()
@@ -103,12 +115,12 @@ class NativeAccountLogin internal constructor(private val http: OkHttpClient) {
         return digits.toString()
     }
 
-    suspend fun send(email: String, device: CompanionClient.MobileDevice, check: String): Delivery {
+    suspend fun send(email: String, device: CompanionClient.MobileDevice, check: String, ref: String = ""): Delivery {
         device.browserURL()
         val result = try {
-            post("/api/auth/mobile/send-code", mapOf(
-                "email" to email, "device" to device.code, "secret" to device.secret,
-            ), check)
+            val data = mutableMapOf("email" to email, "device" to device.code, "secret" to device.secret)
+            if (ref.isNotEmpty()) data["ref"] = ref
+            post("/api/auth/mobile/send-code", data, check)
         } catch (e: IOException) {
             if (lostResponse(e)) {
                 return Delivery.UNCONFIRMED
@@ -121,12 +133,14 @@ class NativeAccountLogin internal constructor(private val http: OkHttpClient) {
 
     suspend fun confirm(
         email: String, device: CompanionClient.MobileDevice, otp: String,
-        password: String = "", factor: String = "", check: String? = null,
+        password: String = "", factor: String = "", check: String? = null, ref: String = "",
     ): Challenge {
         device.browserURL()
         val data = mutableMapOf("email" to email, "device" to device.code, "secret" to device.secret)
-        if (password.isEmpty()) data["otp"] = otp
-        else {
+        if (password.isEmpty()) {
+            data["otp"] = otp
+            if (ref.isNotEmpty()) data["ref"] = ref
+        } else {
             requireNotNull(check)
             data["password"] = password
         }

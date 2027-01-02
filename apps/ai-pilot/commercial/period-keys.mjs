@@ -5,12 +5,21 @@ export function periodKeys(s, config, readyKey, metadata, micros) {
   let after = "";
   async function activate(grantId) {
     const now = Date.now();
+    // Private prepaid passes must be backed by the verified receipt of this exact order.
+    const paidContract = s.prepaidPass === true ? `c.subscription IS NULL AND c.renew=0
+      AND EXISTS (SELECT 1 FROM private_pass v
+        WHERE v.orderId=c.orderId AND v.paidAt=g.start AND v.session IS NOT NULL
+          AND v.payment IS NOT NULL AND 'dodo:'||v.payment=g.payment AND o.session=g.payment
+          AND o.sku=p.plan AND o.sku='${s.passSku==='pro'?'pro':'plus'}' AND o.amount=50 AND o.currency='USD' AND g.credits=400000
+          AND o.credits=g.credits AND g.end=g.start+2592000000
+          AND NOT EXISTS(SELECT 1 FROM pass_holds h WHERE h.payment=v.payment))`
+      : "c.subscription IS NOT NULL";
     const row = s.get(
       `SELECT g.owner,g.id FROM grants g
        JOIN ai_contracts c ON c.orderId=g.orderId AND c.owner=g.owner
        JOIN ai_periods p ON p.grantId=g.id
        JOIN orders o ON o.id=c.orderId AND o.owner=g.owner
-       WHERE c.retired=0 AND c.state='active' AND c.subscription IS NOT NULL
+       WHERE c.retired=0 AND c.state='active' AND (${paidContract})
          AND o.state='paid' AND g.payment IS NOT NULL AND p.frozen=0
          AND g.start<=? AND g.end>? AND g.spent<min(g.credits,coalesce(p.ceiling,g.credits))
          AND NOT EXISTS(SELECT 1 FROM ai_keys WHERE grantId=g.id)

@@ -21,11 +21,11 @@ import kotlinx.coroutines.withTimeoutOrNull
 internal class MobileLoginIssuer(
     val discover: suspend (Connection) -> String = { CompanionClient(it, null).mobileSecurityURL() },
     val check: @Composable (CompletableDeferred<String>) -> Unit = { HumanCheck(it) },
-    val send: suspend (String, CompanionClient.MobileDevice, String) -> NativeAccountLogin.Delivery =
-        { address, grant, proof -> NativeAccountLogin().send(address, grant, proof) },
-    val confirm: suspend (String, CompanionClient.MobileDevice, String, String, String, String?) -> NativeAccountLogin.Challenge =
-        { address, grant, code, password, factor, proof ->
-            NativeAccountLogin().confirm(address, grant, code, password, factor, proof)
+    val send: suspend (String, CompanionClient.MobileDevice, String, String) -> NativeAccountLogin.Delivery =
+        { address, grant, proof, ref -> NativeAccountLogin().send(address, grant, proof, ref) },
+    val confirm: suspend (String, CompanionClient.MobileDevice, String, String, String, String?, String) -> NativeAccountLogin.Challenge =
+        { address, grant, code, password, factor, proof, ref ->
+            NativeAccountLogin().confirm(address, grant, code, password, factor, proof, ref)
         },
 )
 

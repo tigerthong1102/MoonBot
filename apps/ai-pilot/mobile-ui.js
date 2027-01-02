@@ -1,3 +1,4 @@
+import { compactAction } from "./commercial/compact-action.js";
 import {shopText as tr} from "./zalo-language.js";
 import { installZaloShop } from "./zalo-shop-ui.js";
 import { showAccountUsage } from "./usage-view.js";
@@ -42,8 +43,10 @@ const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("s
 channel?.addEventListener("message", () => location.reload());
 window.addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
 let pageClosed = false;
+let sessionRequests = new AbortController();
 window.addEventListener("pagehide", () => {
   pageClosed = true;
+  sessionRequests.abort();
   shop.available(false);
   viewVersion++;
   clearTimeout(syncTimer);
@@ -65,6 +68,8 @@ const company = installCompany({el,api,owner:()=>account,locale,mobileMessages:c
 const clearReminders = installReminders({el,t,api,action,owner:()=>account,locale,status});
 const clearDeletion=installDeletion({el,t,api,action,status,signedOut,channel});
 function signedOut() {
+  sessionRequests.abort();
+  sessionRequests = new AbortController();
   shop.available(false);
   picker.clear();
   clearDeletion();
@@ -119,11 +124,37 @@ function signedOut() {
   updateLoginButton();
   el("compose").reset();
 }
+async function timedJson(path, init) {
+  const session = sessionRequests.signal, timeout = new AbortController();
+  const signal = AbortSignal.any([session, timeout.signal, ...(init.signal ? [init.signal] : [])]);
+  signal.throwIfAborted();
+  let response, data;
+  const read = async () => {
+    response = await fetch("/mobile/" + path, { ...init, signal });
+    signal.throwIfAborted();
+    if (path === "code" && response.ok) return;
+    return response.json();
+  };
+  const interrupted = new Promise((_, reject) => {
+    signal.onabort = () => reject(Error(t("error")));
+  });
+  const timer = setTimeout(() => timeout.abort(), 30_000);
+  try {
+    data = await Promise.race([read(), interrupted]);
+  } catch (error) {
+    if (!response || response.ok || session.aborted || init.signal?.aborted) throw error;
+  } finally {
+    clearTimeout(timer);
+    signal.onabort = null;
+  }
+  return { ok: response.ok, status: response.status, json: async () => data };
+}
 async function api(path, body, signal) {
-  const response = await fetch("/mobile/" + path, {
+  const init = {
     method: body ? "POST" : "GET", headers: body ? { "content-type":"application/json" } : {},
     body: body ? JSON.stringify({ historyGeneration, ...body, account }) : undefined, signal, redirect:"error", cache:"no-store"
-  });
+  };
+  const response = path === "opc" || path === "code" ? await timedJson(path, init) : await fetch("/mobile/" + path, init);
   if (!response.ok) {
     const code = (await response.json().catch(() => null))?.error?.code;
     if (path === "device/poll" && (response.status === 401 || response.status === 410)) {
@@ -135,7 +166,7 @@ async function api(path, body, signal) {
       el("otp").select();
       throw Object.assign(Error(t("invalidLoginCode")), { code });
     }
-    if (response.status === 401 && path !== "login") signedOut();
+    if (response.status === 401 && path !== "login" && path !== "code") signedOut();
     if (code === "account_changed" || code === "history_changed") location.reload();
     const message = code === "request_exists" ? t("interrupted") : t(code) || (code === "account_unavailable" ? t("unavailable") : t("error"));
     throw Object.assign(Error(message), { code, status:response.status });
@@ -237,9 +268,11 @@ function formatAnswer(element, text) {
   const copy = document.createElement("button");
   copy.className = "ui-button";
   copy.type = "button";
-  copy.textContent = t("copy");
+  const copied = compactAction(copy,"copy",t("copy"));
   copy.onclick = async () => {
-    if (await copyText(text) === "failed") status(t("error"));
+    const result = await copyText(text);
+    if (result === "copied") copied?.();
+    if (result === "failed") status(t("error"));
   };
   element.parentElement.append(copy);
 }
@@ -291,9 +324,10 @@ function computerOptions(answer, source) {
   const copy = document.createElement("button");
   copy.className = "ui-button";
   copy.type = "button";
-  copy.textContent = t("copyLink");
+  const copied = compactAction(copy,"link",t("copyLink"));
   copy.onclick = async () => {
     const result = await copyText(url);
+    if (result === "copied") copied?.();
     if (copy.isConnected && result === "failed") status(t("error"));
   };
   controls.append(link,copy);
@@ -530,12 +564,19 @@ el("login").onsubmit = event => {
     if (el("codeBox").hidden && !device) {
       const legacy = event.submitter === el("legacyCode");
       if (legacy) {
+        const delivery = sessionRequests.signal;
         showChallenge(email,true);
+        el("changeEmail").disabled = false;
         status(t("sendingCode"));
         try {
           await api("code", { email });
-          status(t("delivered"));
+          if (!delivery.aborted) status(t("delivered"));
         } catch (error) {
+          if (delivery.aborted) return;
+          if (!error.status || error.status === 408 || error.status >= 500) {
+            status(t("aiState_unconfirmed") + " · " + t("delivered"));
+            return;
+          }
           signedOut();
           el("email").value = email;
           el("email").focus();
@@ -673,7 +714,7 @@ if (el("useWallet")) el("useWallet").onclick = () => action(async () => {
   await list();
 });
 el("disconnectProvider").onclick = () => action(async () => { await api("provider/disconnect", {}); await list(); });
-el("changeEmail").onclick = signedOut;
+el("changeEmail").onclick = () => { signedOut(); el("email").focus(); };
 el("logout").onclick = () => action(async () => { await api("logout", {}); signedOut(); channel?.postMessage("changed"); });
 el("threads").onchange = () => action(async () => { await show(el("threads").value); el("tools").open = false; });
 el("older").onclick = () => action(loadHistory);

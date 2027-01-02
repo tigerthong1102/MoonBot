@@ -14,6 +14,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -22,8 +23,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.CompanionClient
+import com.openmausbot.companion.core.PlanModels
+import com.openmausbot.companion.core.MobilePlusCheck
 import com.openmausbot.companion.core.PlanNotice
 import com.openmausbot.companion.core.committedPercent
 import com.openmausbot.companion.core.notice
@@ -55,6 +59,8 @@ internal class PlanSubmission(val model: String, val text: String, val chat: Boo
 internal class PlanConversation(private val owner: CompanionClient.MobileHistoryScope, val period: String) {
     val team = PlanTeamDraft()
     val model = mutableStateOf("")
+    var removed by mutableStateOf(false)
+    var automaticSelection by mutableStateOf(true)
     val text = mutableStateOf("")
     val reply = mutableStateOf("")
     val prior = mutableStateOf<CompanionClient.PlanTurn?>(null)
@@ -109,6 +115,8 @@ internal fun AccountUsageButton(
     connectionId: String,
     label: String = stringResource(R.string.usage_title),
     retained: MutableState<PlanConversation?> = rememberPlanDraft(session, connectionId),
+    fromChat: Boolean = false,
+    apiQuota: (@Composable () -> Unit)? = null,
 ) {
     val epoch by session.clientEpoch.collectAsState()
     val status by session.status.collectAsState()
@@ -117,6 +125,7 @@ internal fun AccountUsageButton(
     var open by remember(session, connectionId, epoch, revoked) { mutableStateOf(false) }
     fun dismiss() {
         open = false
+        if (!fromChat) return
         val chat = retained.value ?: return
         if (chat.pending == null && chat.team.job.value?.needsResume != true && chat.text.value.isBlank()) retained.value = null
     }
@@ -135,21 +144,52 @@ internal fun AccountUsageButton(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            DismissibleSheetTitle(stringResource(R.string.usage_title), ::dismiss)
+            DismissibleSheetTitle(label, ::dismiss)
             if (revoked) Text(stringResource(R.string.usage_failed))
             else key(session, connectionId, epoch) {
-                UsageSnapshot(session, connectionId, lifecycle, retained) {
+                UsageSnapshot(session, connectionId, lifecycle, retained, fromChat) {
                     open && session.clientEpoch.value == epoch && session.status.value != Session.Status.Unauthorized
                 }
+                if (!fromChat) apiQuota?.invoke()
             }
         }
     }
 }
 
+private suspend fun Session.verifiedUsage(connectionId: String) =
+    mobileAccountRequest(connectionId) { client ->
+        val owner = client.mobileHistoryScope()
+        val snapshot = client.accountUsage(owner.account)
+        val verified = snapshot.commercial == null || owner.sameHistory(client.mobileHistoryScope())
+        owner to snapshot.takeIf { verified }
+    }
+
+@Composable
+internal fun rememberHomePlan(session: Session, connectionId: String): String? {
+    val phase by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val status by session.status.collectAsState()
+    val greeting by session.workspaceLiveEpoch.collectAsState()
+    val epoch by session.clientEpoch.collectAsState()
+    val active = phase == Lifecycle.State.RESUMED && status == Session.Status.Live
+    val scope = session.accountWorkspaceScope?.takeIf { it.connectionId == connectionId && active } ?: return null
+    var name by remember(session, scope, epoch, greeting) { mutableStateOf<String?>(null) }
+    LaunchedEffect(session, scope, epoch, greeting) {
+        val plan = try {
+            session.verifiedUsage(connectionId)?.second?.commercial
+        } catch (error: CancellationException) {
+            currentCoroutineContext().ensureActive()
+            null
+        }
+        currentCoroutineContext().ensureActive()
+        if (session.accountWorkspaceScope == scope) name = plan?.takeIf { it.active }?.name
+    }
+    return name
+}
+
 @Composable
 private fun UsageSnapshot(
     session: Session, connectionId: String, lifecycle: Lifecycle,
-    retained: MutableState<PlanConversation?>, isOpen: () -> Boolean,
+    retained: MutableState<PlanConversation?>, fromChat: Boolean, isOpen: () -> Boolean,
 ) {
     var refresh by remember { mutableIntStateOf(0) }
     var usage by remember { mutableStateOf<CompanionClient.AccountUsage?>(null) }
@@ -159,12 +199,7 @@ private fun UsageSnapshot(
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (isActive && isOpen()) {
                 val result = try {
-                    session.mobileAccountRequest(connectionId) { client ->
-                        val owner = client.mobileHistoryScope()
-                        val snapshot = client.accountUsage(owner.account)
-                        val verified = snapshot.commercial == null || owner.sameHistory(client.mobileHistoryScope())
-                        owner to snapshot.takeIf { verified }
-                    }
+                    session.verifiedUsage(connectionId)
                 } catch (error: CancellationException) {
                     currentCoroutineContext().ensureActive()
                     null
@@ -172,7 +207,7 @@ private fun UsageSnapshot(
                 currentCoroutineContext().ensureActive()
                 if (!isOpen()) break
                 usage = result?.second
-                if (result != null) {
+                if (fromChat && result != null) {
                     val (owner, snapshot) = result
                     retained.value = snapshot?.commercial?.let { plan ->
                         retained.value?.takeIf { it.matches(owner) && it.period == plan.period }
@@ -186,35 +221,53 @@ private fun UsageSnapshot(
         }
     }
     val locale = LocalConfiguration.current.locales[0]
+    val plus = if (fromChat) null else rememberMobilePlus(session, connectionId, refresh)
+    when (plus) {
+        is MobilePlusCheck.Active -> PlusBalance(plus.plan)
+        MobilePlusCheck.Unavailable -> {
+            Text(PlanModels.TOP, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.usage_missing))
+        }
+        null, MobilePlusCheck.Inactive -> Unit
+    }
     val current = usage
     if (current != null) {
-        val chat = retained.value
-        if (chat != null) current.commercial?.let { plan ->
-            key(chat) {
-                PlanDraft(session, connectionId, plan, locale, chat, loaded, onOwnerChanged = {
-                    usage = null
-                    retained.value = null
-                }) {
-                    isOpen() && usage != null && retained.value === chat
+        if (fromChat) {
+            val chat = retained.value
+            val plan = current.commercial
+            if (plan != null && chat != null) {
+                key(chat) {
+                    PlanDraft(session, connectionId, plan, locale, chat, loaded, onOwnerChanged = {
+                        usage = null
+                        retained.value = null
+                    }) {
+                        isOpen() && usage != null && retained.value === chat
+                    }
+                }
+            } else Text(stringResource(R.string.usage_failed))
+        } else {
+            current.commercial?.let { plan ->
+                PlanBalance(plan, locale)
+                PlanBreakdown(plan, locale)
+            }
+            if (current.commercial == null || current.available != 0L || current.expires != null) {
+                val separatePlan = current.commercial != null || plus is MobilePlusCheck.Active || plus == MobilePlusCheck.Unavailable
+                Text(if (separatePlan) "StartupBot · Pilot" else "StartupBot", Modifier.semantics { heading() })
+                UsageValue(R.string.usage_available, usageAmount(current.available, locale))
+                current.expires?.let {
+                    val format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.LONG, locale)
+                    UsageValue(R.string.usage_expiry, format.format(Date(it)))
                 }
             }
-        }
-        if (current.commercial == null || current.available != 0L || current.expires != null) {
-            Text(if (current.commercial == null) "StartupBot" else "StartupBot · Pilot", Modifier.semantics { heading() })
-            UsageValue(R.string.usage_available, usageAmount(current.available, locale))
-            current.expires?.let {
-                val format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.LONG, locale)
-                UsageValue(R.string.usage_expiry, format.format(Date(it)))
+            AccountModelUsage(current, locale)
+            Text("OpenRouter · " + stringResource(R.string.usage_byok), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+            if (current.breakdown?.none { it.source == "openrouter" } != false) {
+                UsageValue(R.string.usage_settled, usageAmount(current.settled, locale))
             }
+            UsageValue(R.string.usage_pending, usageAmount(current.pending, locale))
+            UsageValue(R.string.usage_prior, current.pendingBeforeToday?.let { usageAmount(it, locale) }
+                ?: stringResource(R.string.usage_missing))
         }
-        AccountModelUsage(current, locale)
-        Text("OpenRouter · " + stringResource(R.string.usage_byok), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-        if (current.breakdown?.none { it.source == "openrouter" } != false) {
-            UsageValue(R.string.usage_settled, usageAmount(current.settled, locale))
-        }
-        UsageValue(R.string.usage_pending, usageAmount(current.pending, locale))
-        UsageValue(R.string.usage_prior, current.pendingBeforeToday?.let { usageAmount(it, locale) }
-            ?: stringResource(R.string.usage_missing))
     } else Text(stringResource(if (loading) R.string.usage_loading else R.string.usage_failed))
     TextButton(onClick = { refresh++ }, enabled = !loading) { Text(stringResource(R.string.usage_refresh)) }
 }
@@ -284,6 +337,68 @@ private fun ModelTokens(tokens: Long?, input: Long?, output: Long?, locale: Loca
 }
 
 @Composable
+private fun PlanBalance(current: CompanionClient.PlanUsage, locale: Locale) {
+    Text(current.name + " · " + usageAmount(current.remaining, locale) + " / " + usageAmount(current.allowance, locale), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+    UsageValue(R.string.usage_available, usageAmount(current.availableNow, locale))
+    UsageValue(R.string.usage_pending, usageAmount(current.pending, locale))
+}
+
+@Composable
+private fun PlanBreakdown(current: CompanionClient.PlanUsage, locale: Locale) {
+    UsageValue(R.string.usage_committed, NumberFormat.getPercentInstance(locale).format(current.committedPercent / 100.0))
+    when (current.notice) {
+        PlanNotice.CUSTOM -> {
+            val at = requireNotNull(current.noticeAt)
+            UsageValue(R.string.usage_alert, NumberFormat.getPercentInstance(locale).format(at / 100.0))
+        }
+        PlanNotice.HALF -> Text(stringResource(R.string.usage_half))
+        PlanNotice.LOW -> Text(stringResource(R.string.usage_low))
+        PlanNotice.CRITICAL -> Text(stringResource(R.string.usage_critical))
+        PlanNotice.FULL -> Text(stringResource(R.string.usage_full))
+        null -> Unit
+    }
+    for (window in current.windows) {
+        Column(Modifier.semantics(mergeDescendants = true) {}) {
+            Text(stringResource(R.string.usage_window, window.hours, usageAmount(window.remaining, locale), usageAmount(window.limit, locale)))
+            window.nextAt?.let {
+                val format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale)
+                Text(stringResource(R.string.usage_recovery, format.format(Date(it))))
+            }
+        }
+    }
+}
+
+@Composable
+internal fun PlanModelPicker(
+    models: List<String>, model: String, enabled: Boolean, clearable: Boolean, onSelect: (String) -> Unit,
+) {
+    val choices = remember(models) { models.distinct().map { ModelChoice(it, PlanModels.label(it)) } }
+    SearchableModelPicker(
+        choices = choices,
+        available = remember(models) { models.toSet() },
+        manualModelCount = remember(models) { PlanModels.manualCount(models) },
+        selected = model.takeIf { it in models }.orEmpty(),
+        enabled = enabled,
+        groups = { query ->
+            PlanModels.matching(models, query).mapValues { (_, rows) ->
+                rows.map { ModelChoice(it, PlanModels.label(it)) }
+            }
+        },
+        details = { id ->
+            if (id == PlanModels.AUTO) ModelDisplayGuide(PlanModels.ATTRIBUTION, emptyList()) else null
+        },
+        leading = { id ->
+            if (id == PlanModels.AUTO) Icon(
+                painterResource(R.drawable.ic_smart_auto), contentDescription = null,
+                modifier = Modifier.padding(end = 8.dp), tint = MaterialTheme.colorScheme.primary,
+            )
+        },
+        clearLabel = if (clearable) stringResource(R.string.team_auto) else null,
+        onSelect = onSelect,
+    )
+}
+
+@Composable
 private fun PlanDraft(
     session: Session, connectionId: String, plan: CompanionClient.PlanUsage, locale: Locale,
     chat: PlanConversation, loaded: Int, onOwnerChanged: () -> Unit, isOpen: () -> Boolean,
@@ -307,37 +422,26 @@ private fun PlanDraft(
     var failed by remember(loaded) { mutableStateOf(false) }
     var reply by chat.reply
     var current by remember(plan, loaded) { mutableStateOf(plan) }
+    fun initialModel() = PlanModels.initial(current.models, current.name)
     LaunchedEffect(current.models, current.active) {
-        if (!current.active || model !in current.models) model = ""
+        if (model.isNotEmpty() && model !in current.models) {
+            model = ""
+            chat.removed = true
+        } else if (!current.active) model = ""
+        else if (model.isEmpty() && chat.automaticSelection && !chat.removed && prior == null) model = initialModel()
     }
-    Text(plan.name + " · " + usageAmount(current.remaining, locale) + " / " + usageAmount(current.allowance, locale), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-    UsageValue(R.string.usage_available, usageAmount(current.availableNow, locale))
-    UsageValue(R.string.usage_pending, usageAmount(current.pending, locale))
-    UsageValue(R.string.usage_committed, NumberFormat.getPercentInstance(locale).format(current.committedPercent / 100.0))
-    when (current.notice) {
-        PlanNotice.CUSTOM -> {
-            val at = requireNotNull(current.noticeAt)
-            UsageValue(R.string.usage_alert, NumberFormat.getPercentInstance(locale).format(at / 100.0))
-        }
-        PlanNotice.HALF -> Text(stringResource(R.string.usage_half))
-        PlanNotice.LOW -> Text(stringResource(R.string.usage_low))
-        PlanNotice.CRITICAL -> Text(stringResource(R.string.usage_critical))
-        PlanNotice.FULL -> Text(stringResource(R.string.usage_full))
-        null -> Unit
-    }
-    for (window in current.windows) {
-        Column(Modifier.semantics(mergeDescendants = true) {}) {
-            Text(stringResource(R.string.usage_window, window.hours, usageAmount(window.remaining, locale), usageAmount(window.limit, locale)))
-            window.nextAt?.let {
-                val format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale)
-                Text(stringResource(R.string.usage_recovery, format.format(Date(it))))
+    PlanBalance(current, locale)
+    if (current.active && current.availableNow > 0) {
+        PlanModelPicker(current.models, model, !sending && !teamActive && !teamBusy, prior == null) {
+            if (it.isEmpty() || it in current.models) {
+                model = it
+                chat.automaticSelection = false
+                chat.removed = false
             }
         }
-    }
-    if (current.active && current.availableNow > 0) {
-        Text(stringResource(R.string.ui_model))
-        for (option in current.models) {
-            FilterChip(selected = model == option, onClick = { model = if (model == option) "" else option }, label = { Text(option) }, enabled = !sending && !teamActive && !teamBusy)
+        if (chat.removed || model.isEmpty()) {
+            Text(stringResource(if (chat.removed) R.string.phone_provider_not_listed else R.string.chat_choose_thread_model),
+                style = MaterialTheme.typography.bodySmall)
         }
         OutlinedTextField(value = text, onValueChange = { text = it }, enabled = !sending && !teamActive && !teamBusy,
             label = { Text(stringResource(R.string.ui_message)) }, maxLines = 6, modifier = Modifier.fillMaxWidth())
@@ -377,7 +481,16 @@ private fun PlanDraft(
             }
         }) { Text(stringResource(R.string.ui_chat) + " · " + plan.name + " · ≤ " + usageAmount(50000, locale)) }
         if (prior != null) {
-            TextButton(enabled = !sending && !teamActive && !teamBusy, onClick = { chat.pending = null; prior = null; text = ""; reply = ""; failed = false }) {
+            TextButton(enabled = !sending && !teamActive && !teamBusy, onClick = {
+                chat.pending = null
+                prior = null
+                text = ""
+                reply = ""
+                failed = false
+                model = initialModel()
+                chat.automaticSelection = true
+                chat.removed = false
+            }) {
                 Text(stringResource(R.string.ui_new_thread))
             }
         } else Button(enabled = ready && text.toByteArray().size <= 12000, onClick = {
@@ -409,6 +522,11 @@ private fun PlanDraft(
             }
         }) { Text(stringResource(R.string.usage_plan_draft)) }
     }
+    if (sending) CircularProgressIndicator()
+    if (chat.pending != null && !sending) Text(stringResource(R.string.team_uncertain))
+    if (failed) Text(stringResource(R.string.usage_refresh))
+    if (reply.isNotEmpty()) KenReading(reply)
+    if (teamActive || current.availableNow == 0L) PlanBreakdown(current, locale)
     PlanTeamPanel(
         session, connectionId, current, locale, isOpen, model, text, ::verifyOwner,
         canLoad = prior == null && chat.pending == null && !sending && !failed,
@@ -418,8 +536,4 @@ private fun PlanDraft(
         onBusy = { teamBusy = it },
         onChanged = { model = ""; text = ""; prior = null; reply = ""; failed = true },
     )
-    if (sending) CircularProgressIndicator()
-    if (chat.pending != null && !sending) Text(stringResource(R.string.team_uncertain))
-    if (failed) Text(stringResource(R.string.usage_refresh))
-    if (reply.isNotEmpty()) KenReading(reply)
 }

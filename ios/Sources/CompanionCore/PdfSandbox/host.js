@@ -1,18 +1,23 @@
 'use strict';
 let worker = null;
 let phase = 'idle';
+let startupWatch = null;
+function clearStartupWatch() {
+  if (startupWatch !== null) clearTimeout(startupWatch);
+  startupWatch = null;
+}
 const post = data => window.webkit.messageHandlers.result.postMessage(data);
 const reject = () => { window.stop(); post({ error: 'invalid' }); };
-window.prepare = () => {
-  if (phase !== 'idle') throw new Error('Worker already started');
-  phase = 'starting';
-  worker = new Worker('worker.js');
-  worker.onerror = () => { if (phase !== 'stopped') reject(); };
-  worker.onmessage = ({ data }) => {
-    if (phase === 'stopped') return;
+function startWorker() {
+  const current = new Worker('worker.js');
+  worker = current;
+  current.onerror = () => { if (worker === current) reject(); };
+  current.onmessage = ({ data }) => {
+    if (worker !== current) return;
     if (!data || typeof data !== 'object') { reject(); return; }
     if ('ready' in data) {
       if (phase !== 'starting' || data.ready !== true || Object.keys(data).length !== 1) { reject(); return; }
+      clearStartupWatch();
       phase = 'ready';
       post({ ready: true });
       return;
@@ -43,6 +48,21 @@ window.prepare = () => {
     }
     window.webkit.messageHandlers.result.postMessage(data);
   };
+}
+window.prepare = () => {
+  if (phase !== 'idle') throw new Error('Worker already started');
+  phase = 'starting';
+  startWorker();
+  // WebKit can leave a worker silent during bootstrap. Replace only the empty
+  // first worker, once, within the original native deadline. Never replay a PDF.
+  const first = worker;
+  startupWatch = setTimeout(() => {
+    if (phase !== 'starting' || worker !== first) return;
+    startupWatch = null;
+    first.terminate();
+    worker = null;
+    try { startWorker(); } catch { reject(); }
+  }, 30_000);
 };
 window.run = request => {
   if (phase !== 'ready') throw new Error('Worker not ready');
@@ -51,5 +71,7 @@ window.run = request => {
 };
 window.stop = () => {
   phase = 'stopped';
+  clearStartupWatch();
   if (worker) { worker.terminate(); worker = null; }
 };
+post({ hostReady: true });

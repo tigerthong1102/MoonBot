@@ -1,4 +1,4 @@
-import { connectMobileVoice } from "./mobile-inbox-voice.js";
+import { captionSamples, connectMobileVoice } from "./mobile-inbox-voice.js";
 
 const formats = [
   ["audio/mp4;codecs=mp4a.40.2", "m4a"],
@@ -85,6 +85,7 @@ function browserDictation(receive, t) {
 
 export function voiceComposer({ recordButton, dictateButton, cancelButton, status, draft, desktop, eligible, maxBytes, stage, captionTarget, changed, error, t }) {
   let bridge = window.startupbotInboxVoice;
+  const recordings = new WeakSet();
   let active = null;
   let press = null;
   let held = false;
@@ -109,12 +110,21 @@ export function voiceComposer({ recordButton, dictateButton, cancelButton, statu
     status.hidden = !active;
     status.textContent = active?.type === "record" ?
       (active.recorder ? t("personalInbox.recordingVoice") : t("personalInbox.startingVoice")) :
+      active?.phase === "preparing" ? t("personalInbox.startingVoice") :
       active ? t("personalInbox.dictatingVoice") : "";
   };
+  function endRecordingPrompt(entry) {
+    const finish = entry.endPrompt;
+    entry.endPrompt = null;
+    try { finish?.(); return true; }
+    catch { return false; }
+  }
   function release(entry) {
     if (active !== entry) return false;
     active = null;
     clearTimeout(entry.timeout);
+    entry.resume?.();
+    endRecordingPrompt(entry);
     stopTracks(entry.stream);
     changed();
     return true;
@@ -132,8 +142,11 @@ export function voiceComposer({ recordButton, dictateButton, cancelButton, statu
     if (entry.recorder?.state === "recording") entry.recorder.stop();
     if (entry.type !== "record") void bridge.dictate("cancel", entry.id).catch(() => {});
   }
+  function canCaption(file) {
+    return recordings.has(file) && Boolean(bridge?.caption || bridge?.captionPCM) && typeof OfflineAudioContext === "function";
+  }
   async function caption(file) {
-    if (!bridge?.caption || active || draft.value || !captionTarget?.(file)) return;
+    if (!canCaption(file) || active || draft.value || !eligible() || !captionTarget?.(file)) return;
     const entry = { id: crypto.randomUUID(), type: "caption", file };
     active = entry;
     changed();
@@ -142,9 +155,14 @@ export function voiceComposer({ recordButton, dictateButton, cancelButton, statu
       discard();
       error("dictation_failed");
     };
-    entry.timeout = setTimeout(fail, 20000);
+    entry.timeout = setTimeout(fail, 120000);
+    const current = () => active === entry && eligible() && !draft.value && captionTarget(file);
     try {
-      await bridge.caption(file, entry.id, () => active === entry);
+      if (bridge.captionPCM) {
+        const pcm = await captionSamples(file);
+        if (current() && !await bridge.captionPCM(entry.id, pcm)) fail();
+      } else await bridge.caption(file, entry.id, current);
+      if (active === entry && !current()) discard();
     } catch { fail(); }
   }
   function stopRecording(entry) {
@@ -184,7 +202,7 @@ export function voiceComposer({ recordButton, dictateButton, cancelButton, statu
           if (entry.recorder !== recorder || !release(entry) || !eligible()) return;
           const file = new File(chunks, "startupbot-voice." + extension, { type: recorder.mimeType || mimeType });
           if (!file.size || file.size > maxBytes()) error("voice_failed");
-          else { stage(file); void caption(file); }
+          else { recordings.add(file); stage(file); }
         };
         recorder.start(1000);
         changed();
@@ -210,15 +228,37 @@ export function voiceComposer({ recordButton, dictateButton, cancelButton, statu
         if (!(await allowed)) throw Error("voice_unavailable");
       }
       if (active !== entry) return;
+      entry.endPrompt = bridge?.recordingPrompt?.(crypto.randomUUID());
       const stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation:true, noiseSuppression:true, autoGainControl:true}});
-      if (active !== entry || !eligible()) { stopTracks(stream); release(entry); return; }
+      if (active !== entry) { stopTracks(stream); return; }
       entry.stream = stream;
+      const waitForPage = entry.endPrompt && window.startupbotInboxCovered;
+      if (waitForPage) {
+        for (const track of stream.getTracks()) track.enabled = false;
+        await new Promise(resolve => {
+          entry.resume = () => {
+            clearTimeout(entry.timeout);
+            window.removeEventListener("startupbot-inbox-visibility", entry.resume);
+            entry.resume = null;
+            resolve();
+          };
+          window.addEventListener("startupbot-inbox-visibility", entry.resume);
+          entry.timeout = setTimeout(entry.resume, 4000);
+        });
+      }
+      if (active !== entry) return;
+      if (!endRecordingPrompt(entry)) throw Error("voice_unavailable");
+      if (!eligible() || document.hidden || window.startupbotInboxCovered) { release(entry); return; }
+      if (waitForPage) for (const track of stream.getTracks()) track.enabled = true;
       entry.timeout = setTimeout(() => stopRecording(entry), 60000);
       startRecorder(entry, candidates);
     } catch (cause) {
       if (release(entry)) error(cause?.name === "NotAllowedError" || cause?.name === "NotFoundError" || cause?.message === "voice_unavailable" ?
         "voice_unavailable" : "voice_failed");
     }
+  }
+  function timeCapture(entry) {
+    entry.timeout = setTimeout(() => { if (active === entry) dictateButton.click(); }, 60000);
   }
   async function dictate() {
     if (!bridge) return;
@@ -235,7 +275,7 @@ export function voiceComposer({ recordButton, dictateButton, cancelButton, statu
     const entry = { id: crypto.randomUUID(), type: "dictate", base: draft.value, last: draft.value };
     active = entry;
     changed();
-    entry.timeout = setTimeout(() => { if (active === entry) dictateButton.click(); }, 60000);
+    timeCapture(entry);
     try {
       if (!(await bridge.dictate("start", entry.id)) && release(entry)) error("dictation_unavailable");
     } catch {
@@ -256,7 +296,22 @@ export function voiceComposer({ recordButton, dictateButton, cancelButton, statu
       draft.dispatchEvent(new Event("input", { bubbles: true }));
       return;
     }
-    if (entry?.type !== "dictate" || entry.id !== message.id) return;
+    if (entry?.type !== "dictate") return;
+    if (message.phase === "preparing" || message.phase === "listening") {
+      if (entry.id !== message.phaseFor) return;
+      if (entry.finishing || entry.phase === "listening" || entry.phase === message.phase) return;
+      if (draft.value !== entry.last || !eligible()) { discard(); return; }
+      clearTimeout(entry.timeout);
+      entry.phase = message.phase;
+      if (entry.phase === "preparing") {
+        entry.timeout = setTimeout(() => {
+          if (active === entry) { discard(); error("dictation_failed"); }
+        }, 120000);
+      } else timeCapture(entry);
+      changed();
+      return;
+    }
+    if (entry.id !== message.id) return;
     if (typeof message.text === "string") {
       if (draft.value !== entry.last || !eligible()) { discard(); return; }
       if (!message.text.trim()) return;
@@ -307,9 +362,15 @@ export function voiceComposer({ recordButton, dictateButton, cancelButton, statu
   window.addEventListener("pagehide", discard);
   document.addEventListener("visibilitychange", () => { if (document.hidden) discard(); });
   return {
-    update, discard,
+    update, discard, caption, canCaption,
+    changingSender(previous, next) {
+      if (previous?.id !== next?.id) discard();
+    },
     resetAccount() { discard(); browser?.resetAccount(); },
-    removed(file) { if (active?.file === file && file) discard(); },
+    removed(file) {
+      if (active?.file === file && file) discard();
+      recordings.delete(file);
+    },
     get active() { return Boolean(active); },
   };
 }

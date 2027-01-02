@@ -5,14 +5,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Ledger, catalog } from "../../apps/ai-pilot/ledger.mjs";
 import { pilotServer } from "../../apps/ai-pilot/server.mjs";
+import { accountIssuer } from "../../electron/account-sign-in.mjs";
 
-export async function startMobileFixture({ mobileOrigin = "https://mobile.example.test", mobileReminderEditing = false, accountWorkspaceMetadataPreview = true, accountWorkspaceConversationEnabled = true, openLedger = file => new Ledger(file) } = {}) {
+export async function startMobileFixture({ mobileOrigin = "https://mobile.example.test", mobilePlus = false, mobileReminderEditing = false, accountWorkspaceMetadataPreview = true, accountWorkspaceConversationEnabled = true, openLedger = file => new Ledger(file) } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "startupbot-mobile-"));
   const file = join(dir, "pilot.sqlite");
   let ledger = openLedger(file);
   const config = catalog(new URL("../../apps/ai-pilot/catalog.example.json", import.meta.url));
   config.managedLimits = { enabled:true, dailyMicros:1000000, monthlyMicros:2000000, requestsPerMinute:10, concurrent:2 };
-  const settings = { origin:"http://127.0.0.1", accountOrigin:"https://account.example.test", mobileOrigin, mobileReminderEditing, accountWorkspaceMetadataPreview, accountWorkspaceConversationEnabled,
+  const settings = { origin:"http://127.0.0.1", accountOrigin:mobilePlus ? accountIssuer : "https://account.example.test",
+    mobileOrigin, mobilePlus, mobileReminderEditing, accountWorkspaceMetadataPreview, accountWorkspaceConversationEnabled,
     catalog:join(dir, "catalog.json"), masterKey:randomBytes(32).toString("base64"), managementKey:"fixture-only" };
   const save = () => writeFileSync(settings.catalog, JSON.stringify(config));
   save();
@@ -34,6 +36,7 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
   }
   const http = async (raw, init) => {
     const url = new URL(raw), body = init.body instanceof FormData ? init.body : init.body ? JSON.parse(init.body) : {};
+    if (url.origin === "https://billing.startupbot.ai" && behavior.mobilePlan) return behavior.mobilePlan(url,body,init);
     if (behavior.zalo && ["https://bot-api.zaloplatforms.com","https://bot.zaloplatforms.com"].includes(url.origin))
       return behavior.zalo(url,body,init);
     if (url.href === "https://api.openai.com/v1/chat/completions" && behavior.openAI) return behavior.openAI(init);

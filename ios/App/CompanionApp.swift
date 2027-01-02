@@ -68,8 +68,9 @@ struct CompanionApp: App {
                             }
                     }
                 }
-                .onChange(of: session.connection?.id, initial: true) { _, id in
-                    ProductAnalytics.updateAccount(session.isMobileAccount ? id : nil)
+                .onChange(of: AnalyticsIdentity(connectionID: session.connection?.id, mobile: session.isMobileAccount),
+                          initial: true) { _, identity in
+                    ProductAnalytics.updateAccount(identity)
                     ProductAnalytics.configure(UserDefaults.standard.bool(forKey: ProductAnalytics.preference))
                 }
                 .onChange(of: scenePhase) { _, phase in
@@ -107,7 +108,7 @@ struct RootView: View {
     }
     @State private var input = HomeInput()
     private var hasUnsavedHomeChanges: Bool {
-        !draft.wrappedValue.text.isEmpty || providerHome.hasUnsavedChanges(in: session.providerHomeScope)
+        session.hasUnsavedHomeChanges(text: draft.wrappedValue.text, provider: providerHome)
     }
     private var owner: DraftOwner? {
         guard session.status != .unauthorized, session.status != .unpaired,
@@ -199,6 +200,7 @@ struct RootView: View {
                 )
             }
         }
+        .modifier(FriendInvitePresenter())
         .background(Color(uiColor: .systemBackground).ignoresSafeArea())
         .onChange(of: session.pairingInvite) { _, invite in
             guard invite != nil else { return }

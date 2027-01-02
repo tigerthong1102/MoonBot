@@ -64,10 +64,10 @@ export function TeamNewsPopup({ slides, onDone }: { slides: readonly TeamNewsSli
             <span aria-hidden="true" className={cn("block h-1.5 rounded-full transition-all duration-300 motion-reduce:transition-none", index === at ? "w-4 bg-ink" : "w-1.5 bg-ink/25")} />
           </button>)}
         </div>
-        {at > 0 && <button type="button" className={NAV} onClick={() => go(at - 1)}><ArrowLeft size={14} aria-hidden="true" className="rtl:-scale-x-100" />{t("whatsNew.back")}</button>}
+        {at > 0 && <button type="button" className={NAV} onClick={() => go(at - 1)} title={t("whatsNew.back")} data-compact-action=""><ArrowLeft size={14} aria-hidden="true" className="rtl:-scale-x-100" /><span className="sr-only">{t("whatsNew.back")}</span></button>}
         {last
           ? <button type="button" data-team-news-done className={cn(PRIMARY, "min-h-9 px-4")} onClick={onDone}>{t("teamNews.done")}</button>
-          : <button type="button" className={NAV} onClick={() => go(at + 1)}>{t("whatsNew.next")}<ArrowRight size={14} aria-hidden="true" className="rtl:-scale-x-100" /></button>}
+          : <button type="button" className={NAV} onClick={() => go(at + 1)} title={t("whatsNew.next")} data-compact-action=""><ArrowRight size={14} aria-hidden="true" className="rtl:-scale-x-100" /><span className="sr-only">{t("whatsNew.next")}</span></button>}
       </div>
       <button type="button" onClick={onDone} aria-label={t("cloudAdd.close")} className={cn(CLOSE, "absolute end-3 top-3 z-10 bg-app/80 backdrop-blur-sm")}><X size={16} /></button>
     </div>

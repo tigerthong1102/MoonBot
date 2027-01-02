@@ -79,7 +79,7 @@ function discardObjective(state) {
   const previous=state.previousGoals?.[0];
   const restore=(failed?.status==="blocked" || failed?.status==="stopped") && failed.autoTeam && !failed.approvedAt &&
     previous?.status==="accepted" && previous.measurements?.length && failed.replaces===previous.id &&
-    failed.goal===previous.goal && failed.model===previous.model &&
+    failed.goal===previous.goal && (failed.model===previous.model || failed.switchedFrom===previous.model) &&
     (previous.verifiedAt??previous.source)===state.profile.updatedAt && failed.source===state.profile.updatedAt;
   if (restore) state.previousGoals.shift();
   retireObjective(state);

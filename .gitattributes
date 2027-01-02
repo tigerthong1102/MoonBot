@@ -112,6 +112,7 @@ shared/settings-places.ts text eol=lf
 /third_party/hpke-js/common-LICENSE.txt text eol=lf
 /third_party/hpke-js/core-LICENSE.txt text eol=lf
 /third_party/native-runtime/README.md text eol=lf
+/third_party/orca/LICENSE text eol=lf
 /third_party/provider-icons/LICENSE-Lobe-Icons.txt text eol=lf
 /third_party/t3-code/LICENSE text eol=lf
 /third_party/cua-driver/sdk/** text eol=lf
@@ -149,3 +150,8 @@ shared/settings-places.ts text eol=lf
 /scripts/upstream-sync/policy/main-6a7f040fa2c626398be6cb426085b1830d1a05e2.json text eol=lf
 /docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/*.json text eol=lf
 /docs/upstream-sync/main-6a7f040fa2c626398be6cb426085b1830d1a05e2/*.tsv text eol=lf
+/public/tinyasr/*.txt text eol=lf
+/public/tinyasr/*.json text eol=lf
+/public/tinyasr/*.js text eol=lf
+/public/tinyasr/*.wasm binary
+/public/tinyasr/*.bin binary

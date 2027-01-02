@@ -138,6 +138,7 @@ fun CompanionRoot(
 
     LaunchedEffect(status) {
         if (NotificationTapCoordinator.leavesBond(status)) {
+            environment.pairedDrafts.leave()
             homeDrafts.clear()
             companyDrafts.clear()
             tapCoordinator.discardResolved()
@@ -214,6 +215,7 @@ fun CompanionRoot(
                                 session.beginPairing()
                             }
                             PairingScreen(
+                                hasWorkspaceDraft = { homeDrafts.hasUnsentContent() || companyDrafts.edited },
                                 onCancel = {
                                     scope.launch { onboarding.setWelcomeSeen(true) }
                                     session.endPairing()
@@ -342,6 +344,7 @@ internal fun PairedScreen(
     val hubState by session.state.collectAsState()
     val hubConnection by session.connection.collectAsState()
     val hubEpoch by session.clientEpoch.collectAsState()
+    LocalCompanion.current.pairedDrafts.bind(bondGeneration, hubConnection?.id, hubEpoch, hubState.clearRevisions)
     val owner = hubState.homeOwner(hubConnection?.id, hubEpoch)
     val companyDrafts: CompanyDraftModel = viewModel()
     val companyDraft = companyDrafts.forConnection(session, hubConnection?.id, hubEpoch)
@@ -382,17 +385,19 @@ internal fun PairedScreen(
         )
         Destination.ConnectedApps -> ConnectedAppsScreen(onBack = navigator::pop)
         Destination.Voice -> VoiceSettingsScreen(onBack = navigator::pop)
-        is Destination.Conversation -> ChatScreen(
-            destination = destination,
-            onResolved = { target ->
-                navigator.selectTask(destination, target)
-            },
-            onBack = navigator::pop,
-            onOpenComputer = { navigator.push(Destination.Computer(it)) },
-            onOpenOverview = { navigator.push(Destination.Overview(it)) },
-            retainsDraft = navigator::retainsChatDraft,
-            onOpenChat = navigator::open,
-        )
+        is Destination.Conversation -> key(hubEpoch) {
+            ChatScreen(
+                destination = destination,
+                onResolved = { target ->
+                    navigator.selectTask(destination, target)
+                },
+                onBack = navigator::pop,
+                onOpenComputer = { navigator.push(Destination.Computer(it)) },
+                onOpenOverview = { navigator.push(Destination.Overview(it)) },
+                retainsDraft = navigator::retainsChatDraft,
+                onOpenChat = navigator::open,
+            )
+        }
         is Destination.Computer -> ComputerScreen(
             botId = destination.botId,
             onBack = navigator::pop,

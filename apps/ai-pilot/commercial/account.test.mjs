@@ -61,7 +61,10 @@ test("account session, sign out, revoked issuer and administrator boundaries", a
       headers: { cookie, origin: config.origin, "Content-Type": "application/json" },
       body: JSON.stringify({ view: views.get(cookie), ...data }),
     });
-  assert.match(await (await fetch(url)).text(), /Gói AI/);
+  assert.match(await (await fetch(url)).text(), /Startup AI Plan/);
+  const icons = await fetch(url + "/compact-action.js");
+  assert.match(icons.headers.get("content-type"), /javascript/);
+  assert.match(await icons.text(), /export function compactAction/);
   assert.match(await (await fetch(url + "/checkout.js")).text(), /test_fixture/);
   const txn = "txn_" + "a".repeat(26);
   const checkout = await fetch(url + "/?_ptxn=" + txn);
@@ -159,6 +162,10 @@ test("account session, sign out, revoked issuer and administrator boundaries", a
   const profile = await (await post("/account", a)).json();
   assert.equal(profile.email, "a@example.org");
   assert.equal(profile.friendCode, "a".repeat(24));
+  assert.equal(profile.referralLabels.commission, "Commission");
+  const localized = await (await post("/account", a, { referralLocale: "vi-VN" })).json();
+  assert.equal(localized.referralLabels.commission, "Hoa hồng");
+  assert.equal(localized.referralLabels.tag, "vi");
   assert.equal((await (await post("/account", b)).json()).friendCode, undefined);
   assert.equal((await post("/admin", a)).status, 403);
   assert.equal(

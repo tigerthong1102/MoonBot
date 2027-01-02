@@ -62,12 +62,19 @@ where they belong instead of adding new places.
   usage caps and choose whether they stop all new work or unattended work,
   because spending limits depend on the owner's budget and cannot be chosen
   safely for everyone. Keep these controls together in Settings.
-  **Share AI usage statistics** is a desktop-only exception because people
+  **Browser annotation keys** are a narrow exception for people whose
+  keyboard layout or assistive tools conflict with single-letter shortcuts.
+  Keep A, G and D as the defaults. In Keyboard Shortcuts, let people reassign
+  or disable just these three actions and restore the defaults together.
+  Keep choices local to the device. The keys apply only to browser annotation
+  tools and must leave text entry, composition and modified keystrokes alone.
+  **Share AI usage statistics** is a desktop and iOS exception because people
   may want to share general usage data while keeping model choices, token
   counts and costs private. Keep this switch in Settings → Privacy. Show it
   only when general usage sharing is on. Leave it off until the person opts
   in. They can turn it off independently. Turning off general sharing also
-  clears this permission.
+  clears this permission. Keep both iOS controls in Settings → Privacy,
+  away from welcome, pairing and sign-in screens.
   What's new may offer account-wide choices because only the reader can
   decide how StartupBot uses their activity. Keep them together in the
   updates panel. Reading headlines needs no opt-in. Following a topic may
@@ -82,6 +89,12 @@ where they belong instead of adding new places.
   photo on the device. Messages may override the chat defaults and list
   previews for direct chats, groups or one conversation. These choices affect
   only the viewer and never change another member's view.
+  Composer dictation is an exception on macOS, Windows, iOS and Android.
+  People may speak a different language from the interface or prefer their
+  existing recognizer to downloading a language pack. Keep the TinyASR switch
+  and spoken language together in Settings on each device. Default to TinyASR
+  and automatic language selection. Respect an explicit Scribe choice on
+  desktop and keep the previous recognizer available as a fallback.
   A desktop-only Zalo Bot authentication pilot may use an internal release
   gate while its owner identity, secure local execution and real-provider
   acceptance remain unverified. The gate does not represent a user setting.

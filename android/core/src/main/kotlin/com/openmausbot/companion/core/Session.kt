@@ -1177,6 +1177,80 @@ class Session(
         }
     }
 
+    suspend fun mobileBilling(scope: AccountWorkspaceScope): MobileBilling? =
+        boundWorkspaceRequest(scope) { origin, confirm -> origin.readMobileBilling(scope, confirm) }
+
+    suspend fun openMobileRenewalService(snapshot: MobileBilling, target: BillingTarget, launch: () -> Boolean): Boolean {
+        if (!snapshot.permitsRenewalService(target)) return false
+        val fresh = mobileBilling(snapshot.scope) ?: return false
+        currentCoroutineContext().ensureActive()
+        return snapshot.scope == accountWorkspaceScope && snapshot.unchanged(fresh) &&
+            fresh.permitsRenewalService(target) && launch()
+    }
+
+    suspend fun openMobileBilling(
+        snapshot: MobileBilling, target: BillingTarget, language: String, launch: (String) -> Boolean,
+    ): Boolean {
+        if (!snapshot.permits(target)) return false
+        val code = boundWorkspaceRequest(snapshot.scope) { origin, confirm ->
+            if (origin.plusSessionID != snapshot.clientID) return@boundWorkspaceRequest null
+            val fresh = origin.readMobileBilling(snapshot.scope, confirm) ?: return@boundWorkspaceRequest null
+            if (!snapshot.unchanged(fresh) || !fresh.permits(target)) return@boundWorkspaceRequest null
+            val result = origin.billingHandoff(fresh, target, language, confirm)
+            result.takeIf { fresh.matches(origin.mobileHistoryScope(confirm)) }
+        } ?: return false
+        currentCoroutineContext().ensureActive()
+        return snapshot.scope == accountWorkspaceScope && snapshot.permits(target) && launch(code)
+    }
+
+    suspend fun checkMobilePlus(scope: AccountWorkspaceScope): MobilePlusCheck =
+        boundWorkspaceRequest<MobilePlusCheck>(scope) { origin, confirm ->
+            val owner = origin.mobileHistoryScope(confirm)
+            val status = origin.plusStatus(owner.historyGeneration, confirm) ?: return@boundWorkspaceRequest MobilePlusCheck.Inactive
+            val plan = MobilePlus.read(origin.plusSessionID, scope, owner, status) ?: return@boundWorkspaceRequest MobilePlusCheck.Inactive
+            if (plan.matches(origin.mobileHistoryScope(confirm))) MobilePlusCheck.Active(plan) else MobilePlusCheck.Unavailable
+        } ?: MobilePlusCheck.Unavailable
+
+    suspend fun mobilePlus(scope: AccountWorkspaceScope): MobilePlus? = (checkMobilePlus(scope) as? MobilePlusCheck.Active)?.plan
+
+    suspend fun sendPlus(
+        plan: MobilePlus, approval: MobileChatSharing.Choice, id: UUID, model: String, text: String, history: List<PlusTurn>,
+        attachments: List<PendingMessageAttachment> = emptyList(),
+        onDispatch: () -> Unit = {},
+        onTooLarge: () -> Unit = {},
+        onText: (String) -> Unit,
+    ): PlusTurn? = boundWorkspaceRequest(plan.scope) { origin, confirm ->
+        fun permitted() = accountWorkspaceScope == plan.scope && mobileSharing.permits(origin.connection) &&
+            mobileSharing.permitsStep(plan.scope.connectionId, approval)
+        if (!permitted() || !plan.canSend(model) || !plan.matches(origin.mobileHistoryScope(confirm))) {
+            return@boundWorkspaceRequest null
+        }
+        val reply = StringBuilder()
+        var result: PlusTurn? = null
+        origin.plusDraft(plan, id, model, text, history, attachments) {
+            confirm()
+            check(permitted() && plan.canSend(model))
+            onDispatch()
+        }.collect { event ->
+            check(permitted())
+            when (event) {
+                PlusEvent.TooLarge -> onTooLarge()
+                is PlusEvent.Text -> {
+                    reply.append(event.value)
+                    onText(event.value)
+                }
+                is PlusEvent.Done -> result = PlusTurn(
+                    plan, text, reply.toString(), event.truncated, event.historyTruncated,
+                    routedModel = event.model.takeIf { model == PlanModels.AUTO },
+                    effectiveModel = event.model ?: model.takeUnless { it == PlanModels.AUTO },
+                    attachmentNames = attachments.map { it.name },
+                )
+            }
+        }
+        if (!permitted() || !plan.matches(origin.mobileHistoryScope(confirm)) || !permitted()) null
+        else result
+    }
+
     suspend fun discoverAccountWorkspace(scope: AccountWorkspaceScope): AccountAgentWorkspace? {
         return boundWorkspaceRequest(scope) { origin, confirm ->
             val history = origin.mobileHistoryScope(confirm)
@@ -1418,9 +1492,32 @@ class Session(
         }
     }
 
-    suspend fun workspaceReview(connectionId: String, change: WorkspaceReview? = null): WorkspaceReview? {
+    suspend fun workspaceReview(
+        connectionId: String,
+        change: WorkspaceReview? = null,
+        onDenied: () -> Unit = {},
+    ): WorkspaceReview? {
         val origin = client?.takeIf { it.connection.id == connectionId } ?: return null
-        return requestCurrent(origin, quietly = true) { it.workspaceReview(change) }
+        return requestCurrent<WorkspaceReview?>(origin, quietly = true, apply = { if (it == null) onDenied() }) {
+            try {
+                it.workspaceReview(change)
+            } catch (error: APIError.Status) {
+                if (error.code != 403) throw error
+                null
+            }
+        }
+    }
+
+    suspend fun engineQuota(connectionId: String, refresh: Boolean): EngineQuota? {
+        val origin = client?.takeIf { it.connection.id == connectionId } ?: return null
+        val current = origin.connection
+        if (current.pairedWithServer && !current.isMobileAccount && current.serverScopes?.contains("admin") != true) return null
+        return requestCurrent(origin, quietly = true) { it.engineQuota(current.isMobileAccount, refresh) }
+    }
+
+    suspend fun dailyTokens(connectionId: String, day: String): DailyTokens? {
+        val origin = client?.takeIf { it.connection.id == connectionId && !it.connection.isMobileAccount } ?: return null
+        return requestCurrent(origin, quietly = true) { it.dailyTokens(day) }
     }
 
     suspend fun mobileToday(connectionId: String, since: Long): TodaySnapshot? {
@@ -2769,13 +2866,13 @@ class Session(
         }
     }
 
-    suspend fun createBot(language: String = java.util.Locale.getDefault().toLanguageTag()): Bot? = requestCurrent(apply = { bot ->
+    suspend fun createBot(language: String = java.util.Locale.getDefault().toLanguageTag(), councilAdvisor: Boolean = false): Bot? = requestCurrent(streamEpoch = if (councilAdvisor) pairedReadStreamEpoch.value else null, apply = { bot ->
         _state.update { it.apply(Frame.Bot(bot)) }
-    }) { it.createBot(language) }
+    }) { it.createBot(language, councilAdvisor) }
 
-    suspend fun addAdvisors(current: Room, ids: List<String>): Room? = requestCurrent(apply = { room ->
+    suspend fun addAdvisors(current: Room, advisors: List<Bot>, tasks: Map<String, String>): Room? = requestCurrent(streamEpoch = pairedReadStreamEpoch.value, apply = { room ->
         _state.update { it.apply(Frame.Room(room)) }
-    }) { it.addAdvisors(current, ids) }
+    }) { it.addAdvisors(current, advisors, tasks) }
 
     suspend fun createRoom(name: String?, memberIds: List<String>): Room? = requestCurrent(apply = { room ->
         _state.update { it.apply(Frame.Room(room)) }
@@ -3280,9 +3377,11 @@ class Session(
 
     suspend fun modelInstances(): List<Instance> = requestCurrent { it.instances() } ?: emptyList()
 
-    suspend fun updateModel(selection: ModelSelection, forBot: Bot): Bot? = requestCurrent(apply = { bot ->
+    suspend fun updateModel(selection: ModelSelection, forBot: Bot, botDefault: Boolean = false): Bot? = requestCurrent(streamEpoch = pairedReadStreamEpoch.value, apply = { bot ->
         _state.update { it.apply(Frame.Bot(bot)) }
-    }) { it.updateModel(forBot.id, selection, forBot.threadId) }?.forTask(forBot.threadId)
+    }) { it.updateModel(forBot.id, selection, forBot.threadId, botDefault) }?.let {
+        if (botDefault) it else it.forTask(forBot.threadId)
+    }
 
     suspend fun uploadAvatar(data: ByteArray, mime: String, forBot: Bot, crop: AvatarCrop): Bot? = requestCurrent(apply = { bot ->
         _state.update { it.apply(Frame.Bot(bot)) }
@@ -3786,6 +3885,7 @@ class Session(
         origin: CompanionClient? = client,
         quietly: Boolean = false,
         apply: (T) -> Unit = {},
+        streamEpoch: Long? = null,
         request: suspend (CompanionClient) -> T,
     ): T? {
         origin ?: return null
@@ -3794,7 +3894,7 @@ class Session(
             val result = request(origin)
             currentCoroutineContext().ensureActive()
             gate.withLock {
-                if (client !== origin) null else result.also(apply)
+                if (client !== origin || (streamEpoch != null && streamEpoch != pairedReadStreamEpoch.value)) null else result.also(apply)
             }
         } catch (error: CancellationException) {
             throw error

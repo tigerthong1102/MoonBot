@@ -125,6 +125,7 @@ struct ChatListView: View {
     @StateObject private var homeSpeech = SpeechDictation()
     @Binding var homeDraft: String
     @State private var homeImport: HomeChatStarter.ImportTarget?
+    @State private var checkedHomePlan: AccountWorkspaceScope?
     @Binding var homeDraftContext: HomeChatLaunch.Context?
     @State private var searchResults: [SearchHit] = []
     @State private var resultsQuery = ""
@@ -163,8 +164,8 @@ struct ChatListView: View {
         NavigationStack(path: $path) {
             presentedRoster
         }
-        .environment(\.hasHomeDraft, !homeDraft.isEmpty || homeImport != nil ||
-            providerHome.hasUnsavedChanges(in: session.providerHomeScope))
+        .environment(\.hasHomeDraft, homeImport != nil ||
+            session.hasUnsavedHomeChanges(text: homeDraft, provider: providerHome))
         .environmentObject(homeSpeech)
         .onChange(of: query) { _, _ in cancelOpeningSearch() }
         .onChange(of: path.count) { _, _ in cancelOpeningSearch() }
@@ -581,7 +582,7 @@ struct ChatListView: View {
     private var homePage: some View {
         Group {
             if let connection = session.connection, !awaitingWorkspace {
-                HomeChats(store: ThreadShortcuts(connection), canSwitch: { canSwitchFromHome })
+                HomeChats(checkedPlan: $checkedHomePlan, store: ThreadShortcuts(connection), canSwitch: { canSwitchFromHome })
             } else {
                 GeometryReader { geometry in
                     ScrollView {
@@ -603,8 +604,12 @@ struct ChatListView: View {
         .contentShape(Rectangle())
         .simultaneousGesture(TapGesture().onEnded { homeComposerFocused = false })
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            HomeChatStarter(focused: $homeComposerFocused, importing: $homeImport, draft: $homeDraft,
-                            draftContext: $homeDraftContext, connectApps: { tab = .connect }) { path.append($0) }
+            if let scope = session.accountWorkspaceScope, checkedHomePlan != scope, canSwitchFromHome {
+                ProgressView()
+            } else {
+                HomeChatStarter(focused: $homeComposerFocused, importing: $homeImport, draft: $homeDraft,
+                                draftContext: $homeDraftContext, connectApps: { tab = .connect }) { path.append($0) }
+            }
         }
     }
 
@@ -1199,6 +1204,7 @@ struct ChatListView: View {
 }
 
 struct GroupTile: View {
+    @ScaledMetric(relativeTo: .subheadline) private var tileWidth: CGFloat = 96
     let room: Room
     @EnvironmentObject private var session: Session
 
@@ -1230,11 +1236,12 @@ struct GroupTile: View {
             .frame(width: 64, height: 64)
 
             Text(verbatim: room.name)
-                .font(CompanionType.detail.weight(room.unread ? .semibold : .regular))
+                .font(CompanionType.content.weight(room.unread ? .semibold : .regular))
                 .foregroundStyle(Color.primary.opacity(room.unread ? 1 : 0.72))
+                .multilineTextAlignment(.center)
                 .lineLimit(2)
         }
-        .frame(width: 76)
+        .frame(width: min(tileWidth, 192))
         .contentShape(Rectangle())
     }
 
@@ -1255,14 +1262,13 @@ struct ChatRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
-            HStack(alignment: .top, spacing: CompanionLayout.rowGap) {
+            HStack(alignment: .center, spacing: CompanionLayout.rowGap) {
                 ChatAvatarView(chat: chat, size: 44, state: state, animated: state.showsActivity)
-                    .padding(.top, CompanionSpacing.small)
 
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 8) {
                         ConversationHeading(title: chat.name, line: line, aggregate: notice,
-                                            subtitle: [qualifier, chat.subtitle].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "),
+                                            subtitle: qualifier ?? chat.rosterDetail,
                                             showsMetadata: !expandedPreview)
                         if !inlineControls {
                             Image(systemName: "chevron.forward")

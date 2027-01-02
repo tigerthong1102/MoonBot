@@ -84,7 +84,7 @@ private struct LoginFieldSurface: ViewModifier {
     }
 }
 
-private enum LoginFocus: Hashable { case email, password, code, factor }
+private enum LoginFocus: Hashable { case email, password, code, factor, invitation }
 
 private struct LoginField: View {
     let label: Text
@@ -98,10 +98,17 @@ private struct LoginField: View {
                 .font(CompanionType.content.weight(.semibold))
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityHidden(true)
-            SecureField(text: $value, prompt: Text(verbatim: "")) { label }
+            Group {
+                if field == .invitation {
+                    TextField(text: $value, prompt: Text(verbatim: "")) { label }
+                        .textInputAutocapitalization(.characters)
+                } else {
+                    SecureField(text: $value, prompt: Text(verbatim: "")) { label }
+                        .textInputAutocapitalization(.never)
+                }
+            }
                 .accessibilityLabel(label)
                 .focused(focus, equals: field)
-                .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .textFieldStyle(.plain)
                 .font(CompanionType.content)
@@ -144,6 +151,8 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
 
     @EnvironmentObject private var session: Session
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
+    @State private var invitationCode = ""
     @State private var email = ""
     @State private var form = MobileCodeForm()
     @State private var recovery = MobileCodeRecovery()
@@ -161,10 +170,16 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
     @FocusState private var focus: LoginFocus?
 
     private var address: String { email.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var invitation: FriendInvitation? { FriendInvitation.resolve(locale.identifier) }
+    private var referral: String {
+        NativeAccountLogin.invitationCode(invitationCode)
+    }
     private var passwordMode: Bool { !form.usingEmailCode }
     private var showsPassword: Bool { passwordMode && !needsFactor && confirmation == nil }
     private var busy: Bool { checking || submitting }
-    private var canRequestCode: Bool { showsPassword && !busy && !address.isEmpty }
+    private var canRequestCode: Bool {
+        showsPassword && !busy && !address.isEmpty && (referral.isEmpty || invitation?.link(referral).isEmpty == false)
+    }
     private var canSubmit: Bool {
         !busy && !address.isEmpty && form.canSignIn(passwordLength: password.utf16.count,
             needsFactor: needsFactor, hasFactor: !factor.isEmpty, hasDeviceApproval: confirmation != nil)
@@ -241,6 +256,7 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
                 .onSubmit { focus = .password }
                 .onChange(of: email) { old, _ in
                     if !password.isEmpty && MobileCodeForm.validEmail(old) { password = "" }
+                    invitationCode = ""
                     error = nil
                 }
                 .modifier(LoginFieldSurface(focused: focus == .email))
@@ -324,10 +340,26 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
         .disabled(!canRequestCode)
     }
 
+    @ViewBuilder private var invitationField: some View {
+        if MobileCodeForm.validEmail(address), let ui = invitation {
+            LoginField(label: Text(verbatim: ui["refLabel"]), value: $invitationCode, focus: $focus, field: .invitation)
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("mobile-login-invitation")
+                .disabled(busy)
+            if !referral.isEmpty && ui.link(referral).isEmpty {
+                Label { Text(verbatim: "A–Z · 0–9  (10)  /  a–f · 0–9  (24)") } icon: { Image(systemName: "exclamationmark.circle") }
+                    .font(.footnote).foregroundStyle(.red)
+            } else if !referral.isEmpty {
+                Text(verbatim: ui["refNotice"])
+                    .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
     @ViewBuilder private var recoverCodeAction: some View {
-        if let handoff = recovery.handoff(for: address) {
+        if referral.isEmpty, let handoff = recovery.handoff(for: address) {
             Button {
-                guard canRequestCode, recovery.handoff(for: address) == handoff, acceptAddress() else { return }
+                guard canRequestCode, referral.isEmpty, recovery.handoff(for: address) == handoff, acceptAddress() else { return }
                 reset()
                 form.receivedCodeResponse(desktopHandoff: handoff)
                 focus = .code
@@ -362,6 +394,7 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
                 if !showsPassword { terms }
                 actions
                 if showsPassword {
+                    invitationField
                     recoverCodeAction
                     if addressLocked { terms }
                 }
@@ -551,6 +584,12 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
             if device == nil && !form.acceptsCode {
                 if form.requestingCode, try await client.usesPrivateEmailCodes() {
                     try Task.checkCancellation()
+                    // Private legacy codes cannot carry an issuer referral.
+                    guard referral.isEmpty else {
+                        reset()
+                        error = (invitation?["refLabel"] ?? "") + " — " + NativeAccountLogin.Failure.unavailable.message
+                        return
+                    }
                     try await legacyCode(client)
                     return
                 }
@@ -565,7 +604,7 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
                 }
                 let login = NativeAccountLogin()
                 if form.requestingCode {
-                    let delivery = try await login.send(email: address, device: device, check: answer)
+                    let delivery = try await login.send(email: address, device: device, check: answer, ref: referral)
                     try Task.checkCancellation()
                     form.receivedCodeResponse(desktopHandoff: device.desktopHandoff)
                     if delivery == .unconfirmed {
@@ -576,7 +615,8 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
                 if confirmation == nil {
                     let next = try await login.confirm(email: address, device: device,
                         otp: form.emailCode,
-                        password: passwordMode ? password : "", factor: factor, check: passwordMode ? answer : nil)
+                        password: passwordMode ? password : "", factor: factor, check: passwordMode ? answer : nil,
+                        ref: passwordMode ? "" : referral)
                     if next == .authenticator {
                         needsFactor = true
                         return

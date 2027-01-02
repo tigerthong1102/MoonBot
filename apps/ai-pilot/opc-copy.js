@@ -176,6 +176,7 @@ const labels = {
   revoked:["Source revoked.","Đã thu hồi nguồn."],
   paused:["New work paused","Đã tạm dừng việc mới"],limited:["Pilot ended. You can still export or delete your data.","Đã hết hạn thử nghiệm. Bạn vẫn có thể xuất hoặc xóa dữ liệu."],
   loading:["Loading…","Đang tải…"],
+  changeUnconfirmed:["Change unconfirmed. Cancel and copy any unsaved edits before reopening the company.","Chưa xác nhận được thay đổi. Hãy bấm Hủy và sao chép nội dung chưa lưu trước khi mở lại công ty."],
   error:["Could not confirm this change. Reload before trying again.","Chưa xác nhận được thay đổi. Hãy tải lại trước khi thử tiếp."],
   opc_changed:["Another change was saved. Reload to review it.","Đã có thay đổi khác. Tải lại để xem."],
   opc_input_required:["Add a customer name, question and consent first.","Hãy nhập tên, câu hỏi và xác nhận sự đồng ý của khách."],

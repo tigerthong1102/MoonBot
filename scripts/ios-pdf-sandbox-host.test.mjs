@@ -47,18 +47,97 @@ test('missing, empty or unreadable PDFium fails before dispatch without a second
   }
 });
 
-function setup() {
+function setup({ failReplacement = false } = {}) {
   const sent = [], messages = [], workers = [];
+  const timers = new Map();
+  function setTimeout(callback, delay) {
+    assert.equal(delay, 30_000);
+    timers.set(callback, delay);
+    return callback;
+  }
   class Worker {
-    constructor(script) { assert.equal(script, 'worker.js'); workers.push(this); }
+    constructor(script) {
+      assert.equal(script, 'worker.js');
+      if (workers.length) {
+        assert.equal(workers.at(-1).terminated, true);
+        if (failReplacement) throw new Error('unavailable');
+      }
+      workers.push(this);
+    }
     postMessage(request) { sent.push(request); }
     terminate() { this.terminated = true; }
     emit(data) { this.onmessage({ data }); }
   }
   const window = { webkit: { messageHandlers: { result: { postMessage: data => messages.push(JSON.parse(JSON.stringify(data))) } } } };
-  vm.runInNewContext(source, { window, Worker, btoa });
-  return { window, sent, messages, workers };
+  vm.runInNewContext(source, { window, Worker, btoa, setTimeout, clearTimeout: id => timers.delete(id) });
+  assert.deepEqual(messages.splice(0), [{ hostReady: true }]);
+  assert.equal(workers.length, 0);
+  assert.deepEqual(sent, []);
+  return { window, sent, messages, workers, timers };
 }
+
+test('a silent PDF bootstrap is replaced once before any document transfer', () => {
+  const { window, sent, messages, workers, timers } = setup();
+  window.prepare();
+  const [expire] = timers.keys();
+  timers.delete(expire);
+  expire();
+  assert.equal(workers.length, 2);
+  assert.equal(workers[0].terminated, true);
+  assert.equal(timers.size, 0);
+  expire();
+  workers[0].emit({ ready: true });
+  workers[0].onerror();
+  workers[0].emit({ count: 99 });
+  assert.throws(() => window.run({ pdf: 'sample', page: null }));
+  assert.deepEqual([messages, sent], [[], []]);
+  workers[1].emit({ ready: true });
+  const request = { pdf: 'sample', page: null };
+  window.run(request);
+  assert.throws(() => window.run(request));
+  workers[1].emit({ count: 1 });
+  assert.deepEqual(messages, [{ ready: true }, { count: 1 }]);
+  assert.deepEqual(sent, [request]);
+  window.stop();
+  assert.equal(workers[1].terminated, true);
+  assert.equal(workers.length, 2);
+});
+
+test('a queued startup callback cannot restart stopped, failed, ready or processing workers', () => {
+  for (const state of ['stopped', 'failed', 'ready', 'processing']) {
+    const { window, workers, timers, messages, sent } = setup();
+    window.prepare();
+    const [expire] = timers.keys();
+    if (state === 'stopped') window.stop();
+    else if (state === 'failed') workers[0].onerror();
+    else workers[0].emit({ ready: true });
+    if (state === 'processing') window.run({ pdf: 'sample', page: 0 });
+    assert.equal(timers.size, 0);
+    expire();
+    assert.equal(workers.length, 1);
+    assert.equal(sent.length, state === 'processing' ? 1 : 0);
+    if (state === 'failed') assert.deepEqual(messages, [{ error: 'invalid' }]);
+  }
+});
+
+test('a failed replacement closes the host without sending the document', () => {
+  const { window, workers, timers, messages, sent } = setup({ failReplacement: true });
+  window.prepare();
+  const [expire] = timers.keys();
+  timers.delete(expire);
+  expire();
+  assert.equal(workers[0].terminated, true);
+  assert.throws(() => window.run({ pdf: 'sample', page: null }));
+  assert.deepEqual(messages, [{ error: 'invalid' }]);
+  assert.deepEqual(sent, []);
+});
+
+test('the host is ready without a navigation finish event and can be discarded before starting any worker', () => {
+  const {window, workers, messages, sent} = setup();
+  window.stop();
+  assert.throws(() => window.prepare());
+  assert.deepEqual([workers, messages, sent], [[], [], []]);
+});
 
 test('trusted worker startup sends no PDF until Swift starts the processing phase', () => {
   const { window, sent, messages, workers } = setup();

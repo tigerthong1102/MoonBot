@@ -27,6 +27,7 @@ import androidx.compose.ui.test.performTextReplacement
 import com.openmausbot.companion.core.*
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.assertEquals
@@ -41,6 +42,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
+import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
@@ -102,7 +104,13 @@ class ZaloDashboardTest {
         val connection = requireNotNull(Connection.parse(origin)).copy(
             id = "mobile-" + "a".repeat(64), serverEnvironmentId = "startupbot-mobile:$origin",
         )
-        val http = OkHttpClient.Builder().addInterceptor { chain ->
+        val background = Dispatcher().executorService
+        val inlineInitialLoad = object : ExecutorService by background {
+            override fun execute(command: Runnable) {
+                if (requests.isEmpty()) command.run() else background.execute(command)
+            }
+        }
+        val http = OkHttpClient.Builder().dispatcher(Dispatcher(inlineInitialLoad)).addInterceptor { chain ->
             val request = chain.request()
             val text = when (request.url.encodedPath) {
                 "/.well-known/openmausbot/environment" ->
@@ -130,6 +138,17 @@ class ZaloDashboardTest {
         }, InMemoryOnboardingStore(), { "Test" }, httpClient = http)
     }
 
+    private val quota = "Đã hết lượt gửi."
+
+    private fun waitForInitialQuota() {
+        compose.waitUntil(8_000) {
+            requests.isNotEmpty() && compose.onAllNodesWithText(quota, substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals(JsonPrimitive("desk"), requests.first()["action"])
+        assertFalse("revision" in requests.first())
+    }
+
     @Test fun historyIgnoresSearchAndStaysOutOfSharedSlipsWhileQuotaRefreshes() {
         val response = AtomicReference(snapshot(atQuota = true))
         val available = snapshot()
@@ -145,8 +164,7 @@ class ZaloDashboardTest {
                 }
             }
             fun visible(text: String) = compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
-            val quota = "Đã hết lượt gửi."
-            compose.waitUntil(8_000) { visible(quota) }
+            waitForInitialQuota()
             val initialReads = requests.size
             compose.mainClock.advanceTimeBy(16_000)
             compose.waitUntil(8_000) {
@@ -293,13 +311,12 @@ class ZaloDashboardTest {
     }
 
     @Test fun fullRefreshAtQuotaDoesNotInterruptConfirmation() {
+        val desk = ZaloDesk("main", "shop", 1, 2, true, true, 0, 1,
+            ZaloDesk.Totals(0, 0, 0, 0, 0, 0, 0), phase = "active", canManage = true, sendLimitReached = true,
+            orders = emptyList(), stock = emptyList(), messages = emptyList(), tickets = emptyList())
+        val response = Json.encodeToString(ZaloConnection.serializer(), ZaloConnection("desk", desk = desk))
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-        val session = localSession(scope) {
-            val desk = ZaloDesk("main", "shop", 1, 2, true, true, 0, 1,
-                ZaloDesk.Totals(0, 0, 0, 0, 0, 0, 0), phase = "active", canManage = true, sendLimitReached = true,
-                orders = emptyList(), stock = emptyList(), messages = emptyList(), tickets = emptyList())
-            Json.encodeToString(ZaloConnection.serializer(), ZaloConnection("desk", desk = desk))
-        }
+        val session = localSession(scope) { response }
         try {
             compose.setContent {
                 CompanionTheme(darkTheme = false) {
@@ -308,7 +325,7 @@ class ZaloDashboardTest {
                     }
                 }
             }
-            compose.waitUntil(8_000) { compose.onAllNodesWithText("Đã hết lượt gửi.", substring = true).fetchSemanticsNodes().isNotEmpty() }
+            waitForInitialQuota()
             compose.onNodeWithText("Sổ ca").performClick()
             compose.onNodeWithText("Tạm dừng Bot").performScrollTo().performClick()
             val count = requests.size
@@ -317,8 +334,11 @@ class ZaloDashboardTest {
             assertEquals(count, requests.size)
             compose.onNodeWithText("Hủy").performClick()
             compose.onNodeWithContentDescription("Làm mới").performClick()
-            compose.waitUntil(8_000) { requests.size > count }
-            assertTrue(requests.all { it["action"] == JsonPrimitive("desk") })
+            compose.waitUntil(8_000) {
+                requests.size > count && compose.onAllNodes(hasContentDescription("Làm mới") and isEnabled())
+                    .fetchSemanticsNodes().size == 1
+            }
+            assertTrue(requests.all { it["action"] == JsonPrimitive("desk") && "revision" !in it })
         } finally { scope.cancel() }
     }
 

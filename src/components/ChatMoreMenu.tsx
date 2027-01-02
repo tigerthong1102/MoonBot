@@ -73,7 +73,7 @@ export function useChatMoreItems(profile: Bot, phoneHeader = false): { items: Si
     ...(sharing.person ? [{ key: "share-person", label: t("conversationShare.withPerson"), icon: <UserPlus size={16} />,
       onSelect: () => openConversationDialog({ kind: "person", botId: profile.id, threadId: bot.threadId }) }] : []),
   ].map((item, index) => (index === 0 ? { ...item, separatorBefore: true } : item));
-  const selection = profile.modelSelection;
+  const selection = bot.modelSelection;
   const modelName = phoneHeader && selection
     ? state.instances.find((candidate) => candidate.instanceId === selection.instanceId)?.models.options.find((option) => option.id === selection.model)?.label ?? selection.model
     : "";
@@ -92,7 +92,7 @@ export function useChatMoreItems(profile: Bot, phoneHeader = false): { items: Si
       label: t("model.simple.model"),
       icon: <Cpu size={16} />,
       value: modelName,
-      trailing: <UsageBars engine={selection?.instanceId} hover={false} />,
+      trailing: <UsageBars engine={selection?.instanceId} model={selection?.model} hover={false} />,
       onSelect: () => openBotSettings(dispatch, "model"),
     } satisfies SidebarMenuItem]),
     {

@@ -46,28 +46,50 @@ function CompanyPanel() {
       abort.abort();
       setState("error");
     };
-    const send = async (body: Record<string, unknown>) => {
-      if (!owner || owner !== browserStorageOwner() || abort.signal.aborted) {
-        expire();
-        throw new Error();
-      }
-      const response = await serverFetch("/api/web/business-profiles", {
-        method: "POST", cache: "no-store", credentials: "same-origin", redirect: "error", signal: abort.signal,
-        headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+    const send = async (body: Record<string, unknown>, caller?: AbortSignal) => {
+      const timeout = new AbortController();
+      const signal = AbortSignal.any([abort.signal, timeout.signal, ...(caller ? [caller] : [])]);
+      const checkOwner = () => {
+        signal.throwIfAborted();
+        if (!owner || owner !== browserStorageOwner()) {
+          expire();
+          throw new Error();
+        }
+      };
+      const read = async () => {
+        checkOwner();
+        const response = await serverFetch("/api/web/business-profiles", {
+          method: "POST", cache: "no-store", credentials: "same-origin", redirect: "error", signal,
+          headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+        });
+        checkOwner();
+        if (!response.ok) {
+          if ([401, 403].includes(response.status)) {
+            expire();
+            throw new Error();
+          }
+          const error = await response.json().catch(() => undefined);
+          checkOwner();
+          if (["history_changed", "account_changed"].includes(error?.error)) expire();
+          throw Object.assign(new Error(), { code: error?.error, status: response.status });
+        }
+        const data = await response.json();
+        checkOwner();
+        return data;
+      };
+      const interrupted = new Promise<never>((_, reject) => {
+        signal.onabort = () => reject(new Error());
       });
-      if (abort.signal.aborted || owner !== browserStorageOwner()) {
-        expire();
-        throw new Error();
+      const timer = setTimeout(() => timeout.abort(), 30_000);
+      try {
+        return await Promise.race([read(), interrupted]);
+      } finally {
+        clearTimeout(timer);
+        signal.onabort = null;
       }
-      if (!response.ok) {
-        const error = await response.json().catch(() => undefined);
-        if ([401, 403].includes(response.status) || ["history_changed", "account_changed"].includes(error?.error)) expire();
-        throw Object.assign(new Error(), { code: error?.error, status: response.status });
-      }
-      return response;
     };
     async function open() {
-      const { opc, historyGeneration, scope } = await (await send({ action: "discover" })).json();
+      const { opc, historyGeneration, scope } = await send({ action: "discover" });
       if (!opc) {
         if (!abort.signal.aborted) setState("unavailable");
         return;
@@ -80,7 +102,7 @@ function CompanyPanel() {
       const setup = installCompany({
         el: id => id === "opc" ? panel : panel.querySelector<HTMLElement>('[data-field="' + id + '"]')!,
         pdfText: async bytes => (await import("./knowledge/pdf-text")).pdfText(bytes),
-        api: (_, body) => send({ ...body, scope, historyGeneration }),
+        api: async (_, body, signal?: AbortSignal) => Response.json(await send({ ...body, scope, historyGeneration }, signal)),
         owner: browserStorageOwner, profilesOnly: true, languageNames, profileLocale, locale,
         companySelect, translate: profileMessage,
       });

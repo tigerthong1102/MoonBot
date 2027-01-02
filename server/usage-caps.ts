@@ -1,6 +1,7 @@
 // Modified for StartupBot.
 import { closeSync, openSync, readFileSync, readSync, statSync } from "node:fs";
 
+import { UsdTotal } from "./prices.ts";
 import { capTokens, positive } from "./cap-tokens.ts";
 export { capTokens } from "./cap-tokens.ts";
 import { directTurnKind } from "./agents-turn.ts";
@@ -33,8 +34,11 @@ export interface UsageTotals {
   bots: Map<string, Record<CapPeriod, Used>>;
 }
 
-type Entry = { at: string; botId: string; usd: number; tokens: number };
-type Sums = { server: Record<CapPeriod, Used>; bots: Map<string, Record<CapPeriod, Used>> };
+type Entry = { at: string; botId: string; usd: number | UsdTotal; tokens: number };
+type Running = { usd: UsdTotal; tokens: number };
+type Periods = Record<CapPeriod, Running>;
+type Sums = { server: Periods; bots: Map<string, Periods> };
+export type PendingUsage = Running & { bot: string };
 type Read = {
   at: number; day: string; month: string; size: number; mtimeMs: number; sums: Sums;
   keys: Set<string>;
@@ -43,8 +47,13 @@ type Read = {
 const cache = new Map<string, Read>();
 const unwritten = new Map<string, Map<string, Entry>>();
 
-const entryOf = (row: Pick<UsageRow, "at" | "botId" | "costUsd" | "input" | "output" | "cachedInput">): Entry =>
-  ({ at: row.at, botId: row.botId, usd: positive(row.costUsd), tokens: capTokens(row) });
+type CapRow = Pick<UsageRow, "at" | "botId" | "costUsd" | "costUsdExact" | "capCostUsd" | "capCostUsdExact" | "tokensPartial" | "input" | "output" | "cachedInput">;
+function entryOf(row: CapRow): Entry {
+  const usd = row.capCostUsd === undefined
+    ? UsdTotal.fromReceipt(positive(row.costUsd), row.costUsdExact)
+    : UsdTotal.fromReceipt(positive(row.capCostUsd), row.capCostUsdExact);
+  return { at: row.at, botId: row.botId, usd, tokens: capTokens(row) };
+}
 
 export const dayKey = (now: Date): string => now.toISOString().slice(0, 10);
 export const monthKeyOf = (now: Date): string => now.toISOString().slice(0, 7);
@@ -55,14 +64,14 @@ export function periodEnd(period: CapPeriod, now: Date): number {
     : Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1);
 }
 
-const zero = (): Record<CapPeriod, Used> => ({ day: { usd: 0, tokens: 0 }, month: { usd: 0, tokens: 0 } });
+const zero = (): Periods => ({ day: { usd: new UsdTotal(), tokens: 0 }, month: { usd: new UsdTotal(), tokens: 0 } });
 
 function addTo(sums: Sums, entry: Entry, month: string, day: string): void {
   if (!entry.at.startsWith(month)) return;
   const bot = sums.bots.get(entry.botId) ?? zero();
   sums.bots.set(entry.botId, bot);
   for (const used of entry.at.startsWith(day) ? [sums.server.month, bot.month, sums.server.day, bot.day] : [sums.server.month, bot.month]) {
-    used.usd += entry.usd;
+    used.usd.add(entry.usd);
     used.tokens += entry.tokens;
   }
 }
@@ -122,26 +131,44 @@ function refresh(dataDir: string, read: Read, now: Date): Read {
   }
 }
 
-export function usageTotals(dataDir: string, now = new Date()): UsageTotals {
+function currentSums(dataDir: string, now: Date): Sums {
   const month = monthKeyOf(now), day = dayKey(now);
   let read = cache.get(dataDir);
   if (!read || read.day !== day) read = readMonth(dataDir, now);
   else if (now.getTime() - read.at >= CACHE_MS) read = refresh(dataDir, read, now);
   cache.set(dataDir, read);
-  const totals: UsageTotals = {
-    month, day, server: { day: { ...read.sums.server.day }, month: { ...read.sums.server.month } },
-    bots: new Map([...read.sums.bots].map(([botId, used]) => [botId, { day: { ...used.day }, month: { ...used.month } }])),
-  };
   const pending = unwritten.get(dataDir);
-  for (const [key, entry] of pending ?? []) {
-    if (entry.at.slice(0, 7) < month) pending!.delete(key);
-    else if (!read.keys.has(key)) addTo(totals, entry, month, day);
+  if (!pending?.size) return read.sums;
+  const copy = (v: Running) => ({ usd: new UsdTotal().add(v.usd), tokens: v.tokens });
+  const clone = (p: Periods) => ({ day: copy(p.day), month: copy(p.month) });
+  const totals = { server: clone(read.sums.server), bots: new Map(read.sums.bots) };
+  for (const [key, entry] of pending) {
+    if (entry.at.slice(0, 7) < month) pending.delete(key);
+    else if (!read.keys.has(key)) {
+      const prior = read.sums.bots.get(entry.botId);
+      if (prior && totals.bots.get(entry.botId) === prior) totals.bots.set(entry.botId, clone(prior));
+      addTo(totals, entry, month, day);
+    }
   }
-  if (pending?.size === 0) unwritten.delete(dataDir);
+  if (pending.size === 0) unwritten.delete(dataDir);
   return totals;
 }
 
-export function noteUsage(dataDir: string, row: Pick<UsageRow, "at" | "threadId" | "botId" | "usageId" | "costUsd" | "input" | "output" | "cachedInput">, written: Promise<boolean>): void {
+export function usageTotals(dataDir: string, now = new Date()): UsageTotals {
+  const sums = currentSums(dataDir, now);
+  const used = (v: Running) => ({ usd: v.usd.value, tokens: v.tokens });
+  const snapshot = (v: Periods) => ({ day: used(v.day), month: used(v.month) });
+  return { month: monthKeyOf(now), day: dayKey(now), server: snapshot(sums.server),
+    bots: new Map([...sums.bots].map(([id, value]) => [id, snapshot(value)])) };
+}
+
+export function monthlyCharges(dataDir: string, now: Date, pending: readonly PendingUsage[] = []) {
+  const total = new UsdTotal().add(currentSums(dataDir, now).server.month.usd);
+  for (const item of pending) total.add(item.usd);
+  return total;
+}
+
+export function noteUsage(dataDir: string, row: CapRow & Pick<UsageRow, "threadId" | "usageId">, written: Promise<boolean>): void {
   const entry = entryOf(row);
   if (!entry.usd && !entry.tokens) return;
   const key = usageRowKey(row);
@@ -210,26 +237,35 @@ export function effectiveCaps(saved: UsageCapsConfig | undefined, env: NodeJS.Pr
   return { stops: fromEnv.stops ?? saved?.stops ?? "unattended", server: { ...saved?.server, ...fromEnv.server }, bots: saved?.bots ?? {} };
 }
 
-function statesOf(scope: "server" | "bot", botId: string | undefined, limits: CapLimits | undefined, used: Record<CapPeriod, Used> | undefined, now: Date): CapState[] {
+function statesOf(scope: "server" | "bot", botId: string | undefined, limits: CapLimits | undefined, used: Periods | undefined, now: Date, pending: readonly PendingUsage[]): CapState[] {
   const states: CapState[] = [];
   for (const { field, period, unit } of CAP_FIELDS) {
     const limit = limits?.[field];
     if (typeof limit !== "number" || !Number.isFinite(limit) || limit <= 0) continue;
-    const spent = used?.[period][unit] ?? 0;
+    const base = used?.[period];
+    let tokens = base?.tokens ?? 0;
+    const usd = unit === "usd" ? new UsdTotal().add(base?.usd ?? 0) : undefined;
+    for (const item of pending) {
+      if (scope === "bot" && item.bot !== botId) continue;
+      if (usd) usd.add(item.usd);
+      else tokens += item.tokens;
+    }
+    const spent = usd?.value ?? tokens;
     states.push({
       id: `${scope === "bot" ? `bot:${botId}` : "server"}:${period}:${unit}`, scope, ...(botId ? { botId } : {}), period, unit, limit, used: spent,
-      ...measure(limit, spent), periodKey: period === "day" ? dayKey(now) : monthKeyOf(now), resetsAt: periodEnd(period, now),
+      ...measure(limit, spent), reached: usd ? usd.reaches(limit) : tokens >= limit,
+      periodKey: period === "day" ? dayKey(now) : monthKeyOf(now), resetsAt: periodEnd(period, now),
     });
   }
   return states;
 }
 
-export function capStates(saved: UsageCapsConfig | undefined, dataDir: string, now = new Date(), env: NodeJS.ProcessEnv = process.env, botId?: string): CapState[] {
+export function capStates(saved: UsageCapsConfig | undefined, dataDir: string, now = new Date(), env: NodeJS.ProcessEnv = process.env, botId?: string, pending: readonly PendingUsage[] = []): CapState[] {
   const caps = effectiveCaps(saved, env);
   const bots = Object.entries(caps.bots).filter(([id]) => botId === undefined || id === botId);
   if (!bots.length && !CAP_FIELDS.some(({ field }) => (caps.server[field] ?? 0) > 0)) return [];
-  const totals = usageTotals(dataDir, now);
-  return [...statesOf("server", undefined, caps.server, totals.server, now), ...bots.flatMap(([id, limits]) => statesOf("bot", id, limits, totals.bots.get(id), now))];
+  const totals = currentSums(dataDir, now);
+  return [...statesOf("server", undefined, caps.server, totals.server, now, pending), ...bots.flatMap(([id, limits]) => statesOf("bot", id, limits, totals.bots.get(id), now, pending))];
 }
 
 /** Of several reached caps, the one that resets last: the work cannot start before it does. */

@@ -412,7 +412,7 @@ private fun SelectableTextDialog(text: String, onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(
+            androidx.compose.material3.IconButton(
                 onClick = {
                     scope.launch {
                         clipboard.setClipEntry(
@@ -421,9 +421,9 @@ private fun SelectableTextDialog(text: String, onDismiss: () -> Unit) {
                         copied = true
                     }
                 },
-            ) { Text(if (copied) stringResource(R.string.ui_copied) else stringResource(R.string.ui_copy_all)) }
+            ) { CopyGlyph(copied, R.string.ui_copy_all) { copied = false } }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ui_done)) } },
+        dismissButton = { androidx.compose.material3.IconButton(onClick = onDismiss) { CompactGlyph(R.string.ui_close) } },
     )
 }
 

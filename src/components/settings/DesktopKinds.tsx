@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { useCallback, useEffect, useState } from "react";
 import { Cloud, Laptop, Server } from "lucide-react";
 import { t } from "@/lib/i18n";
@@ -42,7 +43,7 @@ function PrivateSetup({ status, onCheck, onClose }: { status: PrivateStatus; onC
     <SettingsDialog title={t("settings.desktops.setupTitle")} onClose={onClose}
       footer={<>
         <button type="button" className="ui-button mr-auto" onClick={() => setDetails((open) => !open)}>{t(details ? "settings.desktops.hideDetails" : "settings.desktops.details")}</button>
-        <button type="button" className="ui-button" onClick={onClose}>{t("common.close")}</button>
+        <button type="button" className="ui-button" onClick={onClose} title={t("common.close")}><ActionIcon label={t("common.close")} name="X" /></button>
         <button type="button" className="ui-button ui-button-primary" onClick={onCheck}>{t("settings.desktops.checkAgain")}</button>
       </>}>
       <p className="text-[13px] leading-[18px] text-ink-secondary">{t("settings.desktops.stepsLine", { app: productName() })}</p>

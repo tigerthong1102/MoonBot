@@ -8,6 +8,23 @@ final class DirectChatTests: XCTestCase {
     private let key = "fixture-fake-key"
     private let turn = DirectMessage(fromUser: true, text: "Hello")
 
+    func testPlanPhotoDistinguishesOversizedSourceFromUnreadableData() async throws {
+        let limit = AttachmentPolicy.maximumImageBytes
+        do {
+            _ = try await plusPhoto(Data(count: limit + 1), name: "large.jpg")
+            XCTFail("Expected a size rejection")
+        } catch AttachmentImportError.tooLarge(let name, let bytes) {
+            XCTAssertEqual(name, "large.jpg")
+            XCTAssertEqual(bytes, limit)
+        }
+        do {
+            _ = try await plusPhoto(Data("invalid".utf8), name: "invalid.jpg")
+            XCTFail("Expected an unreadable photo")
+        } catch AttachmentImportError.unreadable(let name) {
+            XCTAssertEqual(name, "invalid.jpg")
+        }
+    }
+
     func testNewThreadDoesNotReplayEarlierMessagesAndOnlyCommitsAfterAReply() {
         var log = DirectTranscript()
         log.accept(turn, reply: "Older answer", newThread: false)
@@ -221,6 +238,29 @@ final class DirectChatTests: XCTestCase {
         }
     }
 
+    func testOpenAIUsageBelongsToOneReplyAndIsNeverSentBack() throws {
+        let credential = try DirectCredential(provider: .openAI, model: "gpt-4o-mini", key: key)
+        func reply(_ usage: String) throws -> DirectMessage {
+            let json = #"{"choices":[{"message":{"content":"OK"},"finish_reason":"stop"}],"usage":\#(usage)}"#
+            let answer = try client.reply(Data(json.utf8), status: 200, credential: credential)
+            XCTAssertEqual(answer.text, "OK")
+            return DirectMessage(fromUser: false, text: answer.text, usage: answer.usage)
+        }
+        let answer = try reply(#"{"prompt_tokens":19,"completion_tokens":2,"total_tokens":21}"#)
+        XCTAssertEqual(answer.usage?.input, 19)
+        XCTAssertEqual(answer.usage?.output, 2)
+        XCTAssertEqual(try reply(#"{"prompt_tokens":0,"completion_tokens":0}"#).usage?.input, 0)
+        let request = try client.request(credential, messages: [turn, answer, turn])
+        let body = String(decoding: try XCTUnwrap(request.httpBody), as: UTF8.self)
+        XCTAssertFalse(body.contains("usage"))
+        XCTAssertFalse(body.contains("prompt_tokens"))
+        for bad in ["null", "{}", #"{"prompt_tokens":10}"#, #"{"prompt_tokens":true,"completion_tokens":2}"#,
+                    #"{"prompt_tokens":2,"completion_tokens":-1}"#, #"{"prompt_tokens":2,"completion_tokens":3,"total_tokens":8}"#,
+                    #"{"prompt_tokens":9223372036854775807,"completion_tokens":1}"#] {
+            XCTAssertNil(try reply(bad).usage)
+        }
+    }
+
     func testNoRedirect() throws {
         let url = try XCTUnwrap(URL(string: "https://example.invalid/"))
         let response = try XCTUnwrap(HTTPURLResponse(url: url, statusCode: 307, httpVersion: nil, headerFields: nil))
@@ -280,6 +320,95 @@ final class DirectChatTests: XCTestCase {
         try first.delete()
         reopened.update(one, restore: true)
         XCTAssertNil(reopened.available)
+    }
+
+    @MainActor
+    func testPaidFallbackDefersPairingAndRefreshesTheSharedProviderOnDismissal() throws {
+        let id = UUID().uuidString
+        let scope = ProviderHome.Scope(connectionID: id, revision: UUID(), historyRevision: UUID())
+        let store = DirectKeychain(connectionID: id)
+        defer { try? store.delete() }
+        try store.save(DirectCredential(provider: .openAI, model: DirectProvider.openAI.example, key: key))
+        let root = ProviderHome()
+        let api = ProviderHome(transient: true)
+        root.update(scope)
+        api.update(scope)
+        let source = try XCTUnwrap(api.available)
+        api.enter(source, draft: "Unsent")
+        root.presentFallback(api, in: scope)
+        XCTAssertTrue(root.hasUnsavedChanges(in: scope))
+        let url = try XCTUnwrap(URL(string: "startupbot://pair?address=mac.local&code=123456"))
+        let invite = try XCTUnwrap(PairingInvite.parse(url))
+        XCTAssertTrue(root.deferPairing(invite, in: scope))
+        XCTAssertNil(root.pairingPrompt)
+        let prompt = try XCTUnwrap(api.pairingPrompt)
+        XCTAssertNil(api.resolvePairing(prompt, discard: false, in: scope))
+        XCTAssertEqual(api.draft(for: source), "Unsent")
+        api.setDraft("", for: source)
+        api.setLocalChanges(true, for: source)
+        XCTAssertTrue(root.deferPairing(invite, in: scope))
+        XCTAssertEqual(api.resolvePairing(try XCTUnwrap(api.pairingPrompt), discard: true, in: scope), invite)
+        api.leave()
+        try store.delete()
+        root.dismissFallback(api, in: scope)
+        XCTAssertNil(root.available)
+        XCTAssertFalse(root.hasUnsavedChanges(in: scope))
+    }
+
+    @MainActor
+    func testLateFallbackDismissalNeverRestoresAnotherAccountOrRemovesNewWarning() throws {
+        let id = UUID().uuidString
+        let first = ProviderHome.Scope(connectionID: id, revision: UUID(), historyRevision: UUID())
+        let second = ProviderHome.Scope(connectionID: id, revision: UUID(), historyRevision: UUID())
+        let store = DirectKeychain(connectionID: id)
+        defer { try? store.delete() }
+        try store.save(DirectCredential(provider: .openAI, model: DirectProvider.openAI.example, key: key))
+        let root = ProviderHome()
+        let previous = ProviderHome(transient: true)
+        root.update(first)
+        previous.update(first)
+        previous.enter(try XCTUnwrap(previous.available))
+        root.presentFallback(previous, in: first)
+        let replacement = try DirectCredential(provider: .openAI, model: DirectProvider.openAI.example, key: key + "-2")
+        try store.save(replacement)
+        root.dismissFallback(previous, in: first)
+        XCTAssertEqual(root.available?.credentialID, replacement.id)
+        XCTAssertNil(root.active)
+        root.update(second)
+        let current = ProviderHome(transient: true)
+        current.update(second)
+        current.enter(try XCTUnwrap(current.available), draft: "New")
+        root.presentFallback(current, in: second)
+        root.dismissFallback(previous, in: second)
+        XCTAssertEqual(root.available?.scope, second)
+        XCTAssertTrue(root.hasUnsavedChanges(in: second))
+        XCTAssertFalse(root.hasUnsavedChanges(in: first))
+    }
+
+    @MainActor
+    func testOldFallbackDoesNotReadTheNextAccountsKeyBeforeHomeRefreshes() throws {
+        let oldID = UUID().uuidString, nextID = UUID().uuidString
+        let old = ProviderHome.Scope(connectionID: oldID, revision: UUID(), historyRevision: UUID())
+        let next = ProviderHome.Scope(connectionID: nextID, revision: UUID(), historyRevision: UUID())
+        let oldStore = DirectKeychain(connectionID: oldID)
+        let nextStore = DirectKeychain(connectionID: nextID)
+        defer { try? oldStore.delete(); try? nextStore.delete() }
+        try oldStore.save(DirectCredential(provider: .openAI, model: DirectProvider.openAI.example, key: key))
+        let nextKey = try DirectCredential(provider: .openAI, model: DirectProvider.openAI.example, key: key + "-next")
+        try nextStore.save(nextKey)
+        let root = ProviderHome()
+        let sheet = ProviderHome(transient: true)
+        root.update(old)
+        sheet.update(old)
+        sheet.enter(try XCTUnwrap(sheet.available), draft: "Old")
+        root.presentFallback(sheet, in: old)
+        root.update(nil)
+        root.dismissFallback(sheet, in: next)
+        XCTAssertNil(root.available)
+        XCTAssertFalse(root.hasUnsavedChanges(in: next))
+        root.update(next)
+        XCTAssertEqual(root.available?.credentialID, nextKey.id)
+        XCTAssertNil(root.active)
     }
 
     @MainActor

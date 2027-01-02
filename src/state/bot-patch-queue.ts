@@ -1,5 +1,13 @@
 import type { Bot, BotAnnouncement } from "./store";
+import { approvalModeFor } from "../../shared/approval-mode";
 import { relayLink } from "../lib/relay-server";
+
+export function sameExecutionSettings(persisted: BotAnnouncement, expected: Bot) {
+  const a = persisted.modelSelection, b = expected.modelSelection;
+  return approvalModeFor(persisted) === approvalModeFor(expected) &&
+    (persisted.memoryEnabled !== false) === (expected.memoryEnabled !== false) &&
+    a.instanceId === b.instanceId && a.model === b.model && a.effort === b.effort && a.variant === b.variant;
+}
 
 export type BotUpdatePatch = Partial<
   Pick<
@@ -23,6 +31,7 @@ export type BotUpdatePatch = Partial<
     | "avatarFocusX"
     | "avatarFocusY"
     | "autoApprove"
+    | "alwaysAllow"
     | "approvalMode"
     | "outbound"
     | "fallback"
@@ -65,6 +74,7 @@ export type BotUpdatePatch = Partial<
   acknowledgeLocalAuto?: boolean;
   applyToAllThreads?: boolean;
   keepThreadModels?: boolean;
+  recoverySnapshot?: { bot: Bot["modelSelection"]; thread: Bot["modelSelection"] | null };
   /** With modelSelection: the thread this client shows. Body only: Bot.threadId is the server's selection. */
   threadId?: string;
   /** The conversation to make main ("Set as main thread"); null clears it. Body only: the bot shows it as mainThreadId. */
@@ -73,7 +83,7 @@ export type BotUpdatePatch = Partial<
 
 export type BotStatePatch = Omit<
   BotUpdatePatch,
-  "computer" | "imageModelSelection" | "connectorTools" | "connectorScopes" | "phoneApps" | "liveOverride" | "defaultBot" | "acknowledgeLocalAuto" | "applyToAllThreads" | "keepThreadModels" | "threadId" | "mainThreadChoice"
+  "computer" | "imageModelSelection" | "connectorTools" | "connectorScopes" | "phoneApps" | "liveOverride" | "defaultBot" | "acknowledgeLocalAuto" | "applyToAllThreads" | "keepThreadModels" | "recoverySnapshot" | "threadId" | "mainThreadChoice"
 > & {
   mainThreadId?: string;
   computer?: Bot["computer"];
@@ -135,6 +145,7 @@ const stateOverlay = (patch: BotUpdatePatch): BotStatePatch => {
     acknowledgeLocalAuto: _localAck,
     applyToAllThreads: _allThreads,
     keepThreadModels: _keepThreadModels,
+    recoverySnapshot: _recoverySnapshot,
     threadId: _threadId,
     mainThreadChoice,
     computer,
@@ -243,6 +254,11 @@ export function createBotPatchQueue(options: BotPatchQueueOptions): BotPatchQueu
         idleWaiters: [],
       };
       entries.set(botId, entry);
+      if (hasOwn(patch, "modelSelection")) {
+        delete entry.pending.threadId;
+        delete entry.pending.keepThreadModels;
+        delete entry.pending.recoverySnapshot;
+      }
       entry.pending = { ...entry.pending, ...patch };
       if (hasOwn(patch, "approvalMode") && !hasOwn(patch, "applyToAllThreads")) delete entry.pending.applyToAllThreads;
       // A private Full/Custom grant cannot be cancelled once it crosses the Electron bridge.
@@ -339,5 +355,15 @@ export function flushWhenLeaving(queue: Pick<BotPatchQueue, "flushAll">, target:
     target.removeEventListener("pagehide", leaving);
     target.removeEventListener("beforeunload", leaving);
     page.removeEventListener("visibilitychange", hidden);
+  };
+}
+
+export function pairedAgentUpdate(patch: BotUpdatePatch) {
+  const { modelSelection, threadId, keepThreadModels, recoverySnapshot, ...other } = patch;
+  if (!threadId || !keepThreadModels || !modelSelection || recoverySnapshot?.thread || "approvalMode" in other || "applyToAllThreads" in other ||
+      "autoApprove" in other || "alwaysAllow" in other || "acknowledgeLocalAuto" in other) return null;
+  return {
+    model: { modelSelection, threadId, keepThreadModels, requireAvailableModel: true, ...(recoverySnapshot && { recoverySnapshot }) },
+    other: Object.keys(other).length ? other : undefined,
   };
 }

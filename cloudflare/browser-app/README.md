@@ -18,7 +18,15 @@ Test in English in a fresh browser context. Focus alone leaves the dialog closed
 * A direct key or OpenRouter connection creates an isolated browser workspace. Encrypted cookies last 180 days and renew on session checks after 30 days of use. Signing out invalidates the login generation. Clearing cookies, issuer revocation or inactivity can require authentication again. No email identity is inferred from a key. The Worker schedules automatic cleanup of temporary storage. An email account has a different workspace even if the same person uses both.
 * The provider names refer to model families. Web access uses a separate API credential. The UI discloses the API service and model before connection. The desktop CLI and subscription OAuth flows are not implemented here.
 * Keys are encrypted in Secure HttpOnly cookies. The server decrypts the chosen key for provider calls. The account token and key must never be in a workspace export or an application log. The browser session ID binds writes. Verify sign-out and that private reads then return 401.
-* Chat supports text. Check persistence after a reload, provider errors, an account switch, and replay of a send ID. Voice, device control, external integrations and running schedules still require the desktop or another runtime.
+* Chat supports text. Check persistence after a reload, provider errors, an account switch, and replay of a send ID. Device control, external integrations and running schedules still require the desktop or another runtime.
+
+## Web dictation
+
+In a signed-in chat, tap the microphone once. Dictation starts with TinyASR for a supported language. Wait for the listening indicator before speaking. The default follows the app language. Open the gear before speaking to stop capture and choose a different language or service. The spoken language is saved in this browser and applies to dictation and turn-taking. The menu reads the packaged catalog, including regional variants and languages handled by the browser. Local speech runs in a dedicated worker. First use fetches the selected model from the pinned upstream host, which sees the IP address and requested file. Verify the model before use even on cache hits. Private browsing and quota limits may require another download.
+
+For a language listed as system-only, dictation uses browser speech when available. The browser may process speech online. A failed model download, catalog error or denied permission must leave the choice to retry or switch services with the user. The paid OpenAI action always needs a separate click. Live calls retain their existing connection. Only confirmed recognition goes into the editable draft. A cancel, hidden page, account change or a late permission response must leave the original draft alone.
+
+Check the hosted Vite build against public/tinyasr, including the runtime, catalog, worker, notices and both licenses. Test with the app Content Security Policy on desktop Chrome and mobile WebKit using a synthetic account. Check a first download, a cached run, denied access, a mid-utterance cancel and the language fallback. The local path must not call a voice API or send a chat message. See [verification and refresh instructions](../../docs/verification/tinyasr.md).
 
 ## Moving the service
 

@@ -67,13 +67,14 @@ class MobileLoginActionsTest {
         val issuer = MobileLoginIssuer(
             discover = { error("No private code lookup on password sign-in") },
             check = { challenge -> LaunchedEffect(challenge) { challenge.complete("proof-${++checks}") } },
-            send = { _, _, _ -> error("Password sign-in sent an email") },
-            confirm = { email, device, code, password, factor, proof ->
+            send = { _, _, _, _ -> error("Password sign-in sent an email") },
+            confirm = { email, device, code, password, factor, proof, ref ->
                 submissions++
                 assertEquals(address, email)
                 assertEquals(grant, device)
                 assertEquals("", code)
                 assertEquals("fixture password", password)
+                assertEquals("", ref)
                 assertEquals(if (submissions == 1) "" else "123456", factor)
                 assertEquals("proof-$submissions", proof)
                 verificationReply.await()
@@ -84,6 +85,8 @@ class MobileLoginActionsTest {
         compose.onNodeWithText("Email").performTextReplacement("other@example.test")
         compose.onNodeWithText("Password").assertTextEquals("Password", "")
         compose.onNodeWithText("Email").performTextReplacement(address)
+        compose.onNodeWithText("Invitation code (optional)").performClick()
+        compose.onNodeWithText("Invitation code (optional)").performTextInput("K7N3Q8TX52")
         compose.onNodeWithText("Password").performTextInput("fixture password")
         compose.onNodeWithText("Sign in").assertIsEnabled()
         assertEquals(0, starts)
@@ -121,8 +124,8 @@ class MobileLoginActionsTest {
         val issuer = MobileLoginIssuer(
             discover = { discovery.await() },
             check = { challenge -> LaunchedEffect(challenge) { challenge.complete("test-proof") } },
-            send = { _, _, _ -> error("Cannot send before discovery") },
-            confirm = { _, _, _, _, _, _ ->
+            send = { _, _, _, _ -> error("Cannot send before discovery") },
+            confirm = { _, _, _, _, _, _, _ ->
                 submissions++
                 throw NativeAccountLogin.Failure(NativeAccountLogin.Reason.CREDENTIALS)
             },
@@ -142,6 +145,43 @@ class MobileLoginActionsTest {
         compose.runOnIdle { requests.reset("public") }
     }
 
+    @Test fun invitationIsBoundToTheEmailAndFollowsItsCodeThroughTheSecondFactor() {
+        val referrals = mutableListOf<String>()
+        val issuer = MobileLoginIssuer(
+            discover = { "https://accounts.example.test" },
+            check = { proof -> LaunchedEffect(proof) { proof.complete("test-proof") } },
+            send = { _, _, _, ref ->
+                referrals.add(ref)
+                NativeAccountLogin.Delivery.SENT
+            },
+            confirm = { _, _, _, _, _, _, ref ->
+                referrals.add(ref)
+                NativeAccountLogin.Challenge.AUTHENTICATOR
+            },
+        )
+        mount(issuer, CompletableDeferred(grant))
+        val invitation = compose.onNodeWithText("Invitation code (optional)")
+        invitation.performClick()
+        invitation.assertIsFocused().performTextInput("wrong")
+        compose.onNodeWithText("Send email code").assertIsNotEnabled()
+        compose.onNodeWithText("Email").performTextReplacement("other@example.invalid")
+        compose.onNodeWithText("Email").performTextReplacement(address)
+        compose.onNodeWithText("Send email code").assertIsEnabled()
+        invitation.performClick()
+        invitation.performTextInput("https://app.startupbot.ai/k7n3q8tx52")
+        compose.onNodeWithText("masked email address", substring = true).assertExists()
+        assertEquals(0, starts)
+        compose.onNodeWithText("Send email code").performClick()
+        invitation.assertDoesNotExist()
+        compose.onNodeWithText("Email code").performTextInput("01234567")
+        compose.onNodeWithText("Sign in").performClick()
+        compose.onNodeWithText("Authenticator code").performTextInput("012345")
+        compose.onNodeWithText("Sign in").performClick()
+        compose.waitForIdle()
+        assertEquals(1, starts)
+        assertEquals(List(3) { "K7N3Q8TX52" }, referrals)
+    }
+
     @Test fun emailCodeIsEditableBeforeDiscoveryAndNeverVerifiesUntilDeliveryFinishes() {
         val discovery = CompletableDeferred<String>()
         val approval = CompletableDeferred<CompanionClient.MobileDevice>()
@@ -154,15 +194,17 @@ class MobileLoginActionsTest {
         val issuer = MobileLoginIssuer(
             discover = { discoveries++; discovery.await() },
             check = { challenge -> LaunchedEffect(challenge) { challenge.complete(proof.await()) } },
-            send = { email, device, check ->
+            send = { email, device, check, ref ->
                 sends++
+                assertEquals("", ref)
                 assertEquals(address, email)
                 assertEquals(grant, device)
                 assertEquals("test-proof", check)
                 delivery.await()
             },
-            confirm = { email, device, code, password, factor, check ->
+            confirm = { email, device, code, password, factor, check, ref ->
                 submissions++
+                assertEquals("", ref)
                 assertEquals(address, email)
                 assertEquals(grant, device)
                 assertEquals("01234567", code)

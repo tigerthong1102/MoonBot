@@ -76,7 +76,9 @@ it.each([false, true])("reopens unchanged company sources without a write, local
   const first = form.querySelector('input[value="one"]');
   first.click();
   first.click();
-  form.querySelector('[name="approved"]').click();
+  const consent = form.querySelector('[name="approved"]');
+  expect(consent.parentElement.firstChild).toBe(consent);
+  consent.click();
   form.requestSubmit();
   await vi.waitFor(()=>expect(form.isConnected).toBe(false));
   expect(saves).toHaveLength(0);

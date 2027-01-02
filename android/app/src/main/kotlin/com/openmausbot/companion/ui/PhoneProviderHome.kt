@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.input.KeyboardType
@@ -40,7 +41,11 @@ import kotlinx.serialization.json.*
 
 internal val LocalPhoneSetup = staticCompositionLocalOf<((PhoneProvider) -> Unit)?> { null }
 
-internal data class PhoneModelSummary(val provider: PhoneProvider, val model: String)
+internal data class PhoneModelSummary(
+    val provider: PhoneProvider, val model: String, val account: String? = null, val revision: String? = null,
+) {
+    fun scopedTo(id: String) = account == id && id.isNotBlank() && !revision.isNullOrBlank() && provider.supportsChat(model)
+}
 internal data class PhoneModelStatus(val saved: PhoneModelSummary?)
 
 @Composable
@@ -58,7 +63,7 @@ internal fun rememberSavedPhoneModel(account: String, epoch: Long): PhoneModelSt
             try {
                 val stored = KeystoreTokenStore.openPrefs(context).getString("personal-ai.account.$account", null)
                     ?.let(LocalSource::decode)
-                PhoneModelStatus(stored?.let { PhoneModelSummary(it.provider, it.model) })
+                PhoneModelStatus(stored?.summary(account))
             } catch (cancel: CancellationException) { throw cancel }
             catch (_: Exception) { null }
         }
@@ -71,6 +76,7 @@ private class LocalSource(
     val provider: PhoneProvider, val model: String, val credential: String,
     val revision: String? = java.util.UUID.randomUUID().toString(),
 ) {
+    fun summary(account: String?) = PhoneModelSummary(provider, model, account, revision)
     fun encode() = buildJsonArray {
         add(provider.name); add(model); add(credential)
         revision?.let { add(it) }
@@ -85,6 +91,24 @@ private class LocalSource(
             return source
         }
     }
+}
+
+// Only the exact account's credential may be used to list available models.
+// No user text, files, or conversation state are inputs to this check.
+internal suspend fun verifyPhoneFallback(
+    context: android.content.Context, account: String, target: PhoneModelSummary, current: () -> Boolean,
+): Boolean {
+    if (!target.scopedTo(account) || !current()) return false
+    suspend fun read() = withContext(Dispatchers.IO) {
+        KeystoreTokenStore.openPrefs(context).getString("personal-ai.account.$account", null)?.let(LocalSource::decode)
+    }
+    return try {
+        val saved = read() ?: return false
+        current() && saved.summary(account) == target && target.model in saved.provider.models(saved.credential) &&
+            current() && read()?.encode() == saved.encode() && current()
+    } catch (_: TimeoutCancellationException) { false }
+    catch (cancel: CancellationException) { throw cancel }
+    catch (_: Exception) { false }
 }
 
 internal class PhoneDraftModel : ViewModel() {
@@ -145,20 +169,27 @@ internal suspend fun commitVerifiedPhoneProvider(persist: suspend () -> Unit, bi
 }
 
 @Composable
-internal fun PhoneProviderHome(requested: PhoneProvider?, account: String?, onExit: () -> Unit, onEntered: () -> Unit = {}) {
+internal fun PhoneProviderHome(
+    requested: PhoneProvider?, account: String?, onExit: () -> Unit,
+    fallback: PhoneModelSummary? = null, onEntered: () -> Unit = {},
+) {
     val session = LocalCompanion.current.session
     val epoch by session.clientEpoch.collectAsState()
     val connection by session.connection.collectAsState()
     val status by session.status.collectAsState()
-    if (account != connection?.id || status == Session.Status.Unauthorized) {
+    if (account != connection?.id || status == Session.Status.Unauthorized ||
+        fallback != null && (account == null || !fallback.scopedTo(account) || connection?.isMobileAccount != true)) {
         LaunchedEffect(Unit) { onExit() }
         return
     }
-    key(account, epoch) { PhoneHome(requested, account, epoch, onExit, onEntered) }
+    key(account, epoch, fallback) { PhoneHome(requested, account, epoch, onExit, onEntered, fallback) }
 }
 
 @Composable
-private fun PhoneHome(requested: PhoneProvider?, account: String?, epoch: Long, onExit: () -> Unit, onEntered: () -> Unit) {
+private fun PhoneHome(
+    requested: PhoneProvider?, account: String?, epoch: Long, onExit: () -> Unit,
+    onEntered: () -> Unit, fallback: PhoneModelSummary?,
+) {
     val activity = LocalActivity.current
     val window = activity?.window
     DisposableEffect(window) {
@@ -323,6 +354,12 @@ private fun PhoneHome(requested: PhoneProvider?, account: String?, epoch: Long, 
                 entries to KeystoreTokenStore.openPrefs(context).getString(storage,null)?.let(LocalSource::decode)
             }
             if (current()) {
+                if (fallback != null && (existing?.summary(account) != fallback ||
+                        session.status.value != Session.Status.Live || account == null ||
+                        !session.mobileSharing.permitsStep(account, consent))) {
+                    onExit()
+                    return@run
+                }
                 catalog = entries
                 conversation.bind(existing?.provider, existing?.revision, existing?.model)
                 saved = existing
@@ -472,6 +509,7 @@ private fun PhoneHome(requested: PhoneProvider?, account: String?, epoch: Long, 
     Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(when {
+                fallback != null && !editing -> R.string.plus_api_fallback
                 !editing -> R.string.hub_home_title
                 account != null -> R.string.phone_connect_ai
                 else -> R.string.phone_provider_key
@@ -562,31 +600,18 @@ private fun PhoneHome(requested: PhoneProvider?, account: String?, epoch: Long, 
             mic.error?.let { Text(dictationErrorText(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             if (oversized) Text(stringResource(R.string.ui_message) + " · " + draft.toByteArray().size + " B > 128 000 B", color = MaterialTheme.colorScheme.error)
             if (!approved) TextButton(onClick = { privacy = true }) { Text(stringResource(R.string.startupbot_sharing)) }
-            else Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(draft, { if (!mic.active) draft = it },Modifier.weight(1f),enabled = !busy, readOnly = mic.active,
-                    label = { Text(stringResource(R.string.ui_message)) }, maxLines = 5)
-                IconButton(onClick = {
-                    if (mic.active) mic.finish()
-                    else {
-                        focus.clearFocus()
-                        mic.start(::canDictate)
-                    }
-                }, enabled = micVisible || mic.active, modifier = Modifier.size(48.dp)) {
-                    Icon(painterResource(R.drawable.ic_mic),
-                        stringResource(if (mic.active) R.string.ui_stop_dictation else R.string.ui_start_dictation),
-                        tint = if (mic.active) MaterialTheme.colorScheme.error else LocalContentColor.current)
-                }
-                TextButton(onClick = {
-                    if (!mic.active && batchDraft) {
-                        focus.clearFocus()
-                        if (chiefId != null) {
-                            error = null
-                            showingBatch = true
-                        } else error = R.string.ui_something_went_wrong
-                    } else if (!mic.active) confirmation = Action.SEND
-                }, enabled = !mic.active && !oversized && !busy && (batchDraft || !refreshing && !unavailableModel) && draft.isNotBlank()) {
-                    Text(stringResource(R.string.ui_send))
-                }
+            else PhoneComposerBar(
+                draft, { draft = it }, mic, ::canDictate, rememberPhoneMicPermission(conversation, bound, choice),
+                editable = !busy,
+                canSend = !oversized && !busy && (batchDraft || !refreshing && !unavailableModel) && draft.isNotBlank(),
+            ) {
+                if (batchDraft) {
+                    focus.clearFocus()
+                    if (chiefId != null) {
+                        error = null
+                        showingBatch = true
+                    } else error = R.string.ui_something_went_wrong
+                } else confirmation = Action.SEND
             }
         }
     }
@@ -709,6 +734,48 @@ private fun SourceMenu(label: String, value: String, choices: List<String>, enab
                 modifier = Modifier.fillMaxWidth().semantics { selected = value == name }) {
                 Text(if (value == name) "✓ " + name else name)
             }
+        }
+    }
+}
+
+@Composable
+internal fun PhoneComposerBar(
+    draft: String, change: (String) -> Unit, mic: PhoneDraftDictation, canDictate: () -> Boolean,
+    permission: PhoneMicPermission, editable: Boolean, canSend: Boolean,
+    leading: @Composable () -> Unit = {}, submit: () -> Unit,
+) {
+    val focus = LocalFocusManager.current
+    val environment = LocalCompanion.current
+    val micStarting by mic.starting.collectAsState()
+    val pending = permission.waiting
+    val locked = mic.active || pending
+    val allowed = canDictate()
+    val current by rememberUpdatedState(canDictate)
+    LaunchedEffect(mic, permission, permission.result, allowed) {
+        if (allowed) permission.resume(mic, environment.permissions::recordAudioGranted) { current() }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        leading()
+        OutlinedTextField(draft, { if (editable && !locked) change(it) },
+            Modifier.weight(1f), enabled = editable, readOnly = locked,
+            label = { Text(stringResource(R.string.ui_message)) }, maxLines = 5)
+        IconButton(onClick = {
+            if (permission.waiting) permission.cancel()
+            else if (mic.active) mic.finish()
+            else if (canDictate() && !environment.dictation.locksComposer()) {
+                focus.clearFocus()
+                if (environment.permissions.recordAudioGranted()) mic.start { current() }
+                else permission.ask(mic, environment.mic)
+            }
+        }, enabled = allowed || locked, modifier = Modifier.size(48.dp)) {
+            val label = stringResource(if (locked) R.string.ui_stop_dictation else R.string.ui_start_dictation)
+            if (pending || mic.active && micStarting) {
+                CircularProgressIndicator(Modifier.size(20.dp).semantics { contentDescription = label }, strokeWidth = 2.dp)
+            } else Icon(painterResource(R.drawable.ic_mic), label,
+                tint = if (mic.active) MaterialTheme.colorScheme.error else LocalContentColor.current)
+        }
+        TextButton(onClick = { if (!permission.waiting && !mic.active && canSend) submit() }, enabled = !locked && canSend) {
+            Text(stringResource(R.string.ui_send))
         }
     }
 }

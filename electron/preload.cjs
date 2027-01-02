@@ -9,6 +9,7 @@ function listen(channel, handler) {
 
 // Signal-only subscriptions never forward the Electron event or any payload to the page.
 const subscribeToSignal = channel => callback => listen(channel, () => callback());
+const subscribeToValue = channel => callback => listen(channel, (_event, value) => callback(value));
 
 // Sandboxed preloads get Electron's restricted `require`, which cannot load sibling CommonJS files.
 const desktopRemoteClient = process.argv.includes("--openmausbot-remote-client");
@@ -99,11 +100,7 @@ const railNews = (unread) => (typeof unread === "boolean" ? unread : null);
 let railUnread = null;
 if (isLocalPage) ipcRenderer.on("rail:unread", (_event, unread) => { railUnread = railNews(unread); });
 
-// The window's own rail of places stands at its left edge (electron/chrome-rail.mjs): main says how wide, and every page
-// beside it, whatever server it comes from, moves over by that much, at any zoom (a zoom change resizes the page). The
-// page reads how far in `--rail-beside`, which changes with the move itself. The room it leaves shows the page's own
-// frame colour (its sidebar's while it draws no frame), so the rail, which paints nothing of its own, is one surface
-// with that page: an inset shadow, which leaves the page's own background as it was.
+// Electron reports rail widths in window coordinates. Page CSS coordinates depend on webFrame zoom.
 let railBeside = 0, railFramed = true, railRoom = null;
 function leaveRailRoom() {
   if (typeof document === "undefined" || !document.documentElement) return;
@@ -711,9 +708,7 @@ const bridge = {
     // Cancel trial / Cancel plan and Keep my plan: the survey's words only; main names the Cloud from the verified session.
     cancelPlan: survey => ipcRenderer.invoke("cloud-account:cancelPlan", survey ?? null),
     keepPlan: () => ipcRenderer.invoke("cloud-account:keepPlan"),
-    onState: cb => {
-      return listen("cloud-account:state-changed", (_event, state) => cb(state));
-    },
+    onState: subscribeToValue("cloud-account:state-changed"),
     files: {
       state: () => ipcRenderer.invoke("files:state"),
       pickFolder: () => ipcRenderer.invoke("files:pick"),
@@ -725,9 +720,7 @@ const bridge = {
       setOutputs: enabled => ipcRenderer.invoke("files:outputs", enabled),
       open: target => ipcRenderer.invoke("files:open", target),
       moreSpace: () => ipcRenderer.invoke("files:more-space"),
-      onState: cb => {
-        return listen("files:state-changed", (_event, state) => cb(state));
-      },
+      onState: subscribeToValue("files:state-changed"),
     },
   } : undefined,
   // Either page: the one-time move's line.
@@ -822,6 +815,15 @@ const bridge = {
     dismiss: key => ipcRenderer.invoke("two-places:dismiss", String(key)),
     onChanged: subscribeToSignal("two-places:changed"),
   },
+  paidPlanChat: sharedAccountEnabled && !desktopRemoteClient && process.argv.includes("--omb-company-desktop=1") ? {
+    status: billing => ipcRenderer.invoke("paid-plan:status", billing === true),
+    openBilling: (target, lang, scope) => navigator.userActivation?.isActive === true
+      ? ipcRenderer.invoke("paid-plan:billing", { target, lang, scope }) : Promise.resolve("failed"),
+    prepare: model => ipcRenderer.invoke("paid-plan:prepare", { model: String(model) }),
+    start: input => invokeWithPlainError("paid-plan:start", input),
+    cancel: streamId => ipcRenderer.invoke("paid-plan:cancel", String(streamId)),
+    onStream: subscribeToValue("paid-plan:stream"),
+  } : undefined,
   // Who is signed in on this device: this app's own pages only (main checks the sender). No token ever comes through here.
   accounts: process.argv.includes("--omb-company-desktop=1") ? {
     list: () => ipcRenderer.invoke("accounts:list"),
@@ -877,9 +879,7 @@ const bridge = {
     cancelEnrollment: () => ipcRenderer.invoke("organization:cancel"),
     refresh: () => ipcRenderer.invoke("organization:refresh"),
     disconnect: () => ipcRenderer.invoke("organization:disconnect"),
-    onState: cb => {
-      return listen("organization:state-changed", (_event, state) => cb(state));
-    },
+    onState: subscribeToValue("organization:state-changed"),
   } : undefined,
   companyBackups: process.argv.includes("--omb-company-desktop=1") ? {
     state: () => ipcRenderer.invoke("company-backups:state"),
@@ -890,9 +890,7 @@ const bridge = {
     restore: input => ipcRenderer.invoke("company-backups:restore", input),
     delete: input => ipcRenderer.invoke("company-backups:delete", input),
     cancel: () => ipcRenderer.invoke("company-backups:cancel"),
-    onState: cb => {
-      return listen("company-backups:state-changed", (_event, state) => cb(state));
-    },
+    onState: subscribeToValue("company-backups:state-changed"),
   } : undefined,
   computerSharing: {
     state: id => ipcRenderer.invoke("sharing:state", id),

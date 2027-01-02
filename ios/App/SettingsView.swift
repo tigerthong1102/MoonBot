@@ -12,8 +12,11 @@ struct SettingsView: View {
     @State private var showingPrivacy = false
     @State private var companyWorkspace: AccountWorkspaceScope?
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.friendInvite) private var friendInvite
     @AppStorage(PrefKey.activityDetail) private var activityDetail = ActivityDetail.full.rawValue
     @AppStorage(PrefKey.islandIntro) private var islandIntro = IslandIntro.defaultValue.rawValue
+    @AppStorage(TinyDictation.languagePreference) private var tinyLanguage = ""
+    @AppStorage(TinyDictation.preference) private var tinyDictation = true
     @AppStorage(PrefKey.language) private var language = AppLanguage.system.rawValue
     @AppStorage(PrefKey.messageDot) private var messageDot = true
     @AppStorage(PrefKey.messageSound) private var messageSound = false
@@ -52,16 +55,24 @@ struct SettingsView: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("settings-company")
             }
-            if let ui = FriendInvitation.resolve(locale.identifier) {
-                NavigationLink {
-                    FriendInviteView(ui: ui, connectionID: session.connection.flatMap { connection in
-                        session.isMobileAccount && AIPlanLink.matchesGateway(connection, origin: MobileChatButton.origin?.string)
-                            ? connection.id : nil
-                    }, revision: session.clientRevision)
+            if let connection = session.connection {
+                if session.isMobileAccount {
+                    NavigationLink { AccountUsageView(connectionID: connection.id) } label: {
+                        Label { Text("Balance and usage", tableName: "StartupBotMobile") } icon: { Image(systemName: "chart.bar") }
+                    }
+                    .accessibilityIdentifier("settings-account-usage")
+                } else if session.status != .unauthorized, session.canAdminister {
+                    EngineQuotaButton(connectionID: connection.id)
                         .id(session.clientRevision)
-                } label: {
-                    Label { Text(verbatim: ui["menu"]) } icon: { FriendSpark().frame(width: 22, height: 22).accessibilityHidden(true) }
-                }.accessibilityIdentifier("invite-friends")
+                }
+            }
+            if let ui = FriendInvitation.resolve(locale.identifier) {
+                Button { friendInvite.wrappedValue = ui } label: {
+                    Label { Text(verbatim: ui["menu"]).foregroundStyle(.primary) } icon: {
+                        FriendSpark().frame(width: 22, height: 22).accessibilityHidden(true)
+                    }
+                }
+                .accessibilityIdentifier("invite-friends")
             }
             if let origin = PersonalInboxView.origin {
                 NavigationLink {
@@ -107,9 +118,6 @@ struct SettingsView: View {
                     if let gateway = MobileChatButton.connection, gateway.activeEndpoint?.url == session.connection?.activeEndpoint?.url {
                         MobileSecurityButton(connection: gateway)
                             .tint(ComputerHelp.actionTint)
-                    }
-                    NavigationLink { AccountUsageView(connectionID: id) } label: {
-                        Label { Text("Balance and usage", tableName: "StartupBotMobile") } icon: { Image(systemName: "chart.bar") }
                     }
                     if !session.state.planOnly {
                         NavigationLink { ManagedAiSchedulesView(connectionID: id) } label: {
@@ -203,6 +211,25 @@ struct SettingsView: View {
             }
 
             ReadingSettings()
+
+            Section {
+                Toggle(isOn: $tinyDictation) {
+                    Label { Text(verbatim: "TinyASR") } icon: { SettingsIcon(symbol: "mic", color: .blue) }
+                }
+                if tinyDictation && !TinyDictation.languages.isEmpty {
+                    Picker(selection: $tinyLanguage) {
+                        Text(AppLanguage.system.label).tag("")
+                        ForEach(TinyDictation.languages, id: \.key) { option in
+                            Text(verbatim: option.label).tag(option.key)
+                        }
+                    } label: {
+                        Label {
+                            Text(verbatim: "TinyASR · " + AppLanguage.message("Language"))
+                        } icon: { SettingsIcon(symbol: "waveform", color: .blue) }
+                    }
+                    .pickerStyle(.navigationLink)
+                }
+            }
 
             Section {
                 Picker(selection: $language) {
@@ -334,7 +361,7 @@ struct SettingsView: View {
                 PrivacySettingsView()
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
-                            Button("Done") { showingPrivacy = false }
+                            SheetDoneButton { showingPrivacy = false }
                         }
                     }
             }
@@ -604,14 +631,10 @@ struct ConnectionSecurityView: View {
                                 Button(showingFullAddress ? "Hide full address" : "Show full address") {
                                     showingFullAddress.toggle()
                                 }
-                                Button(copiedAddress ? "Copied" : "Copy") {
+                                Button {
                                     UIPasteboard.general.string = connection.displayAddress
                                     copiedAddress = true
-                                    Task {
-                                        try? await Task.sleep(for: .seconds(2))
-                                        copiedAddress = false
-                                    }
-                                }
+                                } label: { CopyActionLabel(copied: $copiedAddress) }
                             }
                             .font(CompanionType.content.weight(.medium))
                         }
@@ -787,6 +810,7 @@ struct PrivacySettingsView: View {
     @Environment(\.locale) private var locale
     @EnvironmentObject private var session: Session
     @AppStorage(ProductAnalytics.preference) private var shareAnalytics = false
+    @AppStorage(ProductAnalytics.detailPreference) private var sharedAIScope: String?
 
     @State private var draftScope: CompanionClient.MobileHistoryScope?
     @State private var draftRevision: UUID?
@@ -878,6 +902,18 @@ struct PrivacySettingsView: View {
                     Text("Google Analytics receives feature usage, a random installation ID and a coded account ID when signed in. No messages, files or keys.")
                 }
                 .foregroundStyle(Color.primary.opacity(0.82))
+            }
+            if shareAnalytics && ProductAnalytics.isAvailable {
+                Section {
+                    Toggle("Share AI usage statistics", isOn: Binding(
+                        get: { sharedAIScope == ProductAnalytics.detailScope },
+                        set: { ProductAnalytics.setAIUsage($0) }
+                    ))
+                    .accessibilityIdentifier("privacy-ai-usage")
+                } footer: {
+                    Text("Share AI usage details with Google Analytics")
+                        .foregroundStyle(Color.primary.opacity(0.82))
+                }
             }
             Section { ProductPrivacyLinks() }
             if deletionRevision == session.clientRevision, let destination = deletionURL {

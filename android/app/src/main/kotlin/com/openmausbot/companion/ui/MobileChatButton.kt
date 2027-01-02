@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -202,6 +203,12 @@ internal fun MobileEmailLogin(
     val browser = LocalUriHandler.current
     var email by rememberSaveable { mutableStateOf("") }
     var step by rememberSaveable { mutableStateOf(LoginStep.Entry) }
+    var invitationCode by rememberSaveable(email) { mutableStateOf("") }
+    var invitationOpen by rememberSaveable(email) { mutableStateOf(false) }
+    val editions = remember { Invitation.load(context) }
+    val invitation = Invitation.resolve(editions, LocalResources.current.configuration.locales[0].toLanguageTag())
+    val referral = NativeAccountLogin.invitationCode(invitationCode)
+    val validReferral = referral.isEmpty() || invitation.link(referral).isNotEmpty()
     var code by remember { mutableStateOf("") }
     var handoffAvailable by rememberSaveable { mutableStateOf(false) }
     var recoveryEmails by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
@@ -254,11 +261,14 @@ internal fun MobileEmailLogin(
             return
         }
         if (password && account.password.length !in 1..128) return
+        if (!password && !validReferral) return
         refocusPassword = false
         error = null
         code = ""
         continueAfterApproval = true
         if (password) {
+            invitationCode = ""
+            invitationOpen = false
             step = LoginStep.Password
             codeRequest.startDevice(attemptId, address, requestDevice)
         } else {
@@ -287,7 +297,7 @@ internal fun MobileEmailLogin(
                 if (credentials.confirmation == null) {
                     val proof = if (!signingIn || passwordMode) credentials.freshProof() else null
                     if (!signingIn) {
-                        val delivery = issuer.send(address, grant, checkNotNull(proof))
+                        val delivery = issuer.send(address, grant, checkNotNull(proof), referral)
                         if (delivery == NativeAccountLogin.Delivery.UNCONFIRMED) {
                             error = context.getString(R.string.mobile_code_uncertain)
                         }
@@ -295,7 +305,7 @@ internal fun MobileEmailLogin(
                         return@launch
                     }
                     val next = issuer.confirm(address, grant, code.trim(), if (passwordMode) credentials.password else "",
-                        credentials.factor.trim(), proof)
+                        credentials.factor.trim(), proof, if (passwordMode) "" else referral)
                     if (next == NativeAccountLogin.Challenge.AUTHENTICATOR) {
                         credentials.needsFactor = true
                         return@launch
@@ -424,7 +434,7 @@ internal fun MobileEmailLogin(
                         shape = loginFieldShape,
                         label = { Text(stringResource(if (onConnect == null) R.string.mobile_email else R.string.ui_login_your_email)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
-                    OutlinedButton(modifier = actionSize, enabled = !busy && email.isNotBlank(), onClick = { start(false) }) {
+                    OutlinedButton(modifier = actionSize, enabled = !busy && email.isNotBlank() && validReferral, onClick = { start(false) }) {
                         Text(stringResource(R.string.mobile_send_code), textAlign = TextAlign.Center)
                     }
                     SignInSecretField(account.password, { account.password = it; error = null },
@@ -442,6 +452,40 @@ internal fun MobileEmailLogin(
                             disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant)) {
                         Text(stringResource(R.string.mobile_sign_in), textAlign = TextAlign.Center,
                             fontSize = CompanionType.title, fontWeight = FontWeight.Bold)
+                    }
+                    if (requestCode == null && EMAIL_PATTERN.matches(email.trim())) {
+                        var focusInvitation by remember { mutableStateOf(false) }
+                        if (!invitationOpen) {
+                            TextButton(modifier = actionSize, enabled = !busy, onClick = {
+                                focusInvitation = true
+                                invitationOpen = true
+                            }) {
+                                Text(invitation["refLabel"], style = MaterialTheme.typography.bodySmall)
+                            }
+                        } else {
+                            val invitationFocus = remember { FocusRequester() }
+                            LaunchedEffect(Unit) {
+                                if (focusInvitation) {
+                                    focusInvitation = false
+                                    invitationFocus.requestFocus()
+                                }
+                            }
+                            OutlinedTextField(invitationCode, { invitationCode = it; error = null },
+                                isError = !validReferral,
+                                label = { Text(invitation["refLabel"], style = MaterialTheme.typography.bodySmall) },
+                                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    unfocusedTextColor = MaterialTheme.colorScheme.onSurfaceVariant),
+                                enabled = !busy, singleLine = true, modifier = Modifier.fillMaxWidth().focusRequester(invitationFocus),
+                                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false,
+                                    capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Characters))
+                            if (!validReferral) {
+                                Text("A–Z · 0–9  (10)  /  a–f · 0–9  (24)", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                            } else if (referral.isNotEmpty()) {
+                                Text(invitation["refNotice"], style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
                     }
                     val existingHandoff = MobileCodeRecovery.handoff(recoveryEmails, email)
                     if (existingHandoff != null) {
@@ -541,7 +585,7 @@ internal fun MobileEmailLogin(
                     )
                 }
             } else if (device != null && step == LoginStep.EmailCode) {
-                Button(modifier = actionSize, enabled = !busy, onClick = { if (!busy) submit() }) {
+                Button(modifier = actionSize, enabled = !busy && validReferral, onClick = { if (!busy && validReferral) submit() }) {
                     Text(stringResource(R.string.mobile_send_code), textAlign = TextAlign.Center)
                 }
             }

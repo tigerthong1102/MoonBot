@@ -69,8 +69,8 @@ internal fun NativeFileReviewSheet(session: Session, scope: NativeFileReviewScop
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(stringResource(R.string.native_file_review_title), style = MaterialTheme.typography.titleLarge)
-                    TextButton(onClick = onDismiss, enabled = !sending) { Text(stringResource(R.string.ui_done)) }
+                    Text(stringResource(R.string.native_file_review_title), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                    androidx.compose.material3.IconButton(onClick = onDismiss, enabled = !sending) { CompactGlyph(R.string.ui_done) }
                 }
                 when {
                     !current || invalid -> Text(stringResource(R.string.native_file_review_scope_changed))

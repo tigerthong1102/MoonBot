@@ -1,4 +1,8 @@
 <resources>
+    <string name="plus_api_fallback">Ersatz-API</string>
+    <string name="plus_api_fallback_hint">Nur für diesen Chat. Ist das Kontingent aufgebraucht, öffnet sich vor dem Senden ein neuer API-Chat. Es wird nichts weitergeleitet. API-Kosten sind möglich.</string>
+    <string name="plus_image_model">Wähle ein Modell, das Bilder unterstützt.</string>
+    <string name="plus_image_limit">Die Anhänge überschreiten das Limit. Entferne eine Datei oder verwende kleinere Fotos.</string>
     <string name="phone_provider_incomplete">Unvollständige Antwort</string>
     <string name="phone_provider_too_long">Die Nachricht ist zu lang. Kürze sie oder leere den Chat.</string>
     <string name="phone_provider_key">API-Schlüssel</string>

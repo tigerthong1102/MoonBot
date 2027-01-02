@@ -28,6 +28,61 @@ final class VietnameseOnboardingTests: XCTestCase {
     }
 
     @MainActor
+    func testOptionalInviteAcceptsPastedShortLinkBeforeRequestingEmail() async throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-startupbot.ga4.optIn", "NO",
+            "-AppleLanguages", "(vi)", "-AppleLocale", "vi_VN", "-companion.prefs.language", "vi",
+            "-store-preview", "-offline-computer-preview", "-companion.onboarding.notificationsSeen", "YES"
+        ]
+        app.launch()
+        let open = app.buttons["Đăng ký hoặc đăng nhập"]
+        XCTAssertTrue(open.waitForExistence(timeout: 12))
+        open.tap()
+        checkAccountOptions(app)
+        let email = app.textFields["mobile-login-email"]
+        guard try await app.hasStableVisibleFrame(email, requireHitTarget: true) else {
+            return XCTFail("Email field is not ready")
+        }
+        email.tap()
+        email.typeText("tester@example.invalid")
+        let next = app.buttons["mobile-login-request-code"]
+        // On iPad, typeText can temporarily hide the keyboard and move the sheet.
+        let deadline = ContinuousClock.now.advanced(by: .seconds(5))
+        var frame = next.frame
+        var stableSince = ContinuousClock.now
+        while stableSince.duration(to: .now) < .seconds(1) {
+            guard ContinuousClock.now < deadline else { return XCTFail("Email action did not settle") }
+            try await Task.sleep(for: .milliseconds(150))
+            let current = next.frame
+            if current != frame || !next.isHittable || !next.isEnabled {
+                frame = current
+                stableSince = .now
+            }
+        }
+        let field = app.textFields["mobile-login-invitation"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertTrue(next.isEnabled)
+        let signIn = app.buttons["mobile-login-send"]
+        XCTAssertFalse(signIn.isEnabled)
+        XCTAssertLessThanOrEqual(signIn.frame.maxY, field.frame.minY)
+        for _ in 0..<3 where !field.isHittable { app.swipeUp(velocity: .slow) }
+        guard try await app.hasStableVisibleFrame(field, requireHitTarget: true) else {
+            return XCTFail("The invitation field is not ready")
+        }
+        field.tap()
+        field.typeText("https://app.startupbot.ai/")
+        XCTAssertTrue(next.wait(for: \.isEnabled, toEqual: false, timeout: 5))
+        field.typeText("K7N3Q8TX52")
+        XCTAssertTrue(next.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        XCTAssertTrue(app.secureTextFields["mobile-login-password"].exists)
+        XCTAssertFalse(signIn.isEnabled)
+        XCTAssertFalse(app.secureTextFields["mobile-login-code"].exists)
+        XCTAssertFalse(app.secureTextFields["mobile-login-factor"].exists)
+    }
+
+    @MainActor
     func testOfflineComputerAllowsStandaloneSignIn() {
         let app = XCUIApplication()
         app.launchArguments = [

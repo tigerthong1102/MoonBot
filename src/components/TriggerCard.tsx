@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { lazy, Suspense, useState } from "react";
 import { createPortal } from "react-dom";
 import { Undo2, Zap } from "lucide-react";
@@ -105,7 +106,7 @@ export function TriggerCard({ card, threadId }: { card: OptionCardData; threadId
         <span className={cn("min-w-0 flex-1 basis-48 truncate", status.state === "needs-you" ? "text-warning" : "text-ink-secondary")} title={line}>{line}</span>
         <span className="flex shrink-0 items-center gap-0.5 text-ink-secondary">
           {status.state !== "done" && <><button type="button" disabled={Boolean(actions.busy)} onClick={() => void actions.toggle(automation)} className={ACTION}>{automation.enabled ? t("automations.pause") : t("automations.resume")}</button><span aria-hidden="true">·</span></>}
-          <button type="button" onClick={() => setEditing(true)} className={ACTION}>{t("automations.edit")}</button>
+          <button type="button" onClick={() => setEditing(true)} className={ACTION} title={t("automations.edit")}><ActionIcon label={t("automations.edit")} name="Pencil" /></button>
           {automation.kind === "webhook" && <><span aria-hidden="true">·</span><button type="button" disabled={Boolean(actions.busy)} onClick={() => void actions.copyAddress(automation.id)} className={ACTION}>{actions.copied === automation.id ? t("automations.address.copied") : t("automations.address.copy")}</button></>}
           {threadId && card.requestId && <><span aria-hidden="true">·</span><button type="button" onClick={undo} disabled={undoing} className={cn(ACTION, "text-accent")}>{undoing ? t("automations.card.undoing") : t("automations.card.undo")}</button></>}
         </span>

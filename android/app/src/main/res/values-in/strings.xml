@@ -508,7 +508,11 @@
     <string name="twin_profile_review">Simpan untuk ditinjau</string>
     <string name="phone_twin_sensitive">Hapus kredensial atau detail pembayaran sebelum menyimpan. Konten yang diblokir tidak disimpan.</string>
     <string name="usage_account">Akun</string>
+    <string name="usage_add_ai_credits">Beli Startup AI Credit</string>
     <string name="usage_billing">Penagihan</string>
+    <string name="usage_plan_period_end">Periode saat ini berakhir</string>
+    <string name="usage_plan_auto_renew">Diperpanjang otomatis</string>
+    <string name="usage_plan_no_renewal">Berakhir tanpa perpanjangan</string>
     <string name="usage_see_plans">Lihat paket AI</string>
     <string name="usage_plans_account">Masuk dengan akun StartupBot yang sama di browser.</string>
     <string name="usage_title">Saldo dan penggunaan</string>
@@ -516,6 +520,7 @@
     <string name="usage_expiry">Tanggal kedaluwarsa kredit terdekat</string>
     <string name="usage_byok">Penggunaan kunci API Anda sendiri hari ini (UTC)</string>
     <string name="usage_settled">Penggunaan yang sudah dibukukan</string>
+    <string name="usage_receipt_review">Penggunaan sedang ditinjau.</string>
     <string name="usage_pending">Dana yang masih dicadangkan</string>
     <string name="usage_failed">Saldo dan penggunaan tidak tersedia. Coba muat ulang.</string>
     <string name="usage_refresh">Muat ulang saldo dan penggunaan</string>
@@ -594,9 +599,9 @@
     <string name="always_on_notification_title">StartupBot berjalan di latar belakang</string>
     <string name="always_on_notification_text">Koneksi latar belakang aktif.</string>
     <string name="ui_room_council">Dewan AI</string>
-    <string name="ui_council_setup">Pilih satu CEO dan 2–3 penasihat dengan model berbeda. Bot terpilih ditambahkan ke grup saat disimpan.</string>
+    <string name="ui_council_setup">Pilih satu CEO dan setidaknya dua penasihat dengan model berbeda. Bot terpilih ditambahkan ke grup saat disimpan.</string>
     <string name="ui_council_twin">AI Twin hanya menggunakan jawaban yang disetujui untuk grup ini. Atur jawaban di AI Twin pada komputer Anda.</string>
-    <string name="ui_council_missing">Pilih satu CEO dan 2–3 penasihat. Setiap bot harus menggunakan model aktif yang berbeda. Tidak ada panggilan AI yang dilakukan.</string>
+    <string name="ui_council_missing">Pilih satu CEO dan setidaknya dua penasihat. Setiap bot harus menggunakan model aktif yang berbeda. Tidak ada panggilan AI yang dilakukan.</string>
     <string name="ui_ken_status_notes">Catatan</string>
     <string name="ui_ken_status_source">Sumber</string>
     <string name="ui_ken_status_title">Status</string>
@@ -612,7 +617,7 @@
     <string name="ui_ken_status_reply">Terjawab</string>
     <string name="ui_ken_status_open">Terbuka</string>
     <string name="ui_ken_status_close">Tutup</string>
-    <string name="ui_room_ken_board">Dewan Ken · 5–7 panggilan AI, token tambahan</string>
+    <string name="ui_room_ken_board">Dewan Ken · %1$s panggilan AI, token tambahan</string>
     <string name="ui_room_council_critique">Sertakan sesi kritik</string>
     <string name="ai_twin_title">AI Twin</string>
     <string name="ai_twin_question">Tanya AI Twin</string>
@@ -642,6 +647,16 @@
     <string name="settings_always_on">Aktif</string>
     <string name="usage_plan_draft">Buat draf balasan dengan kuota paket</string>
     <string name="usage_detail_tokens">Total token</string>
+    <string name="quota_day">Token per hari</string>
+    <string name="quota_window_monthly">Bulanan</string>
+    <string name="quota_month">Token per bulan</string>
+    <string name="quota_unattended">Saat batas tercapai, hanya tugas tanpa pengawasan yang berhenti.</string>
+    <string name="quota_everything">Saat batas tercapai, semua tugas berhenti, termasuk pengiriman pesan Anda.</string>
+    <string name="quota_title">Penggunaan dan batas</string>
+    <string name="quota_left">Tersisa</string>
+    <string name="quota_all_today">Semua bot hari ini (UTC)</string>
+    <string name="quota_daily_api">Batas pengeluaran API melalui StartupBot hari ini (UTC)</string>
+    <string name="quota_paused">Dijeda</string>
     <string name="usage_detail_input">Input</string>
     <string name="usage_detail_output">Output</string>
     <string name="usage_detail_models">Per model</string>

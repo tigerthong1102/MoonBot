@@ -1,10 +1,20 @@
 package com.openmausbot.companion.ui
 
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.core.app.ActivityOptionsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -573,6 +583,66 @@ class CompanyMemoryUiTest {
             compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_close)).performClick()
         }
         assertEquals(1, memoryReads)
+    }
+
+    private class PickerRegistry : ActivityResultRegistry(), ActivityResultRegistryOwner {
+        override val activityResultRegistry: ActivityResultRegistry get() = this
+        val launches = mutableListOf<Int>()
+        override fun <I, O> onLaunch(
+            requestCode: Int, contract: ActivityResultContract<I, O>, input: I, options: ActivityOptionsCompat?,
+        ) {
+            assertEquals(Intent.ACTION_OPEN_DOCUMENT, (input as Intent).action)
+            launches += requestCode
+        }
+    }
+
+    @Test fun pickerSurvivesReconnectAndAbandonedResultsCannotCompleteTheNextRequest() {
+        val registry = PickerRegistry()
+        val mounted = mutableStateOf(true)
+        val attempt = mutableStateOf(1)
+        val item = MemoryItem.new(hq.id).copy(title = "Unsaved title")
+        drafts.authorize(scope, CompanyIndex(1, listOf(CompanyIndex.Entry(hq.id, hq.name)), false))
+        drafts.memories[hq.id] = MemoryDraft(item)
+        compose.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+        compose.setContent {
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides registry, LocalLifecycleOwner provides owner) {
+                if (mounted.value) {
+                    val launch = rememberCompanyFileLauncher(drafts)
+                    key(attempt.value) {
+                        androidx.compose.material3.Button(onClick = { launch(hq.id, item, false) }) {
+                            androidx.compose.material3.Text("Attach")
+                        }
+                    }
+                }
+            }
+        }
+        val attach = compose.onNodeWithText("Attach")
+        attach.performClick()
+        compose.runOnIdle {
+            owner.lifecycle.currentState = Lifecycle.State.STARTED
+            attempt.value++
+        }
+        compose.runOnIdle {
+            assertTrue(registry.dispatchResult(registry.launches.single(), Activity.RESULT_CANCELED, null))
+            assertEquals(hq.id, drafts.files.returned?.company)
+            drafts.files.clear()
+            owner.lifecycle.currentState = Lifecycle.State.RESUMED
+        }
+        attach.performClick()
+        compose.runOnIdle { mounted.value = false }
+        attach.assertDoesNotExist()
+        compose.runOnIdle { mounted.value = true }
+        attach.performClick()
+        compose.runOnIdle {
+            assertEquals(3, registry.launches.size)
+            val stale = Intent().setData(Uri.parse("content://fixture/old"))
+            registry.dispatchResult(registry.launches[1], Activity.RESULT_OK, stale)
+            assertNull(drafts.files.returned)
+            val fresh = Intent().setData(Uri.parse("content://fixture/new"))
+            assertTrue(registry.dispatchResult(registry.launches[2], Activity.RESULT_OK, fresh))
+            assertEquals(fresh.data, drafts.files.returned?.uri)
+            assertEquals(item, drafts.memories[hq.id]?.item)
+        }
     }
 
     @Test @Config(qualifiers = "en-w320dp-h568dp-mdpi")

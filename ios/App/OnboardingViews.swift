@@ -61,7 +61,7 @@ private struct InboxAction: View {
                         .navigationBarTitleDisplayMode(.inline)
                         .toolbar {
                             ToolbarItem(placement: .confirmationAction) {
-                                Button("Done") { showingInbox = false }
+                                SheetDoneButton { showingInbox = false }
                             }
                         }
                 }

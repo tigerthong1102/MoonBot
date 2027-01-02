@@ -111,7 +111,7 @@ describe.each([false, true])("with threads shown: %s", (shown) => {
     expect(fixture.api).toHaveBeenCalledWith("/api/bots/scout", expect.objectContaining({ body: JSON.stringify({ hidden: true }) }));
     expect(actions()).toEqual([opened("atlas")]);
     fixture.dispatch.mockReset();
-    sidebar().find((node) => node.type === "button" && label(node) === "Undo")!.props.onClick!();
+    sidebar().find((node) => node.type === "button" && node.props.title === "Undo")!.props.onClick!();
     await flush();
     expect(actions()).toEqual([opened("scout")]);
   });

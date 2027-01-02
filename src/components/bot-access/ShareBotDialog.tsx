@@ -1,4 +1,5 @@
 // Modified for StartupBot.
+import { ActionIcon } from "@/components/ActionIcon";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Lock, Users } from "lucide-react";
@@ -134,7 +135,7 @@ export function ShareBotDialog({ bot, teamName, onClose, onChanged, headerMenu }
             {error && <p role="alert" className="mt-3 text-[13px] text-danger">{error}</p>}
           </div>
           <footer className="flex shrink-0 justify-end px-5 pb-4 pt-3">
-            <button type="button" onClick={onClose} className="ui-button ui-button-primary rounded-full px-4">{t("common.done")}</button>
+            <button type="button" onClick={onClose} className="ui-button ui-button-primary rounded-full px-4" title={t("common.done")}><ActionIcon label={t("common.done")} name="Check" /></button>
           </footer>
         </>}
       </div>

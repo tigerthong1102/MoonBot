@@ -3,12 +3,17 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { setLocale, t } from "@/lib/i18n";
-import { bindBrowserSession, enterGuestMode } from "@/lib/relay-server";
+import { bindBrowserSession, browserStorageOwner, enterGuestMode, serverFetch } from "@/lib/relay-server";
 import { takeGuestDraft } from "@/lib/browser-guest";
 import { GuestChat } from "./GuestChat";
+import { ConnectModel } from "./BrowserAccount";
+import providers from "../../shared/browser-providers.json";
 
 vi.mock("@/lib/account-human-check", () => ({ checkHuman: async () => "test-proof" }));
-vi.mock("@/lib/relay-server", async load => ({ ...await load<object>(), bindBrowserSession: vi.fn() }));
+vi.mock("@/lib/relay-server", async load => {
+  const relay = await load<typeof import("@/lib/relay-server")>();
+  return { ...relay, bindBrowserSession: vi.fn(relay.bindBrowserSession) };
+});
 vi.mock("./BrowserProfileMenu", () => ({ default: ({openSettings}: {openSettings: () => void}) =>
   createElement("button", {"data-profile-settings":"", onClick:openSettings}) }));
 vi.mock("./BrowserCompanySettings", () => ({ AccountCompanySettings: () =>
@@ -27,6 +32,7 @@ let root: ReturnType<typeof createRoot>;
 afterEach(() => {
   act(() => root.unmount());
   vi.unstubAllGlobals();
+  bindBrowserSession("");
   vi.clearAllMocks();
   vi.restoreAllMocks();
   document.body.replaceChildren();
@@ -35,7 +41,7 @@ afterEach(() => {
   history.replaceState(null, "", "/");
 });
 
-it("discloses invitation sharing, clears it on address change and keeps the email flow in the app", async () => {
+it.each(["invitation", "email"])("discloses invitation sharing, clears it on address change and keeps the email flow in the app (%s first)", async first => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   setLocale("en");
   enterGuestMode();
@@ -62,8 +68,15 @@ it("discloses invitation sharing, clears it on address change and keeps the emai
     const button=Array.from(host.querySelectorAll("button")).find(b=>b.textContent===text)!;
     await act(async()=>button.click());
   };
-  enter("email",address);
-  enter("invitation","A123456780");
+  if (first === "invitation") {
+    enter("invitation","A123456780");
+    for (let n=1; n<=address.length; n++) enter("email",address.slice(0,n));
+    act(() => host.querySelector<HTMLInputElement>("input[name=email]")!.dispatchEvent(new FocusEvent("focusout",{bubbles:true})));
+  } else {
+    enter("email",address);
+    enter("invitation","A123456780");
+  }
+  expect(host.querySelector<HTMLInputElement>("input[name=invitation]")!.value).toBe("A123456780");
   expect(host.textContent).toContain("masked email");
   await act(async()=>host.querySelector("form")!.requestSubmit());
   expect(started).not.toHaveBeenCalled();
@@ -81,12 +94,13 @@ it("discloses invitation sharing, clears it on address change and keeps the emai
   expect(host.textContent).not.toContain("masked email");
 });
 
-async function startSignIn(read: () => Response | Promise<Response>, firstPending = false, receipt: object = {ok:true, sessionId: session.id}, lost = false, expectedId?: string, path = "/sign-in", pendingDraft?: string) {
+async function startSignIn(read: () => Response | Promise<Response>, firstPending = false, receipt: object = {ok:true, sessionId: session.id}, lost = false, expectedId?: string, path = "/sign-in", pendingDraft?: string, conflictAt?: string) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const paths: string[] = [];
   vi.stubGlobal("fetch", async (path: string) => {
     if (path === "/api/web/featured-model") return Response.json({});
     paths.push(path);
+    if (path === conflictAt) return Response.json({error:"Workspace changed"}, {status:409, headers:{"x-startupbot-workspace-changed":"1"}});
     if (path === start) return Response.json({code: "ABCDE00000", sessionId: expectedId});
     if (path === approve) {
       if (lost) throw Error("lost response");
@@ -159,6 +173,26 @@ it("keeps an unsent draft across a signed-in shop link without sending it", asyn
   expect(host.querySelector("textarea")!.value).toBe("Pending shop question");
   await renderGuest("second");
   expect(host.querySelector("textarea")!.value).toBe("");
+});
+
+it.each([start, approve, poll])("preserves the billing choice when a temporary session appears at %s", async step => {
+  const replace = vi.spyOn(location, "replace").mockImplementation(() => {});
+  const {signIn, paths} = await startSignIn(() => Response.json(session), false, {}, false, session.id,
+    "/sign-in?billing=pro&lang=vi&entry=web", undefined, step);
+  await signIn();
+  const stages = [start, approve, poll];
+  expect(paths).toEqual(stages.slice(0, stages.indexOf(step) + 1));
+  expect(replace).toHaveBeenCalledExactlyOnceWith(location.origin + "/billing?lang=vi&plan=pro&entry=web");
+});
+
+it.each(["pro", "invoices"])("returns to the selected billing screen after sign-in for %s", async section => {
+  const replace = vi.spyOn(location, "replace").mockImplementation(() => {});
+  const {host, signIn} = await startSignIn(() => Response.json({...session, email:address, webConnected:false}), false,
+    {ok:true,sessionId:session.id}, false, session.id, "/sign-in?billing=" + section + "&lang=en");
+  expect(host.querySelector("dialog [data-provider-grid]")).toBeNull();
+  await signIn();
+  expect(replace).toHaveBeenCalledExactlyOnceWith(location.origin + "/billing?lang=en&" +
+    (section === "invoices" ? "view=invoices" : "plan=pro"));
 });
 
 it.each([false, true])("keeps the draft and chosen app across sign-in with webConnected=%s", async webConnected => {
@@ -440,6 +474,42 @@ it("offers provider-specific models before entering an API key and resets on a p
   expect(fetch.mock.calls.flat()).not.toContain("/api/web/provider");
 });
 
+it.each(["counter-zalo", "connect-gmail"])("protects an unsaved business profile before #%s navigation", async hash => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("fetch", async () => Response.json({}));
+  const reload = vi.spyOn(location, "reload").mockImplementation(() => {});
+  history.replaceState(null, "", "/?lang=vi#settings");
+  const host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  await act(async () => root.render(createElement(GuestChat, { account: {id:session.id,email:address} })));
+  await act(async () => host.querySelector<HTMLButtonElement>("[data-profile-settings]")!.click());
+  const editor = host.querySelector("[data-profile-editor]")!;
+  expect(editor.closest('[data-settings-look="simple"]')).not.toBeNull();
+  const requests: Array<() => void> = [];
+  editor.addEventListener("startupbot:leave-profile", event => {
+    event.preventDefault();
+    requests.push((event as CustomEvent<() => void>).detail);
+  });
+  await navigateToHash(hash);
+  expect(location.hash).toBe("#settings");
+  expect(reload).not.toHaveBeenCalled();
+  expect(host.querySelectorAll("dialog")).toHaveLength(1);
+  expect(editor.isConnected).toBe(true);
+  await navigateToHash(hash);
+  expect(requests).toHaveLength(2);
+  await act(async () => requests[0]());
+  expect(location.hash).toBe("#settings");
+  expect(editor.isConnected).toBe(true);
+  await act(async () => requests[1]());
+  expect(location.hash).toBe("#" + hash);
+  expect(location.search).toBe("?lang=vi");
+  expect(reload).toHaveBeenCalledTimes(hash === "counter-zalo" ? 1 : 0);
+  if (hash === "connect-gmail") {
+    expect(editor.isConnected).toBe(false);
+    expect(host.querySelectorAll("dialog")).toHaveLength(1);
+  }
+});
+
 it("asks the profile editor before dismissing Settings without a connected provider", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("fetch", async () => Response.json({}));
@@ -459,4 +529,260 @@ it("asks the profile editor before dismissing Settings without a connected provi
   editor.removeEventListener("startupbot:leave-profile", block);
   act(() => close.click());
   expect(host.querySelector("dialog")).toBeNull();
+});
+
+it.each([
+  { label:"signed in without a provider", account:{id:session.id,email:address,webConnected:false}, retry:true },
+  { label:"signed out", account:undefined, retry:false },
+  { label:"personal provider", account:{id:session.id,email:address,webConnected:true}, retry:false },
+  { label:"temporary workspace", account:{id:session.id,webConnected:false}, retry:false },
+])("handles a first plan outage for $label", async ({account,retry}) => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("location", new URL("https://app.startupbot.ai/"));
+  setLocale("en");
+  const lookup = vi.fn(async () => new Response(null, {status:503}));
+  vi.stubGlobal("fetch", async (path:string) => path === "/api/web/startupbot-plan" ? lookup() : Response.json({}));
+  const host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  await act(async () => root.render(createElement(GuestChat, {account})));
+  expect(lookup).toHaveBeenCalledTimes(1);
+  expect(host.querySelector("dialog")).toBeNull();
+  expect(Boolean(host.querySelector("main textarea"))).toBe(!retry);
+  expect(host.textContent?.includes("Could not verify your plan")).toBe(retry);
+});
+
+it.each(["password","otp"])("asks before %s approval can replace a purchase session", async method => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  setLocale("en");
+  enterGuestMode();
+  const reload = vi.fn();
+  vi.stubGlobal("location", Object.assign(new URL("https://app.startupbot.ai/"), {reload}));
+  localStorage.setItem("sb.plan.refresh.v1",String(Date.now()));
+  const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
+  vi.stubGlobal("confirm",confirm);
+  const approvals:string[]=[];
+  const paid = {ready:true,via:"purchase",plan:"pro",email:"buyer@example.test",remaining:80,ends:Date.now()+60000,models:["openrouter/auto"]};
+  vi.stubGlobal("fetch",async (path:string,init?:RequestInit)=>{
+    if(path==="/api/web/startupbot-plan")return Response.json({via:"purchase"});
+    if(path==="https://startupbot.ai/billing/plan/status")return Response.json(paid);
+    if(path===start)return Response.json({code:"ABCDE00000",sessionId:session.id});
+    if(path===approve){
+      const data=JSON.parse(String(init?.body));
+      if(data.method==="send-code")return Response.json({sent:true});
+      approvals.push(data.method);
+      return Response.json({approved:true});
+    }
+    if(path===poll)return Response.json({ok:true,sessionId:session.id});
+    if(path===probe)return Response.json({...session,email:address,webConnected:true});
+    return Response.json({});
+  });
+  const host=document.body.appendChild(document.createElement("div"));root=createRoot(host);
+  await act(async()=>root.render(createElement(GuestChat)));
+  expect(host.querySelector("[data-guest-model]")?.textContent).toContain("Smart Auto");
+  typeDraft(host,"Private purchase draft");
+  const click=async(label:string)=>{
+    const button=Array.from(host.querySelectorAll<HTMLButtonElement>("button")).find(b=>b.textContent===label)!;
+    await act(async()=>button.click());
+  };
+  const login=async()=>{
+    await click(t("sidebar.connectApps"));
+    const field=host.querySelector<HTMLInputElement>('dialog input[name="email"]')!;
+    act(()=>{
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value")!.set!.call(field,address);
+      field.dispatchEvent(new Event("input",{bubbles:true}));
+    });
+    const submit=()=>act(async()=>host.querySelector<HTMLFormElement>("dialog form")!.requestSubmit());
+    expect(host.querySelector('dialog input[name="password"]')).not.toBeNull();
+    if(method==="otp") await act(async()=>host.querySelector<HTMLButtonElement>("dialog button[data-email-code]")!.click());
+    host.querySelector<HTMLInputElement>("dialog input[name="+method+"]")!.value=method==="otp"?"12345678":"fixture";
+    await submit();
+  };
+  await login();
+  expect(confirm).toHaveBeenCalledExactlyOnceWith(t("paidChat.confirmExit"));
+  expect(approvals).toEqual([]);
+  expect(host.querySelector("dialog")).toBeNull();
+  expect(host.querySelector("textarea")?.value).toBe("Private purchase draft");
+  expect(bindBrowserSession).not.toHaveBeenCalled();
+  expect(reload).not.toHaveBeenCalled();
+  await login();
+  expect(confirm).toHaveBeenCalledTimes(2);
+  expect(approvals).toEqual([method==="otp"?"confirm":"password"]);
+  expect(bindBrowserSession).toHaveBeenCalledExactlyOnceWith(session.id,session.environmentId);
+  expect(reload).toHaveBeenCalledOnce();
+  expect(takeGuestDraft(session.id)).toBeUndefined();
+});
+
+it.each([
+  {purchase:false,dismissed:false},{purchase:false,dismissed:true,rotated:true},
+  {purchase:false,dismissed:false,connected:true},{purchase:false,dismissed:true,connected:true},
+  {purchase:false,dismissed:true,connected:true,rejected:true},
+  {purchase:true,dismissed:false},{purchase:true,dismissed:true},
+])("guards paid drafts across provider changes, purchased=$purchase dismissed=$dismissed connected=$connected rejected=$rejected", async ({
+  purchase, dismissed, connected=false, rejected=false, rotated=connected && !rejected,
+}) => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  setLocale("en");
+  enterGuestMode();
+  const replace = vi.fn();
+  vi.stubGlobal("location", Object.assign(new URL("https://app.startupbot.ai/"), {replace}));
+  const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
+  vi.stubGlobal("confirm", confirm);
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  const nextSession = rotated ? "rotated-provider-session" : session.id;
+  if (!purchase) {
+    localStorage.setItem("startupbot.web.session", session.id);
+    bindBrowserSession(session.id, session.environmentId);
+  }
+  const providerSessions: (string | null)[] = [];
+  const provider = vi.fn(async (_body:string) => {
+    await pending;
+    if (rejected) return Response.json({error:"Already connected"}, {status:409});
+    return Response.json({connected:true,id:nextSession});
+  });
+  if(purchase)localStorage.setItem("sb.plan.refresh.v1",String(Date.now()));
+  const paid = {ready:true, via:purchase?"purchase":"app", plan:"plus", email:address, remaining:80, ends:Date.now()+60000, models:["openrouter/auto"]};
+  vi.stubGlobal("fetch", async (path:string, init?:RequestInit) => {
+    if (path === "/api/web/provider") providerSessions.push(new Headers(init?.headers).get("x-startupbot-session"));
+    if (purchase && path === "/api/web/startupbot-plan") return Response.json({via:"purchase"});
+    if (purchase && path === "https://startupbot.ai/billing/plan/status") return Response.json(paid);
+    if (path === (purchase?"/api/web/temporary":"/api/web/provider") && init?.method === "POST") return provider(String(init.body));
+    if (path === "/api/web/startupbot-plan") return Response.json(init?.method === "POST" ? {prepared:true} : paid);
+    return Response.json({});
+  });
+  const host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  await act(async () => root.render(createElement(GuestChat, {account:purchase?undefined:{...session, email:address, webConnected:connected}})));
+  expect(host.querySelector("[data-guest-model]")?.textContent).toContain("Smart Auto");
+  typeDraft(host,"Private paid draft");
+  const apps = Array.from(host.querySelectorAll<HTMLButtonElement>("aside button")).find(b => b.textContent === t("sidebar.connectApps"))!;
+  await act(async () => apps.click());
+  await act(async () => host.querySelector<HTMLButtonElement>('dialog button[data-provider="openai"]')!.click());
+  await act(async () => host.querySelector<HTMLButtonElement>("dialog button[data-api-choice]")!.click());
+  host.querySelector<HTMLInputElement>("dialog input[name=apiKey]")!.value = "fixture";
+  const submit = () => act(async () => host.querySelector<HTMLFormElement>("dialog form")!.requestSubmit());
+  await submit();
+  expect(confirm).toHaveBeenCalledExactlyOnceWith(t("paidChat.confirmExit"));
+  expect(provider).not.toHaveBeenCalled();
+  expect(replace).not.toHaveBeenCalled();
+  expect(host.querySelector("textarea")!.value).toBe("Private paid draft");
+  await submit();
+  expect(provider).toHaveBeenCalledOnce();
+  expect(JSON.parse(provider.mock.calls[0]![0]).manage).toBe(purchase ? undefined : "add");
+  expect(provider.mock.calls[0]![0]).not.toContain("Private paid draft");
+  if (dismissed) {
+    const close = host.querySelector<HTMLButtonElement>("dialog > button")!;
+    await act(async () => close.click());
+    if (!purchase) {
+      expect(close.disabled).toBe(true);
+      const form = host.querySelector("dialog form")!;
+      await act(async () => {
+        host.querySelector("dialog")!.dispatchEvent(new Event("cancel", {cancelable:true}));
+        location.hash = "#connect-gmail";
+        window.dispatchEvent(new Event("hashchange"));
+      });
+      expect(host.querySelector("dialog form")).toBe(form);
+      expect(host.querySelector("textarea")!.value).toBe("Private paid draft");
+    } else typeDraft(host,"Continued after closing");
+  }
+  await act(async () => release());
+  if (rejected) {
+    const close = host.querySelector<HTMLButtonElement>("dialog > button")!;
+    expect(close.disabled).toBe(false);
+    await act(async () => close.click());
+    expect(host.querySelector("dialog")).toBeNull();
+    expect(host.querySelector("textarea")!.value).toBe("Private paid draft");
+    expect(replace).not.toHaveBeenCalled();
+  } else if (dismissed && purchase) {
+    expect(replace).not.toHaveBeenCalled();
+    expect(host.querySelector("textarea")!.value).toBe("Continued after closing");
+  } else expect(replace).toHaveBeenCalledExactlyOnceWith("/");
+  if (!purchase) {
+    await serverFetch("/api/web/provider");
+    expect(providerSessions).toEqual([session.id, nextSession]);
+    expect(browserStorageOwner()).toBe(session.environmentId);
+    expect(localStorage.getItem("startupbot.web.session")).toBe(nextSession);
+  }
+  expect(sessionStorage.getItem("startupbot.web.pending-message")).toBeNull();
+});
+
+it("takes the signed-in draft once and protects a new paid draft when opening a shop", async () => {
+  const { host, signIn } = await startSignIn(() => Response.json({ ...session, email: address, webConnected: false }));
+  const compose = (text: string) => {
+    const field = host.querySelector("textarea")!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, text);
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  };
+  compose("First guest draft");
+  // happy-dom emits an extra hashchange for replaceState, unlike browser history.
+  const reload = vi.fn();
+  const page = Object.assign(new URL(location.pathname, "https://app.startupbot.ai"), { reload });
+  vi.stubGlobal("location", page);
+  vi.spyOn(history, "replaceState").mockImplementation((_state, _unused, url) => {
+    if (url != null) page.href = new URL(url, page).href;
+  });
+  const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
+  vi.stubGlobal("confirm", confirm);
+  const relay = await import("@/lib/relay-server");
+  const request = relay.serverFetch;
+  const paid = {ready:true, via:"app", plan:"plus", email:address, remaining:80, ends:Date.now()+60000, models:["openrouter/auto"]};
+  const sends: string[] = [];
+  let active = true;
+  vi.spyOn(relay, "serverFetch").mockImplementation(async (path, options) => {
+    if (path !== "/api/web/startupbot-plan") return request(path, options);
+    if (options?.method !== "POST") return Response.json(active ? paid : {ready:false});
+    const data = JSON.parse(String(options.body));
+    if (data.prepare) return Response.json({prepared:true});
+    sends.push(data.text);
+    return Response.json({reply:"Done"});
+  });
+  await signIn();
+  expect(host.querySelector("dialog")).toBeNull();
+  expect(host.querySelector("[data-guest-model]")?.textContent).toContain("Smart Auto");
+  expect(host.querySelector("textarea")!.value).toBe("First guest draft");
+  compose("Edited paid message");
+  await act(async () => host.querySelector<HTMLButtonElement>("[data-composer-send]")!.click());
+  expect(sends).toEqual(["Edited paid message"]);
+  expect(host.querySelector("textarea")!.value).toBe("");
+  compose("New private draft");
+  const openShop = () => act(async () => {
+    history.replaceState(null, "", "/?chat=startupbot#counter-pos");
+    window.dispatchEvent(new Event("hashchange"));
+  });
+  await openShop();
+  expect(confirm).toHaveBeenCalledOnce();
+  expect(reload).not.toHaveBeenCalled();
+  expect(location.hash).toBe("");
+  expect(location.search).toBe("?chat=startupbot");
+  expect(host.querySelector("textarea")!.value).toBe("New private draft");
+  await openShop();
+  expect(confirm).toHaveBeenCalledTimes(2);
+  expect(reload).toHaveBeenCalledOnce();
+  expect(sessionStorage.getItem("startupbot.web.pending-message")).toBeNull();
+  active = false;
+  await act(async () => { window.dispatchEvent(new Event("focus")); });
+  expect(host.querySelector("[data-startupbot-plan]")).toBeNull();
+  expect(host.querySelector("textarea")!.value).toBe("");
+  expect(sends).toEqual(["Edited paid message"]);
+});
+
+it("propagates an already committed settings session rotation after dismissal",async()=>{
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
+  setLocale("en");
+  enterGuestMode();
+  const pending=Promise.withResolvers<Response>();
+  const post=vi.fn(()=>pending.promise);
+  vi.stubGlobal("fetch",post);
+  const host=document.body.appendChild(document.createElement("div"));root=createRoot(host);
+  const beforeOpen=vi.fn();
+  const choice=providers.find(p=>p.id==="openai")!;
+  await act(async()=>root.render(createElement(ConnectModel,{choice,manage:"replace",beforeOpen,cancel:vi.fn()})));
+  host.querySelector<HTMLInputElement>("input[name=apiKey]")!.value="fixture";
+  await act(async()=>host.querySelector<HTMLFormElement>("form")!.requestSubmit());
+  expect(post).toHaveBeenCalledOnce();
+  await act(async()=>root.render(null));
+  await act(async()=>pending.resolve(Response.json({connected:true,id:"rotated"})));
+  expect(beforeOpen).toHaveBeenCalledExactlyOnceWith("rotated");
 });

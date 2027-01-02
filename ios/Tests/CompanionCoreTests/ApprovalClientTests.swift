@@ -1534,6 +1534,46 @@ final class ApprovalClientTests: XCTestCase {
         } catch is URLError {}
     }
 
+    func testPaidAutoAndSelectedRouteStayOnTheAuthenticatedGateway() async throws {
+        let origin = "https://mobile.example.invalid"
+        var connection = try XCTUnwrap(Connection.parse(origin))
+        connection.serverEnvironmentId = "startupbot-mobile:" + origin
+        let mobile = CompanionClient(connection: connection, token: "sb_mobile_fixture", session: session)
+        ApprovalRequestStub.environmentBody = Data("""
+        {"environmentId":"startupbot-mobile:\(origin)","label":"Studio"}
+        """.utf8)
+        let commercial = """
+        {"period":"p","name":"Plus","end":1234,"allowance":100,"used":0,"pending":0,"remaining":100,
+         "active":true,"models":["a/model","openrouter/auto","z/other:free"]}
+        """
+        ApprovalRequestStub.responseBody = Data("""
+        {"account":"alice","unit":"microUSD","available":0,"expires":null,
+         "byokTodayUTC":{"settled":0,"pending":0},"commercial":\(commercial)}
+        """.utf8)
+        let snapshot = try await mobile.accountUsage("alice")
+        let plan = try XCTUnwrap(snapshot.commercial)
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.absoluteString, origin + "/api/account-usage")
+        let id = UUID()
+        var prior: CompanionClient.PlanTurn?
+        XCTAssertEqual(plan.selectedModel(""), "")
+        for (step, model) in [plan.selectedModel(PlanModelGroup.auto), plan.selectedModel("z/other:free")].enumerated() {
+            ApprovalRequestStub.responseBody = Data("""
+            {"task":"\(id.uuidString.lowercased())","account":"alice","steps":\(step + 1),"done":false,
+             "continuation":"sealed","reply":"OK","commercial":\(commercial)}
+            """.utf8)
+            prior = try await mobile.planChat(account: "alice", plan: plan, model: model, text: "Hi",
+                                              prior: prior, historyGeneration: 7, initialTask: id)
+            let request = try XCTUnwrap(ApprovalRequestStub.capturedRequest)
+            XCTAssertEqual(request.url?.absoluteString, origin + "/api/commercial-work")
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer sb_mobile_fixture")
+            XCTAssertEqual(request.value(forHTTPHeaderField: "X-StartupBot-History-Generation"), "7")
+            let body = try JSONSerialization.jsonObject(with: XCTUnwrap(ApprovalRequestStub.capturedBody)) as? [String: Any]
+            XCTAssertEqual(body?["model"] as? String, step == 0 ? "openrouter/auto" : "z/other:free")
+            XCTAssertEqual(body?["step"] as? Int, step)
+        }
+        XCTAssertEqual(ApprovalRequestStub.paths.filter { $0 == "/api/commercial-work" }.count, 2)
+    }
+
     func testPaidModelRefreshNeverSubstitutesAnotherRoute() throws {
         let plan = try JSONDecoder().decode(CompanionClient.PlanUsage.self, from: Data(
             #"{"period":"p","name":"Plus","end":1234,"allowance":100,"used":0,"pending":0,"remaining":100,"active":true,"models":["mini","other"]}"#.utf8

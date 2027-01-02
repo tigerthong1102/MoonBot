@@ -4,18 +4,180 @@ import XCTest
 @testable import StartupBot
 
 final class PlanConversationTests: XCTestCase {
-    private func snapshot(account: String = "a", generation: Int = 1, period: String = "dec", available: Int = 10) throws
+    @MainActor
+    func testPaidBalanceWaitsOnlyUntilExpiryAndDoesNotRepeatAtTheBoundary() async throws {
+        let end = Date(timeIntervalSinceReferenceDate: 1_000)
+        var clock = end.addingTimeInterval(-3)
+        var waits: [Duration] = []
+        try await PaidBalanceLookup.waitForExpiry(end, now: { clock }) { delay in
+            waits.append(delay)
+            clock = waits.count == 1 ? end.addingTimeInterval(-0.25) : end
+        }
+        XCTAssertEqual(waits, [.seconds(3), .milliseconds(250)])
+        try await PaidBalanceLookup.waitForExpiry(end, now: { end }) { _ in
+            XCTFail("An expired balance must refresh without sleeping again")
+            throw CancellationError()
+        }
+    }
+
+    #if DEBUG && targetEnvironment(simulator)
+    @MainActor
+    func testPaidBalanceHidesAnExpiredAllowanceWhileTheNextReadIsPending() async throws {
+        AccountWorkspaceFixture.reset()
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [AccountWorkspaceFixture.self]
+        let transport = URLSession(configuration: config)
+        defer { transport.invalidateAndCancel() }
+        let origin = "https://account-workspace-fixture.example.invalid"
+        var connection = try XCTUnwrap(Connection.parse(origin))
+        connection.id = UUID().uuidString
+        connection.serverEnvironmentId = "startupbot-mobile:" + origin
+        let client = CompanionClient(connection: connection, token: "sb_mobile_fixture_synthetic", session: transport)
+        let result = try await client.mobilePlusStatus(beforeDispatch: {})
+        let plan = try XCTUnwrap(result)
+        let scope = try XCTUnwrap(Session(fixtureClient: client).accountWorkspaceScope)
+        let lookup = PaidBalanceLookup(scope: scope, result: .active(.init(scope: scope, plan: plan)))
+        let end = try XCTUnwrap(lookup.expiration(in: scope))
+        XCTAssertEqual(end, plan.ends)
+        XCTAssertGreaterThan(plan.remaining, 0)
+        XCTAssertEqual(lookup.plan(in: scope, at: end.addingTimeInterval(-0.25)), plan)
+        XCTAssertNil(lookup.plan(in: scope, at: end))
+        XCTAssertNil(lookup.plan(in: scope, at: end.addingTimeInterval(1)))
+        XCTAssertNil(lookup.expiration(in: nil))
+    }
+    #endif
+
+    @MainActor
+    func testNewThreadClearsTeamDetailsAndConsent() {
+        let draft = PlanDraftWork()
+        draft.message = "Question"
+        draft.reply = "Reply"
+        draft.business = "Example business"
+        draft.custom = "Target"
+        draft.area = "Location"
+        draft.competitors = "Other businesses"
+        draft.remember = true
+        draft.suggest = true
+        XCTAssertTrue(draft.hasWork)
+        draft.startNewThread()
+        XCTAssertFalse(draft.remember)
+        XCTAssertFalse(draft.suggest)
+        XCTAssertFalse(draft.hasWork)
+    }
+
+    private func snapshot(account: String = "a", generation: Int = 1, period: String = "dec", available: Int = 10, active: Bool = true) throws
         -> ScopedAccountUsage {
         let data = try JSONSerialization.data(withJSONObject: [
             "account": account, "unit": "microUSD", "available": available, "expires": NSNull(),
             "byokTodayUTC": ["settled": 0, "pending": 0],
             "commercial": [
                 "name": "Test", "models": ["test"], "period": period, "end": 100,
-                "allowance": 10, "used": 0, "pending": 0, "remaining": 10, "active": true
+                "allowance": 10, "used": 0, "pending": 0, "remaining": 10, "active": active
             ] as [String: Any]
         ] as [String: Any])
         let usage = try JSONDecoder().decode(CompanionClient.AccountUsage.self, from: data)
         return ScopedAccountUsage(usage: usage, historyGeneration: generation)
+    }
+
+    @MainActor
+    func testUnavailablePlusOnlyOpensVerifiedNamedPlanForTheCurrentPeriod() throws {
+        let check = PlanVerification()
+        let first = try snapshot()
+        check.accept(first)
+        let permit = try XCTUnwrap(check.permit)
+        check.choosePlan("Other", for: first.conversationID, permit: permit)
+        XCTAssertFalse(check.confirmedPlan)
+        check.invalidate()
+        check.choosePlan("Test", for: first.conversationID, permit: permit)
+        XCTAssertFalse(check.confirmedPlan)
+        check.accept(first)
+        check.choosePlan("Test", for: first.conversationID, permit: check.permit)
+        XCTAssertTrue(check.confirmedPlan)
+        check.accept(try snapshot(available: 4))
+        XCTAssertTrue(check.confirmedPlan)
+        check.accept(try snapshot(active: false))
+        XCTAssertFalse(check.confirmedPlan)
+        XCTAssertFalse(check.editor.hasWork)
+        check.editor.message = "Keep this draft"
+        check.accept(try snapshot(active: false))
+        XCTAssertTrue(check.editor.hasWork)
+        XCTAssertEqual(check.editor.message, "Keep this draft")
+        check.editor.failed = true
+        check.editor.removed = true
+        check.editor.area = "District"
+        XCTAssertEqual(check.editor.recoveryText, "Keep this draft\nDistrict")
+        check.discardDraft(check.editor, permit: permit)
+        XCTAssertTrue(check.editor.hasWork, "An expired dialog must not discard a draft")
+        check.editor.archiveBusy = true
+        check.discardDraft(check.editor, permit: check.permit)
+        XCTAssertTrue(check.editor.hasWork)
+        check.editor.archiveBusy = false
+        XCTAssertTrue(check.editor.failed)
+        XCTAssertTrue(check.editor.removed)
+        check.discardDraft(check.editor, permit: check.permit)
+        XCTAssertFalse(check.editor.failed)
+        XCTAssertFalse(check.editor.removed)
+        XCTAssertTrue(check.editor.recoveryText.isEmpty)
+        XCTAssertFalse(check.editor.hasWork)
+        check.accept(first)
+        check.choosePlan("Test", for: first.conversationID, permit: check.permit)
+        XCTAssertTrue(check.confirmedPlan)
+        check.accept(try snapshot(period: "jan"))
+        XCTAssertFalse(check.confirmedPlan)
+        check.choosePlan("Test", for: first.conversationID, permit: check.permit)
+        XCTAssertFalse(check.confirmedPlan)
+        check.editor.selected = "test"
+        XCTAssertTrue(check.editor.hasWork)
+        check.editor.startNewThread()
+        XCTAssertFalse(check.editor.hasWork)
+    }
+
+    @MainActor
+    func testLateActivationWaitsForLegacyWorkAndResumesWhenIdle() throws {
+        let verification = PlanVerification()
+        verification.accept(try snapshot())
+        let editor = verification.editor
+        XCTAssertFalse(editor.hasWork)
+        editor.message = " "
+        XCTAssertTrue(editor.hasWork)
+        let submission = PlanSubmission(message: "Hello", model: "small", chatting: true, retry: nil)
+        editor.request = submission
+        editor.message = ""
+        XCTAssertTrue(editor.hasWork)
+        editor.unconfirmed = submission
+        editor.request = nil
+        verification.invalidate()
+        verification.accept(try snapshot(available: 9))
+        XCTAssertTrue(verification.editor === editor)
+        XCTAssertTrue(editor.hasWork)
+        XCTAssertEqual(editor.unconfirmed?.id, submission.id)
+        editor.unconfirmed = nil
+        editor.reply = "Previous answer"
+        XCTAssertTrue(editor.hasWork)
+        editor.reply = ""
+        editor.area = "Hanoi"
+        XCTAssertTrue(editor.hasWork)
+        editor.area = ""
+        editor.archiveBusy = true
+        XCTAssertTrue(editor.hasWork)
+        editor.archiveBusy = false
+        XCTAssertFalse(editor.hasWork)
+    }
+
+    @MainActor
+    func testLegacyActivationHoldEndsAtAConversationBoundary() throws {
+        let verification = PlanVerification()
+        for changed in try [snapshot(account: "b"), snapshot(generation: 2), snapshot(period: "jan")] {
+            verification.accept(try snapshot())
+            let previous = verification.editor
+            previous.message = "Private"
+            verification.accept(changed)
+            XCTAssertFalse(previous === verification.editor)
+            XCTAssertFalse(verification.editor.hasWork)
+        }
+        verification.editor.message = "Private"
+        verification.invalidate(clear: true)
+        XCTAssertFalse(verification.editor.hasWork)
     }
 
     func testUnconfirmedPlanSubmissionKeepsItsIdentityOnlyForTheSameIntent() {

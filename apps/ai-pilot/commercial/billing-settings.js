@@ -185,7 +185,7 @@ export function renderBillingSettings({ root, a, node, t, price, modal, checkout
   const summary = node(root, "div", "");
   summary.className = "billing-row billing-plan";
   const plan = node(summary, "div", "");
-  node(plan, "h2", p ? p.name : t("Gói AI", "AI plan"));
+  node(plan, "h2", p ? p.name : "Startup AI Plan");
   if (p) node(plan, "p", price(p.amount) + t(" USD/tháng trước thuế", " USD/month before tax"));
   if (cancelled && a.period?.end) node(plan, "p", t("Hết hạn vào ", "Expires on ") + date(a.period.end, true));
   else if (p && !pending && a.renew && a.nextAt && a.state === "active") {

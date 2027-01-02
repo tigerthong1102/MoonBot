@@ -508,7 +508,11 @@
     <string name="twin_profile_review">Guardar para revisión</string>
     <string name="phone_twin_sensitive">Quita las credenciales o los datos de pago antes de guardar. No se guardó el contenido bloqueado.</string>
     <string name="usage_account">Cuenta</string>
+    <string name="usage_add_ai_credits">Comprar Startup AI Credit</string>
     <string name="usage_billing">Facturación</string>
+    <string name="usage_plan_period_end">Fin del período actual</string>
+    <string name="usage_plan_auto_renew">Renovación automática</string>
+    <string name="usage_plan_no_renewal">Vencimiento sin renovación</string>
     <string name="usage_see_plans">Ver planes de IA</string>
     <string name="usage_plans_account">Inicia sesión en el navegador con la misma cuenta de StartupBot.</string>
     <string name="usage_title">Saldo y uso</string>
@@ -516,6 +520,7 @@
     <string name="usage_expiry">Próxima caducidad de crédito</string>
     <string name="usage_byok">Uso de tu propia clave de API hoy (UTC)</string>
     <string name="usage_settled">Uso liquidado</string>
+    <string name="usage_receipt_review">El uso está en revisión.</string>
     <string name="usage_pending">Reserva pendiente</string>
     <string name="usage_failed">El saldo y el uso no están disponibles. Prueba a actualizar.</string>
     <string name="usage_refresh">Actualizar saldo y uso</string>
@@ -594,9 +599,9 @@
     <string name="always_on_notification_title">StartupBot se ejecuta en segundo plano</string>
     <string name="always_on_notification_text">La conexión en segundo plano está activada.</string>
     <string name="ui_room_council">Consejo de IA</string>
-    <string name="ui_council_setup">Elige un CEO y 2–3 asesores con modelos distintos. Al guardar se añadirán los bots al grupo.</string>
+    <string name="ui_council_setup">Elige un CEO y al menos dos asesores con modelos distintos. Al guardar se añadirán los bots al grupo.</string>
     <string name="ui_council_twin">AI Twin solo usa respuestas aprobadas para este grupo. Configúralas en AI Twin desde tu equipo.</string>
-    <string name="ui_council_missing">Elige a un CEO y a 2–3 asesores. Cada bot debe usar un modelo activo distinto. No se ha llamado a la IA.</string>
+    <string name="ui_council_missing">Elige a un CEO y a al menos dos asesores. Cada bot debe usar un modelo activo distinto. No se ha llamado a la IA.</string>
     <string name="ui_ken_status_notes">Notas</string>
     <string name="ui_ken_status_source">Fuente</string>
     <string name="ui_ken_status_title">Estado</string>
@@ -612,7 +617,7 @@
     <string name="ui_ken_status_reply">Con respuesta</string>
     <string name="ui_ken_status_open">Abierto</string>
     <string name="ui_ken_status_close">Cerrar</string>
-    <string name="ui_room_ken_board">Consejo de Ken · 5–7 llamadas a la IA, más tokens</string>
+    <string name="ui_room_ken_board">Consejo de Ken · %1$s llamadas a la IA, más tokens</string>
     <string name="ui_room_council_critique">Incluir una ronda de evaluación</string>
     <string name="ai_twin_title">AI Twin</string>
     <string name="ai_twin_question">Preguntar a AI Twin</string>
@@ -642,6 +647,16 @@
     <string name="settings_always_on">Activada</string>
     <string name="usage_plan_draft">Redactar una respuesta con la cuota de IA del plan</string>
     <string name="usage_detail_tokens">Tokens totales</string>
+    <string name="quota_day">Tokens diarios</string>
+    <string name="quota_window_monthly">Mensual</string>
+    <string name="quota_month">Tokens mensuales</string>
+    <string name="quota_unattended">Al alcanzar el límite, solo se detienen las tareas desatendidas.</string>
+    <string name="quota_everything">Al alcanzar el límite, se detienen todas las tareas, incluidos tus mensajes.</string>
+    <string name="quota_title">Uso y límites</string>
+    <string name="quota_left">Disponible</string>
+    <string name="quota_all_today">Todos los bots hoy (UTC)</string>
+    <string name="quota_daily_api">Límite de gasto de API de hoy en StartupBot (UTC)</string>
+    <string name="quota_paused">En pausa</string>
     <string name="usage_detail_input">Entrada</string>
     <string name="usage_detail_output">Salida</string>
     <string name="usage_detail_models">Por modelo</string>

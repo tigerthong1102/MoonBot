@@ -6,11 +6,14 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.openmausbot.companion.core.MemoryAttachment
@@ -36,6 +39,8 @@ internal class CompanyFileRequest(
 
 internal class CompanyFilePicker {
     private var pending: CompanyFileRequest? = null
+    var generation by mutableIntStateOf(0)
+        private set
     var returned by mutableStateOf<CompanyFileRequest?>(null)
         private set
 
@@ -54,23 +59,34 @@ internal class CompanyFilePicker {
     }
 
     fun clear() {
+        // A result for an abandoned request must never complete a later one, even for the same company.
+        if (pending != null) generation++
         pending = null
         returned = null
     }
 }
 
-// Register outside the sheet. The system picker pauses the activity and invalidates the open workspace.
+internal typealias CompanyFileLauncher = (String, MemoryItem, Boolean) -> Unit
+
 @Composable
-internal fun rememberCompanyFileLauncher(draft: CompanyDraftBuffer): (String, MemoryItem, Boolean) -> Unit {
+internal fun rememberCompanyFileLauncher(draft: CompanyDraftBuffer): CompanyFileLauncher {
     val picker = draft.files
     val owner = draft.scopeKey
-    val launcher = key(draft, owner) {
+    val generation = picker.generation
+    val activity = LocalActivity.current
+    DisposableEffect(picker, generation, activity) {
+        onDispose {
+            if (activity?.isChangingConfigurations != true && picker.generation == generation) picker.clear()
+        }
+    }
+    fun current() = owner == draft.scopeKey && generation == picker.generation
+    val launcher = key(draft, owner, generation) {
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-            if (owner == draft.scopeKey) picker.finish(if (it.resultCode == Activity.RESULT_OK) it.data?.data else null)
+            if (current()) picker.finish(if (it.resultCode == Activity.RESULT_OK) it.data?.data else null)
         }
     }
     return launch@{ id, item, exporting ->
-        if (owner == null || owner != draft.scopeKey) return@launch
+        if (owner == null || !current()) return@launch
         val intent = if (exporting) {
             val file = item.file ?: return@launch
             Intent(Intent.ACTION_CREATE_DOCUMENT).setType(file.type).putExtra(Intent.EXTRA_TITLE, file.name)

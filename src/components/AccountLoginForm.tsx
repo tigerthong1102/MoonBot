@@ -29,6 +29,7 @@ export function AccountLoginForm({ direct, complete, inline = false, invitation 
   const field = useRef<HTMLInputElement>(null);
   const emailField = useRef<HTMLInputElement>(null);
   const invitationField = useRef<HTMLInputElement>(null);
+  const invitationOwner = useRef("");
   const email = address.trim();
   const language = localePacks[useActiveLocale()] ?? "en";
   const [edition, disclosure] = terms[language as keyof typeof terms] ?? terms.en;
@@ -57,6 +58,7 @@ export function AccountLoginForm({ direct, complete, inline = false, invitation 
       if (!emailField.current?.reportValidity() || !email || (firstSend && invitationField.current && !invitationField.current.reportValidity())) return;
       if (passwordLogin && (!field.current?.reportValidity() || !text)) return;
       if (firstSend && cooldown) return;
+      if (invitation?.value) invitationOwner.current = email;
       setAddress(email);
     }
     if (method && stage !== "email") {
@@ -153,11 +155,15 @@ export function AccountLoginForm({ direct, complete, inline = false, invitation 
     {stage === "address" ? <label className="grid gap-2">
       {t("native.accountChat.emailLabel")}
       <input ref={emailField} className={FIELD} readOnly={busy} autoFocus={!inline} type="email" name="email" dir="ltr" maxLength={254}
-        autoComplete="username" required value={address} onChange={event => {
-          if (email && event.target.value.trim() !== email) {
+        autoComplete="username" required value={address} onBlur={event => {
+          if (invitation?.value && event.currentTarget.validity.valid) invitationOwner.current = email;
+        }} onChange={event => {
+          const next = event.target.value.trim();
+          if (invitationOwner.current && next !== invitationOwner.current) {
+            invitationOwner.current = "";
             invitation?.change("");
-            if (field.current) field.current.value = "";
           }
+          if (email && next !== email && field.current) field.current.value = "";
           setAddress(event.target.value);
           setError(null);
         }} />
@@ -195,7 +201,11 @@ export function AccountLoginForm({ direct, complete, inline = false, invitation 
       <input ref={invitationField} readOnly={busy} className={FIELD} name="invitation" dir="ltr" autoComplete="off" spellCheck={false}
         aria-describedby={invitation.value ? noticeId : undefined}
         pattern="[A-Za-z][A-Za-z0-9]{8}[0-9]|[a-fA-F0-9]{24}" value={invitation.value}
-        onChange={event => invitation.change(event.target.value.trim())} />
+        onChange={event => {
+          const code = event.target.value.trim();
+          invitationOwner.current = code && emailField.current?.validity.valid ? email : "";
+          invitation.change(code);
+        }} />
     </label>}
     {invitation?.value && password && <p id={noticeId} className="text-[13px] leading-5 text-ink-secondary">{invitation.notice}</p>}
     {password &&

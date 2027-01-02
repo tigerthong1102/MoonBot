@@ -17,7 +17,7 @@ import {
   type UsageRow,
   type UsageSplitBy,
 } from "../usage-ledger.ts";
-import { insightReadRange, summarizeInsights, validTimeZone } from "../usage-insights.ts";
+import { insightReadRange, summarizeInsights, usageReportRange, validTimeZone } from "../usage-insights.ts";
 import { DETAIL_MAX, ERROR_MAX } from "../usage-trace/detail.ts";
 import type { ToolReceipt, TraceRecorder } from "../usage-trace/recorder.ts";
 import { createTraceService, PAGE_MAX, type TraceServiceDeps } from "../usage-trace/service.ts";
@@ -65,7 +65,7 @@ export function createUsageRoutes(deps: UsageRouteDeps): RouteHandler {
   const traces = createTraceService({ dataDir: deps.dataDir, recorder: deps.recorder, messages: deps.messages, liveBot: deps.liveBot });
   return async ({ res, url, path, method, auth, json }) => {
     if (method === "GET" && path === "/api/usage/traces") {
-      const range = parseUsageRange(url.searchParams.get("from"), url.searchParams.get("to"));
+      const range = usageReportRange(url.searchParams);
       if (!range) return json(res, 400, { error: "from and to must be YYYY-MM-DD, from no later than to, at most a year apart" });
       const offset = whole(url.searchParams.get("offset"), 0, 10_000_000);
       const limit = whole(url.searchParams.get("limit"), 50, PAGE_MAX);
@@ -98,13 +98,13 @@ export function createUsageRoutes(deps: UsageRouteDeps): RouteHandler {
       return json(res, 200, summarizeInsights(rows, { from, to }, timeZone, deps.onPlan));
     }
     if (!(method === "GET" && (path === "/api/usage" || path === "/api/usage.csv"))) return PASS;
-    const range = parseUsageRange(url.searchParams.get("from"), url.searchParams.get("to"));
+    const range = usageReportRange(url.searchParams);
     if (!range) return json(res, 400, { error: "from and to must be YYYY-MM-DD, from no later than to, at most a year apart" });
     await flushUsageLedger(deps.dataDir);
     const rows = readUsage(deps.dataDir, range).map(deps.rowFor(auth));
     const prices = deps.prices();
     if (path === "/api/usage.csv") {
-      const stamp = (date: Date) => date.toISOString().slice(0, 10);
+      const stamp = (date: Date) => range.localDay?.(date.toISOString()) ?? date.toISOString().slice(0, 10);
       res.writeHead(200, {
         "content-type": "text/csv; charset=utf-8",
         "content-disposition": `attachment; filename="usage-${stamp(range.from)}-${stamp(range.to)}.csv"`,
@@ -123,13 +123,15 @@ export function createUsageRoutes(deps: UsageRouteDeps): RouteHandler {
       return json(res, 400, { error: `splitBy must be one of ${USAGE_SPLITS.join(", ")}` });
     }
     const splitBy = requestedSplit === null || requestedSplit === groupBy ? null : requestedSplit as UsageSplitBy;
+    const localDay = range.localDay;
+    const grouped = groupBy === "day" && localDay ? rows.map(row => ({ ...row, at: localDay(row.at) })) : rows;
     res.setHeader("cache-control", "no-store");
     return json(res, 200, {
       from: range.from.toISOString(),
       to: range.to.toISOString(),
       groupBy,
       splitBy,
-      ...summarizeUsage(rows, groupBy, prices, splitBy),
+      ...summarizeUsage(grouped, groupBy, prices, splitBy),
       budget: deps.budget(),
       caps: deps.caps(auth),
       notBilled: notBilledShare(rows, deps.onPlan),

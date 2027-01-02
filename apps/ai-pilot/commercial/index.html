@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>StartupBot · Gói AI</title>
+    <title>StartupBot · Startup AI Plan</title>
     <link rel="stylesheet" href="/account.css" />
     <script type="module" src="/account.js"></script>
   </head>
@@ -35,7 +35,7 @@
         </form>
       </section>
       <div id="preview" hidden>
-        <h2 data-en="AI plans for StartupBot">Soạn phản hồi cho khách bằng AI</h2>
+        <h2 data-en="Startup AI Plan">Soạn phản hồi cho khách bằng AI</h2>
         <p data-en="Choose a model, draft a reply and review it before sending.">
           Chọn mô hình, tạo bản nháp rồi tự kiểm tra trước khi gửi.<!--sandbox--> Chỉ tài khoản được mời mới có thể dùng bản thử.<!--end-sandbox-->
         </p>
@@ -51,13 +51,13 @@
         <div id="planHub" hidden></div>
         <div id="billingHub" hidden></div>
         <div class="row">
-          <h1 data-en="Your AI plan">Gói AI của bạn</h1>
+          <h1 data-en="Your Startup AI Plan">Startup AI Plan của bạn</h1>
           <button id="refresh" data-en="Refresh">Cập nhật</button>
         </div>
         <p id="identity"></p>
         <section id="managedTerms" hidden></section>
         <section id="summary"></section>
-        <nav id="accountLinks" aria-label="Gói AI và thanh toán" data-en-aria="AI plans and billing">
+        <nav id="accountLinks" aria-label="Startup AI Plan và thanh toán" data-en-aria="Startup AI Plan and billing">
           <a href="#monthly" id="choose" hidden data-en="Compare plans">So sánh các gói</a>
           <a href="#billing" id="billingLink" hidden data-en="Billing">Thanh toán</a>
         </nav>
@@ -144,7 +144,7 @@
             <p id="memoryStatus" role="status"></p>
             <form id="memoryExtract" hidden>
               <h2><span data-en="Summarize with AI">Nhờ AI rút ý chính</span></h2>
-              <p><span data-en="Only the note above is sent, up to 6,000 bytes. Remove private details before sending. Each summary uses your AI allowance.">Chỉ gửi phần ghi chú bên trên, tối đa 6.000 byte. Xóa chi tiết riêng tư trước khi gửi. Mỗi lần rút ý tính vào gói AI.</span></p>
+              <p><span data-en="Only the note above is sent, up to 6,000 bytes. Remove private details before sending. Each summary uses your AI allowance.">Chỉ gửi phần ghi chú bên trên, tối đa 6.000 byte. Xóa chi tiết riêng tư trước khi gửi. Mỗi lần rút ý tính vào Startup AI Plan.</span></p>
               <label><span data-en="Model">Mô hình</span><select name="model" required></select></label>
               <label><span data-en="Spending limit per request (USD)">Chi tối đa cho một lần (USD)</span>
                 <input name="budget" type="number" min="0.001" max="0.2" step="0.001" value="0.01" required />

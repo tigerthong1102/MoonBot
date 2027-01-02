@@ -1,3 +1,4 @@
+import { mobilePlan, mobilePlanRoute } from "./mobile-plan.mjs";
 import { containsTwinCredential } from "../../shared/ai-twin-sensitive.ts";
 import { webIntent } from "../../shared/web-intent.ts";
 import { allowedMemory, withMemory } from "../../shared/account-memory.ts";
@@ -35,7 +36,7 @@ import { createControlPlaneClient, ControlPlaneError } from "../../electron/cont
 import { revokeWalletSessions } from "./accounts.mjs";
 import { inboxSkinCSS } from "../../cloudflare/control-plane/inbox/skin-css.mjs";
 import { personalReconciliation } from "./mobile-byok-reconcile.mjs";
-import { openAIPending, personalBreakdown, settledUsage } from "./account-usage.mjs";
+import { openAIPending, personalBreakdown, personalQuota, settledUsage } from "./account-usage.mjs";
 import { personalUsage } from "./mobile-byok-ledger.mjs";
 import { accountOpenAI } from "./account-openai.mjs";
 import { personalText } from "./mobile-personal-text.mjs";
@@ -98,6 +99,7 @@ const assets = new Map([
   ["/mobile/opc-memory-ui.js", ["./opc-memory-ui.js", "application/javascript"]],
   ["/mobile/opc-ui.js", ["./opc-ui.js", "application/javascript"]],
   ["/mobile/opc-copy.js", ["./opc-copy.js", "application/javascript"]],
+  ["/mobile/commercial/compact-action.js", ["./commercial/compact-action.js", "application/javascript"]],
   ["/mobile/mobile-reminder-ui.js", ["./mobile-reminder-ui.js", "application/javascript"]],
   ["/mobile/mobile-model-picker.js", ["./mobile-model-picker.js", "application/javascript"]],
   ["/mobile/usage-view.js", ["./usage-view.js", "application/javascript"]],
@@ -536,6 +538,13 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       if (initialGeneration !== historyGeneration(session.owner)) throw new Fault(409, "history_changed");
       if (user.id !== session.owner) throw new Fault(401, "signed_out");
       owner = user.id;
+      const planAction = companion && mobilePlanRoute(path);
+      if (planAction) return await mobilePlan({req,res,action:planAction,settings,http,session,generation:initialGeneration,
+        check() {
+          requireCurrentSession();
+          ledger.requireOpen(owner);
+          if (initialGeneration !== historyGeneration(owner)) throw new Fault(409,"history_changed");
+        }});
       native.groupGuard(owner,path,body,method);
       if(body && Object.hasOwn(body,"groupRun"))throw new Fault(400,"invalid_request");
       if (webBatch && (method !== "POST" || !webAgentBatches)) throw new Fault(404,"not_found");
@@ -592,7 +601,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
           const profile = await accounts.friendProfile(session.token, req.headers["x-startupbot-invite-locale"]);
           requireCurrentSession();
           if (profile.sender !== user.email || !/^(?:[A-Z][A-Z0-9]{8}[0-9]|[a-f0-9]{24})$/.test(profile.code)) throw new Fault(503, "invite_unavailable");
-          return json(200, { sender: user.email, code: profile.code });
+          return json(200, { sender: user.email, code: profile.code, title: profile.title });
         }
         if (method !== "POST" || !body || body.sender !== user.email) throw new Fault(400, "invalid_request");
         try {
@@ -636,6 +645,13 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
             return json(error.status,{error:"refresh_required"});
           throw error;
         }
+      }
+      if (companion && path === "/api/account-usage" && method === "GET" && req.headers["x-startupbot-usage"] === "quota-v1") {
+        res.setHeader("Cache-Control", "private, no-store");
+        return json(200, withSession(() => {
+          ledger.requireOpen(owner);
+          return personalQuota(db, owner, Date.now(), settings.commercialOnly || settings.reviewAccounts);
+        }));
       }
       if (settings.commercialOnly && method === "GET") {
         // This endpoint has no paired computers, wallet, or personal providers.

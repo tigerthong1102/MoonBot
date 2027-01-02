@@ -29,30 +29,52 @@ export async function verifyDodoOffer(api, config, plan) {
   return id;
 }
 
+export function dodoHoldEvent(type) {
+  return typeof type === "string" && (type.startsWith("dispute.") || ["refund.succeeded", "refund.pending"].includes(type));
+}
+
 function delivery(api, raw, headers) {
   const { type, data } = api.verify(raw, headers, Date.now());
   const id = headers instanceof Headers ? headers.get("webhook-id") : headers?.["webhook-id"];
   const kind = type === "payment.succeeded" ? "payment" :
     type.startsWith("subscription.") ? "subscription" :
-    type.startsWith("dispute.") || ["refund.succeeded", "refund.pending"].includes(type) ? "hold" : null;
+    dodoHoldEvent(type) ? "hold" : null;
   if (!kind) return;
   const resource = kind === "subscription" ? data.subscription_id : data.payment_id;
   check(typeof resource === "string" && (kind === "subscription" ? /^sub_[\w-]+$/ : /^pay_[\w-]+$/).test(resource),
     "invalid_dodo_webhook");
+  if (kind === "payment") {
+    // Correlation hints only. The ledger still verifies the full receipt,
+    // subscription and owner from the provider before granting anything.
+    const order = data.metadata?.order;
+    const session = data.checkout_session_id;
+    return { id, kind, resource,
+      ...(typeof order === "string" && order ? {order} : {}),
+      ...(typeof session === "string" && session ? {session} : {}) };
+  }
   return { id, kind, resource };
 }
 
-async function payment(api, id) {
+async function payment(api, id, {verifyPass, retainHeldPeriod = false} = {}) {
   const p = await api.payment(id);
+  if (verifyPass && p.payment_id === id && p.business_id === api.businessId &&
+      p.subscription_id == null && await verifyPass(p))
+    return { oneTime: true, id, order: p.metadata.order, session: p.checkout_session_id };
   const [period] = p.service_periods ?? [];
   const subscription = p.subscription_id;
   const tax = p.tax ?? 0;
   const fraction = period?.proration_factor;
+  // Dodo can show an adjustment on the payment before either webhook arrives.
+  const identified = value => typeof value === "string" && /^[\w-]{1,255}$/.test(value);
+  const heldPeriod = retainHeldPeriod && Array.isArray(p.refunds) && Array.isArray(p.disputes) &&
+    (p.charge_type !== "plan_change" || p.metadata?.upgrade == null || identified(p.metadata.upgrade)) &&
+    (p.charge_type === "renewal" ? !!(p.refund_status || p.refunds.length || p.disputes.length) :
+      p.refunds.some(row => identified(row?.refund_id)) || p.disputes.some(row => identified(row?.dispute_id)));
   check(p.payment_id === id && p.business_id === api.businessId &&
     typeof subscription === "string" && p.status === "succeeded" && p.currency === "USD" && !p.is_update_payment_method &&
     ["new", "renewal", "plan_change"].includes(p.charge_type) && !p.includes_usage && !p.is_multi_subscription &&
     !p.product_cart?.length && (fraction === 1 || (typeof fraction === "string" && /^1(?:\.0+)?$/.test(fraction))) &&
-    p.refunds?.length === 0 && p.disputes?.length === 0 &&
+    (heldPeriod || (!p.refund_status && p.refunds?.length === 0 && p.disputes?.length === 0)) &&
     p.subscription_ids?.length === 1 && p.subscription_ids[0] === subscription &&
     p.service_periods?.length === 1 && period.subscription_id === subscription &&
     p.customer?.customer_id && Number.isSafeInteger(p.total_amount) && Number.isSafeInteger(tax) && tax >= 0,
@@ -66,6 +88,7 @@ async function payment(api, id) {
       discountId: p.discount_id ?? p.discounts?.[0]?.discount_id ?? null,
       discounts: p.discounts?.map(d => d.discount_id) ?? [],
     } : {}),
+    ...(heldPeriod && { heldPeriod: true }),
     renewal: p.charge_type !== "new", planChange: p.charge_type === "plan_change",
   };
 }
@@ -112,6 +135,7 @@ export function dodoBilling(s, config, api) {
   dodoCatalog(config);
   const billing = hostedBilling(s, {
     ...dodoReceipts(config, api),
+    payment: (id) => payment(api, id, {verifyPass: s.verifyLegacyPass, retainHeldPeriod: true}),
     canSchedule: plan => plan.version === "ai-v2" && (!!plan.price ||
       commercialPlans.some(p => p.id === plan.id && p.amount === plan.amount)),
     offer: (plan) => verifyDodoOffer(api, config, plan),
@@ -123,7 +147,9 @@ export function dodoBilling(s, config, api) {
       const status = await api.checkoutStatus(id);
       return {
         paid: status.payment_status === "succeeded" ? status.payment_id : null,
-        processing: Boolean(status.payment_id) && !["failed", "cancelled"].includes(status.payment_status),
+        processing: !["failed", "cancelled"].includes(status.payment_status) ? status.payment_id : null,
+        terminal: ["failed", "cancelled"].includes(status.payment_status) ? status.payment_id : null,
+        expiresAt: status.expires_at ? Date.parse(status.expires_at) : null,
         expired: Date.now() >= Date.parse(status.created_at) + 25 * 3600000,
       };
     },

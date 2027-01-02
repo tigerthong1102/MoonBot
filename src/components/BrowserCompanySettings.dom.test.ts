@@ -13,9 +13,10 @@ import { companyText } from "../../apps/ai-pilot/opc-copy.js";
 import { AccountCompanySettings } from "./BrowserCompanySettings";
 
 vi.mock("@/lib/relay-server", () => ({
-  browserStorageOwner: () => "fixture", serverFetch: vi.fn(),
+  browserStorageOwner: () => owner, serverFetch: vi.fn(),
 }));
 
+let owner = "fixture";
 let root: Root | undefined;
 const host = document.createElement("div");
 const profile = {
@@ -33,12 +34,14 @@ const source = {
 
 afterEach(async () => {
   await act(async () => root?.unmount());
+  vi.useRealTimers();
+  owner = "fixture";
   root = undefined;
   host.remove();
   setLocale("en");
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
-  vi.clearAllMocks();
+  vi.mocked(serverFetch).mockReset();
 });
 
 function button(text: string) {
@@ -56,7 +59,7 @@ async function open(locale: string) {
   vi.mocked(serverFetch).mockImplementation(async (_url, init) => {
     const body = JSON.parse(String(init?.body));
     switch (body.action) {
-      case "discover": return Response.json({ opc: "profiles", historyGeneration: 1, scope: "fixture" });
+      case "discover": return Response.json({ opc: "profiles", historyGeneration: 1, scope: owner });
       case "list": return Response.json({ companies: [company], version: 1 });
       case "replace": saved(body.profile); break;
       case "memoryList": return Response.json({ id: company.id, companies: [company], items: [source] });
@@ -84,6 +87,137 @@ async function open(locale: string) {
   await click(profile.name);
   return saved;
 }
+
+const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+const content = () => host.querySelector<HTMLElement>("[data-field=opcContent]")!;
+const actions = () => vi.mocked(serverFetch).mock.calls.map(([, init]) => JSON.parse(String(init?.body)).action);
+const lastSignal = () => vi.mocked(serverFetch).mock.calls.at(-1)![1]!.signal!;
+
+function stall(phase: "request" | "body", data: unknown, status = 200) {
+  vi.useFakeTimers();
+  const gate = Promise.withResolvers<void>();
+  const response = Response.json(data, { status });
+  const read = vi.spyOn(response, "json").mockImplementation(async () => {
+    if (phase === "body") await gate.promise;
+    return data;
+  });
+  vi.mocked(serverFetch).mockClear().mockImplementationOnce(async () => {
+    if (phase === "request") await gate.promise;
+    return response;
+  });
+  return { read, release: () => act(async () => { gate.resolve(); }) };
+}
+
+it("unlocks a stalled registration save and checks the saved version without replaying it", async () => {
+  await open("en");
+  const details = { id: company.id, revision: 1, registration: null };
+  vi.mocked(serverFetch).mockResolvedValueOnce(Response.json(details));
+  await click(t("browserCompany.registration"));
+  const name = host.querySelector<HTMLInputElement>("[name=legalName]")!;
+  name.value = "Draft LLC";
+  const pending = stall("request", { id: company.id, revision: 2 });
+  await click(t("common.save"));
+  const signal = lastSignal();
+  await advance(29_999);
+  expect(content().inert).toBe(true);
+  expect(signal.aborted).toBe(false);
+  await advance(1);
+  expect(content().inert).toBe(false);
+  expect(signal.aborted).toBe(true);
+  expect(name.readOnly).toBe(true);
+  expect(name.value).toBe("Draft LLC");
+  expect(actions()).toEqual(["registrationSave"]);
+  vi.mocked(serverFetch).mockResolvedValueOnce(Response.json(details));
+  await click(t("kenGoal.company.retry"));
+  await pending.release();
+  const resumed = host.querySelector<HTMLInputElement>("[name=legalName]")!;
+  expect(resumed.readOnly).toBe(false);
+  expect(resumed.value).toBe("Draft LLC");
+  expect(actions()).toEqual(["registrationSave", "registrationRead", "read"]);
+});
+
+it("bounds a stalled source response body and reconciles the committed edit exactly once", async () => {
+  await open("en");
+  await click(t("browserCompany.memoryLibrary"));
+  host.querySelector("section[data-memory-library] details")!.setAttribute("open", "");
+  await click(t("kenGoal.company.edit"));
+  const note = host.querySelector("textarea")!;
+  note.value = "Edited note";
+  note.dispatchEvent(new Event("input", { bubbles: true }));
+  const saved = { ...source, note: note.value, location: "", approved: false, revision: 2 };
+  const pending = stall("body", saved);
+  await click(t("common.save"));
+  expect(pending.read).toHaveBeenCalledOnce();
+  const signal = lastSignal();
+  await advance(30_000);
+  expect(content().inert).toBe(false);
+  expect(signal.aborted).toBe(true);
+  expect(note.value).toBe(saved.note);
+  expect(button(t("common.save")).disabled).toBe(true);
+  vi.mocked(serverFetch).mockResolvedValueOnce(Response.json({ id: company.id, companies: [company], items: [saved] }));
+  await click(t("kenGoal.company.retry"));
+  await pending.release();
+  expect(host.querySelector("[data-memory-library]")).toBeTruthy();
+  expect(actions()).toEqual(["memorySave", "memoryList"]);
+});
+
+it.each(["create", "replace"])("allows guarded exit after a stalled %s without submitting again", async action => {
+  await open("en");
+  if (action === "create") {
+    await click(t("kenGoal.company.back"));
+    await click(t("kenGoal.company.add"));
+    const required = host.querySelectorAll<HTMLInputElement>("form input[required]");
+    expect(required).toHaveLength(5);
+    for (const field of required) field.value = "New";
+  } else await click(t("kenGoal.company.edit"));
+  await click(t("kenGoal.company.preview"));
+  const pending = stall(action === "create" ? "request" : "body", { error: "opc_unavailable" }, 503);
+  await click(t("kenGoal.company.save"));
+  const title = t("browserCompany.businessProfiles");
+  await click(title);
+  expect(host.querySelector("[data-discard]")).toBeNull();
+  await advance(30_000);
+  expect(content().inert).toBe(false);
+  expect(host.querySelector("[data-preview]")).toBeTruthy();
+  expect(host.textContent).toContain(t("browserCompany.error"));
+  await click(title);
+  await click(t("memory.discard"));
+  await pending.release();
+  expect(button(title).getAttribute("aria-expanded")).toBe("false");
+  expect(actions()).toEqual([action]);
+});
+
+it("honors the shorter cancellation deadline of a destructive action", async () => {
+  await open("en");
+  await click(t("browserCompany.delete"));
+  const pending = stall("request", {});
+  await click(t("approval.action.confirm"));
+  const signal = lastSignal();
+  await advance(15_000);
+  expect(signal.aborted).toBe(true);
+  expect(content().inert).toBe(false);
+  await pending.release();
+  expect(actions()).toEqual(["delete"]);
+});
+
+it("aborts a pending save on account change and ignores the old response body", async () => {
+  await open("en");
+  await click(t("kenGoal.company.edit"));
+  await click(t("kenGoal.company.preview"));
+  const pending = stall("body", { id: company.id, profile: { ...profile, name: "Old account" }, revision: 2 });
+  await click(t("kenGoal.company.save"));
+  const signal = lastSignal();
+  expect(pending.read).toHaveBeenCalledOnce();
+  owner = "next";
+  await act(async () => { root!.render(createElement(AccountCompanySettings)); });
+  expect(signal.aborted).toBe(true);
+  await pending.release();
+  await advance(30_000);
+  expect(host.textContent).not.toContain("Old account");
+  expect(host.querySelector("[data-preview]")).toBeNull();
+  expect(host.querySelector("[role=alert]")).toBeNull();
+  expect(actions().filter(action => action === "replace")).toHaveLength(1);
+});
 
 it("has app catalog entries for profile labels and cash previews in every shipping language", () => {
   for (const locale of Object.keys(languageNames)) {

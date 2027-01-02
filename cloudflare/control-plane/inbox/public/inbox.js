@@ -133,7 +133,7 @@ const voice = voiceComposer({
   recordButton: el("record-voice"), dictateButton: el("dictate-voice"),
   cancelButton: el("cancel-voice"), status: el("voice-status"), draft: el("draft"), desktop: !el("desktop-back").hidden,
   eligible: () => Boolean(!window.startupbotInboxCovered && current && me && !activeBatch && !el("compose").hidden && !el("conversation").hidden && el("compose").elements.kind.value === "text"),
-  captionTarget: twinVoiceDraft,
+  captionTarget: file => !senderBot && attachments.length === 1 && attachments[0].file === file,
   maxBytes: () => me?.voiceFileBytes, stage: file => stageFiles([file]), changed: updateComposer, error: reason => fail(Error(reason)), t,
 });
 
@@ -195,7 +195,7 @@ const roomActions = roomMenu({el,node,button,icon,api,refresh, decrypt:page=>pri
     rooms.some(room => room.id === current && !room.encrypted && room.state === "active"),
   share: kind => sharing.open(kind),
   chooseSender(id) {
-    senderBot=availableSenders.find(bot=>bot.id===id);
+    selectSender(id);
     renderAttachments();
     el("draft").focus();
   }, current:()=>current,posts:()=>posts,older:loadOlder,copyText,status,fail,
@@ -1151,7 +1151,7 @@ async function refreshRoom(poll) {
   if (waiting || limited) voice.discard();
   if (limited || waiting) expressions.close();
   restoreDraft(r);
-  if (r.encrypted) { senderBot=undefined; el("compose").elements.kind.value="text"; }
+  if (r.encrypted) { selectSender(); el("compose").elements.kind.value="text"; }
   updateComposer();
   el("post-limited").hidden = !limited;
   if (limited && r.twinState) twinDirect.notice(el("post-limited"),r.twinState,r.isOwner ? r.title : null);
@@ -1974,6 +1974,9 @@ function updateComposer() {
   expressions.update();
   el("compose").elements.kind.disabled = busy || voice.active || attachments.length > 0;
   for (const action of el("attachments").querySelectorAll(".share-markdown")) action.disabled = busy || voice.active;
+  for (const action of el("attachments").querySelectorAll(".voice-caption")) {
+    action.disabled = busy || voice.active || Boolean(el("draft").value) || Boolean(senderBot) || attachments.length !== 1;
+  }
   el("submit-post").disabled = busy || voice.active || (!el("draft").value.trim() && !attachments.length);
   el("compose").setAttribute("aria-busy", String(busy));
   const disableTwinControls = busy || voice.active || attachments.length > 0 || el("compose").elements.kind.value !== "text";
@@ -2002,6 +2005,13 @@ function renderAttachments() {
       const player = item.player ??= voicePlayer(item.preview);
       player.setAttribute("aria-label", t("personalInbox.voiceMessage"));
       chip.append(player, remove);
+      if (voice.canCaption(item.file)) {
+        const action = node("button", t("personalInbox.caption"));
+        action.type = "button";
+        action.className = "voice-caption";
+        action.onclick = () => { player.pause(); void voice.caption(item.file); };
+        chip.append(action);
+      }
     } else chip.append(item.preview ? thumbnail(item.preview) : fileIcon(icon("file"), item.file.name, item.file.size, item.file), fileDetails(stickerName(item.file.name) ? t("personalInbox.stickers") : item.file.name, item.file.size), remove);
     if (!privacy.locked() && !item.share && isMarkdown(item.file.name)) {
       const share = button(t("personalInbox.shareAsSkill"), () => shareMarkdown(item));
@@ -2015,6 +2025,11 @@ function renderAttachments() {
   composeLabels();
 }
 
+function selectSender(id) {
+  const next = availableSenders.find(bot => bot.id === id);
+  voice.changingSender(senderBot, next);
+  senderBot = next;
+}
 function addFileSender() {
   const { select, wrapper } = inboxSelect();
   const label = t("personalInbox.sendAs");
@@ -2028,7 +2043,7 @@ function addFileSender() {
   }
   select.value = senderBot?.id || "";
   select.onchange = () => {
-    senderBot = availableSenders.find(bot=>bot.id===select.value);
+    selectSender(select.value);
     if (!attachments.length && !senderBot) renderAttachments();
     else composeLabels();
   };

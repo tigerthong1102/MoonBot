@@ -20,15 +20,25 @@ final class DirectChatUITests: XCTestCase {
         let key = app.secureTextFields["direct-chat-key"]
         let intro = app.buttons["home-api-key"]
         XCTAssertTrue(intro.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.staticTexts["Connect AI to get started"].exists)
+        XCTAssertFalse(app.buttons["home-subscription-help"].exists)
         intro.tap()
         XCTAssertTrue(key.waitForExistence(timeout: 6))
         key.tap()
-        key.typeText("fixture-local-only")
+        key.typeText("fixture-local-only\n")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
         let selector = app.buttons["direct-chat-choose-provider"]
+        let save = app.buttons["direct-chat-save"]
         XCTAssertTrue(selector.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertFalse(save.isEnabled)
         selector.tap()
-        app.buttons["OpenAI"].tap()
-        app.buttons["direct-chat-save"].tap()
+        let provider = app.buttons["OpenAI"]
+        XCTAssertTrue(provider.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        provider.tap()
+        XCTAssertTrue(app.buttons["direct-chat-model-picker"].waitForExistence(timeout: 6))
+        XCTAssertTrue(save.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        XCTAssertTrue(save.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        save.tap()
         XCTAssertTrue(draft.waitForExistence(timeout: 8))
         XCTAssertTrue(app.staticTexts["home-api-recipient"].exists)
         return app
@@ -126,6 +136,7 @@ final class DirectChatUITests: XCTestCase {
 
     @MainActor
     func testSavedKeyOpensHomeAndUnchangedModelKeepsDraft() async throws {
+        continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-startupbot.ga4.optIn", "NO", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
                                "-companion.prefs.language", "en", "--startupbot-test-fresh-welcome", "--isolated-api-home-test"]
@@ -138,7 +149,14 @@ final class DirectChatUITests: XCTestCase {
         let key = app.secureTextFields["direct-chat-key"]
         XCTAssertTrue(key.waitForExistence(timeout: 6))
         XCTAssertFalse(app.staticTexts["No StartupBot account or computer needed."].exists)
-        key.tap()
+        // The field can appear in the accessibility tree while its sheet is still moving.
+        func focusKey() async throws -> Bool {
+            guard try await app.hasStableVisibleFrame(key),
+                  try await app.waitForHitTarget(key) else { return false }
+            key.tap()
+            return key.hasFocus || app.keyboards.firstMatch.waitForExistence(timeout: 5) || key.hasFocus
+        }
+        guard try await focusKey() else { return XCTFail("API key field was not ready for input") }
         key.typeText("fixture-local-only")
         let save = app.buttons["direct-chat-save"]
         if UIDevice.current.userInterfaceIdiom == .pad {
@@ -163,7 +181,9 @@ final class DirectChatUITests: XCTestCase {
             return XCTFail("Save did not close the provider form")
         }
         let draft = app.textFields["direct-chat-draft"]
-        XCTAssertTrue(draft.waitForExistence(timeout: 8))
+        guard draft.waitForExistence(timeout: 8) else {
+            return XCTFail("Home did not expose a draft after saving the key. App state: \(app.state.rawValue)")
+        }
         XCTAssertTrue(app.navigationBars["Home"].exists)
         XCTAssertFalse(app.navigationBars["Chat with your API key"].exists)
         XCTAssertTrue(app.staticTexts["home-api-recipient"].exists)
@@ -184,7 +204,7 @@ final class DirectChatUITests: XCTestCase {
         XCTAssertTrue(editModel.waitForExistence(timeout: 5))
         app.buttons["Replace key"].tap()
         XCTAssertTrue(key.waitForExistence(timeout: 5))
-        key.tap()
+        guard try await focusKey() else { return XCTFail("Replacement key field was not ready for input") }
         key.typeText("sk-ant-local-fixture")
         key.typeText("\n")
         guard app.keyboards.firstMatch.waitForNonExistence(timeout: 5) else {
@@ -220,13 +240,17 @@ final class DirectChatUITests: XCTestCase {
     }
 
     @MainActor
-    func testCloseProviderSetupReturnsToWelcome() {
+    func testCloseProviderSetupReturnsToWelcome() async throws {
         let app = XCUIApplication()
         app.launchArguments = ["-startupbot.ga4.optIn", "NO", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
                                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL",
                                "-companion.prefs.language", "en", "--startupbot-test-fresh-welcome"]
         app.launch()
         defer { app.terminate() }
+        guard app.wait(for: .runningForeground, timeout: 5),
+              try await app.hasStableVisibleFrame(app.windows.firstMatch) else {
+            return XCTFail("Welcome window did not settle in the foreground")
+        }
         let provider = app.buttons["mobile-provider-OpenAI"]
         XCTAssertTrue(provider.waitForExistence(timeout: 12))
         let providers = ["OpenAI", "Claude", "Gemini", "OpenRouter", "Grok", "DeepSeek"]
@@ -421,14 +445,29 @@ final class DirectChatUITests: XCTestCase {
         guard model.hasFocus || keyboard.waitForExistence(timeout: 5) || model.hasFocus else {
             return XCTFail("Model ID did not receive keyboard focus")
         }
-        app.typeText("claude-haiku-4-5")
-        XCTAssertEqual(model.value as? String, "claude-haiku-4-5")
+        let modelID = "claude-haiku-4-5"
+        app.typeText(modelID)
+        // After a system banner, accessibility can still expose a prefix while typing finishes.
+        let entered = app.textFields.matching(NSPredicate(format: "identifier == %@ AND value == %@",
+                                                         "direct-chat-model", modelID)).firstMatch
+        guard entered.waitForExistence(timeout: 5) else {
+            return XCTFail("The model field did not finish receiving the full model ID")
+        }
+        XCTAssertEqual(model.value as? String, modelID)
         XCTAssertTrue(save.isEnabled)
         save.tap()
-        XCTAssertTrue(app.staticTexts["Check your API key and model ID."].waitForExistence(timeout: 5))
+        let warning = app.staticTexts["Check your API key and model ID."]
+        XCTAssertTrue(warning.waitForExistence(timeout: 5))
         XCTAssertTrue(key.wait(for: \.isHittable, toEqual: true, timeout: 5))
         XCTAssertFalse(app.keyboards.firstMatch.exists)
-        XCTAssertEqual(model.value as? String, "claude-haiku-4-5")
+        XCTAssertTrue(app.frame.contains(warning.frame))
+        XCTAssertEqual(model.value as? String, modelID)
         XCTAssertTrue(model.exists)
+        key.tap()
+        key.typeText("x")
+        XCTAssertTrue(warning.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
+        XCTAssertTrue(save.exists)
+        XCTAssertEqual(model.value as? String, modelID)
     }
 }

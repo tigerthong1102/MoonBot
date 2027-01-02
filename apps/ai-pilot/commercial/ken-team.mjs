@@ -1,4 +1,5 @@
 import { delegation, departmentReports, maxHandoffFocusBytes, readPlan } from "./ken-departments.mjs";
+import { invalidConclusion } from "./ken-conclusion.mjs";
 import { recheckHandoffs, tableDifferences, verifyHeadlines } from "./ken-arithmetic.mjs";
 import {marketGuidance} from "../opc-market-guidance.mjs";
 import { councilRound } from "./council-round.mjs";
@@ -16,7 +17,7 @@ const dependent = "Rebuild critical inputs before relying on a handoff. Trace an
 const audit = "Rebuild from source before comparing reports. Test the favorite against the strongest rejected alternative. Check department tradeoffs against the owner's objective and hard constraints. Check omitted costs, duplicate entries and cancellations. Show baseline and assumptions for worst loss. Check data exposure, permissions, local law, customer harm, cash and delivery when relevant. Flag missing jurisdiction. Identify what must wait. Remove claims unsupported by the original brief. Under 170 words.";
 const decide = "You are Ken. Give your recommendation directly to the founder. Never name Ken as approver. Any spending or commitment requires the human owner's approval. Quote wrong figures in prose, reserve equations for your own verified calculations. Deliver the requested work. Start with the decision or a precise reason to wait. Verify even the audit against current owner facts. Challenge changes of baseline or sample size. Recompute disputed totals. Correct only demonstrable errors with figures. Own any change to your initial focus. Never blame a teammate or invent disagreement. Address material dissent with evidence or hold. Honor prior commitments and deadlines. For business choices compare net contribution and incremental contribution against doing nothing. Include AI, delivery and rework costs once. A smaller loss is still a loss. Separate forecasts, sunk costs, time savings and verified cash. Withhold rollout on unverified or negative returns. Where relevant give break-even, downside assumptions, a reversible test against a control, owner, next check, stop rule and approvals. Seek overlooked upside. State what changes the decision. Plain text under 290 words.";
 
-export function kenTurn(state, step, options = []) {
+function buildTurn(state, step, options) {
   const { text: brief, history, roles } = state;
   const job = roles?.[step - 1];
   const role = !step ? "chief" : job ? "specialist" : step === roles.length + 1 ? "audit" : "coordinator";
@@ -72,9 +73,20 @@ export function kenTurn(state, step, options = []) {
       if (Buffer.byteLength(JSON.stringify(candidate)) <= maxTeamBody) body = candidate;
     }
   }
-  const laterModels = job && roles.some(r => r.reportsTo) ? roles.slice(step).map(r => r.model) : [];
-  return { role, body, job, options, laterModels, specialistsLeft: job ? roles.length - step : 0,
+  return { role, body, job, options,
     ...(role === "audit" ? { authors: history.map(entry => entry.model).filter(Boolean) } : {}) };
+}
+
+export function kenTurn(state, step, options = []) {
+  const turn = buildTurn(state, step, options);
+  const later = turn.job ? state.roles.slice(step) : [];
+  const laterInputs = later.map((role, index) => {
+    if (!role.independent || role.staffCount) return maxTeamBody + inputPadding;
+    const history = Array(step + index).fill({ role:"specialist" });
+    const { body } = buildTurn({ ...state, history }, step + index + 1);
+    return Buffer.byteLength(JSON.stringify(body)) + inputPadding;
+  });
+  return { ...turn, laterModels: later.map(r => r.model), laterInputs, specialistsLeft: later.length };
 }
 
 const maxTeamBody = 13000;
@@ -94,7 +106,7 @@ function outputWithin(rate, input, budget, target) {
 
 const reserveFor = (rate, input, output) => Math.max(1, Math.ceil(input * rate.prompt + output * rate.completion));
 
-function teamOffers(s, owner, remaining, input, followUps = 0, reasoningShare = 0, laterModels = []) {
+function teamOffers(s, owner, remaining, input, followUps = 0, reasoningShare = 0, laterModels = [], laterInputs = []) {
   const grant = s.active(owner);
   const models = enabledModels(s, s.catalog.read(grant.revision).plans.find(p => p.id === grant.plan).models);
   const balance = Math.min(remaining, spendable(s, grant, models));
@@ -105,17 +117,21 @@ function teamOffers(s, owner, remaining, input, followUps = 0, reasoningShare = 
   let budget = balance;
   if (followUps) {
     const inputCeiling = maxTeamBody + inputPadding;
-    let cheapest = Infinity;
-    const minimum = new Map();
-    for (const route of routes.filter(automaticCandidate)) {
-      const output = minimumReply(route);
-      if (route.context && route.context < inputCeiling + output) continue;
-      const cost = Math.max(1, Math.ceil(inputCeiling * route.prompt + output * route.completion));
-      minimum.set(route.id, cost);
-      cheapest = Math.min(cheapest, cost);
-    }
-    let reserved = cheapest * followUps;
-    for (const id of laterModels) reserved += id ? (minimum.get(id) ?? Infinity) : cheapest;
+    const candidates = routes.filter(automaticCandidate);
+    const minimum = (size, id) => {
+      let best = Infinity;
+      for (const route of candidates) {
+        if (id && route.id !== id) continue;
+        const output = minimumReply(route);
+        if (route.context && route.context < size + output) continue;
+        best = Math.min(best, reserveFor(route, size, output));
+      }
+      return best;
+    };
+    let reserved = minimum(inputCeiling) * followUps;
+    laterModels.forEach((id, index) => {
+      reserved += minimum(laterInputs[index] ?? inputCeiling, id);
+    });
     check(Number.isFinite(reserved) && reserved < balance, "model_unavailable");
     budget -= reserved;
   }
@@ -187,12 +203,12 @@ function independentReview(offers, preferred, authors, budget) {
   if (model) return { model, output:preferred.output };
 }
 
-export function chooseTeamModel(s, owner, remaining, { body, job, role, authors = [], laterModels, specialistsLeft = 0 }) {
+export function chooseTeamModel(s, owner, remaining, { body, job, role, authors = [], laterModels, laterInputs, specialistsLeft = 0 }) {
   const followUps = job ? 2 : role === "audit" ? 1 : 0;
   const input = Buffer.byteLength(JSON.stringify(body)) + inputPadding;
   const share = job?.level === "analysis" ? 1 / (1 + specialistsLeft)
     : role === "audit" ? 0.5 : role === "coordinator" ? 1 : 0;
-  const { offers, budget } = teamOffers(s, owner, remaining, input, followUps, share, laterModels);
+  const { offers, budget } = teamOffers(s, owner, remaining, input, followUps, share, laterModels, laterInputs);
   const model = kenRecommendation(offers, { budget, decision: job?.level !== "draft", selected: job?.model });
   check(model, "model_unavailable");
   const preferred = offers.find(row => row.id === model);
@@ -213,7 +229,7 @@ export function acceptTeamTurn(state, turn, answer, complete, usedModel) {
   if (!complete || !answer.trim()) return;
   if (role === "chief") {
     const plan = readPlan(answer, turn.options, state.supportTeams);
-    if (!plan || (!plan.roles.length && recheckHandoffs([{ answer:plan.focus }]).length)) return;
+    if (!plan || (!plan.roles.length && invalidConclusion(plan.focus))) return;
     state.roles = plan.roles;
     state.focus = Buffer.byteLength(plan.focus) <= maxHandoffFocusBytes ? plan.focus : undefined;
     const reply = [plan.focus, ...plan.roles.map(({name, task, model, reason}) => name + " — " + task + (model ? "\n" + model + " · " + reason : ""))].join("\n");
@@ -221,7 +237,7 @@ export function acceptTeamTurn(state, turn, answer, complete, usedModel) {
   }
   const total = state.roles.length + 3;
   if (role === "coordinator") {
-    if (recheckHandoffs([{ answer }]).length) return;
+    if (invalidConclusion(answer)) return;
     return { reply: answer, total, done: true };
   }
   const handoff = { role, name: job?.name, task:job?.task, model: usedModel, answer };

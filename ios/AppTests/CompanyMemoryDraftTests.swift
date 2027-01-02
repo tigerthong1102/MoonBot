@@ -14,6 +14,50 @@ final class CompanyMemoryDraftTests: XCTestCase {
                            companyID: "one", item: item)
     }
 
+    func testInterruptedImportReloadsTheMissingListOnceOnlyInTheOriginalLiveScope() throws {
+        let list = try JSONDecoder().decode(CompanyMemoryIndex.self, from: Data("""
+        {"id":"one","companies":[{"id":"one","name":"Studio","paused":false,"work":[]}],"items":[]}
+        """.utf8))
+        let file = try CompanyMemoryAttachment(name: "hours.txt", bytes: Data("Weekdays".utf8))
+        for finishBeforeResume in [true, false] {
+            var form = draft()
+            form.value.title = "Local edit"
+            form.attach(file)
+            let id = form.editID
+            var index: CompanyMemoryIndex? = list
+            var reads = 0
+            var loading = false
+            func update(_ phase: ScenePhase, _ current: AccountWorkspaceScope?, importing: Bool, failed: Bool = false) {
+                switch CompanyMemoryActivity(phase: phase, scope: scope, current: current, busy: loading || importing,
+                                             needsList: index == nil && !failed) {
+                case .suspended: index = nil
+                case .visible: break
+                case .loadList: reads += 1; loading = true
+                }
+            }
+            update(.active, scope, importing: true)
+            update(.inactive, scope, importing: true)
+            XCTAssertNil(index)
+            if finishBeforeResume { update(.inactive, scope, importing: false) }
+            else { update(.active, scope, importing: true) }
+            XCTAssertEqual(reads, 0)
+            update(.active, scope, importing: false)
+            update(.active, scope, importing: false)
+            XCTAssertEqual(reads, 1)
+            index = list
+            loading = false
+            XCTAssertEqual(form.reconcile(in: list, scope: scope), .editable)
+            XCTAssertEqual(form.editID, id)
+            XCTAssertEqual(form.value.title, "Local edit")
+            XCTAssertEqual(form.attachment, file)
+            update(.active, scope, importing: false)
+            update(.active, nil, importing: false)
+            update(.active, .init(identity: scope.identity, liveRevision: UUID()), importing: false)
+            update(.active, scope, importing: false, failed: true)
+            XCTAssertEqual(reads, 1)
+        }
+    }
+
     func testDuplicateFilesUseTheSameOrdinalInSearchAndDeletionWithOnlyAffectedCompanies() throws {
         let index = try JSONDecoder().decode(CompanyMemoryIndex.self, from: Data("""
         {"id":"one","companies":[

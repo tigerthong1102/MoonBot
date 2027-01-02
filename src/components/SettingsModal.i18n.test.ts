@@ -23,8 +23,9 @@ vi.mock("@/lib/analytics", () => ({
   setAnalyticsEnabled: () => {},
 }));
 
-async function renderSettings(): Promise<string> {
-  const { SettingsModal } = await import("./SettingsModal");
+const { SettingsModal } = await import("./SettingsModal");
+
+function renderSettings(): string {
   return renderToStaticMarkup(createElement(StoreProvider, null, createElement(SettingsModal)));
 }
 

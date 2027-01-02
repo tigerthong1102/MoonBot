@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { t } from "@/lib/i18n";
@@ -90,7 +91,7 @@ export function SourceCitation({ threadId, digest, start, path, signal, children
   return <><button type="button" className="text-accent-text underline" onClick={() => { setDoc(null); setIssue(null); setOpen(true); }}>{children}</button>
     {open && createPortal(<dialog ref={node => { if (node && !node.open) node.showModal(); }} onCancel={close} aria-label={t("knowledge.title")}
       className="m-auto max-h-[80vh] w-[min(40rem,94vw)] overflow-auto rounded-xl bg-card p-4 text-ink backdrop:bg-black/30">
-      <button type="button" className="ui-button ui-button-sm" onClick={close}>{t("reconcile.close")}</button>
+      <button type="button" className="ui-button ui-button-sm" onClick={close} title={t("reconcile.close")}><ActionIcon label={t("reconcile.close")} name="X" /></button>
       {issue && <p role="alert" className="text-[12px] text-danger">{t(issue)}</p>}
       {busy ? <p role="status">{t("knowledge.reading")}</p> : doc ? <SourcePassage doc={doc} start={start} /> :
         <label className="my-3 block">{t("knowledge.reselect")}<input type="file" className="block" onChange={e => {

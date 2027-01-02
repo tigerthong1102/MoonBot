@@ -2,6 +2,18 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { dodoUpgradeApi } from "./dodo-upgrades.mjs";
 import { Fault } from "../ledger.mjs";
 
+export function dodoRetryAt(response, now = Date.now()) {
+  if (response.status !== 429) return 0;
+  const value = response.headers.get("retry-after")?.trim() ?? "";
+  const until = /^\d+$/.test(value) ? now + Number(value) * 1000 :
+    /^[a-z]{3}, .+ GMT$/i.test(value) ? Date.parse(value) : NaN;
+  return Number.isSafeInteger(until) && until > now && until - now < 1e12 ? until : now + 60000;
+}
+
+export function dodoRateLimit(retryAt, message = "dodo_unavailable") {
+  return Object.assign(new Fault(429, message), { retryAt });
+}
+
 const record = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const matches = (v, pattern) => typeof v === "string" && pattern.test(v);
 const identifier = (v) => matches(v, /^[A-Za-z0-9_-]{1,128}$/);
@@ -93,6 +105,11 @@ export function createDodoApi({ environment = "sandbox", apiKey, webhookSecret, 
         signal: AbortSignal.timeout(12000),
         redirect: "error",
       });
+      if (response.status === 429) {
+        const retryAt = dodoRetryAt(response);
+        await response.body?.cancel().catch(() => {});
+        throw dodoRateLimit(retryAt);
+      }
       // Dodo may return 409 while a keyed POST or PATCH is still running or its outcome is unknown.
       if (idempotencyKey && path.startsWith("/subscriptions/") &&
           ([400, 401, 403, 404, 422].includes(response.status) || (method === "DELETE" && response.status === 409)))
@@ -101,7 +118,7 @@ export function createDodoApi({ environment = "sandbox", apiKey, webhookSecret, 
       if (response.status === 204 && (method === "DELETE" || path.endsWith("/customers"))) return;
       data = await response.json();
     } catch (error) {
-      if (error instanceof Fault && error.message === "change_rejected") throw error;
+      if (error instanceof Fault && (error.message === "change_rejected" || error.status === 429)) throw error;
       throw new Fault(503, "dodo_unavailable");
     }
     if (!record(data)) throw new Fault(503, "dodo_response");
@@ -172,6 +189,8 @@ export function createDodoApi({ environment = "sandbox", apiKey, webhookSecret, 
         feature_flags: {
           allow_currency_selection: false,
           allow_customer_editing_email: false,
+          allow_tax_id: true,
+          require_tax_id: false,
           allow_discount_code: false,
           allow_editing_addons: false,
         },
@@ -189,7 +208,9 @@ export function createDodoApi({ environment = "sandbox", apiKey, webhookSecret, 
           (payment_id === null ? payment_status !== null :
             !matches(payment_id, paymentIdPattern) || !paymentStatuses.has(payment_status)))
         throw new Fault(503, "dodo_response");
-      return { id, created_at, payment_id, payment_status };
+      if (info.expires_at != null && (!timestamp(info.expires_at) || Date.parse(info.expires_at) <= Date.parse(created_at)))
+        throw new Fault(503, "dodo_response");
+      return { id, created_at, payment_id, payment_status, ...(info.expires_at != null && { expires_at: info.expires_at }) };
     },
     product: (id) => retrieve("product", id, productIdPattern),
     payment: (id) => retrieve("payment", id, paymentIdPattern),
@@ -208,6 +229,11 @@ export function createDodoApi({ environment = "sandbox", apiKey, webhookSecret, 
           await response.body?.cancel().catch(() => {});
           response = await download();
         }
+        if (response.status === 429) {
+          const retryAt = dodoRetryAt(response);
+          await response.body?.cancel().catch(() => {});
+          throw dodoRateLimit(retryAt, "invoice_unavailable");
+        }
         reader = response.body.getReader();
         if (response.status !== 200 || response.headers.get("content-type")?.split(";")[0].trim() !== "application/pdf" ||
             Number(response.headers.get("content-length")) > limit) throw new Error();
@@ -224,8 +250,9 @@ export function createDodoApi({ environment = "sandbox", apiKey, webhookSecret, 
         if (pdf.toString("latin1", 0, 5) !== "%PDF-" ||
             !pdf.toString("latin1", Math.max(0, size - 1024)).trimEnd().endsWith("%%EOF")) throw new Error();
         return pdf;
-      } catch {
+      } catch (error) {
         await reader?.cancel().catch(() => {});
+        if (error instanceof Fault && error.status === 429) throw error;
         throw new Fault(503, "invoice_unavailable");
       }
     },

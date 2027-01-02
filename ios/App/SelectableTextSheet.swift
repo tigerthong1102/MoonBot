@@ -21,7 +21,7 @@ struct SelectableTextSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Done") { dismiss() }
+                    SheetCloseButton { dismiss() }
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button {
@@ -29,8 +29,7 @@ struct SelectableTextSheet: View {
                         Haptics.selection()
                         withAnimation(.snappy) { copied = true }
                     } label: {
-                        Label(copied ? "Copied" : "Copy All",
-                              systemImage: copied ? "checkmark" : "doc.on.doc")
+                        CopyActionLabel(copied: $copied, all: true)
                     }
                 }
             }

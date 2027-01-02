@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { CloudAccountState, CloudPlanBridge, CloudPlanSnapshot } from "../../electron/cloud-account.mjs";
 import type { CloudCredit, CloudMachine, CloudTrial } from "../../electron/cloud-home.mjs";
@@ -185,9 +186,10 @@ export function TeamPeopleCard({ team, admin, owner = false }: { team: { id: str
 
 /** One MausBot account, shown as two pages: `account` (who is signed in, sign in and out) and `plan` (the plan, its Cloud
  * and cancelling it). */
-export function CloudAccountSettings({ linkRequest = 0, cloudHome = false, teamHome, onAddCloud, onSignIn, part = "plan", advanced = true, usage = null, upgrade, extra, avatar }: {
+export function CloudAccountSettings({ hasAIPlan = false, linkRequest = 0, cloudHome = false, teamHome, onAddCloud, onSignIn, part = "plan", advanced = true, usage = null, upgrade, extra, avatar }: {
   /** the person's picture, for the account card's leading slot */
   avatar?: ReactNode;
+  hasAIPlan?: boolean;
   linkRequest?: number; cloudHome?: boolean; teamHome?: { name: string; cloudPage?: string }; onAddCloud?: () => void; onSignIn?: () => void;
   part?: "account" | "plan" | "sign-out"; advanced?: boolean;
   /** Plan & billing's This week, from the plan bridge */
@@ -289,7 +291,7 @@ export function CloudAccountSettings({ linkRequest = 0, cloudHome = false, teamH
     return <>
       <SettingsGroup label={t("settings.account.mausbot", { app: productName() })} block="mausbot-account">
         <SettingsRows icons>
-          {(!account || view.kind === "unknown") && <SettingRow title={t("cloudAccount.loading")} leading={avatar ?? blank}>{!account && <button type="button" disabled={busy} className="ui-button" onClick={() => void perform(() => bridge.state())}>{t("organization.refresh")}</button>}</SettingRow>}
+          {(!account || view.kind === "unknown") && <SettingRow title={t("cloudAccount.loading")} leading={avatar ?? blank}>{!account && <button type="button" disabled={busy} className="ui-button" onClick={() => void perform(() => bridge.state())} title={t("organization.refresh")}><ActionIcon label={t("organization.refresh")} name="RefreshCw" /></button>}</SettingRow>}
           {signedOut && <SettingRow title={t("settings.account.signInTitle", { app: productName() })} subtitle={t("settings.account.signInBody")} message={message && <p role="status">{message}</p>} leading={avatar ?? blank}>
             <button type="button" disabled={busy} className="ui-button ui-button-primary" data-account-sign-in="" data-settings-drop="" onClick={() => onSignIn ? onSignIn() : void perform(() => bridge.begin())}>{t("settings.account.signIn")}</button>
           </SettingRow>}
@@ -302,7 +304,7 @@ export function CloudAccountSettings({ linkRequest = 0, cloudHome = false, teamH
           {signed && <SettingRow title={account.account?.email ?? t("settings.account.signedIn")} leading={avatar ?? blank} subtitle={message ? <p role="status">{message}</p> : t("settings.account.signedIn")}>
             {resetSaved ? resetButton() : view.kind === "reauth"
               ? <button type="button" disabled={busy} className="ui-button" onClick={() => void perform(() => bridge.signInAgain())}>{t("cloudAccount.signInAgain")}</button>
-              : advanced && <button type="button" disabled={busy} className="settings-quiet cursor-pointer" onClick={() => void perform(() => bridge.refresh())}>{t("organization.refresh")}</button>}
+              : advanced && <button type="button" disabled={busy} className="settings-quiet cursor-pointer" onClick={() => void perform(() => bridge.refresh())} title={t("organization.refresh")}><ActionIcon label={t("organization.refresh")} name="RefreshCw" /></button>}
           </SettingRow>}
           {signed && <div data-settings-block="sign-out" className="contents"><SettingRow title={t("settings.account.signOut", { app: productName() })} leading={blank}>
             <button type="button" disabled={busy} data-danger="" className="settings-quiet cursor-pointer" onClick={() => setConfirm("sign-out")}>{t("settings.account.signOutShort")}</button>
@@ -328,18 +330,19 @@ export function CloudAccountSettings({ linkRequest = 0, cloudHome = false, teamH
       : cancelled && renewal ? <KeepPlanButton actions={renewal} onChanged={() => void perform(() => bridge.state())} />
       : signed && <button type="button" disabled={busy} className="ui-button ui-button-primary" data-plan-manage="" onClick={() => void perform(() => bridge.openDashboard())}>{view.kind === "free" ? t("cloudAccount.dashboard") : dashboardLabel(account, view)}</button>;
   const title = !account || view.kind === "unknown" ? t("cloudAccount.loading")
+    : hasAIPlan && (view.kind === "free" || signedOut) ? "StartupBot Cloud"
     : view.kind === "signed-out" ? t("cloudAccount.free")
-    : view.kind === "paid" && account.status === "connected" ? planTitle(view.label, account.renewal, trialRunning(account.trial))
+    : view.kind === "paid" && account.status === "connected" ? (hasAIPlan ? "StartupBot Cloud · " : "") + planTitle(view.label, account.renewal, trialRunning(account.trial))
     : line ?? t("settings.simple.billing.plan");
   return <>
-    {planLayout({ title, primary: primary || undefined, usage, upgrade, extra, footnote: moneyBack,
+    {planLayout({ alongsideAI: hasAIPlan, title, primary: primary || undefined, usage, upgrade, extra, footnote: moneyBack,
       subtitle: view.kind === "signed-out" ? t("settings.plan.offer") : cancelled && account?.status === "connected" && account.renewal ? endedLine(account.renewal)
         : view.kind === "paid" && view.checking ? t("cloudAccount.checking") : message ?? (account?.status === "connected" ? renewalLine(account.renewal) : undefined),
       // Only a trial or a staging account has a line here; an empty node would add height to the row.
       message: signed && (account.staging || (account.status === "connected" && trialLines(account.trial, account.credit)))
         ? <>{account.staging && <StagingMark className="mb-1" />}{account.status === "connected" ? trialLines(account.trial, account.credit) : null}</> : undefined,
       links: <>
-        {signedOut && <SettingsLinkRow title={t("settings.plan.haveOne")} onClick={() => onSignIn ? onSignIn() : void perform(() => bridge.begin())} />}
+        {signedOut && <SettingsLinkRow title={t(hasAIPlan ? "cloudAccount.signIn" : "settings.plan.haveOne")} onClick={() => onSignIn ? onSignIn() : void perform(() => bridge.begin())} />}
         {machine && (onTeamPlan
           ? cloudHomeCard({ machine, busy, failed: homeFailed, onConnect: () => { if (team) openTeam(team.id); }, team: { name: team?.name ?? null } })
           : cloudHomeCard({ machine, busy, failed: homeFailed, onConnect: connectHome, trial: Boolean(account?.trial), waking: account?.waking === true, moving }))}

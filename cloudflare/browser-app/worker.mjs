@@ -1,14 +1,15 @@
+import { appBilling } from "./billing.mjs";
 import {reviewTransaction} from "./workspace-review.mjs";
 import {guestArtwork} from "./ken.mjs";
 import {catalogEfforts} from "./routes.mjs";
 import { connectorRoute, readApps } from "./connections.mjs";
-import { exchangeBinding } from "./browser-session.mjs";
+import { exchangeBinding, sessionReply } from "./browser-session.mjs";
 import { featuredModel } from "./featured-model.mjs";
 import { whatsNew } from "./whats-new.mjs";
 import {media} from "./media.mjs";
 import {callback, callbackPage} from "./openrouter.mjs";
 import languageRegistry from "../../shared/localization/registry.json" with {type:"json"};
-import { searchFile, searchPolicy } from "./search.mjs";
+import { isHtmlResponse, searchFile, searchPolicy } from "./search.mjs";
 import { WorkerEntrypoint, DurableObject } from "cloudflare:workers";
 import { webVoice } from "./voice.mjs";
 import { accountEntry } from "./referral-entry.mjs";
@@ -64,6 +65,9 @@ export class Workspace extends DurableObject {
   webSocketClose(ws,code,reason) { ws.close(code,reason); }
   async exchange(expected, next, expiry) {
     return exchangeBinding(this.ctx.storage, expected, next, expiry);
+  }
+  planReply(expected, expiry, response) {
+    return sessionReply(this.ctx.storage,expected,expiry,response);
   }
   async alarm() {
     const binding = await this.ctx.storage.get("binding");
@@ -126,10 +130,14 @@ export class Workspace extends DurableObject {
           undefined,undefined,false,(result,headers)=>record(capture(id,model,result,headers)));
       },workspace.reports);
     }
-    if(req.method==="GET" && url.pathname==="/api/web/meter"){
+    if(req.method==="GET" && ["/api/web/meter","/api/web/balance"].includes(url.pathname)){
       const id=url.searchParams.get("provider");
       if(!keys.has(id))return fail(404,"Connect this provider first");
-      return json((await meter(id))());
+      const stats=(await meter(id))();
+      // Bind both readings to the same opaque ID. Never send a key or its digest to the client.
+      if(url.pathname==="/api/web/balance")
+        return json({ledger:stats.id,amounts:await remaining({id,key:keys.get(id)})});
+      return json(stats);
     }
     if (req.method === "GET") {
       const response = desktop(url.pathname, owner, user, selection, workspace.prefs());
@@ -175,6 +183,7 @@ const publicPriceGuide=createGuidancePriceStore();
 const trackerPriceGuide=createTrackerPriceStore({publicKey:TRACKER_PRODUCTION_KEY});
 async function route(request,env,ctx) {
   const url = new URL(request.url), path = url.pathname;
+  if (path === "/billing" || path.startsWith("/billing/")) return appBilling(request,env);
   if (path==="/referrals" || path==="/referrals/" || path==="/admin/ref" || path.startsWith("/admin/ref/") ||
       path==="/admin/referrals" || path.startsWith("/admin/referrals/")) {
     if (["/admin/ref","/referrals"].includes(path) && ["start","finish"].includes(url.searchParams.get("connect")) &&
@@ -203,11 +212,6 @@ async function route(request,env,ctx) {
   if (path === "/api/brand" && request.method==="GET") return desktop(path);
   if (path.startsWith("/api/") || path === "/.well-known/openmausbot/environment") {
     return authorize(request,env,async ({owner,user,sessionId,appsId,connection,connections,expires})=>{
-      if (path==="/api/web/balance" && request.method==="GET") {
-        const active=connections.find(c=>c.id===url.searchParams.get("provider"));
-        if(!active)return fail(404,"Connect this provider first");
-        return json({amounts:await remaining(active)});
-      }
       if (path==="/api/web/transcribe" || path==="/api/web/live")
         return webVoice(request,connections,path==="/api/web/live");
       if (path==="/api/web/media" && request.method==="POST") return media(await readBody(request,20000),connections);
@@ -270,7 +274,7 @@ async function route(request,env,ctx) {
             ids.map((id,i)=>[id,choices.filter(p=>p.instanceId===id && catalogs[i].ids.includes(p.model)).map(p=>p.model)]))));
         }
       }
-      if (path==="/api/web/meter" && request.method==="GET") {
+      if (request.method==="GET" && ["/api/web/meter","/api/web/balance"].includes(path)) {
         const active=connections.find(c=>c.id===url.searchParams.get("provider"));
         if(!active)return fail(404,"Connect this provider first");
         headers.set("x-model-keys",JSON.stringify([[active.id,active.key]]));
@@ -346,9 +350,9 @@ async function appShell(request,env,url) {
   res.headers.set("x-content-type-options","nosniff");
   res.headers.set("x-frame-options","DENY");
   res.headers.set("referrer-policy","no-referrer");
-  if (res.headers.get("content-type")?.includes("text/html")) {
+  if (isHtmlResponse(res)) {
     res.headers.set("cache-control","private, no-store");
-    res.headers.set("content-security-policy","default-src 'self'; script-src 'self'; connect-src 'self' wss://app.startupbot.ai; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; font-src 'self' data:; worker-src 'self' blob:; frame-ancestors 'none'; frame-src https://startupbot-accounts.startupbot-pilot-038904.workers.dev/account/web-check; base-uri 'none'; form-action 'self'; object-src 'none'");
+    res.headers.set("content-security-policy","default-src 'self'; script-src 'self'; connect-src 'self' wss://app.startupbot.ai https://startupbot.ai/billing/plan/; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; font-src 'self' data:; worker-src 'self' blob:; frame-ancestors 'none'; frame-src https://startupbot-accounts.startupbot-pilot-038904.workers.dev/account/web-check; base-uri 'none'; form-action 'self'; object-src 'none'");
   }
   return res;
 }

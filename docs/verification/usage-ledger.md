@@ -137,6 +137,13 @@ scope on both routes.
   in the CSV's `cost_source` column. A model with no known price stays
   unpriced; the summary counts those turns separately instead of treating them
   as free.
+- A multi-round OpenAI-compatible turn can contain both provider charges and
+  estimates. Keep every reported charge, including an explicit zero. Estimate
+  only the rounds without a charge and label the combined figure as estimated.
+  For example, a reported $0.15 plus a $0.0084 estimate must total $0.1584
+  both during the turn and in the ledger. If a missing charge cannot be
+  estimated, the complete turn remains unpriced. Check the provider's receipt
+  before using that period's total for reconciliation.
 - The DeepSeek Harness (`dsh`) ACP prompt result carries no usage. The driver
   reads the tokens for each model call, including subagent calls, from dsh's
   session logs. The cost is estimated from the model name after the provider,

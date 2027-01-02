@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { SettingsFoldRow, SettingsRows } from "../SettingsPrimitives";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ChevronRight, Search } from "lucide-react";
@@ -8,7 +9,7 @@ import { t } from "@/lib/i18n";
 import { LiveProviderSettings } from "../LiveProviderSettings";
 import { VoiceEveryReplySetting } from "../VoiceEveryReplySetting";
 import { VoicePlaybackRateSetting } from "../VoicePlaybackRateSetting";
-import { VoiceHearingSetting } from "../VoiceHearingSetting";
+import { TinyDictationSetting, VoiceHearingSetting } from "../VoiceHearingSetting";
 import { BuiltInCustomHeaders } from "../OpenAiCompatCustomHeaders";
 import { BuiltInReplyWait, LmStudioServer, OtherOpenAiCompatServers } from "../OpenAiCompatServers";
 import { OllamaServer } from "../OllamaServer";
@@ -72,9 +73,7 @@ function ElsewhereRow({ entry }: { entry: KeyEntry }) {
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           {entry.whereKey && <span className="min-w-0 flex-1 text-[12px] leading-4 text-ink-secondary">{t(entry.whereKey)}</span>}
           {opens && (
-            <button type="button" data-key-open className="ui-button shrink-0" onClick={() => dispatch({ type: "toggleAppSettings", open: true, section: opens })}>
-              {t("keys.row.open")}
-            </button>
+            <button type="button" data-key-open className="ui-button shrink-0" onClick={() => dispatch({ type: "toggleAppSettings", open: true, section: opens })} title={t("keys.row.open")}><ActionIcon label={t("keys.row.open")} name="ArrowUpRight" /></button>
           )}
         </div>
       </div>
@@ -115,7 +114,7 @@ function KeySection({ id, rows, open, onToggle }: { id: KeySectionId; rows: KeyE
         {rows.map((entry) => <KeyCatalogRow key={entry.id} entry={entry} visible={open} />)}
         {id === "voice" && <VoicePlaybackRateSetting />}
         {id === "voice" && <VoiceEveryReplySetting />}
-        {id === "voice" && <VoiceHearingSetting />}
+        {id === "voice" && <><TinyDictationSetting /><VoiceHearingSetting /></>}
       </div>
     </section>
   );
@@ -190,7 +189,7 @@ export function KeysPage({ bare = false, exclude = [] }: { bare?: boolean; exclu
                   {sectionRows.map((entry) => <KeyCatalogRow key={entry.id} entry={entry} visible={open.has(id)} />)}
                   {id === "voice" && <VoicePlaybackRateSetting />}
                   {id === "voice" && <VoiceEveryReplySetting />}
-                  {id === "voice" && <VoiceHearingSetting />}
+                  {id === "voice" && <><TinyDictationSetting /><VoiceHearingSetting /></>}
                 </div>
               </SettingsFoldRow>
             );

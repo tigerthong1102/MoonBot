@@ -1,4 +1,8 @@
 <resources>
+    <string name="plus_api_fallback">API dự phòng</string>
+    <string name="plus_api_fallback_hint">Chỉ trong cuộc trò chuyện này. Khi gói hết hạn mức, ứng dụng mở cuộc trò chuyện API mới trước khi gửi. Không nội dung nào được chuyển tiếp. API có thể tính phí.</string>
+    <string name="plus_image_model">Chọn mô hình hỗ trợ hình ảnh.</string>
+    <string name="plus_image_limit">Tệp đính kèm vượt giới hạn. Hãy bỏ bớt tệp hoặc dùng ảnh nhỏ hơn.</string>
     <string name="phone_provider_incomplete">Phản hồi chưa đầy đủ</string>
     <string name="phone_provider_too_long">Tin nhắn quá dài. Hãy rút ngắn tin nhắn hoặc xóa cuộc trò chuyện.</string>
     <string name="phone_provider_key">Khóa API</string>

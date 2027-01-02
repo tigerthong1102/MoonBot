@@ -4,6 +4,7 @@ import {businessCounter} from "./business-api/counter.mjs";
 import { resumeInboxTransfers } from "./inbox-transfer-recovery.mjs";
 import { humanCheck } from "./account-human-check.mjs";
 import { sharedAccount, sharedIssuer } from "./shared-account.mjs";
+import { installPaidPlanChat } from "./paid-plan-chat.mjs";
 import { registerPrivateTwin } from "./inbox-private-twin.mjs";
 import { showInboxReview } from "./twin-inbox-review-window.mjs";
 import { confirmInboxPages } from "./twin-inbox-review.mjs";
@@ -233,10 +234,13 @@ export async function showPersonalInbox(window, origin, language, requestSignIn,
   }
 }
 
-export function createPersonalInbox({ window, locale, isLocal, showLocal, previousChoice, localRequest, inboxProof, localRuntime, translate, safeStorage }) {
+export function createPersonalInbox({ window, locale, isLocal, showLocal, previousChoice, localRequest, inboxProof, localRuntime, translate, safeStorage, planCredentials }) {
   const metadata = createRequire(import.meta.url)("../package.json");
   const issuer = sharedIssuer(metadata.startupbotAccountOrigin || (!app.isPackaged && process.env.STARTUPBOT_PILOT_ACCOUNT_ORIGIN));
-  const shared = issuer && sharedAccount(issuer, () => session.fromPartition("persist:startupbot-account-" + encodeURIComponent(issuer)));
+  const shared = issuer && sharedAccount(issuer, () => session.fromPartition("persist:startupbot-account-" + encodeURIComponent(issuer)), planCredentials);
+  function installPlanChat(ipcMain, guard) {
+    installPaidPlanChat({ ipcMain, guard, session: shared?.planSession, openExternal: url => shell.openExternal(url) });
+  }
   function origin() {
     if (shared) return null;
     return configuredInboxOrigin(process.env.STARTUPBOT_INBOX_ORIGIN, metadata.startupbotInboxOrigin,
@@ -681,7 +685,7 @@ export function createPersonalInbox({ window, locale, isLocal, showLocal, previo
     });
     handle("personal-account:state", async () => shared ? (await shared.profile())?.email ?? null : personalAccountEmail(origin()));
     handle("personal-account:friend-code", (_event, sender, locale) => shared ? shared.friendCode(sender, locale) : null);
-    handle("personal-account:invite-friend", (_event, sender, email, lang) => shared ? shared.inviteFriend(sender, email, lang) : 401);
+    handle("personal-account:invite-friend", (_event, sender, email, lang) => shared ? shared.inviteFriend(sender, email, lang, locale()) : 401);
     const counter=shared && businessCounter({api:shared.business,dialog,BrowserWindow,
       memory:stationMemory(jsonFile(path.join(app.getPath("userData"),"receipt-stations.json")),safeStorage)});
     if(counter)void app.whenReady().then(()=>counter.resume());
@@ -752,5 +756,5 @@ export function createPersonalInbox({ window, locale, isLocal, showLocal, previo
       void page.executeJavaScript('window.dispatchEvent(new CustomEvent("inbox-language", { detail: ' + tag + ' }))').catch(() => {});
     }
   }
-  return { directAccountEnabled: !!shared?.direct, sharedAccountEnabled: !!shared, skin: win => skins.get(win), open, origin, install, applySkin, applyLanguage, watchIdentities };
+  return { directAccountEnabled: !!shared?.direct, sharedAccountEnabled: !!shared, skin: win => skins.get(win), open, origin, install, installPlanChat, applySkin, applyLanguage, watchIdentities };
 }

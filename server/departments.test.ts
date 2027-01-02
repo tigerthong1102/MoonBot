@@ -195,6 +195,37 @@ describe("per-department people & coordination helpers", () => {
 });
 
 describe("default groups & cross-department sync groups", () => {
+  it("retains the explicitly seated workspace CEO without auto-inviting it or retaining private helpers", () => {
+    const ceo = fakeBot({ id: "ken", name: "Ken", chiefOfStaff: true, defaultBot: { at: 1 } as BotRecord["defaultBot"], visibility: "everyone" });
+    const assistant = fakeBot({ id: "personal", name: "Personal", chiefOfStaff: true,
+      defaultBot: { person: "owner@example.invalid", at: 1 } as BotRecord["defaultBot"], visibility: "everyone" });
+    const members = ["alpha", "beta"].map(id => fakeBot({ id, name: id, section: "Sales", visibility: "everyone" }));
+    const { store } = makeFakeStore([ceo, assistant, ...members], ["Sales"]);
+    const deps = { store, roomAudienceConflict: () => null };
+    for (const result of [ensureTeamDefaultGroup(deps), ensureDepartmentDefaultGroup(deps, "Sales")]) {
+      if (!("group" in result)) throw new Error(result.error);
+      expect(result.group.memberIds).toEqual(["alpha", "beta"]);
+      const kenBoardIds = ["ken", "alpha", "beta"];
+      store.patchGroup(result.group.id, { memberIds: [...kenBoardIds, "personal"], kenBoardIds, kenBoardTasks: { beta: "Price capacity" } });
+      syncExistingDefaultGroups(deps, "Sales");
+      expect(store.group(result.group.id)).toMatchObject({ memberIds: ["alpha", "beta", "ken"], kenBoardIds, kenBoardTasks: { beta: "Price capacity" } });
+    }
+  });
+
+  it("retains a quick-added unassigned adviser across department sync, without restoring removed members", () => {
+    const members = ["alpha", "beta"].map(id => fakeBot({ id, name: id, section: "Sales", visibility: "everyone" }));
+    const external = ["risk", "former"].map(id => fakeBot({ id, name: id, visibility: "everyone" }));
+    const { store } = makeFakeStore([...members, ...external], ["Sales"]);
+    const deps = { store, roomAudienceConflict: () => null };
+    const result = ensureDepartmentDefaultGroup(deps, "Sales");
+    if (!("group" in result)) throw new Error(result.error);
+    const ids = ["alpha", "beta", "risk"];
+    const kenBoardTasks = { risk: "Quantify downside" };
+    store.patchGroup(result.group.id, { memberIds: ids, kenBoardIds: [...ids, "former"], kenBoardTasks });
+    syncExistingDefaultGroups(deps, "Sales");
+    expect(store.group(result.group.id)).toMatchObject({ memberIds: ids, kenBoardTasks });
+  });
+
   it("materializes department & team default groups idempotently and syncs members on changes", () => {
     const engChief = fakeBot({ id: "eng-chief", name: "Eng Chief", section: "Engineering", chiefOfStaff: true });
     const engDev = fakeBot({ id: "eng-dev", name: "Eng Dev", section: "Engineering" });

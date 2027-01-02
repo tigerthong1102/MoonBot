@@ -1,6 +1,6 @@
 /* Modified for StartupBot. */ import { createHash } from "node:crypto";
 import { outputTokenBudget } from "./openai-chat-protocol.ts";
-import { completionUsage, reportedCount, usageFrom, type CompletionJson, type Usage } from "./openai-chat-usage.ts";
+import { completionUsage, reportedCount, settledChatUsage, turnCharges, usageFrom, type CompletionJson, type Usage } from "./openai-chat-usage.ts";
 import { prepareVerifiedOpenAITransport } from "./verified-openai-transport.ts";
 import { RuntimeNoticeError, runtimeErrorText } from "./runtime-notice-error.ts";
 import { createChatReplay, keepRecent, type DeliveredUserMessage } from "./openai-chat-replay.ts";
@@ -518,7 +518,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
     void (async () => {
       let tools: ChatToolSession | undefined;
       const usage: { input: number; output: number; cachedInput?: number } = { input: 0, output: 0 };
-      let reportedCost: number | null | undefined;
+      const reportedCost = turnCharges();
       let hasUsage = false;
       let ok = false;
       let stopReason: string | null = null;
@@ -683,12 +683,12 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
           }
           native("in", options.nativeLog.incoming(completion));
           unread = [];
-          reportedCost = reportedCost !== null && typeof completion.usage?.costUsd === "number" ? (reportedCost ?? 0) + completion.usage.costUsd : null;
+          reportedCost.record(completion.usage);
           turn.requestBudget?.record(model, completion.usage);
           if (completion.usage?.input !== undefined && completion.usage.output !== undefined) {
             usage.input += completion.usage.input;
             usage.output += completion.usage.output;
-            if (completion.usage.cachedInput !== undefined) usage.cachedInput = (usage.cachedInput ?? 0) + completion.usage.cachedInput;
+            if (completion.usage.cachedInput !== undefined) usage.cachedInput = (usage.cachedInput ?? 0) + Math.min(completion.usage.input, completion.usage.cachedInput);
             hasUsage = true;
             room?.measured(messages, tools.definitions, completion.usage.input);
             // A request bigger than the refused window went through: the server was given more context since.
@@ -903,8 +903,9 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
           }
         }
         active.delete(turn.threadId);
-        emit({ ...base(turn.threadId, turnId), type: "turn.completed", ok, stopReason, cost: reportedCost ?? null,
-          ...(hasUsage && (options.includeUsageInCompleted || seenCalls.size) ? { usage } : {}),
+        const receipt = reportedCost.receipt();
+        emit({ ...base(turn.threadId, turnId), type: "turn.completed", ok, stopReason, ...receipt,
+          ...settledChatUsage(hasUsage && (options.includeUsageInCompleted || seenCalls.size || receipt.usageIncomplete) ? usage : undefined, !!receipt.usageIncomplete, receipt.cost == null ? turn.requestBudget : undefined),
           ...(denials.length ? { denials } : {}),
         });
         turn.requestBudget?.finish();
@@ -913,7 +914,6 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
     })();
     return { turnId };
   };
-
   const endpoint = URL.canParse(options.apiUrl) ? new URL(options.apiUrl) : undefined;
   const disclosedOrigin = endpoint && !endpoint.username && !endpoint.password && !endpoint.search && !endpoint.hash
     && (endpoint.protocol === "https:" || (endpoint.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(endpoint.hostname)));

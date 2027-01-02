@@ -508,7 +508,11 @@
     <string name="twin_profile_review">บันทึกเพื่อตรวจสอบ</string>
     <string name="phone_twin_sensitive">นำข้อมูลยืนยันตัวตนหรือข้อมูลการชำระเงินออกก่อนบันทึก ระบบไม่ได้บันทึกเนื้อหาที่ถูกบล็อก</string>
     <string name="usage_account">บัญชี</string>
+    <string name="usage_add_ai_credits">ซื้อ Startup AI Credit</string>
     <string name="usage_billing">การเรียกเก็บเงิน</string>
+    <string name="usage_plan_period_end">สิ้นสุดรอบปัจจุบัน</string>
+    <string name="usage_plan_auto_renew">ต่ออายุอัตโนมัติ</string>
+    <string name="usage_plan_no_renewal">หมดอายุโดยไม่ต่ออายุ</string>
     <string name="usage_see_plans">ดูแพ็กเกจ AI</string>
     <string name="usage_plans_account">ลงชื่อเข้าใช้ในเบราว์เซอร์ด้วยบัญชี StartupBot เดียวกัน</string>
     <string name="usage_title">ยอดคงเหลือและการใช้งาน</string>
@@ -516,6 +520,7 @@
     <string name="usage_expiry">วันหมดอายุของเครดิตที่ใกล้ที่สุด</string>
     <string name="usage_byok">การใช้คีย์ API ของคุณเองวันนี้ (UTC)</string>
     <string name="usage_settled">ยอดการใช้งานที่ชำระแล้ว</string>
+    <string name="usage_receipt_review">กำลังตรวจสอบการใช้งาน</string>
     <string name="usage_pending">ยอดที่กันไว้รอสรุปค่าใช้จ่าย</string>
     <string name="usage_failed">ดูยอดคงเหลือและการใช้งานไม่ได้ โปรดลองรีเฟรช</string>
     <string name="usage_refresh">รีเฟรชยอดคงเหลือและการใช้งาน</string>
@@ -594,9 +599,9 @@
     <string name="always_on_notification_title">StartupBot กำลังทำงานในเบื้องหลัง</string>
     <string name="always_on_notification_text">เปิดการเชื่อมต่อในเบื้องหลังแล้ว</string>
     <string name="ui_room_council">คณะที่ปรึกษา AI</string>
-    <string name="ui_council_setup">เลือก CEO หนึ่งคนและที่ปรึกษา 2–3 คนที่ใช้โมเดลต่างกัน เมื่อบันทึกจะเพิ่มบอตเข้ากลุ่ม</string>
+    <string name="ui_council_setup">เลือก CEO หนึ่งคนและที่ปรึกษา อย่างน้อย 2 คนที่ใช้โมเดลต่างกัน เมื่อบันทึกจะเพิ่มบอตเข้ากลุ่ม</string>
     <string name="ui_council_twin">AI Twin ใช้เฉพาะคำตอบที่อนุมัติสำหรับกลุ่มนี้ ตั้งค่าใน AI Twin บนคอมพิวเตอร์</string>
-    <string name="ui_council_missing">เลือก CEO หนึ่งคนและที่ปรึกษา 2–3 คน แต่ละคนต้องใช้โมเดลที่เปิดใช้งานและไม่ซ้ำกัน ยังไม่มีการเรียก AI</string>
+    <string name="ui_council_missing">เลือก CEO หนึ่งคนและที่ปรึกษา อย่างน้อย 2 คน แต่ละคนต้องใช้โมเดลที่เปิดใช้งานและไม่ซ้ำกัน ยังไม่มีการเรียก AI</string>
     <string name="ui_ken_status_notes">บันทึก</string>
     <string name="ui_ken_status_source">แหล่งข้อมูล</string>
     <string name="ui_ken_status_title">สถานะ</string>
@@ -612,7 +617,7 @@
     <string name="ui_ken_status_reply">ตอบแล้ว</string>
     <string name="ui_ken_status_open">เปิดอยู่</string>
     <string name="ui_ken_status_close">ปิด</string>
-    <string name="ui_room_ken_board">คณะที่ปรึกษาของ Ken · เรียก AI 5–7 ครั้ง ใช้โทเคนเพิ่ม</string>
+    <string name="ui_room_ken_board">คณะที่ปรึกษาของ Ken · เรียก AI %1$s ครั้ง ใช้โทเคนเพิ่ม</string>
     <string name="ui_room_council_critique">เพิ่มรอบวิจารณ์</string>
     <string name="ai_twin_title">AI Twin</string>
     <string name="ai_twin_question">ถาม AI Twin</string>
@@ -642,6 +647,16 @@
     <string name="settings_always_on">เปิด</string>
     <string name="usage_plan_draft">ร่างคำตอบโดยใช้โควตาของแพ็กเกจ</string>
     <string name="usage_detail_tokens">โทเคนทั้งหมด</string>
+    <string name="quota_day">โทเคนรายวัน</string>
+    <string name="quota_window_monthly">ทุกเดือน</string>
+    <string name="quota_month">โทเคนรายเดือน</string>
+    <string name="quota_unattended">เมื่อถึงขีดจำกัด เฉพาะงานที่ไม่มีผู้ดูแลจะหยุดลง</string>
+    <string name="quota_everything">เมื่อถึงขีดจำกัด งานทั้งหมดจะหยุดลง รวมถึงการส่งข้อความของคุณ</string>
+    <string name="quota_title">การใช้งานและขีดจำกัด</string>
+    <string name="quota_left">คงเหลือ</string>
+    <string name="quota_all_today">บอตทั้งหมดวันนี้ (UTC)</string>
+    <string name="quota_daily_api">วงเงินใช้จ่าย API ผ่าน StartupBot วันนี้ (UTC)</string>
+    <string name="quota_paused">หยุดชั่วคราว</string>
     <string name="usage_detail_input">อินพุต</string>
     <string name="usage_detail_output">เอาต์พุต</string>
     <string name="usage_detail_models">ตามโมเดล</string>

@@ -23,6 +23,14 @@ afterEach(() => {
 });
 
 describe("bot settings usage card", () => {
+  it("shows a lower bound or missing tokens after opening the chat usage menu", () => {
+    const row = { input: 100, cachedInput: 40, output: 5, costUsd: null, turns: 2 };
+    const partial = bot({ ...row, tokenCoverage: "partial" });
+    const missing = bot({ ...row, input: 0, cachedInput: 0, output: 0, tokenCoverage: "missing" });
+    expect(text(renderToStaticMarkup(createElement(UsageSection, { bot: partial })))).toContain("Tokens ≥ 105");
+    expect(text(renderToStaticMarkup(createElement(UsageSection, { bot: missing })))).toContain("Tokens —");
+  });
+
   it("speaks the app language", () => {
     setLocale("de");
     const shown = text(renderToStaticMarkup(createElement(UsageSection, {

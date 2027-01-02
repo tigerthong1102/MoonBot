@@ -65,6 +65,8 @@ internal sealed interface CompanyAccess {
 
 @Composable
 internal fun CompanyEntry(session: Session, draft: CompanyDraftBuffer, presented: () -> Boolean) {
+    // The picker pauses the activity. A reconnect may replace the panel before the result arrives.
+    val launchFile = rememberCompanyFileLauncher(draft)
     val connection = session.connection.collectAsState().value ?: return
     val epoch = session.clientEpoch.collectAsState().value
     val attempt = session.companyReadScope.collectAsState().value
@@ -76,7 +78,7 @@ internal fun CompanyEntry(session: Session, draft: CompanyDraftBuffer, presented
         session.connection.value?.let { it.id == connection.id && it.isMobileAccount } == true &&
         session.status.value == Session.Status.Live && !session.state.value.planOnly
     key(session, connection.id, epoch, attempt) {
-        CompanySummaryPanel(::current, draft) { visible ->
+        CompanySummaryPanel(::current, draft, launchFile) { visible ->
             try {
                 val workspace = session.companyWorkspace(connection.id, requireNotNull(attempt), draft.scopeKey, visible)
                 CompanyAccess.Granted(workspace.scopeKey, workspace.perform, workspace.registration, workspace.memory) { workspace.index }
@@ -105,6 +107,20 @@ internal class CompanyDraftModel : ViewModel() {
     }
 
     val edited: Boolean get() = current.edited
+    fun unchangedSinceSelection(): () -> Boolean {
+        val draft = current
+        val scope = draft.scopeKey
+        val profile = draft.input
+        val registrations = draft.registrations.toMap()
+        val names = draft.renames.toMap()
+        val memories = draft.memories.toMap()
+        return {
+            current === draft && draft.scopeKey == scope && draft.input === profile &&
+                draft.registrations.toMap() == registrations && draft.renames.toMap() == names &&
+                draft.memories.toMap() == memories
+        }
+    }
+
     fun clear() {
         current.discard()
         current = CompanyDraftBuffer()
@@ -178,6 +194,7 @@ internal class CompanyDraftBuffer {
 internal fun CompanySummaryPanel(
     current: () -> Boolean,
     draft: CompanyDraftBuffer = remember { CompanyDraftBuffer() },
+    launchFile: CompanyFileLauncher = rememberCompanyFileLauncher(draft),
     authorize: suspend (() -> Boolean) -> CompanyAccess,
 ) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -198,7 +215,6 @@ internal fun CompanySummaryPanel(
     var registrationOpen by remember { mutableStateOf(false) }
     var memoryOpen by remember { mutableStateOf(false) }
     var privateBusy by remember { mutableStateOf(false) }
-    val launchFile = rememberCompanyFileLauncher(draft)
     var transfer by remember { mutableStateOf<CompanyFileRequest?>(null) }
     var failedWrite by remember { mutableStateOf(false) }
     fun clear() {

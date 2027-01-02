@@ -95,3 +95,34 @@ it("never retries a denied permission", async () => {
   expect(engines).toHaveLength(1);
   expect(events.error.mock.calls).toEqual([["permission"]]);
 });
+
+it("does not insert withdrawn browser speech into the draft", async () => {
+  const { engines: [engine], events } = await listen("vi-VN");
+  engine.onresult({ results: [Object.assign([{ transcript: "nháp" }], { isFinal: false })] });
+  expect(events.preview).toHaveBeenCalledWith("nháp");
+  engine.onresult({ results: [] });
+  engine.onend();
+  expect(events.transcript).not.toHaveBeenCalled();
+  expect(events.error).toHaveBeenCalledWith("empty");
+});
+
+it("keeps confirmed words without an unfinished tail when browser speech ends", async () => {
+  const { engines: [engine], events, action } = await listen("vi-VN");
+  const confirmed = Object.assign([{ transcript: "xin chào" }], { isFinal: true });
+  const pending = Object.assign([{ transcript: "nháp" }], { isFinal: false });
+  engine.onresult({ results: [confirmed, pending] });
+  expect(events.preview).toHaveBeenCalledWith("xin chào nháp");
+  action.finish();
+  engine.onend();
+  expect(events.transcript.mock.calls).toEqual([["xin chào"]]);
+});
+
+it("recognizes a final result even when its preview has not changed", async () => {
+  const { engines: [engine], events } = await listen("vi-VN");
+  for (const isFinal of [false, true]) {
+    engine.onresult({ results: [Object.assign([{ transcript: "đồng ý" }], { isFinal })] });
+  }
+  engine.onend();
+  expect(events.preview).toHaveBeenCalledOnce();
+  expect(events.transcript.mock.calls).toEqual([["đồng ý"]]);
+});

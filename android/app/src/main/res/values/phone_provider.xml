@@ -1,4 +1,8 @@
 <resources>
+    <string name="plus_api_fallback">API fallback</string>
+    <string name="plus_api_fallback_hint">For this chat only. When your plan runs out, open a new API chat before sending. Nothing is forwarded. API charges may apply.</string>
+    <string name="plus_image_model">Choose a model that supports images.</string>
+    <string name="plus_image_limit">Attachments exceed the limit. Remove a file or use smaller photos.</string>
     <string name="phone_provider_incomplete">Reply incomplete</string>
     <string name="phone_provider_too_long">Message too long. Shorten it or clear the chat.</string>
     <string name="phone_provider_key">API key</string>

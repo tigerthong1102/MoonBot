@@ -185,7 +185,7 @@ describe("Apps pop-up", () => {
     const unavailable = nodes(gmail.props.children).find((node) => node.type === "button" && node.props.children === "Unavailable");
     expect(unavailable?.props.disabled).toBe(true);
     expect(html).not.toContain("Connected apps are temporarily unavailable");
-    const settings = tree.filter(node => node.type === "button" && node.props.children === "Open settings");
+    const settings = tree.filter(node => node.type === "button" && node.props.title === "Open settings");
     expect(settings).toHaveLength(1);
     expect(html.indexOf("Open settings")).toBeGreaterThan(html.indexOf("</header>"));
     settings[0]!.props.onClick!();
@@ -822,7 +822,7 @@ describe("Apps pop-up", () => {
     const retry = nodes(after).find(node => node.type === "button" && Children.toArray(node.props.children).includes("Retry"));
     expect(html).not.toContain("Showing what was connected last time");
     expect(html).not.toContain("Connect an app or your own MCP server once");
-    expect(html.split(">Open settings</button>").length - 1).toBe(Number(!configured && !stale));
+    expect(html.split('<span class="sr-only">Open settings</span></button>').length - 1).toBe(Number(!configured && !stale));
     expect(nodes(after).some(node => node.props.role === "status")).toBe(true);
     expect(tree.find(node => node.props.id === "apps-grid-title")?.props.hideTitle).toBe(true);
     expect(retry?.props["aria-describedby"]).toBe(nodes(after).find(node => node.props.id === "apps-empty-description")?.props.id);

@@ -15,6 +15,16 @@ extension CompanyMemoryIndex {
     }
 }
 
+enum CompanyMemoryActivity: Equatable {
+    case suspended, visible, loadList
+
+    init(phase: ScenePhase, scope: AccountWorkspaceScope, current: AccountWorkspaceScope?,
+         busy: Bool, needsList: Bool) {
+        guard phase == .active, current == scope else { self = .suspended; return }
+        self = needsList && !busy ? .loadList : .visible
+    }
+}
+
 struct CompanyMemoryView: View {
     @EnvironmentObject private var session: Session
     @EnvironmentObject private var home: ProviderHome
@@ -47,7 +57,11 @@ struct CompanyMemoryView: View {
     @State private var awaitingUpdatedList = false
     @State private var ticket = UUID()
     @State private var editorID = UUID()
-    private var active: Bool { phase == .active && session.companyWorkspaceScope == scope }
+    private var activity: CompanyMemoryActivity {
+        CompanyMemoryActivity(phase: phase, scope: scope, current: session.companyWorkspaceScope,
+                              busy: busy, needsList: index == nil && problem == nil)
+    }
+    private var active: Bool { activity != .suspended }
     private var dirty: Bool { pending?.dirty == true }
     private var busy: Bool { request != nil || importing }
 
@@ -60,6 +74,15 @@ struct CompanyMemoryView: View {
             Form {
                 if active {
                     Text(verbatim: title).font(.headline)
+                    if dirty, let index, readOnly(index) {
+                        CompanyDraftBackButton {
+                            guard active, !busy, let current = self.index, readOnly(current), dirty,
+                                  pending?.belongs(to: scope, owner: owner, companyID: company.id) == true else { return }
+                            refreshDirectory = true
+                            dismiss()
+                        }
+                        .accessibilityIdentifier("memory-keep-draft")
+                    }
                     if let problem {
                         failure(problem)
                     } else if let index {
@@ -140,10 +163,11 @@ struct CompanyMemoryView: View {
             export = nil
             if active, case .failure(let error) = result, (error as NSError).code != NSUserCancelledError { problem = .load }
         }
-        .onChange(of: phase, initial: true) { _, next in
-            if next == .active {
-                if problem == nil { run(.list) }
-            } else {
+        .onChange(of: activity, initial: true) { _, next in
+            switch next {
+            case .visible: break
+            case .loadList: run(.list)
+            case .suspended:
                 if saving { problem = .uncertain }
                 cancel()
                 index = nil

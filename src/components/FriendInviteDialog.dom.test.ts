@@ -74,6 +74,8 @@ it("keeps Tab inside the invite when the browser skips buttons", async () => {
   };
   const copy = button(inviteEdition("en").strings.copy);
   const picker = document.querySelector("select");
+  expect(copy.title).toBe(inviteEdition("en").strings.copy);
+  expect(copy.querySelector(".sr-only")?.textContent).toBe(copy.title);
   expect(tab()).toBe(copy);
   expect(tab(true)).toBe(input);
   type("friend@example.test");
@@ -193,6 +195,7 @@ it("uses the same browser session on app.startupbot.ai for the referral link and
     await act(async () => button(inviteEdition("vi").strings.copy).click());
     expect(new Headers(api.mock.calls[0][1].headers).get("x-startupbot-invite-locale")).toBe("vi");
     expect(copy).toHaveBeenCalledWith("https://app.startupbot.ai/" + code);
+    selectLanguage("ko");
     type("recipient@example.test");
     await act(async () => submit.click());
     expect(api).toHaveBeenCalledTimes(2);
@@ -202,10 +205,22 @@ it("uses the same browser session on app.startupbot.ai for the referral link and
       expect(init.redirect).toBe("error");
     }
     expect(api.mock.calls[1][1].method).toBe("POST");
-    expect(JSON.parse(api.mock.calls[1][1].body)).toEqual({ sender, email: "recipient@example.test", lang: "vi" });
+    expect(api.mock.calls[1][1].headers.get("x-startupbot-invite-locale")).toBe("vi");
+    expect(JSON.parse(api.mock.calls[1][1].body)).toEqual({ sender, email: "recipient@example.test", lang: "ko" });
     expect(document.querySelector('[role="status"]')!.textContent).toContain("recipient@example.test");
     expect(send).not.toHaveBeenCalled();
   } finally { bindBrowserSession(""); }
+});
+
+it("shows the published heading without altering the personal referral link", async () => {
+  const friendCode = vi.fn().mockResolvedValue({ code: "K7N3Q8TX52", title: "Build together" });
+  vi.stubGlobal("ogb", { personalAccount: { inviteFriend: send, friendCode }, openExternal });
+  await show();
+  expect(document.querySelector("#invite-friend-title")?.textContent).toBe("Build together");
+  expect(document.body.textContent).toContain("https://app.startupbot.ai/K7N3Q8TX52");
+  selectLanguage("vi");
+  expect(friendCode).toHaveBeenCalledTimes(1);
+  expect(document.querySelector("#invite-friend-title")?.textContent).toBe("Build together");
 });
 
 it("keeps a single personal link when the email language changes", async () => {

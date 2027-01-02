@@ -75,8 +75,8 @@ internal fun NativeDataTablesSheet(session: Session, scope: NativeDataScope, onD
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().systemBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(stringResource(R.string.native_data_title), style = MaterialTheme.typography.titleLarge)
-                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.ui_done)) }
+                    Text(stringResource(R.string.native_data_title), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                    androidx.compose.material3.IconButton(onClick = onDismiss) { CompactGlyph(R.string.ui_done) }
                 }
                 Text(stringResource(R.string.native_data_scope), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val result = preview

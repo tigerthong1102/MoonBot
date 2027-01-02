@@ -127,6 +127,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun RosterScreen(navigator: CompanionNavigator, initialSearch: Boolean = false, onSearchHandled: () -> Unit = {},
                  agentsTab: Boolean = false, home: (@Composable (@Composable () -> Unit) -> Unit)? = null,
+                 planActions: (@Composable () -> Unit)? = null,
                  hasHomeDraft: () -> Boolean = { false },
                  currentTab: () -> Boolean = { true }) {
     val environment = LocalCompanion.current
@@ -484,6 +485,7 @@ fun RosterScreen(navigator: CompanionNavigator, initialSearch: Boolean = false, 
                     },
                 )
                 StatusBanner()
+                if (agentsTab) planActions?.invoke()
                 PullToRefreshBox(
                     isRefreshing = refreshing,
                     onRefresh = {
@@ -853,8 +855,11 @@ internal fun rosterDirectoryRows(
     }
 }
 
-internal fun directoryDisambiguation(rows: List<ChatSummary>): Map<String, String> = buildMap {
-    val agents = rows.mapNotNull { (it.chat as? Chat.BotChat)?.bot }.filter { it.hidden != true }.distinctBy { it.id }
+internal fun directoryDisambiguation(rows: List<ChatSummary>): Map<String, String> =
+    directoryBotQualifiers(rows.mapNotNull { (it.chat as? Chat.BotChat)?.bot })
+
+internal fun directoryBotQualifiers(bots: List<Bot>): Map<String, String> = buildMap {
+    val agents = bots.filter { it.hidden != true }.distinctBy { it.id }
     agents.groupBy { it.name.trim().lowercase() }.values.forEach { sameName ->
         if (sameName.size < 2) return@forEach
         sameName.sortedBy { it.id }.forEachIndexed { index, agent ->
@@ -1116,7 +1121,7 @@ private fun GroupTileFrame(
     Column(
         modifier = (when {
             !preview?.text.isNullOrBlank() -> Modifier.width(204.dp)
-            else -> Modifier.width(76.dp)
+            else -> Modifier.width(96.dp * LocalDensity.current.fontScale.coerceIn(1f, 2f))
         })
             .clip(RoundedCornerShape(18.dp))
             .clickable(role = Role.Button, onClick = onClick)
@@ -1127,11 +1132,11 @@ private fun GroupTileFrame(
         Box(modifier = Modifier.size(64.dp), contentAlignment = Alignment.Center, content = content)
         Text(
             text = label,
-            fontSize = CompanionType.detail,
+            fontSize = CompanionType.content,
             fontWeight = listWeight(preview?.unread == true),
             color = labelColor,
             textAlign = TextAlign.Center,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         ThreadPreview(preview)
@@ -1151,7 +1156,7 @@ private fun ChatRow(
     onClick: () -> Unit,
 ) {
     val chat = summary.chat
-    val subtitle = directoryLabel ?: chat.subtitle
+    val subtitle = directoryLabel ?: chat.rosterDetail
     val rows = LocalThreadRows.current
     val row = if (previewBelow) null else rows[chat.threadId]
     val count = if (previewBelow) 0 else rows.rosterUnread(chat, collapsed)
@@ -1165,22 +1170,23 @@ private fun ChatRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = MIN_TOUCH_TARGET)
             .unreadState(unread)
             .padding(start = CompanionSpacing.section),
-        verticalAlignment = Alignment.Top,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
             modifier = Modifier
                 .weight(1f)
                 .padding(end = if (narrowActions) 4.dp else 16.dp),
             horizontalArrangement = Arrangement.spacedBy(CompanionSpacing.row),
-            verticalAlignment = Alignment.Top,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             ChatAvatar(
                 chat = chat,
                 size = 42.dp,
                 state = face,
-                modifier = Modifier.padding(top = 5.dp),
+                modifier = Modifier,
             )
 
             Column(
@@ -1192,10 +1198,10 @@ private fun ChatRow(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        val line = if (narrowActions) Modifier.fillMaxWidth() else Modifier.align(Alignment.CenterVertically)
+                        val line = if (subtitle.isEmpty() || narrowActions) Modifier.fillMaxWidth() else Modifier.align(Alignment.CenterVertically)
                         Text(
                             text = chat.name,
-                            fontSize = CompanionType.title,
+                            fontSize = CompanionType.content,
                             fontWeight = listWeight(unread),
                             color = listColor(unread),
                             maxLines = 2,

@@ -38,17 +38,21 @@ export function createTraceService(deps: TraceServiceDeps) {
   }
 
   /** Visible roots, newest first, each limited to the turns in threads the viewer may see. */
-  async function roots(from: number, to: number, visible: (threadId: string) => boolean): Promise<TurnNode[]> {
+  async function roots(from: number, to: number, visible: (threadId: string) => boolean, view: "list" | "detail"): Promise<TurnNode[]> {
     const rows = await ledgerRows(deps.dataDir, from - LINK_SLACK_MS, to + LINK_SLACK_MS);
+    const inRange = (at: number) => at >= from && at <= to;
     const prune = (node: TurnNode) => { node.children = node.children.filter((child) => visible(child.threadId)); node.children.forEach(prune); };
     return linkTurns(rows, deps.recorder.liveTurns(), deps.liveBot)
-      .filter((root) => root.startedAt >= from && root.startedAt <= to && visible(root.threadId))
+      .filter((root) => {
+        const matches = inRange(root.bookedAt ?? root.startedAt) || (view === "detail" && inRange(root.startedAt));
+        return matches && visible(root.threadId);
+      })
       .map((root) => { prune(root); return root; })
       .sort((a, b) => b.startedAt - a.startedAt);
   }
 
   async function list(range: { from: Date; to: Date }, page: { offset: number; limit: number }, visible: (threadId: string) => boolean): Promise<TraceList> {
-    const found = await roots(range.from.getTime(), range.to.getTime(), visible);
+    const found = await roots(range.from.getTime(), range.to.getTime(), visible, "list");
     const totals = emptyTotals();
     const at = now();
     const summaries: TraceRootSummary[] = [];
@@ -62,11 +66,11 @@ export function createTraceService(deps: TraceServiceDeps) {
     return { from: range.from.toISOString(), to: range.to.toISOString(), totals, roots: summaries, ...(next < found.length ? { next } : {}) };
   }
 
-  /** The tree of the root holding `id`, which names a root or any turn under one; `around` is when it ran. */
+  /** The tree containing `id`. Lists send the posting time, older clients and live traces use the start time. */
   async function detail(id: string, around: number | null, visible: (threadId: string) => boolean): Promise<TraceDetail | null> {
     const at = now();
     const center = around ?? at;
-    const found = await roots(center - LINK_SLACK_MS, Math.min(at, center + DAY_MS), visible);
+    const found = await roots(center - LINK_SLACK_MS, Math.min(at, center + DAY_MS), visible, "detail");
     // The id is minted with encodeURIComponent (build.ts), so it is decoded here into the raw `thread:turn` key the tree
     // was built with. A malformed escape names no root, which is the same answer as an id that matches nothing.
     let key: string;

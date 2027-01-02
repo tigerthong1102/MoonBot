@@ -55,9 +55,7 @@ export function PublishedPageCard({ message }: { message: Message }) {
             {copied === "copied" ? <Check size={14} /> : <Copy size={14} />}
             {t(copied === "copied" ? "chat.page.copied" : "chat.page.copyLink")}
           </button>
-          <button type="button" onClick={() => openPage(card.url!)} className={cn(ASK_CHIP, ASK_CHIP_IDLE)}>
-            <ArrowUpRight size={14} />{t("chat.page.open")}
-          </button>
+          <button type="button" onClick={() => openPage(card.url!)} className={cn(ASK_CHIP, ASK_CHIP_IDLE)} title={t("chat.page.open")} data-compact-action=""><ArrowUpRight size={14} aria-hidden="true" /><span className="sr-only">{t("chat.page.open")}</span></button>
           <button type="button" onClick={() => void unpublish()} disabled={busy} className={cn(ASK_CHIP, ASK_CHIP_IDLE)}>
             {busy ? <Loader2 size={14} className="animate-spin" /> : <X size={14} />}{t("chat.page.unpublish")}
           </button>

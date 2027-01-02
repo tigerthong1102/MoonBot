@@ -1,3 +1,5 @@
+import { ActionIcon } from "@/components/ActionIcon";
+import { annotationKey, keyHint, useAnnotationKeys } from "@/lib/annotation-shortcuts";
 import { Select } from "../Select";
 import { ReviewNotes, selectedComments } from "./ReviewNotes";
 import { useCopyFeedback } from "@/lib/copy-text";
@@ -30,6 +32,7 @@ export function ElementEvidencePicker({ ref, draftId, portable, pick, close, thr
   close: () => void;
 }) {
   const [, refresh] = useReducer(n => n + 1, 0);
+  const shortcuts = useAnnotationKeys();
   const notes = tray.notes;
   const notify = () => { tray.changed?.(); refresh(); };
   const [to, setTo] = useState("");
@@ -159,9 +162,11 @@ export function ElementEvidencePicker({ ref, draftId, portable, pick, close, thr
     setPhase("review");
   }
   return <div className="absolute inset-0 z-20 flex flex-col items-start" onKeyDown={event => {
-    if (!event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey &&
-        event.target === surface.current && switchTool && ["g", "d"].includes(event.key.toLowerCase())) {
-      event.preventDefault(); switchTool(event.key.toLowerCase() === "g" ? "element" : "pen");
+    const key = annotationKey(event);
+    if (event.target === surface.current && switchTool && (key === shortcuts.element || key === shortcuts.pen)) {
+      event.preventDefault();
+      event.stopPropagation();
+      switchTool(key === shortcuts.element ? "element" : "pen");
     }
     if (event.key === "Escape" && !adding.current) { event.preventDefault(); close(); }
   }}>
@@ -203,8 +208,8 @@ export function ElementEvidencePicker({ ref, draftId, portable, pick, close, thr
     <div className="relative m-2 max-h-[calc(100%_-_1rem)] w-[min(26rem,95%)] overflow-auto rounded-xl border border-hairline bg-card p-3 text-sm text-ink shadow-lg">
       <p role="status" className="break-words font-medium">{recipient} · {t(phase === "waiting" || phase === "adding" ? "studio.working" : phase === "pick" ? "browser.evidence.pick" : "browser.evidence.add")}</p>
       {phase === "pick" && switchTool && <div className="mt-1 flex gap-3 text-xs text-ink-secondary">
-        <button type="button" onClick={() => switchTool("element")}>{t("browser.point.element")} · G</button>
-        <button type="button" onClick={() => switchTool("pen")}>{t("browser.annotate.pen")} · D</button>
+        <button type="button" aria-keyshortcuts={shortcuts.element} onClick={() => switchTool("element")}>{keyHint(t("browser.point.element"), shortcuts.element)}</button>
+        <button type="button" aria-keyshortcuts={shortcuts.pen} onClick={() => switchTool("pen")}>{keyHint(t("browser.annotate.pen"), shortcuts.pen)}</button>
       </div>}
       {phase === "review" && <div className="my-2 flex flex-wrap gap-3 text-xs">
         <label><input type="checkbox" checked={details} onChange={e => { tray.details = e.currentTarget.checked; notify(); }} /> {t("engineSetup.details")}</label>
@@ -237,7 +242,7 @@ export function ElementEvidencePicker({ ref, draftId, portable, pick, close, thr
             </> : <button type="button" data-note-edit disabled={!!editing} onClick={event => {
               setEditing(n);
               event.currentTarget.closest("article")?.querySelector("textarea")?.focus();
-            }}>{t("email.edit")}</button>}
+            }} title={t("email.edit")}><ActionIcon label={t("email.edit")} name="Pencil" /></button>}
           </div>}
         </div>
         <Evidence capture={n.before} context={details ? formatNote(n, true) : undefined} label={t("activity.before")} />
@@ -275,7 +280,7 @@ export function ElementEvidencePicker({ ref, draftId, portable, pick, close, thr
           <button type="button" disabled={!notes.some(n => !n.accepted || showSent)} onClick={clipboard.copy}>{t(clipboard.state === "copied" ? "code.copied" : clipboard.state === "failed" ? "common.copyFailed" : "common.copy")}</button>
           <button type="button" disabled={notes.length - sentCount + recovered.length >= POINT_LIMITS.perMessage} onClick={() => { setEditing(undefined); restore(undefined); setError(undefined); setPhase("pick"); }}>+ {t("browser.evidence.pick")}</button>
         </>}
-        <button type="button" className="rounded-md px-2 py-1 hover:bg-inset" onClick={close}>{t("common.close")}</button>
+        <button type="button" className="rounded-md px-2 py-1 hover:bg-inset" onClick={close} title={t("common.close")}><ActionIcon label={t("common.close")} name="X" /></button>
       </div>
     </div>
   </div>;

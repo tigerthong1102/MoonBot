@@ -17,12 +17,16 @@ export async function recoveryCodes(env: Env, userId: string) {
   return { backupCodes, backups: JSON.stringify(hashes) };
 }
 
-export async function enrollment(env: Env, userId: string, email: string) {
+export async function authenticatorSetup(env: Env, userId: string, email: string) {
   const secret = generateRandomString(32);
   const totpURI = createOTP(secret).url("StartupBot", email);
   const key = await digest(env, "totp", userId);
   const sealed = await symmetricEncrypt({ key, data: secret });
-  return { totpURI, sealed, ...await recoveryCodes(env, userId) };
+  return { totpURI, sealed };
+}
+
+export async function enrollment(env: Env, userId: string, email: string) {
+  return { ...await authenticatorSetup(env, userId, email), ...await recoveryCodes(env, userId) };
 }
 
 export async function matchingCounter(env: Env, userId: string, sealed: string, code: string) {

@@ -1,6 +1,13 @@
 package com.openmausbot.companion.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,8 +37,15 @@ internal class PhoneDraftDictation(
     private var base: String? by mutableStateOf(null)
     private var current: (() -> Boolean)? = null
     val active: Boolean get() = base != null
+    val starting get() = engine.isStarting
     var error by mutableStateOf<String?>(null)
         private set
+
+    internal val owner get() = draft
+
+    fun denied() {
+        if (!active) error = SpeechDictation.MIC_DENIED_MESSAGE
+    }
 
     fun start(allowed: () -> Boolean) {
         if (active || !allowed() || !engine.startIsolated(words)) return
@@ -73,4 +87,55 @@ internal class PhoneDraftDictation(
             cancel()
         }
     }
+}
+
+internal class PhoneMicPermission {
+    private class Request(val owner: MutableState<String>, val text: String)
+    private var request by mutableStateOf<Request?>(null)
+    var result by mutableStateOf<Boolean?>(null)
+        private set
+    val waiting get() = request != null
+
+    fun ask(mic: PhoneDraftDictation, controller: MicPermissionController) {
+        if (waiting || mic.active) return
+        val next = Request(mic.owner, mic.owner.value)
+        request = next
+        controller.ensure { if (request === next) result = it }
+    }
+
+    fun resume(mic: PhoneDraftDictation, hasPermission: () -> Boolean, allowed: () -> Boolean) {
+        val pending = request ?: return
+        val granted = result ?: return
+        cancel()
+        if (pending.owner !== mic.owner || pending.text != mic.owner.value || !allowed()) return
+        if (granted && hasPermission()) mic.start(allowed) else mic.denied()
+    }
+
+    fun cancel() {
+        request = null
+        result = null
+    }
+}
+
+@Composable
+internal fun rememberPhoneMicPermission(vararg owners: Any?): PhoneMicPermission {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val permission = remember(lifecycle, *owners) { PhoneMicPermission() }
+    DisposableEffect(permission) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) permission.cancel()
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            permission.cancel()
+        }
+    }
+    LaunchedEffect(permission, permission.result) {
+        if (permission.result != null) {
+            delay(3000)
+            permission.cancel()
+        }
+    }
+    return permission
 }

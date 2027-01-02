@@ -1,0 +1,18 @@
+<resources>
+    <string name="billing_title">แพ็กเกจและการเรียกเก็บเงิน</string>
+    <string name="billing_current">แพ็กเกจปัจจุบัน · %1$s</string>
+    <string name="billing_active">แพ็กเกจปัจจุบัน</string>
+    <string name="billing_inactive">ไม่มีแพ็กเกจที่ใช้งานอยู่</string>
+    <string name="billing_monthly">%1$d USD ต่อเดือน</string>
+    <string name="billing_terms">ราคาเป็นดอลลาร์สหรัฐ ยังไม่รวมภาษี โปรดตรวจสอบการเปลี่ยนแปลงในเบราว์เซอร์ก่อนยืนยัน</string>
+    <string name="billing_choose">เลือก %1$s</string>
+    <string name="billing_upgrade">อัปเกรดเป็น %1$s</string>
+    <string name="billing_downgrade">ดาวน์เกรดเป็น %1$s</string>
+    <string name="billing_resume">ชำระเงินต่อ</string>
+    <string name="billing_manage_plan">จัดการแพ็กเกจ</string>
+    <string name="billing_manage">ดูใบแจ้งหนี้</string>
+    <string name="billing_loading">กำลังตรวจสอบแพ็กเกจปัจจุบัน…</string>
+    <string name="billing_unavailable">ยืนยันแพ็กเกจปัจจุบันไม่ได้</string>
+    <string name="billing_opening">กำลังเปิดหน้าการเรียกเก็บเงิน…</string>
+    <string name="billing_failed">เปิดหน้าการเรียกเก็บเงินไม่ได้ โปรดรีเฟรชข้อมูลแพ็กเกจแล้วลองอีกครั้ง</string>
+</resources>

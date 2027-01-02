@@ -1,9 +1,46 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "@/lib/i18n";
+import { addSettledUsage, tokenCoverage } from "../../shared/task-usage";
+import { taskTokenLabel, tokenTotalLabel } from "./usage";
 
 import { botUsage, cachedInput, cachedUsageNote, headlineTokens, tokensColumnLabel, contextChip, contextDetail, contextShare, costCaption, formatTaskTokens, formatTokens, formatUsd, uncachedInput, lastTurnDetail, sumUsage, usageChip, usageDetail } from "./usage";
 
 describe("usage formatting", () => {
+  it("preserves the registry shape for complete counts and recognizes a measured zero after reload", () => {
+    const turn = { input: 12, output: 3, cachedInput: 2, costUsd: 0.01 };
+    const full = addSettledUsage(undefined, turn);
+    expect(JSON.stringify(full)).toBe(JSON.stringify({ ...turn, turns: 1, lastTurn: turn }));
+    const zero = addSettledUsage(full, { input: 0, output: 0, costUsd: null });
+    expect(tokenCoverage(JSON.parse(JSON.stringify(zero)))).toBe("complete");
+    expect(zero.lastTurn?.tokenCoverage).toBe("complete");
+    const gap = addSettledUsage(full, { costUsd: null });
+    const resumed = addSettledUsage(gap, turn);
+    expect(tokenCoverage(resumed)).toBe("partial");
+    expect(tokenCoverage(resumed.lastTurn!)).toBe("complete");
+  });
+
+  it("keeps measured zeros separate from absent turns and never rounds a lower bound up", () => {
+    const zero = addSettledUsage(undefined, { input: 0, output: 0, costUsd: null });
+    const missing = addSettledUsage(undefined, { costUsd: null });
+    expect(usageChip(zero)).toBe("0 input");
+    expect(usageChip(missing)).toBe("—");
+    expect(usageChip({ ...missing, costUsd: 0.6 })).toBe(formatUsd(0.6));
+    expect(usageChip(addSettledUsage(undefined, { input: 8, output: 5, partial: true, costUsd: 0.1 }))).toBe(formatUsd(0.1));
+    expect(usageDetail(missing)).toBe("—");
+    expect(usageChip({ input: 0, output: 0, turns: 2, costUsd: null })).toBe("—");
+    expect(usageChip(sumUsage([missing, missing]))).toBe("—");
+    expect(usageChip(sumUsage([zero, missing]))).toBe("≥ 0 input");
+    const first = addSettledUsage(undefined, { input: 1_599, output: 5, partial: true, costUsd: null });
+    expect(usageChip(first)).toBe("≥ 1,599 input");
+    expect(taskTokenLabel(first)).toBe("≥ 1,604 tok");
+    const second = addSettledUsage(first, { input: 1, output: 2, costUsd: null });
+    expect(usageDetail(second)).toBe("≥ 1,600 input (cached + uncached) · ≥ 7 output");
+    expect(lastTurnDetail(second)).toBe("Last message: 1 input (cached + uncached) · 2 output");
+    expect(tokenTotalLabel(sumUsage([second, missing]))).toBe("≥ 1,607");
+    expect(usageChip(addSettledUsage(zero, { costUsd: null }))).toBe("≥ 0 input");
+    expect(usageChip(addSettledUsage(missing, { input: 12, output: 3, costUsd: null }))).toBe("≥ 12 input");
+  });
+
   it("keeps output independent of the input headline, including a fully cached turn", () => {
     const usage = { input: 2048, cachedInput: 2048, output: 3, turns: 1, costUsd: null };
     expect(usageChip(usage)).toBe("0 uncached");

@@ -1,4 +1,5 @@
 // Modified for StartupBot.
+import { ActionIcon } from "@/components/ActionIcon";
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy, Laptop, Pause, Pencil, Play, RotateCw, Trash2, X } from "lucide-react";
 
@@ -59,10 +60,14 @@ export function AutomationPanel({ automation, focusedRunId, sentence, onClose, o
   // Shown only on Show: More is opened for Recent calls, often on a shared screen.
   const [secretShown, setSecretShown] = useState(false);
   const [secretCopied, setSecretCopied] = useState(false);
+  useEffect(() => {
+    if (!secretCopied) return;
+    const timer = setTimeout(() => setSecretCopied(false), 1_800);
+    return () => clearTimeout(timer);
+  }, [secretCopied]);
   const copySecret = async (secret: string) => {
     if (await copyText(secret) !== "copied") { actions.setError(t("automations.address.copyFailed")); return; }
     setSecretCopied(true);
-    setTimeout(() => setSecretCopied(false), 1_800);
   };
 
   return (
@@ -122,7 +127,11 @@ export function AutomationPanel({ automation, focusedRunId, sentence, onClose, o
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1" data-secret={secretShown ? "shown" : "masked"}>
                     <span className="min-w-0 break-all font-mono text-[11px]">{t("automations.address.secret", { secret: secretShown ? credential.secret : "••••••••" })}</span>
                     <button type="button" aria-label={t(secretShown ? "automations.address.hideSecretLabel" : "automations.address.showSecretLabel")} onClick={() => setSecretShown((shown) => !shown)} className="rounded-md px-1.5 py-0.5 font-medium text-ink hover:bg-raised">{t(secretShown ? "automations.address.hideSecret" : "automations.address.revealSecret")}</button>
-                    <button type="button" aria-label={t("automations.address.copySecretLabel")} onClick={() => void copySecret(credential.secret)} className="rounded-md px-1.5 py-0.5 font-medium text-ink hover:bg-raised">{secretCopied ? t("automations.address.copied") : t("automations.address.copySecret")}</button>
+                    <button type="button" aria-label={t("automations.address.copySecretLabel")} onClick={() => void copySecret(credential.secret)} className="rounded-md px-1.5 py-0.5 font-medium text-ink hover:bg-raised" title={t("automations.address.copySecretLabel")} data-compact-action="">
+                      <span role="status">
+                        <ActionIcon label={secretCopied ? t("automations.address.copied") : t("automations.address.copySecret")} name={secretCopied ? "Check" : "Copy"} />
+                      </span>
+                    </button>
                   </div>
                 ) : <p className="break-all font-mono text-[11px]">{t("automations.address.secretUnknown")}</p>}
                 <p>{t("automations.address.header")}</p>
@@ -181,7 +190,7 @@ export function AutomationPanel({ automation, focusedRunId, sentence, onClose, o
       <div className="grid grid-cols-2 gap-2 border-t border-hairline/40 px-5 py-3.5">
         <button type="button" disabled={Boolean(actions.busy)} onClick={() => void actions.runNow(automation)} className={cn(BUTTON, "bg-accent text-accent-ink hover:brightness-110")}><Play size={14} />{actions.busy === `run:${automation.id}` ? t("automations.starting") : t("automations.runNow")}</button>
         {status.state !== "done" && <button type="button" disabled={Boolean(actions.busy)} onClick={() => void actions.toggle(automation)} className={cn(BUTTON, "border border-hairline/50 bg-control text-ink hover:bg-raised-hover")}>{automation.enabled ? <Pause size={14} /> : <Play size={14} />}{automation.enabled ? t("automations.pause") : t("automations.resume")}</button>}
-        <button type="button" onClick={onEdit} className={cn(BUTTON, "text-ink hover:bg-raised")}><Pencil size={14} />{t("automations.edit")}</button>
+        <button type="button" onClick={onEdit} className={cn(BUTTON, "text-ink hover:bg-raised")} title={t("automations.edit")} data-compact-action=""><Pencil size={14} aria-hidden="true" /><span className="sr-only">{t("automations.edit")}</span></button>
         <button type="button" disabled={Boolean(actions.busy)} onClick={() => void actions.remove(automation, t("automations.deleteConfirm", { sentence })).then((gone) => { if (gone) onDeleted(); })} className={cn(BUTTON, "text-danger hover:bg-danger/10")}><Trash2 size={14} />{t("automations.delete")}</button>
       </div>
     </aside>

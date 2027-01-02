@@ -25,6 +25,16 @@ export function lastPreviewable<T extends { kind: string; helperFollowup?: Messa
   return messages?.findLast((message) => !message.helperFollowup && !isReceipt(message) && message.kind !== "screen" && !isSavedToThreadLine(message as { tool?: { nameCode?: string } }));
 }
 
+function isAgentIntro(message: Message): boolean {
+  return message.role === "bot" && (message.helperIntro === true ||
+    (message.kind === "text" && (message.initialGreeting === true || message.setupOffer === true || message.setupChoices !== undefined)));
+}
+
+export function agentListPreview(messages: Message[]): Message[] {
+  const last = lastPreviewable(messages);
+  return last && isAgentIntro(quotedLine(messages, last, false)) ? messages.filter(m => !isAgentIntro(m)) : messages;
+}
+
 export function botPreview(bot: Bot, visible: Message[], instances: InstanceInfo[], advanced: boolean): string {
   if (bot.activity === "waiting-on-you") return waitingPreview(visible);
   if (bot.waitingForTeammates) return t("sidebar.preview.waitingOnTeammate");

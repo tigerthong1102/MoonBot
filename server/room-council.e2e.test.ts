@@ -5,7 +5,7 @@ import { fixtureApi } from "../scripts/testing/preview-fixture.ts";
 import { readUsage } from "./usage-ledger.ts";
 import { openSse, type SseRecorder } from "./testing/sse.ts";
 
-it("runs independent ballots, the optional critique and the chair from a real room send", async () => {
+it("runs independent ballots, the optional critique and the chair from a real room send", async ({ onTestFinished }) => {
   const models = ["gpt-council", "claude-council", "grok-council"];
   const calls: Array<{ model: string; prompt: string }> = [];
   let onBallot: (() => Promise<unknown>) | undefined;
@@ -14,7 +14,7 @@ it("runs independent ballots, the optional critique and the chair from a real ro
   let firstUnmeteredRequests: typeof calls | undefined;
   const provider = createServer(async (req, res) => {
     res.setHeader("content-type", "application/json");
-    if (req.url === "/v1/models") return res.end(JSON.stringify({ data: [...models, "claude-second"].map(id => ({ id })) }));
+    if (req.url === "/v1/models") return res.end(JSON.stringify({ data: [...models, "claude-second", "custom-text"].map(id => ({ id })) }));
     if (req.url !== "/v1/chat/completions") return res.writeHead(404).end();
     let raw = "";
     for await (const chunk of req) raw += chunk;
@@ -31,6 +31,11 @@ it("runs independent ballots, the optional critique and the chair from a real ro
       choices: [{ message: { content: `${stage} from ${body.model}` }, finish_reason: "stop" }] }));
   });
   await new Promise<void>(r => provider.listen(0, "127.0.0.1", r));
+  onTestFinished(async () => {
+    const closed = new Promise<void>(resolve => provider.close(() => resolve()));
+    provider.closeAllConnections();
+    await closed;
+  });
   const address = provider.address();
   if (!address || typeof address === "string") throw new Error("missing fixture port");
   const host = await launchVerificationServer();
@@ -62,6 +67,7 @@ it("runs independent ballots, the optional critique and the chair from a real ro
     )).toBe(true);
     expect(calls).toHaveLength(0);
     events = await openSse(`${host.info.url}/api/events`, { origin: host.info.url });
+    const councilStart = new Date();
     const briefPath = "/api/groups/" + group.id + "/tasks/" + group.threadId;
     const owner = await api("PATCH", briefPath, { kenBrief: { at: 0, progress: "Plan D", blocker: "Dock not available", next: "Verify shift" } });
     await send("/council --critique Should we launch?");
@@ -72,7 +78,7 @@ it("runs independent ballots, the optional critique and the chair from a real ro
     }, { timeout: 10000 }).toBe("synthesized");
     const done = await events.until(frame => frame.kind === "group" && frame.group.id === group.id && !frame.group.working && frame.group.usage?.turns === 7);
     expect(done.group.usage).toMatchObject({ input: 70, output: 35, turns: 7 });
-    const councilRows = readUsage(host.info.dataDir, { from: new Date(Date.now() - 60_000), to: new Date() })
+    const councilRows = readUsage(host.info.dataDir, { from: councilStart, to: new Date() })
       .filter(row => row.model.endsWith("-council"));
     expect(councilRows).toHaveLength(7);
     expect(calls).toHaveLength(7);
@@ -129,6 +135,7 @@ it("runs independent ballots, the optional critique and the chair from a real ro
     const saved = await api("PATCH", statusPath, { kenBrief });
     expect(saved.task.kenBrief.at).toBeGreaterThan(0);
     await expect(api("PATCH", statusPath, { kenBrief })).rejects.toThrow();
+    const boardStart = new Date();
     await phone("POST", `/api/groups/${board.id}/messages`, { text: "/council --board Reassign the work?", threadId: board.threadId, sendId: "board_fixture_review" });
     await expect.poll(async () => (await api("GET", `/api/threads/${board.threadId}/messages`)).messages.some(
       (m: { text?: string; from?: { botId: string } }) => m.from?.botId === ken.id && m.text?.includes("final from gpt-council")), { timeout: 10000 }).toBe(true);
@@ -140,8 +147,34 @@ it("runs independent ballots, the optional critique and the chair from a real ro
     expect(boardCalls.filter(c => c.model === models[0])).toHaveLength(1);
     expect(boardCalls[4]?.prompt).toContain("strongest dissent");
     expect(boardCalls.every(c => !c.prompt.includes("Another question"))).toBe(true);
-    expect(readUsage(host.info.dataDir, { from: new Date(Date.now() - 60_000), to: new Date() })
-      .filter(row => row.threadId === board.threadId && (row.model.endsWith("-council") || row.model === "claude-second"))).toHaveLength(5);
+    const settled = await events.until(frame => frame.kind === "group" && frame.group.id === board.id &&
+      !frame.group.working && frame.group.usage?.turns === 5);
+    expect(settled.group.usage).toMatchObject({ input: 50, output: 25, turns: 5 });
+    const boardRows = readUsage(host.info.dataDir, { from: boardStart, to: new Date() })
+      .filter(row => row.threadId === board.threadId && (row.model.endsWith("-council") || row.model === "claude-second"));
+    expect(boardRows).toHaveLength(5);
+    expect(boardRows.every(row => row.usageId && row.input === 10 && row.output === 5)).toBe(true);
+    expect(new Set(boardRows.map(row => row.usageId)).size).toBe(5);
+    expect(boardRows.map(row => row.model).sort()).toEqual(boardCalls.map(c => c.model).sort());
+    const { bot: specialist } = await api("POST", "/api/bots", { name: "Specialist", councilAdvisor: true, useDefaults: false,
+      modelSelection: { instanceId: "openaiCompat", model: "custom-text" } });
+    const wider = [...members, specialist.id];
+    const assignments = { [specialist.id]: "Stress test creditors", [ids[2]!]: "Assess backlog" };
+    const expand = { expectedMemberIds: members, memberIds: wider, expectedKenBoardIds: seats, kenBoardIds: wider,
+      expectedKenBoardTasks: {}, kenBoardTasks: assignments };
+    const revised = await api("PATCH", "/api/groups/" + board.id, expand);
+    expect(revised.group).toMatchObject({ kenBoardIds: wider, kenBoardTasks: assignments, kenBoardState: "ready" });
+    const reopened = (await api("GET", "/api/bots?messages=0")).groups.find((room: { id: string }) => room.id === board.id);
+    expect(reopened.kenBoardTasks).toEqual(assignments);
+    await expect(api("PATCH", "/api/groups/" + board.id, { ...expand, expectedMemberIds: wider, expectedKenBoardIds: wider,
+      kenBoardTasks: {} })).rejects.toThrow();
+    await phone("POST", "/api/groups/" + board.id + "/messages", { text: "/council --board Review margins?",
+      threadId: board.threadId, sendId: "board_expanded_review" });
+    await events.until(frame => frame.kind === "group" && frame.group.id === board.id && !frame.group.working && frame.group.usage?.turns === 14);
+    const expanded = calls.filter(c => c.prompt.includes("Review margins?"));
+    expect(expanded).toHaveLength(9);
+    expect(expanded.filter(c => c.prompt.includes("Stress test creditors")).map(c => c.model)).toEqual(["custom-text", "custom-text", models[0]]);
+    expect(expanded.filter(c => c.prompt.includes("Assess backlog")).map(c => c.model)).toEqual([models[2], models[2], models[0]]);
     const { bot: second } = await api("POST", "/api/bots", { name: "Studio lead", modelSelection: { instanceId: "openaiCompat", model: models[0] } });
     await api("PATCH", `/api/bots/${second.id}`, { title: "CEO" });
     const studio = { kind: "member", botId: second.id };
@@ -153,6 +186,7 @@ it("runs independent ballots, the optional critique and the chair from a real ro
       (m: { text?: string; from?: { botId: string } }) => m.from?.botId === second.id && m.text?.includes("final from gpt-council")), { timeout: 10000 }).toBe(true);
     const studioCalls = calls.filter(c => c.prompt.includes("Studio workload?"));
     expect(studioCalls).toHaveLength(5);
+    expect(studioCalls.every(c => !c.prompt.includes("Assess backlog"))).toBe(true);
     expect(studioCalls.every(c => !c.prompt.includes("Expired certificate"))).toBe(true);
     expect(studioCalls.every(c => !c.prompt.includes("Reassign the work?"))).toBe(true);
     onBallot = () => api("PATCH", statusPath, { kenBrief: { ...saved.task.kenBrief, blocker: "Replacement quote pending" } });
@@ -184,5 +218,5 @@ it("runs independent ballots, the optional critique and the chair from a real ro
     expect(unmetered).toEqual(firstUnmeteredRequests);
     expect(unmetered).toHaveLength(1);
     expect(unmetered[0]?.prompt).toContain("Give your independent answer");
-  } finally { events?.close(); await host.close(); provider.closeAllConnections(); await new Promise<void>(r => provider.close(() => r())); }
+  } finally { events?.close(); await host.close(); }
 }, 90000);

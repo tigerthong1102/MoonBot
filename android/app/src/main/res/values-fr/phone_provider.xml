@@ -1,4 +1,8 @@
 <resources>
+    <string name="plus_api_fallback">API de secours</string>
+    <string name="plus_api_fallback_hint">Pour cette discussion uniquement. Une fois le quota épuisé, une nouvelle discussion via API s’ouvre avant l’envoi. Rien n’est transféré. Des frais d’API peuvent s’appliquer.</string>
+    <string name="plus_image_model">Choisissez un modèle compatible avec les images.</string>
+    <string name="plus_image_limit">Les pièces jointes dépassent la limite. Retirez un fichier ou utilisez des photos plus petites.</string>
     <string name="phone_provider_incomplete">Réponse incomplète</string>
     <string name="phone_provider_too_long">Le message est trop long. Raccourcissez-le ou effacez la discussion.</string>
     <string name="phone_provider_key">Clé API</string>

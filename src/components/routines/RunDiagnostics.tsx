@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { t } from "@/lib/i18n";
 import { WorkflowDisclosure } from "../skill-burger/WorkflowDisclosure";
 import type { RoutineRun } from "@/lib/routines";
@@ -34,6 +35,6 @@ export function RunDiagnostics({ run }: { run: RoutineRun }) {
   return <WorkflowDisclosure title={t("settings.app.diagnostics")}>
     <pre className="my-2 overflow-x-auto whitespace-pre-wrap break-all">{report}</pre>
     <a className="text-accent-text underline" download="startupbot-run-diagnostics.json"
-      href={"data:application/json;charset=utf-8," + encodeURIComponent(report)}>{t("attach.download")}</a>
+      href={"data:application/json;charset=utf-8," + encodeURIComponent(report)} title={t("attach.download")}><ActionIcon label={t("attach.download")} name="Download" /></a>
   </WorkflowDisclosure>;
 }

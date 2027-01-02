@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { useState } from "react";
 import { t } from "@/lib/i18n";
 import { memoryReview } from "@/lib/browser-memory";
@@ -13,7 +14,7 @@ export function BrowserMemoryReview({ text, change, busy }: { text:string; chang
       onClick={()=>setReview(open ? undefined : {source:text,selected:[]})}>{t("memory.browser.review")}</button>
     {undo?.to === text && <button type="button" disabled={busy} className="settings-quiet" style={{minHeight:44}} onClick={()=>{
       change(undo.from);setUndo(undefined);setReview(undefined);
-    }}>{t("common.undo")}</button>}
+    }} title={t("common.undo")}><ActionIcon label={t("common.undo")} name="Undo2" /></button>}
     {open && <div className="grid w-full min-w-0 gap-2 rounded-xl bg-inset p-3">
       <p role="status">{t(rows.length ? "memory.browser.choose" : "memory.browser.empty")}</p>
       {rows.map(({index,line,expired})=><label key={index} className="flex min-h-11 min-w-0 items-start gap-3 py-1">

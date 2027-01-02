@@ -11,6 +11,8 @@ final class CompanyPreview: @unchecked Sendable {
     private var details: [String: (revision: Int, registration: Any)] = [:]
     private var generation = 1
     private var interruptedRename = false
+    private var pausedCompany: String?
+    private var interruptedSave = false
     private var memories: [[String: Any]] = []
     private var memoryCompany: String?
     private var interruptedLists = 0
@@ -28,7 +30,8 @@ final class CompanyPreview: @unchecked Sendable {
         let third = arguments.contains("-company-duplicates") ? "Maple Studio · #1" : "Orchard Studio"
         companies = Array([["id": "one", "name": "Maple Studio"], ["id": "two", "name": second],
                            ["id": "three", "name": third]].prefix(count))
-        if arguments.contains("-company-memory") || arguments.contains("-company-memory-limit") || arguments.contains("-company-refresh-conflict") {
+        if arguments.contains("-company-memory") || arguments.contains("-company-memory-limit") ||
+            arguments.contains("-company-refresh-conflict") || arguments.contains("-company-pause-on-save") {
             memories = [["key": UUID().uuidString.lowercased(), "revision": 1, "kind": "note", "title": "Opening hours",
                          "note": "Weekdays only", "location": "", "approved": false, "companyIds": ["one"],
                          "workIds": ["goal:one"]]]
@@ -50,9 +53,10 @@ final class CompanyPreview: @unchecked Sendable {
         let profileAccess = arguments.contains("-company-review-profiles")
         let review = profileAccess || arguments.contains("-company-review-only")
         let manage = !review || profileAccess
-        let paused = arguments.contains("-company-paused")
+        let pauseOnSave = arguments.contains("-company-pause-on-save")
+        func paused(_ id: String) -> Bool { arguments.contains("-company-paused") || pausedCompany == id }
         let locked = arguments.contains("-company-live-plan")
-        let basic = locked || arguments.contains("-company-profiles-only") || arguments.contains("-company-rename-retry")
+        let basic = locked || pauseOnSave || arguments.contains("-company-profiles-only") || arguments.contains("-company-rename-retry")
         func eraseHistory() {
             generation += 1
             companies.removeAll()
@@ -68,7 +72,7 @@ final class CompanyPreview: @unchecked Sendable {
             return result
         }
         func record(_ id: String, _ name: String) -> (Int, String) {
-            var value: [String: Any] = ["id": id, "name": name, "revision": revisions[id] ?? 7, "goal": "Sample goal", "paused": paused,
+            var value: [String: Any] = ["id": id, "name": name, "revision": revisions[id] ?? 7, "goal": "Sample goal", "paused": paused(id),
                   "revoked": false, "stale": false, "registrationAvailable": manage, "available": [], "tasks": [],
                   "profilesOnly": basic, "renameAvailable": (basic && !locked) || (profileAccess && id != "two"), "pauseAvailable": !locked,
                   "hasRemaining": false, "competitors": []]
@@ -109,6 +113,17 @@ final class CompanyPreview: @unchecked Sendable {
             return record(id, name)
         }
         guard manage else { return disabled }
+        if pauseOnSave, !interruptedSave, action == "registrationSave" || action == "memorySave" {
+            interruptedSave = true
+            pausedCompany = id
+            revisions[id, default: 7] += 1
+            return (409, #"{"error":"opc_paused"}"#)
+        }
+        if action == "resume", pausedCompany == id, command.count == 4, command["revision"] as? Int == revisions[id] {
+            pausedCompany = nil
+            revisions[id, default: 7] += 1
+            return record(id, name)
+        }
         if action == "kenAsk", arguments.contains("-company-memory-limit"),
            command["memoryRevision"] as? String == "preview-2", command["question"] as? String == "What next?" {
             return (409, #"{"error":"opc_limit"}"#)
@@ -123,12 +138,12 @@ final class CompanyPreview: @unchecked Sendable {
                 memoryCompany = id
                 let options = companies.map { company -> [String: Any] in
                     let key = company["id"] ?? ""
-                    return ["id": key, "name": company["name"] ?? "", "paused": paused,
+                    return ["id": key, "name": company["name"] ?? "", "paused": paused(key),
                             "work": [["id": "goal:" + key, "title": "Launch"]]]
                 }
                 return json(["id": id, "companies": options, "items": memories.filter(assigned)])
             }
-            guard !paused else { return changed }
+            guard !paused(id) else { return changed }
             if action == "memoryDelete", let key = command["key"] as? String,
                let position = memories.firstIndex(where: { ($0["key"] as? String) == key && assigned($0) }),
                command["revision"] as? Int == memories[position]["revision"] as? Int {
@@ -169,7 +184,7 @@ final class CompanyPreview: @unchecked Sendable {
         case "registrationRead" where command.count == 3:
             if arguments.contains("-company-erased-before-save") { eraseHistory() }
         case "registrationSave" where command.count == 5:
-            guard !paused else { return (409, #"{"error":"opc_paused"}"#) }
+            guard !paused(id) else { return (409, #"{"error":"opc_paused"}"#) }
             guard command["revision"] as? Int == value.revision, let replacement = command["registration"] else { return changed }
             if arguments.contains("-company-conflict"), value.revision == 0 {
                 details[id] = (1, ["legalName": "Other edit", "number": "", "authority": "", "issuedOn": ""])

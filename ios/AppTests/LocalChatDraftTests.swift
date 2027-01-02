@@ -23,6 +23,25 @@ final class LocalChatDraftTests: XCTestCase {
         }
     }
 
+    @MainActor
+    func testUsageLabelsMatchTheVisibleDirectoryWithoutDisplayingIdentifiers() throws {
+        func agent(_ id: String, _ name: String) throws -> Bot {
+            let json = """
+            {"id":"\(id)","threadId":"thread","name":"\(name)","title":"","description":"","notifications":false,
+             "color":"blue","unread":false,"modelSelection":{"instanceId":"test","model":"test"},"createdAt":0}
+            """
+            return try JSONDecoder().decode(Bot.self, from: Data(json.utf8))
+        }
+        var sales = try agent("secret-z", "Research")
+        sales.section = "Sales"
+        var hidden = try agent("hidden", "Research")
+        hidden.hidden = true
+        let bots = try [sales, agent("secret-a", "RESEARCH"), hidden, agent("private", "Research"), agent("solo", "Writer")]
+        let expected = ["secret-z": "Research · #2 · Sales", "secret-a": "RESEARCH · #1", "solo": "Writer"]
+        XCTAssertEqual(EngineQuotaButton.botNames(bots), expected)
+        XCTAssertEqual(EngineQuotaButton.botNames(Array(bots.reversed())), expected)
+    }
+
     func testCompanyPickerKeepsDistinctTargetsWhenFilteringAndReorderingDuplicateNames() throws {
         var entries = (1...120).map { ["id": String(format: "%03d", $0), "name": "Mây Studio"] }
         entries.append(["id": "121", "name": "Hà Nội"])

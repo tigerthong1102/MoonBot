@@ -25,7 +25,10 @@ for(const language of Object.keys(names))it("Zalo connection, Unicode and direct
   shop.available(true);
   el("zaloShop").click();
   await vi.waitFor(()=>expect(panel.querySelector("input[type=password]")).toBeTruthy());
-  expect(el("zaloClose").textContent).toBe(language==="vi"?"Đóng":"Close");
+  expect(el("zaloClose").getAttribute("aria-label")).toBe(language==="vi"?"Đóng":"Close");
+  expect(el("zaloClose").title).toBe(el("zaloClose").getAttribute("aria-label"));
+  expect(el("zaloClose").querySelector("svg[aria-hidden=true]")).toBeTruthy();
+  expect(el("zaloClose").textContent).toBe("");
   expect(el("zaloTitle").textContent).toBe(language==="vi"?"StartupBot · Kết nối Zalo":"StartupBot · Connect Zalo");
   expect(panel.textContent).toContain(language==="vi"?"Mã Bot (Token)":"Bot token");
   expect(panel.textContent).not.toMatch(/�|Ä‘|á»|Ã¡|Æ¡/);

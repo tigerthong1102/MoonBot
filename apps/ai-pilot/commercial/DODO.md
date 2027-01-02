@@ -322,8 +322,12 @@ are never reassigned. Each payment can yield only one commission.
 
 To enroll new buyers in live Dodo, use the existing private referrals switch
 and publish a reviewed policy above version 1 with 1000 basis points, one
-paid period, no renewals, at least 30 days on hold, fraud review enabled and
-an explicit list of eligible AI plans. Until then, the private conversion
+paid period and no renewals for standard checkout affiliates. Use
+an explicit list of eligible AI plans. Use zero hold days and no manual review
+for immediate enrollment, or retain a compatible legacy policy with fraud
+review and at least 30 hold days for separate checkout affiliates. Other
+legacy policies stay outside this program. Neither eligible configuration
+delays a verified friend commission. Until then, the private conversion
 view tracks verified links and paid periods without promising a commission.
 The example ten-buyer, USD 10 credit milestone is a disabled preview. It
 counts distinct approved or paid buyers and excludes held or reversed amounts.
@@ -335,7 +339,17 @@ checkout links remain redeemable, subject to the same single-buyer slot.
 
 Use this private query for reconciliation. The inviter ID appears when the
 owner of the code opens Billing. A payment received earlier stays associated
-with the code and cannot be approved until that identity is verified.
+with the code. Billing credits each eligible payment once the issuer confirms
+that the code is active. A payout needs a verified owner.
+
+Deploy the account Worker before Billing. The private POST endpoint
+`/v1/referral-sources` uses both the profile and report keys. It resolves
+up to 50 codes with confirmed joins to internal account IDs. Keep its body
+and headers out of logs. Billing checks unconfirmed codes at startup and
+every five minutes, then reconciles previously confirmed codes hourly.
+Deletion in the gateway stops accrual immediately. Issuer-only deletion is
+applied on synchronization. A missing response keeps unconfirmed rewards out
+of the available balance without interrupting plan access.
 
 ```sql
 SELECT invitedBy, inviter, buyer, joined, review, payment, eligible, amount,
@@ -344,16 +358,26 @@ FROM ai_friend_conversions
 ORDER BY joined DESC, buyer, payment LIMIT 100;
 ```
 
-Use the admin commission queue to review flagged signup bursts, actual
-payment evidence, related accounts and any refund or dispute before approval.
-A common network alone is insufficient to decline a referral. Recheck the
-current retained amount before recording an external payment. Reconcile
-recoveries separately. Disabling enrollment leaves existing policy history
-and payment adjustments intact. Leave both databases in place on rollback.
+Friend referrals earn 10% on each eligible confirmed purchase and every
+eligible paid renewal, with no period limit. Checkout affiliate period
+settings only govern checkout referrals. The payment ID protects against
+duplicate provider delivery in the grant transaction. Earlier payments are
+not replayed. A signup burst flag is informational.
+Existing affiliate arrangements retain their own hold, approval and batch rules.
+Refunds, disputes, account retirement and chargebacks still affect the balance.
+Commission adjustments use the retained eligible amount.
+
+The first friend withdrawal requires USD 200, tracked by recorded payouts for
+the same affiliate. Later withdrawals have no minimum. Never combine legacy
+and friend commissions in one batch. Friend payouts remain disabled while the
+identity verification and AML integration is deferred. Enabling them will
+require trusted current verification of the payout beneficiary, AML clearance
+and two-factor authentication. User-supplied verification flags are ignored.
+The statement and dashboard do not initiate a bank transfer.
 
 ### Private referral status
 
-The account Worker can read the current plan and commission state through
+The account Worker can read the plan, earned commission, balance and minimum in USD cents through
 POST /internal/friend-report. Configure STARTUPBOT_FRIEND_REPORT_KEY separately
 from the profile key on both services. Use a random secret of at least 32
 characters, restrict proxy access to the issuer and never log headers or bodies.
@@ -363,7 +387,6 @@ buyer IDs, addresses, prices, purchase references or invoice data.
 The account service selects members from verified joins before calling Billing.
 
 An active, unfrozen, unexpired paid period counts toward the paid total.
-A trial or an order alone does not. A past commission can remain pending or
-withheld after access expires. The report does not change terms or issue
+A trial or an order alone does not. An earned commission can outlast the paid period. The report does not change terms or issue
 payments. Validate profile synchronization, seller environment, active periods
 and reversals against the private ledger before enabling the report origin.

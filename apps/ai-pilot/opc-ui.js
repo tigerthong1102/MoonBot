@@ -80,6 +80,44 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
     control.onclick = run;
     return control;
   }
+  function editButton(run) {
+    const control=button("edit",run);
+    control.title=t("edit");
+    control.setAttribute("aria-label",control.title);
+    const label=node("span",control.title);
+    label.hidden=true;
+    const svg="http://www.w3.org/2000/svg";
+    const icon=document.createElementNS(svg,"svg");
+    icon.setAttribute("width","16");
+    icon.setAttribute("height","16");
+    icon.setAttribute("viewBox","0 0 24 24");
+    icon.setAttribute("aria-hidden","true");
+    const path=document.createElementNS(svg,"path");
+    path.setAttribute("d","M4 16L17 3L21 7L8 20L3 21Z M14 6L18 10");
+    path.setAttribute("stroke","currentColor");
+    path.setAttribute("stroke-width","2");
+    path.setAttribute("fill","none");
+    icon.append(path);
+    control.replaceChildren(label,icon);
+    return control;
+  }
+  async function confirmChange(body) {
+    // A timeout says nothing about whether the server already committed.
+    const controller=new AbortController();
+    let timer;
+    try {
+      const deadline=new Promise((_,reject)=>{
+        timer=setTimeout(()=>{
+          reject(new Error("Unconfirmed change"));
+          controller.abort();
+        },15000);
+      });
+      const read=async()=> (await api("opc",body,controller.signal)).json();
+      return await Promise.race([read(),deadline]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
   function picker(label,options,current) {
     if (companySelect) return companySelect(label,options,current);
     const select=node("select");
@@ -101,6 +139,7 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
     try {
       const send=async command=>{
         if (version!==generation || account!==owner()) throw Object.assign(Error(),{code:"account_changed"});
+        if (command.action==="delete" || command.action==="revoke") return confirmChange(command);
         if (command.action==="memorySave") savingSource=true;
         return (await api("opc",command)).json();
       };
@@ -109,9 +148,10 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
       if (account !== owner()) return reset();
       notice.replaceChildren();
       render(data);
-    } catch (error) {
+    } catch (failure) {
       if (version !== generation) return;
       if (account !== owner()) return reset();
+      const error=failure ?? {};
       const denied=[401,403,404].includes(error.status) ||
         ["opc_missing","account_changed","history_changed"].includes(error.code) ||
         (error.code==="opc_locked" && (error.status!==409 || localOnly || privateProfile)) ||
@@ -119,6 +159,15 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
       if (denied) {
         clearNames();
         content.replaceChildren();
+      }
+      if (action==="kenSkillInstall") {
+        notice.replaceChildren();
+        throw error;
+      }
+      if (!denied && (action==="delete" || action==="revoke")) {
+        notice.textContent=t("changeUnconfirmed");
+        if (error.code==="opc_stale") notice.append(" "+t("opc_stale"));
+        return;
       }
       const uncertain=!denied && !confirmed && (!error.status || error.status===408 || error.status>=500);
       const registrationBlocked=!confirmed && !denied && action==="registrationSave" &&
@@ -589,7 +638,7 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
         label.prepend(checked);
         preview.append(label);
       }
-      preview.append(button("edit",()=>edit(scope,proposed,original)),save);
+      preview.append(editButton(()=>edit(scope,proposed,original)),save);
       preview.dataset.preview = "true";
       guardEditor(preview,()=>true);
       content.replaceChildren(preview);
@@ -715,7 +764,7 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
           if (profile[key]) content.append(reference(t(key),profile[key]));
         }
         if (access==="pilot") {
-          if (allowed("editAvailable")) content.append(button("edit",()=>edit(scope,profile)));
+          if (allowed("editAvailable")) content.append(editButton(()=>edit(scope,profile)));
           const action=paused ? "resume" : "pause";
           if (allowed("pauseAvailable")) content.append(button(action,()=>request(action,scope)));
         }
@@ -739,7 +788,7 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
       content.append(summary);
     }
     if (access === "pilot") {
-      content.append(button("edit",()=>edit(scope,profile)));
+      content.append(editButton(()=>edit(scope,profile)));
       if (!profile.revoked) {
         const change = paused ? "resume" : "pause";
         content.append(button(change,()=>request(change,scope)));
@@ -895,12 +944,50 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
     if (!profile.revoked && (data.registrationRevision || data.memoryRevision))
       content.append(privateExport({id,content,node,t,button,request,back:()=>show(data)}));
     for (const action of profile.revoked ? ["delete"] : ["revoke","delete"]) {
-      content.append(button(action,()=>{
-        content.replaceChildren(node("p",companyCaption(profile.name,id)+" · "+t(action)),
-        ...(!profile.revoked && (data.registrationAvailable || data.memoryRevision || data.registrationRevision) ? [node("p",t("clearScope"))] : []),
-        button("cancel",()=>show(data)),button("confirm",()=>request(action,{...scope,confirm:id,registrationRevision:data.registrationRevision,memoryRevision:data.memoryRevision},action === "delete" ? listAfterDelete : show)));
-        content.querySelector("button")?.focus();
-      }));
+      const trigger=button(action,()=>{
+        if (pending || trigger.parentNode!==content) return;
+        const savedNotice=[...notice.childNodes];
+        const editor=node("div");
+        editor.hidden=true;
+        editor.inert=true;
+        const clearsSources=!profile.revoked && (data.registrationAvailable || data.memoryRevision || data.registrationRevision);
+        const caption=localOnly && !clearsSources && !suffixes.has(id) ? profile.name : companyCaption(profile.name,id);
+        const description=node("p",caption+" · "+t(action));
+        if (clearsSources) {
+          if (localOnly) description.prepend(node("strong",t("confirm")),node("br"));
+          description.append(node("br"),t("clearScope"));
+        }
+        description.id="opcConfirmAction";
+        description.dir="auto";
+        const cancel=button("cancel",()=>{
+          if (pending || editor.parentNode!==content) return;
+          notice.replaceChildren(...(confirm.disabled ? [] : savedNotice));
+          content.replaceChildren(...editor.childNodes);
+          trigger.focus();
+        });
+        const confirm=button(localOnly ? action : "confirm",async()=>{
+          if (pending || confirm.disabled || editor.parentNode!==content) return;
+          confirm.disabled=true;
+          const {registrationRevision,memoryRevision}=data;
+          await request(action,{...scope,confirm:id,registrationRevision,memoryRevision},action === "delete" ? listAfterDelete : show);
+          if (editor.parentNode!==content) return;
+          confirm.remove();
+          content.prepend(cancel);
+          cancel.setAttribute("aria-describedby","opcStatus opcConfirmAction");
+          const active=document.activeElement;
+          if (!active || active===document.body || active===document.documentElement || content.contains(active)) {
+            cancel.focus({preventScroll:true});
+            notice.scrollIntoView?.({block:"start"});
+          }
+        });
+        cancel.dataset.opcCancel="";
+        for (const control of [cancel,confirm]) control.setAttribute("aria-describedby",description.id);
+        notice.replaceChildren();
+        editor.append(...content.childNodes);
+        content.append(description,cancel,confirm,editor);
+        cancel.focus();
+      });
+      content.append(trigger);
     }
   }
   function listAfterDelete() {
@@ -912,6 +999,17 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
     panel.open=false;
     panel.ontoggle();
   });
+  function dismissConfirmation(event) {
+    const cancel=content.querySelector("[data-opc-cancel]");
+    if (!cancel) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!pending) cancel.click();
+  }
+  panel.onkeydown=event=>{
+    if (event.key==="Escape" && !event.isComposing) dismissConfirmation(event);
+  };
+  el("opcTitle").onclick=dismissConfirmation;
   panel.ontoggle = () => {
     if (activeOwner!==owner()) return reset();
     const editor=currentEditor();

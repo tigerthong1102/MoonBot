@@ -11,7 +11,7 @@ import { useMenuMotion } from "./MenuMotion";
 import { t } from "@/lib/i18n";
 import { localizedTaskTitle } from "@/lib/task-title";
 import { COMPACT_BUBBLE } from "@/lib/compact-chip";
-import { formatTaskTokens, headlineTokens, usageDetail } from "@/lib/usage";
+import { taskTokenLabel, usageDetail } from "@/lib/usage";
 import { nextRename } from "@/lib/rename";
 import { imeComposing } from "@/lib/send-key";
 import { FolderIcon, NewThreadButton } from "./BotProjects";
@@ -57,7 +57,7 @@ function TaskUpdatedTime({ task, now }: { task: { updatedAt?: number; createdAt?
 
 function TaskUsage({ usage }: { usage: Task["usage"] }) {
   if (!usage) return null;
-  const label = formatTaskTokens(headlineTokens(usage));
+  const label = taskTokenLabel(usage);
   if (!label) return null;
   return (
     <span
@@ -224,7 +224,7 @@ function ConversationTaskPicker({
   };
 
   const u = current?.usage;
-  const currentLabel = u ? formatTaskTokens(headlineTokens(u)) : null;
+  const currentLabel = u ? taskTokenLabel(u) : null;
   const switchTitle =
     u && currentLabel
       ? t("task.switchWithUsageDetail", {

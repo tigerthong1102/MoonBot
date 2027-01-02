@@ -424,7 +424,7 @@ internal fun FilePreviewSheet(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.ui_done)) }
+                    androidx.compose.material3.IconButton(onClick = onDismiss) { CompactGlyph(R.string.ui_done) }
                     Text(
                         text = item.filename,
                         fontSize = 17.sp,
@@ -434,8 +434,8 @@ internal fun FilePreviewSheet(
                         textAlign = TextAlign.Center,
                         modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
                     )
-                    TextButton(onClick = { actionError = onShare() }) { Text(stringResource(R.string.ui_share)) }
-                    TextButton(onClick = { actionError = onOpen() }) { Text(stringResource(R.string.ui_open)) }
+                    androidx.compose.material3.IconButton(onClick = { actionError = onShare() }) { CompactGlyph(R.string.ui_share) }
+                    androidx.compose.material3.IconButton(onClick = { actionError = onOpen() }) { CompactGlyph(R.string.ui_open) }
                 }
                 if (onReview != null) {
                     TextButton(onClick = onReview, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.native_file_review_title)) }

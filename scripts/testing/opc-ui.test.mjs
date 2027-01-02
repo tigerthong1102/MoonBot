@@ -8,6 +8,9 @@ import { companyProfiles } from "../../apps/ai-pilot/opc-profiles.mjs";
 import { kenMemory } from "../../apps/ai-pilot/opc-memory.mjs";
 import { installCompany } from "../../apps/ai-pilot/opc-ui.js";
 import { companyText } from "../../apps/ai-pilot/opc-copy.js";
+import { kenLabels } from "../../electron/native-text.cjs";
+import { goalText, setGoalLabels } from "../../electron/opc-goal-view.js";
+import registry from "../../shared/localization/registry.json" with {type:"json"};
 import { startMobileFixture } from "./mobile-chat-fixture.mjs";
 
 const el = id => document.getElementById(id);
@@ -257,6 +260,48 @@ it.each(["vi","en"])("explains role inputs neutrally and retains export for olde
   expect(panel.textContent).not.toContain(t("consent"));
   expect(panel.textContent).not.toContain(t("checkPriority"));
   expect(panel.querySelectorAll("pre")).toHaveLength(1);
+});
+
+it("provides localized desktop confirmation actions for every shipping language",()=>{
+  for (const {id} of registry.filter(r=>r.shipping)) {
+    const labels=kenLabels(id)[id];
+    for (const name of ["delete","revoke","cancel"]) expect(labels["kenGoal.company."+name]?.trim()).toBeTruthy();
+  }
+});
+
+it.each(["revoke", "delete"])("names the desktop %s action and restores focus on cancellation", async action => {
+  vi.stubGlobal("document",new Window().document);
+  document.body.innerHTML='<details id="opc"><summary id="opcTitle"></summary><div id="opcStatus"></div><div id="opcContent"></div></details>';
+  const panel=el("opc"),writes=[];
+  const api=async (_,body)=>{
+    if(body.action==="list") return Response.json({companies:[{id:"one",name:"Studio"}]});
+    if(body.action!=="read") writes.push(body);
+    return Response.json({id:"one",revision:1,profile:{name:"Studio",goal:"Test",source:"File",consent:false},tasks:[],history:[]});
+  };
+  setGoalLabels(kenLabels("fr"));
+  const label=key=>goalText("fr","kenGoal.company."+key);
+  installCompany({el,api,locale:"fr",owner:()=>"desktop",localOnly:true,privateProfile:true,goalText})("pilot");
+  panel.open=true;
+  panel.ontoggle();
+  const button=text=>[...panel.querySelectorAll("button")].find(b=>b.textContent===text);
+  await vi.waitFor(()=>expect(button("Studio")).toBeDefined());
+  button("Studio").click();
+  await vi.waitFor(()=>expect(button(label(action))).toBeDefined());
+  button(label(action)).click();
+  expect(panel.textContent).not.toContain(label("confirm"));
+  expect(document.activeElement===button("Annuler")).toBe(true);
+  const confirm=button(label(action));
+  expect(el(confirm.getAttribute("aria-describedby")).textContent).toContain("Studio · "+label(action));
+  confirm.focus();
+  confirm.dispatchEvent(new document.defaultView.KeyboardEvent("keydown",{key:"Escape",bubbles:true}));
+  expect(document.activeElement===button(label(action))).toBe(true);
+  button(label(action)).click();
+  button("Annuler").click();
+  expect(document.activeElement===button(label(action))).toBe(true);
+  expect(writes).toEqual([]);
+  button(label(action)).click();
+  button(label(action)).click();
+  expect(writes).toEqual([{action,id:"one",revision:1,confirm:"one"}]);
 });
 
 it.each(["vi","en"])("keeps creation available after twelve companies only for pilot access in %s", async locale => {

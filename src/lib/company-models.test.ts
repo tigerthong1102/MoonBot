@@ -19,6 +19,16 @@ function bot(id: string, instanceId: string, extra: Partial<Bot> = {}): Bot {
 }
 
 describe("Company switch planning", () => {
+  it("waits for the displayed conversation snapshot before offering recovery", () => {
+    const navigating = bot("lead", "missing", { switchingTo: "next" });
+    const idle = bot("other", "missing");
+    const instances = [companyClaude];
+    const plan = planCompanySwitch([navigating, idle], instances);
+    expect([...plan.bots, ...plan.needsAsk]).toEqual([idle]);
+    const arrived = { ...navigating, threadId: "next", switchingTo: undefined };
+    expect(planCompanySwitch([arrived], instances).bots).toEqual([arrived]);
+  });
+
   it("recognises only organisation-owned instances as Company", () => {
     expect(isCompanyInstance(companyClaude)).toBe(true);
     expect(isCompanyInstance({ ...companyClaude, managed: undefined })).toBe(false);

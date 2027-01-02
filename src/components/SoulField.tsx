@@ -1,3 +1,4 @@
+import { ActionIcon } from "@/components/ActionIcon";
 import { useEffect, useId, useRef, useState, type ReactNode, type TextareaHTMLAttributes } from "react";
 import { useStoreActions } from "@/state/store-select";
 
@@ -178,7 +179,7 @@ function SoulLargeDialog({ titleId, title, byteCount, onClose, children }: {
         <div className="flex min-h-0 flex-1 flex-col px-5">{children}</div>
         <footer className="flex items-center justify-between gap-3 px-5 pb-4 pt-3 text-[12px] text-ink-secondary">
           {byteCount}
-          <button type="button" onClick={onClose} className="ui-button ui-button-md">{t("common.done")}</button>
+          <button type="button" onClick={onClose} className="ui-button ui-button-md" title={t("common.done")}><ActionIcon label={t("common.done")} name="Check" /></button>
         </footer>
       </div>
     </div>

@@ -1,4 +1,5 @@
 import type { Bot, TaskUsage } from "@/state/store";
+import { combinedCoverage, tokenCoverage } from "../../shared/task-usage";
 import { activeLocale, intlLocale, t } from "./i18n";
 
 export const EMPTY_USAGE: TaskUsage = { input: 0, output: 0, costUsd: null, turns: 0 };
@@ -12,6 +13,10 @@ export function sumUsage(items: Array<TaskUsage | undefined>): TaskUsage {
   const out: TaskUsage = { ...EMPTY_USAGE };
   for (const u of items) {
     if (!u) continue;
+    if (u.turns > 0) {
+      const coverage = combinedCoverage(out, u);
+      if (coverage !== "complete" || u.tokenCoverage) out.tokenCoverage = coverage;
+    }
     out.input += u.input;
     out.output += u.output;
     out.turns += u.turns;
@@ -63,7 +68,17 @@ export function cachedInput(u: TokenUsage): number {
   return hasFiniteCost(u.cachedInput) ? Math.min(Math.max(0, u.cachedInput), u.input) : 0;
 }
 
+const lowerBound = (tokens: number) => "≥ " + tokens.toLocaleString(intlLocale());
+
 export function usageDetail(u: TokenUsage): string {
+  const coverage = tokenCoverage(u);
+  if (coverage === "missing") return "—";
+  if (coverage === "partial") {
+    const input = cachedKnown(u)
+      ? t("chat.usage.inCached", { tokens: lowerBound(u.input), cached: lowerBound(cachedInput(u)) })
+      : t("chat.usage.totalInput", { tokens: lowerBound(u.input) });
+    return `${input} · ${t("chat.usage.output", { tokens: lowerBound(u.output) })}`;
+  }
   const input = cachedKnown(u)
     ? `${t("chat.usage.uncachedInput", { tokens: formatTokens(uncachedInput(u)) })} · ${t("chat.usage.cachedInput", { tokens: formatTokens(cachedInput(u)) })}`
     : t("chat.usage.totalInput", { tokens: formatTokens(u.input) });
@@ -82,12 +97,27 @@ export function headlineTokens(u: TaskUsage): number {
   return cachedKnown(u) ? freshTokens(u) : u.input + u.output;
 }
 
+export function taskTokenLabel(u: TaskUsage): string | null {
+  if (!u.turns && !u.input && !u.output) return null;
+  const coverage = tokenCoverage(u);
+  if (coverage === "missing") return "—";
+  if (coverage === "partial") return t("chat.usage.tokens", { tokens: lowerBound(u.input + u.output) });
+  return formatTaskTokens(headlineTokens(u));
+}
+
+export function tokenTotalLabel(u: TaskUsage): string {
+  const coverage = tokenCoverage(u);
+  if (coverage === "missing") return "—";
+  if (coverage === "partial") return lowerBound(u.input + u.output);
+  return formatTokens(headlineTokens(u));
+}
+
 export function cachedKnown(u: Pick<TaskUsage, "cachedInput">): boolean {
   return hasFiniteCost(u.cachedInput);
 }
 
 export function tokensColumnLabel(total: TaskUsage): string {
-  return t(cachedKnown(total) ? "usage.colNewTokens" : "usage.colTokens");
+  return t(cachedKnown(total) && tokenCoverage(total) === "complete" ? "usage.colNewTokens" : "usage.colTokens");
 }
 
 export function cachedUsageNote(total: TaskUsage): string | null {
@@ -133,6 +163,9 @@ export function lastTurnDetail(u: TaskUsage): string | null {
 export function usageChip(u: TaskUsage): string {
   if (u.turns === 0 && u.input + u.output === 0) return "";
   if (hasFiniteCost(u.costUsd)) return formatUsd(u.costUsd);
+  const coverage = tokenCoverage(u);
+  if (coverage === "missing") return "—";
+  if (coverage === "partial") return t("chat.usage.inputShort", { tokens: lowerBound(u.input) });
   if (cachedKnown(u)) return t("chat.usage.uncachedShort", { tokens: formatTokens(uncachedInput(u)) });
   return t("chat.usage.inputShort", { tokens: formatTokens(u.input) });
 }

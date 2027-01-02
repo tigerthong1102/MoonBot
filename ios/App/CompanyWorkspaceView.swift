@@ -32,8 +32,7 @@ extension Session {
             try await $0.mobileHistoryScope(beforeDispatch: $1)
         }
         let owner = CompanyOwner(account: history.account, historyGeneration: history.historyGeneration)
-        guard !owner.account.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, owner.historyGeneration >= 0,
-              expected == nil || expected == owner else { throw URLError(.cannotParseResponse) }
+        try owner.verify(expected: expected)
         return owner
     }
 
@@ -93,6 +92,20 @@ extension Session {
     }
 }
 
+struct CompanyDraftBackButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack {
+                Label("Back", systemImage: "chevron.backward")
+                Spacer()
+                Label("Private draft", systemImage: "lock").foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
 struct CompanyWorkspaceView: View {
     let identity: AccountWorkspaceIdentity
     @EnvironmentObject private var session: Session
@@ -136,7 +149,7 @@ struct CompanyWorkspaceView: View {
                     .navigationTitle("Business profiles")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
-                        ToolbarItem(placement: .confirmationAction) { Button("Done", action: requestClose) }
+                        ToolbarItem(placement: .confirmationAction) { SheetDoneButton(action: requestClose) }
                     }
             }
             .interactiveDismissDisabled(unsaved)
@@ -221,6 +234,7 @@ private struct LiveCompanyWorkspace: View {
                         if busy { ProgressView() }
                     }
                 }
+                .font(CompanionType.content)
                 .scrollDismissesKeyboard(.immediately)
                 .onChange(of: preparedID) { _, id in
                     if let id { reader.scrollTo(id, anchor: .top) }
@@ -252,7 +266,7 @@ private struct LiveCompanyWorkspace: View {
                         .disabled(busy || !canResumeRename || record.correctedName(proposedName) == nil)
                         .accessibilityIdentifier("company-rename-save")
                     } else {
-                        Button("Done") {
+                        SheetDoneButton {
                             if !unsaved { cancelRequest() }
                             requestClose()
                         }.disabled(busy && (confirmingChange || unsaved))
@@ -323,8 +337,13 @@ private struct LiveCompanyWorkspace: View {
                     .textInputAutocapitalization(.never)
                     .accessibilityIdentifier("company-search")
                 if !companyQuery.isEmpty {
-                    Button("Clear", systemImage: "xmark.circle.fill") { companyQuery = "" }
-                        .labelStyle(.iconOnly).buttonStyle(.borderless)
+                    Button { companyQuery = "" } label: {
+                        Label("Clear", systemImage: "xmark.circle.fill")
+                            .labelStyle(.iconOnly)
+                            .frame(width: CompanionSpacing.tapTarget, height: CompanionSpacing.tapTarget)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
                 }
             }
         }
@@ -494,7 +513,7 @@ private struct LiveCompanyWorkspace: View {
 
     private func nameEditor(_ value: CompanyRecord) -> some View {
         Section {
-            Text(verbatim: displayedName(value)).font(.headline)
+            Text(verbatim: displayedName(value)).font(CompanionType.content.weight(.semibold))
             if canResumeRename {
                 TextField("Company name", text: Binding(get: { proposedName }, set: { rename?.proposedName = $0 }))
                     .autocorrectionDisabled()
@@ -516,7 +535,7 @@ private struct LiveCompanyWorkspace: View {
 
     @ViewBuilder private func company(_ value: CompanyRecord) -> some View {
         Section {
-            Text(verbatim: displayedName(value)).font(.headline)
+            Text(verbatim: displayedName(value)).font(CompanionType.content.weight(.semibold))
             if canManageProfiles && !value.revoked && value.renameAvailable == true {
                 Button("Rename") {
                     guard current, !busy, phase == .active, value.id == record?.id, let owner else { return }
@@ -997,6 +1016,7 @@ private struct KenPlanSection: View {
         if let request { return CompanyAction.validQuestion(request) && (offer.slots ?? 0) > 0 }
         return offer.after == nil
     }
+    @State private var restoredModel = false
     @State private var manualModel: String?
     private var automatic: String? {
         offer.automaticModel(question: request, sharing: contextFrom != nil || sharedOutcome != nil)
@@ -1109,6 +1129,8 @@ private struct KenPlanSection: View {
             PlanWindowRows(windows: offer.windows)
             Picker("Model", selection: Binding(get: { manualModel }, set: { model in
                 if model != manualModel {
+                    invalidateConfirmation()
+                    includeBusiness = false
                     includePrevious = false
                     includeOutcome = false
                 }
@@ -1166,6 +1188,8 @@ private struct KenPlanSection: View {
             if let current = manualModel, !offer.models.contains(current) { manualModel = "" }
         }
         .onAppear {
+            guard !restoredModel else { return }
+            restoredModel = true
             if manualModel == nil, let previousModel = previous?.model {
                 manualModel = offer.models.contains(previousModel) ? previousModel : ""
             }

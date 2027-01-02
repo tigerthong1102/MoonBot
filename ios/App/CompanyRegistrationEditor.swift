@@ -97,6 +97,18 @@ struct CompanyRegistrationEditor: View {
             Form {
                 if current {
                     Text(verbatim: title).font(.headline)
+                    if readOnly, dirty, let snapshot, snapshot.id == company.id {
+                        CompanyDraftBackButton {
+                            guard current, !busy, readOnly, dirty, self.snapshot == snapshot else { return }
+                            dismissKeyboard()
+                            pending = CompanyRegistrationDraft(identity: scope.identity, owner: owner, snapshot: snapshot,
+                                                               value: draft, submission: submission)
+                            refreshDirectory = true
+                            dismiss()
+                        }
+                        .disabled(busy)
+                        .accessibilityIdentifier("registration-keep-draft")
+                    }
                     if let failure {
                         errorSection(failure)
                     } else if verified, let snapshot {

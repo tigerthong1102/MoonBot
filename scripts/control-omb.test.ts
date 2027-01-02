@@ -2,6 +2,7 @@
 // What crosses from the launching shell into a fixture server: only what a
 // test scripted on purpose. A real OpenAI key must never reach a fixture that
 // could send it to OpenAI.
+import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { describe, expect, it } from "vitest";
@@ -9,6 +10,26 @@ import { describe, expect, it } from "vitest";
 import { verificationServerEnvironment } from "./control-omb.ts";
 
 const childEnv = (parentEnv: NodeJS.ProcessEnv) => verificationServerEnvironment(parentEnv, join(tmpdir(), "omb-fixture-env"), 9100);
+
+it("loads the fixture launcher and ChatGPT driver without starting the command, preview or sign-in dependencies", () => {
+  const probe = `
+    import { registerHooks } from "node:module";
+    const loaded = new Set();
+    registerHooks({ resolve(specifier, context, next) {
+      if (specifier === "vite" || specifier === "jose" || specifier.endsWith("/headless/main.ts") ||
+          specifier.endsWith("/testing/control-omb-ui.ts")) loaded.add(specifier);
+      return next(specifier, context);
+    } });
+    const { runControlOmb, HELP } = await import("./scripts/control-omb.ts");
+    if (await runControlOmb(["help"]) !== HELP) throw new Error("missing fixture help");
+    await import("./server/drivers/chatgpt-plan-auth.ts");
+    process.stdout.write(JSON.stringify([...loaded]));
+  `;
+  const output = execFileSync(process.execPath, ["--experimental-strip-types", "--input-type=module", "-e", probe], {
+    cwd: new URL("../", import.meta.url), encoding: "utf8", timeout: 10_000,
+  });
+  expect(JSON.parse(output)).toEqual([]);
+});
 
 describe("a fixture driven from a real browser", () => {
   it("trusts this machine's browsers as `pnpm dev` does, unless the caller tests the sign-in", () => {

@@ -312,16 +312,16 @@ export class Ledger {
       : this.db.prepare("SELECT 1 FROM mobile_byok_rejections WHERE owner=? AND id=? AND provider<>? LIMIT 1").get(owner,id,provider);
     if (conflict) throw new Fault(409,"request_conflict");
   }
-  reserve(owner, id, fingerprint, amount, model = null, limits = null, attempt = null) {
+  reserve(owner, id, fingerprint, amount, model = null, limits = null, attempt = null, clock = Date.now) {
     if (!Number.isSafeInteger(amount) || amount <= 0) throw new Fault(400, "invalid_hold");
     this.tx(() => {
       attempt?.requireCurrentSession?.();
       this.requireOpen(owner);
       attempt?.authorize?.(amount);
-      this.#allocate(owner,id,fingerprint,amount,model,limits,attempt);
+      this.#allocate(owner,id,fingerprint,amount,model,limits,attempt,clock);
     });
   }
-  #allocate(owner,id,fingerprint,amount,model,limits,attempt) {
+  #allocate(owner,id,fingerprint,amount,model,limits,attempt,clock=Date.now) {
     this.assertRequestPayer(owner,id,"managed");
     const old = this.db.prepare("SELECT fingerprint,state FROM requests WHERE id=? AND owner=?").get(id, owner);
     if (old) {
@@ -338,11 +338,12 @@ export class Ledger {
       this.db.prepare("INSERT INTO active_requests VALUES (?,?,?)").run(owner, id, Date.now() + 5 * 60000);
     }
     const extras = this.db.prepare("SELECT spendExtras FROM users WHERE id=?").get(owner).spendExtras;
-    const buckets = this.balances(owner, Date.now(), limits?.trialPaused).filter((b) => b.end || extras || b.available < 0);
+    const at = clock();
+    const buckets = this.balances(owner, at, limits?.trialPaused).filter((b) => b.end || extras || b.available < 0);
     if (buckets.reduce((n, b) => n + b.available, 0) < amount) throw new Fault(402, "personal_credit_exhausted");
     this.db
       .prepare("INSERT INTO requests(id,owner,fingerprint,state,created) VALUES (?,?,?,'held',?)")
-      .run(id, owner, fingerprint, Date.now());
+      .run(id, owner, fingerprint, at);
     if (attempt?.authorize) this.db.prepare("INSERT INTO managed_routine_charges VALUES (?,?,?,NULL,?)").run(owner,id,amount,Date.now());
     if (attempt) this.db.prepare("INSERT INTO inference_attempts VALUES (?,?,?,1,?,?)")
       .run(owner, id, attempt.token, Date.now() + 5 * 60000, attempt.mobileThread);

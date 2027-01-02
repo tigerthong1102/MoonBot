@@ -470,6 +470,7 @@ public struct CompanionClient: Sendable {
     public static let maximumFileDownloadBytes = AttachmentPolicy.maximumFileBytes
 
     public let connection: Connection
+    let plusSessionID = UUID()
     private let token: String?
     private let session: URLSession
     private let requestTimeout: TimeInterval
@@ -935,6 +936,23 @@ public struct CompanionClient: Sendable {
         public let canEdit: Bool?
     }
 
+    public func engineQuota(account: String?, refresh: Bool) async throws -> EngineQuota {
+        var request = try makeRequest("GET", account == nil ? "/api/limit-resets" : "/api/account-usage",
+                                      query: refresh && account == nil ? [URLQueryItem(name: "refresh", value: "1")] : [])
+        if account != nil { request.setValue("quota-v1", forHTTPHeaderField: "X-StartupBot-Usage") }
+        let result = try await send(request, as: EngineQuota.self)
+        guard result.account == account, account == nil || (account != "" && result.unit == "microUSD") else {
+            throw URLError(.cannotParseResponse)
+        }
+        return result
+    }
+
+    public func dailyTokens(day: String) async throws -> DailyTokens {
+        let query = [URLQueryItem(name: "from", value: day), URLQueryItem(name: "to", value: day),
+                     URLQueryItem(name: "groupBy", value: "bot"), URLQueryItem(name: "splitBy", value: "model")]
+        return try await send(makeRequest("GET", "/api/usage", query: query), as: DailyTokens.self)
+    }
+
     public func workspaceReview(_ change: WorkspaceReview? = nil) async throws -> WorkspaceReview {
         let path = "/api/workspace-review"
         let request = try change.map { try makeRequest("POST", path, encodedBody: $0) } ?? makeRequest("GET", path)
@@ -1239,6 +1257,7 @@ public struct CompanionClient: Sendable {
     public struct InvitationProfile: Decodable, Sendable {
         public let sender: String
         public let code: String?
+        public let title: String?
     }
 
     public func retailConnection(_ action: RetailRequest) async throws -> RetailConnection {
@@ -1269,6 +1288,40 @@ public struct CompanionClient: Sendable {
         guard token?.hasPrefix("sb_mobile_") == true else { throw APIError.badURL }
         let request = try makeRequest("POST", "/api/friend-invites", body: ["sender": sender, "email": email, "lang": lang])
         guard try await send(request, as: Response.self).accepted else { throw URLError(.cannotParseResponse) }
+    }
+
+    func mobilePlanBytes(_ operation: MobilePlusOperation,
+                         beforeDispatch: @Sendable () async throws -> Void) async throws -> (URLSession.AsyncBytes, Bool) {
+        guard token?.hasPrefix("sb_mobile_") == true, let origin = connection.activeEndpoint?.url,
+              origin.hasPrefix("https://"), connection.serverEnvironmentId == "startupbot-mobile:" + origin else { throw APIError.badURL }
+        var request = try makeRequest("POST", operation.path)
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        let payload = try operation.body(sessionID: plusSessionID)
+        request.httpBody = payload.data
+        request.timeoutInterval = operation.stream ? 150 : 12
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(operation.contentType, forHTTPHeaderField: "Accept")
+        request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+        request.setValue(String(operation.generation), forHTTPHeaderField: "X-StartupBot-History-Generation")
+        try await validateServerIdentity()
+        try Task.checkCancellation()
+        try operation.requireUnexpired()
+        try await beforeDispatch()
+        try Task.checkCancellation()
+        try operation.requireUnexpired()
+        let (bytes, response) = try await session.bytes(for: request, delegate: CompanionRedirectPolicy.shared)
+        if case .status = operation, let http = response as? HTTPURLResponse, http.url == request.url,
+           [403, 404, 503].contains(http.statusCode) {
+            bytes.task.cancel()
+            if http.statusCode == 503 { throw MobilePlusStatusError.temporarilyUnavailable }
+            throw MobilePlusStatusError.notOffered
+        }
+        guard let http = response as? HTTPURLResponse, http.url == request.url, http.statusCode == 200,
+              http.mimeType == operation.contentType, http.expectedContentLength <= operation.limit else {
+            bytes.task.cancel()
+            throw URLError(.badServerResponse)
+        }
+        return (bytes, payload.historyTruncated)
     }
 
     public func accountUsage(_ account: String) async throws -> AccountUsage {
@@ -1928,8 +1981,8 @@ public struct CompanionClient: Sendable {
         try await send(workspaceRequest("/api/vault"), as: WorkspaceVaultIndex.self, beforeDispatch: beforeDispatch)
     }
 
-    public func createBot(language: String? = nil) async throws -> Bot {
-        var request = try makeRequest("POST", "/api/bots")
+    public func createBot(language: String? = nil, councilAdvisor: Bool = false) async throws -> Bot {
+        var request = try makeRequest("POST", "/api/bots", body: councilAdvisor ? ["councilAdvisor": true, "useDefaults": false] : nil)
         if let language { request.setValue(language, forHTTPHeaderField: "Accept-Language") }
         return try await send(request, as: CreatedBot.self).bot
     }
@@ -1944,11 +1997,22 @@ public struct CompanionClient: Sendable {
         ).bot
     }
 
-    public func updateModel(botId: String, selection: ModelSelection, threadId: String? = nil) async throws -> Bot {
+    public func updateModel(botId: String, selection: ModelSelection, threadId: String? = nil, botDefault: Bool = false) async throws -> Bot {
         guard Self.validRouteID(botId) else { throw APIError.badURL }
         if let threadId {
             guard Self.validRouteID(threadId) else { throw APIError.badURL }
             let model = try JSONSerialization.jsonObject(with: JSONEncoder().encode(selection))
+            if botDefault {
+                if hasAccountExportSession {
+                    return try await send(try makeRequest("PATCH", "/api/bots/\(botId)/model", encodedBody: selection), as: BotResponse.self).bot
+                }
+                return try await send(
+                    try makeRequest("PATCH", "/api/bots/\(botId)", body: [
+                        "modelSelection": model, "requireAvailableModel": true,
+                        "threadId": threadId, "keepThreadModels": true,
+                    ]), as: BotResponse.self
+                ).bot
+            }
             return try await send(
                 try makeRequest("PATCH", "/api/bots/\(botId)/tasks/\(threadId)", body: [
                     "modelSelection": model, "requireAvailableModel": true,
@@ -2172,9 +2236,12 @@ public struct CompanionClient: Sendable {
         return body
     }
 
-    public func addAdvisors(to room: Room, ids: [String]) async throws -> Room {
-        let body = ["expectedMemberIds": room.memberIds, "memberIds": room.memberIds + ids.filter { !room.memberIds.contains($0) },
-                    "expectedKenBoardIds": room.kenBoardIds ?? [], "kenBoardIds": ids]
+    public func addAdvisors(to room: Room, advisors: [Bot], tasks: [String: String] = [:]) async throws -> Room {
+        let ids = advisors.map(\.id)
+        let models = advisors.map { [$0.id, $0.modelSelection.instanceId, $0.modelSelection.model] }
+        let body: [String: Any] = ["expectedMemberIds": room.memberIds, "memberIds": room.memberIds + ids.filter { !room.memberIds.contains($0) },
+                    "expectedKenBoardIds": room.kenBoardIds ?? [], "kenBoardIds": ids,
+                    "expectedKenBoardModels": models, "expectedKenBoardTasks": room.kenBoardTasks ?? [:], "kenBoardTasks": tasks]
         return try await send(try makeRequest("PATCH", "/api/groups/\(room.id)", body: body), as: RoomResponse.self).group
     }
 

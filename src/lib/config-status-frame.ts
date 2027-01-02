@@ -61,3 +61,7 @@ export function configStatusFromFrame(frame: ConfigStatusFrame, held?: ConfigSta
     ...(frame.cloudHome ? { cloudHome: true } : {}), ...(frame.team ? { team: frame.team } : {}), ...(frame.awakeLimit !== undefined ? { awakeLimit: frame.awakeLimit } : {}), ...(frame.pausedBots ? { pausedBots: frame.pausedBots } : {}), ...(frame.workspaceBanner ? { workspaceBanner: frame.workspaceBanner } : {}),
   };
 }
+
+export function dropsConfig(held: ConfigStatus | null, next: ConfigStatus): boolean {
+  return held !== null && Object.keys(next).length === 0 && Object.keys(held).length > 0;
+}

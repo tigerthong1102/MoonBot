@@ -367,7 +367,7 @@ function openedUnreadDivider(state: AppState, threadId: string, unread: boolean,
 import type { BrowserEngineSummary, BrowserProfile, ConfigStatus, ManagedPolicySummary, OpenAiCompatCustomHeadersSummary } from "./config-status"; import type { EngineCliReason } from "../../shared/engine-cli-reason";
 export type { BrowserEngineSummary, BrowserProfile, ConfigStatus, ManagedPolicySummary, OpenAiCompatCustomHeadersSummary };
 
-import { configStatusFromFrame, type ConfigStatusFrame } from "@/lib/config-status-frame";
+import { configStatusFromFrame, dropsConfig, type ConfigStatusFrame } from "@/lib/config-status-frame";
 export { configStatusFromFrame, type ConfigStatusFrame };
 
 export type { EngineInstall } from "./engine-install";
@@ -805,10 +805,6 @@ function dismissOnboardingCard(state: AppState, botId: string): AppState {
 }
 
 export const CLOUD_LINK_SETTINGS = { type: "toggleAppSettings", open: true, section: "cloudAccount", cloudLink: true } as const satisfies Action;
-function dropsConfig(held: ConfigStatus | null, next: ConfigStatus): boolean {
-  return held !== null && Object.keys(next).length === 0 && Object.keys(held).length > 0;
-}
-
 export function reducer(state: AppState, action: Action): AppState { return olderThanHeld(state, action) ? state : capHeldInBackground(reduceApp(state, action), action); }
 function reduceApp(state: AppState, action: Action): AppState {
   const [newChatState, newChatOnly] = reduceNewChat(state, action); if (newChatOnly) return newChatState; state = newChatState;

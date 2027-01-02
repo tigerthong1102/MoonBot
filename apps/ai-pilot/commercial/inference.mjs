@@ -92,6 +92,9 @@ export function openRouter(http = fetch) {
     return response.json();
   };
 }
+// One enforced ceiling for explicitly configured endpoints. Reserve at
+// this rate even when the latest public quote is lower than the cap.
+const explicitRate = Object.freeze({prompt: 1, completion: 2, input: 1, output: 2});
 async function confirmRoute(api, model, catalog) {
   const info = catalog.find((r) => r.id === model);
   const { data } = await api("models/" + model + "/endpoints");
@@ -114,11 +117,11 @@ async function confirmRoute(api, model, catalog) {
         prices &&
         micros(prices.prompt) > 0 &&
         micros(prices.completion) > 0 &&
-        micros(prices.prompt) <= 1 &&
-        micros(prices.completion) <= 2 &&
+        micros(prices.prompt) <= explicitRate.prompt &&
+        micros(prices.completion) <= explicitRate.completion &&
         micros(prices.request ?? 0) === 0 &&
-        micros(prices.input_cache_read ?? 0) <= 1 &&
-        micros(prices.input_cache_write ?? 0) <= 1,
+        micros(prices.input_cache_read ?? 0) <= explicitRate.input &&
+        micros(prices.input_cache_write ?? 0) <= explicitRate.input,
       "model_unavailable",
     );
   return Math.min(
@@ -146,6 +149,7 @@ export async function workspaceRoutes(api, config, key, remember, verifyCandidat
     const policy = policyFor(data, config.guardrail, config.environment);
     const { data: rows } = await api("models");
     const catalog = liveCatalog(rows, policy);
+    let verifiedRate;
     if (verifyCandidate) {
       const candidates = verifyCandidate([...catalog.keys()]);
       let verified = false;
@@ -154,8 +158,8 @@ export async function workspaceRoutes(api, config, key, remember, verifyCandidat
         const probes = await Promise.all(
           candidates.slice(start, end).map(async (id) => {
             try {
-              await liveRoute(api, catalog.get(id), policy);
-              return true;
+              const route = await liveRoute(api, catalog.get(id), policy);
+              return {input: route.input, output: route.output};
             } catch (error) {
               if (!(error instanceof Fault) || !["model_unavailable", "router_404"].includes(error.message))
                 throw error;
@@ -163,26 +167,30 @@ export async function workspaceRoutes(api, config, key, remember, verifyCandidat
             }
           }),
         );
-        verified = probes.some(Boolean);
+        verifiedRate = probes.find(Boolean);
+        verified = !!verifiedRate;
         start = end;
       }
       check(verified, "model_unavailable");
     }
-    remember?.(catalog, [...new Set(rows.map((r) => r?.id).filter(routeId))]);
+    remember?.(catalog, [...new Set(rows.map((r) => r?.id).filter(routeId))], verifiedRate);
     return [...catalog.keys()];
   }
   const { data } = await policyRead;
   check(matchesPolicy(data, config.guardrail, approved), "policy_review");
-  return availableRoutes(api, config);
+  const routes = await availableRoutes(api, config);
+  if (routes.length) remember?.(new Map(), [], explicitRate);
+  return routes;
 }
 
 export async function routeSnapshot(api, config, key, candidates) {
-  let rates = new Map(), inventory = [];
-  const routes = await workspaceRoutes(api, config, key, (catalog, ids) => {
+  let rates = new Map(), inventory = [], verifiedRate;
+  const routes = await workspaceRoutes(api, config, key, (catalog, ids, verified) => {
     rates = catalog;
     inventory = ids;
+    verifiedRate = verified;
   }, candidates);
-  return { routes, rates, inventory };
+  return { routes, rates, inventory, verifiedRate };
 }
 
 export function inference(s, config, api = openRouter()) {
@@ -717,10 +725,7 @@ export function inference(s, config, api = openRouter()) {
         pin: canonical(model),
         provider: "OpenAI",
         tag: "OpenAI",
-        prompt: 1,
-        completion: 2,
-        input: 1,
-        output: 2,
+        ...explicitRate,
       };
     } else if (auto) {
       const allowed = policyFor(policy, guardrail, s.environment), ids = autoIds(g);

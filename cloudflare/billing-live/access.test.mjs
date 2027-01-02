@@ -143,6 +143,13 @@ test('retired invites keep access while considering a higher monthly plan and re
  assert.equal(active.paid,false);
  assert.equal(active.canPay,true);
  assert.equal(active.cents,5000);
+ env.MONTHLY_HOSTED_TERMS='enabled';
+ assert.equal((await session()).hosted,undefined);
+ const stale=await customerAction(new Request(approved+'/billing/customer/checkout',{
+   method:'POST',headers:{Origin:approved,'Content-Type':'application/json',cookie},
+   body:JSON.stringify({email:who.email,monthly:true,plan:'pro',cents:5000,revision:managedTermsRevision,atDodo:true})
+ }),env,'checkout');
+ assert.equal(stale.status,409);
  assert.deepEqual(active.priorPass,{plan:'plus',ends:pass.ends});
  assert.ok(active.invoiceScope);
  assert.deepEqual(active.invoiceAmounts,{currency:'USD',subtotal:45,tax:5,total:50});
@@ -558,6 +565,13 @@ test('customer sessions report verified auto-renewal separately from checkout an
  assert.equal(missed.canPay,false);
  assert.equal(missed.review,true);
  const verified={...status};
+ const changing={...status,review:false,ready:true,management:{waiting:true},upgradePending:true,autoRenew:false};
+ monthly.status=async()=>changing;
+ assert.equal((await session()).autoRenew,false);
+ for(const patch of [{autoRenew:true},{autoRenew:undefined},{pending:true},{cancellationPending:true},{status:'paused'}]){
+   monthly.status=async()=>({...changing,...patch});
+   assert.equal((await session()).autoRenew,undefined);
+ }
  for(const change of [{autoRenew:'false'},{autoRenew:undefined},{status:'paused'},{paid:false},{management:{waiting:true}}]){
    monthly.status=async()=>({...verified,...change});
    assert.equal((await session()).autoRenew,undefined);
@@ -617,4 +631,49 @@ test('a scheduled monthly change reaches both the web catalog and the native pla
      assert.equal(view.ready,true);
    }
  }
+});
+
+test('verified Plus pass can review a different upgrade while Max checkout is open',async()=>{
+ const f=passBridge();
+ Object.assign(f.status,{pending:true,plan:'max',resumePlan:'max',canReplace:true,replaceScope:'quote-super'});
+ assert.equal((await f.session()).canReplace,true);
+ const offer=await f.session('super');
+ assert.equal(offer.canPay,true);
+ assert.equal(offer.replacePlan,'max');
+ assert.equal(offer.replaceScope,'quote-super');
+ assert.equal(offer.priorPass.plan,'plus');
+ assert.equal(offer.hosted,undefined);
+ assert.equal(offer.cents,10000);
+ assert.equal(offer.pending,false);
+ assert.equal((await f.checkout('super',10000)).status,409);
+ assert.equal((await f.checkout('super',10000,{replaceScope:'old'})).status,409);
+ assert.equal((await f.checkout('super',10000,{replaceScope:offer.replaceScope,agree:false})).status,409);
+ assert.equal(f.orders.length,0);
+ assert.equal((await f.checkout('super',10000,{replaceScope:offer.replaceScope})).status,200);
+ assert.equal(f.orders.length,1);
+});
+
+for(const pass of ['plus','pro'])for(const reason of ['orderReview','termsScope'])
+test('an active '+pass+' pass stays usable during a separate monthly '+reason,async()=>{
+ const f=passBridge(pass);
+ const route=routes(f.env);
+ Object.assign(f.pass,{email,remaining:45,models:['openrouter/auto']});
+ Object.assign(f.status,{pending:true,plan:'max',retryAfter:0,review:reason==='orderReview',eligible:false,
+   [reason]:reason==='orderReview'?true:'a'.repeat(64)});
+ for(const via of ['native','app']){
+   const view=await planForUser(route,f.user,'status',{},via);
+   assert.equal(view.plan,pass);
+   assert.equal(view.ready,true);
+   assert.equal(view.resumePlan,undefined);
+ }
+ assert.equal((await route.request('draft',f.user,{})).reply,'pass');
+ const catalog=await f.session();
+ assert.equal(catalog.resumePlan,'max');
+ assert.equal(catalog.canPay,false);
+ assert.equal(reason==='orderReview'?catalog.orderReview:catalog.reviewTerms,true);
+ const view=await f.session('max');
+ assert.equal(view.canPay,false);
+ assert.equal(view.plan,'max');
+ assert.equal(view[reason],f.status[reason]);
+ assert.deepEqual(f.orders,[]);
 });

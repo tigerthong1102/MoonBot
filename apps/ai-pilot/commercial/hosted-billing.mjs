@@ -42,6 +42,8 @@ export function hostedBilling(s, adapter) {
         payment TEXT NOT NULL,PRIMARY KEY(orderId,payment));
       CREATE TABLE IF NOT EXISTS hosted_checkout_windows(orderId TEXT PRIMARY KEY REFERENCES hosted_orders(orderId),
         resumeUntil INTEGER NOT NULL,retireAfter INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS hosted_close_requests(orderId TEXT PRIMARY KEY REFERENCES hosted_orders(orderId),
+        session TEXT NOT NULL,requestedAt INTEGER,priorDeadline INTEGER,confirmedAt INTEGER);
       CREATE TABLE IF NOT EXISTS hosted_plan_changes(orderId TEXT PRIMARY KEY REFERENCES hosted_orders(orderId),
         grantId TEXT NOT NULL REFERENCES grants(id),plan TEXT NOT NULL,product TEXT NOT NULL,
         changeId TEXT,request TEXT UNIQUE);
@@ -51,11 +53,17 @@ export function hostedBilling(s, adapter) {
         grantId TEXT NOT NULL REFERENCES grants(id),request TEXT UNIQUE NOT NULL);
       CREATE TABLE IF NOT EXISTS hosted_events(id TEXT PRIMARY KEY,kind TEXT NOT NULL,resource TEXT NOT NULL,
         hash TEXT NOT NULL,state TEXT NOT NULL,attempts INTEGER DEFAULT 0,nextAt INTEGER DEFAULT 0);
+      CREATE TABLE IF NOT EXISTS hosted_terms_windows(orderId TEXT NOT NULL REFERENCES hosted_orders(orderId),
+        payment TEXT PRIMARY KEY, ends INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS hosted_payment_notices(
         payment TEXT PRIMARY KEY,orderId TEXT REFERENCES hosted_orders(orderId),observed INTEGER NOT NULL);
       CREATE INDEX IF NOT EXISTS hosted_notice_order ON hosted_payment_notices(orderId,observed);
       CREATE INDEX IF NOT EXISTS hosted_queue ON hosted_events(state,nextAt);
     `);
+    const closeColumns = s.all("PRAGMA table_info(hosted_close_requests)");
+    for (const name of ["requestedAt", "priorDeadline", "confirmedAt"])
+      if (!closeColumns.some(col => col.name === name))
+        db.exec(`ALTER TABLE hosted_close_requests ADD COLUMN ${name} INTEGER`);
     if (!s.all("PRAGMA table_info(hosted_ending_products)").some(col => col.name === "request")) {
       db.exec("ALTER TABLE hosted_ending_products ADD COLUMN request TEXT");
     }
@@ -72,16 +80,39 @@ export function hostedBilling(s, adapter) {
     return () => { listener = undefined; };
   }
 
+  // A verified renewal already assigned to settlement review cannot also
+  // be an unidentified checkout. Only release the exact, unbound notice.
+  function overlapInReview(id) {
+    if (!get(`SELECT 1 FROM hosted_renewal_holds h JOIN hosted_upgrades q ON q.request=h.request
+      WHERE h.payment=? AND q.state='paid'`, ref(id))) return false;
+    run("DELETE FROM hosted_payment_notices WHERE payment=? AND orderId IS NULL", id);
+    return true;
+  }
+
   // A signed success or a positive provider read outranks an older empty
   // checkout projection. Persist the association before the next async read.
   // Never grant from this table. Only reconcile() can verify a purchase.
   function rememberNotice(payment, { order, session }) {
-    const local = get(`SELECT h.orderId FROM hosted_orders h JOIN ai_contracts c ON c.orderId=h.orderId
+    if (overlapInReview(payment)) return;
+    let local = get(`SELECT h.orderId FROM hosted_orders h JOIN ai_contracts c ON c.orderId=h.orderId
       WHERE c.state='pending' AND c.retired=0 AND
         (h.session=? OR (h.orderId=? AND (h.session IS NULL OR ? IS NULL)))
       ORDER BY CASE WHEN h.session=? THEN 0 ELSE 1 END LIMIT 1`,
       session ?? null, order ?? null, session ?? null, session ?? null);
-    if (!local && (session || order)) return;
+    // Even an ID-only notice is attributable once the provider has returned
+    // the exact upgrade payment ID. This does not authorize settlement.
+    local ??= get("SELECT orderId FROM hosted_upgrades WHERE state='pending' AND linkPayment=?", payment);
+    if (!local && (session || order)) {
+      // An upgrade checkout can have its own session, unrelated to the
+      // original subscription checkout. Keep the success until identified.
+      // An order can have both a renewal and an unacknowledged upgrade.
+      // Keep the notice reversible until the full receipt identifies it.
+      const upgrade = get(`SELECT orderId FROM hosted_upgrades WHERE state='pending' AND linkPayment=''
+        AND (? IS NULL OR orderId=?) LIMIT 1`, order ?? null, order ?? null);
+      if (!upgrade) return;
+      // Only the signed order ID can narrow this hold. Never guess by count.
+      if (order) local = upgrade;
+    }
     run(`INSERT INTO hosted_payment_notices VALUES(?,?,?) ON CONFLICT(payment) DO UPDATE
       SET orderId=excluded.orderId WHERE hosted_payment_notices.orderId IS NULL AND excluded.orderId IS NOT NULL`,
       payment, local?.orderId ?? null, Date.now());
@@ -107,15 +138,32 @@ export function hostedBilling(s, adapter) {
     s.audit("checkout_expired", order, { provider });
   }
 
+  function rememberWindow(orderId, status, fromRead = true) {
+    // Contradictory GETs veto recovery, including a GET that was in
+    // flight at the start of the POST or arrived after a restart.
+    if (fromRead && status.expiresAt) run(`DELETE FROM hosted_close_requests
+      WHERE orderId=? AND (? > ? OR ? > requestedAt+12000 OR ? >= priorDeadline)`,
+      orderId, status.expiresAt, Date.now(), status.expiresAt, status.expiresAt);
+    if (status.expiresAt) run(`INSERT INTO hosted_checkout_windows VALUES(?,?,?)
+      ON CONFLICT(orderId) DO UPDATE SET resumeUntil=min(resumeUntil,excluded.resumeUntil),
+      retireAfter=max(retireAfter,excluded.retireAfter)`, orderId, status.expiresAt, status.expiresAt);
+  }
+
+  const closingNow = new Set();
   async function checkPending(c, authorize) {
     check(c?.state === "pending" && c.url && !c.subscription, "subscription_changed");
     const order = get("SELECT session FROM hosted_orders WHERE orderId=?", c.orderId);
     check(order?.session && c.session === ref(order.session), "checkout_in_review");
-    const status = await readStatus("checkout:" + c.orderId + ":" + order.session, () => adapter.session(order.session));
+    // A restart can interrupt the POST /expire after Dodo has applied it.
+    // Only a new read of this exact, buyer-authorized session can recover it.
+    const closing = get("SELECT requestedAt,priorDeadline,confirmedAt FROM hosted_close_requests WHERE orderId=? AND session=?", c.orderId, order.session);
+    // A read begun during POST can veto a switch, but cannot prove the POST
+    // succeeded. Never share that read with recovery after a lost response.
+    const duringClose = closingNow.has(c.orderId);
+    const status = await readStatus((duringClose ? "during:" : closing ? "closing:" : "checkout:") + c.orderId + ":" + order.session,
+      () => adapter.session(order.session));
     tx(() => {
-      if (status.expiresAt) run(`INSERT INTO hosted_checkout_windows VALUES(?,?,?)
-        ON CONFLICT(orderId) DO UPDATE SET resumeUntil=min(resumeUntil,excluded.resumeUntil),
-        retireAfter=max(retireAfter,excluded.retireAfter)`, c.orderId, status.expiresAt, status.expiresAt);
+      rememberWindow(c.orderId, status);
       if (status.terminal) run("DELETE FROM hosted_open_attempts WHERE orderId=? AND payment=?", c.orderId, status.terminal);
       else if (status.processing && !status.paid)
         run("INSERT OR IGNORE INTO hosted_open_attempts VALUES(?,?)", c.orderId, status.processing);
@@ -133,7 +181,18 @@ export function hostedBilling(s, adapter) {
     check(!status.paid && !status.processing &&
       !get("SELECT 1 FROM hosted_open_attempts WHERE orderId=?", c.orderId), "checkout_in_review");
     const window = get("SELECT resumeUntil,retireAfter FROM hosted_checkout_windows WHERE orderId=?", c.orderId);
-    if (status.expired && (!window || Date.now() >= window.retireAfter)) {
+    // Trust an acknowledged POST only when a fresh GET agrees. For a
+    // lost response require a changed, previously known deadline that
+    // falls inside the original request. Recheck after every await.
+    const recovered = closing?.priorDeadline > status.expiresAt &&
+      window?.resumeUntil === status.expiresAt && status.expiresAt >= closing.requestedAt - 1000 &&
+      status.expiresAt <= closing.requestedAt + 12000;
+    const confirmedClosed = closing?.requestedAt && status.expiresAt && status.expiresAt <= Date.now() &&
+      (closing.confirmedAt ? status.expiresAt === closing.confirmedAt : recovered) &&
+      get("SELECT 1 FROM hosted_close_requests WHERE orderId=? AND session=? AND requestedAt=? AND confirmedAt IS ?",
+        c.orderId, order.session, closing.requestedAt, closing.confirmedAt);
+    check(!duringClose && !closingNow.has(c.orderId), "checkout_in_review");
+    if (confirmedClosed || (status.expired && (!window || Date.now() >= window.retireAfter))) {
       tx(() => expireOrder(c.orderId));
       check(false, "checkout_expired");
     }
@@ -142,6 +201,93 @@ export function hostedBilling(s, adapter) {
     const current = s.contract(c.owner);
     check(current?.orderId === c.orderId && current.state === "pending" && current.session === c.session,
       "subscription_changed");
+  }
+
+  // Switch an abandoned cart only after the buyer has confirmed the new tier.
+  // A session deadline cannot cancel an in-flight card payment. Read the
+  // original session before and after expiry, and honor concurrent notices.
+  async function closeUnused(c, authorize) {
+    const order = get("SELECT session FROM hosted_orders WHERE orderId=?", c.orderId);
+    function unchanged() {
+      const current = s.contract(c.owner);
+      check(order?.session && ref(order.session) === c.session && current?.orderId === c.orderId &&
+        current.session === c.session && current.state === "pending" && !current.subscription &&
+        !get("SELECT 1 FROM hosted_open_attempts WHERE orderId=?", c.orderId), "checkout_in_review");
+      ensureUnpaid(c.orderId, true);
+    }
+    function forgetClose() {
+      run("DELETE FROM hosted_close_requests WHERE orderId=? AND session=?", c.orderId, order.session);
+    }
+    async function read(expire = false, allowRecovery = true) {
+      await authorize();
+      unchanged();
+      if (expire) {
+        // Pin the last consistent pre-POST observations only. Natural
+        // expiry of that same deadline is not an acknowledgement.
+        forgetClose();
+        run(`INSERT INTO hosted_close_requests(orderId,session,requestedAt,priorDeadline)
+          VALUES(?,?,?,(SELECT retireAfter FROM hosted_checkout_windows
+          WHERE orderId=? AND resumeUntil=retireAfter AND retireAfter>? AND ?=1))`,
+          c.orderId, order.session, Date.now(), c.orderId, Date.now(), Number(allowRecovery));
+      }
+      let status;
+      try {
+        if (expire) closingNow.add(c.orderId);
+        status = await adapter.session(order.session, expire ? "expire-" + c.orderId : undefined);
+      } catch (error) {
+        if (expire && (error?.status === 429 || error?.message === "change_rejected" ||
+          !get("SELECT 1 FROM hosted_close_requests WHERE orderId=? AND priorDeadline IS NOT NULL", c.orderId)))
+          forgetClose();
+        throw error;
+      } finally {
+        if (expire) closingNow.delete(c.orderId);
+      }
+      rememberWindow(c.orderId, status, !expire);
+      if (status.paid) {
+        const id = "readback:" + status.paid;
+        tx(() => {
+          rememberNotice(status.paid, {session:order.session,order:c.orderId});
+          run("INSERT OR IGNORE INTO hosted_events(id,kind,resource,hash,state) VALUES(?,'payment',?,?,'queued')",
+            id, status.paid, digest(id));
+        });
+        listener?.queued();
+      }
+      if (status.processing && !status.paid)
+        run("INSERT OR IGNORE INTO hosted_open_attempts VALUES(?,?)", c.orderId, status.processing);
+      // Failed/cancelled attempts cannot settle. The session itself must
+      // still be closed, with no open attempt, before issuing another URL.
+      check(!status.paid && !status.processing, "checkout_in_review");
+      if (expire && status.expiresAt && status.expiresAt <= Date.now())
+        check(run(`UPDATE hosted_close_requests SET confirmedAt=?,priorDeadline=NULL
+          WHERE orderId=? AND session=? AND confirmedAt IS NULL`,
+          status.expiresAt, c.orderId, order.session).changes, "checkout_in_review");
+      return status.expiresAt;
+    }
+    const deadline = await read();
+    const recorded = get("SELECT resumeUntil,retireAfter FROM hosted_checkout_windows WHERE orderId=?", c.orderId);
+    const now = Date.now();
+    // Conflicting GETs require a positive POST acknowledgement. A timeout
+    // followed by a cached GET must not override the longest known deadline.
+    let acknowledged;
+    if (!deadline || deadline > now || recorded?.retireAfter > now) {
+      const consistent = !recorded || recorded.resumeUntil === recorded.retireAfter;
+      acknowledged = await read(true, consistent);
+      check(acknowledged && acknowledged <= Date.now(), "checkout_in_review");
+    }
+    const verified = await read();
+    check(verified && verified <= Date.now(), "checkout_in_review");
+    await authorize();
+    tx(() => {
+      unchanged();
+      // A concurrent read may have invalidated the POST while our last GET
+      // or authorization was outstanding. Check the durable proof at commit.
+      const proof = acknowledged
+        ? verified === acknowledged && get(`SELECT 1 FROM hosted_close_requests
+            WHERE orderId=? AND session=? AND confirmedAt=?`, c.orderId, order.session, verified)
+        : get("SELECT 1 FROM hosted_checkout_windows WHERE orderId=? AND retireAfter<=?", c.orderId, Date.now());
+      check(proof, "checkout_in_review");
+      expireOrder(c.orderId);
+    });
   }
 
   const busy = new Set();
@@ -166,7 +312,7 @@ export function hostedBilling(s, adapter) {
       }
       check(offer?.available, "sale_paused");
       const original = pending && get("SELECT product FROM hosted_orders WHERE orderId=?", prior.orderId);
-      const product = await adapter.offer(original ? { ...offer, price: original.product } : offer);
+      const product = await adapter.offer(original ? { ...offer, price: original.product } : offer, owner);
       await authorize();
       const c = tx(() => {
         check(s.contract(owner)?.orderId === prior?.orderId, "subscription_changed");
@@ -224,8 +370,18 @@ export function hostedBilling(s, adapter) {
         check(get("SELECT 1 FROM hosted_events WHERE id=? AND hash=?", id, hash), "event_conflict");
         return;
       }
-      if (kind === "payment" && !get("SELECT 1 FROM grants WHERE payment=?",ref(resource)))
+      if (kind === "payment" && !get("SELECT 1 FROM grants WHERE payment=?",ref(resource))) {
         rememberNotice(resource,event);
+        // An upgrade notice can veto releasing a pending link. It is never
+        // evidence to bind a payment ID, grant access or debit the customer.
+        run(`UPDATE hosted_upgrades SET linkNotice=1 WHERE state='pending' AND
+          linkPayment=?`, resource);
+      }
+      // Invalidate an in-flight decision to show an upgrade link. Only a
+      // fresh provider read may clear it, not the contents of the webhook.
+      if (kind === "subscription") run(`UPDATE hosted_upgrades SET linkProcessing=1,
+          linkHoldVersion=linkHoldVersion+1 WHERE state='pending' AND linkPayment IS NOT NULL
+          AND orderId IN (SELECT orderId FROM ai_contracts WHERE subscription=?)`, ref(resource));
       if (kind === "hold") {
         run("INSERT OR IGNORE INTO ai_adjustment_holds(payment,event) VALUES(?,?)", ref(resource), ref(id));
         s.freezeInTransaction(ref(resource), "provider_adjustment");
@@ -566,6 +722,7 @@ export function hostedBilling(s, adapter) {
 
   async function reconcile(id) {
     const payment = ref(id);
+    check(!overlapInReview(id), "paid_renewal_overlap_review");
     // A replay can describe an earlier product and billing window on this same subscription.
     const recorded = () => get("SELECT 1 FROM grants WHERE payment=?", payment);
     if (recorded()) {
@@ -585,6 +742,30 @@ export function hostedBilling(s, adapter) {
     }
     tx(() => {
       if (!p.upgrade && !p.renewal && (p.order || p.session)) rememberNotice(id,p);
+      // An ID-only success becomes attributable here. Keep the release veto
+      // across retries even when the list or subscription still lags the receipt.
+      // The receipt can identify the subscription before Dodo returns
+      // metadata.upgrade. Scope the veto to this contract across restarts,
+      // without guessing which quote the payment will eventually settle.
+      if (p.planChange && (!p.upgrade || !p.order)) {
+        const pending = get(`SELECT q.orderId FROM hosted_upgrades q
+          JOIN ai_contracts c ON c.orderId=q.orderId WHERE c.subscription=?
+          AND q.state='pending' AND q.linkPayment IN ('',?)`, ref(p.subscription), id);
+        if (pending) {
+          run(`INSERT INTO hosted_payment_notices VALUES(?,?,?) ON CONFLICT(payment)
+            DO UPDATE SET orderId=excluded.orderId WHERE hosted_payment_notices.orderId IS NULL`,
+            id, pending.orderId, Date.now());
+          return;
+        }
+      }
+      if (p.upgrade && p.planChange && p.order)
+        run(`UPDATE hosted_upgrades SET linkNotice=1 WHERE request=? AND orderId=?
+          AND state='pending' AND linkPayment IN ('',?)`, p.upgrade, p.order, id);
+      // An ordinary renewal is not the missing upgrade charge. Remove only
+      // the matching subscription's hold, after a typed provider read.
+      if (p.renewal && !p.planChange)
+        run(`DELETE FROM hosted_payment_notices WHERE payment=? AND orderId IN
+          (SELECT orderId FROM ai_contracts WHERE subscription=?)`, id, ref(p.subscription));
       run("DELETE FROM hosted_payment_notices WHERE payment=? AND orderId IS NULL",id);
     });
     const held = p.heldPeriod || p.heldRenewal;
@@ -595,16 +776,23 @@ export function hostedBilling(s, adapter) {
     // a verified past reference can continue to the normal period checks.
     if (p.upgrade && !upgrades.historical(p)) {
       notifyActive(await upgrades.settle(p));
+      if (recorded()) run("DELETE FROM hosted_payment_notices WHERE payment=?", id);
       return;
     }
+    if (p.renewal && !p.planChange) {
+      const hold = tx(() => recorded() ? null : upgrades.renewalHold(p));
+      check(hold !== "paid", "paid_renewal_overlap_review");
+      check(!hold, "hosted_upgrade_pending");
+    }
     const sub = await readPaidSubscription(adapter, marketing.fullPricePayment(p));
+    const blockedRenewal = Symbol();
     const grant = tx(() => {
       if (recorded()) return;
       const c = p.renewal ? contract("c.subscription", ref(sub.id)) : contract("h.session", p.session);
       check(c && !sub.scheduled && c.orderId === sub.order && (p.order === c.orderId || (p.renewal && p.order == null)) &&
         (!p.renewal || p.session == null || p.session === c.checkout), "payment_review");
       const prior = latest(c);
-      upgrades.supersede(c, prior, p, sub);
+      if (upgrades.supersede(c, prior, p, sub)) return blockedRenewal;
       let change = pendingChange(c);
       let plan = prior?.plan ?? c.sku;
       if (p.renewal) {
@@ -629,12 +817,13 @@ export function hostedBilling(s, adapter) {
         } else check(!p.planChange, "renewal_review");
       } else {
         check(!prior && !c.subscription && sub.amount === c.amount && c.product === sub.product, "payment_review");
+        s.confirmHostedTerms?.(c, p);
         run("UPDATE ai_customers SET customer=? WHERE owner=? AND customer IS NULL", ref(sub.customer), c.owner);
         check(run("UPDATE orders SET session=? WHERE id=? AND session=? AND state='dispatching'",
           payment, c.orderId, ref(p.session)).changes, "payment_review");
       }
       marketing.redeem(c.orderId, payment, p, terms(c, plan).amount);
-      if (held) {
+      if (held || adapter.adjustmentSeen?.(id)) {
         // Only a known downgrade at the verified renewal boundary can change
         // products under a hold. The hold and period commit atomically.
         check(!p.planChange || (p.renewal && change?.plan === plan &&
@@ -662,6 +851,7 @@ export function hostedBilling(s, adapter) {
       return grantId;
     });
     run("DELETE FROM hosted_payment_notices WHERE payment=?",id);
+    check(grant !== blockedRenewal, "hosted_upgrade_pending");
     notifyActive(grant);
   }
 
@@ -732,7 +922,18 @@ export function hostedBilling(s, adapter) {
     check(false, "checkout_in_review");
   }
 
+  function resumeAttributedUpgrades() {
+    // Release only the polling hold. A fresh provider read is still required
+    // before changing any subscription, reservation or grant.
+    run(`UPDATE hosted_events SET state='queued',attempts=0,nextAt=?
+      WHERE state='waiting_notice' AND kind='upgrade' AND EXISTS (
+        SELECT 1 FROM hosted_upgrades q WHERE q.request=hosted_events.resource AND q.state='pending'
+          AND (hosted_events.nextAt<=? OR q.linkNotice=1 OR NOT EXISTS (SELECT 1 FROM hosted_payment_notices n
+            WHERE (n.orderId IS NULL OR n.orderId=q.orderId) AND n.observed>=q.quotedAt)))`, Date.now(), Date.now());
+  }
+
   async function drain() {
+    resumeAttributedUpgrades();
     for (const event of s.all(`SELECT * FROM hosted_events WHERE state='queued' AND nextAt<=?
         ORDER BY rowid LIMIT 20`, Date.now())) {
       try {
@@ -748,17 +949,44 @@ export function hostedBilling(s, adapter) {
         else if (await refresh(event.resource, event) === event.id) continue;
         run("UPDATE hosted_events SET state='processed' WHERE id=?", event.id);
       } catch (error) {
+        if (event.kind === "payment" && error?.message === "hosted_terms_changed" &&
+            error.orderId && Number.isSafeInteger(error.ends)) {
+          // Persist the originally verified window. A later renewal must not
+          // turn an old receipt into a new entitlement while consent is pending.
+          tx(() => {
+            run("INSERT OR IGNORE INTO hosted_terms_windows VALUES(?,?,?)",error.orderId,ref(event.resource),error.ends);
+            run("UPDATE hosted_events SET state='waiting_terms' WHERE id=? AND state='queued'", event.id);
+          });
+          continue;
+        }
+        if (event.kind === "payment" && ["paid_renewal_overlap_review", "hosted_receipt_review"].includes(error?.message)) {
+          run("UPDATE hosted_events SET state='review' WHERE id=? AND state='queued'", event.id);
+          continue;
+        }
+        if (event.kind === "payment" && error?.message === "hosted_upgrade_pending") {
+          // This renewal is verified but waiting for another payment. Do
+          // not spend the provider retry budget on a local ordering barrier.
+          run(`UPDATE hosted_events SET state='waiting_upgrade' WHERE id=? AND state='queued'
+            AND EXISTS (SELECT 1 FROM hosted_renewal_holds h JOIN hosted_upgrades u ON u.request=h.request
+              WHERE h.payment=? AND u.state='pending')`,event.id,ref(event.resource));
+          continue;
+        }
         const retryAt = error?.status === 429 && Number.isSafeInteger(error.retryAt) ? error.retryAt : 0;
+        // A processing card may settle or fail silently after the link expires.
+        // Keep a slow read-only check for hosted authorizations, never resubmit.
+        const watch = event.attempts >= 15 && event.kind === "upgrade" &&
+          get("SELECT 1 FROM hosted_upgrades WHERE request=? AND state='pending' AND linkPayment IS NOT NULL",event.resource);
+        const delay = watch ? 900000 : Math.min(300000, 1000 * 2 ** Math.min(10,event.attempts));
         run("UPDATE hosted_events SET state=?,attempts=attempts+1,nextAt=? WHERE id=? AND state='queued'",
-          event.attempts >= 15 ? "review" : "queued",
-          Math.max(retryAt, Date.now() + Math.min(300000, 1000 * 2 ** event.attempts)), event.id);
+          event.attempts >= 15 && !watch ? "review" : "queued",Math.max(retryAt,Date.now()+delay),event.id);
         if (retryAt > Date.now()) break;
       }
     }
+    resumeAttributedUpgrades();
   }
   const unsupported = () => check(false, "not_available");
-  return { provider, checkout, checkoutQuote: marketing.quote, checkPending, accept, drain, watchPayments, revokeClosedKeys, manage,
-    upgradeBreakdown: upgrades.breakdown, upgradeQuote: upgrades.quote, checkUpgrade: upgrades.status, upgradePending: c => !!upgrades.pending(c),
+  return { provider, checkout, checkoutQuote: marketing.quote, checkPending, closeUnused, accept, drain, watchPayments, revokeClosedKeys, manage,
+    upgradeBreakdown: upgrades.breakdown, upgradeQuote: upgrades.quote, checkUpgrade: upgrades.status, resumableUpgrade: upgrades.resumable, upgradePending: c => !!upgrades.pending(c),
     checkCancellation: (owner, authorize) => cancellation(owner, authorize),
     cancellationPending: c => !!pendingCancellation(c),
     changePending: c => !!pendingChange(c)?.request, canSchedule: adapter.canSchedule, cancelCheckout: unsupported,

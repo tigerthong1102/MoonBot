@@ -216,7 +216,7 @@ it("keeps all prices but continues only the buyer's open checkout, with no impli
   await loadLocale("vi");
   const f = await mount({...free, resumePlan:"pro"});
   expect([...host.querySelectorAll("strong")]).toHaveLength(6);
-  expect(buy("pro")?.textContent).toContain("Tiếp tục thanh toán");
+  expect(buy("pro")?.textContent).toBe("Tiếp tục");
   expect(buy("pro")?.getAttribute("aria-label")).toContain("Pro");
   for (const id of ["starter", "plus", "super", "max", "ultra", "credits"]) expect(buy(id)).toBeNull();
   expect(buy("billing")?.disabled).toBe(false);
@@ -226,7 +226,7 @@ it("keeps all prices but continues only the buyer's open checkout, with no impli
   f.status.mockResolvedValue({...free, email:"new@example.test", billingScope:"new"});
   await act(async () => f.change());
   expect(host.textContent).not.toContain(free.email);
-  expect(host.textContent).not.toContain("Tiếp tục thanh toán");
+  expect(host.textContent).not.toContain("Tiếp tục");
   await click("plus");
   expect(f.openBilling).toHaveBeenLastCalledWith("plus", "vi", "new");
 });
@@ -235,7 +235,7 @@ it("keeps Plus marked current while a partially completed Super upgrade can be r
   const f = await mount({...pass, resumePlan:"super"});
   expect(buy("service")).toBeNull();
   expect(host.querySelector('[aria-current="true"]')?.getAttribute("data-ai-tier")).toBe("plus");
-  expect(buy("super")?.getAttribute("aria-label")).toBe("Continue checkout · Super");
+  expect(buy("super")?.getAttribute("aria-label")).toBe("Continue · Super");
   expect(buy("super")?.classList.contains("ui-button-primary")).toBe(true);
   expect(buy("billing")?.classList.contains("ui-button-primary")).toBe(false);
   expect(buy("super")?.getAttribute("aria-describedby")).toBe("ai-price-super");

@@ -58,7 +58,8 @@ export function monthlyCredits(s, {env,merchant,router,extraProduct,account,paym
   }
   function available(owner,cents) {
     authorize(owner);
-    const funds = s.funding.snapshot();
+    const live = s.funding.snapshot();
+    const funds = live.admission ?? live;
     return Number.isSafeInteger(cents) && cents >= 1000 && Number.isSafeInteger(cents*8000) &&
       !s.funding.pending() && funds.status === 'funded' && funds.shortfall === 0 &&
       Number.isSafeInteger(funds.headroom) && funds.headroom >= cents*8000;

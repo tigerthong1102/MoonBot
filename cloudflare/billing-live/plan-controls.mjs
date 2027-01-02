@@ -8,7 +8,7 @@ export const planControls=String.raw`const changes=(()=>{
   const when=(value,timeStyle='short')=>new Date(value).toLocaleString(vi?'vi-VN':'en-US',{dateStyle:'medium',timeStyle});
   const title=id=>id[0].toUpperCase()+id.slice(1);
   const explanation=el('changeInfo'),button=el('reviewPlan'),form=el('confirmPlan');
-  let current,offer,expiry;
+  let current,offer,expiry,summary;
   let quoteWait,unlock;
   function deferQuote(seconds){
     quoteWait={email:current.email,until:Date.now()+seconds*1000,notice:waitText(seconds)};
@@ -20,6 +20,7 @@ export const planControls=String.raw`const changes=(()=>{
     clearTimeout(unlock);
     const delay=quoteDelay();
     button.disabled=busy||delay>0;
+    el('applyChange').disabled=busy||form.hidden||!el('acceptChange').checked;
     if(delay>0){
       unlock=setTimeout(syncButton,Math.min(2147483647,delay));
       // A timer may wake early. Remember only the notice actually shown.
@@ -33,8 +34,11 @@ export const planControls=String.raw`const changes=(()=>{
       quoteWait=null;
     }
   }
-  function reset(){
+  el('acceptChange').onchange=syncButton;
+  function reset(restore=true){
     clearTimeout(expiry);
+    if(restore&&summary)for(const [key,shown] of summary)visible(key,shown);
+    summary=null;
     current=offer=null;
     visible('management',false);
     visible('confirmPlan',false);
@@ -43,6 +47,8 @@ export const planControls=String.raw`const changes=(()=>{
     explanation.textContent='';
   }
   const data=(s,m)=>({plan:m.target,email:s.email,cents:m.cents,revision:s.revision,scope:m.scope});
+  const checkoutLink=url=>typeof url==='string'&&url.startsWith('https://checkout.dodopayments.com/')&&
+    !/[\\\s]/.test(url)&&url.length<=4096;
   function show(session){
     reset();
     const m=session?.management;
@@ -57,6 +63,14 @@ export const planControls=String.raw`const changes=(()=>{
     }
     if(m.waiting){
       visible('management',true);
+      if(!servicing&&session.ready===true&&!session.review&&checkoutLink(m.resumeUrl)&&future(m.expires)){
+        current=session;
+        visible('reviewPlan',true);
+        button.textContent=t('Mở lại trang thanh toán','Resume checkout');
+        explanation.textContent=t('Chưa hoàn tất nâng gói. Nếu đã trả tiền, hãy đợi xác nhận.',
+          'Upgrade pending. If you already paid, wait for confirmation.');
+        return;
+      }
       explanation.textContent=t('Đang xác minh thay đổi. Đừng thanh toán lại.','Verifying the change. Please do not pay again.');
       return;
     }
@@ -76,10 +90,9 @@ export const planControls=String.raw`const changes=(()=>{
     const next=title(m.target);
     const prior=title(m.from);
     if(m.action==='upgrade'){
-      explanation.textContent=t('Gói mới bắt đầu sau khi thanh toán. Giá trị còn lại của gói hiện tại được trừ theo thời gian và mức sử dụng.',
-        'Your new month starts after payment. The unused portion of your plan is credited based on time and usage.');
+      explanation.textContent=t('Kiểm tra thuế và tổng tiền trước khi xác nhận.','Review tax and the final total before confirming.');
       button.textContent=t('Xem số tiền cần trả','Review amount due');
-      el('applyChange').textContent=t('Xác nhận nâng gói','Confirm upgrade');
+      el('applyChange').textContent=m.paymentLink?t('Tiếp tục đến Dodo','Continue to Dodo'):t('Xác nhận nâng gói','Confirm upgrade');
     }else if(m.action==='change'){
       explanation.textContent=t('Bạn giữ ','You keep ')+prior+t(' đến ',' until ')+day+
         t('. Hôm nay không thu tiền. Khi gia hạn, ','. Nothing is due now. On renewal, ')+next+
@@ -106,9 +119,17 @@ export const planControls=String.raw`const changes=(()=>{
     show(s);
     msg(t('Báo giá đã hết hạn. Xem lại số tiền trước khi trả.','Quote expired. Review the new total before paying.'));
   }
-  button.onclick=()=>act(async()=>{
+  async function preview(){
     const s=current,m=s?.management;
     if(!m||button.hidden||quoteDelay()>0)return;
+    if(m.waiting){
+      await refresh();
+      const live=current?.management;
+      if(current?.email===s.email&&current.ready===true&&current.plan===s.plan&&live?.waiting&&
+         live.resumeUrl===m.resumeUrl&&checkoutLink(live.resumeUrl)&&future(live.expires))
+        location.assign(live.resumeUrl);
+      return;
+    }
     if(m.action==='upgrade'){
       const q=await api('manage',{...data(s,m),action:'quote'});
       if(current!==s||typeof q.quote!=='string'||!q.quote.trim()||!future(q.nextAt)||
@@ -129,13 +150,19 @@ export const planControls=String.raw`const changes=(()=>{
         row.append(label,amount);
         explanation.append(row);
       }
-      explanation.append(t('Gia hạn vào ','Renews on ')+when(q.nextAt)+t(' với giá ',' at ')+money(m.cents)+
+      const renewal=m.paymentLink?t('Dự kiến gia hạn vào ','Estimated renewal on '):t('Gia hạn vào ','Renews on ');
+      explanation.append(renewal+when(q.nextAt)+t(' với giá ',' at ')+money(m.cents)+
         t('/tháng trước thuế. Báo giá có hiệu lực đến ',' per month before tax. Quote valid until ')+when(q.expiresAt,'medium')+'.');
-      el('applyChange').textContent=t('Thanh toán ngay ','Pay now ')+money(q.total);
+      el('applyChange').textContent=(m.paymentLink?t('Đến Dodo · ','Continue to Dodo · '):t('Thanh toán ngay ','Pay now '))+money(q.total);
+    }
+    if(m.action==='upgrade'&&m.paymentLink){
+      summary=['summaryRows','cost','cycle'].map(key=>[key,!el(key).hidden]);
+      for(const [key] of summary)visible(key,false);
     }
     visible('reviewPlan',false);visible('confirmPlan',true);
     el('acceptChange').focus();
-  });
+  }
+  button.onclick=()=>act(preview);
   el('returnPlan').onclick=()=>{
     if(!current)return;
     show(current);
@@ -147,15 +174,21 @@ export const planControls=String.raw`const changes=(()=>{
     act(async()=>{
       const s=current,m=s.management,q=offer;
       if(m.action==='upgrade'&&(!q||!future(q.expiresAt)))return expire(s);
-      reset();
+      const redirect=m.action==='upgrade'&&m.paymentLink;
+      reset(!redirect);
+      if(redirect)msg(t('Đang mở Dodo · ','Opening Dodo · ')+money(q.total));
       if(m.action==='cancel'&&!servicing)el('description').textContent=renewalUnknown;
       const result=await api('manage',{...data(s,m),action:m.action,agree:true,...(q&&{quote:q.quote,total:q.total})});
       if(result.submitted!==true)throw Error('check_plan');
+      if(m.action==='upgrade'&&m.paymentLink&&checkoutLink(result.url)){
+        location.assign(result.url);
+        return;
+      }
       await refresh();
       msg(t('Đã gửi yêu cầu. Kiểm tra trạng thái trước khi thực hiện thêm thay đổi.',
         'Request submitted. Check your plan status before making another change.'));
     });
   };
-  return {show,reset,deferQuote,syncButton};
+  return {show,reset,deferQuote,syncButton,preview};
 })();
 `;

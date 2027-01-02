@@ -200,8 +200,16 @@ test('Monthly verifies the subscription owner, payment, tax, separate credit cap
   const session = f.session(result);
   assert.deepEqual(session.body.product_cart,[{product_id:product,quantity:1,amount:1234}]);
   assert.equal(session.body.return_url,'https://app.startupbot.ai/billing/return');
+  assert.equal(session.body.feature_flags.single_page,true);
+  assert.equal(session.body.feature_flags.allow_customer_editing_business_name,true);
+  assert.equal(session.body.feature_flags.allow_customer_editing_tax_id,true);
+  assert.equal(session.body.minimal_address,false);
   assert.equal(session.body.feature_flags.allow_customer_editing_email,false);
   assert.equal(session.body.feature_flags.allow_tax_id,true);
+  assert.equal(session.body.minimal_address,false);
+  assert.equal(session.body.custom_fields[0].required,false);
+  for(const field of ['business_name','tax_id','street','city','state','zipcode','country'])
+    assert.equal(session.body.feature_flags['allow_customer_editing_'+field],true);
   assert.equal(session.body.feature_flags.allow_currency_selection,false);
   assert.equal((await service.creditStatus(buyer)).pending,true);
   assert.equal((await service.creditStatus(other)).pending,false);

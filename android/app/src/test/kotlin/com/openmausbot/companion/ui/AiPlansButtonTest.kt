@@ -106,7 +106,7 @@ class AiPlansButtonTest {
             assertNull(shadowOf(activity).nextStartedActivity)
             compose.onNodeWithText("Upgrade to Max").performScrollTo().assertIsEnabled().performClick()
             compose.waitUntil(10_000) { compose.runOnIdle { shadowOf(activity).peekNextStartedActivity() != null } }
-            assertEquals(listOf("""{"target":"max","lang":"en"}"""), handoffs.toList())
+            assertEquals(listOf("""{"target":"max","lang":"en","intent":"upgrade:plus:$ends"}"""), handoffs.toList())
             assertEquals("https://app.startupbot.ai/billing/handoff#$code", shadowOf(activity).nextStartedActivity.dataString)
             compose.onNodeWithText(code, substring = true).assertDoesNotExist()
             assertNull(shadowOf(activity).nextStartedActivity)
@@ -195,17 +195,17 @@ class AiPlansButtonTest {
         val paid = """{"ready":true,"plan":"starter","ends":$ends,"remaining":20,"chatScope":"$code","autoRenew":true,"models":["example/small"]}"""
         withPlanSheet(pending, readStatus = { if (reads.incrementAndGet() > 6) paid else pending }) { handoffs ->
             val activity = compose.activity
-            compose.waitUntil(10_000) { compose.onAllNodesWithText("Resume checkout").fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("Continue").fetchSemanticsNodes().isNotEmpty() }
             compose.mainClock.advanceTimeBy(30_000)
             assertEquals(1, reads.get())
-            compose.onNodeWithText("Resume checkout").performScrollTo().performClick()
+            compose.onNodeWithText("Continue").performScrollTo().performClick()
             compose.waitUntil(10_000) { compose.runOnIdle { shadowOf(activity).peekNextStartedActivity() != null } }
             assertNotNull(shadowOf(activity).nextStartedActivity)
             compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
             compose.mainClock.advanceTimeBy(60_000)
             assertEquals(2, reads.get())
             compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
-            compose.waitUntil(10_000) { compose.onAllNodesWithText("Resume checkout").fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("Continue").fetchSemanticsNodes().isNotEmpty() }
             assertEquals(3, reads.get())
             for ((index, wait) in listOf(2_100L, 5_100L, 10_100L).withIndex()) {
                 compose.mainClock.advanceTimeBy(wait)
@@ -221,7 +221,7 @@ class AiPlansButtonTest {
             compose.waitUntil(10_000) {
                 compose.onAllNodesWithText("Current plan · Startup AI Starter").fetchSemanticsNodes().isNotEmpty()
             }
-            compose.onNodeWithText("Resume checkout").assertDoesNotExist()
+            compose.onNodeWithText("Continue").assertDoesNotExist()
             assertEquals(7, reads.get())
             assertEquals(listOf("""{"target":"starter","lang":"en"}"""), handoffs.toList())
             assertNull(shadowOf(activity).nextStartedActivity)
@@ -281,7 +281,7 @@ class AiPlansButtonTest {
             compose.onNodeWithText("Nâng lên ", substring = true).assertDoesNotExist()
             assertTrue(handoffs.isEmpty())
             assertNull(shadowOf(activity).nextStartedActivity)
-            compose.onNodeWithText("Tiếp tục thanh toán").performScrollTo().assertIsEnabled().performClick()
+            compose.onNodeWithText("Tiếp tục").performScrollTo().assertIsEnabled().performClick()
             compose.waitUntil(10_000) { compose.runOnIdle { shadowOf(activity).peekNextStartedActivity() != null } }
             assertEquals(listOf("""{"target":"${pending.id}","lang":"vi"}"""), handoffs.toList())
             assertEquals("https://app.startupbot.ai/billing/handoff#$code", shadowOf(activity).nextStartedActivity.dataString)

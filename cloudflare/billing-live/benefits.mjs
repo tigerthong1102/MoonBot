@@ -36,6 +36,10 @@ export function benefitsLocale(lang, acceptLanguage = '') {
   return best;
 }
 
+export function catalogLanguage(locale) {
+  return languages.find(row => row.key === benefitsLocale(locale));
+}
+
 export const upcomingPlan = ({ cents }) => cents >= 10_000;
 
 const symbols = {
@@ -50,19 +54,18 @@ function feature(symbol, text) {
   return `<li><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${symbols[symbol]}</svg><span>${text}</span></li>`;
 }
 
-export function planBenefits(locale, vi, escape) {
+export function planBenefits(locale, label, escape) {
   const key = benefitsLocale(locale);
   const { tag, dir } = languages.find(row => row.key === key);
   const [models, advanced, smart, coming, business, cloud] = copy[key].map(escape);
   const options = languages.map(language =>
     '<option lang="' + language.tag + '" dir="' + language.dir + '" value="' + language.key + '"' +
     (language.key === key ? ' selected' : '') + '>' + escape(language.native) + '</option>').join('');
-  const label = vi ? 'Ngôn ngữ quyền lợi' : 'Benefits language';
   const picker = `<select id="benefitLanguage" aria-label="${label}" title="${label}">${options}</select>`;
   const included = `<ul role="list">${feature('models',models)}${feature('advanced',advanced)}${feature('smart',smart)}</ul>`;
   const upcoming = `<div class="upcoming"><h3>${coming}</h3><ul role="list">${feature('business',business)}${feature('cloud',cloud)}</ul></div>`;
   const render = plan => `<div class="benefits" lang="${tag}" dir="${dir}">${included}${upcomingPlan(plan) ? upcoming : ''}</div>`;
-  return { picker, render };
+  return { tag, dir, picker, render };
 }
 
 export const benefitsStyles = `
@@ -85,7 +88,8 @@ export const benefitsStyles = `
  .upcoming h3{margin:8px 0 5px}
 }
 @media(max-width:740px){
- #benefitLanguage{width:180px;max-width:100%;font-size:16px;padding-inline:6px}
+ #benefitLanguage{field-sizing:content;width:auto;min-width:min(108px,100%);font-size:16px;padding-inline:8px}
+ #language{flex:none;max-width:100%;margin-inline-start:auto;padding:0}
  #extraCredit{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
  #extraCredit .btn{width:100%}
 }

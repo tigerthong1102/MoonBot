@@ -497,3 +497,42 @@ test("restore preserves a legacy cost warning without charging the customer or r
   assert.equal(s.current("buyer").spent, 100);
   assert.equal(s.get("SELECT count(*) n FROM ai_history WHERE action='cost_overrun'").n, 1);
 });
+
+test("seller-managed admission preserves real cash, unsettled costs and the workspace ceiling", async t => {
+  const {s, api, data, budget, checkout, b, t:paid, config} = setup(t);
+  const funds = inference(s, {...config, liveFunding: {...policy, sellerManaged:true}}, api).fundingGuard;
+  data.total_credits = 1.000150;
+  await checkout();
+  await b.reconcile(paid.id);
+  const g = s.active("buyer");
+  const request = (id, amount) => s.reserve("buyer",g.id,id,"openai/gpt-4.1-nano",amount,g.credits);
+  const state = funds.snapshot();
+  assert.equal(state.status, "low");
+  assert.equal(state.capacity, 150);
+  assert.equal(state.headroom, 0);
+  assert.equal(state.shortfall, 2*g.credits-150);
+  assert.equal(state.admission.headroom, 349000000-2*g.credits);
+  assert.throws(()=>request("over",151), /funding_low/);
+  assert.throws(()=>funds.requireCoverage("dispatch"), /funding_low/);
+  request("one",100);
+  assert.equal(funds.snapshot().admission.cash,50);
+  funds.requireCoverage("dispatch",50);
+  assert.throws(()=>funds.requireCoverage("dispatch",51), /funding_low/);
+  s.ledger.settle("buyer","one","generation",42);
+  assert.equal(funds.snapshot().admission.cash,108);
+  assert.throws(()=>request("second",109), /funding_low/);
+  data.total_usage = 0.000042;
+  data.total_credits = 1.000042;
+  await funds.refresh();
+  for (const action of ["checkout","provision","upgrade","dispatch"]) {
+    assert.throws(()=>funds.requireCoverage(action,1), /funding_low/);
+  }
+  data.total_credits = 2;
+  budget.limit_usd = 16;
+  await funds.refresh();
+  assert.throws(()=>funds.requireCoverage("checkout"), /renewal_shortfall/);
+  request("second",109);
+  data.offline = true;
+  await assert.rejects(funds.refresh(), /router_403/);
+  assert.throws(()=>funds.requireCoverage("checkout"), /funding_unknown/);
+});

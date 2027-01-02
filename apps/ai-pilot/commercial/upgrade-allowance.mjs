@@ -56,8 +56,16 @@ export function applyPaidUpgrade(s, adjustment) {
 
   const now = Date.now();
   check(start <= now && now < end);
-  const previous = s.get("SELECT owner FROM grants WHERE id=?", grantId);
-  const g = previous && s.current(previous.owner, start);
+  const previous = s.get("SELECT owner,end FROM grants WHERE id=?", grantId);
+  // A verified hosted charge can settle after the original period has
+  // elapsed. Preserve that boundary, never bridge the gap with free usage.
+  if (previous && start >= previous.end) {
+    check(s.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='hosted_upgrades'") &&
+      s.get(`SELECT 1 FROM hosted_upgrades WHERE grantId=? AND state='paid' AND payment=? AND plan=?
+        AND amount=? AND tax=? AND linkPayment<>'' AND 'dodo:'||linkPayment=payment AND quotedAt<?`,
+        grantId, payment, plan, amount, tax, previous.end));
+  }
+  const g = previous && s.current(previous.owner, Math.min(start, previous.end - 1));
   check(g?.id === grantId && g.start < start && g.state === "active" && !g.pending);
   if (g.frozen) {
     check(s.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='hosted_upgrades'") &&
@@ -69,7 +77,7 @@ export function applyPaidUpgrade(s, adjustment) {
   check(c?.orderId === g.orderId && c.phase === "paid" && c.currency === "USD" &&
     c.subscription === subscription && c.renew !== 0 && !c.scheduledAction &&
     (!c.nextPlan || c.nextPlan === plan) &&
-    !s.get("SELECT 1 FROM grants WHERE owner=? AND id<>? AND end>?", g.owner, grantId, start));
+    !s.get("SELECT 1 FROM grants WHERE owner=? AND id<>? AND end>?", g.owner, grantId, Math.min(start, g.end)));
   const plans = s.catalog.read(g.revision).plans;
   const from = plans.find(p => p.id === g.plan);
   const target = plans.find(p => p.id === plan);
@@ -84,7 +92,7 @@ export function applyPaidUpgrade(s, adjustment) {
   const id = randomUUID();
   s.run(`INSERT INTO ai_paid_upgrades(grantId,previousGrantId,payment,previousEnd,amount,carryUsed)
          VALUES(?,?,?,?,?,?)`, id, grantId, payment, g.end, amount, carryUsed);
-  check(s.run("UPDATE grants SET end=? WHERE id=? AND end=?", start, grantId, g.end).changes);
+  check(s.run("UPDATE grants SET end=? WHERE id=? AND end=?", Math.min(start, g.end), grantId, g.end).changes);
   const issued = s.grant(c, { payment, subscription, plan, start, end, tax, fee: null, invoice: null });
   check(issued === id);
   if (g.frozen && (carryUsed || beforePromotion < target.amount))

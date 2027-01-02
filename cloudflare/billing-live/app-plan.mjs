@@ -19,6 +19,14 @@ export async function planForUser(stub,user,action,input,via){
  const fast=action==='draft'&&(input?.stream===true||input?.prepare===true);
  const s=fast?null:await stub.request('status',user,{});
  if(action==='status'&&s?.kind==='subscription'&&!s.ready&&(s.pending||s.review||s.paid)){
+   // A verified payment awaiting updated terms may be viewed but never repurchased.
+   // Keep the consent scope on the order page. Native receives a destination only.
+   if(via==='native' && s.paid===false && s.pending===true && s.orderReview===true && s.review && s.plan)
+     return {ready:false,resumePlan:s.plan};
+   if(via==='native' && s.paid===false && s.pending===true && s.eligible===false &&
+      !s.settling && !s.reconciling && !s.receiptReview && !s.renewalReview &&
+      /^[0-9a-f]{64}$/.test(s.termsScope??'') && s.plan)
+     return {ready:false,resumePlan:s.plan};
    if(via==='native' && s.paid===false && s.pending===true && !s.review && !s.retryAfter &&
       !s.settling && !s.reconciling && !s.receiptReview && !s.renewalReview &&
       s.eligible===true && s.resumePlan && s.resumePlan===s.plan)
@@ -54,6 +62,10 @@ export async function planForUser(stub,user,action,input,via){
     ...(via==='native' && (s.allowedTiers
       ? {allowedTiers:s.allowedTiers}
       : !recurring && s.pendingUpgrade && {pendingUpgrade:s.pendingUpgrade})),
+    ...(via==='native' && recurring && autoRenew===true && s.upgradePending===true &&
+      s.settling===true && s.reconciling===true && !s.receiptReview && !s.pending && !s.retryAfter &&
+      typeof s.resumeUpgrade==='string' && Array.isArray(s.allowedTiers) &&
+      s.allowedTiers.length===1 && s.allowedTiers[0]===s.resumeUpgrade && {resumeUpgrade:s.resumeUpgrade}),
     ...(creditAvailable && {creditAvailable:true}),
     exhausted:s.exhausted===true && s.creditAvailable!==true && s.remaining===0 && !s.reconciling && !s.settling && !s.receiptReview && !s.pending,
     reconciling:s.reconciling===true,settling:s.settling===true,receiptReview:s.receiptReview===true,models:s.models,directory:s.directory,defaultModel:s.defaultModel??paidDefault(s.models)};

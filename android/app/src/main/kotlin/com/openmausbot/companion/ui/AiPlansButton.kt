@@ -233,7 +233,7 @@ private fun PlanChoices(
                 selected && allowed -> stringResource(R.string.billing_manage_plan)
                 selected -> stringResource(R.string.billing_active)
                 !allowed -> null
-                pending == tier -> stringResource(R.string.billing_resume)
+                pending == tier -> stringResource(R.string.ui_continue)
                 active == null -> stringResource(R.string.billing_choose, tier.name)
                 price > requireNotNull(active.monthlyUsd) -> stringResource(R.string.billing_upgrade, tier.name)
                 else -> stringResource(R.string.billing_downgrade, tier.name)

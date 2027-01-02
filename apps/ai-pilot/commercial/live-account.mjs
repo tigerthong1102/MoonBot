@@ -16,6 +16,7 @@ function audience(s, config) {
   const enrolled = (id) => identity(id) && id !== admin && (everyone || owners.includes(id));
   // Existing customers must retain access to their contracts when registration is restricted.
   return {
+    canStartOrder: enrolled,
     includes(id) {
       return enrolled(id) || (identity(id) && id !== admin &&
         !!s.get("SELECT 1 FROM ai_contracts WHERE owner=?", id));
@@ -59,15 +60,16 @@ export async function prepareLiveAccount(s, raw, env, ai, http) {
   const payments = hosted ? hosted.billing(s) : billing(s, { ...config, webhookSecret: credentials.PADDLE_WEBHOOK_SECRET },
     paddleApi("live", credentials.PADDLE_API_KEY, http));
 
-  function fundingSnapshot() {
+  function fundingSnapshot(replacement) {
     try {
-      return funds.snapshot();
+      return funds.snapshot(Date.now(), replacement);
     } catch {
       return null;
     }
   }
-  function newOrderLimit() {
-    const snapshot = fundingSnapshot();
+  function newOrderLimit(replacement) {
+    const live = fundingSnapshot(replacement);
+    const snapshot = live?.admission ?? live;
     if (snapshot?.status !== "funded" || snapshot.shortfall !== 0 ||
         !Number.isSafeInteger(snapshot.headroom) || snapshot.headroom <= 0) return 0;
     const periodsIncludingRenewal = 2;
@@ -124,16 +126,34 @@ export async function prepareLiveAccount(s, raw, env, ai, http) {
       ...payments,
       preflight,
       refreshOffers,
+      async resumableUpgrade(owner) {
+        // Don't wait on another remote read after the final payment proof.
+        // Keep evidence that renewal has stopped even when sales are paused.
+        if (s.openingCashMicros) await refreshOffers();
+        const proof = await payments.resumableUpgrade(owner);
+        if (proof?.request && s.openingCashMicros) funds.requireCoverage("resumeCheckout");
+        return proof;
+      },
+      // Admission for a replacement is computed by newOrderLimit with
+      // the exact pending reservation removed. Never dispatch from here.
+      async refreshReplacement() {
+        const revision = await verify();
+        await ai.refreshRoutes();
+        await funds.refresh();
+        check(s.catalog.read().revision === revision, "stale_catalog");
+      },
       newOrderLimit,
       async checkout(owner, email, plan, authorize, revision, promotion) {
         check(owners.canCheckout(owner), "checkout_restricted");
         canDeliver(owner);
         const prior = s.contract(owner);
-        await preflight(plan, owner, prior?.state === "pending" && prior.url ? "resume" : "checkout");
+        const resuming = prior?.state === "pending" && prior.url;
+        await preflight(plan, owner, resuming ? "resumeCheckout" : "checkout");
         const confirm = confirmDelivery(owner, authorize);
         return payments.checkout(owner, email, plan, async () => {
           const user = await confirm();
           check(owners.canCheckout(owner), "checkout_restricted");
+          if (resuming) funds.requireCoverage("resumeCheckout");
           return user;
         }, revision, promotion);
       },

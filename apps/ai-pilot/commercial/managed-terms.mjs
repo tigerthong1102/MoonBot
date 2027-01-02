@@ -11,12 +11,35 @@ export function acceptedTerms(s, owner) {
 }
 
 export function acceptTerms(s, owner, body) {
+  s.ledger.tx(() => acceptTermsInTransaction(s, owner, body));
+}
+
+export function acceptTermsInTransaction(s, owner, body) {
   if (body.agree !== true || body.revision !== managedTermsRevision || !["vi", "en"].includes(body.language))
     throw new Fault(409, "model_terms_required");
-  s.ledger.tx(() => {
-    if (!acceptedTerms(s, owner))
-      s.audit(action, subject(s, owner), { revision: managedTermsRevision, language: body.language });
-  });
+  if (!acceptedTerms(s, owner))
+    s.audit(action, subject(s, owner), { revision: managedTermsRevision, language: body.language });
+}
+
+export const managedPolicyUrl = url =>
+  ["https://startupbot.ai/en/terms/", "https://startupbot.ai/en/terms"].includes(url);
+
+// Called inside the transaction for the first verified Dodo payment only.
+export function recordDodoTerms(s, contract, payment, revision, brand) {
+  const proof = payment.consent;
+  const policy = Array.isArray(proof?.policies) && proof.policies.length === 1 && proof.policies[0];
+  const at = typeof proof?.at === "string" ? Date.parse(proof.at) : NaN;
+  const order = s.get("SELECT created FROM orders WHERE id=? AND owner=?", contract.orderId, contract.owner);
+  if (!order || !brand || policy?.brand_id !== brand || at < order.created - 30000 ||
+      !Number.isFinite(at) || at > Date.now() + 300000 ||
+      payment.order !== contract.orderId || payment.renewal || !policy?.brand_id ||
+      !managedPolicyUrl(policy.terms_of_service))
+    throw new Fault(409, "model_terms_required");
+  // Offer reacceptance only after the original provider proof is valid.
+  if (revision !== managedTermsRevision)
+    throw Object.assign(new Fault(409, "hosted_terms_changed"), { orderId: contract.orderId, ends: payment.end });
+  if (!acceptedTerms(s, contract.owner))
+    s.audit(action, subject(s, contract.owner), { revision, source: "dodo", at, order: contract.orderId });
 }
 
 export function requireTerms(s, owner) {

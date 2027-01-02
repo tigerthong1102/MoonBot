@@ -66,17 +66,53 @@ export function dodoUpgradeApi(request, businessId) {
       return { tax, nextAt };
     },
     async upgrade(id, q) {
-      await request(subPath(id), body(q), q.request);
+      const data = body(q);
+      if (!q.paymentLink) {
+        await request(subPath(id), data, q.request);
+        return;
+      }
+      // The customer pays in Dodo. Never retry using the stored card.
+      const reply = await request(subPath(id), {
+        ...data, collect_via_payment_link: true, return_url: "https://app.startupbot.ai/billing/return",
+      }, q.request);
+      const url = reply.payment_link;
+      const expires = Date.parse(reply.expires_on);
+      // Preserve the provider's payment identity independently of the redirect.
+      check(identifier(reply.payment_id) && reply.payment_id.startsWith("pay_"), "upgrade_review");
+      const valid = typeof url === "string" && url.startsWith("https://checkout.dodopayments.com/") &&
+        !/[\\\s]/.test(url) && url.length <= 4096 && Number.isFinite(expires) && expires > Date.now();
+      return { url: valid ? url : null, expires: Number.isFinite(expires) ? expires : null, paymentId: reply.payment_id };
     },
-    async upgradePayment(id, key) {
+    async upgradePayments(id, key, observe) {
       subPath(id);
-      const payments = await request("/payments?subscription_id=" + id + "&page_size=25");
-      const found = payments.items.filter(p => p.subscription_id === id && p.charge_type === "plan_change" &&
-        p.metadata?.upgrade === key);
-      if (!found.length) return;
-      check(found.length === 1 && identifier(found[0].payment_id) && found[0].payment_id.startsWith("pay_"),
+      const found = [], seen = new Set();
+      // The first page is numbered zero. Fail closed on a repeated or
+      // incomplete result rather than treating a truncated list as final.
+      for (let page = 0; ; page++) {
+        check(page < 16, "upgrade_review");
+        const query = "/payments?subscription_id=" + id + "&page_size=25";
+        const { items } = await request(query + (page ? "&page_number=" + page : ""));
+        check(Array.isArray(items) && items.length <= 25, "upgrade_review");
+        for (const p of items) {
+          check(identifier(p?.payment_id) && !seen.has(p.payment_id), "upgrade_review");
+          seen.add(p.payment_id);
+          if (p.subscription_id === id && p.charge_type === "plan_change" && p.metadata?.upgrade === key) {
+            check(p.payment_id.startsWith("pay_") && (p.business_id == null || p.business_id === businessId),
+              "upgrade_review");
+            // Record before looking up the next page. A later failure must
+            // not turn a known charge into an empty list on the next read.
+            observe?.(p.payment_id, p.status, !!(p.refund_status || p.refunds?.length || p.disputes?.length));
+            found.push(p);
+          }
+        }
+        if (items.length < 25) break;
+      }
+      // List statuses can lag the receipt. Return identities for individual
+      // verification and compare the same set again before releasing a hold.
+      const ids = found.map(p => p.payment_id).sort();
+      check(new Set(ids).size === ids.length && ids.every(x => identifier(x) && x.startsWith("pay_")),
         "upgrade_review");
-      return found[0].payment_id;
+      return ids;
     },
   };
 }

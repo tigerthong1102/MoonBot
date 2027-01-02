@@ -67,6 +67,18 @@ final class AIPlanLinkTests: XCTestCase {
         XCTAssertFalse(AIPlanStatus.available("Startup AI Ultra").permits(.credits))
     }
 
+    func testOnlyExplicitPurchasesAndFreshUpgradesCarryCheckoutIntent() {
+        let ends = Date(timeIntervalSince1970: 2_000_000_000.123)
+        let current = AIPlanStatus.subscription("Startup AI Plus", ends: ends, autoRenew: true)
+        XCTAssertEqual(AIPlanStatus.available(nil).checkoutIntent(for: .plan(.pro)), "buy")
+        XCTAssertEqual(current.checkoutIntent(for: .plan(.max)), "upgrade:plus:2000000000123")
+        XCTAssertNil(current.checkoutIntent(for: .plan(.plus)))
+        XCTAssertNil(current.checkoutIntent(for: .plan(.starter)))
+        XCTAssertNil(current.checkoutIntent(for: .billing))
+        XCTAssertNil(AIPlanStatus.resume(.max).checkoutIntent(for: .plan(.max)))
+        XCTAssertNil(AIPlanStatus.available("Plus").checkoutIntent(for: .plan(.max)))
+    }
+
     func testPendingCancellationCannotBeInterpretedAsAPassOrVerifiedRenewal() {
         let now = Date()
         let end = now.addingTimeInterval(60)

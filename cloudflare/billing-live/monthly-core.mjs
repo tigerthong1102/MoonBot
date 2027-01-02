@@ -91,11 +91,13 @@ function connectAI(s, env, router, http) {
   const enabled = ids => enabledModels(s,ids,ids);
   let inventory = router.managedModels === undefined ? routeInventory(router,enabled) : null;
   let source = inventory ? inventory.limitAPI(api) : api;
-  // Budget for one short, two-message text request, including framing and
-  // the standard manual completion cap. Fixed routes reserve 1/2 USD per
-  // million input/output tokens. Dynamic routes use a live endpoint below.
-  const openingCash = (input,output) => Math.max(1,Math.ceil(2048*input + 768*output));
-  s.openingCashMicros = openingCash(1,2);
+  // Cover a first short text turn including framing. Use the same pool and
+  // completion cap as dispatch, independent of manual endpoint probe order.
+  function openingCash({input,output,maxOutput=768,excluded=[]}) {
+    const extra = excluded.length ? Buffer.byteLength(JSON.stringify(excluded)) : 0;
+    return Math.max(1,Math.ceil((2048+extra)*input + maxOutput*output));
+  }
+  s.openingCashMicros = openingCash({input:1,output:2});
   const ai = inference(s,config,(...args) => source(...args));
   if (!prior) s.run('UPDATE monthly_identity SET keyId=? WHERE id=1 AND keyId IS NULL',keyId);
   if (inventory) {
@@ -117,8 +119,12 @@ function connectAI(s, env, router, http) {
         const routes = candidate.publish(allowed(snapshot.routes));
         check(routes.length,'model_unavailable');
         if (revision > published) {
+          const first = paidDefault(routes)
+            ? defaultRouter(routes,snapshot.rates,candidate.currentPolicy(),()=>({input:2048}),Number.MAX_SAFE_INTEGER)
+            : snapshot.verifiedRate;
+          const required = openingCash(first);
           ai.installRoutes(snapshot);
-          s.openingCashMicros = openingCash(snapshot.verifiedRate.input,snapshot.verifiedRate.output);
+          s.openingCashMicros = required;
           inventory = candidate;
           source = read;
           published = revision;
@@ -532,6 +538,7 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
         for (const flag of ['checkout','provision','inference']) s.enabled(flag,owner);
       };
       enabled();
+      if (planId === undefined && prior?.state==='pending' && prior.url) planId=prior.sku;
       if (planId === undefined) return true;
       const resuming = prior?.state === 'pending' && prior.url && prior.sku === planId;
       const switching = allowSwitch && replacementScope(owner,prior,planId);
@@ -540,6 +547,7 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
       if (!offer) return false;
       await payments.refreshOffers();
       const routes = await refreshRoutes();
+      if (resuming) s.funding.requireCoverage('resumeCheckout');
       if (!resuming && offer.allowance > payments.newOrderLimit(switching ? {owner,orderId:prior.orderId} : undefined)) return false;
       enabled();
       return !retryAfter() && enabledModels(s,offer.models,routes).length > 0;
@@ -583,8 +591,12 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
       ...(g&&{periodTag:periodTag(g.id)}),plan:g?.plan ?? c?.sku,status:c?.state ?? 'new',renew,autoRenew:renew,ends:g?.end};
     if (!g) {
       if (s.get('SELECT 1 FROM grants WHERE owner=? LIMIT 1',owner)) state.hadPaidPeriod=true;
+      // A paid event can exhaust verification before a terms window exists.
+      // Only surface it for the order to which that payment was attributed.
       if (state.pending && (receiptReview(c) || s.get(`SELECT 1 FROM hosted_payment_notices n
-          JOIN ai_adjustment_holds h ON h.payment='dodo:'||n.payment WHERE n.orderId=?`,c.orderId)))
+          WHERE n.orderId=? AND (EXISTS(SELECT 1 FROM ai_adjustment_holds h WHERE h.payment='dodo:'||n.payment)
+            OR EXISTS(SELECT 1 FROM hosted_events e WHERE e.kind='payment' AND e.resource=n.payment
+              AND e.state='review' AND e.attempts>=16))`,c.orderId)))
         return {...state,eligible:false,review:true,renewalReview:true,orderReview:true};
       const termsScope=state.pending && paidTerms(owner,c);
       if (termsScope) return {...state,eligible:false,termsScope};

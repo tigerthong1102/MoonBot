@@ -126,6 +126,14 @@ export async function prepareLiveAccount(s, raw, env, ai, http) {
       ...payments,
       preflight,
       refreshOffers,
+      async resumableUpgrade(owner) {
+        // Don't wait on another remote read after the final payment proof.
+        // Keep evidence that renewal has stopped even when sales are paused.
+        if (s.openingCashMicros) await refreshOffers();
+        const proof = await payments.resumableUpgrade(owner);
+        if (proof?.request && s.openingCashMicros) funds.requireCoverage("resumeCheckout");
+        return proof;
+      },
       // Admission for a replacement is computed by newOrderLimit with
       // the exact pending reservation removed. Never dispatch from here.
       async refreshReplacement() {
@@ -139,11 +147,13 @@ export async function prepareLiveAccount(s, raw, env, ai, http) {
         check(owners.canCheckout(owner), "checkout_restricted");
         canDeliver(owner);
         const prior = s.contract(owner);
-        await preflight(plan, owner, prior?.state === "pending" && prior.url ? "resume" : "checkout");
+        const resuming = prior?.state === "pending" && prior.url;
+        await preflight(plan, owner, resuming ? "resumeCheckout" : "checkout");
         const confirm = confirmDelivery(owner, authorize);
         return payments.checkout(owner, email, plan, async () => {
           const user = await confirm();
           check(owners.canCheckout(owner), "checkout_restricted");
+          if (resuming) funds.requireCoverage("resumeCheckout");
           return user;
         }, revision, promotion);
       },

@@ -4489,6 +4489,98 @@ test('a verified endpoint price changes seller-managed admission for a new purch
   assert.equal(f.sessions.size,0);
   options.credits.total_credits=1.10;
   now+=31000;
+  // Enough for this model manually, but not as the default Auto first turn.
+  assert.equal((await service.status(buyer,pro.id)).eligible,false);
+  await assert.rejects(service.checkout(buyer,pro.id,terms(pro)),/funding_low/);
+  assert.equal(f.sessions.size,0);
+  options.credits.total_credits=1.25;
+  now+=31000;
   assert.equal((await service.status(buyer,pro.id)).eligible,true);
-  assert.ok((await service.checkout(buyer,pro.id,terms(pro))).url);
+  const {url}=await service.checkout(buyer,pro.id,terms(pro));
+  const paid=f.pay(f.sessions.get(url.split('/').at(-1)));
+  await service.hook(...f.delivery('payment.succeeded',paid));
+  await service.tick();
+  const s=await service.status(buyer);
+  assert.equal(s.defaultModel,'openrouter/auto');
+  assert.equal((await service.draft(buyer,{...bound(s),id:randomUUID(),model:s.defaultModel,text:'Hi'})).reply,'Hello!');
+});
+
+for(const hosted of [true,false]) test('a funding change does not invalidate a signed-in checkout, hosted='+hosted,async t=>{
+  let now=Date.now();
+  t.mock.method(Date,'now',()=>now);
+  const f=await fixture(t,{MONTHLY_FUNDING_MODE:'seller-managed',MONTHLY_HOSTED_TERMS:hosted?'enabled':'disabled'});
+  const api={...f.env,PRIVATE_CONFIG:'{}',MONTHLY:{getByName:()=>f.service}};
+  const call=(action,body)=>customerForAccount(api,action,buyer,body);
+  const view=await (await call('session',{plan:starter.id})).json();
+  assert.equal(view.canPay,true);
+  const body={plan:starter.id,email:buyer.email,cents:view.cents,revision:view.revision,
+    language:'en',monthly:true,...(hosted?{atDodo:true}:{agree:true})};
+  f.or.options.credits.total_credits=1;
+  now+=31000;
+  const response=await call('checkout',body);
+  assert.equal(response.status,503);
+  assert.equal((await response.json()).error,'offer_unavailable');
+  assert.equal((await call('checkout',{...body,email:'other@example.test'})).status,409);
+  assert.equal((await call('checkout',{...body,cents:1})).status,409);
+  assert.equal(f.sessions.size,0);
+  assert.equal((await (await call('session',{plan:starter.id})).json()).canPay,false);
+});
+
+test('exhausted hosted acceptance verification puts only the attributed order into review',async t=>{
+  const f=await fixture(t,{MONTHLY_HOSTED_TERMS:'enabled'});
+  const {url}=await f.service.checkout(buyer,starter.id,{atDodo:true,revision:managedTermsRevision,language:'en',cents:starter.amount});
+  const paid=f.pay(f.sessions.get(url.split('/').at(-1)));
+  paid.terms_accepted=false;
+  await f.service.hook(...f.delivery('payment.succeeded',{payment_id:paid.payment_id}));
+  await f.service.tick();
+  assert.equal((await f.service.status(buyer)).orderReview,undefined);
+  f.ledger.db.prepare("UPDATE hosted_events SET attempts=15,nextAt=0 WHERE kind='payment' AND state='queued'").run();
+  const service=await f.init();
+  await service.tick();
+  const api={...f.env,PRIVATE_CONFIG:'{}',MONTHLY:{getByName:()=>service}};
+  const view=await (await customerForAccount(api,'session',buyer,{})).json();
+  assert.equal(view.orderReview,true);
+  assert.equal(view.review,true);
+  assert.equal(view.canPay,false);
+  assert.equal(view.termsScope,undefined);
+  assert.equal((await service.status(user('other'))).orderReview,undefined);
+  assert.deepEqual(await planForUser(routes(api),buyer,'status',{},'native'),{ready:false,resumePlan:starter.id});
+  assert.equal(f.or.keys.length,0);
+  assert.equal(f.sessions.size,1);
+});
+
+test('only resume an unpaid checkout when its default model can still serve a turn',async t=>{
+  let now=Date.now();
+  t.mock.method(Date,'now',()=>now);
+  const {f,pro,options}=await monthlyAutoFixture(t,'openai/gpt-6.3-astra');
+  f.env.MONTHLY_FUNDING_MODE='seller-managed';
+  const first=await f.init();
+  const {url}=await first.checkout(buyer,pro.id,terms(pro));
+  now+=66000;
+  options.credits.total_credits=1.10;
+  const cold=await f.init();
+  assert.equal((await cold.status(buyer)).resumePlan,undefined);
+  assert.equal((await cold.status(buyer,pro.id)).eligible,false);
+  await assert.rejects(cold.checkout(buyer,pro.id,terms(pro)),/funding_low/);
+  options.credits.total_credits=1.25;
+  now+=31000;
+  assert.equal((await cold.status(buyer)).resumePlan,pro.id);
+  assert.equal((await cold.checkout(buyer,pro.id,terms(pro))).url,url);
+  assert.equal(f.sessions.size,1);
+});
+
+test('a pending upgrade only advertises its link while another first turn is affordable',async t=>{
+  const f=await hostedChange(t,'normal');
+  f.env.MONTHLY_FUNDING_MODE='seller-managed';
+  f.or.options.credits.total_credits=1.000001;
+  f.advance(66000);
+  const cold=await f.restart();
+  const held=await cold.status(buyer,proPlan.id);
+  assert.equal(held.upgradePending,true);
+  assert.equal(held.management?.resumeUrl,undefined);
+  assert.equal(held.resumeUpgrade,undefined);
+  f.or.options.credits.total_credits=1.25;
+  f.advance(31000);
+  assert.equal((await cold.status(buyer,proPlan.id)).management.resumeUrl,f.flags.link);
+  assert.equal(f.writes.length,1);
 });

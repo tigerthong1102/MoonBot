@@ -160,10 +160,10 @@ export function liveFunding(s, api, management, workspace, policy) {
     const { status, shortfall } = live.admission ?? live;
     if (status === "unknown") throw new Fault(503, "funding_unknown");
     if (status !== "funded") throw new Fault(409, "funding_low");
-    if (action === "checkout" || action === "upgrade") {
-      if (live.admission && !live.admission.canStart) throw new Fault(409, "funding_low");
-      if (shortfall) throw new Fault(409, "renewal_shortfall");
-    }
+    const newSale = action === "checkout" || action === "upgrade";
+    if ((newSale || action === "resumeCheckout") && live.admission && !live.admission.canStart)
+      throw new Fault(409, "funding_low");
+    if (newSale && shortfall) throw new Fault(409, "renewal_shortfall");
   }
   function refreshExpired() {
     return running ?? (expired(Date.now()) ? refresh() : undefined);

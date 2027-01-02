@@ -220,6 +220,13 @@ export async function customerForAccount(env,action,user,body,again,beforeMutati
    ...(kind==='subscription'&&s.review&&s.renewalReview&&!s.paid&&{renewalReview:true}),
    retryAfter:s.retryAfter||0,invoiceScope:binding(user,receipt),invoicePlan:receipt?.plan,pass:kind!=='subscription'&&s.paid&&s.cents===50?s.kind:null,email:user.email,plan:s.plan,ready:s.ready===true,paid:s.paid===true,pending:!!s.pending&&!replacing,review:!!s.review&&!reconfirm,ends:s.ends,canPay:monthly,cents,monthly,revision:managedTermsRevision});
  }
+ // Availability can change between showing the price and submitting it.
+ // Preserve the authenticated session only for an otherwise matching offer.
+ if(action==='checkout'&&selected&&!monthly&&kind==='subscription'&&!restricted&&(!s.pending||s.plan===planId)&&!s.paid&&!s.ready&&
+    s.eligible===false&&body.monthly===true&&body.email===user.email&&body.cents===selected.cents&&
+    body.revision===managedTermsRevision&&(body.agree===true||
+      (!priorPass&&env.MONTHLY_HOSTED_TERMS==='enabled'&&body.atDodo===true&&body.agree===undefined)))
+   return s.retryAfter>0?waiting(s.retryAfter):json({error:'offer_unavailable'},503);
  if(action!=='checkout'||!selected||!monthly||body.cents!==cents||
    !(body.agree===true||(hosted&&body.atDodo===true&&body.agree===undefined))||body.revision!==managedTermsRevision||body.monthly!==monthly||body.email!==user.email)return json({error:'changed'},409);
  if(beforeMutation&&!await beforeMutation())return json({error:'expired'},401);

@@ -97,7 +97,7 @@ function connectAI(s, env, router, http) {
     const extra = excluded.length ? Buffer.byteLength(JSON.stringify(excluded)) : 0;
     return Math.max(1,Math.ceil((2048+extra)*input + maxOutput*output));
   }
-  s.openingCashMicros = openingCash({input:1,output:2});
+  s.openingCashMicros = Number.MAX_SAFE_INTEGER; // No verified route yet.
   const ai = inference(s,config,(...args) => source(...args));
   if (!prior) s.run('UPDATE monthly_identity SET keyId=? WHERE id=1 AND keyId IS NULL',keyId);
   if (inventory) {
@@ -133,6 +133,7 @@ function connectAI(s, env, router, http) {
       } catch (error) {
         if (revision > published) {
           inventory.publish([]);
+          s.openingCashMicros = Number.MAX_SAFE_INTEGER;
           published = revision;
         }
         throw error;
@@ -148,9 +149,14 @@ function connectAI(s, env, router, http) {
     ids => enabledModels(s, ids, ids).filter(id => id !== smartAuto))
     .then(snapshot => {
       routes = ai.installRoutes(snapshot).filter(id => id !== smartAuto);
+      s.openingCashMicros = routes.length ? openingCash(snapshot.verifiedRate) : Number.MAX_SAFE_INTEGER;
       until = Date.now()+60000;
       return routes;
-    }).catch(error => { routes = []; throw error; }).finally(() => { refreshing = undefined; });
+    }).catch(error => {
+      routes = [];
+      s.openingCashMicros = Number.MAX_SAFE_INTEGER;
+      throw error;
+    }).finally(() => { refreshing = undefined; });
   return ai;
 }
 
@@ -357,8 +363,10 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
     }
   }
 
+  // The ledger can still serve existing orders while AI is offline.
+  const mayStartOrder = owner => account?.config.owners.canStartOrder(owner) === true;
   function replacementScope(owner,c,target) {
-    if (!account.config.owners.canStartOrder(owner) || !target || !plans.has(target) || !c?.url || c.state!=='pending' || c.sku===target ||
+    if (!mayStartOrder(owner) || !target || !plans.has(target) || !c?.url || c.state!=='pending' || c.sku===target ||
         !plans.has(c.sku) || inReview(c.orderId) || c.subscription) return;
     return digest(JSON.stringify(['replace',owner,c.orderId,c.session,c.sku,target]));
   }
@@ -441,7 +449,7 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
         // Validate the live product, webhook and coverage before retiring
         // the buyer's original order. Checkout validates again on creation.
         await payments.refreshReplacement();
-        check(await canOffer(owner,planId,prior,true), 'checkout_in_review');
+        check((await offerStatus(owner,planId,prior,true)).eligible, 'checkout_in_review');
         // Reconcile promptly even if Dodo closes the old session but the response never arrives.
         s.run('UPDATE monthly_pending SET nextAt=min(nextAt,?) WHERE orderId=?',Date.now()+30000,prior.orderId);
         await payments.closeUnused(prior,async () => {
@@ -531,34 +539,45 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
     return s.availableModels();
   }
 
-  async function canOffer(owner,planId,prior,allowSwitch=false) {
-    if (env.MONTHLY_ENROLL !== 'open' || !account?.config.owners.canCheckout(owner) || retryAfter()) return false;
+  async function offerStatus(owner,planId,prior,allowSwitch=false) {
+    if (env.MONTHLY_ENROLL !== 'open' || !account?.config.owners.canCheckout(owner) || retryAfter()) return {eligible:false};
     try {
       const enabled = () => {
         for (const flag of ['checkout','provision','inference']) s.enabled(flag,owner);
       };
       enabled();
       if (planId === undefined && prior?.state==='pending' && prior.url) planId=prior.sku;
-      if (planId === undefined) return true;
+      if (planId === undefined) return {eligible:true};
       const resuming = prior?.state === 'pending' && prior.url && prior.sku === planId;
       const switching = allowSwitch && replacementScope(owner,prior,planId);
-      if (prior && !s.restartable(prior) && !resuming && !switching) return false;
+      if (prior && !s.restartable(prior) && !resuming && !switching) return {eligible:false};
       const offer = s.catalog.read().plans.find(p=>p.id===planId && p.available);
-      if (!offer) return false;
+      if (!offer) return {eligible:false};
       await payments.refreshOffers();
       const routes = await refreshRoutes();
-      if (resuming) s.funding.requireCoverage('resumeCheckout');
-      if (!resuming && offer.allowance > payments.newOrderLimit(switching ? {owner,orderId:prior.orderId} : undefined)) return false;
       enabled();
-      return !retryAfter() && enabledModels(s,offer.models,routes).length > 0;
-    } catch { return false; }
+      if (retryAfter() || !enabledModels(s,offer.models,routes).length) return {eligible:false};
+      // Preserve an existing identity only for a confirmed capacity change.
+      // Closed enrollment, different terms and unmatched orders remain conflicts.
+      if (resuming) {
+        try { s.funding.requireCoverage('resumeCheckout'); }
+        catch (error) {
+          if (['funding_low','funding_unknown'].includes(error?.message))
+            return {eligible:false,offerUnavailable:true};
+          throw error;
+        }
+      } else if (offer.allowance > payments.newOrderLimit(switching ? {owner,orderId:prior.orderId} : undefined)) {
+        return {eligible:false,offerUnavailable:true};
+      }
+      return {eligible:true};
+    } catch { return {eligible:false}; }
   }
   async function status(user,planId,allowSwitch=false,withReceipt=false) {
     const owner = verified(user);
     s.ledger.requireOpen(owner);
-    const eligible = await canOffer(owner,planId,s.contract(owner),allowSwitch);
+    const availability = await offerStatus(owner,planId,s.contract(owner),allowSwitch);
     const prior = s.contract(owner);
-    if (!prior) return {...(s.get('SELECT 1 FROM grants WHERE owner=? LIMIT 1',owner)&&{hadPaidPeriod:true}),eligible,kind:'subscription',ready:false,paid:false,pending:false,autoRenew:false,retryAfter:retryAfter()};
+    if (!prior) return {...(s.get('SELECT 1 FROM grants WHERE owner=? LIMIT 1',owner)&&{hadPaidPeriod:true}),...availability,kind:'subscription',ready:false,paid:false,pending:false,autoRenew:false,retryAfter:retryAfter()};
     if (prior.state === 'pending') {
       await jobs.checkOrder(prior.orderId);
       await wake(Date.now()+500);
@@ -586,7 +605,7 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
             SELECT 1 FROM hosted_open_attempts a WHERE a.orderId=h.orderId)
           AND NOT EXISTS (SELECT 1 FROM hosted_checkout_windows w WHERE w.orderId=h.orderId AND w.resumeUntil<=?)
           AND NOT EXISTS (SELECT 1 FROM hosted_payment_notices n WHERE n.orderId=h.orderId)`,c.orderId,c.session,Date.now()));
-    const state = {eligible:eligible && canResume,kind:'subscription',email:user.email,ready:false,paid:!!g,pending:c?.state === 'pending',
+    const state = {...availability,eligible:availability.eligible && canResume,kind:'subscription',email:user.email,ready:false,paid:!!g,pending:c?.state === 'pending',
       review:c?.state === 'pending' && inReview(c.orderId),retryAfter:retryAfter(),
       ...(g&&{periodTag:periodTag(g.id)}),plan:g?.plan ?? c?.sku,status:c?.state ?? 'new',renew,autoRenew:renew,ends:g?.end};
     if (!g) {
@@ -605,13 +624,13 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
             WHERE n.orderId IS NULL AND n.observed>=(SELECT created FROM orders WHERE id=?)
             AND e.kind='payment' AND e.state='queued' AND e.attempts=0 LIMIT 1`, c.orderId))
         state.resumePlan=c.sku;
-      if (allowSwitch && canResume && state.pending && !state.review && !state.retryAfter &&
-          account.config.owners.canStartOrder(owner) && !s.get('SELECT 1 FROM hosted_payment_notices WHERE orderId IS NULL AND observed>=(SELECT created FROM orders WHERE id=?)',c.orderId)) {
+      if (allowSwitch && (state.resumePlan || state.offerUnavailable) && canResume && state.pending && !state.review && !state.retryAfter &&
+          mayStartOrder(owner) && !s.get('SELECT 1 FROM hosted_payment_notices WHERE orderId IS NULL AND observed>=(SELECT created FROM orders WHERE id=?)',c.orderId)) {
         const scope=replacementScope(owner,c,planId);
         if (state.resumePlan) {
           state.canReplace=true;
           if (scope) state.replaceScope=scope;
-        } else if (!state.eligible && scope) {
+        } else if (state.offerUnavailable && scope) {
           // Internal correlation only. Never offer a replacement while sales are unavailable.
           state.unavailableReplaceScope=scope;
         }

@@ -192,13 +192,15 @@ export async function customerForAccount(env,action,user,body,again,beforeMutati
  const replacing=canResume&&s.canReplace===true&&!!selected&&s.plan!==planId&&typeof s.replaceScope==='string'&&!!s.replaceScope;
  // A previously offered replacement may still match the same pending order
  // even though it can no longer be purchased. It must never be submitted.
- const sameReplacement=s.pending&&s.plan!==planId&&typeof s.unavailableReplaceScope==='string'&&
-   !!s.unavailableReplaceScope&&body.replaceScope===s.unavailableReplaceScope&&body.agree===true&&body.atDodo===undefined;
- if(action==='checkout'&&!restricted&&kind==='subscription'&&selected&&s.eligible===false&&!s.paid&&!s.ready&&
-    body.monthly===true&&body.email===user.email&&body.cents===selected.cents&&body.revision===managedTermsRevision&&
-    (sameReplacement||(body.replaceScope===undefined&&(!s.pending||s.plan===planId)&&
-      (body.agree===true||(!priorPass&&!s.pending&&env.MONTHLY_HOSTED_TERMS==='enabled'&&body.atDodo===true&&body.agree===undefined)))))
-   return json({error:'offer_unavailable'},503);
+ if(action==='checkout'&&s.offerUnavailable===true&&s.eligible===false&&!restricted&&!s.paid&&!s.ready&&
+    kind==='subscription'&&selected&&body.monthly===true&&body.email===user.email&&
+    body.cents===selected.cents&&body.revision===managedTermsRevision){
+   const sameReplacement=s.pending&&s.plan!==planId&&typeof s.unavailableReplaceScope==='string'&&
+     !!s.unavailableReplaceScope&&body.replaceScope===s.unavailableReplaceScope&&body.agree===true&&body.atDodo===undefined;
+   const direct=!priorPass&&!s.pending&&env.MONTHLY_HOSTED_TERMS==='enabled'&&body.atDodo===true&&body.agree===undefined;
+   const samePlan=body.replaceScope===undefined&&(!s.pending||s.plan===planId)&&(body.agree===true||direct);
+   if(sameReplacement||samePlan)return json({error:'offer_unavailable'},503);
+ }
  if(action==='checkout'&&(replacing?body.replaceScope!==s.replaceScope||body.agree!==true:body.replaceScope!==undefined))return json({error:'changed'},409);
  const monthly=!reconfirm&&!restricted&&!(s.retryAfter>0)&&kind==='subscription'&&env.MONTHLY_ENROLL==='open'&&s.eligible===true&&!!selected&&(!s.pending||replacing||(canResume&&s.plan===body.plan))&&!s.paid&&!s.ready;
  const cents=monthly?selected.cents:null;

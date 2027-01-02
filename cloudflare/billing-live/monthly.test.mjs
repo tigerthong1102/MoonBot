@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID, createHmac } from 'node:crypto';
 import { Ledger } from '../../apps/ai-pilot/ledger.mjs';
-import { inferenceFixture } from '../../apps/ai-pilot/commercial/inference-fixture.mjs';
+import { inferenceFixture, routeFixture } from '../../apps/ai-pilot/commercial/inference-fixture.mjs';
 import { managedTermsRevision } from '../../apps/ai-pilot/commercial/managed-terms.mjs';
 import { commercialPlans } from '../../apps/ai-pilot/commercial/catalog.mjs';
 import { dodoEvents } from '../../apps/ai-pilot/commercial/billing-provider.mjs';
@@ -4612,4 +4612,54 @@ test('a matching replacement keeps the buyer signed in when funding drops, prese
   now+=31000;
   assert.equal((await f.service.checkout(buyer,starter.id,terms(starter))).url,url);
   assert.equal(f.sessions.size,1);
+});
+
+test('an AI outage keeps an existing checkout visible without offering a new or replacement order',async t=>{
+  const f=await fixture(t);
+  const original=await f.purchase();
+  const manager=f.env.MONTHLY_OR_MANAGER;
+  delete f.env.MONTHLY_OR_MANAGER;
+  const offline=await f.init();
+  const api={...f.env,PRIVATE_CONFIG:'{}',MONTHLY:{getByName:()=>offline}};
+  for (const body of [{},{plan:starter.id},{plan:proPlan.id}]) {
+    const response=await customerForAccount(api,'session',buyer,body);
+    assert.equal(response.status,200);
+    const status=await response.json();
+    assert.equal(status.pending,true);
+    assert.equal(status.canPay,false);
+    for (const k of ['canReplace','replaceScope','resumePlan']) assert.equal(status[k],undefined);
+  }
+  await assert.rejects(offline.checkout(buyer,starter.id,terms(starter)),/monthly_closed/);
+  f.env.MONTHLY_OR_MANAGER=manager;
+  const restored=await f.init();
+  assert.equal((await restored.checkout(buyer,starter.id,terms(starter))).url,original.checkout_url);
+  assert.equal(f.sessions.size,1);
+});
+
+test('explicit model admission uses only verified endpoints and the same cash ceiling as dispatch',async t=>{
+  let now=Date.now();
+  t.mock.method(Date,'now',()=>now);
+  const f=await fixture(t,{MONTHLY_FUNDING_MODE:'seller-managed'});
+  const {options}=f.or;
+  let completion='0.000003';
+  options.endpointFor=id=>{
+    const route=routeFixture(id);
+    Object.assign(route.endpoints[0].pricing,{prompt:'0.000001',completion});
+    return route;
+  };
+  options.credits.total_credits=1.01;
+  assert.equal((await f.service.status(buyer,starter.id)).eligible,false);
+  await assert.rejects(f.purchase(),/model_unavailable/);
+  completion='0.000002';
+  now+=66000;
+  options.credits.total_credits=1.003583;
+  await assert.rejects(f.purchase(),/funding_low/);
+  assert.equal(f.sessions.size,0);
+  options.credits.total_credits=1.003585;
+  now+=66000;
+  const paid=f.pay(await f.purchase());
+  await f.event('payment.succeeded',paid);
+  const state=await f.service.status(buyer);
+  assert.equal(state.ready,true);
+  assert.equal((await f.service.draft(buyer,{...bound(state),id:randomUUID(),model:state.defaultModel,text:'Hi'})).reply,'Draft');
 });

@@ -92,6 +92,9 @@ export function openRouter(http = fetch) {
     return response.json();
   };
 }
+// One enforced ceiling for explicitly configured endpoints. Reserve at
+// this rate even when the latest public quote is lower than the cap.
+const explicitRate = Object.freeze({prompt: 1, completion: 2, input: 1, output: 2});
 async function confirmRoute(api, model, catalog) {
   const info = catalog.find((r) => r.id === model);
   const { data } = await api("models/" + model + "/endpoints");
@@ -114,11 +117,11 @@ async function confirmRoute(api, model, catalog) {
         prices &&
         micros(prices.prompt) > 0 &&
         micros(prices.completion) > 0 &&
-        micros(prices.prompt) <= 1 &&
-        micros(prices.completion) <= 2 &&
+        micros(prices.prompt) <= explicitRate.prompt &&
+        micros(prices.completion) <= explicitRate.completion &&
         micros(prices.request ?? 0) === 0 &&
-        micros(prices.input_cache_read ?? 0) <= 1 &&
-        micros(prices.input_cache_write ?? 0) <= 1,
+        micros(prices.input_cache_read ?? 0) <= explicitRate.input &&
+        micros(prices.input_cache_write ?? 0) <= explicitRate.input,
       "model_unavailable",
     );
   return Math.min(
@@ -175,7 +178,9 @@ export async function workspaceRoutes(api, config, key, remember, verifyCandidat
   }
   const { data } = await policyRead;
   check(matchesPolicy(data, config.guardrail, approved), "policy_review");
-  return availableRoutes(api, config);
+  const routes = await availableRoutes(api, config);
+  if (routes.length) remember?.(new Map(), [], explicitRate);
+  return routes;
 }
 
 export async function routeSnapshot(api, config, key, candidates) {
@@ -720,10 +725,7 @@ export function inference(s, config, api = openRouter()) {
         pin: canonical(model),
         provider: "OpenAI",
         tag: "OpenAI",
-        prompt: 1,
-        completion: 2,
-        input: 1,
-        output: 2,
+        ...explicitRate,
       };
     } else if (auto) {
       const allowed = policyFor(policy, guardrail, s.environment), ids = autoIds(g);

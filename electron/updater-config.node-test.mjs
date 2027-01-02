@@ -50,7 +50,7 @@ test("only direct builds listen for a native updater quit", t => {
 
   process.mas = true;
   t.after(() => { delete process.mas; });
-  onBeforeQuitForUpdate({ get autoUpdater() { assert.fail("MAS has no native updater"); } }, onQuit);
+  onBeforeQuitForUpdate({ get autoUpdater() { return assert.fail("MAS has no native updater"); } }, onQuit);
 });
 
 test("invalid source, channel or Windows signer prevents contacting a feed", async () => {

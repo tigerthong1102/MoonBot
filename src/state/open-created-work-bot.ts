@@ -1,4 +1,5 @@
 import { listenLiveFrames } from "@/lib/live-events";
+import { botRoom } from "@/lib/bot-limit";
 import { t } from "@/lib/i18n";
 import { keepLive, noteChosen, openPlacedBotThere, placeBot, renewPlaceSession } from "@/lib/place-chat";
 import type { ServerFrame } from "../../shared/wire";
@@ -24,7 +25,11 @@ const handoffPanels = [
   "appSettingsOpen", "pluginsOpen", "shortcutsOpen", "tourOpen", "welcomeOpen", "cloudAdd", "cloudHowTo",
 ] as const;
 
-export function workPanelChanged(action: Action, previous: AppState, current: AppState) {
+function workFocusChanged(action: Action, previous: AppState, current: AppState, creatingBot: boolean) {
+  // These commands choose a new conversation only after their asynchronous creation succeeds.
+  if (action.type === "newBot" && !action.preserveSelection && !creatingBot && !previous.botCreationPending && botRoom(previous) !== 0) return true;
+  if (action.type === "duplicateBot" && botRoom(previous) !== 0 && previous.bots.some(bot => bot.id === action.botId)) return true;
+  if (action.type === "createGroup" && previous.bots.some(bot => !bot.hidden && action.memberIds.includes(bot.id))) return true;
   if (action.type === "forkMessage" || action.type === "focusMessage") return true;
   if (previous === current) return false;
   return previous.forkPanel?.loadId !== current.forkPanel?.loadId
@@ -39,6 +44,20 @@ export function workPanelChanged(action: Action, previous: AppState, current: Ap
       || previous.appSettingsCloudLink !== current.appSettingsCloudLink || previous.appSettingsPhonePairing !== current.appSettingsPhonePairing))
     || (current.pluginsOpen && (previous.pluginsSurface !== current.pluginsSurface || previous.pluginsSearch !== current.pluginsSearch))
     || handoffPanels.some(key => previous[key] !== current[key]);
+}
+
+const noCreation = () => false;
+
+export function recordWorkFocus(action: Action, previous: AppState, current: AppState, creatingBot: boolean,
+  now: () => AppState, selectionRevision: { current: number }, handoffRevision: { current: number }) {
+  if (workFocusChanged(action, previous, current, creatingBot)) handoffRevision.current++;
+  if (action.type !== "createGroup" && action.type !== "duplicateBot" && action.type !== "newBot") return noCreation;
+  const navigation = selectionRevision.current, focus = handoffRevision.current, thread = activeThreadOf(current);
+  return () => {
+    const state = now();
+    return selectionRevision.current === navigation && handoffRevision.current === focus
+      && state.selectedId === current.selectedId && state.activeView === current.activeView && activeThreadOf(state) === thread;
+  };
 }
 
 export function trackWorkSource(

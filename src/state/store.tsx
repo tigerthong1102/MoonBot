@@ -41,7 +41,7 @@ import { patchedGroups, roomAnswers, snapshotPatch } from "./room-frames";
 import { createdBotSnapshot } from "./created-bot-snapshot";
 import { attachPlaceTranscripts, type PlaceTranscript } from "./place-transcript";
 import { submitDecision, updateWorkDecision, type WorkDecision, type WorkDecisionUpdate } from "./work-decisions";
-import { activeThreadOf, isRecoveredPlaceBot, openCreatedWorkBot, trackWorkSource, workPanelChanged } from "./open-created-work-bot";
+import { activeThreadOf, isRecoveredPlaceBot, openCreatedWorkBot, recordWorkFocus, trackWorkSource } from "./open-created-work-bot";
 import { savedStateAction, type SavedOwner, type SavedSnapshot } from "./saved-state";
 import { hydratedSelectedId, keepBotNavigation, keepGroupNavigation, navigatedSince, switchBotBranch, visibleMessages } from "./snapshot-navigation";
 export { visibleMessages } from "./snapshot-navigation";
@@ -2197,7 +2197,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         action.type !== "deleteBot"
       ) rawDispatch(action);
       const cur = store.getState(), opened = activeThreadOf(cur);
-      if (workPanelChanged(action, previous, cur)) handoffRevision.current++;
+      const creationCurrent = recordWorkFocus(action, previous, cur, creatingBot, () => { store.flushFrames(); return store.getState(); }, selectionRevision, handoffRevision);
       if (previousOpened !== opened && cur.notice?.threadId && opened && cur.notice.threadId !== opened) rawDispatch({ type: "notice", notice: null });
       switch (action.type) {
         case "loadOlderMessages": {
@@ -2370,9 +2370,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             }
             selectionRevision.current++;
           }
-          const navigationAtDecision = selectionRevision.current, panelAtDecision = handoffRevision.current;
+          const navigationAtDecision = selectionRevision.current;
           const current = () => { store.flushFrames(); return store.getState(); };
-          let placeCurrent = action.type === "openCreatedWorkBot" ? beginPlaceSelection() : undefined;
+          let panelAtDecision = handoffRevision.current, placeCurrent = action.type === "openCreatedWorkBot" ? beginPlaceSelection() : undefined;
           const { isCurrent, isOpen, finish } = trackWorkSource(current, action, bufferedFrames.current, () => selectionRevision.current === navigationAtDecision && handoffRevision.current === panelAtDecision && (!placeCurrent || placeCurrent()));
           const openCreated = (id: string, targetThreadId?: string, signal?: AbortSignal) => openCreatedWorkBot(id, {
             sourceThreadId: action.threadId, targetThreadId, isCurrent, state: () => stateRef.current, current,
@@ -2390,7 +2390,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           void submitDecision(action, {
             current, dispatch: rawDispatch, showError, openCreated: async (id, thread) => { await openCreated(id, thread); },
             prepare: async () => {
-              if (action.openCreatedBot && action.behavior === "allow") placeCurrent = beginPlaceSelection();
+              if (action.openCreatedBot && action.behavior === "allow") { panelAtDecision = ++handoffRevision.current; placeCurrent = beginPlaceSelection(); }
               await waitForExecutionSettings(executionBotsBeforeAction, action.threadId);
               if (action.alwaysAllow) {
                 const bot = stateRef.current.bots.find((candidate) => candidate.id === action.alwaysAllow?.botId);
@@ -2461,7 +2461,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           creatingBot = true;
           rawDispatch({ type: "botCreationPending", on: true });
           void import("@/lib/new-bot")
-            .then(({ makeNewBot }) => makeNewBot(action, stateRef.current.bots, wrapped, showThreadsRef.current))
+            .then(({ makeNewBot }) => makeNewBot(action, stateRef.current.bots, wrapped, showThreadsRef.current, api, creationCurrent))
             .catch(showError)
             .finally(() => {
               creatingBot = false;
@@ -2483,7 +2483,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
                 method: "PATCH",
                 body: JSON.stringify(duplicateProfile),
               }).then(({ bot: patched }) => {
-                rawDispatch({ type: "botAdded", bot: { ...bot, ...patched, messages: bot.messages } });
+                rawDispatch({ type: "botAdded", bot: { ...bot, ...patched, messages: bot.messages }, preserveSelection: !creationCurrent() });
                 if (paused) showCreatedPaused(bot.id);
               }),
             )
@@ -2535,7 +2535,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           })
             .then(({ group }) => {
               rawDispatch({ type: "groupPatched", group });
-              rawDispatch({ type: "select", id: group.id });
+              if (creationCurrent()) rawDispatch({ type: "select", id: group.id });
             })
             .catch(showError);
           break;

@@ -33,6 +33,9 @@ let saveGrant: () => Promise<Response>;
 let decision: () => Promise<Response> = () => json({ ok: true });
 let forkRead: (() => Promise<Response>) | undefined;
 let listRead: (() => Promise<Response>) | undefined;
+let createGroupRequest: (() => Promise<Response>) | undefined;
+let createBotRequest: (() => Promise<Response>) | undefined;
+let patchCreatedBot: (() => Promise<Response>) | undefined;
 let botRead: () => Promise<Response> = () => json({});
 const writes: string[] = [];
 const json = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status }));
@@ -57,7 +60,12 @@ beforeAll(async () => {
     if (path.endsWith("/respond")) return decision();
     if (path === "/api/bots/bot/tasks/thread/forks" && forkRead) return forkRead();
     if (path.startsWith("/api/threads/beside/messages?")) return json({ messages: [], hasMore: false, activeLeafId: null });
+    if (path === "/api/bot-defaults") return json({ defaults: { profile: {}, memory: {}, skills: [], routines: [] },
+      modelSelection: { instanceId: "fake", model: "m" }, suggestedName: "Scout" });
+    if (path === "/api/bots" && options?.method === "POST" && createBotRequest) return createBotRequest();
+    if (path.startsWith("/api/bots/copy-") && options?.method === "PATCH" && patchCreatedBot) return patchCreatedBot();
     if (path === "/api/groups" && options?.method === "POST") {
+      if (createGroupRequest) return createGroupRequest();
       return json({ group: { id: "other-group", threadId: "other-thread", name: "Other", memberIds: [bot.id], messages: [] } });
     }
     if (path.startsWith("/api/bots/new-bot?")) return botRead();
@@ -75,6 +83,7 @@ beforeEach(() => {
   writes.length = 0;
   decision = () => json({ ok: true });
   botRead = () => json({});
+  createGroupRequest = createBotRequest = patchCreatedBot = undefined;
   flushSync(() => dispatch({ type: "error", message: null }));
 });
 afterAll(() => {
@@ -333,6 +342,130 @@ describe("opening a newly created work bot", () => {
     } finally {
       flushSync(() => dispatch({ type: "select", id: bot.id }));
     }
+  });
+
+  describe.each(["decision", "transcript"])("while creating another conversation and the %s is pending", phase => {
+    it.each(["duplicate", "group", "new bot", "preserved new bot", "missing duplicate", "empty group", "failed duplicate", "failed group"])(
+      "honors the focus of %s before the creation response", async kind => {
+        const late = Promise.withResolvers<Response>();
+        const creation = Promise.withResolvers<Response>();
+        const requestId = `create:${phase}:${kind}`;
+        const workOffer: OptionCardData = {
+          title: "Work", subtitle: "Details", options: ["Create", "Cancel"], requestId,
+          teamSetupRequest: {
+            version: 1, requestId, botId: bot.id, threadId: bot.threadId, reason: "Work", createdAt: 1,
+            requesterRevision: "r1", newTeams: [], workBotOffer: { icon: "box", topic: "Work", sourceMessageId: "source" },
+            operations: [{ action: "create", botId: "new-bot", threadId: "new-thread", fields: { name: "Jade" } }],
+          },
+        };
+        const result = { state: "applied", bots: [{ id: "new-bot", name: "Jade", action: "created" }], newTeams: [] };
+        const receipt = { ...workOffer, teamSetupRequest: { ...workOffer.teamSetupRequest, result } };
+        const answer = { routingState: "dispatched", result };
+        const target = { bot: { ...bot, id: "new-bot", threadId: "new-thread", tasks: [{ threadId: "new-thread", title: "Thread", createdAt: 1 }], messages: [] } };
+        const copyId = `copy-${phase}-${kind.replaceAll(" ", "-")}`, groupId = `group-${phase}-${kind.replaceAll(" ", "-")}`;
+        const copy = { ...bot, id: copyId, threadId: copyId + "-thread", tasks: [{ threadId: copyId + "-thread", title: "Copy", createdAt: 1 }], messages: [] };
+        const group = { id: groupId, threadId: groupId + "-thread", name: "Other", memberIds: [bot.id], messages: [] };
+        const groupKind = kind.endsWith("group");
+        const failed = kind.startsWith("failed");
+        const selectedAfterCreation = groupKind ? group.id : copy.id;
+        const willCreate = !["missing duplicate", "empty group"].includes(kind) && !failed;
+        const willSelect = !["missing duplicate", "empty group", "preserved new bot"].includes(kind);
+        const status = failed || kind === "empty group" ? 400 : 200;
+        const creationResult = status === 400 ? { error: "Fixture refused creation" } : groupKind ? { group } : { bot: copy };
+        const waitingOnDecision = phase === "decision";
+        decision = () => waitingOnDecision ? late.promise : json(answer);
+        const lookup = vi.fn(() => waitingOnDecision ? json(target) : late.promise);
+        botRead = lookup;
+        const create = vi.fn(() => creation.promise);
+        if (groupKind) createGroupRequest = create;
+        else { createBotRequest = create; patchCreatedBot = () => json({ bot: copy }); }
+        try {
+          flushSync(() => dispatch({ type: "select", id: bot.id }));
+          flushSync(() => dispatch({ type: "decideRequest", threadId: bot.threadId, requestId, workOffer, behavior: "allow", openCreatedBot: true }));
+          await settle();
+          expect(lookup).toHaveBeenCalledTimes(waitingOnDecision ? 0 : 1);
+          expect(writes.filter(path => path.endsWith("/respond"))).toEqual(["/api/threads/thread/respond"]);
+          flushSync(() => dispatch(groupKind ? { type: "createGroup", memberIds: kind === "empty group" ? [] : [bot.id] }
+            : kind.endsWith("duplicate") ? { type: "duplicateBot", botId: kind === "missing duplicate" ? "missing" : bot.id }
+              : { type: "newBot", preserveSelection: kind === "preserved new bot" }));
+          if (kind === "missing duplicate") { await settle(); expect(create).not.toHaveBeenCalled(); }
+          else await vi.waitFor(() => expect(create).toHaveBeenCalledOnce());
+          expect(seen.selectedId).toBe(bot.id);
+          late.resolve(await json(waitingOnDecision ? answer : target));
+          await settle();
+          expect(seen.workDecisions?.get(JSON.stringify([bot.threadId, requestId]))).toEqual({ phase: "applied", routingState: "dispatched", result, receipt });
+          expect(writes.filter(path => path.endsWith("/respond"))).toEqual(["/api/threads/thread/respond"]);
+          expect(seen.selectedId).toBe(willSelect ? bot.id : "new-bot");
+          expect(writes.filter(path => path === "/api/bots/new-bot/read")).toHaveLength(willSelect ? 0 : 1);
+          expect(lookup).toHaveBeenCalledTimes(willSelect && waitingOnDecision ? 0 : 1);
+          creation.resolve(await json(creationResult, status));
+          if (willCreate) await vi.waitFor(() => expect(groupKind ? seen.groups.some(item => item.id === group.id)
+            : seen.bots.some(item => item.id === copy.id)).toBe(true));
+          await settle();
+          expect(seen.selectedId).toBe(willSelect ? failed ? bot.id : selectedAfterCreation : "new-bot");
+          expect(writes.filter(path => path.endsWith("/respond"))).toEqual(["/api/threads/thread/respond"]);
+          expect(writes.filter(path => path === "/api/bots/new-bot/read")).toHaveLength(willSelect ? 0 : 1);
+        } finally {
+          late.resolve(await json(waitingOnDecision ? answer : target));
+          creation.resolve(await json(creationResult, status));
+          await settle();
+          createGroupRequest = createBotRequest = patchCreatedBot = undefined;
+          flushSync(() => dispatch({ type: "select", id: bot.id }));
+        }
+      },
+    );
+  });
+
+  describe.each(["duplicate", "group", "new bot"])("when %s creation started first", kind => {
+    it.each(["chat", "handoff"])("does not replace the newer %s with its late creation", async newer => {
+      const create = Promise.withResolvers<Response>(), late = Promise.withResolvers<Response>();
+      const requestId = `newer:${kind}:${newer}`;
+      const copyId = `copy-reverse-${kind.replaceAll(" ", "-")}-${newer}`, groupId = `group-reverse-${kind}-${newer}`;
+      const copy = { ...bot, id: copyId, threadId: copyId + "-thread", tasks: [{ threadId: copyId + "-thread", title: "Copy", createdAt: 1 }], messages: [] };
+      const group = { id: groupId, threadId: groupId + "-thread", name: "Other", memberIds: [bot.id], messages: [] };
+      const created = kind === "group" ? { group } : { bot: copy };
+      const workResult = { state: "applied", bots: [{ id: "new-bot", action: "created" }] };
+      const response = { routingState: "dispatched", result: workResult };
+      const lookup = vi.fn(() => json({ bot: { ...bot, id: "new-bot", threadId: "new-thread", tasks: [{ threadId: "new-thread", title: "Thread", createdAt: 1 }], messages: [] } }));
+      decision = () => late.promise;
+      botRead = lookup;
+      const pending = vi.fn(() => create.promise), onCreated = vi.fn();
+      if (kind === "group") createGroupRequest = pending;
+      else { createBotRequest = pending; patchCreatedBot = () => json({ bot: copy }); }
+      try {
+        flushSync(() => dispatch({ type: "select", id: bot.id }));
+        flushSync(() => dispatch(kind === "group" ? { type: "createGroup", memberIds: [bot.id] }
+          : kind === "duplicate" ? { type: "duplicateBot", botId: bot.id } : { type: "newBot", onCreated }));
+        await vi.waitFor(() => expect(pending).toHaveBeenCalledOnce());
+        if (newer === "chat") {
+          flushSync(() => dispatch({ type: "botAdded", bot: { ...bot, id: "other-chat", threadId: "other-chat-thread", messages: [] }, preserveSelection: true }));
+          flushSync(() => dispatch({ type: "select", id: "other-chat" }));
+        } else {
+          flushSync(() => dispatch({ type: "decideRequest", threadId: bot.threadId, requestId, behavior: "allow", openCreatedBot: true }));
+          await settle();
+          expect(writes.filter(path => path.endsWith("/respond"))).toEqual(["/api/threads/thread/respond"]);
+        }
+        create.resolve(await json(created));
+        await vi.waitFor(() => expect(kind === "group" ? seen.groups.some(item => item.id === group.id) : seen.bots.some(item => item.id === copy.id)).toBe(true));
+        if (kind === "new bot") await vi.waitFor(() => expect(onCreated).toHaveBeenCalledOnce());
+        await settle();
+        expect(seen.selectedId).toBe(newer === "chat" ? "other-chat" : bot.id);
+        if (newer === "handoff") {
+          late.resolve(await json(response));
+          await settle();
+          expect(seen.workDecisions?.get(JSON.stringify([bot.threadId, requestId]))).toMatchObject({ phase: "applied", result: workResult });
+          expect(seen.selectedId).toBe("new-bot");
+          expect(writes.filter(path => path === "/api/bots/new-bot/read")).toHaveLength(1);
+          expect(writes.filter(path => path.endsWith("/respond"))).toEqual(["/api/threads/thread/respond"]);
+        }
+      } finally {
+        create.resolve(await json(created));
+        late.resolve(await json(response));
+        await settle();
+        createGroupRequest = createBotRequest = patchCreatedBot = undefined;
+        flushSync(() => dispatch({ type: "select", id: bot.id }));
+      }
+    });
   });
 
   it("waits for the bot to be readable before selecting it", async () => {

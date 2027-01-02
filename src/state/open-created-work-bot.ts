@@ -16,12 +16,16 @@ export function isRecoveredPlaceBot(threadId: string, id: string): boolean {
 
 export function trackWorkSource(
   current: () => AppState,
-  threadId: string,
+  action: Extract<Action, { type: "openCreatedWorkBot" | "decideRequest" }>,
   buffered: readonly ServerFrame[],
   stillSelected: () => boolean,
 ) {
-  const start = current();
-  const owner = start.bots.find(bot => bot.threadId === threadId)?.id;
+  if (action.type === "decideRequest" && (!action.openCreatedBot || action.behavior !== "allow")) {
+    return { isCurrent: () => false, isOpen: () => false, finish: () => {} };
+  }
+  const { threadId } = action;
+  const { bots, clearRevisions, botDeletionRevision } = current();
+  const owner = bots.find(bot => bot.threadId === threadId)?.id;
   const cleared = new Set<string>();
   const deleted = new Set<string>();
   const onFrame = (frame: ServerFrame) => {
@@ -30,14 +34,20 @@ export function trackWorkSource(
   };
   buffered.forEach(onFrame);
   const finish = listenLiveFrames({ onFrame });
+  const removed = (state: AppState, id: string) => deleted.has(id) || state.botDeletionRevision[id] !== botDeletionRevision[id];
+  const erased = (state: AppState, id: string) => cleared.has(id) || state.clearRevisions[id] !== clearRevisions[id];
   const isCurrent = (targetId?: string, targetThread?: string) => {
     const state = current();
-    const removed = (id: string) => deleted.has(id) || state.botDeletionRevision[id] !== start.botDeletionRevision[id];
-    const erased = (id: string) => cleared.has(id) || state.clearRevisions[id] !== start.clearRevisions[id];
-    return stillSelected() && !erased(threadId) && (!owner || !removed(owner))
-      && (!targetId || !removed(targetId)) && (!targetThread || !erased(targetThread));
+    return stillSelected() && !erased(state, threadId) && (!owner || !removed(state, owner))
+      && (!targetId || !removed(state, targetId)) && (!targetThread || !erased(state, targetThread));
   };
-  return { isCurrent, finish };
+  const isOpen = (id: string, thread: string) => {
+    const state = current();
+    return stillSelected() && state.activeView === "chat" && state.selectedId === id
+      && !removed(state, id) && !erased(state, thread)
+      && state.bots.some(bot => bot.id === id && bot.threadId === thread && !bot.hidden);
+  };
+  return { isCurrent, isOpen, finish };
 }
 
 export async function openCreatedWorkBot(id: string, deps: {
@@ -49,7 +59,7 @@ export async function openCreatedWorkBot(id: string, deps: {
   dispatch(action: Action): void;
   withTaskWrites(bot: BotAnnouncement): BotAnnouncement;
   signal?: AbortSignal;
-}): Promise<void> {
+}): Promise<string | undefined> {
   const cancelled = (thread = deps.targetThreadId) => deps.signal?.aborted || !deps.isCurrent(id, thread);
   if (cancelled()) return;
   const state = deps.state();
@@ -93,5 +103,6 @@ export async function openCreatedWorkBot(id: string, deps: {
       });
     }
     void api(`/api/bots/${encodeURIComponent(id)}/read`, { method: "POST", body: JSON.stringify({ threadId: bot.threadId }) }).catch(() => {});
+    return bot.threadId;
   }
 }

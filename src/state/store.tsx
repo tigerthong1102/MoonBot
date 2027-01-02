@@ -2372,22 +2372,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const navigationAtDecision = selectionRevision.current;
           const current = () => { store.flushFrames(); return store.getState(); };
           let placeCurrent = action.type === "openCreatedWorkBot" ? beginPlaceSelection() : undefined;
-          const { isCurrent, finish } = trackWorkSource(current, action.threadId, bufferedFrames.current, () => selectionRevision.current === navigationAtDecision && (!placeCurrent || placeCurrent()));
+          const { isCurrent, isOpen, finish } = trackWorkSource(current, action, bufferedFrames.current, () => selectionRevision.current === navigationAtDecision && (!placeCurrent || placeCurrent()));
           const openCreated = (id: string, targetThreadId?: string, signal?: AbortSignal) => openCreatedWorkBot(id, {
             sourceThreadId: action.threadId, targetThreadId, isCurrent, state: () => stateRef.current, current,
             dispatch: rawDispatch, withTaskWrites, signal,
           });
           if (action.type === "openCreatedWorkBot") {
-            const settle = (opened: boolean) => isCurrent() ? action.onSettled(opened) : action.onSettled(false, "overtaken");
-            void openCreated(action.id, action.targetThreadId, action.signal).then(
-              () => settle(!action.signal.aborted && store.getState().selectedId === action.id &&
-                (!action.targetThreadId || store.getState().bots.some(bot => bot.id === action.id && bot.threadId === action.targetThreadId))),
-              () => settle(false),
-            ).finally(() => { finish(); placeCurrent?.finish(); });
+            const settle = (openedThread?: string) => {
+              if (openedThread ? isOpen(action.id, openedThread) : isCurrent()) action.onSettled(!!openedThread && !action.signal.aborted);
+              else action.onSettled(false, "overtaken");
+            };
+            void openCreated(action.id, action.targetThreadId, action.signal).then(settle, () => settle())
+              .finally(() => { finish(); placeCurrent?.finish(); });
             break;
           }
           void submitDecision(action, {
-            current, dispatch: rawDispatch, showError, openCreated,
+            current, dispatch: rawDispatch, showError, openCreated: async (id, thread) => { await openCreated(id, thread); },
             prepare: async () => {
               if (action.openCreatedBot && action.behavior === "allow") placeCurrent = beginPlaceSelection();
               await waitForExecutionSettings(executionBotsBeforeAction, action.threadId);

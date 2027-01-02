@@ -23,6 +23,10 @@ export async function smokeGroupUsernames({ bot, duplicate, evaluate, until, cdp
   await until(() => evaluate(`document.querySelectorAll('[role=dialog] [role=checkbox]').length === 2 && Boolean(${chosen})`), "both bots matched by their name");
   await evaluate(`${chosen}.click()`);
   assert.equal(await evaluate(`${chosen}.getAttribute('aria-checked')`), "true");
+  await until(() => evaluate(`(() => {
+    const submit = document.querySelector('[role=dialog] button[type=submit]:enabled');
+    return !!submit && submit.getAnimations().every(animation => animation.playState === 'finished');
+  })()`), "the enabled group button to finish its transition");
   const screenshot = await cdp("Page.captureScreenshot", { format: "png" });
   writeFileSync(path.join(evidence, "group-username.png"), Buffer.from(screenshot.data, "base64"));
   await evaluate(`(() => { const original = window.fetch; window.__groupFixtureFetch = original; window.fetch = async (...args) => { const response = await original.call(window, ...args); if (args[0] === '/api/groups' && args[1]?.method === 'POST') window.__groupFixtureResult = { status: response.status, body: await response.clone().json() }; return response; }; })()`);

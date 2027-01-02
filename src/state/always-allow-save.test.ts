@@ -54,6 +54,9 @@ beforeAll(async () => {
     if (path.startsWith("/api/bots?")) return listRead?.() ?? json({ bots: [bot], groups: [] });
     if (path === "/api/bots/bot/always-allow") return saveGrant();
     if (path.endsWith("/respond")) return decision();
+    if (path === "/api/groups" && options?.method === "POST") {
+      return json({ group: { id: "other-group", threadId: "other-thread", name: "Other", memberIds: [bot.id], messages: [] } });
+    }
     if (path.startsWith("/api/bots/new-bot?")) return botRead();
     return json({});
   });
@@ -187,6 +190,30 @@ describe("opening a newly created work bot", () => {
     expect(selected).toBe("bot");
     expect(opened).toBe(false);
     expect(seen.selectedId).toBe("bot");
+  });
+
+  it.each(["duplicate", "create group"])("keeps the chat chosen by %s while a handoff is loading", async action => {
+    const read = Promise.withResolvers<Response>();
+    decision = () => json({ routingState: "dispatched", result: { state: "applied", bots: [{ id: "new-bot", action: "created" }] } });
+    const lookup = vi.fn(() => read.promise);
+    botRead = lookup;
+    flushSync(() => dispatch({ type: "decideRequest", threadId: "thread", requestId: action, behavior: "allow", openCreatedBot: true }));
+    await settle();
+    expect(lookup).toHaveBeenCalledTimes(1);
+    const id = action === "duplicate" ? "copy" : "other-group";
+    flushSync(() => dispatch(action === "duplicate"
+      ? { type: "botAdded", bot: { ...bot, id, threadId: "copy-thread", messages: [] } }
+      : { type: "createGroup", memberIds: [bot.id] }));
+    await settle();
+    expect(seen.selectedId).toBe(id);
+    read.resolve(await json({ bot: { ...bot, id: "new-bot", threadId: "new-thread", messages: [] } }));
+    await settle();
+    try {
+      expect(seen.selectedId).toBe(id);
+      expect(writes).not.toContain("/api/bots/new-bot/read");
+    } finally {
+      flushSync(() => dispatch({ type: "select", id: bot.id }));
+    }
   });
 
   it("waits for the bot to be readable before selecting it", async () => {

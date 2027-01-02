@@ -2372,7 +2372,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const navigationAtDecision = selectionRevision.current;
           const current = () => { store.flushFrames(); return store.getState(); };
           let placeCurrent = action.type === "openCreatedWorkBot" ? beginPlaceSelection() : undefined;
-          const { isCurrent, isOpen, finish } = trackWorkSource(current, action, bufferedFrames.current, () => selectionRevision.current === navigationAtDecision && (!placeCurrent || placeCurrent()));
+          const { isCurrent, isOpen, finish } = trackWorkSource(current, action, bufferedFrames.current, threadOf, () => selectionRevision.current === navigationAtDecision && (!placeCurrent || placeCurrent()));
           const openCreated = (id: string, targetThreadId?: string, signal?: AbortSignal) => openCreatedWorkBot(id, {
             sourceThreadId: action.threadId, targetThreadId, isCurrent, state: () => stateRef.current, current,
             dispatch: rawDispatch, withTaskWrites, signal,

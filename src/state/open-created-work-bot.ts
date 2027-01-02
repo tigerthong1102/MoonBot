@@ -18,13 +18,16 @@ export function trackWorkSource(
   current: () => AppState,
   action: Extract<Action, { type: "openCreatedWorkBot" | "decideRequest" }>,
   buffered: readonly ServerFrame[],
+  threadOf: (state: AppState) => string | undefined,
   stillSelected: () => boolean,
 ) {
   if (action.type === "decideRequest" && (!action.openCreatedBot || action.behavior !== "allow")) {
     return { isCurrent: () => false, isOpen: () => false, finish: () => {} };
   }
   const { threadId } = action;
-  const { bots, clearRevisions, botDeletionRevision } = current();
+  const start = current();
+  const { bots, clearRevisions, botDeletionRevision, selectedId, activeView } = start;
+  const selectedThread = threadOf(start);
   const owner = bots.find(bot => bot.threadId === threadId)?.id;
   const cleared = new Set<string>();
   const deleted = new Set<string>();
@@ -38,7 +41,8 @@ export function trackWorkSource(
   const erased = (state: AppState, id: string) => cleared.has(id) || state.clearRevisions[id] !== clearRevisions[id];
   const isCurrent = (targetId?: string, targetThread?: string) => {
     const state = current();
-    return stillSelected() && !erased(state, threadId) && (!owner || !removed(state, owner))
+    return stillSelected() && state.selectedId === selectedId && state.activeView === activeView && threadOf(state) === selectedThread
+      && !erased(state, threadId) && (!owner || !removed(state, owner))
       && (!targetId || !removed(state, targetId)) && (!targetThread || !erased(state, targetThread));
   };
   const isOpen = (id: string, thread: string) => {

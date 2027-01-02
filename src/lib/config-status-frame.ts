@@ -1,10 +1,11 @@
 import type { OnboardingStatus } from "@/lib/onboarding";
 import type { ConfigStatus } from "@/state/config-status";
+import { sameJson } from "@/state/same-json";
 
 // A setting left out here is wiped from state.config whenever a config frame lands.
 export type ConfigStatusFrame = Pick<
   ConfigStatus,
-  "awakeLimit" | "pausedBots" | "pausedByPerson" | "heldBots" | "xai" | "mistral" | "minimax" | "cerebras" | "groq" | "greenference" | "modelgo" | "meta" | "deepseek" | "xResearch" | "treg" | "postiz" | "anthropic" | "openai" | "openrouter" | "openaiCompat" | "fleet" | "composio" | "box" | "vps" | "rooms" | "mcp" | "threads" | "threadTitles" | "automaticRecovery" | "cacheKeepWarm" | "teammateSkills" | "localVm" | "opencodeGo" | "tts" | "decider" | "helpers" | "imageGen" | "live" | "savedKeys" | "profile" | "everyBotRules" | "language" | "features" | "onboarding" | "browserEngine" | "browserProfiles" | "edition" | "budgets" | "billing" | "managedPolicy" | "cloudHome" | "team" | "workspaceBanner" | "toolGroups"
+  "awakeLimit" | "pausedBots" | "pausedByPerson" | "heldBots" | "xai" | "mistral" | "minimax" | "cerebras" | "groq" | "greenference" | "modelgo" | "meta" | "deepseek" | "xResearch" | "treg" | "postiz" | "anthropic" | "openai" | "openrouter" | "openaiCompat" | "fleet" | "composio" | "box" | "vps" | "rooms" | "mcp" | "threads" | "threadTitles" | "automaticRecovery" | "cacheKeepWarm" | "teammateSkills" | "localVm" | "opencodeGo" | "tts" | "decider" | "helpers" | "imageGen" | "live" | "savedKeys" | "profile" | "everyBotRules" | "language" | "features" | "onboarding" | "browserEngine" | "browserProfiles" | "edition" | "privacy" | "budgets" | "billing" | "managedPolicy" | "cloudHome" | "team" | "workspaceBanner" | "toolGroups"
 >;
 
 /** What the server says about the place itself. Its frames carry them as GET /api/config does, one left out meaning
@@ -20,8 +21,9 @@ function placeFields(frame: object, held: ConfigStatus | null | undefined): Part
 
 /** `held`: the config the store holds now, which keeps the place fields a frame without them says nothing about. */
 export function configStatusFromFrame(frame: ConfigStatusFrame, held?: ConfigStatus | null): ConfigStatus {
+  const previous = held && sameWorkspace(held, frame) ? held : undefined;
   return {
-    ...placeFields(frame, held),
+    ...placeFields(frame, previous),
     xai: frame.xai,
     mistral: frame.mistral, minimax: frame.minimax,
     cerebras: frame.cerebras,
@@ -35,10 +37,11 @@ export function configStatusFromFrame(frame: ConfigStatusFrame, held?: ConfigSta
     composio: frame.composio,
     box: frame.box,
     vps: frame.vps,
-    rooms: frame.rooms ?? held?.rooms,
+    rooms: frame.rooms ?? previous?.rooms,
+    privacy: frame.privacy ?? previous?.privacy,
     mcp: frame.mcp,
     threads: frame.threads,
-    threadTitles: frame.threadTitles ?? held?.threadTitles,
+    threadTitles: frame.threadTitles ?? previous?.threadTitles,
     automaticRecovery: frame.automaticRecovery,
     cacheKeepWarm: frame.cacheKeepWarm,
     teammateSkills: frame.teammateSkills,
@@ -77,4 +80,28 @@ export function confirmWelcomeHints<T extends { config: ConfigStatus | null }>(s
 
 export function dropsConfig(held: ConfigStatus | null, next: ConfigStatus): boolean {
   return held !== null && Object.keys(next).length === 0 && Object.keys(held).length > 0;
+}
+
+export type ConfigStatusUpdate =
+  | { type: "configStatus"; config: ConfigStatus }
+  | { type: "roomTurnTimeoutSaved"; since: number; minutes: number };
+
+function sameWorkspace(a: ConfigStatus, b: Pick<ConfigStatus, "team" | "cloudHome">) {
+  return a.team?.id === b.team?.id && !!a.cloudHome === !!b.cloudHome;
+}
+
+export function applyConfigStatus<T extends { config: ConfigStatus | null; roomTimeoutRevision?: number }>(
+  state: T, action: ConfigStatusUpdate,
+): T {
+  const held = state.config;
+  const revision = state.roomTimeoutRevision ?? 0;
+  if (action.type === "roomTurnTimeoutSaved") {
+    if (!held || revision !== action.since || held.rooms?.turnTimeoutMinutes === action.minutes) return state;
+    const rooms = { ...held.rooms, turnTimeoutMinutes: action.minutes };
+    return { ...state, config: { ...held, rooms }, roomTimeoutRevision: revision + 1 };
+  }
+  const next = action.config;
+  if (dropsConfig(held, next) || sameJson(held, next)) return state;
+  const changed = !held || !sameWorkspace(held, next) || held.rooms?.turnTimeoutMinutes !== next.rooms?.turnTimeoutMinutes;
+  return { ...state, config: next, ...(changed && { roomTimeoutRevision: revision + 1 }) };
 }

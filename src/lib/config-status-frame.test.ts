@@ -30,3 +30,35 @@ it("keeps the last room limit when a frame omits room settings and accepts an ex
   expect(configStatusFromFrame({ ...baseFrame, rooms: { turnTimeoutMinutes: 5 } }, partial).rooms)
     .toEqual({ turnTimeoutMinutes: 5 });
 });
+
+it("keeps a live privacy update with room settings, not a previous workspace's values", () => {
+  const privacy = { usageData: false, dailyCheckin: false, offTheGrid: true };
+  const team = { id: "first", name: "First" };
+  const live = configStatusFromFrame({ ...baseFrame, team, privacy, rooms: { turnTimeoutMinutes: 30 } });
+  expect(live.privacy).toEqual(privacy);
+  const partial = configStatusFromFrame({ ...baseFrame, team, rooms: undefined }, live);
+  expect(partial.privacy).toEqual(privacy);
+  expect(partial.rooms).toEqual({ turnTimeoutMinutes: 30 });
+  const next = configStatusFromFrame({ ...baseFrame, team: { id: "second", name: "Second" }, rooms: undefined }, live);
+  expect(next.privacy).toBeUndefined();
+  expect(next.rooms).toBeUndefined();
+});
+
+it("does not carry omitted workspace fields across teams or cloud boundaries", () => {
+  const team = { id: "one", name: "First" };
+  const place = {
+    signIn: { admins: ["fixture@example.invalid"], members: [] },
+    membership: { authority: "local", pairingCodes: true }, safetyFloor: { enabled: true },
+    botLimit: 3, planTurns: { running: 1, waiting: 2 },
+  };
+  const threadTitles = { model: null, followUp: false, instances: ["first"] };
+  const previous = { ...configStatusFromFrame({ ...baseFrame, cloudHome: true, team }), ...place, threadTitles };
+  const partial = { ...baseFrame, cloudHome: true, team, rooms: undefined };
+  expect(configStatusFromFrame(partial, previous)).toMatchObject({ ...place, threadTitles, rooms: baseFrame.rooms });
+  for (const frame of [{ ...partial, team: { id: "two", name: "Second" } }, { ...partial, cloudHome: false }]) {
+    const current = configStatusFromFrame(frame, previous);
+    for (const key of Object.keys(place)) expect(current).not.toHaveProperty(key);
+    expect(current.threadTitles).toBeUndefined();
+    expect(current.rooms).toBeUndefined();
+  }
+});

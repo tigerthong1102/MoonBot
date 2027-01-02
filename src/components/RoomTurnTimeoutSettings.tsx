@@ -10,10 +10,12 @@ import {
 } from "@/lib/room-turn-timeout";
 import { api, type ConfigStatus } from "@/state/store";
 import { t } from "@/lib/i18n";
+import { browserStorageOwner, relayLink } from "@/lib/relay-server";
 import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
 
 export function RoomTurnTimeoutSettings() {
   const confirmedMinutes = useStoreSelector((s) => roomTurnTimeoutMinutes(s.config));
+  const since = useStoreSelector((s) => s.roomTimeoutRevision ?? 0);
   const dispatch = useStoreDispatch();
   const [value, setValue] = useState(String(confirmedMinutes));
   const [dirty, setDirty] = useState(false);
@@ -32,6 +34,7 @@ export function RoomTurnTimeoutSettings() {
       setError(t("settings.roomTurns.range"));
       return;
     }
+    const relay = relayLink(), owner = browserStorageOwner();
     saveInFlight.current = true;
     setSaving(true);
     try {
@@ -43,8 +46,9 @@ export function RoomTurnTimeoutSettings() {
         setError(t("settings.roomTurns.error"));
         return;
       }
-      dispatch({ type: "configStatus", config });
-      setValue(String(config.rooms.turnTimeoutMinutes));
+      if (relay === relayLink() && owner === browserStorageOwner()) {
+        dispatch({ type: "roomTurnTimeoutSaved", since, minutes: parsed.minutes });
+      }
       setDirty(false);
       setError("");
     } catch (cause) {

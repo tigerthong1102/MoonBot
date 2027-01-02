@@ -14,11 +14,32 @@ export function isRecoveredPlaceBot(threadId: string, id: string): boolean {
   return !!place && placeKeyOf(id) === place && /^[\w-]+$/.test(ownId(id));
 }
 
+export function activeThreadOf(state: AppState) {
+  const bot = state.bots.find(item => item.id === state.selectedId);
+  return state.groups.find(item => item.id === state.selectedId)?.threadId ?? bot?.switchingTo ?? bot?.threadId;
+}
+
+const handoffPanels = [
+  "settingsOpen", "computerOpen", "inspectorOpen", "activityOpen", "notificationsOpen",
+  "appSettingsOpen", "pluginsOpen", "shortcutsOpen", "tourOpen", "welcomeOpen", "cloudAdd", "cloudHowTo",
+] as const;
+
+export function workPanelChanged(action: Action, previous: AppState, current: AppState) {
+  if (action.type === "forkMessage" || action.type === "focusMessage") return true;
+  if (previous === current) return false;
+  return previous.forkPanel?.loadId !== current.forkPanel?.loadId
+    || (action.type === "forkPanelActive" && previous.forkPanel?.activeLeafId !== current.forkPanel?.activeLeafId)
+    || (current.settingsOpen && (previous.botSettingsSection !== current.botSettingsSection
+      || previous.botSettingsExpandAccordion !== current.botSettingsExpandAccordion))
+    || (current.appSettingsOpen && previous.appSettingsSection !== current.appSettingsSection)
+    || (current.pluginsOpen && previous.pluginsSurface !== current.pluginsSurface)
+    || handoffPanels.some(key => previous[key] !== current[key]);
+}
+
 export function trackWorkSource(
   current: () => AppState,
   action: Extract<Action, { type: "openCreatedWorkBot" | "decideRequest" }>,
   buffered: readonly ServerFrame[],
-  threadOf: (state: AppState) => string | undefined,
   stillSelected: () => boolean,
 ) {
   if (action.type === "decideRequest" && (!action.openCreatedBot || action.behavior !== "allow")) {
@@ -27,7 +48,7 @@ export function trackWorkSource(
   const { threadId } = action;
   const start = current();
   const { bots, clearRevisions, botDeletionRevision, selectedId, activeView } = start;
-  const selectedThread = threadOf(start);
+  const selectedThread = activeThreadOf(start);
   const owner = bots.find(bot => bot.threadId === threadId)?.id;
   const cleared = new Set<string>();
   const deleted = new Set<string>();
@@ -41,7 +62,7 @@ export function trackWorkSource(
   const erased = (state: AppState, id: string) => cleared.has(id) || state.clearRevisions[id] !== clearRevisions[id];
   const isCurrent = (targetId?: string, targetThread?: string) => {
     const state = current();
-    return stillSelected() && state.selectedId === selectedId && state.activeView === activeView && threadOf(state) === selectedThread
+    return stillSelected() && state.selectedId === selectedId && state.activeView === activeView && activeThreadOf(state) === selectedThread
       && !erased(state, threadId) && (!owner || !removed(state, owner))
       && (!targetId || !removed(state, targetId)) && (!targetThread || !erased(state, targetThread));
   };

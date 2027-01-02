@@ -4,7 +4,7 @@ import { createElement, type Dispatch } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Action, AppState, BotAnnouncement, Message } from "./store";
+import type { Action, AppState, BotAnnouncement, Message, OptionCardData } from "./store";
 
 class FixtureEventSource {
   static opened: FixtureEventSource[] = [];
@@ -31,6 +31,7 @@ const bot: BotAnnouncement = {
 
 let saveGrant: () => Promise<Response>;
 let decision: () => Promise<Response> = () => json({ ok: true });
+let forkRead: (() => Promise<Response>) | undefined;
 let listRead: (() => Promise<Response>) | undefined;
 let botRead: () => Promise<Response> = () => json({});
 const writes: string[] = [];
@@ -54,6 +55,8 @@ beforeAll(async () => {
     if (path.startsWith("/api/bots?")) return listRead?.() ?? json({ bots: [bot], groups: [] });
     if (path === "/api/bots/bot/always-allow") return saveGrant();
     if (path.endsWith("/respond")) return decision();
+    if (path === "/api/bots/bot/tasks/thread/forks" && forkRead) return forkRead();
+    if (path.startsWith("/api/threads/beside/messages?")) return json({ messages: [], hasMore: false, activeLeafId: null });
     if (path === "/api/groups" && options?.method === "POST") {
       return json({ group: { id: "other-group", threadId: "other-thread", name: "Other", memberIds: [bot.id], messages: [] } });
     }
@@ -190,6 +193,92 @@ describe("opening a newly created work bot", () => {
     expect(selected).toBe("bot");
     expect(opened).toBe(false);
     expect(seen.selectedId).toBe("bot");
+  });
+
+  describe.each(["decision", "transcript"])("while the %s is pending", phase => {
+    const panels = {
+      settings: "toggleSettings", computer: "toggleComputer", inspector: "toggleInspector",
+      activity: "toggleActivity", notifications: "toggleNotifications", appSettings: "toggleAppSettings",
+      plugins: "togglePlugins", shortcuts: "toggleShortcuts", tour: "toggleTour", welcome: "toggleWelcome", cloudHelp: "cloudHowTo",
+    } as const;
+    it.each(["fork", "fork then close", "fork request", "stream", "empty close", "cloud plan",
+      "bot section", "app section", "plugin surface", "branch", "search hit", ...Object.keys(panels)])(
+      "respects %s without repeating the handoff", async surface => {
+        const late = Promise.withResolvers<Response>();
+        const fork = Promise.withResolvers<Response>();
+        const requestId = `${phase}:${surface}`;
+        const workOffer: OptionCardData = {
+          title: "Work", subtitle: "Details", options: ["Create", "Cancel"], requestId,
+          teamSetupRequest: {
+            version: 1, requestId, botId: bot.id, threadId: bot.threadId, reason: "Work", createdAt: 1,
+            requesterRevision: "r1", newTeams: [], workBotOffer: { icon: "box", topic: "Work", sourceMessageId: "source" },
+            operations: [{ action: "create", botId: "new-bot", threadId: "new-thread", fields: { name: "Jade" } }],
+          },
+        };
+        const result = { state: "applied", bots: [{ id: "new-bot", name: "Jade", action: "created" }], newTeams: [] };
+        const receipt = { ...workOffer, teamSetupRequest: { ...workOffer.teamSetupRequest, result } };
+        const answer = { routingState: "dispatched", result };
+        const target = { bot: { ...bot, id: "new-bot", threadId: "new-thread", messages: [] } };
+        const panel = panels[surface as keyof typeof panels];
+        const allowOpen = surface === "stream" || surface === "empty close";
+        const waitingOnDecision = phase === "decision";
+        const openFork = () => flushSync(() => dispatch({ type: "openForkPanel", kind: "bot", ownerId: bot.id, threadId: "beside" }));
+        decision = () => waitingOnDecision ? late.promise : json(answer);
+        const lookup = vi.fn(() => waitingOnDecision ? json(target) : late.promise);
+        botRead = lookup;
+        forkRead = () => fork.promise;
+        try {
+          flushSync(() => dispatch({ type: "select", id: bot.id }));
+          if (surface === "stream" || surface === "branch" || surface === "search hit") openFork();
+          if (surface === "bot section") flushSync(() => dispatch({ type: "toggleSettings", open: true, section: "overview" }));
+          if (surface === "app section") flushSync(() => dispatch({ type: "toggleAppSettings", open: true, section: "overview" }));
+          if (surface === "plugin surface") flushSync(() => dispatch({ type: "togglePlugins", open: true, surface: "apps" }));
+          flushSync(() => dispatch({ type: "decideRequest", threadId: bot.threadId, requestId, workOffer, behavior: "allow", openCreatedBot: true }));
+          await settle();
+          expect(lookup).toHaveBeenCalledTimes(waitingOnDecision ? 0 : 1);
+          expect(writes.filter(path => path.endsWith("/respond"))).toEqual(["/api/threads/thread/respond"]);
+          if (panel) flushSync(() => dispatch({ type: panel, open: true }));
+          if (surface === "cloud plan") flushSync(() => dispatch({ type: "openCloudAdd", source: "app_settings" }));
+          if (surface === "fork" || surface === "fork then close") openFork();
+          if (surface === "empty close" || surface === "fork then close") flushSync(() => dispatch({ type: "closeForkPanel" }));
+          if (surface === "bot section") flushSync(() => dispatch({ type: "toggleSettings", open: true, section: "memory" }));
+          if (surface === "app section") flushSync(() => dispatch({ type: "toggleAppSettings", open: true, section: "privacy" }));
+          if (surface === "plugin surface") flushSync(() => dispatch({ type: "togglePlugins", open: true, surface: "mcp" }));
+          if (surface === "branch") flushSync(() => dispatch({ type: "forkPanelActive", threadId: "beside", activeLeafId: "updated" }));
+          if (surface === "search hit") flushSync(() => dispatch({ type: "focusMessage", threadId: "beside", messageId: "hit" }));
+          if (surface === "stream") {
+            FixtureEventSource.opened[0].send({ kind: "thread", threadId: "beside", activeLeafId: "updated" });
+            await vi.waitFor(() => expect(seen.forkPanel?.activeLeafId).toBe("updated"));
+          }
+          if (surface === "fork request") {
+            flushSync(() => dispatch({ type: "forkMessage", kind: "bot", ownerId: bot.id, threadId: bot.threadId }));
+            await settle();
+            expect(writes).toContain("/api/bots/bot/tasks/thread/forks");
+          }
+          expect(seen.selectedId).toBe(bot.id);
+          late.resolve(await json(waitingOnDecision ? answer : target));
+          await settle();
+          expect(seen.workDecisions?.get(JSON.stringify([bot.threadId, requestId]))).toEqual({
+            phase: "applied", routingState: "dispatched", result, receipt,
+          });
+          expect(writes.filter(path => path.endsWith("/respond"))).toEqual(["/api/threads/thread/respond"]);
+          expect(seen.selectedId).toBe(allowOpen ? "new-bot" : bot.id);
+          expect(writes.includes("/api/bots/new-bot/read")).toBe(allowOpen);
+          if (surface === "fork") expect(seen.forkPanel).toMatchObject({ threadId: "beside", loadFailed: false });
+        } finally {
+          late.resolve(await json(waitingOnDecision ? answer : target));
+          fork.resolve(await json({ task: { threadId: "beside" } }));
+          await settle();
+          forkRead = undefined;
+          if (surface === "cloud plan") flushSync(() => dispatch({ type: "closeCloudAdd" }));
+          if (panel) flushSync(() => dispatch({ type: panel, open: false }));
+          if (surface === "bot section") flushSync(() => dispatch({ type: "toggleSettings", open: false, section: "overview" }));
+          if (surface === "app section") flushSync(() => dispatch({ type: "toggleAppSettings", open: false, section: "overview" }));
+          if (surface === "plugin surface") flushSync(() => dispatch({ type: "togglePlugins", open: false, surface: "apps" }));
+          flushSync(() => dispatch({ type: "select", id: bot.id }));
+        }
+      },
+    );
   });
 
   it.each(["duplicate", "create group"])("keeps the chat chosen by %s while a handoff is loading", async action => {

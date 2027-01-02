@@ -103,6 +103,20 @@ describe("chat hydration and slow peripheral requests", () => {
     }
   });
 
+  it("delivers privacy switches with the newest room duration before an older config read finishes", async () => {
+    const pending = deferred<Response>();
+    holds.set("/api/config", pending);
+    await mount();
+    await vi.waitFor(() => expect(requests).toContain("/api/config"));
+    const privacy = { usageData: false, dailyCheckin: false, offTheGrid: true };
+    FixtureSource.current.send({ kind: "config", privacy, rooms: { turnTimeoutMinutes: 60 } });
+    const old = json({ rooms: { turnTimeoutMinutes: 12 }, privacy: { usageData: true, dailyCheckin: true, offTheGrid: false } });
+    pending.resolve(old);
+    await vi.waitFor(() => expect(old.bodyUsed).toBe(true));
+    await vi.waitFor(() => expect(state.config?.rooms?.turnTimeoutMinutes).toBe(60));
+    expect(state.config?.privacy).toEqual(privacy);
+  });
+
   it("does not replace a live config frame with the initial late snapshot in the same paint", async () => {
     const config = deferred<Response>(); holds.set("/api/config", config);
     await mount();

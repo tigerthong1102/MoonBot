@@ -1,4 +1,6 @@
 import { useSyncExternalStore } from "react";
+import { withEarlyHints } from "./config-status-frame";
+export { withEarlyHints };
 import type { CloudPlanSnapshot } from "../../electron/cloud-account.mjs";
 import { CLOUD_SETUP_HIDDEN, CLOUD_WELCOME_DONE, cloudWelcomeStage } from "@/lib/cloud-setup";
 import type { OnboardingStatus, WelcomeViewer } from "@/lib/onboarding";
@@ -70,11 +72,6 @@ export function noteWelcomeHints(ids: readonly string[]): void {
 /** Only for tests: the store is module state. */
 export function resetCloudWelcome(): void { update(initial()); }
 
-export function withEarlyHints(record: OnboardingStatus | undefined, early: readonly string[]): OnboardingStatus | undefined {
-  if (!record || early.every((id) => record.hintsSeen.includes(id))) return record;
-  return { ...record, hintsSeen: [...new Set([...record.hintsSeen, ...early])] };
-}
-
 export function cloudWelcomeShown(stage: string, welcome: Pick<Snapshot, "aside" | "ended" | "seen"> & { finishing?: boolean }): boolean {
   return (stage === "pending" || (stage === "waiting" && welcome.seen) || (stage === "ended" && welcome.finishing === true)) && !welcome.aside && !welcome.ended;
 }
@@ -124,7 +121,9 @@ export async function saveWelcomeHints(
       if (pending.every((id) => saved.hintsSeen.includes(id))) return current;
       return put(saved.hintsSeen);
     });
-    dispatch({ type: "configStatus", config });
+    const confirmed = config?.onboarding?.hintsSeen;
+    if (!Array.isArray(confirmed) || !pending.every((id) => confirmed.includes(id))) throw new Error("Unconfirmed welcome hints");
+    dispatch({ type: "welcomeHintsSaved", ids: pending });
     return true;
   } catch {
     if (ids.some((id) => ENDING.has(id))) keepWelcomeDoneHere();

@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createConnection, createServer } from "node:net";
 import path from "node:path";
-import { blockExternalHosts, chatFrameReady, checkSmokeNetwork } from "./desktop-account-smoke.mjs";
+import { blockExternalHosts, waitForChatFrame, checkAccountBridge, checkSmokeNetwork } from "./desktop-account-smoke.mjs";
 import { smokeWindowsQuit } from "./smoke-windows-quit.mjs";
 
 async function freePort() {
@@ -26,7 +26,7 @@ async function until(read, label, timeout = 90_000) {
   const deadline = Date.now() + timeout;
   let last;
   while (Date.now() < deadline) {
-    try { const result = await read(); if (result) return result; } catch (error) { last = error; }
+    try { const result = await read(); if (result) return result; last = undefined; } catch (error) { last = error; }
     await new Promise(resolve => setTimeout(resolve, 250));
   }
   throw new Error(`Timed out waiting for ${label}${last ? `: ${last.message}` : ""}`);
@@ -95,7 +95,7 @@ export async function smokeDesktopRestart({ account, executable, profile, fixtur
       pending.set(id, { resolve, reject, timer }); socket.send(JSON.stringify({ id, method, params }));
     });
     const evaluate = async expression => {
-      const source = new Error().stack?.split("\n")[2]?.match(/(smoke-[a-z-]+\.mjs:\d+:\d+)/)?.[1];
+      const source = new Error().stack?.split("\n")[2]?.match(/((?:smoke-[a-z-]+|desktop-account-smoke)\.mjs:\d+:\d+)/)?.[1];
       const result = await cdp("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true })
         .catch(error => { throw new Error("Renderer evaluation at " + (source ?? "unknown step") + ": " + error.message, { cause: error }); });
       if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
@@ -103,7 +103,8 @@ export async function smokeDesktopRestart({ account, executable, profile, fixtur
     };
     await cdp("Runtime.enable");
     await cdp("Inspector.enable");
-    await until(() => chatFrameReady(cdp, evaluate), "the restarted preload");
+    await waitForChatFrame(until, cdp, evaluate);
+    const accountCheck = account ? await checkAccountBridge(account, evaluate) : {};
     if (expectedPhoneKey) {
       const state = await evaluate("window.ogb.companion.start([])");
       assert.equal(state.secretPublicKey, expectedPhoneKey, "The restarted app must recover the same phone identity");
@@ -234,7 +235,7 @@ export async function smokeDesktopRestart({ account, executable, profile, fixtur
     assert.equal(child.exitCode, 0, "The restarted application must exit cleanly"); assert.equal(child.signalCode, null);
     await waitPortClosed(port, "the restarted server to stop");
     assert.deepEqual(rendererErrors, [], "The restarted renderer reported an uncaught exception or crash");
-    const network = { account: {} };
+    const network = { account: accountCheck };
     if (capture) checkSmokeNetwork(account, network, netLog, evidence, "restart");
     return { status: "PASS", ...network.account, phoneKeyRecovery: expectedPhoneKey ? "PASS" : "NOT RUN", sameBotAndThread: true, workRequestId, noReplayObservedMs: 3000, fileRetained: true, fullAccessRetained: true, theme: expectedSkin ? "PASS" : "NOT RUN", workspace: expectedWorkspace ? "PASS" : "NOT RUN" };
   } finally {

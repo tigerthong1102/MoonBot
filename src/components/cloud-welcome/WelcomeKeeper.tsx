@@ -21,7 +21,7 @@ export function WelcomeKeeper({ viewer }: { viewer: WelcomeViewer | null }) {
     let active = true;
     const reconcile = async () => {
       const current = await api<ConfigStatus>("/api/config").catch(() => null);
-      if (!active || !current?.onboarding) return;
+      if (!active || !Array.isArray(current?.onboarding?.hintsSeen)) return;
       const done = hintSeen(current.onboarding, end)
         || await saveWelcomeHints(current.onboarding, [end], dispatch);
       if (active && done) forgetWelcomeDoneHere();

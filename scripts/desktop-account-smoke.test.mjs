@@ -9,9 +9,10 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { parse } from "yaml";
 import { accountGateway, accountIssuer } from "../electron/account-sign-in.mjs";
 import { sharedAccount } from "../electron/shared-account.mjs";
+import { baselineBrowser } from "./smoke-desktop-onboarding.mjs";
 import { fileSha256 } from "./package-payload.mjs";
 import {
-  chatFrameReady, checkAccountBridge, checkSmokeNetwork, compareInboxRuntime, inboxBuild,
+  chatFrameReady, waitForChatFrame, checkAccountBridge, checkSmokeNetwork, compareInboxRuntime, inboxBuild,
   installedAccount, requireInstalledSmoke, selectInboxApp,
 } from "./desktop-account-smoke.mjs";
 
@@ -221,4 +222,27 @@ it("requires a visible enabled chat across a compositor frame even when page cal
   editor.disabled = false;
   expect(await chatFrameReady(cdp, evaluate)).toBe(true);
   expect(calls).toEqual(["Page.bringToFront", "Page.captureScreenshot"]);
+});
+
+it("checks the pinned baseline browser recipe without guessing from the installed files", () => {
+  const recipe = names => writeFileSync(path.join(scratch, "electron-builder.yml"),
+    JSON.stringify({ win: { extraResources: names.map(to => ({ to })) } }));
+  for (const name of ["browser-engine", "browser-automation"]) {
+    recipe(["other", name]);
+    expect(baselineBrowser(scratch)).toBe(name);
+  }
+  recipe([]);
+  expect(() => baselineBrowser(scratch)).toThrow(/exactly one/);
+  recipe(["browser-engine", "browser-automation"]);
+  expect(() => baselineBrowser(scratch)).toThrow(/exactly one/);
+});
+
+it("reports the last unready chat stage on a failed reload without accepting a partial frame", async () => {
+  const until = async read => { if (!await read()) throw new Error("timeout"); };
+  const cdp = vi.fn();
+  const evaluate = vi.fn().mockResolvedValueOnce("ready").mockResolvedValueOnce("composer");
+  await expect(waitForChatFrame(until, cdp, evaluate)).rejects.toThrow(/after frame composer/);
+  expect(cdp.mock.calls.map(([method]) => method)).toEqual(["Page.bringToFront", "Page.captureScreenshot"]);
+  await expect(waitForChatFrame(until, cdp, async () => { throw new Error("CDP timeout"); }))
+    .rejects.toThrow(/CDP timeout.*before frame evaluation/);
 });

@@ -34,21 +34,40 @@ export async function installedAccount(archive, env = process.env) {
   };
 }
 
-export function desktopChatReady() {
-  if (!window.ogb?.getCapabilities || document.readyState !== "complete") return false;
-  return !document.querySelector("[data-welcome]") &&
-    !!document.querySelector("[data-startupbot-avatar]") &&
-    [...document.querySelectorAll("textarea")].some(input => input.getClientRects().length && !input.disabled) &&
-    document.fonts.status === "loaded";
+function chatStage() {
+  if (!window.ogb?.getCapabilities) return "preload";
+  if (document.readyState !== "complete") return "document";
+  if (document.querySelector("[data-welcome]")) return "welcome";
+  if (!document.querySelector("[data-startupbot-avatar]")) return "avatar";
+  if (![...document.querySelectorAll("textarea")].some(input => input.getClientRects().length && !input.disabled)) return "composer";
+  return document.fonts.status === "loaded" ? "ready" : "fonts";
 }
 
-const chatReadyExpression = "(" + desktopChatReady.toString() + ")()";
+const chatReadyExpression = "(" + chatStage.toString() + ")()";
 
-export async function chatFrameReady(cdp, evaluate) {
-  if (!await evaluate(chatReadyExpression)) return false;
+export async function chatFrameReady(cdp, evaluate, stage = () => {}) {
+  const ready = async phase => {
+    stage(phase + " evaluation");
+    const value = await evaluate(chatReadyExpression);
+    stage(phase + " " + value);
+    return value === "ready";
+  };
+  if (!await ready("before frame")) return false;
+  stage("focus");
   await cdp("Page.bringToFront");
+  stage("capture");
   await cdp("Page.captureScreenshot", { format: "png", clip: { x: 0, y: 0, width: 1, height: 1, scale: 1 } });
-  return evaluate(chatReadyExpression);
+  return ready("after frame");
+}
+
+export async function waitForChatFrame(until, cdp, evaluate, legacyWelcome = false) {
+  if (legacyWelcome) return until(() => evaluate("Boolean(window.ogb?.getCapabilities && document.readyState === 'complete')"), "the preload bridge");
+  let stage = "start";
+  try {
+    await until(() => chatFrameReady(cdp, evaluate, value => { stage = value; }), "a usable chat");
+  } catch (error) {
+    throw new Error(error.message + " (last stage: " + stage + ")", { cause: error });
+  }
 }
 
 export async function checkAccountBridge(account, evaluate) {

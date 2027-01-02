@@ -130,6 +130,21 @@ describe("chat hydration and slow peripheral requests", () => {
     expect(state.config).toEqual(confirmed);
   });
 
+  it("refetches settings if the profile changes during reconnect", async () => {
+    const late = deferred<Response>();
+    const saved = { rooms: { turnTimeoutMinutes: 10 }, profile: { name: "Old", email: "" } };
+    const fresh = { rooms: { turnTimeoutMinutes: 45 }, profile: { name: "New", email: "" } };
+    queuedResponses.set("/api/config", [Promise.resolve(json(saved)), late.promise, Promise.resolve(json(fresh))]);
+    await mount();
+    await vi.waitFor(() => expect(state.config?.rooms).toEqual(saved.rooms));
+    FixtureSource.current.send({ kind: "hello", resumed: false, cursor: "fixture:99" });
+    await vi.waitFor(() => expect(requests.filter(path => path === "/api/config")).toHaveLength(2));
+    flushSync(() => dispatch({ type: "profileSaved", profile: fresh.profile }));
+    late.resolve(json({ ...saved, rooms: fresh.rooms }));
+    await vi.waitFor(() => expect(state.config).toEqual(fresh), { timeout: 2_000 });
+    expect(requests.filter(path => path === "/api/config")).toHaveLength(3);
+  });
+
   it("keeps the last settings while retrying an empty snapshot after reconnect", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const retry = deferred<Response>();

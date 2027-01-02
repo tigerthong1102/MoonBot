@@ -43,8 +43,8 @@ async function counterSources(sources:Inventory["sources"]){
     return {...source,name:(anonymous?"Zalo":title)+" · "+code};
   }));
 }
-type Props={web:boolean;enabled:boolean;search:string;category:string|null;connected:boolean;initial?:string};
-export function useBusinessApps({web,enabled,search,category,connected,initial}:Props){
+type Props={web:boolean;enabled:boolean;search:string;category:string|null;connected:boolean;initial?:string;refreshKey?:number};
+export function useBusinessApps({web,enabled,search,category,connected,initial,refreshKey}:Props){
   useActiveLocale();
   const [open,setOpen]=useState<AppKey|undefined>(()=>keys.find(k=>initial==="@counter-"+k));
   const [inventory,setInventory]=useState<Inventory>(blank);
@@ -63,7 +63,7 @@ export function useBusinessApps({web,enabled,search,category,connected,initial}:
     };
     void loadInventory().catch(()=>blank).then(data=>{if(!c.signal.aborted)setInventory(data);});
     return ()=>{c.abort();off?.();};
-  },[available,version,web]);
+  },[available,version,web,refreshKey]);
   const linked=(key:AppKey)=>key==="printer"?inventory.sources.some(s=>s.printing):
     key!=="pos" && inventory.links.some(s=>s.provider===key);
   const shown=available && (!category || ["sales and crm","productivity","business","finance"].includes(category.toLowerCase()))?

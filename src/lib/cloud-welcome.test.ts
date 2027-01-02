@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/state/store", async (original) => ({ ...await original<typeof import("@/state/store")>(), api: vi.fn() }));
-import { api } from "@/state/store";
+import { api, initialState, reducer, type Action, type ConfigStatus } from "@/state/store";
 import { CLOUD_SETUP_HIDDEN, CLOUD_WELCOME_DONE, welcomeStepHint } from "./cloud-setup";
 import {
   cloudFirstRun, cloudWelcomeShown, cloudWelcomeVisible, dropFinishedWelcome, endWelcomeHere, keepFinishedWelcome, markWelcomeSeen, noteWelcomeHints, resetCloudWelcome,
@@ -122,14 +122,33 @@ describe("the welcome's progress", () => {
     expect(cloudWelcomeVisible(facts, await read())).toBe(true);
   });
 
-  it("is saved with the Cloud's own hints and those written here, and the saved config is handed on", async () => {
-    const config = { onboarding: { hintsSeen: ["tour.composer", "cloud-welcome-bring"] } };
+  it("confirms only local hints without replacing unrelated settings", async () => {
+    const config = { onboarding: { hintsSeen: ["tour.composer", "cloud-welcome-shown", "cloud-welcome-bring"] } };
     vi.mocked(api).mockResolvedValue(config);
     const dispatch = vi.fn();
     noteWelcomeHints(["cloud-welcome-shown"]);
     expect(await saveWelcomeHints({ ...EMPTY_ONBOARDING, hintsSeen: ["tour.composer"] }, ["cloud-welcome-bring"], dispatch, async () => {})).toBe(true);
     expect(vi.mocked(api).mock.calls).toEqual([["/api/config", { method: "PUT", body: JSON.stringify({ onboarding: { hintsSeen: ["tour.composer", "cloud-welcome-shown", "cloud-welcome-bring"] } }) }]]);
-    expect(dispatch).toHaveBeenCalledWith({ type: "configStatus", config });
+    expect(dispatch).toHaveBeenCalledWith({ type: "welcomeHintsSaved", ids: ["cloud-welcome-shown", "cloud-welcome-bring"] });
+  });
+
+  it.each([200, 409])("does not roll back newer settings when a %i confirmation arrives late", async (status) => {
+    const current = { rooms: { turnTimeoutMinutes: 45 }, onboarding: { ...EMPTY_ONBOARDING, hintsSeen: ["tour.composer"] } } as ConfigStatus;
+    let state: typeof initialState = { ...initialState, config: current };
+    const apiMock = vi.mocked(api);
+    if (status === 409) apiMock.mockRejectedValueOnce(Object.assign(new Error("busy"), { status }));
+    apiMock.mockResolvedValueOnce({ rooms: { turnTimeoutMinutes: 10 }, onboarding: { hintsSeen: [CLOUD_SETUP_HIDDEN] } });
+    const dispatch = (action: Action) => { state = reducer(state, action); };
+    expect(await saveWelcomeHints(undefined, [CLOUD_SETUP_HIDDEN], dispatch, async () => {})).toBe(true);
+    expect(state.config).toEqual({ ...current, onboarding: { ...current.onboarding, hintsSeen: ["tour.composer", CLOUD_SETUP_HIDDEN] } });
+  });
+
+  it.each([{}, { onboarding: { hintsSeen: [CLOUD_WELCOME_DONE] } }])("keeps Hide setup until the server confirms the actual hint", async (reply) => {
+    vi.mocked(api).mockResolvedValueOnce(reply);
+    const dispatch = vi.fn();
+    expect(await saveWelcomeHints(undefined, [CLOUD_SETUP_HIDDEN], dispatch)).toBe(false);
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(stored.get("omb.cloudWelcome.done")).toBe(CLOUD_SETUP_HIDDEN);
   });
 
   it("tries once more when the Cloud is busy", async () => {
@@ -154,7 +173,7 @@ describe("the welcome's progress", () => {
     const dispatch = vi.fn();
     expect(await saveWelcomeHints(undefined, ["cloud-welcome-engine"], dispatch, async () => {})).toBe(true);
     expect(vi.mocked(api).mock.calls.map(([, init]) => init?.method ?? "GET")).toEqual(["PUT", "GET"]);
-    expect(dispatch).toHaveBeenCalledExactlyOnceWith({ type: "configStatus", config: saved });
+    expect(dispatch).toHaveBeenCalledExactlyOnceWith({ type: "welcomeHintsSaved", ids: saved.onboarding.hintsSeen });
   });
 
   it.each([CLOUD_SETUP_HIDDEN, welcomeStepHint("files")])("saves missing %s even if the welcome already ended", async (missing) => {
@@ -167,7 +186,7 @@ describe("the welcome's progress", () => {
     expect(await saveWelcomeHints(undefined, [CLOUD_WELCOME_DONE], dispatch, async () => {})).toBe(true);
     expect(vi.mocked(api).mock.calls.map(([, init]) => init?.method ?? "GET")).toEqual(["PUT", "GET", "PUT"]);
     expect(api).toHaveBeenLastCalledWith("/api/config", { method: "PUT", body: JSON.stringify(confirmed) });
-    expect(dispatch).toHaveBeenCalledExactlyOnceWith({ type: "configStatus", config: confirmed });
+    expect(dispatch).toHaveBeenCalledExactlyOnceWith({ type: "welcomeHintsSaved", ids: [missing, CLOUD_WELCOME_DONE] });
   });
 
   it("does not retry on an unconfirmed read after a busy response", async () => {

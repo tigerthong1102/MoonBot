@@ -367,7 +367,7 @@ function openedUnreadDivider(state: AppState, threadId: string, unread: boolean,
 import type { BrowserEngineSummary, BrowserProfile, ConfigStatus, ManagedPolicySummary, OpenAiCompatCustomHeadersSummary } from "./config-status"; import type { EngineCliReason } from "../../shared/engine-cli-reason";
 export type { BrowserEngineSummary, BrowserProfile, ConfigStatus, ManagedPolicySummary, OpenAiCompatCustomHeadersSummary };
 
-import { configStatusFromFrame, dropsConfig, type ConfigStatusFrame } from "@/lib/config-status-frame";
+import { configStatusFromFrame, confirmWelcomeHints, dropsConfig, type ConfigStatusFrame } from "@/lib/config-status-frame";
 export { configStatusFromFrame, type ConfigStatusFrame };
 
 export type { EngineInstall } from "./engine-install";
@@ -602,6 +602,7 @@ export type Action =
   | { type: "setGroupHold"; groupId: string; botId: string; held: boolean }
   | { type: "instances"; instances: InstanceInfo[]; claudeSignIn?: ClaudeSignInWay }
   | { type: "configStatus"; config: ConfigStatus }
+  | { type: "welcomeHintsSaved"; ids: readonly string[] }
   | { type: "liveCall"; call: LiveCallState | null }
   /** Applied only if no live.call frame landed and no later lookup answered while it was out. */
   | { type: "liveCallLookup"; call: LiveCallState | null; since: number; seq: number }
@@ -976,6 +977,7 @@ function reduceApp(state: AppState, action: Action): AppState {
       const modelVariantSessions = Object.fromEntries(Object.entries(state.modelVariantSessions).filter(([, session]) => supported.has(session.instanceId)));
       return { ...state, instances: action.instances, instancesLoaded: true, modelVariantSessions, ...(action.claudeSignIn ? { claudeSignIn: action.claudeSignIn } : {}) };
     }
+    case "welcomeHintsSaved": return confirmWelcomeHints(state, action.ids);
     case "configStatus":
       if (dropsConfig(state.config, action.config)) return state;
       return sameJson(state.config, action.config) ? state : { ...state, config: action.config };
@@ -2844,11 +2846,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       {
         key: "config",
         request: async () => {
-          const previous = store.getState().config;
           const config = await api<ConfigStatus>("/api/config");
           return () => {
-            if (store.getState().config !== previous) return;
-            if (dropsConfig(previous, config)) throw new Error("Empty configuration snapshot");
+            if (dropsConfig(store.getState().config, config)) throw new Error("Empty configuration snapshot");
             rawDispatch({ type: "configStatus", config });
           };
         },
@@ -2902,13 +2902,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
       const generation = ++refresh.generation;
       const version = refresh.version;
+      const configAtStart = part.key === "config" ? store.getState().config : undefined;
       refresh.updates = part.key === "config" || part.key === "instances" ? null : [];
       try {
         const apply = await part.request();
         if (!alive) return;
         store.flushFrames();
         if (!alive || refresh.generation !== generation) return;
-        if (refresh.version !== version && !refresh.updates) {
+        if ((refresh.version !== version && !refresh.updates) || (part.key === "config" && configAtStart !== store.getState().config)) {
           schedulePeripheralRetry(part);
           return;
         }

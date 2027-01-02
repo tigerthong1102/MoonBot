@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { createElement, Fragment } from "react";
+import { act, createElement, Fragment } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -99,6 +99,16 @@ describe("an end of the welcome kept on this device", () => {
     flushSync(() => root.render(createElement(Harness)));
     await vi.waitFor(() => expect(localStorage.getItem("omb.cloudWelcome.done")).toBeNull());
     expect(fixture.api.mock.calls.map(([, init]: [string, RequestInit?]) => init?.method ?? "GET")).toEqual(["PUT", "GET"]);
+  });
+
+  it.each([{}, { hintsSeen: ["cloud-welcome-done"] }])("retains Hide when a refresh or save lacks confirmation", async (onboarding) => {
+    localStorage.setItem("omb.cloudWelcome.done", "cloud-setup-hidden");
+    resetCloudWelcome();
+    fixture.api.mockResolvedValue({ onboarding });
+    await act(async () => root.render(createElement(Harness)));
+    expect(fixture.api.mock.calls.map(([, init]: [string, RequestInit?]) => init?.method ?? "GET"))
+      .toEqual("hintsSeen" in onboarding ? ["GET", "PUT"] : ["GET"]);
+    expect(localStorage.getItem("omb.cloudWelcome.done")).toBe("cloud-setup-hidden");
   });
 
   it("preserves Hide setup across a restart when only Done reached the Cloud", async () => {

@@ -17,6 +17,27 @@ function Apps({web,initial}:{web:boolean;initial?:string}){
   return useBusinessApps({web,initial,enabled:true,connected:false,category:null,search:""}).cards;
 }
 const dialog=()=>document.querySelector<HTMLElement>('[aria-labelledby="counter-title"]');
+it("recovers an interrupted account check on refresh and still checks sign-in first",async()=>{
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
+  const state=vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce("owner@example.test").mockResolvedValue(null);
+  const businessApi=vi.fn(async({action}:{action:string})=>({status:200,data:action==="identity"?{binding:"active"}:{links:[{provider:"sapo"}],sources:[]}}));
+  vi.stubGlobal("ogb",{personalAccount:{state,businessApi}});
+  function Inventory({refreshKey}:{refreshKey:number}){
+    return useBusinessApps({web:false,enabled:true,connected:true,category:null,search:"",refreshKey}).count;
+  }
+  const host=document.body.appendChild(document.createElement("div"));
+  const root=createRoot(host);
+  const refresh=(refreshKey:number)=>act(async()=>root.render(createElement(Inventory,{refreshKey})));
+  try {
+    await refresh(0);
+    expect(businessApi).not.toHaveBeenCalled();
+    await refresh(1);
+    expect(host.textContent).toBe("1");
+    await refresh(2);
+    expect(host.textContent).toBe("0");
+    expect(businessApi.mock.calls.map(([request])=>request.action)).toEqual(["identity","list"]);
+  } finally {await act(async()=>root.unmount());}
+});
 it("skips an automatic inventory read when signed out or the account changes during a read",async()=>{
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
   const deferred=Promise.withResolvers<string|null>();

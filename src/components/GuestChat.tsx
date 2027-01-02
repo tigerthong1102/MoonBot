@@ -45,6 +45,7 @@ function AccountDialog({ children, dismiss, saving = false, label }: { children:
 }
 function AccountAllowance({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  if (!children) return null;
   return <SettingsDisclosureRow block="usage" id="usage" panelId="account-allowance"
     title={t("settings.page.spending")} open={open} onToggle={() => setOpen(!open)}>
     {open && <div className="px-4 pb-4">{children}</div>}
@@ -310,7 +311,7 @@ export function GuestChat({ account, offline = false }: { account?: WebAccount; 
     {settings && user?.email && <AccountDialog key={user.id} dismiss={() => setSettings(false)} label={t("settings.title")}>
       <h2 className="mb-4 pe-10 text-lg font-semibold">{t("settings.title")}</h2>
       <div ref={companyPanel} data-settings-look="simple" className="flex min-w-0 flex-col gap-3">
-        {menuPlan?.allowance && <AccountAllowance>{menuPlan.allowance}</AccountAllowance>}
+        <AccountAllowance>{menuPlan?.allowance}</AccountAllowance>
         <Suspense fallback={<span role="status">{t("history.loading")}</span>}><AccountCompanySettings /></Suspense>
       </div>
     </AccountDialog>}

@@ -75,10 +75,10 @@ export function showAccountUsage(root, data, t, locale, personalCurrency) {
       Number.isSafeInteger(row.cap) && row.cap > 0 && Number.isSafeInteger(row.available) &&
       row.available >= 0 && row.available <= row.cap && validTime(row.resetsAt) && row.resetsAt > quota.checkedAt) : [];
     if (!rows.length) node(panel,"p",t("reportNoQuota"));
-    else node(panel,"p","StartupBot · " + t("reportCaps") + " · " + t("reportChecked").replace("{when}",utc.format(quota.checkedAt)));
+    else node(panel,"p","StartupBot · " + t("reportChecked").replace("{when}",utc.format(quota.checkedAt)));
     for (const row of rows) {
       node(panel,"h4",labels[row.engine][0]).dir = "auto";
-      field(panel,"reportDaily",usd(row.cap));
+      field(panel,"reportCaps",usd(row.cap));
       field(panel,"commercialRemaining",usd(row.available));
       field(panel,"reportReset",utc.format(row.resetsAt));
     }

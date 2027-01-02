@@ -79,6 +79,23 @@ final class PlanConversationTests: XCTestCase {
         return ScopedAccountUsage(usage: usage, historyGeneration: generation)
     }
 
+    func testPlanOnlyKeepsCommercialUsageWithoutPersonalKeyOrPilotPlaceholders() throws {
+        let plan = try snapshot(available: 0)
+        let sections = plan.sections(planOnly: true)
+        XCTAssertFalse(sections.personalKey)
+        XCTAssertFalse(sections.pilotBalance)
+        XCTAssertNotNil(plan.usage.commercial)
+        XCTAssertTrue(plan.sections(planOnly: false).personalKey)
+        XCTAssertFalse(plan.sections(planOnly: false).pilotBalance)
+        XCTAssertTrue(try snapshot(available: 50).sections(planOnly: false).pilotBalance)
+
+        let empty = Data(#"{"account":"a","unit":"microUSD","available":0,"expires":null,"byokTodayUTC":{"settled":0,"pending":0}}"#.utf8)
+        let usage = try JSONDecoder().decode(CompanionClient.AccountUsage.self, from: empty)
+        let only = ScopedAccountUsage(usage: usage, historyGeneration: 1)
+        XCTAssertFalse(only.sections(planOnly: true).pilotBalance)
+        XCTAssertTrue(only.sections(planOnly: false).pilotBalance)
+    }
+
     @MainActor
     func testUnavailablePlusOnlyOpensVerifiedNamedPlanForTheCurrentPeriod() throws {
         let check = PlanVerification()

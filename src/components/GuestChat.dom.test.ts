@@ -510,6 +510,30 @@ it.each(["counter-zalo", "connect-gmail"])("protects an unsaved business profile
   }
 });
 
+it("restores the expanded usage row after verifying the same guest session on focus", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("location", new URL("https://app.startupbot.ai/"));
+  const plan = {ready:true, via:"app", plan:"plus", email:address, remaining:80, ends:Date.now()+60000, models:["openrouter/auto"]};
+  let waiting: Promise<Response> | undefined;
+  vi.stubGlobal("fetch", async (url: string) =>
+    url === "/api/web/startupbot-plan" ? waiting ?? Response.json(plan) : Response.json({}));
+  const host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  await act(async () => root.render(createElement(GuestChat, {account:{id:session.id,email:address}})));
+  await act(async () => host.querySelector<HTMLButtonElement>("[data-profile-settings]")!.click());
+  const row = () => host.querySelector<HTMLButtonElement>('button[aria-controls="account-allowance"]');
+  await act(async () => row()!.click());
+  const allowance = () => host.querySelector("dialog progress");
+  expect(allowance()?.getAttribute("value")).toBe("80");
+  let finish!: (response: Response) => void;
+  waiting = new Promise(resolve => {finish = resolve;});
+  await act(async () => { window.dispatchEvent(new Event("focus")); });
+  expect(allowance()).toBeNull();
+  await act(async () => { finish(Response.json({...plan, remaining:60})); });
+  expect(row()?.getAttribute("aria-expanded")).toBe("true");
+  expect(allowance()?.getAttribute("value")).toBe("60");
+});
+
 it("asks the profile editor before dismissing Settings without a connected provider", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("fetch", async () => Response.json({}));

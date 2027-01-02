@@ -39,6 +39,16 @@ struct ScopedAccountUsage {
     let usage: CompanionClient.AccountUsage
     let historyGeneration: Int
 
+    struct Sections {
+        let pilotBalance: Bool
+        let personalKey: Bool
+    }
+
+    func sections(planOnly: Bool) -> Sections {
+        Sections(pilotBalance: !planOnly && (usage.commercial == nil || usage.available != 0 || usage.expires != nil),
+                 personalKey: !planOnly)
+    }
+
     var conversationID: ConversationID? {
         usage.commercial.map {
             ConversationID(account: usage.account, historyGeneration: historyGeneration, period: $0.period)
@@ -321,7 +331,7 @@ private struct UsageSnapshot: View {
                             PlanBreakdown(current: plan)
                         } header: { Text(verbatim: plan.name) }
                     }
-                    if usage.commercial == nil || usage.available != 0 || usage.expires != nil {
+                    if snapshot.sections(planOnly: session.state.planOnly).pilotBalance {
                         Section {
                             LabeledContent {
                                 Text(verbatim: usageAmount(usage.available, locale: locale))
@@ -345,30 +355,33 @@ private struct UsageSnapshot: View {
                 let loaded = quota?.poll == poll
                 MobileQuotaSection(report: loaded ? quota?.report : nil, checking: !loaded)
             }
-            if !fromChat, verified, let usage = verification.snapshot?.usage {
+            if !fromChat, verified, let snapshot = verification.snapshot {
+                let usage = snapshot.usage
                 AccountModelUsage(usage: usage)
-                Section {
-                    if usage.breakdown?.contains(where: { $0.source == .openrouter }) != true {
+                if snapshot.sections(planOnly: session.state.planOnly).personalKey {
+                    Section {
+                        if usage.breakdown?.contains(where: { $0.source == .openrouter }) != true {
+                            LabeledContent {
+                                Text(verbatim: usageAmount(usage.byokTodayUTC.settled, locale: locale))
+                            } label: { Text("Settled usage", tableName: "StartupBotMobile") }
+                        }
                         LabeledContent {
-                            Text(verbatim: usageAmount(usage.byokTodayUTC.settled, locale: locale))
-                        } label: { Text("Settled usage", tableName: "StartupBotMobile") }
+                            Text(verbatim: usageAmount(usage.byokTodayUTC.pending, locale: locale))
+                        } label: { Text("Pending reservation", tableName: "StartupBotMobile") }
+                    } header: {
+                        HStack {
+                            Text(verbatim: "OpenRouter")
+                            Text("Your own API key today (UTC)", tableName: "StartupBotMobile")
+                        }.textCase(nil)
                     }
                     LabeledContent {
-                        Text(verbatim: usageAmount(usage.byokTodayUTC.pending, locale: locale))
-                    } label: { Text("Pending reservation", tableName: "StartupBotMobile") }
-                } header: {
-                    HStack {
-                        Text(verbatim: "OpenRouter")
-                        Text("Your own API key today (UTC)", tableName: "StartupBotMobile")
-                    }.textCase(nil)
+                        if let prior = usage.byokPendingBeforeTodayUTC {
+                            Text(verbatim: usageAmount(prior, locale: locale))
+                        } else {
+                            Text("Data unavailable", tableName: "StartupBotMobile")
+                        }
+                    } label: { Text("Earlier OpenRouter reservations still pending (before today, UTC)", tableName: "StartupBotMobile") }
                 }
-                LabeledContent {
-                    if let prior = usage.byokPendingBeforeTodayUTC {
-                        Text(verbatim: usageAmount(prior, locale: locale))
-                    } else {
-                        Text("Data unavailable", tableName: "StartupBotMobile")
-                    }
-                } label: { Text("Earlier OpenRouter reservations still pending (before today, UTC)", tableName: "StartupBotMobile") }
             }
             if !fromChat || verification.snapshot?.usage.commercial == nil { retry.disabled(loading) }
         }

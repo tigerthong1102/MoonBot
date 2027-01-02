@@ -129,7 +129,7 @@ export function StartupBotPlan({detail=false,home=false,verifyOnSignIn=false,onM
   detail?:boolean;home?:boolean;verifyOnSignIn?:boolean;children?:ReactNode;languagePicker?:ReactNode;draft?:string;agent?:ReactNode
   onMenuPlan?(entry?:BrowserPlanEntry):void;onDraftTaken?(draft:string):void;confirmExit?:Ref<()=>boolean>
 }) {
-  const [loading,setLoading]=useState(home&&location.origin==="https://app.startupbot.ai");
+  const [loading,setLoading]=useState((home||detail)&&location.origin==="https://app.startupbot.ai");
   const firstCheck = useRef(home && (verifyOnSignIn || returnFromBilling));
   const [concealed,setConcealed] = useState(false);
   const [plan,setPlan] = useState<Plan|null>(null);
@@ -262,7 +262,7 @@ export function StartupBotPlan({detail=false,home=false,verifyOnSignIn=false,onM
     // Transport failures cannot prove a sign-out. Keep paid drafts in memory only.
     if(next===undefined){
       setLoading(false);
-      if(waiting || firstCheck.current || previous.current){
+      if(detail || waiting || firstCheck.current || previous.current){
         setAwaitingPlan(waiting);setUnverified(true);showList(false);setOpened(false);setEditing(false)}
       return;
     }
@@ -282,7 +282,7 @@ export function StartupBotPlan({detail=false,home=false,verifyOnSignIn=false,onM
     setPlan(next);setLoading(false);
     if(next)setModel(m=>token===priorAccount?(next.models.includes(m)?m:""):
       next.models.includes(autoRoute)?autoRoute:"");
-  },[onDraftTaken]);
+  },[detail,onDraftTaken]);
   useEffect(()=>{
     if(location.origin!=="https://app.startupbot.ai")return;
     const visible=()=>{if(!document.hidden&&!pending.current)void refresh()};
@@ -529,7 +529,7 @@ export function StartupBotPlan({detail=false,home=false,verifyOnSignIn=false,onM
   return <>
     {home?files.chooser:null}
     {home?homeView:onMenuPlan?null:badge}
-    {opened&&createPortal(<dialog ref={modal} onClose={()=>setOpened(false)} aria-label={planTitle} className="m-auto max-h-[90dvh] w-[min(94vw,460px)] overflow-auto rounded-3xl border border-hairline bg-app p-5 text-start text-ink shadow-xl backdrop:bg-black/40">
+    {opened&&createPortal(<dialog ref={modal} onKeyDown={event=>event.stopPropagation()} onClose={()=>setOpened(false)} aria-label={planTitle} className="m-auto max-h-[90dvh] w-[min(94vw,460px)] overflow-auto rounded-3xl border border-hairline bg-app p-5 text-start text-ink shadow-xl backdrop:bg-black/40">
       <div className="flex items-center justify-between"><h2 className="text-xl font-semibold">{planTitle}</h2>
       <button type="button" className="size-11 md:size-9 rounded-full text-xl hover:bg-ink/10" onClick={()=>modal.current?.close()} aria-label={t("common.close")}>×</button></div>
       <div className="break-all text-sm text-ink-secondary">{plan.email}</div>

@@ -38,7 +38,6 @@ export const sharedKeys = {
   usageTitle: "settings.page.spending",
   reportApi: "usage.web.apiUsage",
   reportCaps: "usage.caps.title",
-  reportDaily: "usage.caps.dailyUsd",
   reportReset: "paidChat.resets",
   reportChecked: "limits.checked",
   reportNoQuota: "limits.unavailable",

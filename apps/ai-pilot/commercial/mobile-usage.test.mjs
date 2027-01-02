@@ -73,7 +73,8 @@ test("one Settings entry shows StartupBot usage and distinct API caps without op
   assert.deepEqual([...quota.querySelectorAll("h4")].map(el => el.textContent), ["OpenRouter", "OpenAI"]);
   const amounts = key => [...quota.querySelectorAll(".usage-figure")].filter(el => el.firstChild.textContent === text(key))
     .map(el => el.querySelector("bdi").textContent);
-  assert.deepEqual(amounts("reportDaily"), ["USD 0,25", "USD 0,25"]);
+  assert.ok(text("reportCaps")?.trim());
+  assert.deepEqual(amounts("reportCaps"), ["USD 0,25", "USD 0,25"]);
   assert.deepEqual(amounts("commercialRemaining"), ["USD 0,075", "USD 0"]);
   assert.equal(amounts("reportReset").length, 2);
   assert.match(amounts("reportReset")[0], /2032/);

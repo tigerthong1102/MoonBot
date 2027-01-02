@@ -210,6 +210,16 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+      - name: Verify isolated Mac upgrade preflight before packaging
+        if: inputs.macos_upgrade
+        env:
+          MAC_UPGRADE_HEAD: ${{ steps.desktop_checkout.outputs.commit }}
+          MAC_UPGRADE_REQUESTED_HEAD: ${{ inputs.ref }}
+          MAC_UPGRADE_WORKFLOW_HEAD: ${{ github.sha }}
+          MAC_UPGRADE_DESKTOP: ${{ inputs.desktop }}
+          MAC_UPGRADE_DESKTOP_OS: ${{ inputs.desktop_os }}
+          MAC_UPGRADE_MOBILE: ${{ inputs.mobile }}
+        run: node scripts/smoke-macos-upgrade.mjs --preflight-only
       - run: pnpm install --frozen-lockfile
       - name: Verify StartupBot branding and native icon assets
         run: |

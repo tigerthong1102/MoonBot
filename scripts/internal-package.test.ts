@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
-import { baselineCommit, baselineImages, sanitizedUpgradeFailure, validateMacUpgradeHost, verifyUpgradeResult } from "./smoke-macos-upgrade.mjs";
+import { baselineCommit, baselineImages, macUpgradeProbeProgress, sanitizedUpgradeFailure, validateMacUpgradeHost, verifyUpgradeResult } from "./smoke-macos-upgrade.mjs";
 import { macUpgradeIsolation } from "./smoke-desktop-fixture.mjs";
 
 const read = (file: string) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
@@ -87,6 +87,11 @@ describe("StartupBot internal distribution boundary", () => {
     expect(checkout.with).toMatchObject({ ref: baselineCommit, "persist-credentials": false });
     const upgrade = steps.findIndex((step: { run?: string }) => step.run === "node scripts/smoke-macos-upgrade.mjs");
     expect(steps[upgrade].if).toBe("inputs.macos_upgrade");
+    const preflight = steps.findIndex((step: { run?: string }) => step.run === "node scripts/smoke-macos-upgrade.mjs --preflight-only");
+    expect(steps[preflight].if).toBe("inputs.macos_upgrade");
+    expect(steps[preflight].env).toEqual(steps[upgrade].env);
+    expect(preflight).toBeGreaterThan(steps.findIndex((step: { uses?: string }) => step.uses?.startsWith("actions/setup-node")));
+    expect(preflight).toBeLessThan(steps.findIndex((step: { run?: string }) => step.run === "pnpm install --frozen-lockfile"));
     expect(steps[upgrade].env).toEqual({ MAC_UPGRADE_HEAD: "${{ steps.desktop_checkout.outputs.commit }}",
       MAC_UPGRADE_REQUESTED_HEAD: "${{ inputs.ref }}", MAC_UPGRADE_WORKFLOW_HEAD: "${{ github.sha }}",
       MAC_UPGRADE_DESKTOP: "${{ inputs.desktop }}", MAC_UPGRADE_DESKTOP_OS: "${{ inputs.desktop_os }}", MAC_UPGRADE_MOBILE: "${{ inputs.mobile }}" });
@@ -121,6 +126,26 @@ describe("StartupBot internal distribution boundary", () => {
     expect(sanitizedUpgradeFailure({ stderr: "Timed out waiting for the restored appearance choice: " + secret, status: 1, code: "ERR_ASSERTION" }))
       .toEqual({ assertion: false, exitStatus: 1, code: "ERR_ASSERTION", signal: null, waiting: "the restored appearance choice" });
     expect(JSON.stringify(sanitizedUpgradeFailure({ message: secret, stderr: secret, code: secret, signal: secret }))).not.toContain(secret);
+  });
+
+  it("retains only bounded sandbox progress and the asynchronous child-process exit status", () => {
+    const stdout = [
+      "MAC_UPGRADE_PROBE parent identity ok", "MAC_UPGRADE_PROBE parent loopback connected",
+      "MAC_UPGRADE_PROBE child nonloopback connected", "MAC_UPGRADE_PROBE parent child-exit exit-1",
+      "MAC_UPGRADE_PROBE parent nonloopback PRIVATESECRET",
+      "MAC_UPGRADE_PROBE child arbitrary SECRET", "private/path/token",
+    ].join("\n");
+    expect(sanitizedUpgradeFailure({ code: 1, offlineStep: "launch-probe", stdout, stderr: "sandbox_apply: PRIVATESECRET",
+      unexpectedConnection: true, outsideUnchanged: true })).toEqual({
+      assertion: false, exitStatus: 1, code: null, signal: null, waiting: null, offlineStep: "launch-probe",
+      proof: { parent: { step: "child-exit", outcome: "exit-1" }, child: { step: "nonloopback", outcome: "connected" } },
+      sandboxDiagnostic: "sandbox_apply", unexpectedConnection: true, outsideUnchanged: true,
+    });
+    expect(macUpgradeProbeProgress("MAC_UPGRADE_PROBE parent complete ok\nMAC_UPGRADE_PROBE child complete ok"))
+      .toEqual({ parent: { step: "complete", outcome: "ok" }, child: { step: "complete", outcome: "ok" } });
+    expect(JSON.stringify(sanitizedUpgradeFailure({ code: "PRIVATESECRET", stdout, offlineStep: "launch-probe" }))).not.toMatch(/PRIVATESECRET|private\/path\/token/);
+    expect(sanitizedUpgradeFailure({ status: 1, stderr: "Renderer evaluation at smoke-desktop-restart.mjs:119:4: PRIVATESECRET" }))
+      .toEqual({ assertion: false, exitStatus: 1, code: null, signal: null, waiting: null, rendererStep: "smoke-desktop-restart.mjs:119:4" });
   });
 
   it("requires both real restart receipts to preserve the baseline state", () => {

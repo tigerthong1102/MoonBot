@@ -42,11 +42,14 @@ struct ScopedAccountUsage {
     struct Sections {
         let pilotBalance: Bool
         let personalKey: Bool
+        let needsPlanStatus: Bool
     }
 
     func sections(planOnly: Bool) -> Sections {
         Sections(pilotBalance: !planOnly && (usage.commercial == nil || usage.available != 0 || usage.expires != nil),
-                 personalKey: !planOnly)
+                 personalKey: !planOnly,
+                 needsPlanStatus: planOnly && usage.commercial == nil && usage.breakdown?.isEmpty == true &&
+                     usage.openaiPending?.isEmpty != false)
     }
 
     var conversationID: ConversationID? {
@@ -232,6 +235,11 @@ struct PaidBalanceLookup {
         guard scope == current, case .unavailable = result else { return false }
         return true
     }
+
+    func inactive(in current: AccountWorkspaceScope?) -> Bool {
+        guard scope == current, case .inactive = result else { return false }
+        return true
+    }
 }
 
 private struct UsageSnapshot: View {
@@ -325,13 +333,23 @@ private struct UsageSnapshot: View {
                         Text("Balance and usage are unavailable. Try refreshing.", tableName: "StartupBotMobile")
                     }
                 } else {
+                    let sections = snapshot.sections(planOnly: session.state.planOnly)
                     if let plan = usage.commercial {
                         Section {
                             PlanBalance(current: plan)
                             PlanBreakdown(current: plan)
                         } header: { Text(verbatim: plan.name) }
+                    } else if sections.needsPlanStatus, currentPlus == nil, !plusUnavailable,
+                              lookup?.unavailable(in: plusScope) != true {
+                        if lookup?.inactive(in: plusScope) == true {
+                            Text("No active plan", tableName: "StartupBotMobile")
+                        } else if plusScope != nil {
+                            ProgressView { Text("Loading balance and usage", tableName: "StartupBotMobile") }
+                        } else {
+                            Text("Data unavailable", tableName: "StartupBotMobile")
+                        }
                     }
-                    if snapshot.sections(planOnly: session.state.planOnly).pilotBalance {
+                    if sections.pilotBalance {
                         Section {
                             LabeledContent {
                                 Text(verbatim: usageAmount(usage.available, locale: locale))

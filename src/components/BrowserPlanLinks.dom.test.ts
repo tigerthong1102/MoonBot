@@ -58,20 +58,24 @@ it.each(["en", "vi"] as const)("shows the verified %s allowance and the reset in
 it("retries a failed first check in Usage without exposing a stale allowance", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   await loadLocale("en");
+  let complete!: (result: Response) => void;
   vi.mocked(serverFetch)
     .mockResolvedValueOnce(new Response(null, {status:503}))
-    .mockResolvedValueOnce(Response.json({ready:true, via:"app", plan:"pro", remaining:0,
-      ends:Date.now()+86400000, email:"account@example.org", models:["openrouter/auto"]}));
+    .mockReturnValueOnce(new Promise<Response>(resolve => { complete = resolve; }));
   root = createRoot(document.body.appendChild(document.createElement("div")));
   await act(async () => root!.render(createElement(StartupBotPlan, {detail:true})));
   expect(document.querySelector("progress")).toBeNull();
-  expect(document.querySelector('[role="status"]')?.textContent).toBe(t("paidChat.verifyFailed"));
+  expect(document.querySelector('[role="status"]')?.textContent).toBe(t("planUsage.fetchError"));
   const retry = document.querySelector("button")!;
   expect(retry.textContent).toBe(t("common.tryAgain"));
   await act(async () => retry.click());
+  expect(retry.disabled).toBe(true);
+  expect(document.querySelector('[role="status"]')?.textContent).toBe(t("planUsage.loading"));
+  await act(async () => complete(Response.json({ready:true, via:"app", plan:"pro", remaining:0,
+    ends:Date.now()+86400000, email:"account@example.org", models:["openrouter/auto"]})));
   expect(serverFetch).toHaveBeenCalledTimes(2);
   expect(document.querySelector("progress")?.getAttribute("value")).toBe("0");
-  expect(document.body.textContent).not.toContain(t("paidChat.verifyFailed"));
+  expect(document.body.textContent).not.toContain(t("planUsage.fetchError"));
 });
 
 it.each([401,403,200])("keeps the plan hidden when no usable membership is returned (%i)", async status => {

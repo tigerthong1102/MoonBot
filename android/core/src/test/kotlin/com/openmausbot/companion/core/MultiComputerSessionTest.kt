@@ -1953,6 +1953,69 @@ class MultiComputerSessionTest {
         session.disconnect();assertNull(session.companyReadScope.value)
     }
 
+    @Test fun usageQuotaDropsLate401AfterNewGreeting() = usageResponse("quota-v1", 401)
+    @Test fun usageQuotaDropsLateSuccessAfterNewGreeting() = usageResponse("quota-v1", 200)
+    @Test fun usageBalanceDropsLate401AfterNewGreeting() = usageResponse("models-v1", 401)
+    @Test fun usageBalanceDropsLateSuccessAfterNewGreeting() = usageResponse("models-v1", 200)
+    @Test fun usageQuotaCurrent401StillRevokes() = usageResponse("quota-v1", 401, reconnect = false)
+    @Test fun usageBalanceCurrent401StillRevokes() = usageResponse("models-v1", 401, reconnect = false)
+
+    private fun usageResponse(header: String, code: Int, reconnect: Boolean = true) = runTest {
+        val mobile = signedInDesktopFixture()
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val resume = CompletableDeferred<Unit>()
+        val attempts = AtomicInteger()
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val req = chain.request()
+            val usage = req.url.encodedPath == "/api/account-usage"
+            val json = when (req.url.encodedPath) {
+                "/.well-known/openmausbot/environment" -> """{"environmentId":"${mobile.serverEnvironmentId}","label":"Fixture"}"""
+                "/api/mobile-history" -> """{"account":"alice","historyGeneration":1}"""
+                "/api/account-usage" -> {
+                    check(req.header("X-StartupBot-Usage") == header)
+                    entered.countDown()
+                    check(release.await(5, TimeUnit.SECONDS))
+                    if (code == 401) """{"error":"signed_out"}"""
+                    else """{"account":"alice","unit":"microUSD","checkedAt":1,"engines":[],"available":42,
+                        "expires":null,"byokTodayUTC":{"settled":0,"pending":0}}"""
+                }
+                else -> error("Unexpected usage operation")
+            }
+            Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(if (usage) code else 200)
+                .message("Fixture").header("Content-Type", "application/json")
+                .body(json.toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        val session = Session(backgroundScope, RegistryStore(ConnectionRegistry(listOf(mobile), mobile.id)),
+            Tokens(mapOf(mobile.id to ("sb_mobile_" + "E".repeat(43)))), InMemoryOnboardingStore(), { "Pixel" },
+            httpClient = http, instancesFn = { emptyList() }, eventsFn = { _, _, _ -> flow {
+                val n = attempts.incrementAndGet()
+                emit(StreamFrame(Frame.Hello(cursor = "account:$n", resumed = false)))
+                if (n == 1) resume.await() else awaitCancellation()
+            } }, hydrateFn = { _, _ -> Fleet(emptyList(), emptyList()) })
+        session.awaitRestored()
+        session.connect()
+        val first = session.workspaceLiveEpoch.first { it > 0 }
+        val epoch = session.clientEpoch.value
+        suspend fun read() = if (header == "quota-v1") session.engineQuota(mobile.id, false)?.checkedAt
+            else session.mobileUsageRequest(mobile.id) { it.accountUsage(it.mobileHistoryScope().account).available }
+        val pending = async { read() }
+        try {
+            awaitHttpAtCurrentTime { entered.count == 0L }
+            if (reconnect) {
+                resume.complete(Unit)
+                runCurrent()
+                advanceTimeBy(1001)
+                awaitHttpAtCurrentTime { session.workspaceLiveEpoch.value > first && session.status.value == Session.Status.Live && attempts.get() == 2 }
+                assertEquals(epoch, session.clientEpoch.value)
+            }
+        } finally { release.countDown() }
+        assertNull(pending.await())
+        assertEquals(if (reconnect) Session.Status.Live else Session.Status.Unauthorized, session.status.value)
+        if (reconnect && code == 200) assertEquals(if (header == "quota-v1") 1L else 42L, read())
+        session.disconnect()
+    }
+
     @Test fun staleToday401CannotRevokeNewCompanyGreeting() = todayUnauthorized("/api/today", true)
     @Test fun staleReminder401CannotRevokeNewCompanyGreeting() = todayUnauthorized("/api/reminders", true)
     @Test fun currentToday401RevokesEvenWithBufferedHello() = todayUnauthorized("/api/today", false)

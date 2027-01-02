@@ -43,6 +43,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -735,8 +736,8 @@ class AndroidThreadNavigationTest {
         assertEquals("thread-fixture", scene.session.connection.value?.id)
     }
 
-    private fun quotaResponse() = json("""{"account":"alice","unit":"microUSD","checkedAt":${System.currentTimeMillis()},
-        "engines":[{"engine":"fixture","name":"Fixture API","driver":"api","blocked":false,"usedPercent":25,
+    private fun quotaResponse(name: String = "Fixture API") = json("""{"account":"alice","unit":"microUSD","checkedAt":${System.currentTimeMillis()},
+        "engines":[{"engine":"fixture","name":"$name","driver":"api","blocked":false,"usedPercent":25,
         "available":1500000,"cap":2000000,"reserved":50000,"input":10,"output":5}]}""")
 
     @Test @Config(qualifiers = "w390dp-h844dp-mdpi")
@@ -831,6 +832,134 @@ class AndroidThreadNavigationTest {
         for (header in listOf("models-v1", "quota-v1")) {
             assertEquals(2, requests.count { it.getHeader("X-StartupBot-Usage") == header })
         }
+    }
+
+    @Test fun accountUsageRefreshesBothReadsInTheOpenSheetOnSameClientReconnect() {
+        val newer = AtomicBoolean(false)
+        answerAction = { request ->
+            if (request.getHeader("X-StartupBot-Usage") == "quota-v1") {
+                quotaResponse(if (newer.get()) "New API" else "Fixture API")
+            } else json("""{"account":"alice","unit":"microUSD","available":${if (newer.get()) 76 else 42},
+                "expires":null,"byokTodayUTC":{"settled":0,"pending":0}}""")
+        }
+        mount(mobile = true, startStream = true) { SettingsScreen(onBack = {}) }
+        compose.onNodeWithText("Usage and limits").performScrollTo().performClick()
+        awaitUsage("USD 0.000042")
+        awaitUsage("Fixture API")
+        val session = scene.session
+        val epoch = session.clientEpoch.value
+        val greeting = session.workspaceLiveEpoch.value
+        compose.runOnIdle {
+            newer.set(true)
+            session.disconnect()
+            session.connect()
+        }
+        awaitTodayStream(2)
+        assertEquals(epoch, session.clientEpoch.value)
+        assertTrue(session.workspaceLiveEpoch.value > greeting)
+        awaitUsage("USD 0.000076")
+        awaitUsage("New API")
+        compose.onNodeWithText("USD 0.000042").assertDoesNotExist()
+        compose.onNodeWithText("Fixture API").assertDoesNotExist()
+        assertTrue(requests.none { it.method == "POST" })
+    }
+
+    @Test fun accountUsagePlanOnlyKeepsModelUsageWithoutWalletOrProviderPlaceholders() {
+        val entitled = AtomicBoolean(true)
+        answerAction = {
+            val report = if (entitled.get()) ""","commercial":${plan("period")},"breakdown":[
+                {"source":"plan","cost":345,"input":3,"output":4,"tokens":7,"models":[]}]""" else ""
+            json("""{"account":"alice","unit":"microUSD","available":0,"expires":null,
+                "byokTodayUTC":{"settled":0,"pending":0},"byokPendingBeforeTodayUTC":0$report}""")
+        }
+        mount(mobile = true, startStream = true, planOnly = true) { SettingsScreen(onBack = {}) }
+        compose.onNodeWithText("Usage and limits").performScrollTo().performClick()
+        awaitUsage("Plus · Current period")
+        compose.onNodeWithText("USD 0.000345").assertExists()
+        compose.onNodeWithText("Pending reservation").assertExists()
+        compose.onNodeWithText("OpenRouter", substring = true).assertDoesNotExist()
+        entitled.set(false)
+        refreshUsage()
+        awaitUsage(compose.activity.getString(R.string.usage_detail_models))
+        compose.onNodeWithText("Available for AI").assertDoesNotExist()
+        compose.onNodeWithText("StartupBot · Pilot").assertDoesNotExist()
+        compose.onNodeWithText("OpenRouter", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("USD 0").assertDoesNotExist()
+        assertTrue(requests.none { it.getHeader("X-StartupBot-Usage") == "quota-v1" })
+    }
+
+    @Test fun accountUsageEmptyPlanOnlyWaitsForConfirmedInactiveStatus() {
+        val origin = "https://mobile.example.invalid"
+        val account = requireNotNull(Connection.parse(origin)).copy(
+            id = "mobile-" + "a".repeat(64), serverEnvironmentId = "startupbot-mobile:$origin",
+        )
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val status = java.util.concurrent.atomic.AtomicReference<String?>("""{"ready":false}""")
+        val http = okhttp3.OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            val body = when (request.url.encodedPath) {
+                "/.well-known/openmausbot/environment" -> """{"environmentId":"${account.serverEnvironmentId}","label":"Fixture"}"""
+                "/api/instances" -> """{"instances":[]}"""
+                "/api/mobile-history" -> """{"account":"alice","historyGeneration":4}"""
+                "/api/account-usage" -> """{"account":"alice","unit":"microUSD","available":0,"expires":null,
+                    "byokTodayUTC":{"settled":0,"pending":0},"byokPendingBeforeTodayUTC":0,"breakdown":[]}"""
+                "/api/mobile-plan/status" -> {
+                    entered.countDown()
+                    check(release.await(15, TimeUnit.SECONDS))
+                    status.get()
+                }
+                else -> error("Unexpected plan operation")
+            }
+            okhttp3.Response.Builder().request(request).protocol(okhttp3.Protocol.HTTP_1_1)
+                .code(if (body == null) 503 else 200).message("Fixture").header("Content-Type", "application/json")
+                .body((body ?: "{}").toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        scene = WiringScene(account, "sb_mobile_fixture", Fleet(emptyList(), emptyList(), planOnly = true), http = http) {
+            flow {
+                emit(StreamFrame(Frame.Hello(cursor = "fixture:1", resumed = false)))
+                awaitCancellation()
+            }
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalCompanion provides scene.environment) {
+                CompanionTheme(darkTheme = false) { AccountUsageButton(scene.session, account.id) }
+            }
+        }
+        compose.runOnIdle { scene.session.connect() }
+        compose.waitUntil(10_000) { compose.runOnIdle { scene.session.accountWorkspaceScope != null } }
+        val inactive = compose.activity.getString(R.string.billing_inactive)
+        val refreshReady = hasText(compose.activity.getString(R.string.usage_refresh)) and isEnabled()
+        try {
+            compose.onNodeWithText("Balance and usage").performClick()
+            compose.waitUntil(10_000) {
+                entered.count == 0L && compose.onAllNodes(refreshReady).fetchSemanticsNodes().size == 1
+            }
+            compose.onNodeWithText(inactive).assertDoesNotExist()
+        } finally { release.countDown() }
+        awaitUsage(inactive)
+        compose.onNodeWithText("USD 0").assertDoesNotExist()
+        status.set(null)
+        refreshUsage()
+        awaitUsage("Startup AI Plan")
+        compose.waitUntil(10_000) { compose.onAllNodes(refreshReady).fetchSemanticsNodes().size == 1 }
+        compose.onNodeWithText(inactive).assertDoesNotExist()
+        status.set("""{"ready":true,"plan":"plus","ends":2100000000000,"remaining":98,"models":["example/small"]}""")
+        refreshUsage()
+        awaitUsage("Startup AI Plus")
+        compose.onNodeWithText(inactive).assertDoesNotExist()
+    }
+
+    @Test fun accountUsageKeepsEarlierOpenRouterReservationsAfterSwitchToLocalModel() {
+        answerAction = { json("""{"account":"alice","unit":"microUSD","available":0,"expires":null,
+            "byokTodayUTC":{"settled":0,"pending":0},"byokPendingBeforeTodayUTC":45,"commercial":${plan("period")}}""") }
+        mount(mobile = true, startStream = true,
+            bot = fixture.copy(modelSelection = ModelSelection("desktopOllama", "ollama::local"))) { SettingsScreen(onBack = {}) }
+        compose.onNodeWithText("Usage and limits").performScrollTo().performClick()
+        awaitUsage("USD 0.000045")
+        compose.onNodeWithText(compose.activity.getString(R.string.usage_prior)).assertExists()
+        compose.onNodeWithText("OpenRouter · " + compose.activity.getString(R.string.usage_byok)).assertExists()
+        assertTrue(requests.none { it.getHeader("X-StartupBot-Usage") == "quota-v1" })
     }
 
     @Test fun accountUsageHidesApiLimitsForPlanOnlyAccounts() = checkNoApiLimits(planOnly = true, bot = fixture)

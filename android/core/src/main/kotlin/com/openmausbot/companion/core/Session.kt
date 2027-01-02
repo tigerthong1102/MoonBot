@@ -1138,6 +1138,22 @@ class Session(
         return requestCurrent(origin, quietly = true, request = operation)
     }
 
+    suspend fun <T> mobileUsageRequest(connectionId: String, operation: suspend (CompanionClient) -> T): T? {
+        val origin = mobileClient(connectionId) ?: return null
+        return usageRead(origin, operation)
+    }
+
+    private suspend fun <T> usageRead(origin: CompanionClient, operation: suspend (CompanionClient) -> T): T? {
+        // Reconnects can keep both the client and Live status while replacing the stream.
+        val (boundary, greeting) = synchronized(pairedReadLock) { attemptBoundary to _workspaceLiveEpoch.value }
+        fun current() = synchronized(pairedReadLock) {
+            client === origin && _status.value != Status.Unauthorized &&
+                attemptBoundary === boundary && _workspaceLiveEpoch.value == greeting &&
+                (activeStreamAttempt?.let(::attemptIsCurrentLocked) ?: (streamJob?.isActive != true))
+        }
+        return boundAccountRequest(origin, ::current) { active, _ -> operation(active) }
+    }
+
     val accountWorkspaceScope: AccountWorkspaceScope?
         get() = synchronized(pairedReadLock) {
             val attempt = activeStreamAttempt ?: return@synchronized null
@@ -1155,7 +1171,14 @@ class Session(
         operation: suspend (CompanionClient, suspend () -> Unit) -> T?,
     ): T? {
         val origin = mobileClient(scope.connectionId) ?: return null
-        fun current() = client === origin && accountWorkspaceScope == scope
+        return boundAccountRequest(origin, { client === origin && accountWorkspaceScope == scope }, operation)
+    }
+
+    private suspend fun <T> boundAccountRequest(
+        origin: CompanionClient,
+        current: () -> Boolean,
+        operation: suspend (CompanionClient, suspend () -> Unit) -> T?,
+    ): T? {
         if (!current()) return null
         return try {
             val result = operation(origin) {
@@ -1511,8 +1534,9 @@ class Session(
     suspend fun engineQuota(connectionId: String, refresh: Boolean): EngineQuota? {
         val origin = client?.takeIf { it.connection.id == connectionId } ?: return null
         val current = origin.connection
-        if (current.pairedWithServer && !current.isMobileAccount && current.serverScopes?.contains("admin") != true) return null
-        return requestCurrent(origin, quietly = true) { it.engineQuota(current.isMobileAccount, refresh) }
+        if (current.isMobileAccount) return usageRead(origin) { it.engineQuota(true, refresh) }
+        if (current.pairedWithServer && current.serverScopes?.contains("admin") != true) return null
+        return requestCurrent(origin, quietly = true) { it.engineQuota(false, refresh) }
     }
 
     suspend fun dailyTokens(connectionId: String, day: String): DailyTokens? {

@@ -335,10 +335,10 @@ export function StartupBotPlan({detail=false,home=false,verifyOnSignIn=false,onM
   if(unverified)return <div className="m-auto max-w-sm p-4 text-center text-sm text-ink-secondary">
     <p role="status">{awaitingPlan
       ? t("paidChat.pending")
-      : t("paidChat.verifyFailed")}</p>
+      : detail ? t(checkingAccount ? "planUsage.loading" : "planUsage.fetchError") : t("paidChat.verifyFailed")}</p>
     <button type="button" disabled={checkingAccount} onClick={()=>void refresh()} className="mt-3 min-h-11 rounded-full bg-ink px-4 text-app disabled:opacity-50">{t("common.tryAgain")}</button>
   </div>;
-  if(!plan&&loading)return <div role="status" className="m-auto text-sm text-ink-secondary">{t("paidChat.opening")}</div>;
+  if(!plan&&loading)return <div role="status" className="m-auto text-sm text-ink-secondary">{t(detail ? "planUsage.loading" : "paidChat.opening")}</div>;
   if(!plan)return <>{children}</>;
   const question=text.trim()||files.prompt;
   const settingsModel=lastReply && lastReply.scope===plan.chatScope && lastReply.ends===plan.ends && lastReply.plan===plan.plan ? lastReply.model : undefined;

@@ -144,6 +144,7 @@ internal fun AccountUsageButton(
     }
     SettingsButton(entryLabel) { open = true }
     if (!open) return
+    val greeting = session.workspaceLiveEpoch.collectAsState().value
     DisposableEffect(lifecycle, epoch, connectionId) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_PAUSE) open = false
@@ -159,9 +160,10 @@ internal fun AccountUsageButton(
         ) {
             DismissibleSheetTitle(label, ::dismiss)
             if (revoked) Text(stringResource(R.string.usage_failed))
-            else key(session, connectionId, epoch) {
+            else key(session, connectionId, epoch, greeting) {
                 UsageSnapshot(session, connectionId, lifecycle, retained, fromChat, apiQuota) {
-                    open && session.clientEpoch.value == epoch && session.status.value != Session.Status.Unauthorized
+                    open && session.clientEpoch.value == epoch && session.workspaceLiveEpoch.value == greeting &&
+                        session.status.value != Session.Status.Unauthorized
                 }
             }
         }
@@ -169,7 +171,7 @@ internal fun AccountUsageButton(
 }
 
 private suspend fun Session.verifiedUsage(connectionId: String) =
-    mobileAccountRequest(connectionId) { client ->
+    mobileUsageRequest(connectionId) { client ->
         val owner = client.mobileHistoryScope()
         val snapshot = client.accountUsage(owner.account)
         val verified = snapshot.commercial == null || owner.sameHistory(client.mobileHistoryScope())
@@ -234,7 +236,10 @@ private fun UsageSnapshot(
         }
     }
     val locale = LocalConfiguration.current.locales[0]
-    val plus = if (fromChat) null else rememberMobilePlus(session, connectionId, refresh)
+    val account by session.state.collectAsState()
+    val plus = if (fromChat) null else key(if (account.planOnly) refresh else 0) {
+        rememberMobilePlus(session, connectionId, refresh)
+    }
     when (plus) {
         is MobilePlusCheck.Active -> PlusBalance(plus.plan)
         MobilePlusCheck.Unavailable -> {
@@ -259,11 +264,15 @@ private fun UsageSnapshot(
                 }
             } else Text(stringResource(R.string.usage_failed))
         } else {
+            if (account.planOnly && !loading && plus == MobilePlusCheck.Inactive &&
+                current.commercial == null && current.breakdown?.isEmpty() == true && current.openaiPending.isEmpty()) {
+                Text(stringResource(R.string.billing_inactive))
+            }
             current.commercial?.let { plan ->
                 PlanBalance(plan, locale)
                 PlanBreakdown(plan, locale)
             }
-            if (current.commercial == null || current.available != 0L || current.expires != null) {
+            if (!account.planOnly && (current.commercial == null || current.available != 0L || current.expires != null)) {
                 val separatePlan = current.commercial != null || plus is MobilePlusCheck.Active || plus == MobilePlusCheck.Unavailable
                 Text(if (separatePlan) "StartupBot · Pilot" else "StartupBot", Modifier.semantics { heading() })
                 UsageValue(R.string.usage_available, usageAmount(current.available, locale))
@@ -273,13 +282,15 @@ private fun UsageSnapshot(
                 }
             }
             AccountModelUsage(current, locale)
-            Text("OpenRouter · " + stringResource(R.string.usage_byok), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-            if (current.breakdown?.none { it.source == "openrouter" } != false) {
-                UsageValue(R.string.usage_settled, usageAmount(current.settled, locale))
+            if (!account.planOnly) {
+                Text("OpenRouter · " + stringResource(R.string.usage_byok), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                if (current.breakdown?.none { it.source == "openrouter" } != false) {
+                    UsageValue(R.string.usage_settled, usageAmount(current.settled, locale))
+                }
+                UsageValue(R.string.usage_pending, usageAmount(current.pending, locale))
+                UsageValue(R.string.usage_prior, current.pendingBeforeToday?.let { usageAmount(it, locale) }
+                    ?: stringResource(R.string.usage_missing))
             }
-            UsageValue(R.string.usage_pending, usageAmount(current.pending, locale))
-            UsageValue(R.string.usage_prior, current.pendingBeforeToday?.let { usageAmount(it, locale) }
-                ?: stringResource(R.string.usage_missing))
         }
     } else Text(stringResource(if (loading) R.string.usage_loading else R.string.usage_failed))
     // Quota and balance can fail independently. One refresh restarts both reads.

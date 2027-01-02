@@ -145,9 +145,9 @@ export function periods(ledger, environment, { followWorkspace = false, commerci
     );
   }
   const atomic = (work) => (db.isTransaction ? work() : ledger.tx(work));
-  function coverage(action, funds = store.funding) {
+  function coverage(action, funds = store.funding, amount) {
     if (environment === "live") requireState(funds && funds === store.funding, "funding_unknown");
-    funds?.requireCoverage(action);
+    funds?.requireCoverage(action, amount);
   }
   function order(owner, planId, expected = 1, restart = null, vndAmount = null) {
     planFor(planId);
@@ -241,8 +241,8 @@ export function periods(ledger, environment, { followWorkspace = false, commerci
       }
       requireState(!current.retired, "historical_payment_review");
       const upgrade = get(
-        `SELECT u.* FROM ai_paid_upgrades u JOIN grants g ON g.id=u.previousGrantId
-         WHERE u.payment=? AND g.orderId=? AND g.owner=? AND g.end=?`,
+        `SELECT u.*,g.end AS boundary FROM ai_paid_upgrades u JOIN grants g ON g.id=u.previousGrantId
+         WHERE u.payment=? AND g.orderId=? AND g.owner=? AND g.end=min(?,u.previousEnd)`,
         payment, c.orderId, c.owner, start,
       );
       const last = get("SELECT max(end) AS boundary FROM grants WHERE orderId=?", c.orderId).boundary;
@@ -252,7 +252,7 @@ export function periods(ledger, environment, { followWorkspace = false, commerci
       } else
         requireState(
           !domestic &&
-            last === start &&
+            last === (upgrade?.boundary ?? start) &&
             current.subscription === subscription &&
             (upgrade || current.nextPlan === plan ||
               get(
@@ -363,7 +363,7 @@ export function periods(ledger, environment, { followWorkspace = false, commerci
       requireState(!get("SELECT 1 FROM ai_controls WHERE scope=? AND paused=1", "model:" + model), "model_paused");
       catalog.admit(g, model, plan, now);
       requireState(!requestDelay(get, owner, now), "rate_limit");
-      coverage("dispatch", funds);
+      coverage("dispatch", funds, amount);
       ledger.assertRequestPayer(owner, id, "managed");
       run(
         "INSERT INTO requests(id,owner,fingerprint,state,created) VALUES(?,?,?,'held',?)",

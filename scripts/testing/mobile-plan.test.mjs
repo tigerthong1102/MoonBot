@@ -196,13 +196,14 @@ it("opens the selected checkout with a verified companion and no client-supplied
   const code="e".repeat(64);
   billing.mockImplementation(() => Response.json({code}));
   for(const bad of [{...request,email:"alice@example.test"},{...request,amount:1},
-    {...request,target:"invalid"},{...request,lang:""}])
+    {...request,target:"invalid"},{...request,lang:""},{...request,intent:42},{...request,intent:"manage"}])
     expect((await post(route,bad)).status).toBe(400);
   expect((await post(route,request,{[generation]:"3"})).status).toBe(409);
   expect((await post(route,request,{origin:accountGateway})).status).toBe(403);
   expect(billing).not.toHaveBeenCalled();
   for(const target of ["starter","plus","pro","super","max","ultra","billing","credits"]){
-    const body={...request,target};
+    const intent=target==="max"?{intent:"upgrade:plus:2000000000123"}:target==="pro"?{intent:"buy"}:{};
+    const body={...request,target,...intent};
     const reply=await post(route,body);
     expect(reply.status).toBe(200);
     expect(reply.headers.get("cache-control")).toContain("no-store");

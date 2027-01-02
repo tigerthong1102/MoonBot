@@ -8,7 +8,8 @@ const MAX_BODY_BYTES = 65_536;
 const inactivePlan = Object.freeze({ ready: false });
 
 function purchaseTargets(status) {
-  if (status.settling || status.reconciling || status.receiptReview) return [];
+  if (status.settling || status.reconciling || status.receiptReview)
+    return status.resumePlan && !status.receiptReview ? [status.resumePlan] : [];
   const permitted = tiers => status.allowedTiers === undefined
     ? tiers : tiers.filter(id => status.allowedTiers.includes(id));
   if (status.resumePlan) return permitted([status.resumePlan]);
@@ -192,8 +193,8 @@ export function createPaidPlanChat({ account, fetchImpl = fetch }) {
   }
 
   return {
-    async openBilling(owner, target, lang, openExternal, stillAllowed) {
-      const value = await request("handoff", { target, lang });
+    async openBilling(owner, target, lang, openExternal, stillAllowed, intent) {
+      const value = await request("handoff", { target, lang, intent });
       if (account() !== owner || owner.cleanupPending || value.requiresSignIn) return "sign-in";
       if (!stillAllowed() || typeof value.code !== "string" || !/^[0-9a-f]{64}$/.test(value.code)) return "failed";
       await openExternal("https://app.startupbot.ai/billing/handoff#" + value.code);
@@ -245,6 +246,12 @@ export function createPaidPlanChat({ account, fetchImpl = fetch }) {
           allowedTiers: Array.isArray(value.allowedTiers) && value.allowedTiers.length === 1 &&
             TIERS.includes(value.allowedTiers[0]) ? [value.allowedTiers[0]] : [],
         } : {}),
+        ...(value.settling === true && reconciling && value.receiptReview === false &&
+          !value.pending && !value.review && value.pendingUpgrade === undefined &&
+          value.autoRenew === true && value.chatScope && Array.isArray(value.allowedTiers) &&
+          value.allowedTiers.length === 1 && value.allowedTiers[0] === value.resumeUpgrade &&
+          TIERS.indexOf(value.resumeUpgrade) > TIERS.indexOf(value.plan)
+          ? { resumePlan:value.resumeUpgrade } : {}),
         ...(value.allowedTiers === undefined && !blocked && !reconciling && value.autoRenew === false && value.chatScope === undefined &&
           ["plus","pro"].includes(value.plan) && TIERS.indexOf(value.pendingUpgrade) > TIERS.indexOf(value.plan)
           ? { resumePlan:value.pendingUpgrade } : {}),
@@ -343,7 +350,11 @@ export function installPaidPlanChat({ ipcMain, guard, session, openExternal, acc
     if (prior && prior.selection !== selection) billingScopes.delete(owner);
     if (billing !== true || !owner?.accountToken || !owner.sessionId ||
         !owner.userId || !owner.email || owner.cleanupPending || account() !== owner) return result;
-    const permit = billingScopes.get(owner) ?? { scope: crypto.randomUUID(), selection, targets, ends: result.ends };
+    const permit = billingScopes.get(owner) ?? { scope: crypto.randomUUID(), selection, targets, ends: result.ends,
+      firstPurchase: result === inactivePlan,
+      upgradingFrom: result.canPrepare === false && result.autoRenew === true && !result.resumePlan &&
+        !result.allowedTiers && result.plan,
+      resumeUpgrade: result.reconciling && result.resumePlan };
     billingScopes.set(owner, permit);
     return { ...result, billingScope: permit.scope, email: owner.email };
   }));
@@ -359,7 +370,17 @@ export function installPaidPlanChat({ ipcMain, guard, session, openExternal, acc
     if (!stillAllowed()) return "failed";
     opening = true;
     try {
-      return await chat.openBilling(owner, input.target, input.lang, openExternal, stillAllowed);
+      if (permit.resumeUpgrade && input.target !== "billing") {
+        const fresh = await status(owner);
+        if (!stillAllowed() || account() !== owner || !fresh.ready || !fresh.reconciling ||
+            fresh.resumePlan !== input.target || fresh.ends !== permit.ends ||
+            JSON.stringify([fresh.sessionScope, fresh.plan, fresh.ends, purchaseTargets(fresh)]) !== permit.selection)
+          return "failed";
+      }
+      const from = permit.upgradingFrom;
+      const intent = permit.firstPurchase && TIERS.includes(input.target) ? "buy"
+        : from && TIERS.indexOf(input.target) > TIERS.indexOf(from) ? "upgrade:" + from + ":" + permit.ends : undefined;
+      return await chat.openBilling(owner, input.target, input.lang, openExternal, stillAllowed, intent);
     } catch {
       // The OS browser error may contain the full URL.
       return "failed";

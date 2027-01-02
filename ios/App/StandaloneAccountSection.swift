@@ -22,9 +22,9 @@ struct AIPlanLink {
 }
 
 extension Session {
-    func billingHandoff(_ target: MobileBillingTarget, locale: Locale, scope: AccountWorkspaceScope) async throws -> URL {
+    func billingHandoff(_ target: MobileBillingTarget, locale: Locale, scope: AccountWorkspaceScope, intent: String? = nil) async throws -> URL {
         try await accountWorkspaceRequest(scope) { client in
-            try await client.mobileBillingHandoff(target, locale: locale, beforeDispatch: workspaceDispatch(scope))
+            try await client.mobileBillingHandoff(target, locale: locale, intent: intent, beforeDispatch: workspaceDispatch(scope))
         }
     }
 }
@@ -58,6 +58,10 @@ enum AIPlanStatus: Equatable {
         case .inactive: return .available(nil)
         case .resume(let tier): return .resume(tier)
         case .active(let plan):
+            if !plan.canPrepare, let resume = plan.pendingUpgrade, plan.settling, plan.reconciling,
+               !plan.receiptReview, plan.allowedTiers == [resume] {
+                return .managed(plan.displayName, ends: plan.ends, terms: .pendingUpgrade(resume), allowedTiers: [resume])
+            }
             guard !plan.settling, !plan.reconciling, !plan.receiptReview else { return .invoicesOnly(plan.displayName) }
             if plan.canPrepare {
                 let tier = StartupBotPlanTier(name: plan.displayName)
@@ -92,6 +96,14 @@ enum AIPlanStatus: Equatable {
               case .plan = target else { return nil }
         let language = locale.language.languageCode?.identifier == "vi" ? "vi" : "en"
         return URL(string: "https://app.startupbot.ai/billing?lang=\(language)&view=invoices&entry=service")
+    }
+
+    func checkoutIntent(for target: MobileBillingTarget) -> String? {
+        guard case let .plan(choice) = target else { return nil }
+        if case .available(nil) = self { return "buy" }
+        guard case let .managed(_, ends, .renewing, nil) = self, let tier, choice.monthlyUSD > tier.monthlyUSD,
+              let milliseconds = Int64(exactly: (ends.timeIntervalSince1970 * 1000).rounded()) else { return nil }
+        return "upgrade:\(tier.rawValue):\(milliseconds)"
     }
 
     func isLower(_ target: MobileBillingTarget) -> Bool {
@@ -272,13 +284,13 @@ struct StandaloneAccountSection<Profile: View>: View {
         if !allowed { cancelOpening() }
     }
 
-    private func destination(_ target: MobileBillingTarget, scope: AccountWorkspaceScope?) async throws -> URL {
+    private func destination(_ target: MobileBillingTarget, scope: AccountWorkspaceScope?, selection: AIPlanStatus) async throws -> URL {
         #if DEBUG && AI_PLAN_FIXTURE && targetEnvironment(simulator)
         guard let url = AIPlanPreview.current?.destination(target, locale: locale) else { throw CancellationError() }
         return url
         #else
         guard let scope else { throw CancellationError() }
-        return try await session.billingHandoff(target, locale: locale, scope: scope)
+        return try await session.billingHandoff(target, locale: locale, scope: scope, intent: selection.checkoutIntent(for: target))
         #endif
     }
 
@@ -315,7 +327,7 @@ struct StandaloneAccountSection<Profile: View>: View {
                     guard let service = selection.serviceURL(for: target, locale: locale) else { return }
                     url = service
                 } else {
-                    url = try await destination(target, scope: scope)
+                    url = try await destination(target, scope: scope, selection: selection)
                 }
                 await updateEligibility(link, onTap: true)
                 guard allowed() else { return }

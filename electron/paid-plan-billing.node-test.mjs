@@ -55,7 +55,9 @@ test("first purchases and upgrades use the verified owner, fixed endpoints and a
       assert.equal(options.cache, "no-store");
       assert.equal(options.redirect, "error");
       assert.equal(options.headers.Authorization, "Bearer " + user().accountToken);
-      assert.deepEqual(JSON.parse(options.body), { target, lang });
+      const intent = ["billing", "credits"].includes(target) ? {} : !status.ready ? {intent:"buy"}
+        : ["starter", "plus"].includes(target) ? {} : {intent:"upgrade:plus:" + status.ends};
+      assert.deepEqual(JSON.parse(options.body), { target, lang, ...intent });
       assert.equal(f.opened.at(-1), "https://app.startupbot.ai/billing/handoff#" + code);
     }
   }
@@ -264,4 +266,30 @@ test("a pending change withdraws other tier handoffs without disabling the paid 
     delete state.allowedTiers;
     assert.equal(await f.launch((await f.status()).billingScope,"super"), "opened");
   }
+});
+
+test("only a verified monthly payment target and invoices remain available while settling",async()=>{
+  const pending={...monthly(),settling:true,reconciling:true,receiptReview:false,allowedTiers:["pro"],resumeUpgrade:"pro"};
+  for (const change of [{},{allowedTiers:[]},{receiptReview:true},{resumeUpgrade:"starter"},{review:true}]) {
+    const f=fixture({status:{...pending,...change}});
+    const shown=await f.status();
+    const valid=Object.keys(change).length===0;
+    assert.equal(shown.settling,true);
+    assert.equal(shown.resumePlan,valid?"pro":undefined);
+    for (const target of ["starter","plus","super","credits","pro","billing"]) {
+      const ok=target==="billing" || (target==="pro" && valid);
+      assert.equal(await f.launch(shown.billingScope,target),ok?"opened":"failed");
+    }
+  }
+});
+
+test("stale monthly Continue checks the payment again before launching the browser",async()=>{
+  const state={...monthly(),settling:true,reconciling:true,receiptReview:false,allowedTiers:["pro"],resumeUpgrade:"pro"};
+  const f=fixture({status:()=>Response.json(state)});
+  const {billingScope}=await f.status();
+  delete state.resumeUpgrade;
+  state.allowedTiers=[];
+  assert.equal(await f.launch(billingScope,"pro"),"failed");
+  assert.equal(f.calls.length,0);
+  assert.equal(f.opened.length,0);
 });

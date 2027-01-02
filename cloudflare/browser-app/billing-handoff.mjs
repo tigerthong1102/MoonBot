@@ -30,8 +30,14 @@ function landing(request){
    return;
  }
  if(!r.ok)throw Error();
- const {path}=await r.json();
+ const {path,intent}=await r.json();
  if(typeof path!=='string'||!path.startsWith('/billing?'))throw Error();
+ // Never persist the handoff code. Older clients have no explicit purchase intent.
+ const target=new URL(path,'https://app.startupbot.ai');
+ const plan=target.searchParams.get('plan');
+ if(plan&&intent){
+   try{sessionStorage.setItem('sb-purchase',JSON.stringify({plan,intent,flow:target.searchParams.get('flow'),at:Date.now()}))}catch{}
+ }
  location.replace(path);
 })().catch(()=>{document.getElementById('state').textContent=${JSON.stringify(t('Liên kết này đã hết hạn hoặc không dùng được. Hãy mở lại từ Gói và thanh toán trong ứng dụng.','This link has expired or is unavailable. Reopen Plan & billing in the app.'))}});
 </script></body></html>`,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'private, no-store',
@@ -66,7 +72,7 @@ export async function billingHandoff(request,env,action){
     else if(['billing','credits'].includes(link.target))params.set('view',link.target==='billing'?'invoices':'credits');
     else return stale();
     const expiry=Math.min(link.ends,Date.now()+600000,web?.exp??Infinity);
-    return box.set(json({path:'/billing?'+params}),name,
+    return box.set(json({path:'/billing?'+params,intent:link.intent}),name,
       {proof:link.proof,id,user,sid:web?.id??null},Math.ceil((expiry-Date.now())/1000),expiry);
   }
   const receipt=await box.get(name);

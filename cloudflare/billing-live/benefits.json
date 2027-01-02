@@ -7,548 +7,548 @@
     "Business and Enterprise features at no extra cost",
     "More free Cloud capacity"
   ],
-  "vi": [
-    "Khoảng 300 mô hình AI",
-    "Các mô hình GPT, Claude và Gemini tiên tiến nhất",
-    "Smart Auto chọn mô hình cho từng việc để cân bằng chất lượng và chi phí",
-    "Sắp có",
-    "Dùng tính năng Business và Enterprise không mất thêm phí",
-    "Tăng hạn mức Cloud miễn phí"
-  ],
   "de": [
     "Rund 300 KI-Modelle",
     "Die fortschrittlichsten GPT-, Claude- und Gemini-Modelle",
-    "Smart Auto wägt je Aufgabe Qualität und Kosten ab",
-    "Demnächst",
-    "Business- und Enterprise-Funktionen ohne Aufpreis",
-    "Mehr kostenloses Cloud-Kontingent"
-  ],
-  "fr": [
-    "Environ 300 modèles d’IA",
-    "Les modèles les plus avancés de GPT, Claude et Gemini",
-    "Smart Auto équilibre qualité et coût selon la tâche",
-    "Bientôt disponible",
-    "Fonctions Business et Enterprise sans surcoût",
-    "Quota Cloud gratuit augmenté"
+    "Smart Auto wählt für jede Aufgabe ein Modell und wägt dabei Qualität und Kosten ab",
+    "Demnächst verfügbar",
+    "Funktionen von Business und Enterprise ohne Aufpreis",
+    "Mehr kostenlose Cloud-Kapazität"
   ],
   "es": [
     "Unos 300 modelos de IA",
     "Los modelos más avanzados de GPT, Claude y Gemini",
-    "Smart Auto equilibra calidad y coste en cada tarea",
+    "Smart Auto elige un modelo para cada tarea buscando el equilibrio entre calidad y costo",
     "Próximamente",
-    "Funciones de Business y Enterprise sin coste extra",
-    "Mayor cuota gratuita de Cloud"
+    "Funciones de Business y Enterprise sin costo adicional",
+    "Más capacidad gratuita en Cloud"
   ],
-  "it": [
-    "Circa 300 modelli di IA",
-    "I modelli più avanzati di GPT, Claude e Gemini",
-    "Smart Auto bilancia qualità e costi per ogni attività",
-    "In arrivo",
-    "Funzioni Business ed Enterprise senza costi extra",
-    "Quota Cloud gratuita più alta"
+  "fr": [
+    "Environ 300 modèles d’IA",
+    "Les modèles GPT, Claude et Gemini les plus avancés",
+    "Smart Auto choisit un modèle pour chaque tâche afin d’équilibrer qualité et coût",
+    "Bientôt disponible",
+    "Fonctionnalités des offres Business et Enterprise sans frais supplémentaires",
+    "Plus de capacité Cloud sans frais"
   ],
-  "pt-br": [
-    "Cerca de 300 modelos de IA",
-    "Os modelos mais avançados de GPT, Claude e Gemini",
-    "Smart Auto equilibra qualidade e custo por tarefa",
-    "Em breve",
-    "Recursos Business e Enterprise sem custo extra",
-    "Maior franquia gratuita do Cloud"
-  ],
-  "zh-cn": [
-    "约 300 款 AI 模型",
-    "GPT、Claude 和 Gemini 各系列最先进的模型",
-    "Smart Auto 按任务选模型，兼顾质量与成本",
-    "即将推出",
-    "Business 和 Enterprise 功能无需额外付费",
-    "更多 Cloud 免费额度"
-  ],
-  "zh-tw": [
-    "約 300 款 AI 模型",
-    "GPT、Claude 和 Gemini 各系列最先進的模型",
-    "Smart Auto 依任務選模型，兼顧品質與成本",
-    "即將推出",
-    "Business 和 Enterprise 功能無須額外付費",
-    "更多 Cloud 免費額度"
+  "hi": [
+    "करीब 300 AI मॉडल",
+    "GPT, Claude और Gemini के सबसे उन्नत मॉडल",
+    "Smart Auto हर काम के लिए ऐसा मॉडल चुनता है जिससे गुणवत्ता और लागत के बीच संतुलन बना रहे",
+    "जल्द उपलब्ध",
+    "बिना किसी अतिरिक्त शुल्क के Business और Enterprise के फ़ीचर",
+    "Cloud पर ज़्यादा क्षमता मुफ़्त में"
   ],
   "ja": [
     "約300種類のAIモデル",
-    "GPT・Claude・Gemini 各シリーズの最先端モデル",
-    "Smart Auto がタスク別に品質とコストを両立",
+    "GPT、Claude、Geminiの最先端モデル",
+    "Smart Autoが品質とコストのバランスを考慮し、タスクごとにモデルを選択",
     "近日提供予定",
-    "Business・Enterprise の機能は追加料金不要",
-    "Cloud の無料利用枠を拡大"
+    "BusinessとEnterpriseの機能を追加料金なしで利用可能",
+    "Cloudの無料利用枠を拡大"
   ],
-  "ko": [
-    "약 300개의 AI 모델",
-    "GPT, Claude, Gemini 각 제품군의 최첨단 모델",
-    "Smart Auto가 작업별로 품질과 비용의 균형을 맞춤",
-    "출시 예정",
-    "Business와 Enterprise 기능 추가 요금 없음",
-    "Cloud 무료 사용 한도 확대"
+  "pt-br": [
+    "Cerca de 300 modelos de IA",
+    "Os modelos mais avançados das famílias GPT, Claude e Gemini",
+    "O Smart Auto equilibra qualidade e custo ao escolher um modelo para cada tarefa",
+    "Em breve",
+    "Recursos dos planos Business e Enterprise sem custo adicional",
+    "Mais capacidade gratuita no Cloud"
+  ],
+  "zh-cn": [
+    "约 300 款 AI 模型",
+    "GPT、Claude 和 Gemini 系列中最先进的模型",
+    "Smart Auto 为每项任务选择模型，兼顾质量与成本",
+    "即将推出",
+    "Business 和 Enterprise 功能无需额外付费",
+    "更多免费 Cloud 容量"
+  ],
+  "zh-tw": [
+    "約 300 款 AI 模型",
+    "最先進的 GPT、Claude 和 Gemini 模型",
+    "Smart Auto 會為每項任務挑選模型，兼顧品質與成本",
+    "即將推出",
+    "無須額外付費即可使用 Business 和 Enterprise 功能",
+    "更多免費 Cloud 容量"
   ],
   "uk": [
     "Близько 300 моделей ШІ",
-    "Найпередовіші моделі GPT, Claude та Gemini",
-    "Smart Auto балансує якість і вартість для кожного завдання",
+    "Найсучасніші моделі GPT, Claude і Gemini",
+    "Smart Auto добирає модель для кожного завдання, щоб збалансувати якість і вартість",
     "Незабаром",
     "Функції Business та Enterprise без доплати",
-    "Більший безкоштовний ліміт Cloud"
+    "Більше безкоштовних ресурсів Cloud"
   ],
-  "ru": [
-    "Около 300 моделей ИИ",
-    "Самые передовые модели GPT, Claude и Gemini",
-    "Smart Auto находит баланс цены и качества для каждой задачи",
-    "Скоро",
-    "Функции Business и Enterprise без доплат",
-    "Больше бесплатных ресурсов Cloud"
-  ],
-  "pl": [
-    "Około 300 modeli AI",
-    "Najbardziej zaawansowane modele GPT, Claude i Gemini",
-    "Smart Auto równoważy jakość i koszt każdego zadania",
-    "Wkrótce",
-    "Funkcje Business i Enterprise bez dopłat",
-    "Większy bezpłatny limit Cloud"
+  "vi": [
+    "Khoảng 300 mô hình AI",
+    "Các mô hình GPT, Claude và Gemini tiên tiến nhất",
+    "Smart Auto chọn mô hình cho từng tác vụ để cân bằng chất lượng và chi phí",
+    "Sắp ra mắt",
+    "Dùng các tính năng của Business và Enterprise mà không phải trả thêm phí",
+    "Thêm dung lượng Cloud miễn phí"
   ],
   "tr": [
     "Yaklaşık 300 yapay zekâ modeli",
     "En gelişmiş GPT, Claude ve Gemini modelleri",
-    "Smart Auto her görevde kalite ve maliyeti dengeler",
-    "Yakında",
-    "Ek ücret olmadan Business ve Enterprise özellikleri",
-    "Daha yüksek ücretsiz Cloud kotası"
+    "Smart Auto, kalite ve maliyeti dengelemek için her göreve uygun bir model seçer",
+    "Çok yakında",
+    "Ek ücret ödemeden Business ve Enterprise özellikleri",
+    "Daha fazla ücretsiz Cloud kapasitesi"
+  ],
+  "pl": [
+    "Około 300 modeli AI",
+    "Najbardziej zaawansowane modele GPT, Claude i Gemini",
+    "Smart Auto dobiera model do każdego zadania, aby zachować równowagę między jakością a kosztami",
+    "Wkrótce",
+    "Funkcje planów Business i Enterprise bez dodatkowych opłat",
+    "Więcej bezpłatnych zasobów Cloud"
+  ],
+  "ru": [
+    "Около 300 моделей ИИ",
+    "Самые передовые модели GPT, Claude и Gemini",
+    "Smart Auto подбирает модель для каждой задачи с учётом качества и стоимости",
+    "Скоро",
+    "Функции Business и Enterprise без доплаты",
+    "Больше бесплатных ресурсов Cloud"
+  ],
+  "it": [
+    "Circa 300 modelli di IA",
+    "I modelli GPT, Claude e Gemini più avanzati",
+    "Smart Auto sceglie un modello per ogni attività bilanciando qualità e costi",
+    "In arrivo",
+    "Funzionalità di Business ed Enterprise senza costi aggiuntivi",
+    "Più risorse Cloud gratuite"
+  ],
+  "ko": [
+    "약 300개의 AI 모델",
+    "GPT, Claude, Gemini의 최첨단 모델",
+    "Smart Auto가 작업마다 품질과 비용을 균형 있게 고려해 모델을 선택합니다",
+    "출시 예정",
+    "추가 비용 없이 Business 및 Enterprise 기능 이용",
+    "더 넉넉한 무료 Cloud 용량"
   ],
   "id": [
     "Sekitar 300 model AI",
-    "Model tercanggih dari GPT, Claude, dan Gemini",
-    "Smart Auto menyeimbangkan kualitas dan biaya tiap tugas",
+    "Model GPT, Claude, dan Gemini tercanggih",
+    "Smart Auto memilih model untuk setiap tugas agar kualitas dan biaya tetap seimbang",
     "Segera hadir",
-    "Fitur Business dan Enterprise tanpa biaya ekstra",
-    "Kuota Cloud gratis lebih besar"
+    "Fitur Business dan Enterprise tanpa biaya tambahan",
+    "Kapasitas Cloud gratis yang lebih besar"
   ],
   "th": [
     "โมเดล AI ประมาณ 300 รุ่น",
-    "โมเดลที่ล้ำหน้าที่สุดของ GPT, Claude และ Gemini",
-    "Smart Auto ปรับสมดุลคุณภาพและต้นทุนตามงาน",
+    "โมเดล GPT, Claude และ Gemini ที่ล้ำหน้าที่สุด",
+    "Smart Auto เลือกโมเดลให้เหมาะกับแต่ละงานเพื่อสร้างสมดุลระหว่างคุณภาพและค่าใช้จ่าย",
     "เร็ว ๆ นี้",
-    "ฟีเจอร์ Business และ Enterprise ไม่คิดเงินเพิ่ม",
-    "โควตา Cloud ฟรีมากขึ้น"
-  ],
-  "ar": [
-    "نحو 300 نموذج للذكاء الاصطناعي",
-    "أكثر نماذج GPT وClaude وGemini تطورًا",
-    "يوازن Smart Auto بين الجودة والتكلفة لكل مهمة",
-    "قريبًا",
-    "ميزات Business وEnterprise بلا رسوم إضافية",
-    "حصة مجانية أكبر من Cloud"
+    "ฟีเจอร์ของ Business และ Enterprise โดยไม่มีค่าใช้จ่ายเพิ่มเติม",
+    "รับความจุ Cloud ฟรีเพิ่มขึ้น"
   ],
   "fa": [
     "حدود 300 مدل هوش مصنوعی",
     "پیشرفته‌ترین مدل‌های GPT، Claude و Gemini",
-    "Smart Auto در هر کار کیفیت و هزینه را متعادل می‌کند",
+    "Smart Auto برای هر کار مدلی انتخاب می‌کند تا بین کیفیت و هزینه تعادل برقرار کند",
     "به‌زودی",
     "امکانات Business و Enterprise بدون هزینهٔ اضافی",
-    "سهمیهٔ رایگان بیشتر برای Cloud"
+    "ظرفیت رایگان بیشتر در Cloud"
   ],
-  "he": [
-    "כ־300 מודלים של AI",
-    "המודלים המתקדמים ביותר של GPT, Claude ו־Gemini",
-    "Smart Auto מאזן בין איכות לעלות בכל משימה",
-    "בקרוב",
-    "תכונות Business ו־Enterprise ללא תוספת תשלום",
-    "מכסת שימוש חינמית גדולה יותר ב־Cloud"
-  ],
-  "hi": [
-    "लगभग 300 AI मॉडल",
-    "GPT, Claude और Gemini के सबसे उन्नत मॉडल",
-    "Smart Auto हर काम में गुणवत्ता और लागत को संतुलित रखता है",
-    "जल्द उपलब्ध",
-    "Business और Enterprise की सुविधाएँ बिना अतिरिक्त शुल्क के",
-    "Cloud के मुफ़्त इस्तेमाल की सीमा बढ़ेगी"
-  ],
-  "am": [
-    "ወደ 300 የሚጠጉ የAI ሞዴሎች",
-    "ከሁሉ የላቁ የGPT፣ Claude እና Gemini ሞዴሎች",
-    "Smart Auto ለእያንዳንዱ ሥራ ጥራትንና ወጪን ያመጣጥናል",
-    "በቅርቡ",
-    "የBusiness እና Enterprise ባህሪያት ያለ ተጨማሪ ክፍያ",
-    "የበለጠ ነፃ የCloud አጠቃቀም ኮታ"
-  ],
-  "bn": [
-    "প্রায় 300টি AI মডেল",
-    "GPT, Claude ও Gemini-এর সবচেয়ে উন্নত মডেল",
-    "Smart Auto কাজভেদে মান ও খরচের ভারসাম্য রাখে",
-    "শিগগিরই আসছে",
-    "বাড়তি খরচ ছাড়াই Business ও Enterprise-এর সুবিধা",
-    "Cloud-এর ফ্রি ব্যবহারের সীমা বাড়বে"
-  ],
-  "fil": [
-    "Mga 300 modelo ng AI",
-    "Mga pinaka-advanced na modelo ng GPT, Claude at Gemini",
-    "Binabalanse ng Smart Auto ang kalidad at gastos sa bawat gawain",
-    "Malapit na",
-    "Mga feature ng Business at Enterprise nang walang dagdag-bayad",
-    "Mas malaking libreng quota sa Cloud"
-  ],
-  "gu": [
-    "લગભગ 300 AI મૉડલ",
-    "GPT, Claude અને Geminiનાં સૌથી અદ્યતન મૉડલ",
-    "Smart Auto દરેક કામમાં ગુણવત્તા અને ખર્ચ વચ્ચે સંતુલન રાખે છે",
-    "ટૂંક સમયમાં",
-    "વધારાના શુલ્ક વિના Business અને Enterpriseની સુવિધાઓ",
-    "Cloudના મફત વપરાશની મર્યાદા વધશે"
-  ],
-  "ha": [
-    "Samfuran AI kusan 300",
-    "Samfuran GPT, Claude da Gemini mafi ci gaba",
-    "Smart Auto yana daidaita inganci da farashin kowane aiki",
-    "Nan ba da jimawa ba",
-    "Fasalolin Business da Enterprise ba tare da ƙarin kuɗi ba",
-    "Ƙarin damar amfani da Cloud kyauta"
-  ],
-  "hy": [
-    "ԱԲ-ի շուրջ 300 մոդել",
-    "GPT-ի, Claude-ի և Gemini-ի ամենաառաջադեմ մոդելները",
-    "Smart Auto-ն ըստ առաջադրանքի հավասարակշռում է որակն ու ծախսը",
-    "Շուտով",
-    "Business-ի ու Enterprise-ի գործառույթներ՝ առանց հավելավճարի",
-    "Cloud-ի ավելի մեծ անվճար քվոտա"
-  ],
-  "ig": [
-    "Ihe dị ka ụdị AI 300",
-    "Ụdị GPT, Claude na Gemini ndị kacha dị elu",
-    "Smart Auto na-eme ka ogo na ọnụ ahịa kwekọọ n’ọrụ ọ bụla",
-    "N’oge na-adịghị anya",
-    "Njirimara Business na Enterprise n’enweghị ụgwọ ọzọ",
-    "Oke ojiji Cloud n’efu ga-abawanye"
-  ],
-  "ka": [
-    "დაახლოებით 300 AI მოდელი",
-    "GPT-ის, Claude-ისა და Gemini-ის ყველაზე მოწინავე მოდელები",
-    "Smart Auto ყოველ ამოცანაში აბალანსებს ხარისხსა და ხარჯს",
-    "მალე",
-    "Business-ისა და Enterprise-ის ფუნქციები დამატებითი ხარჯის გარეშე",
-    "Cloud-ის მეტი უფასო რესურსი"
-  ],
-  "kk": [
-    "Шамамен 300 ЖИ моделі",
-    "GPT, Claude және Gemini топтамаларының ең озық модельдері",
-    "Smart Auto әр тапсырмада сапа мен шығынды теңестіреді",
-    "Жақында",
-    "Business және Enterprise мүмкіндіктері қосымша ақысыз",
-    "Cloud-тың тегін лимиті артады"
-  ],
-  "km": [
-    "ម៉ូដែល AI ប្រមាណ 300",
-    "ម៉ូដែលទំនើបបំផុតរបស់ GPT, Claude និង Gemini",
-    "Smart Auto ថ្លឹងថ្លែងគុណភាព និងការចំណាយតាមកិច្ចការនីមួយៗ",
-    "ឆាប់ៗនេះ",
-    "មុខងារ Business និង Enterprise ដោយមិនគិតថ្លៃបន្ថែម",
-    "កូតាប្រើ Cloud ឥតគិតថ្លៃកាន់តែច្រើន"
-  ],
-  "kn": [
-    "ಸುಮಾರು 300 AI ಮಾದರಿಗಳು",
-    "GPT, Claude ಮತ್ತು Geminiಯ ಅತ್ಯಾಧುನಿಕ ಮಾದರಿಗಳು",
-    "Smart Auto ಪ್ರತಿ ಕೆಲಸದಲ್ಲೂ ಗುಣಮಟ್ಟ ಮತ್ತು ವೆಚ್ಚವನ್ನು ಸಮತೋಲನದಲ್ಲಿಡುತ್ತದೆ",
-    "ಶೀಘ್ರದಲ್ಲೇ",
-    "ಹೆಚ್ಚುವರಿ ಶುಲ್ಕವಿಲ್ಲದೆ Business ಮತ್ತು Enterprise ವೈಶಿಷ್ಟ್ಯಗಳು",
-    "Cloud ಉಚಿತ ಬಳಕೆಗೆ ಹೆಚ್ಚಿನ ಮಿತಿ"
-  ],
-  "lo": [
-    "ໂມເດວ AI ປະມານ 300 ແບບ",
-    "ໂມເດວທີ່ກ້າວໜ້າທີ່ສຸດຂອງ GPT, Claude ແລະ Gemini",
-    "Smart Auto ປັບຄຸນນະພາບ ແລະ ຄ່າໃຊ້ຈ່າຍໃຫ້ສົມດຸນໃນແຕ່ລະວຽກ",
-    "ໄວໆ ນີ້",
-    "ຟີເຈີ Business ແລະ Enterprise ໂດຍບໍ່ເສຍຄ່າເພີ່ມ",
-    "ໂຄຕາໃຊ້ Cloud ຟຣີເພີ່ມຂຶ້ນ"
-  ],
-  "ml": [
-    "ഏകദേശം 300 AI മോഡലുകൾ",
-    "GPT, Claude, Gemini എന്നിവയുടെ ഏറ്റവും നൂതനമായ മോഡലുകൾ",
-    "Smart Auto ഓരോ ജോലിയിലും നിലവാരവും ചെലവും സന്തുലിതമാക്കുന്നു",
-    "ഉടൻ വരുന്നു",
-    "അധിക നിരക്കില്ലാതെ Business, Enterprise ഫീച്ചറുകൾ",
-    "Cloud സൗജന്യ ഉപയോഗപരിധി ഉയരും"
-  ],
-  "mr": [
-    "सुमारे 300 AI मॉडेल्स",
-    "GPT, Claude आणि Gemini ची सर्वांत प्रगत मॉडेल्स",
-    "Smart Auto प्रत्येक कामात गुणवत्ता आणि खर्चाचा समतोल राखते",
-    "लवकरच",
-    "अतिरिक्त शुल्काशिवाय Business आणि Enterprise ची वैशिष्ट्ये",
-    "Cloud च्या मोफत वापराची मर्यादा वाढेल"
-  ],
-  "my": [
-    "AI မော်ဒယ် 300 ခန့်",
-    "အဆင့်အမြင့်ဆုံး GPT၊ Claude နှင့် Gemini မော်ဒယ်များ",
-    "Smart Auto က အလုပ်အလိုက် အရည်အသွေးနှင့် ကုန်ကျစရိတ်ကို မျှတစေသည်",
-    "မကြာမီ",
-    "Business နှင့် Enterprise လုပ်ဆောင်ချက်များအတွက် အပိုကြေးမရှိပါ",
-    "Cloud ကို အခမဲ့ ပိုသုံးနိုင်မည်"
-  ],
-  "ne": [
-    "करिब 300 वटा AI मोडेल",
-    "GPT, Claude र Gemini का सबैभन्दा उन्नत मोडेलहरू",
-    "Smart Auto ले हरेक काममा गुणस्तर र लागतको सन्तुलन मिलाएर मोडेल छान्छ",
-    "चाँडै आउँदै छ",
-    "थप शुल्कबिना Business र Enterprise का सुविधाहरू",
-    "Cloud को निःशुल्क प्रयोगको सीमा अझ बढी"
-  ],
-  "om": [
-    "Moodeelota AI gara 300",
-    "Moodeelota GPT, Claude fi Gemini hunda caalaa ammayyaa ta’an",
-    "Smart Auto hojii hundaaf qulqullinaa fi baasii madaalee moodeela filata",
-    "Dhiheenyatti",
-    "Amaloota Business fi Enterprise kaffaltii dabalataa malee",
-    "Cloud bilisaan caalaatti fayyadamuu"
-  ],
-  "pa": [
-    "ਲਗਭਗ 300 AI ਮਾਡਲ",
-    "GPT, Claude ਅਤੇ Gemini ਦੇ ਸਭ ਤੋਂ ਉੱਨਤ ਮਾਡਲ",
-    "Smart Auto ਹਰ ਕੰਮ ਲਈ ਗੁਣਵੱਤਾ ਤੇ ਲਾਗਤ ਦਾ ਸੰਤੁਲਨ ਰੱਖਦਿਆਂ ਮਾਡਲ ਚੁਣਦਾ ਹੈ",
-    "ਜਲਦ ਉਪਲਬਧ",
-    "Business ਅਤੇ Enterprise ਦੀਆਂ ਵਿਸ਼ੇਸ਼ਤਾਵਾਂ ਬਿਨਾਂ ਵਾਧੂ ਖਰਚੇ ਦੇ",
-    "Cloud ਦੀ ਮੁਫ਼ਤ ਵਰਤੋਂ ਲਈ ਵੱਧ ਹੱਦ"
-  ],
-  "ps": [
-    "د AI شاوخوا 300 ماډلونه",
-    "د GPT، Claude او Gemini تر ټولو پرمختللي ماډلونه",
-    "Smart Auto د هر کار لپاره د ماډل په ټاکلو کې د کیفیت او لګښت توازن ساتي",
-    "ډېر ژر",
-    "د Business او Enterprise ځانګړنې بې له اضافي لګښته",
-    "د Cloud د وړیا کارولو لا لوړ حد"
-  ],
-  "rw": [
-    "Moderi za AI zigera kuri 300",
-    "Moderi za GPT, Claude na Gemini zigezweho kurusha izindi",
-    "Smart Auto ihuza ireme n’ikiguzi iyo ihitamo moderi ya buri gikorwa",
-    "Vuba aha",
-    "Ibiranga Business na Enterprise nta kiguzi cy’inyongera",
-    "Gukoresha Cloud ku buntu kurushaho"
-  ],
-  "si": [
-    "AI මාදිලි 300ක් පමණ",
-    "GPT, Claude සහ Gemini හි වඩාත්ම දියුණු මාදිලි",
-    "Smart Auto සෑම කාර්යයකදීම ගුණාත්මකභාවය හා පිරිවැය සමබර කරයි",
-    "ළඟදීම",
-    "අමතර ගාස්තු නැතිව Business සහ Enterprise විශේෂාංග",
-    "Cloud නොමිලේ භාවිතයට වැඩි සීමාවක්"
-  ],
-  "so": [
-    "Qiyaastii 300 oo moodal oo AI ah",
-    "Moodallada ugu horumarsan ee GPT, Claude iyo Gemini",
-    "Smart Auto wuxuu hawl kasta ku dheellitiraa tayada iyo kharashka",
-    "Dhawaan",
-    "Astaamaha Business iyo Enterprise oo aan lacag dheeraad ah lahayn",
-    "Isticmaalka bilaashka ah ee Cloud oo kordha"
-  ],
-  "ta": [
-    "சுமார் 300 AI மாடல்கள்",
-    "GPT, Claude, Gemini ஆகியவற்றின் மிக மேம்பட்ட மாடல்கள்",
-    "Smart Auto ஒவ்வொரு பணிக்கும் தரத்தையும் செலவையும் சமன் செய்யும்",
-    "விரைவில்",
-    "கூடுதல் கட்டணமின்றி Business மற்றும் Enterprise அம்சங்கள்",
-    "Cloud இலவசப் பயன்பாட்டுக்கு அதிக வரம்பு"
-  ],
-  "te": [
-    "సుమారు 300 AI మోడళ్లు",
-    "GPT, Claude, Gemini శ్రేణుల్లో అత్యంత అధునాతన మోడళ్లు",
-    "Smart Auto ప్రతి పనికీ నాణ్యత, ఖర్చు మధ్య సమతుల్యతను కాపాడుతుంది",
-    "త్వరలో",
-    "అదనపు రుసుము లేకుండా Business, Enterprise ఫీచర్లు",
-    "Cloud ఉచిత వినియోగానికి అధిక పరిమితి"
-  ],
-  "yo": [
-    "Nǹkan bí àwòṣe AI 300",
-    "Àwọn àwòṣe GPT, Claude àti Gemini tó ní ìlọsíwájú jù lọ",
-    "Smart Auto mú kí dídára àti iye owó wà ní ìwọ̀ntúnwọ̀nsì fún iṣẹ́ kọ̀ọ̀kan",
-    "Yóò dé láìpẹ́",
-    "Àwọn ẹ̀yà Business àti Enterprise láìsan owó àfikún",
-    "Àǹfààní láti lo Cloud lọ́fẹ̀ẹ́ sí i"
-  ],
-  "zu": [
-    "Amamodeli e-AI angaba ngu-300",
-    "Amamodeli e-GPT, Claude ne-Gemini athuthuke kakhulu kunawo wonke",
-    "I-Smart Auto ilinganisa ikhwalithi nezindleko zomsebenzi ngamunye",
-    "Kuyeza maduze",
-    "Izici ze-Business ne-Enterprise ngaphandle kwezindleko ezengeziwe",
-    "Sebenzisa i-Cloud mahhala nakakhulu"
-  ],
-  "af": [
-    "Sowat 300 KI-modelle",
-    "Die mees gevorderde GPT-, Claude- en Gemini-modelle",
-    "Smart Auto kies vir elke taak ’n model wat gehalte en koste balanseer",
-    "Binnekort",
-    "Business- en Enterprise-kenmerke sonder ekstra koste",
-    "Groter gratis Cloud-kwota"
-  ],
-  "az": [
-    "Təxminən 300 süni intellekt modeli",
-    "Ən qabaqcıl GPT, Claude və Gemini modelləri",
-    "Smart Auto hər tapşırıq üçün model seçərkən keyfiyyətlə xərci tarazlayır",
-    "Tezliklə",
-    "Əlavə ödənişsiz Business və Enterprise funksiyaları",
-    "Daha yüksək pulsuz Cloud limiti"
-  ],
-  "bg": [
-    "Около 300 модела с ИИ",
-    "Най-усъвършенстваните модели на GPT, Claude и Gemini",
-    "Smart Auto балансира качество и разходи за всяка задача",
-    "Скоро",
-    "Функции на Business и Enterprise без доплащане",
-    "Повече безплатен капацитет в Cloud"
-  ],
-  "ca": [
-    "Uns 300 models d’IA",
-    "Els models més avançats de GPT, Claude i Gemini",
-    "Smart Auto equilibra qualitat i cost en triar el model per a cada tasca",
-    "Pròximament",
-    "Funcions de Business i Enterprise sense cost addicional",
-    "Quota gratuïta de Cloud més àmplia"
-  ],
-  "cs": [
-    "Zhruba 300 modelů AI",
-    "Nejpokročilejší modely GPT, Claude a Gemini",
-    "Smart Auto při výběru modelu pro každý úkol vyvažuje kvalitu a cenu",
-    "Již brzy",
-    "Funkce Business a Enterprise bez příplatku",
-    "Větší bezplatná kapacita ve službě Cloud"
-  ],
-  "da": [
-    "Omkring 300 AI-modeller",
-    "De mest avancerede GPT-, Claude- og Gemini-modeller",
-    "Smart Auto afvejer kvalitet og pris ved valg af model til hver opgave",
-    "Kommer snart",
-    "Business- og Enterprise-funktioner uden merpris",
-    "Større gratis Cloud-kvote"
-  ],
-  "el": [
-    "Περίπου 300 μοντέλα AI",
-    "Τα πιο προηγμένα μοντέλα GPT, Claude και Gemini",
-    "Το Smart Auto εξισορροπεί ποιότητα και κόστος για κάθε εργασία",
-    "Σύντομα",
-    "Λειτουργίες Business και Enterprise χωρίς επιπλέον χρέωση",
-    "Υψηλότερο όριο δωρεάν χρήσης του Cloud"
-  ],
-  "fi": [
-    "Noin 300 tekoälymallia",
-    "Edistyneimmät GPT-, Claude- ja Gemini-mallit",
-    "Smart Auto punnitsee laatua ja hintaa valitessaan mallin joka tehtävään",
-    "Tulossa pian",
-    "Business- ja Enterprise-ominaisuudet ilman lisämaksua",
-    "Suurempi maksuton Cloud-kiintiö"
-  ],
-  "hr": [
-    "Oko 300 modela umjetne inteligencije",
-    "Najnapredniji modeli GPT, Claude i Gemini",
-    "Smart Auto za svaki zadatak bira model usklađujući kvalitetu i cijenu",
-    "Uskoro",
-    "Značajke paketa Business i Enterprise bez nadoplate",
-    "Više besplatnog kapaciteta u usluzi Cloud"
-  ],
-  "hu": [
-    "Mintegy 300 AI-modell",
-    "A legfejlettebb GPT-, Claude- és Gemini-modellek",
-    "A Smart Auto minden feladatnál mérlegeli a minőséget és a költséget",
-    "Hamarosan",
-    "A Business és az Enterprise funkciói felár nélkül",
-    "Nagyobb ingyenes Cloud-keret"
-  ],
-  "mn": [
-    "Хиймэл оюуны 300 орчим загвар",
-    "GPT, Claude, Gemini-ийн хамгийн дэвшилтэт загварууд",
-    "Smart Auto даалгавар бүрд чанар, зардлыг тэнцвэржүүлдэг",
-    "Удахгүй",
-    "Business болон Enterprise-ийн боломжууд нэмэлт төлбөргүй",
-    "Cloud-ийн үнэгүй хэрэглээний хязгаар нэмэгдэнэ"
+  "ar": [
+    "نحو 300 نموذج للذكاء الاصطناعي",
+    "أكثر نماذج GPT وClaude وGemini تطورًا",
+    "يختار Smart Auto نموذجًا لكل مهمة للموازنة بين الجودة والتكلفة",
+    "قريبًا",
+    "مزايا Business وEnterprise دون تكلفة إضافية",
+    "سعة مجانية أكبر في Cloud"
   ],
   "ms": [
     "Kira-kira 300 model AI",
     "Model GPT, Claude dan Gemini yang paling canggih",
-    "Smart Auto mengimbangi kualiti dan kos bagi setiap tugas",
+    "Smart Auto memilih model untuk setiap tugas bagi mengimbangi kualiti dan kos",
     "Akan datang",
-    "Ciri Business dan Enterprise tanpa caj tambahan",
-    "Kuota percuma Cloud yang lebih besar"
+    "Ciri Business dan Enterprise tanpa kos tambahan",
+    "Kapasiti Cloud percuma yang lebih besar"
+  ],
+  "fil": [
+    "Humigit-kumulang 300 modelo ng AI",
+    "Ang mga pinaka-advanced na modelo ng GPT, Claude at Gemini",
+    "Pumipili ang Smart Auto ng modelo para sa bawat gawain upang balansehin ang kalidad at gastos",
+    "Malapit na",
+    "Mga feature ng Business at Enterprise nang walang dagdag na bayad",
+    "Mas malaking libreng kapasidad sa Cloud"
+  ],
+  "bn": [
+    "প্রায় 300টি AI মডেল",
+    "GPT, Claude ও Gemini-এর সবচেয়ে উন্নত মডেলগুলো",
+    "মান ও খরচের মধ্যে ভারসাম্য রাখতে Smart Auto প্রতিটি কাজের জন্য একটি মডেল বেছে নেয়",
+    "শিগগিরই আসছে",
+    "বাড়তি খরচ ছাড়াই Business ও Enterprise-এর ফিচারগুলো",
+    "Cloud-এ বিনামূল্যে আরও বেশি রিসোর্স"
+  ],
+  "ur": [
+    "تقریباً 300 AI ماڈلز",
+    "GPT، Claude اور Gemini کے جدید ترین ماڈلز",
+    "Smart Auto ہر کام کے لیے ایسا ماڈل منتخب کرتا ہے جو معیار اور لاگت میں توازن رکھے",
+    "جلد دستیاب",
+    "Business اور Enterprise کی خصوصیات بغیر کسی اضافی لاگت کے",
+    "Cloud میں مزید مفت گنجائش"
+  ],
+  "nl": [
+    "Ongeveer 300 AI-modellen",
+    "De meest geavanceerde GPT-, Claude- en Gemini-modellen",
+    "Smart Auto kiest voor elke taak een model met een goede balans tussen kwaliteit en kosten",
+    "Binnenkort beschikbaar",
+    "Functies van Business en Enterprise zonder extra kosten",
+    "Meer gratis Cloud-capaciteit"
+  ],
+  "he": [
+    "כ־300 מודלים של AI",
+    "מודלי GPT, Claude ו־Gemini המתקדמים ביותר",
+    "Smart Auto בוחר לכל משימה מודל שמאזן בין איכות לעלות",
+    "בקרוב",
+    "תכונות Business ו־Enterprise ללא תוספת תשלום",
+    "יותר משאבי Cloud בחינם"
+  ],
+  "ro": [
+    "Aproximativ 300 de modele AI",
+    "Cele mai avansate modele GPT, Claude și Gemini",
+    "Smart Auto alege pentru fiecare sarcină un model care oferă un echilibru între calitate și cost",
+    "În curând",
+    "Funcții Business și Enterprise fără costuri suplimentare",
+    "Mai multe resurse Cloud gratuite"
+  ],
+  "cs": [
+    "Přibližně 300 modelů AI",
+    "Nejpokročilejší modely GPT, Claude a Gemini",
+    "Smart Auto vybírá pro každý úkol model s ohledem na kvalitu i cenu",
+    "Již brzy",
+    "Funkce tarifů Business a Enterprise bez příplatku",
+    "Více bezplatné kapacity ve službě Cloud"
+  ],
+  "sv": [
+    "Cirka 300 AI-modeller",
+    "De mest avancerade GPT-, Claude- och Gemini-modellerna",
+    "Smart Auto väger kvalitet mot kostnad och väljer en modell för varje uppgift",
+    "Kommer snart",
+    "Funktioner från Business och Enterprise utan extra kostnad",
+    "Mer kostnadsfri kapacitet i Cloud"
+  ],
+  "km": [
+    "ម៉ូដែល AI ប្រមាណ 300 ម៉ូដែល",
+    "ម៉ូដែល GPT, Claude និង Gemini ដែលទំនើបបំផុត",
+    "Smart Auto ជ្រើសរើសម៉ូដែលសម្រាប់កិច្ចការនីមួយៗ ដើម្បីរក្សាតុល្យភាពរវាងគុណភាព និងការចំណាយ",
+    "នឹងមាននៅពេលឆាប់ៗនេះ",
+    "មុខងារ Business និង Enterprise ដោយមិនគិតថ្លៃបន្ថែម",
+    "ប្រើ Cloud បានកាន់តែច្រើនដោយឥតគិតថ្លៃ"
+  ],
+  "lo": [
+    "ໂມເດວ AI ປະມານ 300 ແບບ",
+    "ໂມເດວ GPT, Claude ແລະ Gemini ທີ່ລ້ຳສະໄໝທີ່ສຸດ",
+    "Smart Auto ເລືອກໂມເດວໃຫ້ແຕ່ລະວຽກເພື່ອໃຫ້ຄຸນນະພາບ ແລະ ຄ່າໃຊ້ຈ່າຍສົມດຸນກັນ",
+    "ຈະເປີດໃຫ້ໃຊ້ໄວໆ ນີ້",
+    "ຟີເຈີຂອງ Business ແລະ Enterprise ໂດຍບໍ່ເສຍຄ່າເພີ່ມ",
+    "ໃຊ້ Cloud ໄດ້ຫຼາຍຂຶ້ນໂດຍບໍ່ເສຍຄ່າ"
+  ],
+  "my": [
+    "AI မော်ဒယ် 300 ခန့်",
+    "အဆင့်အမြင့်ဆုံး GPT၊ Claude နှင့် Gemini မော်ဒယ်များ",
+    "အရည်အသွေးနဲ့ ကုန်ကျစရိတ် မျှတစေဖို့ Smart Auto က အလုပ်တစ်ခုချင်းစီအတွက် မော်ဒယ်ရွေးပေးပါတယ်",
+    "မကြာမီ ရရှိနိုင်မည်",
+    "အပိုကြေးမလိုတဲ့ Business နဲ့ Enterprise လုပ်ဆောင်ချက်များ",
+    "ပိုများတဲ့ အခမဲ့ Cloud အသုံးပြုခွင့်ပမာဏ"
+  ],
+  "ta": [
+    "சுமார் 300 AI மாதிரிகள்",
+    "மிகவும் மேம்பட்ட GPT, Claude மற்றும் Gemini மாதிரிகள்",
+    "தரத்தையும் செலவையும் சமநிலையில் வைக்க ஒவ்வொரு பணிக்கும் ஏற்ற மாதிரியை Smart Auto தேர்ந்தெடுக்கும்",
+    "விரைவில்",
+    "கூடுதல் கட்டணமின்றி Business மற்றும் Enterprise அம்சங்கள்",
+    "கூடுதல் Cloud வளங்கள் இலவசமாக"
+  ],
+  "te": [
+    "దాదాపు 300 AI మోడళ్లు",
+    "అత్యాధునిక GPT, Claude, Gemini మోడళ్లు",
+    "నాణ్యత, ఖర్చు మధ్య సమతుల్యత కోసం Smart Auto ప్రతి పనికీ తగిన మోడల్‌ను ఎంచుకుంటుంది",
+    "త్వరలో",
+    "అదనపు ఖర్చు లేకుండా Business, Enterprise ఫీచర్లు",
+    "ఉచితంగా మరింత Cloud సామర్థ్యం"
+  ],
+  "mr": [
+    "सुमारे 300 AI मॉडेल्स",
+    "GPT, Claude आणि Gemini यांची सर्वात प्रगत मॉडेल्स",
+    "गुणवत्ता आणि खर्च यांचा समतोल राखण्यासाठी Smart Auto प्रत्येक कामासाठी योग्य मॉडेल निवडते",
+    "लवकरच",
+    "Business आणि Enterprise मधील सुविधा अतिरिक्त शुल्काशिवाय",
+    "अधिक Cloud क्षमता मोफत"
+  ],
+  "gu": [
+    "લગભગ 300 AI મૉડલ",
+    "GPT, Claude અને Geminiનાં સૌથી અદ્યતન મૉડલ",
+    "ગુણવત્તા અને ખર્ચ વચ્ચે સંતુલન જાળવવા Smart Auto દરેક કામ માટે મૉડલ પસંદ કરે છે",
+    "ટૂંક સમયમાં ઉપલબ્ધ થશે",
+    "વધારાના ખર્ચ વિના Business અને Enterpriseની સુવિધાઓ",
+    "વધુ Cloud ક્ષમતા મફતમાં"
+  ],
+  "pa": [
+    "ਲਗਭਗ 300 AI ਮਾਡਲ",
+    "GPT, Claude ਅਤੇ Gemini ਦੇ ਸਭ ਤੋਂ ਉੱਨਤ ਮਾਡਲ",
+    "ਗੁਣਵੱਤਾ ਅਤੇ ਲਾਗਤ ਵਿਚਕਾਰ ਸੰਤੁਲਨ ਬਣਾਈ ਰੱਖਣ ਲਈ Smart Auto ਹਰ ਕੰਮ ਲਈ ਇੱਕ ਮਾਡਲ ਚੁਣਦਾ ਹੈ",
+    "ਜਲਦੀ ਹੀ ਉਪਲਬਧ",
+    "ਬਿਨਾਂ ਕਿਸੇ ਵਾਧੂ ਖ਼ਰਚੇ ਦੇ Business ਅਤੇ Enterprise ਦੀਆਂ ਵਿਸ਼ੇਸ਼ਤਾਵਾਂ",
+    "ਮੁਫ਼ਤ ਵਿੱਚ ਵਧੇਰੇ Cloud ਸਮਰੱਥਾ"
+  ],
+  "ne": [
+    "करिब 300 वटा AI मोडेल",
+    "GPT, Claude र Gemini का सबैभन्दा उन्नत मोडेलहरू",
+    "Smart Auto ले गुणस्तर र लागतबीच सन्तुलन राख्न हरेक कामका लागि उपयुक्त मोडेल छान्छ",
+    "छिट्टै आउँदै छ",
+    "थप शुल्कबिना Business र Enterprise का सुविधाहरू",
+    "थप निःशुल्क Cloud क्षमता"
+  ],
+  "si": [
+    "AI මාදිලි 300ක් පමණ",
+    "වඩාත්ම දියුණු GPT, Claude සහ Gemini මාදිලි",
+    "ගුණාත්මකභාවය සහ පිරිවැය සමබරව තබා ගැනීමට Smart Auto එක් එක් කාර්යයට ගැළපෙන මාදිලියක් තෝරයි",
+    "ළඟදීම",
+    "අමතර ගාස්තුවකින් තොරව Business සහ Enterprise විශේෂාංග",
+    "නොමිලේ ලැබෙන අමතර Cloud ධාරිතාව"
+  ],
+  "da": [
+    "Omkring 300 AI-modeller",
+    "De mest avancerede GPT-, Claude- og Gemini-modeller",
+    "Smart Auto vælger en model til hver opgave for at skabe en god balance mellem kvalitet og pris",
+    "Kommer snart",
+    "Funktioner fra Business og Enterprise uden merpris",
+    "Mere gratis Cloud-kapacitet"
   ],
   "nb": [
     "Rundt 300 KI-modeller",
     "De mest avanserte GPT-, Claude- og Gemini-modellene",
-    "Smart Auto veier kvalitet mot pris ved valg av modell for hver oppgave",
+    "Smart Auto velger en modell for hver oppgave og veier kvalitet opp mot pris",
     "Kommer snart",
-    "Business- og Enterprise-funksjoner uten pristillegg",
-    "Større gratiskvote for Cloud"
+    "Funksjoner fra Business og Enterprise uten ekstra kostnad",
+    "Mer gratis Cloud-kapasitet"
   ],
-  "nl": [
-    "Zo’n 300 AI-modellen",
-    "De meest geavanceerde GPT-, Claude- en Gemini-modellen",
-    "Smart Auto weegt voor elke taak kwaliteit en kosten tegen elkaar af",
-    "Binnenkort",
-    "Functies van Business en Enterprise zonder meerprijs",
-    "Ruimere limiet voor gratis Cloud-gebruik"
+  "fi": [
+    "Noin 300 tekoälymallia",
+    "Edistyneimmät GPT-, Claude- ja Gemini-mallit",
+    "Smart Auto valitsee kuhunkin tehtävään mallin, jossa laatu ja kustannukset ovat tasapainossa",
+    "Tulossa pian",
+    "Business- ja Enterprise-pakettien ominaisuudet ilman lisämaksua",
+    "Enemmän maksutonta Cloud-kapasiteettia"
   ],
-  "ro": [
-    "Circa 300 de modele AI",
-    "Cele mai avansate modele GPT, Claude și Gemini",
-    "Smart Auto echilibrează calitatea și costul pentru fiecare sarcină",
-    "În curând",
-    "Funcții Business și Enterprise fără costuri suplimentare",
-    "Cotă gratuită mai mare pentru Cloud"
+  "el": [
+    "Περίπου 300 μοντέλα AI",
+    "Τα πιο προηγμένα μοντέλα GPT, Claude και Gemini",
+    "Το Smart Auto επιλέγει μοντέλο για κάθε εργασία, εξισορροπώντας την ποιότητα και το κόστος",
+    "Προσεχώς",
+    "Λειτουργίες των προγραμμάτων Business και Enterprise χωρίς επιπλέον χρέωση",
+    "Περισσότερη δωρεάν χωρητικότητα στο Cloud"
+  ],
+  "hu": [
+    "Mintegy 300 AI-modell",
+    "A legfejlettebb GPT-, Claude- és Gemini-modellek",
+    "A Smart Auto minden feladathoz úgy választ modellt, hogy a minőség és a költségek egyensúlyban legyenek",
+    "Hamarosan",
+    "Business és Enterprise funkciók felár nélkül",
+    "Több ingyenes Cloud-kapacitás"
+  ],
+  "bg": [
+    "Около 300 модела на ИИ",
+    "Най-усъвършенстваните модели GPT, Claude и Gemini",
+    "Smart Auto избира модел за всяка задача, за да постигне баланс между качество и разходи",
+    "Очаквайте скоро",
+    "Функции на Business и Enterprise без допълнително заплащане",
+    "Повече безплатен капацитет в Cloud"
+  ],
+  "hr": [
+    "Oko 300 modela umjetne inteligencije",
+    "Najnapredniji modeli GPT, Claude i Gemini",
+    "Smart Auto za svaki zadatak bira model s dobrim omjerom kvalitete i cijene",
+    "Uskoro",
+    "Značajke planova Business i Enterprise bez dodatne naknade",
+    "Više besplatnog kapaciteta u usluzi Cloud"
+  ],
+  "sr": [
+    "Око 300 модела вештачке интелигенције",
+    "Најнапреднији модели GPT, Claude и Gemini",
+    "Smart Auto за сваки задатак бира модел са добрим односом квалитета и цене",
+    "Ускоро",
+    "Функције планова Business и Enterprise без додатне накнаде",
+    "Више бесплатног капацитета у оквиру услуге Cloud"
   ],
   "sk": [
     "Približne 300 modelov AI",
     "Najpokročilejšie modely GPT, Claude a Gemini",
-    "Smart Auto pri výbere modelu na každú úlohu vyvažuje kvalitu a cenu",
-    "Čoskoro",
-    "Funkcie Business a Enterprise bez príplatku",
+    "Smart Auto vyberá pre každú úlohu model s vyváženým pomerom kvality a ceny",
+    "Už čoskoro",
+    "Funkcie plánov Business a Enterprise bez príplatku",
     "Viac bezplatnej kapacity v službe Cloud"
   ],
   "sl": [
     "Približno 300 modelov umetne inteligence",
     "Najnaprednejši modeli GPT, Claude in Gemini",
-    "Smart Auto pri izbiri modela za vsako nalogo uravnoteži kakovost in stroške",
-    "Kmalu",
-    "Funkcije Business in Enterprise brez doplačila",
+    "Smart Auto za vsako nalogo izbere model tako, da uravnoteži kakovost in stroške",
+    "Kmalu na voljo",
+    "Funkcije paketov Business in Enterprise brez doplačila",
     "Več brezplačne zmogljivosti v storitvi Cloud"
   ],
-  "sr": [
-    "Око 300 модела вештачке интелигенције",
-    "Најнапреднији модели GPT, Claude и Gemini",
-    "Smart Auto усклађује квалитет и трошкове за сваки задатак",
-    "Ускоро",
-    "Функције пакета Business и Enterprise без доплате",
-    "Више бесплатног капацитета у услузи Cloud"
-  ],
-  "sv": [
-    "Cirka 300 AI-modeller",
-    "De mest avancerade GPT-, Claude- och Gemini-modellerna",
-    "Smart Auto väger kvalitet mot kostnad vid val av modell för varje uppgift",
-    "Kommer snart",
-    "Business- och Enterprise-funktioner utan extra kostnad",
-    "Större gratiskvot för Cloud"
-  ],
   "sw": [
-    "Takriban modeli 300 za AI",
-    "Modeli za GPT, Claude na Gemini za hali ya juu zaidi",
-    "Smart Auto husawazisha ubora na gharama kwa kila kazi",
+    "Takribani modeli 300 za AI",
+    "Modeli za kisasa zaidi za GPT, Claude na Gemini",
+    "Smart Auto huchagua modeli kwa kila kazi ili kusawazisha ubora na gharama",
     "Inakuja hivi karibuni",
-    "Vipengele vya Business na Enterprise bila malipo ya ziada",
-    "Matumizi zaidi ya Cloud bila malipo"
+    "Vipengele vya Business na Enterprise bila gharama ya ziada",
+    "Uwezo mkubwa zaidi wa Cloud bila malipo"
   ],
-  "ur": [
-    "تقریباً 300 AI ماڈلز",
-    "GPT، Claude اور Gemini کے جدید ترین ماڈلز",
-    "Smart Auto ہر کام کے لیے ماڈل چنتے وقت معیار اور لاگت میں توازن رکھتا ہے",
-    "بہت جلد",
-    "Business اور Enterprise کی خصوصیات بغیر اضافی فیس کے",
-    "Cloud کے مفت استعمال کی زیادہ حد"
+  "ha": [
+    "Kusan samfuran AI 300",
+    "Samfuran GPT, Claude da Gemini da suka fi ci gaba",
+    "Smart Auto yana zaɓar samfurin AI ga kowane aiki don daidaita inganci da kuɗin da ake kashewa",
+    "Nan ba da jimawa ba",
+    "Fasalolin Business da Enterprise ba tare da ƙarin kuɗi ba",
+    "Ƙarin ƙarfin aiki na Cloud kyauta"
+  ],
+  "yo": [
+    "Nǹkan bí àwòṣe AI 300",
+    "Àwọn àwòṣe GPT, Claude àti Gemini tó ti ní ìlọsíwájú jù lọ",
+    "Smart Auto máa ń yan àwòṣe fún iṣẹ́ kọ̀ọ̀kan láti mú ìwọ̀ntúnwọ̀nsì bá dídára iṣẹ́ àti iye owó rẹ̀",
+    "Ó ń bọ̀ láìpẹ́",
+    "Àwọn àǹfààní Business àti Enterprise láìsan àfikún owó",
+    "Àfikún agbára Cloud lọ́fẹ̀ẹ́"
+  ],
+  "ig": [
+    "Ihe dị ka ụdị AI 300",
+    "Ụdị GPT, Claude na Gemini kacha ọkaibe",
+    "Smart Auto na-ahọrọ ụdị AI maka ọrụ ọ bụla iji mee ka ogo ọrụ na ọnụ ahịa ya kwekọọ",
+    "Ọ na-abịa n’oge na-adịghị anya",
+    "Ihe ndị dị na Business na Enterprise n’enweghị ụgwọ mgbakwunye",
+    "Ike Cloud ka ukwuu n’efu"
+  ],
+  "am": [
+    "ወደ 300 የሚጠጉ የAI ሞዴሎች",
+    "እጅግ የላቁ የGPT፣ የClaude እና የGemini ሞዴሎች",
+    "Smart Auto ጥራትንና ወጪን ለማመጣጠን ለእያንዳንዱ ተግባር ተስማሚ ሞዴል ይመርጣል",
+    "በቅርቡ ይቀርባል",
+    "የBusiness እና የEnterprise ባህሪያት ያለ ተጨማሪ ክፍያ",
+    "ተጨማሪ ነፃ የCloud አቅም"
+  ],
+  "zu": [
+    "Cishe amamodeli e-AI angu-300",
+    "Amamodeli e-GPT, e-Claude nawe-Gemini athuthuke kunawo wonke",
+    "I-Smart Auto ikhetha imodeli yomsebenzi ngamunye ukuze kube nokulingana phakathi kwekhwalithi nezindleko",
+    "Kuzotholakala maduze",
+    "Izici ze-Business neze-Enterprise ngaphandle kwezindleko ezengeziwe",
+    "Umthamo owengeziwe wamahhala ku-Cloud"
+  ],
+  "af": [
+    "Ongeveer 300 KI-modelle",
+    "Die gevorderdste GPT-, Claude- en Gemini-modelle",
+    "Smart Auto kies vir elke taak ’n model om gehalte en koste te balanseer",
+    "Binnekort beskikbaar",
+    "Kenmerke van Business en Enterprise sonder ekstra koste",
+    "Meer gratis Cloud-kapasiteit"
+  ],
+  "so": [
+    "Qiyaastii 300 oo moodeel oo AI ah",
+    "Moodeellada ugu horumarsan ee GPT, Claude iyo Gemini",
+    "Smart Auto wuxuu hawl kasta u doortaa moodeel si uu isugu dheellitiro tayada iyo kharashka",
+    "Dhowaan ayaa la heli doonaa",
+    "Astaamaha Business iyo Enterprise oo aan kharash dheeraad ah lahayn",
+    "Awood dheeraad ah oo Cloud ah oo bilaash ah"
+  ],
+  "rw": [
+    "Moderi za AI zigera kuri 300",
+    "Moderi za GPT, Claude na Gemini ziteye imbere kurusha izindi",
+    "Kuri buri gikorwa, Smart Auto ihitamo moderi iringaniza ubuziranenge n’ikiguzi",
+    "Biraza vuba",
+    "Ibiranga Business na Enterprise nta kiguzi cy’inyongera",
+    "Ubushobozi bw’inyongera bwa Cloud ku buntu"
+  ],
+  "om": [
+    "Moodeelota AI gara 300 ta’an",
+    "Moodeelota GPT, Claude fi Gemini keessaa warra sadarkaa olaanaa irra jiran",
+    "Smart Auto qulqullinaa fi baasii wal madaalchisuuf hojii tokkoon tokkoof moodeela filata",
+    "Dhiyootti",
+    "Amaloota Business fi Enterprise kaffaltii dabalataa malee",
+    "Dandeettii Cloud dabalataa bilisaan"
+  ],
+  "kk": [
+    "300-ге жуық ЖИ моделі",
+    "Ең озық GPT, Claude және Gemini модельдері",
+    "Smart Auto әр тапсырмаға модель таңдағанда сапа мен шығын арасындағы тепе-теңдікті сақтайды",
+    "Жақында қолжетімді болады",
+    "Business және Enterprise тарифтерінің мүмкіндіктері қосымша ақысыз",
+    "Cloud қызметінде тегін ресурстар көбірек"
   ],
   "uz": [
-    "Taxminan 300 ta sun’iy intellekt modeli",
-    "GPT, Claude va Gemini oilalaridagi eng ilg‘or modellar",
-    "Smart Auto har bir vazifada sifat va xarajatni muvozanatda saqlaydi",
+    "300 ga yaqin AI modeli",
+    "Eng ilg‘or GPT, Claude va Gemini modellari",
+    "Smart Auto sifat va xarajat o‘rtasidagi muvozanatni saqlash uchun har bir vazifaga mos modelni tanlaydi",
     "Tez orada",
-    "Business va Enterprise funksiyalari qo‘shimcha to‘lovsiz",
-    "Cloud uchun kattaroq bepul limit"
+    "Business va Enterprise tariflaridagi imkoniyatlar qo‘shimcha to‘lovsiz",
+    "Cloud xizmatida ko‘proq bepul resurslar"
+  ],
+  "az": [
+    "Təxminən 300 AI modeli",
+    "Ən qabaqcıl GPT, Claude və Gemini modelləri",
+    "Smart Auto keyfiyyətlə xərc arasında tarazlığı qorumaq üçün hər tapşırığa uyğun model seçir",
+    "Tezliklə",
+    "Əlavə ödəniş olmadan Business və Enterprise funksiyaları",
+    "Daha çox pulsuz Cloud resursu"
+  ],
+  "ka": [
+    "ხელოვნური ინტელექტის დაახლოებით 300 მოდელი",
+    "GPT-ის, Claude-ისა და Gemini-ს ყველაზე მოწინავე მოდელები",
+    "Smart Auto თითოეული დავალებისთვის მოდელს ისე არჩევს, რომ ხარისხი და ხარჯი დააბალანსოს",
+    "მალე",
+    "Business-ისა და Enterprise-ის ფუნქციები დამატებითი საფასურის გარეშე",
+    "Cloud-ის მეტი რესურსი უფასოდ"
+  ],
+  "hy": [
+    "ԱԲ-ի շուրջ 300 մոդել",
+    "GPT-ի, Claude-ի և Gemini-ի ամենաառաջադեմ մոդելները",
+    "Smart Auto-ն յուրաքանչյուր առաջադրանքի համար մոդել է ընտրում՝ հավասարակշռելով որակն ու ծախսերը",
+    "Շուտով",
+    "Business և Enterprise փաթեթների հնարավորություններն առանց հավելավճարի",
+    "Ավելի շատ անվճար ռեսուրսներ Cloud-ում"
+  ],
+  "mn": [
+    "AI-ийн 300 орчим загвар",
+    "GPT, Claude, Gemini-ийн хамгийн дэвшилтэт загварууд",
+    "Smart Auto нь чанар, зардлыг тэнцвэржүүлэхийн тулд даалгавар бүрд тохирох загварыг сонгоно",
+    "Удахгүй",
+    "Business болон Enterprise багцын боломжууд нэмэлт төлбөргүй",
+    "Cloud дээр үнэгүй ашиглах нэмэлт нөөц"
+  ],
+  "kn": [
+    "ಸುಮಾರು 300 AI ಮಾದರಿಗಳು",
+    "ಅತ್ಯಾಧುನಿಕ GPT, Claude ಮತ್ತು Gemini ಮಾದರಿಗಳು",
+    "ಗುಣಮಟ್ಟ ಮತ್ತು ವೆಚ್ಚದ ನಡುವೆ ಸಮತೋಲನ ಕಾಯ್ದುಕೊಳ್ಳಲು Smart Auto ಪ್ರತಿ ಕೆಲಸಕ್ಕೂ ಸೂಕ್ತವಾದ ಮಾದರಿಯನ್ನು ಆಯ್ಕೆಮಾಡುತ್ತದೆ",
+    "ಶೀಘ್ರದಲ್ಲೇ",
+    "ಯಾವುದೇ ಹೆಚ್ಚುವರಿ ವೆಚ್ಚವಿಲ್ಲದೆ Business ಮತ್ತು Enterprise ಸೌಲಭ್ಯಗಳು",
+    "ಇನ್ನಷ್ಟು ಉಚಿತ Cloud ಸಾಮರ್ಥ್ಯ"
+  ],
+  "ml": [
+    "ഏകദേശം 300 AI മോഡലുകൾ",
+    "GPT, Claude, Gemini എന്നിവയുടെ ഏറ്റവും നൂതനമായ മോഡലുകൾ",
+    "ഗുണനിലവാരവും ചെലവും തമ്മിൽ സന്തുലനം പാലിക്കാൻ Smart Auto ഓരോ ജോലിക്കും അനുയോജ്യമായ മോഡൽ തിരഞ്ഞെടുക്കുന്നു",
+    "ഉടൻ ലഭ്യമാകും",
+    "അധിക ചെലവില്ലാതെ Business, Enterprise ഫീച്ചറുകൾ",
+    "കൂടുതൽ Cloud ശേഷി സൗജന്യമായി"
+  ],
+  "ca": [
+    "Uns 300 models d’IA",
+    "Els models més avançats de GPT, Claude i Gemini",
+    "Smart Auto tria un model per a cada tasca per equilibrar la qualitat i el cost",
+    "Aviat",
+    "Funcions de Business i Enterprise sense cap cost addicional",
+    "Més capacitat gratuïta a Cloud"
+  ],
+  "ps": [
+    "د مصنوعي ځیرکتیا شاوخوا 300 ماډلونه",
+    "د GPT، Claude او Gemini تر ټولو پرمختللي ماډلونه",
+    "Smart Auto د هر کار لپاره داسې ماډل ټاکي چې د کیفیت او لګښت ترمنځ توازن وساتي",
+    "ډېر ژر",
+    "د Business او Enterprise ځانګړنې له اضافي لګښت پرته",
+    "په Cloud کې لا ډېر وړیا ظرفیت"
   ]
 }

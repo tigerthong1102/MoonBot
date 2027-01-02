@@ -42,12 +42,16 @@ function subscriptionReserves(s) {
   return { pendingUpgrades, renewals };
 }
 
-function commitments(s, now) {
+// Project a switch before expiring the old link. This read-only projection
+// is never used by the actual reservation or any coverage check.
+function commitments(s, now, replacement) {
   const { pending: orders, recurring } = s.get(
     `SELECT coalesce(sum(o.credits),0) pending,
        coalesce(sum(CASE WHEN o.currency='USD' THEN o.credits ELSE 0 END),0) recurring
      FROM ai_contracts c JOIN orders o ON o.id=c.orderId
-     WHERE c.retired=0 AND c.subscription IS NULL AND c.state='pending'`,
+     WHERE c.retired=0 AND c.subscription IS NULL AND c.state='pending'
+       AND NOT (c.orderId=? AND c.owner=? AND o.currency='USD')`,
+    replacement?.orderId ?? '', replacement?.owner ?? '',
   );
   const credits = creditCommitments(s, now);
   const paid = credits.paid + s.get(
@@ -75,11 +79,14 @@ export function liveFunding(s, api, management, workspace, policy) {
       !valid(ceilingMicros) || !valid(reserveMicros) || reserveMicros >= ceilingMicros)
     throw new Fault(409, "funding_policy");
 
+  // Only the monthly service can opt into paying for usage as it accrues.
+  // Never count the workspace spending limit as money in the provider account.
+  const managed = policy.sellerManaged === true && !s.prepaidPass;
   const remember = fundingHistory(s, workspace);
   let sample, running, previous;
   const expired = now => sample && now - sample.at > 30000;
-  function snapshot(now = Date.now()) {
-    const usage = commitments(s, now);
+  function snapshot(now = Date.now(), replacement) {
+    const usage = commitments(s, now, replacement);
     const cost = settled(s);
     const at = sample?.at ?? null;
     if (!sample || !valid(now) || now < at || expired(now) || !valid(cost) || cost < sample.baseline)
@@ -87,8 +94,20 @@ export function liveFunding(s, api, management, workspace, policy) {
 
     const debit = fundingDebit(sample, cost);
     const capacity = Math.max(0, Math.min(ceilingMicros, sample.limit, sample.credits) - debit - reserveMicros);
+    const limit = Math.max(0, Math.min(ceilingMicros, sample.limit) - debit - reserveMicros);
+    const cash = Math.max(0, capacity - usage.held);
+    // A workspace limit cannot pay for a first turn. Only new sales
+    // need this floor. Already paid requests reserve their exact cost.
+    const canStart = cash >= (s.openingCashMicros ?? 1);
+    const admission = managed && {
+      cash, canStart,
+      status: cash > 0 && limit >= usage.committed ? "funded" : "low",
+      headroom: canStart ? Math.max(0, limit - usage.committed - usage.renewals) : 0,
+      shortfall: Math.max(0, usage.committed + usage.renewals - limit),
+    };
     return {
       ...usage, at, capacity,
+      ...(managed && { admission }),
       status: capacity > 0 && capacity >= usage.committed ? "funded" : "low",
       headroom: Math.max(0, capacity - usage.committed - usage.renewals),
       shortfall: Math.max(0, usage.committed + usage.renewals - capacity),
@@ -116,6 +135,7 @@ export function liveFunding(s, api, management, workspace, policy) {
       s.audit("funding", condition, {
         source: "provider", committed: live.committed, capacity: live.capacity,
         renewals: live.renewals, shortfall: live.shortfall,
+        ...(managed && { sellerManaged: true, availableCash: live.admission?.cash ?? null }),
       });
       previous = condition;
     }
@@ -128,12 +148,22 @@ export function liveFunding(s, api, management, workspace, policy) {
     }).finally(() => { running = undefined; });
     return running;
   }
-  function requireCoverage(action) {
-    const { status, shortfall } = snapshot();
+  function requireCoverage(action, amount) {
+    const live = snapshot();
+    // Allocation runs inside the ledger transaction, before inserting this hold.
+    // Parallel requests share cash after all other in-flight worst-case costs.
+    if (action === "dispatch" && live.admission) {
+      if (!valid(amount) || !amount || amount > live.admission.cash || live.admission.status !== "funded")
+        throw new Fault(409, "funding_low");
+      return;
+    }
+    const { status, shortfall } = live.admission ?? live;
     if (status === "unknown") throw new Fault(503, "funding_unknown");
     if (status !== "funded") throw new Fault(409, "funding_low");
-    if (shortfall && (action === "checkout" || action === "upgrade"))
-      throw new Fault(409, "renewal_shortfall");
+    const newSale = action === "checkout" || action === "upgrade";
+    if ((newSale || action === "resumeCheckout") && live.admission && !live.admission.canStart)
+      throw new Fault(409, "funding_low");
+    if (newSale && shortfall) throw new Fault(409, "renewal_shortfall");
   }
   function refreshExpired() {
     return running ?? (expired(Date.now()) ? refresh() : undefined);

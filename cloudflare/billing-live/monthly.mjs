@@ -36,7 +36,7 @@ export class Monthly extends DurableObject {
   async creditStatus(user,cents) { return (await this.#load()).creditStatus(user,cents); }
   async creditCheckout(user,input) { return (await this.#load()).creditCheckout(user,input); }
   async manage(user,input) { return (await this.#load()).manage(user,input); }
-  async status(user,planId) { return (await this.#load()).status(user,planId); }
+  async status(user,planId,allowSwitch=false,withReceipt=false) { return (await this.#load()).status(user,planId,allowSwitch,withReceipt); }
   async invoiceGate(scope,token,release=false,seconds=0){
     if(!/^[a-f0-9]{64}$/.test(scope)||!/^[a-f0-9-]{36}$/.test(token))throw Error('scope');
     const key='invoice:'+scope,now=Date.now();

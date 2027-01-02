@@ -49,8 +49,21 @@ class MobileBilling internal constructor(
     fun permitsRenewalService(target: BillingTarget) = available() && renewalOmitted &&
         plan?.chatScope != null && target == current && allowedTiers?.singleOrNull() == target
 
+    internal fun checkoutIntent(target: BillingTarget): String? {
+        val price = target.monthlyUsd ?: return null
+        if (pendingTier != null || allowedTiers != null || !available()) return null
+        if (plan == null) return "buy"
+        if (plan.chatScope == null || plan.autoRenew != true || price <= (current?.monthlyUsd ?: return null)) return null
+        return "upgrade:${plan.tier}:${plan.ends}"
+    }
+
     fun permits(target: BillingTarget): Boolean {
         if (target == BillingTarget.Billing) return true
+        if (plan?.chatScope != null && pendingTier != null) {
+            return !statusUnavailable && plan.ends > System.currentTimeMillis() && plan.autoRenew == true &&
+                plan.settling && plan.reconciling && !plan.receiptReview &&
+                allowedTiers?.singleOrNull() == target && target == resumePlan
+        }
         if (!available()) return false
         if (target.monthlyUsd != null && allowedTiers != null && target !in allowedTiers) return false
         if (pendingTier != null) return target == resumePlan
@@ -95,6 +108,17 @@ internal suspend fun CompanionClient.readMobileBilling(
             require(plan == null && status.keys == setOf("ready", "resumePlan"))
             pendingTier("resumePlan")
         }
+        "resumeUpgrade" in status -> {
+            require(plan?.chatScope != null && plan.autoRenew == true && "pendingUpgrade" !in status)
+            require(plan.settling && plan.reconciling && !plan.receiptReview)
+            require(status["settling"] == JsonPrimitive(true) && status["receiptReview"] == JsonPrimitive(false))
+            require(listOf("pending", "review").all { it !in status || status[it] == JsonPrimitive(false) })
+            val upgrade = pendingTier("resumeUpgrade")
+            val current = BillingTarget.plans.single { it.id == plan.tier }
+            require(allowedTiers?.singleOrNull() == upgrade)
+            require(requireNotNull(upgrade.monthlyUsd) > requireNotNull(current.monthlyUsd))
+            upgrade
+        }
         "pendingUpgrade" in status -> {
             require(plan != null && plan.autoRenew == false && "chatScope" !in status)
             require(!plan.settling && !plan.receiptReview && !plan.reconciling)
@@ -111,10 +135,11 @@ internal suspend fun CompanionClient.readMobileBilling(
     return snapshot.takeIf { it.matches(mobileHistoryScope(confirm)) }
 }
 
-internal class BillingRequest(target: BillingTarget, language: String) : RequestBody() {
+internal class BillingRequest(target: BillingTarget, language: String, snapshot: MobileBilling) : RequestBody() {
     private val bytes = buildJsonObject {
         put("target", target.id)
         put("lang", if (language == "vi") "vi" else "en")
+        snapshot.checkoutIntent(target)?.let { put("intent", it) }
     }.toString().toByteArray()
 
     override fun isOneShot() = true

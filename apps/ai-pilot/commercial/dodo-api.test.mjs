@@ -122,6 +122,11 @@ test("checkout pins one USD item and the original email on Dodo's test host", as
     product_cart: [{ product_id: order.productId, quantity: 1 }],
     customer: { email: order.email },
     billing_currency: "USD",
+    minimal_address: false,
+    custom_fields: [{
+      key: "purchase_reference", field_type: "text", required: false,
+      label: "PO number or cost center", placeholder: "Optional order reference",
+    }],
     metadata: order.metadata,
     return_url: order.returnUrl,
     customization: {
@@ -137,6 +142,15 @@ test("checkout pins one USD item and the original email on Dodo's test host", as
       },
     },
     feature_flags: {
+      single_page: true,
+      allow_customer_editing_name: true,
+      allow_customer_editing_street: true,
+      allow_customer_editing_city: true,
+      allow_customer_editing_state: true,
+      allow_customer_editing_country: true,
+      allow_customer_editing_zipcode: true,
+      allow_customer_editing_tax_id: true,
+      allow_customer_editing_business_name: true,
       allow_customer_editing_email: false,
       allow_currency_selection: false,
       allow_tax_id: true,

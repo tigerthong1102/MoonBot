@@ -5,12 +5,18 @@ import { acceptedTerms, managedTermsRevision } from '../../apps/ai-pilot/commerc
 
 const prices = new Map(commercialPlans.map(plan => [plan.id,plan.amount]));
 
-export function verifyPlanWrite(env,merchant,path,init) {
-  check(env.MONTHLY_PLAN_CHANGES === 'enabled','monthly_closed');
+export function verifyPlanWrite(env,merchant,path,init,ledger) {
+  const enabled = env.MONTHLY_PLAN_CHANGES === 'enabled';
   const method = init.method;
   const body = init.body ? JSON.parse(init.body) : {};
   const sub = /^\/subscriptions\/sub_[\w-]+(.*)$/.exec(path);
   const key = init.headers['Idempotency-Key'];
+  const closing = /^\/checkouts\/(cks_[\w-]+)\/expire$/.exec(path);
+  if (closing) return check(env.MONTHLY_ENROLL==='open' && method==='POST' && !init.body && key &&
+    ledger?.get(`SELECT 1 FROM hosted_orders h JOIN ai_contracts c ON c.orderId=h.orderId
+      WHERE h.session=? AND 'expire-'||h.orderId=? AND c.state='pending' AND c.retired=0 AND c.subscription IS NULL`,
+      closing[1],key),'monthly_replace');
+  check(enabled || (method === 'POST' && sub?.[1] === '/change-plan/preview'),'monthly_closed');
   if (method === 'PATCH' && sub?.[1] === '')
     return check(key && body.cancel_at_next_billing_date === true && Object.keys(body).length === 1,'monthly_cancel');
   if (method === 'DELETE')
@@ -19,10 +25,20 @@ export function verifyPlanWrite(env,merchant,path,init) {
   const products = Object.values(merchant.dodo.products);
   if (sub && ['/change-plan','/change-plan/preview'].includes(sub[1])) {
     const immediate = body.effective_at === 'immediately';
+    const recovery = immediate && sub[1] === '/change-plan/preview' && !key &&
+      ['servicing','open'].includes(env.MONTHLY_ENROLL) && body.discount_codes?.length === 0 &&
+      ledger?.get(`SELECT 1 FROM hosted_upgrades u JOIN ai_contracts c ON u.orderId=c.orderId
+        WHERE u.state='pending' AND u.linkPayment IS NOT NULL AND u.request=? AND u.orderId=?
+          AND u.product=? AND c.subscription=? AND c.retired=0`, body.metadata?.upgrade ?? null,
+        body.metadata?.order ?? null,body.product_id ?? null,'dodo:'+path.split('/')[2]);
+    check(enabled || recovery,'monthly_closed');
+    if (immediate && sub[1] === '/change-plan' && env.MONTHLY_UPGRADE_CHECKOUT === 'hosted')
+      check(body.collect_via_payment_link === true && body.return_url === 'https://app.startupbot.ai/billing/return',
+        'monthly_payment_link');
     return check((key || sub[1] === '/change-plan/preview') && body.quantity === 1 &&
       products.includes(body.product_id) && body.proration_billing_mode === 'full_immediately' &&
       body.on_payment_failure === 'prevent_change' && (immediate ?
-        env.MONTHLY_ENROLL === 'open' && body.metadata?.upgrade && body.metadata.order :
+        (env.MONTHLY_ENROLL === 'open' || recovery) && body.metadata?.upgrade && body.metadata.order :
         body.effective_at === 'next_billing_date' && !body.discount_codes),'monthly_change');
   }
   check(env.MONTHLY_ENROLL === 'open' && key,'monthly_closed');
@@ -38,7 +54,20 @@ export function verifyPlanWrite(env,merchant,path,init) {
 
 export function planManager(s,env,payments,account,wake,verified,credits) {
   const creditReady=credits?.ready;
-  function selection(owner,target,forSubmit=false) {
+  const hosted=()=>env.MONTHLY_UPGRADE_CHECKOUT==='hosted';
+  function resume(c,g,target,verifiedRequest) {
+    if(!verifiedRequest?.request||!hosted()||g.frozen||g.pending||c.nextPlan||env.MONTHLY_ENROLL!=='open'||
+       !account?.config.owners.canCheckout(g.owner)||!acceptedTerms(s,g.owner))return;
+    try {
+      for(const flag of ['checkout','provision','inference'])s.enabled(flag,g.owner);
+    } catch { return; }
+    return s.get(`SELECT linkUrl url,linkExpires expires FROM hosted_upgrades
+      WHERE state='pending' AND request=? AND linkHoldVersion=? AND orderId=? AND grantId=? AND plan=? AND linkNotice=0 AND linkProcessing=0 AND linkExpires>? AND linkExpires<? AND linkUrl IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM ai_adjustment_holds h WHERE h.payment='dodo:'||hosted_upgrades.linkPayment)
+        AND NOT EXISTS (SELECT 1 FROM dodo_adjustments_seen a WHERE a.merchant=? AND a.payment=hosted_upgrades.linkPayment)`,
+      verifiedRequest.request,verifiedRequest.version,c.orderId,g.id,target,Date.now(),g.end,env.MONTHLY_BUSINESS_ID);
+  }
+  function selection(owner,target,forSubmit=false,verifiedRequest) {
     if (env.MONTHLY_PLAN_CHANGES !== 'enabled' || !prices.has(target)) return;
     const c=s.contract(owner), g=s.current(owner);
     if (!c?.subscription || !g || c.orderId!==g.orderId || c.state!=='active' ||
@@ -46,7 +75,10 @@ export function planManager(s,env,payments,account,wake,verified,credits) {
     // A payment hold blocks new plan changes, but not stopping renewal.
     // An existing scheduled switch must first be removed with separate consent.
     if (g.frozen && target!==g.plan) return;
-    if (payments.upgradePending(c)) return {waiting:true};
+    if (payments.upgradePending(c)) {
+      const link=resume(c,g,target,verifiedRequest);
+      return {waiting:true,...(link&&{resumeUrl:link.url,expires:link.expires})};
+    }
     let recovery;
     if (payments.changePending(c)) {
       recovery=s.get(`SELECT x.request,x.changeId,x.plan,x.product,e.nextAt FROM hosted_plan_changes x
@@ -69,7 +101,7 @@ export function planManager(s,env,payments,account,wake,verified,credits) {
     if (action==='keep' && target!==g.plan) return;
     if (action==='upgrade') {
       if (env.MONTHLY_ENROLL!=='open' || !account?.config.owners.canCheckout(owner) ||
-          g.pending || !acceptedTerms(s,owner) || g.start>=Date.now() || g.end<=Date.now()+60000 ||
+          g.pending || !acceptedTerms(s,owner) || g.start>=Date.now() || g.end<=Date.now()+(hosted()?660000:60000) ||
           !(creditReady ? creditReady(owner) :
             s.get("SELECT 1 FROM ai_keys WHERE grantId=? AND state='ready' AND cap=?",g.id,g.credits))) return;
       try {
@@ -79,10 +111,12 @@ export function planManager(s,env,payments,account,wake,verified,credits) {
     // Each review follows another readback cycle. Neither the initial confirmation
     // nor a previously submitted recovery can authorize the next attempt.
     const context=[owner,c.orderId,c.updated,g.id,g.end,g.plan,c.nextPlan,target,action];
+    if (action==='upgrade'&&hosted()) context.push('payment-link');
     if (g.frozen) context.push('frozen');
     if (recovery) context.push(recovery.request,recovery.changeId,recovery.product,recovery.nextAt);
     const scope=digest(JSON.stringify(context));
     return {action,scope,from:g.plan,target,ends:g.end,cents:prices.get(target),scheduled:c.nextPlan??null,
+      ...(action==='upgrade'&&hosted()&&{paymentLink:true}),
       ...(forSubmit && g.frozen && {confirmedFrozenGrant:g.id}),
       ...(forSubmit && recovery && {confirmedChange:recovery.request})};
   }
@@ -125,15 +159,25 @@ export function planManager(s,env,payments,account,wake,verified,credits) {
     if (action==='upgrade') check(typeof input.quote==='string' && Number.isSafeInteger(input.total) &&
       input.total>0,'upgrade_quote_changed');
     await wake(Date.now()+30000);
+    let link;
     try {
-      await payments.manage(owner,action,input.plan,authorize,1,{quote:input.quote,total:input.total});
+      link=await payments.manage(owner,action,input.plan,authorize,1,
+        {quote:input.quote,total:input.total,paymentLink:current.paymentLink});
     } finally { await wake(Date.now()+1000); }
+    if (action==='upgrade' && current.paymentLink && link) {
+      // Dodo may change the source during the POST, before its webhook
+      // arrives. Use the same proof for the first redirect and every resume.
+      const verifiedLink=await payments.resumableUpgrade(owner).catch(()=>undefined);
+      if (verifiedLink?.request===input.quote &&
+          selection(owner,input.plan,false,verifiedLink)?.resumeUrl===link.url)
+        return {submitted:true,url:link.url};
+    }
     return {submitted:true};
   }
-  function restrictions(owner,c) {
+  function restrictions(owner,c,verifiedRequest) {
     if (!c?.subscription || !(c.nextPlan || payments.changePending(c) ||
         payments.cancellationPending(c) || payments.upgradePending(c))) return;
-    const targets=[...prices.keys()].filter(id=>selection(owner,id)?.action);
+    const targets=[...prices.keys()].filter(id=>{const m=selection(owner,id,false,verifiedRequest);return m?.action||m?.resumeUrl});
     return {allowedTiers:targets.length===1?targets:[]};
   }
   return {selection,manage,restrictions};

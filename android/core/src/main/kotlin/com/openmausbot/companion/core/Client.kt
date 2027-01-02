@@ -1617,7 +1617,7 @@ class CompanionClient(
         snapshot: MobileBilling, target: BillingTarget, language: String, confirm: suspend () -> Unit,
     ): String {
         require(hasAccountExportSession && plusSessionID == snapshot.clientID && snapshot.permits(target))
-        val request = makeRequest("POST", "/api/mobile-plan/handoff", rawBody = BillingRequest(target, language))
+        val request = makeRequest("POST", "/api/mobile-plan/handoff", rawBody = BillingRequest(target, language, snapshot))
             .newBuilder().header("X-StartupBot-History-Generation", snapshot.generation.toString())
             .header("Cache-Control", "no-store").header("Accept", "application/json").build()
         val response = perform(request, nativeDataClient, maximumBytes = 4096) {

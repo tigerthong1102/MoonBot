@@ -1027,6 +1027,10 @@ final class ThreadNavigationUITests: XCTestCase {
         let tab = app.primaryTab("AI Agents")
         XCTAssertTrue(avatar.waitForExistence(timeout: 6))
         func select(_ animal: String) {
+            // A dismissed sheet can leave its underlying tab accessible
+            // before the avatar button can actually receive the next tap.
+            XCTAssertTrue(avatar.wait(for: \.isEnabled, toEqual: true, timeout: 6))
+            XCTAssertTrue(avatar.wait(for: \.isHittable, toEqual: true, timeout: 6))
             avatar.tap()
             let choose = app.buttons["chief-avatar-choose"]
             XCTAssertTrue(choose.waitForExistence(timeout: 6))
@@ -1040,6 +1044,7 @@ final class ThreadNavigationUITests: XCTestCase {
             option.tap()
             XCTAssertTrue(choose.waitForExistence(timeout: 6))
             app.buttons["Done"].tap()
+            XCTAssertTrue(choose.waitForNonExistence(timeout: 6))
             XCTAssertTrue(avatar.waitForExistence(timeout: 6))
             XCTAssertTrue(tab.wait(for: \.isHittable, toEqual: true, timeout: 6))
         }

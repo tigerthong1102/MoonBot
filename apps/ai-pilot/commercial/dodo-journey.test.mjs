@@ -2158,3 +2158,12 @@ test("shared checkout status reads still check each session independently", asyn
   assert.equal(lookups, 2);
   assert.equal(f.checkouts.length, 1);
 });
+
+test('upgrade recovery paginates past 25 unrelated receipts and rejects a repeated page', async () => {
+  const { dodoUpgradeApi } = await import('./dodo-upgrades.mjs');
+  const items = Array.from({length:25},(_,i)=>({payment_id:'pay_'+i,subscription_id:'sub_history'}));
+  const api = dodoUpgradeApi(async path=>path.endsWith('&page_number=1') ?
+    {items:[{payment_id:'pay_match',subscription_id:'sub_history',charge_type:'plan_change',metadata:{upgrade:'up'}}]} : {items});
+  assert.deepEqual(await api.upgradePayments('sub_history','up'),['pay_match']);
+  await assert.rejects(dodoUpgradeApi(async()=>({items})).upgradePayments('sub_history','up'),/upgrade_review/);
+});

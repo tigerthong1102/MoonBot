@@ -1,3 +1,4 @@
+import { managedPolicyUrl } from "./managed-terms.mjs";
 import { commercialPlans } from "./catalog.mjs";
 import { hostedBilling } from "./hosted-billing.mjs";
 import { requireState as check } from "./periods.mjs";
@@ -18,7 +19,7 @@ export function dodoCatalog(config) {
   return products;
 }
 
-export async function verifyDodoOffer(api, config, plan) {
+export async function verifyDodoOffer(api, config, plan, hostedTerms = false) {
   const id = plan.price ?? dodoCatalog(config)[plan.id];
   const product = await api.product(id);
   check(product.product_id === id && product.business_id === config.dodo.businessId &&
@@ -26,6 +27,13 @@ export async function verifyDodoOffer(api, config, plan) {
     product.is_recurring && product.pricing_mode == null && !product.is_archived && product.price?.type === "recurring_price" &&
     subscriptionTerms(product.price) && !product.price.purchasing_power_parity &&
     product.price.price === plan.amount && plan.version === "ai-v2", "price_review");
+  if (hostedTerms) {
+    check(product.brand_id === config.dodo.businessId, "price_review");
+    const brand = await api.brandPolicies(product.brand_id);
+    check(brand.brand_id === product.brand_id && managedPolicyUrl(brand.policies?.terms_of_service) &&
+      ["https://startupbot.ai/en/privacy/", "https://startupbot.ai/en/privacy"].includes(brand.policies?.privacy_policy),
+      "model_terms_required");
+  }
   return id;
 }
 
@@ -82,6 +90,9 @@ async function payment(api, id, {verifyPass, retainHeldPeriod = false} = {}) {
   return {
     id: p.payment_id, currency: p.currency, subscription, customer: p.customer.customer_id,
     session: p.checkout_session_id, order: p.metadata?.order,
+    ...(p.charge_type === "new" && p.terms_accepted === true && {
+      consent: { at: p.terms_accepted_at, policies: p.accepted_policies },
+    }),
     amount: p.total_amount - tax, tax, start: Date.parse(period.starts_at), end: Date.parse(period.ends_at),
     ...(p.charge_type === "plan_change" && p.metadata?.upgrade ? { upgrade: p.metadata.upgrade } : {}),
     ...(p.charge_type === "plan_change" || p.discount_id || p.discounts?.length ? {
@@ -130,21 +141,46 @@ export function dodoReceipts(config, api) {
   };
 }
 
+// Called inside a ledger transaction, only for the exact merchant and
+// payment returned by the provider. A late GET can race a completed grant.
+export function recordDodoAdjustment(s, merchant, id) {
+  s.run("INSERT OR IGNORE INTO dodo_adjustments_seen VALUES(?,?)", merchant, id);
+  const payment = "dodo:" + id;
+  if (s.get("SELECT 1 FROM grants WHERE payment=?", payment) &&
+      s.run("INSERT OR IGNORE INTO ai_adjustment_holds(payment,event) VALUES(?,?)", payment, "readback:" + payment).changes)
+    s.freezeInTransaction(payment, "provider_adjustment");
+}
+
 export function dodoBilling(s, config, api) {
   check(s.environment === config.environment, "wrong_environment");
   dodoCatalog(config);
+  // A status read may precede settlement, or the provider may later serve
+  // an older receipt. Evidence alone never binds an upgrade or freezes a
+  // grant. Promote it to a hold only after validating the exact transaction.
+  s.db.exec("CREATE TABLE IF NOT EXISTS dodo_adjustments_seen(merchant TEXT, payment TEXT, PRIMARY KEY(merchant,payment))");
+  const receipt = async id => {
+    const p = await api.payment(id);
+    // A contradictory status (even "requires_payment_method") must not
+    // erase adjustment evidence. This cannot prove a successful payment.
+    if (p.payment_id === id && p.business_id === api.businessId &&
+        (p.refund_status || p.refunds?.length || p.disputes?.length))
+      s.ledger.tx(() => recordDodoAdjustment(s, api.businessId, id));
+    return p;
+  };
   const billing = hostedBilling(s, {
     ...dodoReceipts(config, api),
-    payment: (id) => payment(api, id, {verifyPass: s.verifyLegacyPass, retainHeldPeriod: true}),
+    adjustmentSeen: id => !!s.get("SELECT 1 FROM dodo_adjustments_seen WHERE merchant=? AND payment=?", api.businessId, id),
+    payment: id => payment({businessId: api.businessId, payment: receipt}, id,
+      {verifyPass: s.verifyLegacyPass, retainHeldPeriod: true}),
     canSchedule: plan => plan.version === "ai-v2" && (!!plan.price ||
       commercialPlans.some(p => p.id === plan.id && p.amount === plan.amount)),
-    offer: (plan) => verifyDodoOffer(api, config, plan),
+    offer: (plan, owner) => verifyDodoOffer(api, config, plan, s.hostedTermsRequired?.(owner)),
     start: ({ order, email, product, customerId, discountCode }) => api.checkout({
       productId: product, metadata: { order }, email, customerId, idempotencyKey: order, discountCode,
       returnUrl: config.origin + "/?checkout=returned",
     }),
-    async session(id) {
-      const status = await api.checkoutStatus(id);
+    async session(id, expireOrder) {
+      const status = await api.checkoutStatus(id, expireOrder ? {expireOrder} : undefined);
       return {
         paid: status.payment_status === "succeeded" ? status.payment_id : null,
         processing: !["failed", "cancelled"].includes(status.payment_status) ? status.payment_id : null,
@@ -156,15 +192,27 @@ export function dodoBilling(s, config, api) {
     discount: (q, customer) => api.upgradeDiscount(q, customer),
     previewUpgrade: (id, q) => api.previewUpgrade(id, q),
     upgrade: (id, q) => api.upgrade(id, q),
-    upgradePayment: (id, key) => api.upgradePayment(id, key),
-    async failedUpgrade(id, q, customer, subscription) {
-      const p = await api.payment(id);
-      return p.subscription_id === subscription && p.customer?.customer_id === customer &&
+    upgradePayments: (id, key, observe) => api.upgradePayments(id, key, (payment, state, adjustment) => {
+      if (adjustment) s.ledger.tx(() => recordDodoAdjustment(s, api.businessId, payment));
+      observe?.(payment, state, adjustment);
+    }),
+    async upgradeStatus(id, q, customer, subscription, observe) {
+      const p = await receipt(id);
+      // A lost link is looked up only via upgradePayments, which matches
+      // subscription, charge type and upgrade request before returning IDs.
+      // The individual receipt may lag that list. Protect this buyer's
+      // pending payment without binding it or relaxing settlement below.
+      if ((q.linkPayment === id || q.linkPayment === "") && p.payment_id === id &&
+        p.business_id === api.businessId && typeof p.status === "string") observe(p.status);
+      check(p.payment_id === id && p.business_id === api.businessId &&
+        p.subscription_id === subscription && p.customer?.customer_id === customer &&
         p.charge_type === "plan_change" && p.metadata?.upgrade === q.request && p.metadata?.order === q.orderId &&
         p.currency === "USD" && p.total_amount === q.amount + q.tax && (p.tax ?? 0) === q.tax &&
         (p.discount_id ?? p.discounts?.[0]?.discount_id ?? null) === q.discountId &&
         !p.is_multi_subscription && p.subscription_ids?.length === 1 && p.subscription_ids[0] === subscription &&
-        ["failed", "cancelled"].includes(p.status);
+        (!p.discounts || (Array.isArray(p.discounts) && p.discounts.length <= 1 &&
+          p.discounts.every(d => d.discount_id === q.discountId))) && typeof p.status === "string", "upgrade_review");
+      return p.status;
     },
     schedule: (id, product, key) => api.schedulePlan(id, product, key),
     keep: (id, key) => api.keepPlan(id, key),

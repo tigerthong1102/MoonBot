@@ -3,6 +3,7 @@ import {createRequire} from 'node:module';
 import {test} from 'node:test';
 import {pathToFileURL} from 'node:url';
 import registry from '../../shared/localization/registry.json' with {type:'json'};
+import labels from './catalog-copy.json' with {type:'json'};
 import messages from './benefits.json' with {type:'json'};
 import {benefitsLocale, upcomingPlan} from './benefits.mjs';
 import page from './page.mjs';
@@ -16,14 +17,36 @@ async function markup(url, language = '') {
   return res.text();
 }
 
+test('the selected catalog locale determines the checkout language even when the browser prefers another one', async () => {
+  for(const [tag,browser,expected] of [['vi-VN','en-US','vi'],['fr','vi-VN','en'],['vi','fr','vi']]){
+    const html=await markup(root+'?lang='+tag,browser);
+    assert.ok(html.includes('?lang='+expected+'&amp;plan=plus'),tag);
+    assert.ok(html.includes('?lang='+expected+'&amp;view=credits'),tag);
+  }
+});
+
 test('benefits.json renders all 69 billing languages with future benefits only on qualifying cards', async () => {
   assert.equal(Object.keys(messages).length,69);
   assert.equal(registry.length,69);
+  assert.deepEqual(Object.keys(labels),registry.map(({id})=>id==='zh'?'zh-cn':id));
+  const placeholders = s => (s.match(/\{[a-z]+\}/g) || []).sort();
   for (const {id,tag,dir} of registry) {
     const key = id === 'zh' ? 'zh-cn' : id;
     assert.equal(benefitsLocale(id),key);
     assert.equal(benefitsLocale(tag),key);
-    const html = await markup(root+'?lang='+key);
+    const dict=labels[key];
+    assert.deepEqual(Object.keys(dict).sort(),Object.keys(labels.en).sort(),key);
+    for(const [field,value] of Object.entries(dict)) {
+      assert.ok(value.trim().length>0 && !/[<>]/.test(value) && [...value].every(ch=>ch.charCodeAt(0)>=32),key+' '+field);
+      assert.deepEqual(placeholders(value),placeholders(labels.en[field]),key+' '+field);
+    }
+    const response=await page.fetch(new Request(root+'?lang='+key));
+    assert.equal(response.headers.get('content-language'),tag);
+    const html=await response.text();
+    assert.ok(html.includes('<html lang="'+tag+'" dir="'+dir+'">'),key);
+    assert.ok(html.includes('>'+dict.title.replaceAll('&','&amp;').replaceAll('"','&quot;')+'<'),key);
+    assert.ok(html.includes('aria-label="'+dict.language.replaceAll('&','&amp;').replaceAll('"','&quot;')+'"'),key);
+    assert.ok(!html.split('<script')[0].includes('undefined'),key);
     const cards=html.split('<article>').slice(1).map(part=>part.split('</article>')[0]);
     assert.equal(cards.length,6);
     assert.equal(messages[key].length,6);
@@ -43,6 +66,35 @@ test('benefits.json renders all 69 billing languages with future benefits only o
   }
 });
 
+test('each price tier reuses the matching Ken gallery image even when mobile reorders cards',async t=>{
+  const mapping = {Starter:'mouse',Plus:'buffalo',Pro:'tiger',Super:'cat',Max:'dragon',Ultra:'snake'};
+  const gallery = 'https://app.startupbot.ai/animals/';
+  for (const width of [390,1366]) {
+    const {d}=await openPage(t,'?lang=vi',width);
+    const cards=[...d.querySelectorAll('article')];
+    const names=Object.keys(mapping);
+    assert.deepEqual(cards.map(card=>card.querySelector('h2').textContent.trim()),
+      width===390?names:[...names.slice(3),...names.slice(0,3)]);
+    for(const card of cards) {
+      const name=card.querySelector('h2').textContent.trim();
+      const image=card.querySelector('h2 img.ken');
+      const file='animal-'+mapping[name]+'.png';
+      assert.equal(image.getAttribute('data-src'),gallery+file);
+      assert.equal(image.getAttribute('alt'),'');
+      assert.equal(new URL(card.querySelector('.choice').href).searchParams.get('plan'),name.toLowerCase());
+    }
+  }
+});
+
+test('switching catalog language while viewing invoices stays in billing',async t=>{
+  const {w,d,navigations}=await openPage(t,'?lang=fr&entry=web#billing');
+  const picker=d.querySelector('#benefitLanguage');
+  assert.equal(picker.closest('[hidden]'),null);
+  picker.value='zh-cn';
+  picker.dispatchEvent(new w.Event('change'));
+  assert.deepEqual(navigations,[root+'?lang=zh-cn&entry=web#billing']);
+});
+
 test('explicit choices win, locale aliases and browser preferences can select the benefits independently', async () => {
   assert.equal(benefitsLocale('vi','es-ES'),'vi');
   assert.equal(benefitsLocale('zh-Hant-HK'),'zh-tw');
@@ -53,7 +105,7 @@ test('explicit choices win, locale aliases and browser preferences can select th
   assert.equal(benefitsLocale('constructor','zu;q=0'),'en');
   const html = await markup(root+'?lang=bad','fr-CA, en;q=0.5');
   assert.ok(html.includes(messages.fr[1]));
-  assert.match(html,/<html lang="en">/);
+  assert.match(html,/<html lang="fr" dir="ltr">/);
 });
 
 async function openPage(t, path, width=360) {
@@ -97,7 +149,12 @@ test('each plan has a direct purchase link, comparison, unique descriptions and 
   assert.ok(d.querySelector('.catalogTools a[href="#credits"]'));
   assert.ok(d.querySelector('footer a[href$="/terms/"]'));
   assert.doesNotMatch(d.body.innerText,/Not yet available|Cancellation policy/);
-  assert.match(d.querySelector('details').textContent,/Monthly subscriptions renew until cancelled/);
+  const invoice=d.querySelector('details.invoice-help');
+  assert.match(invoice.textContent,/Business invoice/);
+  assert.match(invoice.querySelector('details').textContent,/EIN/);
+  const renewal=Array.from(d.querySelectorAll('details')).find(item=>
+    item.querySelector('summary')?.textContent==='Renewal and cancellation');
+  assert.match(renewal.textContent,/Monthly subscriptions renew automatically until you cancel/);
 });
 
 for (const [lang,entry] of [['vi',''],['en','&entry=web']]) {
@@ -107,8 +164,8 @@ for (const [lang,entry] of [['vi',''],['en','&entry=web']]) {
     const {w,d,navigations} = await openPage(t,base+'#billing');
     const buy = d.querySelector('#extraCredit a');
     assert.equal(buy.href,expected);
-    assert.equal(buy.textContent,lang==='vi'?'Mua thêm Startup AI Credit':'Buy Startup AI Credit');
-    assert.match(d.querySelector('#extraCredit').textContent,lang==='vi'?/Từ 10 USD/:/From \$10/);
+    assert.equal(buy.textContent,lang==='vi'?'Mua Startup AI Credit':'Buy Startup AI Credit');
+    assert.match(d.querySelector('#extraCredit').textContent,lang==='vi'?/Từ \$10/:/From \$10/);
     assert.equal(d.querySelector('#account').hidden,false);
     assert.equal(d.querySelectorAll('a[href*="view=credits"]').length,1);
     assert.equal(buy.closest('details,[hidden]'),null);
@@ -135,7 +192,9 @@ test('the benefits picker preserves the web entry and checkout only receives its
   assert.deepEqual(Array.from(picker.querySelectorAll('option[selected]'), o => o.value), ['ar']);
   assert.equal(d.querySelector('.benefits').dir,'rtl');
   assert.equal(d.querySelector('#buyCredit').closest('details,[hidden]'),null);
-  d.querySelector('article button[aria-label="Compare Plus"]').click();
+  const compare=d.querySelectorAll('article button.compareAction')[1];
+  assert.equal(compare.getAttribute('aria-label'),labels.ar.compare.replace('{plan}','Plus'));
+  compare.click();
   assert.equal(d.querySelector('#continue').href,root+'?lang=en&plan=plus&entry=web');
   d.querySelector('.close').click();
   picker.value='fr';
@@ -148,6 +207,7 @@ test('only the app catalog permits same-origin current-plan reads',async()=>{
   for(const host of ['app.startupbot.ai','startupbot.ai','billing.startupbot.ai']){
     const response=await page.fetch(new Request('https://'+host+'/billing'));
     const policy=response.headers.get('content-security-policy');
+    assert.match(policy,/img-src https:\/\/startupbot\.ai https:\/\/app\.startupbot\.ai\/animals\/;/);
     assert.match(policy,/default-src 'none'/);
     const connect=policy.split(';').map(x=>x.trim()).filter(x=>x.startsWith('connect-src'));
     assert.deepEqual(connect,host==='app.startupbot.ai'?["connect-src 'self'"]:[]);

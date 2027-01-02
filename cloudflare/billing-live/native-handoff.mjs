@@ -13,11 +13,18 @@ const issuer = 'https://startupbot-accounts.startupbot-pilot-038904.workers.dev/
 const lifetime = 10*60*1000;
 
 export async function issueHandoff(env,user,token,body){
-  if(!body || typeof body!=='object'||Object.keys(body).length!==2 ||
+  if(!body || typeof body!=='object'||Object.keys(body).some(k=>!['target','lang','intent'].includes(k))||
      !targets.has(body.target)||!['en','vi'].includes(body.lang))return json({error:'selection'},400);
+  const {intent}=body;
+  if(intent!==undefined){
+    const price=id=>catalog.find(p=>p.name.toLowerCase()===id)?.cents;
+    const prior=typeof intent==='string'&&/^upgrade:([a-z]+):[0-9]{13}$/.exec(intent);
+    if(!price(body.target)||(intent!=='buy'&&!(prior&&price(prior[1])<price(body.target))))
+      return json({error:'selection'},400);
+  }
   if(!env.MONTHLY||!env.SEAL||!admitted(env,user.email))return json({error:'unavailable'},503);
   const code=randomKey();
-  const ok=await ledger(env).issueLink(digest(code),{id:user.id,email:user.email,token,target:body.target,lang:body.lang});
+  const ok=await ledger(env).issueLink(digest(code),{id:user.id,email:user.email,token,target:body.target,lang:body.lang,intent});
   if(!ok)return json({error:'wait'},429);
   return json({code});
 }
@@ -84,7 +91,7 @@ export async function claimHandoff(env,code,browserUser){
   if(!grant)return null;
   if(browserUser!==null&&grant.id!==browserUser)return {conflict:true};
   if(!await verify(env,grant,browserUser))return null;
-  return {proof,ends:grant.ends,target:grant.target,lang:grant.lang};
+  return {proof,ends:grant.ends,target:grant.target,lang:grant.lang,intent:grant.intent};
 }
 
 function permits(target,action,input){
@@ -99,7 +106,8 @@ export async function nativeCustomer(env,proof,browserUser,action,input,deadline
   if(!validKey(proof)||!Number.isSafeInteger(deadline)||deadline<=Date.now())return json({error:'expired'},401);
   const grant=await ledger(env).readLink(digest(proof));
   if(!grant)return json({error:'expired'},401);
-  if(!permits(grant.target,action,input))return json({error:'selection'},403);
+  if(!permits(grant.target,action,input)||
+     (action==='checkout'&&input.atDodo===true&&grant.intent!=='buy'))return json({error:'selection'},403);
   const order={...grant,ends:Math.min(grant.ends,deadline)};
   const again=()=>verify(env,order,browserUser);
   const user=await again();

@@ -129,6 +129,7 @@ describe("Ken, every person's helper", () => {
     expect(starterAnimals()).toContain(animalSpecies(maus?.mascotBody));
     expect(boot(store)?.mascotBody).toBe(maus?.mascotBody);
     expect(intros(again, maus)).toHaveLength(1);
+    expect(intros(again, maus)[0]).toMatchObject({ kenWelcome: true, helperIntro: true });
   });
 
   it("leaves a Team Cloud member's Amy uncrowned: only its person's own requests reach a bot everyone sees, and it manages none", () => {
@@ -214,7 +215,7 @@ describe("Ken, every person's helper", () => {
     expect(store.bot(maus.id)?.chiefOfStaff).toBeFalsy();
     expect(briefChief(store)?.id).toBe(maus.id);
     expect(intros(store, maus)[0]?.text).toContain("your helper for everything here");
-    expect(intros(store, maus)[0]?.text).toContain("keep an eye on your day");
+    expect(intros(store, maus)[0]?.text).toMatch(/keep an eye on your day\.$/);
     expect(intros(store, maus)[0]?.text).not.toContain("Chief of Staff");
   });
 
@@ -360,7 +361,7 @@ describe("Ken, every person's helper", () => {
     expect(ada).toMatchObject({ name: "Amy", defaultBot: { person: "ada@example.com" }, visibility: { people: ["ada@example.com"] } });
     expect(bea).toMatchObject({ defaultBot: { person: "bea@example.com" }, visibility: { people: ["bea@example.com"] } });
     expect(ada.chiefOfStaff).toBeFalsy();
-    expect(intros(store, ada)[0]?.text).toContain("On Acme, I'm here for you and look after your own bots.");
+    expect(intros(store, ada)[0]?.text).toMatch(/On Acme, I'm here for you and look after your own bots\.$/);
     expect(intros(store, ada)[0]?.text).not.toContain("keep an eye on your day");
     expect(store.bots).toHaveLength(3);
   });

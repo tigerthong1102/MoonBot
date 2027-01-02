@@ -150,6 +150,7 @@ internal class PlusDraft(private val session: Session, private val owner: Mobile
 
 internal class PlusSources(
     val saved: PhoneModelSummary?, val direct: () -> Unit, val connect: () -> Unit, val idle: () -> Boolean = { true },
+    val retainedPlan: State<PlanConversation?>? = null,
     val verify: suspend (PhoneModelSummary, () -> Boolean) -> Boolean = { _, _ -> false },
     val openVerified: (PhoneModelSummary) -> Unit = {},
 )
@@ -334,7 +335,7 @@ internal fun PlusComposer(
                     val connections by session.connections.collectAsState()
                     if (connections.any { !it.isMobileAccount }) {
                         val status by session.status.collectAsState()
-                        val desktop = rememberHomeDesktop(session, plan.scope.clientEpoch, status, current) {
+                        val desktop = rememberHomeDesktop(session, plan.scope.clientEpoch, status, current, sources.retainedPlan) {
                             editable && draft.text.isBlank() && draft.files.isEmpty() && sources.idle()
                         }
                         LinkedComputerButton(desktop)

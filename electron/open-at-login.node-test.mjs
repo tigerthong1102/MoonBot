@@ -141,3 +141,24 @@ test("a build that cannot add a login item offers no switch and changes nothing"
   assert.deepEqual(await handlers.get("open-at-login:set")({}, "yes"), { available: true, on: false }, "only a real true turns it on");
   assert.equal(redraws, 3, "the app menu's item is drawn again after each change");
 });
+
+test("Mac App Store omits login items without disturbing settings from a direct install", async t => {
+  const home = await temp(t);
+  const app = fakeApp({ openAtLogin: true });
+  app.wasOpenedAtLogin = true;
+  process.mas = true;
+  t.after(() => { delete process.mas; });
+  const file = path.join(home, "login.json");
+  const login = createOpenAtLogin({ app, file, home, platform: "darwin" });
+  login.whenChosen(() => assert.fail("No login item available"));
+  assert.equal(login.available(), false);
+  assert.equal(login.chosen(), false);
+  assert.equal(login.starts(), false);
+  assert.equal(login.startedHidden(), false);
+  login.choose(false);
+  login.follow(false);
+  login.homeAdd();
+  login.homeRelease();
+  assert.equal(app.getLoginItemSettings().openAtLogin, true);
+  assert.equal(existsSync(file), false);
+});

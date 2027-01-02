@@ -99,6 +99,15 @@ final class NativeAccountLoginTests: XCTestCase {
         return try JSONDecoder().decode(CompanionClient.MobileDevice.self, from: Data(raw.utf8))
     }
 
+    func testAuthenticatorOnlyNormalizesExactlySixDecimalDigits() {
+        for value in ["۰۱۲۳۴۵", "０１２３４５", "٠1۲３4۵", "012345"] {
+            XCTAssertEqual(NativeAccountLogin.normalizedFactor(value), "012345")
+        }
+        for recovery in ["", "backup-۰۱۲۳۴۵", "۰۱۲a۴۵", "０１２３４", "０１２３４５６", "۰۱۲۳۴²", " ۰۱۲۳۴۵ "] {
+            XCTAssertEqual(NativeAccountLogin.normalizedFactor(recovery), recovery)
+        }
+    }
+
     func testInvitationFollowsEmailCodeOnly() async throws {
         let api = login()
         let email = "user@example.invalid"

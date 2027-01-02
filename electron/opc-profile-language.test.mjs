@@ -61,7 +61,7 @@ it("includes every Ken label and preserves its placeholders in every registered 
   const source=nativeText.kenLabels("en").en;
   const fields=Object.keys(source);
   expect(fields).toEqual(expect.arrayContaining([
-    "kenGoal.company.replacePrivate","kenGoal.company.warning","kenGoal.company.privacy","kenGoal.company.introPrivate","kenGoal.company.save",
+    "kenGoal.company.export","kenGoal.company.chooseFile","kenGoal.company.replacePrivate","kenGoal.company.warning","kenGoal.company.privacy","kenGoal.company.introPrivate","kenGoal.company.save",
     "kenGoal.lead.start","kenGoal.skillPrivacy","kenGoal.scopeLaw","kenGoal.roomNote","kenGoal.cash.caution",
   ]));
   const variables=text=>(text.match(/\{[^{}]+\}/gu)??[]).sort();

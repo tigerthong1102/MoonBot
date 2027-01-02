@@ -4,6 +4,9 @@ import {mobileTranscript} from "../../apps/ai-pilot/account-transcript.mjs";
 export {currentTurn,replyAccountTranscript} from "../../apps/ai-pilot/account-reply.mjs";
 
 export class MobileTranscripts extends WorkerEntrypoint {
+  company(identity,input) {
+    return this.env.GATEWAY.getByName("owned-issuer-v1").companyProfile(identity,input);
+  }
   reply(identity,input) {
     return this.env.GATEWAY.getByName("owned-issuer-v1").replyAccountTranscript(identity,input);
   }

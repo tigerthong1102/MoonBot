@@ -82,10 +82,19 @@ enum AgentDirectory {
     }
 
     static func qualifiers(_ entries: [(id: String, name: String, section: String?)]) -> [String: String] {
+        func key(_ name: String) -> String { name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+        let groups = Dictionary(grouping: entries, by: { key($0.name) })
+        var reserved = Set(groups.keys)
         var labels: [String: String] = [:]
-        for group in Dictionary(grouping: entries, by: { $0.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }).values where group.count > 1 {
-            for (index, entry) in group.sorted(by: { $0.id < $1.id }).enumerated() {
-                labels[entry.id] = ["#\(index + 1)", entry.section].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+        for (name, group) in groups.filter({ $0.value.count > 1 }).sorted(by: { $0.key < $1.key }) {
+            var number = 0
+            for entry in group.sorted(by: { $0.id < $1.id }) {
+                var label: String
+                repeat {
+                    number += 1
+                    label = ["#\(number)", entry.section].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+                } while !reserved.insert(name + " · " + key(label)).inserted
+                labels[entry.id] = label
             }
         }
         return labels
@@ -143,7 +152,6 @@ struct ChatListView: View {
     @State private var creatingBot = false
     @State private var showingNewSection = false
     @State private var directoryRevision: UUID?
-    @State private var companyWorkspace: AccountWorkspaceScope?
     @State private var expandedBots = Set<String>()
     @State private var collapsedDepartments = Set<String>()
     @State private var collapsedFolders = Set<String>()
@@ -272,9 +280,6 @@ struct ChatListView: View {
             .onChange(of: session.accountWorkspaceIdentity) { _, identity in
                 accountDirectory.updateIdentity(identity)
                 accountAgentSheet = nil; accountGroupSheet = nil
-            }
-            .onChange(of: session.homeCompanyIdentity) { _, identity in
-                if companyWorkspace?.identity != identity { companyWorkspace = nil }
             }
             .onChange(of: directoryAvailable) { _, available in
                 if !available { directoryRevision = nil }
@@ -565,7 +570,6 @@ struct ChatListView: View {
 
     private var homeIsVisible: Bool {
         tab == .home && path.isEmpty && searchOrigin == nil && homeImport == nil
-            && companyWorkspace == nil
             && !session.pairingRequested && !showingTwin && !showingUpdates && managingThreads == nil
             && accountAgentSheet == nil && accountGroupSheet == nil && !creatingBot && !showingNewGroup && !showingNewSection
     }
@@ -578,12 +582,7 @@ struct ChatListView: View {
     private var homePage: some View {
         Group {
             if let connection = session.connection, !awaitingWorkspace {
-                HomeChats(checkedPlan: $checkedHomePlan, store: ThreadShortcuts(connection), canSwitch: { canSwitchFromHome }) { scope in
-                    guard homeIsVisible, scope == session.homeCompanyScope, iconPhase == .active else { return }
-                    homeSpeech.stop()
-                    homeComposerFocused = false
-                    companyWorkspace = scope
-                }
+                HomeChats(checkedPlan: $checkedHomePlan, store: ThreadShortcuts(connection), canSwitch: { canSwitchFromHome })
             } else {
                 GeometryReader { geometry in
                     ScrollView {
@@ -610,11 +609,6 @@ struct ChatListView: View {
             } else {
                 HomeChatStarter(focused: $homeComposerFocused, importing: $homeImport, draft: $homeDraft,
                                 draftContext: $homeDraftContext, connectApps: { tab = .connect }) { path.append($0) }
-            }
-        }
-        .sheet(item: $companyWorkspace) { scope in
-            if scope.identity == session.homeCompanyIdentity {
-                CompanyWorkspaceView(identity: scope.identity)
             }
         }
     }

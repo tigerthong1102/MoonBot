@@ -123,6 +123,9 @@ button:disabled {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
+#login input:not(:focus-visible) {
+  border-color: var(--color-ink-secondary);
+}
 #login label, #login button {
   font-size: 15px;
 }
@@ -371,21 +374,10 @@ dialog summary { min-height: 44px; padding-block: .65rem; cursor: pointer; }
     overflow-y: auto;
   }
 }
-#methods:not([hidden]) {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
-  gap: 8px;
-}
-#methods button[aria-pressed="true"] {
-  box-shadow: inset 0 0 0 2px var(--color-focus);
-  font-weight: 650;
-}
-
 #compose.direct #preferences svg.locked { display: none; }
 #sharePrompt { max-width: min(26rem, 94vw); }
 #sharePrompt button { min-height: 44px; white-space: normal; }
 #sharePrompt h2 { font-size: 1.1rem; }
-#methods button { white-space: normal; min-height: 44px; }
 
 #webHistoryRows {
   display: grid;

@@ -67,8 +67,15 @@ export function bundleNotices(ids) {
 export const rendererNotices = {
   name: "startupbot-renderer-notices",
   apply: "build",
-  generateBundle() {
+  generateBundle(_options, bundle) {
+    const inputs = new Set(this.getModuleIds());
+    // Rollup does not include copied assets in the renderer's module graph.
+    for (const asset of Object.values(bundle)) {
+      if (asset.type === "asset" && asset.fileName.startsWith("zalo/")) {
+        for (const file of asset.originalFileNames) inputs.add(file);
+      }
+    }
     this.emitFile({ type: "asset", fileName: "licenses/THIRD_PARTY_NOTICES.txt", source: distributionNotices() });
-    this.emitFile({ type: "asset", fileName: "licenses/renderer-components.json", source: bundleNotices(this.getModuleIds()) });
+    this.emitFile({ type: "asset", fileName: "licenses/renderer-components.json", source: bundleNotices(inputs) });
   },
 };

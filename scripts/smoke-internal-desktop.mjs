@@ -1,5 +1,6 @@
+import { captureHandoff, recordRendererError } from "./smoke-desktop-renderer.mjs";
 import { desktopSmokeClaudeSdk } from "./smoke-desktop-provider.mjs";
-import { openConfiguredChat, openNotificationSettings } from "./smoke-desktop-onboarding.mjs";
+import { baselineBrowser, openConfiguredChat, openNotificationSettings } from "./smoke-desktop-onboarding.mjs";
 import assert from "node:assert/strict";
 import { verifyDesktopRuntime } from "./verify-desktop-runtime.mjs";
 import { spawn, execFileSync } from "node:child_process";
@@ -10,7 +11,7 @@ import { createDesktopSmokeFixture, freePort, freePortExcept, removeDesktopSmoke
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { desktopSmokeNetwork } from "./desktop-smoke-network.mjs";
+import { blockExternalHosts, waitForChatFrame, checkAccountBridge, checkSmokeNetwork, installedAccount } from "./desktop-account-smoke.mjs";
 import { smokeDesktopRestart, waitPortClosed } from "./smoke-desktop-restart.mjs";
 import { smokeGroupUsernames } from "./smoke-group-usernames.mjs";
 import { captureWindowsFixtureWindows, smokeWindowsQuit } from "./smoke-windows-quit.mjs";
@@ -21,16 +22,19 @@ assert(!baseline || values["create-upgrade-fixture"], "--baseline-source require
 const root = baseline ? path.resolve(baseline) : path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 assert(values.app, "--app must name the packaged application");
 const app = path.resolve(values.app);
+const browserResource = baseline ? baselineBrowser(root) : "browser-automation";
+const legacyWelcome = browserResource === "browser-engine";
 const mac = process.platform === "darwin";
 const resources = mac ? path.join(app, "Contents", "Resources") : path.join(path.dirname(app), "resources");
 const executable = mac ? path.join(app, "Contents", "MacOS", "StartupBot") : app;
 const evidence = path.resolve(values.output ?? path.join(root, "release", "internal", "smoke"));
 mkdirSync(evidence, { recursive: true });
 assert(existsSync(executable), "The packaged executable is missing");
-for (const entry of ["app.asar", "server/index.js", "ui/index.html", baseline ? "browser-engine/manifest.json" : "browser-automation/manifest.json", "licenses/OpenMausBot-LICENSE.txt", "licenses/OpenMausBot-NOTICE.txt"]) {
+for (const entry of ["app.asar", "server/index.js", "ui/index.html", browserResource + "/manifest.json", "licenses/OpenMausBot-LICENSE.txt", "licenses/OpenMausBot-NOTICE.txt"]) {
   assert(existsSync(path.join(resources, entry)), `Missing packaged resource: ${entry}`);
 }
 if (!baseline) verifyDesktopRuntime(path.join(resources, "app.asar"), root);
+const account = baseline ? null : await installedAccount(path.join(resources, "app.asar"));
 for (const [family, notice] of [["geist", "Geist"], ["geist-mono", "Geist-Mono"], ["inter", "Inter"]]) {
   const original = readFileSync(path.join(root, "node_modules", "@fontsource-variable", family, "LICENSE"));
   assert.deepEqual(readFileSync(path.join(resources, "licenses", `${notice}-OFL.txt`)), original, `Font notice mismatch: ${family}`);
@@ -55,7 +59,8 @@ const home = path.join(fixture, "home");
 const data = path.join(home, ".startupbot");
 const profile = path.join(fixture, "electron-profile");
 mkdirSync(data, { recursive: true });
-mkdirSync(profile, { recursive: true });
+mkdirSync(profile);
+writeFileSync(path.join(profile, "desktop-prefs.json"), JSON.stringify({ language: "en" }), { flag: "wx" });
 const legacy = path.join(home, ".openmausbot");
 mkdirSync(legacy);
 const sentinel = path.join(legacy, "do-not-modify.txt");
@@ -81,7 +86,7 @@ async function until(read, label, ms = 90_000) {
   const deadline = Date.now() + ms;
   let last;
   while (Date.now() < deadline) {
-    try { const value = await read(); if (value) return value; } catch (error) { last = error; }
+    try { const value = await read(); if (value) return value; last = undefined; } catch (error) { last = error; }
     await new Promise(resolve => setTimeout(resolve, 250));
   }
   throw new Error(`Timed out waiting for ${label}${last ? `: ${last.message}` : ""}`);
@@ -94,7 +99,7 @@ const env = { PATH: process.env.PATH, HOME: mac ? process.env.HOME : home, USERP
   APPDATA: path.join(home, "AppData", "Roaming"), LOCALAPPDATA: path.join(home, "AppData", "Local"),
   XDG_CONFIG_HOME: path.join(home, ".config"), XDG_CACHE_HOME: path.join(home, ".cache"),
   OMB_COMPANION_DIR: path.join(fixture, "phones"), OMB_COMPANION_BONJOUR: "0", OMB_DATA_DIR: data, OMB_SMOKE_HOME: home, OMB_PORT: String(port), OMB_WEBHOOK_PORT: String(webhook),
-  STARTUPBOT_CLAUDE_AGENT_SDK_DIR: baseline ? path.join(root, "node_modules", "@anthropic-ai", "claude-agent-sdk") : desktopSmokeClaudeSdk(root),
+  STARTUPBOT_CLAUDE_AGENT_SDK_DIR: legacyWelcome ? path.join(root, "node_modules", "@anthropic-ai", "claude-agent-sdk") : desktopSmokeClaudeSdk(root),
   OMB_SMOKE_TEST: "1", OMB_SMOKE_KEEP_OPEN: "1", OMB_SMOKE_CUA: "0",
   ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot, WINDIR: process.env.SystemRoot } : {}),
   ...(process.env.TEMP ? { TEMP: process.env.TEMP, TMP: process.env.TEMP } : {}),
@@ -103,7 +108,8 @@ if (process.platform === "win32") for (const folder of [env.APPDATA, env.LOCALAP
 const args = [`--user-data-dir=${profile}`, `--remote-debugging-port=${debug}`, "--remote-debugging-address=127.0.0.1", "--no-first-run"];
 if (inspect) args.push(`--inspect=127.0.0.1:${inspect}`);
 const netLog = path.join(fixture, "chromium-netlog.json");
-if (mac) args.push(`--log-net-log=${netLog}`);
+if (mac || account?.issuer) args.push(`--log-net-log=${netLog}`);
+args.push(blockExternalHosts);
 const child = spawn(executable, args, { cwd: fixture, env, stdio: ["ignore", "pipe", "pipe"] });
 let output = "";
 const launchLog = path.join(evidence, "desktop-smoke.log");
@@ -135,8 +141,7 @@ try {
   const pending = new Map();
   socket.addEventListener("message", event => {
     const message = JSON.parse(String(event.data));
-    if (message.method === "Runtime.exceptionThrown") rendererErrors.push({ kind: "exception", detail: message.params?.exceptionDetails?.text ?? "unknown" });
-    if (message.method === "Inspector.targetCrashed") rendererErrors.push({ kind: "renderer-crash" });
+    recordRendererError(rendererErrors, message);
     if (message.method === "Network.requestWillBeSent") {
       const url = new URL(message.params.request.url);
       if (url.origin === `http://127.0.0.1:${port}` && url.pathname === "/api/events" && url.searchParams.get("window") === "1" && url.searchParams.get("frames") === "thread") eventStreams.set(message.params.requestId, { opened: false, closed: false, failed: false, frames: 0, hello: false });
@@ -166,7 +171,9 @@ try {
   });
   restoreNetwork = () => cdp("Fetch.disable");
   const evaluate = async expression => {
-    const result = await cdp("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+    const source = new Error().stack?.split("\n")[2]?.match(/((?:smoke-[a-z-]+|desktop-account-smoke)\.mjs:\d+:\d+)/)?.[1];
+    const result = await cdp("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true })
+      .catch(error => { throw new Error("Renderer evaluation at " + (source ?? "unknown step") + ": " + error.message, { cause: error }); });
     if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
     return result.result.value;
   };
@@ -181,7 +188,8 @@ try {
   await cdp("Runtime.enable");
   await cdp("Inspector.enable");
   await cdp("Network.enable");
-  await until(() => evaluate("Boolean(window.ogb?.getCapabilities && document.readyState === 'complete')"), "the preload bridge");
+  await waitForChatFrame(until, cdp, evaluate, legacyWelcome);
+  if (account) report.account = await checkAccountBridge(account, evaluate);
   const request = (route, body, method = "POST") => evaluate(`(async()=>{const r=await fetch(${JSON.stringify(route)},${JSON.stringify(body === undefined ? {} : { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) })});return {status:r.status,body:await r.json()};})()`);
   const health = await request("/api/health");
   assert.equal(health.status, 200);
@@ -196,7 +204,7 @@ try {
   const catalog = await request("/api/instances");
   assert.equal(catalog.status, 200); assert(JSON.stringify(catalog.body).includes("Internal package fixture"));
   try {
-    await openConfiguredChat({ baseline, evaluate, until });
+    await openConfiguredChat({ baseline: legacyWelcome, evaluate, until });
   } catch (error) {
     const { body } = await request("/api/instances");
     const snapshot = body.instances?.find(item => item.instanceId === "claude")?.snapshot;
@@ -204,7 +212,7 @@ try {
     throw error;
   }
   const helperText = await evaluate("document.body.innerText");
-  assert.match(helperText, baseline ? /\bStartupBot\b/ : /\bKen\b/);
+  assert.match(helperText, legacyWelcome ? /\bStartupBot\b/ : /\bKen\b/);
   assert.doesNotMatch(helperText, /\b(?:OpenMausBot|MausBot)\b/);
   const helperScreenshot = await cdp("Page.captureScreenshot", { format: "png" });
   writeFileSync(path.join(evidence, "startupbot-helper.png"), Buffer.from(helperScreenshot.data, "base64"));
@@ -261,7 +269,7 @@ try {
   await until(() => evaluate(`Boolean(${lightRadio})`), "the light appearance choice");
   await evaluate(`(${lightRadio}).click()`);
   await until(() => evaluate("localStorage.getItem('omb-skin') === 'daylight' && document.documentElement.dataset.skin === 'daylight'"), "the chosen light appearance");
-  await openNotificationSettings({ baseline, evaluate, until });
+  await openNotificationSettings({ baseline: legacyWelcome, evaluate, until });
   const notificationSwitch = `document.querySelector('[data-settings-sheet] [aria-label="Show the notification feed"]')`;
   await until(() => evaluate(`Boolean(${notificationSwitch})`), "the notification feed preference");
   await evaluate(`if ((${notificationSwitch}).getAttribute('aria-checked') !== 'true') (${notificationSwitch}).click()`);
@@ -470,7 +478,7 @@ try {
   assert.equal(finalSourceRows.filter(row => row.role === "user" && row.text === workMessage).length, 1);
   assert.equal(finalSourceRows.filter(row => row.card?.teamSetupRequest?.workBotOffer?.sourceMessageId === sourceInputs[0].id).length, 1);
   assert(!((await request("/api/bots?messages=0")).body.botQueuedMessages?.[helper.threadId] ?? []).some(row => row.text === workMessage));
-  const handedOffScreenshot = await cdp("Page.captureScreenshot", { format: "png" });
+  const handedOffScreenshot = await captureHandoff({ cdp, evaluate, until, messageId: fileRows[0].id, filename: fixtureFilename });
   writeFileSync(path.join(evidence, "work-bot-handoff.png"), Buffer.from(handedOffScreenshot.data, "base64"));
   assert(!readFileSync(path.join(data, "bots", workBot.id, "SOUL.md"), "utf8").includes(workMessage));
   assert(!workBot.description.includes(workMessage));
@@ -939,7 +947,7 @@ try {
   assert.equal(child.exitCode, 0, "The first application must exit cleanly"); assert.equal(child.signalCode, null);
   await waitPortClosed(port, "the first server to stop");
   assert.deepEqual(rendererErrors, [], "The packaged renderer reported an uncaught exception or crash");
-  const restart = await smokeDesktopRestart({ executable, profile, fixture, env, helper, workBot, workMessage, workRequestId: workCompletion.requestId, blockedWork: { sourceId: blocked.sourceId, cardId: blocked.card.requestId, text: blockedWork }, canceledHandoff, prompts, workspaceFile, botIds, evidence, expectedSkin: "daylight", expectedWorkspace: home, stablePort: port, lifecycle: restartLifecycle, usernameGroup, expectedPhoneKey });
+  const restart = await smokeDesktopRestart({ account, executable, profile, fixture, env, helper, workBot, workMessage, workRequestId: workCompletion.requestId, blockedWork: { sourceId: blocked.sourceId, cardId: blocked.card.requestId, text: blockedWork }, canceledHandoff, prompts, workspaceFile, botIds, evidence, expectedSkin: "daylight", expectedWorkspace: home, stablePort: port, lifecycle: restartLifecycle, usernameGroup, expectedPhoneKey });
   assert.equal(heldPrompts().length, 0, "Restart must not replay held work");
   report = { ...report, status: "PASS", health: health.body, edition: edition.body, title, agentChat: "PASS (isolated fake engine, no paid model)",
     workBotOffer: { doubleEnter: true, doubleConsent: true, beforeConsent: 0, afterConsent: newBots.length, receiptVerified: true, taskNotCopiedIntoStandingInstructions: true, avatarDecoded: true, uploadedFileReadBack: true, nativeImageReceived: true, historicalImageReceived: true, sourceDataQuantity: 42, editedTargetQuantity: 84, workCompletion, transferredClarifications, declinedCompletion, compactedContext: "PASS (blocked transfer; one source run with summary)" },
@@ -975,11 +983,7 @@ try {
     await until(() => child.exitCode !== null || child.signalCode !== null, "application exit", 15_000);
     await waitPortClosed(port, "server shutdown");
     firstStopped = true;
-    if (mac && report.status === "PASS") {
-      const network = desktopSmokeNetwork(JSON.parse(readFileSync(netLog, "utf8")));
-      writeFileSync(path.join(evidence, "chromium-network.json"), JSON.stringify(network, null, 2) + "\n");
-      assert.equal(network.faviconRequests, 0, "Service badges requested an external favicon");
-    }
+    if ((mac || account?.issuer) && report.status === "PASS") checkSmokeNetwork(account, report, netLog, evidence);
   } catch (error) {
     report.status = "FAIL";
     report.cleanupError = error.stack;

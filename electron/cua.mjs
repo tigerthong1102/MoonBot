@@ -172,6 +172,7 @@ export function resolveWindowsDriver() {
 }
 
 export function resolveDriverBinary() {
+  if (process.mas) return null;
   if (process.env.CUA_DRIVER_PATH) return process.env.CUA_DRIVER_PATH;
   if (app.isPackaged) {
     const bundled = path.join(process.resourcesPath, "cua-driver" + (process.platform === "win32" ? ".exe" : ""));
@@ -324,6 +325,7 @@ async function startEmbedded(binary, signal) {
 }
 
 export async function startCua({ attempt = 0 } = {}) {
+  if (process.mas) return persistAndNotify({ mode: "unavailable", reasonCode: "unsupported-platform" });
   if (process.platform === "linux") return (await ensureLinuxRuntime()).initialize();
   const tooOld = macDriverUnsupported(process.platform, os.release());
   if (tooOld) return persistAndNotify({ mode: "unavailable", ...tooOld });

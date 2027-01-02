@@ -1,3 +1,4 @@
+import type { OnboardingStatus } from "@/lib/onboarding";
 import type { ConfigStatus } from "@/state/config-status";
 
 // A setting left out here is wiped from state.config whenever a config frame lands.
@@ -34,7 +35,7 @@ export function configStatusFromFrame(frame: ConfigStatusFrame, held?: ConfigSta
     composio: frame.composio,
     box: frame.box,
     vps: frame.vps,
-    rooms: frame.rooms,
+    rooms: frame.rooms ?? held?.rooms,
     mcp: frame.mcp,
     threads: frame.threads,
     threadTitles: frame.threadTitles ?? held?.threadTitles,
@@ -60,4 +61,20 @@ export function configStatusFromFrame(frame: ConfigStatusFrame, held?: ConfigSta
     ...(frame.pausedByPerson ? { pausedByPerson: frame.pausedByPerson } : {}), ...(frame.heldBots ? { heldBots: frame.heldBots } : {}),
     ...(frame.cloudHome ? { cloudHome: true } : {}), ...(frame.team ? { team: frame.team } : {}), ...(frame.awakeLimit !== undefined ? { awakeLimit: frame.awakeLimit } : {}), ...(frame.pausedBots ? { pausedBots: frame.pausedBots } : {}), ...(frame.workspaceBanner ? { workspaceBanner: frame.workspaceBanner } : {}),
   };
+}
+
+export function withEarlyHints(record: OnboardingStatus | undefined, early: readonly string[]): OnboardingStatus | undefined {
+  if (!record || early.every((id) => record.hintsSeen.includes(id))) return record;
+  return { ...record, hintsSeen: [...new Set([...record.hintsSeen, ...early])] };
+}
+
+export function confirmWelcomeHints<T extends { config: ConfigStatus | null }>(state: T, ids: readonly string[]): T {
+  const config = state.config;
+  if (!config?.onboarding) return state;
+  const onboarding = withEarlyHints(config.onboarding, ids);
+  return onboarding === config.onboarding ? state : { ...state, config: { ...config, onboarding } };
+}
+
+export function dropsConfig(held: ConfigStatus | null, next: ConfigStatus): boolean {
+  return held !== null && Object.keys(next).length === 0 && Object.keys(held).length > 0;
 }

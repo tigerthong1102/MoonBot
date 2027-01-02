@@ -150,6 +150,7 @@ describe("old links", () => {
     expect(where("cloudAccount")).toEqual({ page: "plan", anchor: "plan" });
     expect(resolveSettingsTarget("cloudAccount", fullContext({ plan: false }))).toEqual({ page: "account" });
     expect(where("organization")).toEqual({ page: "account", anchor: "organization" });
+    expect(where("businessProfiles")).toEqual({ page: "app", anchor: "business-profiles" });
     expect(where("desktopWorkspaces")).toEqual({ page: "app", anchor: "your-computers" });
     expect(where("backups")).toEqual({ page: "transfer", anchor: "take-out" });
     expect(where("import")).toEqual({ page: "transfer", anchor: "bring-in" });

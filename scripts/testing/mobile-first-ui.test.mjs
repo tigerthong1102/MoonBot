@@ -77,6 +77,32 @@ it("shows translated account actions on the phone", () => {
   }
 });
 
+it.each([200,429])("allows typing before delivery but waits to verify, HTTP %s", async status => {
+  const delivery = Promise.withResolvers();
+  const fetch = vi.fn(async path => path.endsWith("/code") ? delivery.promise :
+    Response.json({error:{code:"signed_out"}}, {status:401}));
+  vi.stubGlobal("fetch", fetch);
+  await import("../../apps/ai-pilot/mobile-ui.js");
+  await idle();
+  el("email").value = "alice@example.test";
+  el("login").requestSubmit(el("legacyCode"));
+  expect(el("codeBox").hidden).toBe(false);
+  expect(document.activeElement).toBe(el("otp"));
+  expect(el("otp").disabled || el("otp").readOnly).toBe(false);
+  el("otp").value = "01234567";
+  el("otp").dispatchEvent(new Event("input"));
+  expect(el("loginButton").disabled).toBe(true);
+  el("login").requestSubmit();
+  delivery.resolve(Response.json(status === 200 ? {} : {error:{code:"limited"}}, {status}));
+  await idle();
+  expect(fetch.mock.calls.filter(([path]) => path.endsWith("/code"))).toHaveLength(1);
+  expect(fetch.mock.calls.some(([path]) => path.endsWith("/login"))).toBe(false);
+  expect(el("email").value).toBe("alice@example.test");
+  expect(el("codeBox").hidden).toBe(status !== 200);
+  expect(el("otp").value).toBe(status === 200 ? "01234567" : "");
+  expect(el("loginButton").disabled).toBe(false);
+});
+
 it("enables email sign-in only for a complete code and resets on change email", async () => {
   vi.stubGlobal("fetch", vi.fn(async path => path.endsWith("/code")
     ? Response.json({}) : Response.json({error:{code:"signed_out"}}, {status:401})));
@@ -84,7 +110,8 @@ it("enables email sign-in only for a complete code and resets on change email", 
   await vi.waitFor(() => expect(el("login").hidden).toBe(false));
   el("email").value = "alice@example.test";
   el("login").requestSubmit(el("legacyCode"));
-  await vi.waitFor(() => expect(el("otp").required).toBe(true));
+  expect(el("otp").required).toBe(true);
+  await idle();
   expect(el("loginButton").disabled).toBe(true);
   for (const [value, ready] of [["1234567",false], ["12345678",true], ["1234567x",false], ["٠١٢٣٤٥٦٧",true], ["",false]]) {
     el("otp").value = value;
@@ -93,6 +120,80 @@ it("enables email sign-in only for a complete code and resets on change email", 
   }
   el("changeEmail").click();
   expect(el("loginButton").disabled).toBe(false);
+});
+
+it.each(["timeout","offline","rejected"])("keeps email verification manual after a %s during delivery", async outcome => {
+  const delivery = Promise.withResolvers();
+  const login = vi.fn();
+  const request = vi.fn(() => delivery.promise);
+  vi.stubGlobal("fetch", async (path, init) => {
+    if (path === "/mobile/code") return request(init.signal);
+    if (path === "/mobile/login") login(JSON.parse(init.body));
+    return Response.json({error:{code:"signed_out"}}, {status:401});
+  });
+  await import("../../apps/ai-pilot/mobile-ui.js");
+  await idle();
+  vi.useFakeTimers();
+  try {
+    const email = "alice@example.test";
+    el("email").value = email;
+    el("login").requestSubmit(el("legacyCode"));
+    el("otp").value = "01234567";
+    el("otp").dispatchEvent(new Event("input"));
+    expect(el("loginButton").disabled).toBe(true);
+    if (outcome === "offline") delivery.reject(new TypeError("offline"));
+    if (outcome === "rejected") delivery.resolve({ok:false,status:429,json:()=>new Promise(()=>{})});
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(request).toHaveBeenCalledOnce();
+    expect(login).not.toHaveBeenCalled();
+    expect(el("loginButton").disabled).toBe(false);
+    expect(el("email").value).toBe(email);
+    if (outcome === "rejected") {
+      expect(el("codeBox").hidden).toBe(true);
+      expect(el("otp").value).toBe("");
+      return;
+    }
+    expect(el("codeBox").hidden).toBe(false);
+    expect(el("otp").value).toBe("01234567");
+    expect(el("status").textContent).toContain(mobileCatalog("en").messages.aiState_unconfirmed);
+    el("login").requestSubmit();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(login).toHaveBeenCalledExactlyOnceWith({email,otp:"01234567"});
+    const status = el("status").textContent;
+    delivery.resolve(Response.json({}));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(el("status").textContent).toBe(status);
+    expect(request).toHaveBeenCalledOnce();
+  } finally { vi.useRealTimers(); }
+});
+
+it("can change email while delivery is pending and ignores a late failure for the first address", async () => {
+  const first = Promise.withResolvers();
+  const send = vi.fn().mockReturnValueOnce(first.promise).mockResolvedValueOnce(Response.json({}));
+  vi.stubGlobal("fetch", async (path, init) => path === "/mobile/code"
+    ? send(JSON.parse(init.body),init.signal) : Response.json({error:{code:"signed_out"}}, {status:401}));
+  await import("../../apps/ai-pilot/mobile-ui.js");
+  await idle();
+  el("email").value = "first@example.test";
+  el("login").requestSubmit(el("legacyCode"));
+  el("otp").value = "11111111";
+  expect(el("changeEmail").disabled).toBe(false);
+  el("changeEmail").click();
+  await idle();
+  expect(send.mock.calls[0][1].aborted).toBe(true);
+  expect(el("otp").value).toBe("");
+  el("email").value = "second@example.test";
+  el("login").requestSubmit(el("legacyCode"));
+  await idle();
+  el("otp").value = "22222222";
+  el("otp").dispatchEvent(new Event("input"));
+  first.resolve(Response.json({error:{code:"signed_out"}}, {status:401}));
+  await new Promise(resolve => setTimeout(resolve,0));
+  expect(send.mock.calls.map(([body])=>body.email)).toEqual(["first@example.test","second@example.test"]);
+  expect(el("email").value).toBe("second@example.test");
+  expect(el("otp").value).toBe("22222222");
+  expect(el("loginButton").disabled).toBe(false);
+  expect(el("status").textContent).toBe(mobileCatalog("en").messages.delivered);
 });
 
 it("keeps the polling secret out of browser links and requires device approval", async () => {
@@ -347,6 +448,92 @@ it("explains how to retry erasure when a chat request is running", async () => {
   el("eraseHistory").click();
   await vi.waitFor(()=>expect(el("status").textContent).toBe(messages.turn_in_progress));
   expect(window.confirm).toHaveBeenCalledWith(messages.eraseHistoryConfirm);
+});
+
+it.each([
+  ["registrationSave","request"], ["memorySave","body"], ["delete","request"], ["registrationSave","logout"],
+])("recovers a stalled mobile company %s during %s without replay", async (write,phase) => {
+  const company = { id:"studio",name:"Studio",work:[] };
+  const source = { key:"brief",revision:1,title:"Brief",kind:"note",note:"Old",location:"",approved:false,companyIds:[company.id],workIds:[] };
+  const delayed = Promise.withResolvers(), calls = [];
+  let signal;
+  vi.stubGlobal("fetch", async (path, init) => {
+    if (path === "/mobile/threads") return Response.json({account:"alice",historyGeneration:3,threads:[],opc:"profiles"});
+    if (path === "/mobile/sync") return Response.json({unchanged:true});
+    if (path === "/mobile/logout") return Response.json({});
+    if (path !== "/mobile/opc") throw Error("Unexpected route " + path);
+    const body = JSON.parse(init.body);
+    calls.push(body);
+    if (body.action === write) {
+      signal = init.signal;
+      if (phase === "body") return {ok:true,json:()=>delayed.promise};
+      return delayed.promise;
+    }
+    return Response.json({
+      list:{companies:[company],version:1},
+      read:{id:company.id,profile:company,revision:1,registrationAvailable:true},
+      registrationRead:{id:company.id,registration:null,revision:0},
+      memoryList:{id:company.id,companies:[company],items:[source]},
+    }[body.action]);
+  });
+  const content = el("opcContent");
+  const press = async button => { button.click(); await vi.advanceTimersByTimeAsync(0); };
+  vi.useFakeTimers();
+  try {
+    await import("../../apps/ai-pilot/mobile-ui.js");
+    await idle();
+    el("tools").open = el("opc").open = true;
+    el("opc").ontoggle();
+    await vi.advanceTimersByTimeAsync(0);
+    await press(content.querySelector("button"));
+    let field;
+    if (write === "delete") {
+      await press(content.lastElementChild);
+      await press(content.querySelector("[aria-describedby=opcConfirmAction]:not([data-opc-cancel])"));
+    } else {
+      if (write === "registrationSave") {
+        await press(content.querySelector("[data-registration-open]"));
+        field = content.querySelector("[name=legalName]");
+      } else {
+        await press(content.querySelector("[data-memory-open]"));
+        const row = content.querySelector("[data-memory-library] details");
+        row.open = true;
+        await press(row.querySelector("button"));
+        field = content.querySelector("textarea");
+      }
+      field.value = "Draft";
+      field.dispatchEvent(new Event("input",{bubbles:true}));
+      await press(content.querySelector("button[type=submit]"));
+    }
+    expect(calls.at(-1)).toMatchObject({action:write,account:"alice",historyGeneration:3});
+    expect(content.inert).toBe(true);
+    const count = calls.length;
+    if (phase === "logout") await press(el("logout"));
+    else await vi.advanceTimersByTimeAsync(write === "delete" ? 15_000 : 30_000);
+    expect(content.inert).toBe(false);
+    expect(signal.aborted).toBe(true);
+    expect(calls).toHaveLength(count);
+    if (phase === "logout") expect(content.textContent).toBe("");
+    else if (write === "delete") {
+      expect(el("opcStatus").querySelector("button")).toBeNull();
+      await press(content.querySelector("[data-opc-cancel]"));
+    } else {
+      expect(field.value).toBe("Draft");
+      expect(field.readOnly).toBe(true);
+      await press(el("opcStatus").querySelector("button"));
+      expect(calls[count].action).toBe(write === "memorySave" ? "memoryList" : "registrationRead");
+      const draft = content.querySelector("[name=legalName],textarea");
+      expect(draft.value).toBe("Draft");
+      expect(draft.readOnly).toBe(false);
+    }
+    delayed.resolve(phase === "body" ? source : Response.json({error:{code:"signed_out"}},{status:401}));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(el("login").hidden).toBe(phase !== "logout");
+    expect(calls.filter(body=>body.action===write)).toHaveLength(1);
+  } finally {
+    window.dispatchEvent(new Event("pagehide"));
+    vi.useRealTimers();
+  }
 });
 
 it("allows undo and requires a new removal after a conflicting revision", async () => {

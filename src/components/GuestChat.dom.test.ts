@@ -14,7 +14,10 @@ vi.mock("@/lib/relay-server", async load => {
   const relay = await load<typeof import("@/lib/relay-server")>();
   return { ...relay, bindBrowserSession: vi.fn(relay.bindBrowserSession) };
 });
-vi.mock("./BrowserProfileMenu", () => ({ default: () => null }));
+vi.mock("./BrowserProfileMenu", () => ({ default: ({openSettings}: {openSettings: () => void}) =>
+  createElement("button", {"data-profile-settings":"", onClick:openSettings}) }));
+vi.mock("./BrowserCompanySettings", () => ({ AccountCompanySettings: () =>
+  createElement("form", {"data-profile-editor":""}) }));
 vi.mock("./BrowserDownloads", () => ({ BrowserDownloads: () => null, DesktopInstallers: () => null }));
 vi.mock("./BrowserLanguage", () => ({ BrowserLanguage: () => null }));
 
@@ -38,7 +41,7 @@ afterEach(() => {
   history.replaceState(null, "", "/");
 });
 
-it("discloses invitation sharing, clears it on address change and keeps the email flow in the app", async () => {
+it.each(["invitation", "email"])("discloses invitation sharing, clears it on address change and keeps the email flow in the app (%s first)", async first => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   setLocale("en");
   enterGuestMode();
@@ -65,17 +68,24 @@ it("discloses invitation sharing, clears it on address change and keeps the emai
     const button=Array.from(host.querySelectorAll("button")).find(b=>b.textContent===text)!;
     await act(async()=>button.click());
   };
-  enter("email",address);
-  enter("invitation","A123456780");
+  if (first === "invitation") {
+    enter("invitation","A123456780");
+    for (let n=1; n<=address.length; n++) enter("email",address.slice(0,n));
+    act(() => host.querySelector<HTMLInputElement>("input[name=email]")!.dispatchEvent(new FocusEvent("focusout",{bubbles:true})));
+  } else {
+    enter("email",address);
+    enter("invitation","A123456780");
+  }
+  expect(host.querySelector<HTMLInputElement>("input[name=invitation]")!.value).toBe("A123456780");
   expect(host.textContent).toContain("masked email");
   await act(async()=>host.querySelector("form")!.requestSubmit());
   expect(started).not.toHaveBeenCalled();
-  await click(t("native.accountChat.change"));
+  enter("email","changed@example.test");
   expect(host.querySelector<HTMLInputElement>("input[name=invitation]")!.value).toBe("");
   expect(host.textContent).not.toContain("masked email");
+  enter("email",address);
   enter("invitation","B123456780");
-  await act(async()=>host.querySelector("form")!.requestSubmit());
-  await click(t("native.accountChat.loginButton"));
+  await click(t("mobileChat.code"));
   expect(started).toHaveBeenCalledExactlyOnceWith({email:address,ref:"B123456780"});
   expect(host.querySelector("input[name=otp]")).toBeTruthy();
   enter("otp","12345678");
@@ -124,9 +134,8 @@ async function startSignIn(read: () => Response | Promise<Response>, firstPendin
   await act(async () => host.querySelector("form")!.requestSubmit());
   expect(paths).toEqual([]);
   expect(host.textContent).not.toContain(t("native.accountChat.deviceMatch"));
-  const password = Array.from(host.querySelectorAll("button")).find(b => b.textContent === t("native.accountChat.passwordLabel"))!;
-  await act(async () => password.click());
-  if (conflictAt !== start) host.querySelector<HTMLInputElement>('input[name="password"]')!.value = "test only";
+  expect(host.querySelector('input[name="password"]')?.getAttribute("type")).toBe("password");
+  host.querySelector<HTMLInputElement>('input[name="password"]')!.value = "test only";
   const signIn = () => act(async () => { host.querySelector("form")!.requestSubmit(); });
   return { host, signIn, paths };
 }
@@ -170,7 +179,7 @@ it.each([start, approve, poll])("preserves the billing choice when a temporary s
   const replace = vi.spyOn(location, "replace").mockImplementation(() => {});
   const {signIn, paths} = await startSignIn(() => Response.json(session), false, {}, false, session.id,
     "/sign-in?billing=pro&lang=vi&entry=web", undefined, step);
-  if (step !== start) await signIn();
+  await signIn();
   const stages = [start, approve, poll];
   expect(paths).toEqual(stages.slice(0, stages.indexOf(step) + 1));
   expect(replace).toHaveBeenCalledExactlyOnceWith(location.origin + "/billing?lang=vi&plan=pro&entry=web");
@@ -465,6 +474,87 @@ it("offers provider-specific models before entering an API key and resets on a p
   expect(fetch.mock.calls.flat()).not.toContain("/api/web/provider");
 });
 
+it.each(["counter-zalo", "connect-gmail"])("protects an unsaved business profile before #%s navigation", async hash => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("fetch", async () => Response.json({}));
+  const reload = vi.spyOn(location, "reload").mockImplementation(() => {});
+  history.replaceState(null, "", "/?lang=vi#settings");
+  const host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  await act(async () => root.render(createElement(GuestChat, { account: {id:session.id,email:address} })));
+  await act(async () => host.querySelector<HTMLButtonElement>("[data-profile-settings]")!.click());
+  const editor = host.querySelector("[data-profile-editor]")!;
+  expect(editor.closest('[data-settings-look="simple"]')).not.toBeNull();
+  const requests: Array<() => void> = [];
+  editor.addEventListener("startupbot:leave-profile", event => {
+    event.preventDefault();
+    requests.push((event as CustomEvent<() => void>).detail);
+  });
+  await navigateToHash(hash);
+  expect(location.hash).toBe("#settings");
+  expect(reload).not.toHaveBeenCalled();
+  expect(host.querySelectorAll("dialog")).toHaveLength(1);
+  expect(editor.isConnected).toBe(true);
+  await navigateToHash(hash);
+  expect(requests).toHaveLength(2);
+  await act(async () => requests[0]());
+  expect(location.hash).toBe("#settings");
+  expect(editor.isConnected).toBe(true);
+  await act(async () => requests[1]());
+  expect(location.hash).toBe("#" + hash);
+  expect(location.search).toBe("?lang=vi");
+  expect(reload).toHaveBeenCalledTimes(hash === "counter-zalo" ? 1 : 0);
+  if (hash === "connect-gmail") {
+    expect(editor.isConnected).toBe(false);
+    expect(host.querySelectorAll("dialog")).toHaveLength(1);
+  }
+});
+
+it("restores the expanded usage row after verifying the same guest session on focus", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("location", new URL("https://app.startupbot.ai/"));
+  const plan = {ready:true, via:"app", plan:"plus", email:address, remaining:80, ends:Date.now()+60000, models:["openrouter/auto"]};
+  let waiting: Promise<Response> | undefined;
+  vi.stubGlobal("fetch", async (url: string) =>
+    url === "/api/web/startupbot-plan" ? waiting ?? Response.json(plan) : Response.json({}));
+  const host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  await act(async () => root.render(createElement(GuestChat, {account:{id:session.id,email:address}})));
+  await act(async () => host.querySelector<HTMLButtonElement>("[data-profile-settings]")!.click());
+  const row = () => host.querySelector<HTMLButtonElement>('button[aria-controls="account-allowance"]');
+  await act(async () => row()!.click());
+  const allowance = () => host.querySelector("dialog progress");
+  expect(allowance()?.getAttribute("value")).toBe("80");
+  let finish!: (response: Response) => void;
+  waiting = new Promise(resolve => {finish = resolve;});
+  await act(async () => { window.dispatchEvent(new Event("focus")); });
+  expect(allowance()).toBeNull();
+  await act(async () => { finish(Response.json({...plan, remaining:60})); });
+  expect(row()?.getAttribute("aria-expanded")).toBe("true");
+  expect(allowance()?.getAttribute("value")).toBe("60");
+});
+
+it("asks the profile editor before dismissing Settings without a connected provider", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("fetch", async () => Response.json({}));
+  const host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  await act(async () => root.render(createElement(GuestChat, { account:{id:session.id,email:address} })));
+  await act(async () => host.querySelector<HTMLButtonElement>("[data-profile-settings]")!.click());
+  const dialog = host.querySelector("dialog")!;
+  const editor = dialog.querySelector("form")!;
+  const block = vi.fn((event: Event) => event.preventDefault());
+  editor.addEventListener("startupbot:leave-profile", block);
+  act(() => { dialog.dispatchEvent(new Event("cancel", {cancelable:true})); });
+  const close = dialog.querySelector<HTMLButtonElement>("button[aria-label]")!;
+  act(() => close.click());
+  expect(block).toHaveBeenCalledTimes(2);
+  expect(editor.isConnected).toBe(true);
+  editor.removeEventListener("startupbot:leave-profile", block);
+  act(() => close.click());
+  expect(host.querySelector("dialog")).toBeNull();
+});
+
 it.each([
   { label:"signed in without a provider", account:{id:session.id,email:address,webConnected:false}, retry:true },
   { label:"signed out", account:undefined, retry:false },
@@ -526,8 +616,8 @@ it.each(["password","otp"])("asks before %s approval can replace a purchase sess
       field.dispatchEvent(new Event("input",{bubbles:true}));
     });
     const submit=()=>act(async()=>host.querySelector<HTMLFormElement>("dialog form")!.requestSubmit());
-    await submit();
-    await click(t(method==="password"?"native.accountChat.passwordLabel":"native.accountChat.loginButton"));
+    expect(host.querySelector('dialog input[name="password"]')).not.toBeNull();
+    if(method==="otp") await act(async()=>host.querySelector<HTMLButtonElement>("dialog button[data-email-code]")!.click());
     host.querySelector<HTMLInputElement>("dialog input[name="+method+"]")!.value=method==="otp"?"12345678":"fixture";
     await submit();
   };

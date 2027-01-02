@@ -1,5 +1,7 @@
+import { listenLiveFrames } from "@/lib/live-events";
 import { t } from "@/lib/i18n";
 import { keepLive, noteChosen, openPlacedBotThere, placeBot, renewPlaceSession } from "@/lib/place-chat";
+import type { ServerFrame } from "../../shared/wire";
 import { ownId, placeKeyOf } from "../../shared/place-ids";
 import { api } from "./api";
 import { readOneBot } from "./bot-read";
@@ -12,17 +14,57 @@ export function isRecoveredPlaceBot(threadId: string, id: string): boolean {
   return !!place && placeKeyOf(id) === place && /^[\w-]+$/.test(ownId(id));
 }
 
+export function trackWorkSource(
+  current: () => AppState,
+  action: Extract<Action, { type: "openCreatedWorkBot" | "decideRequest" }>,
+  buffered: readonly ServerFrame[],
+  threadOf: (state: AppState) => string | undefined,
+  stillSelected: () => boolean,
+) {
+  if (action.type === "decideRequest" && (!action.openCreatedBot || action.behavior !== "allow")) {
+    return { isCurrent: () => false, isOpen: () => false, finish: () => {} };
+  }
+  const { threadId } = action;
+  const start = current();
+  const { bots, clearRevisions, botDeletionRevision, selectedId, activeView } = start;
+  const selectedThread = threadOf(start);
+  const owner = bots.find(bot => bot.threadId === threadId)?.id;
+  const cleared = new Set<string>();
+  const deleted = new Set<string>();
+  const onFrame = (frame: ServerFrame) => {
+    if (frame.kind === "messages.cleared") cleared.add(frame.threadId);
+    if (frame.kind === "bot.deleted") deleted.add(frame.botId);
+  };
+  buffered.forEach(onFrame);
+  const finish = listenLiveFrames({ onFrame });
+  const removed = (state: AppState, id: string) => deleted.has(id) || state.botDeletionRevision[id] !== botDeletionRevision[id];
+  const erased = (state: AppState, id: string) => cleared.has(id) || state.clearRevisions[id] !== clearRevisions[id];
+  const isCurrent = (targetId?: string, targetThread?: string) => {
+    const state = current();
+    return stillSelected() && state.selectedId === selectedId && state.activeView === activeView && threadOf(state) === selectedThread
+      && !erased(state, threadId) && (!owner || !removed(state, owner))
+      && (!targetId || !removed(state, targetId)) && (!targetThread || !erased(state, targetThread));
+  };
+  const isOpen = (id: string, thread: string) => {
+    const state = current();
+    return stillSelected() && state.activeView === "chat" && state.selectedId === id
+      && !removed(state, id) && !erased(state, thread)
+      && state.bots.some(bot => bot.id === id && bot.threadId === thread && !bot.hidden);
+  };
+  return { isCurrent, isOpen, finish };
+}
+
 export async function openCreatedWorkBot(id: string, deps: {
   sourceThreadId: string;
   targetThreadId?: string;
-  isCurrent(): boolean;
+  isCurrent(targetId?: string, targetThread?: string): boolean;
   state(): AppState;
   current(): AppState;
   dispatch(action: Action): void;
   withTaskWrites(bot: BotAnnouncement): BotAnnouncement;
   signal?: AbortSignal;
-}): Promise<void> {
-  const cancelled = () => deps.signal?.aborted || !deps.isCurrent();
+}): Promise<string | undefined> {
+  const cancelled = (thread = deps.targetThreadId) => deps.signal?.aborted || !deps.isCurrent(id, thread);
   if (cancelled()) return;
   const state = deps.state();
   const since = state.transcriptGeneration;
@@ -47,7 +89,7 @@ export async function openCreatedWorkBot(id: string, deps: {
     if (!cancelled()) throw error;
     return null;
   });
-  if (cancelled()) return;
+  if (cancelled(bot?.threadId)) return;
   if (!bot || bot.id !== id || bot.hidden || !Array.isArray(bot.messages) || placeKeyOf(bot.threadId) !== place ||
       (deps.targetThreadId && bot.threadId !== deps.targetThreadId)) {
     throw new Error(t("serverError.owner.unavailable"));
@@ -65,5 +107,6 @@ export async function openCreatedWorkBot(id: string, deps: {
       });
     }
     void api(`/api/bots/${encodeURIComponent(id)}/read`, { method: "POST", body: JSON.stringify({ threadId: bot.threadId }) }).catch(() => {});
+    return bot.threadId;
   }
 }

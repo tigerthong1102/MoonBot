@@ -206,6 +206,7 @@ export function pilotServer(ledger, settings, http = fetch) {
     }
     const poll=()=>{
       void tick(); void checkCompanies();
+      try { mobile.expireCompanyUploads(); } catch { console.error("Company upload cleanup unavailable"); }
       try { mobile.zaloShop?.tick(); } catch { console.error("Zalo shop queue unavailable"); }
     };
     server.on("listening",() => { poll(); timer=setInterval(poll,15000); timer.unref(); });
@@ -229,6 +230,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     mobileAccountChat: process.env.STARTUPBOT_MOBILE_ACCOUNT_CHAT === "1",
     mobileDesktopHandoff: process.env.STARTUPBOT_MOBILE_DESKTOP_HANDOFF === "1",
     opcSandboxCatalogVersion: process.env.STARTUPBOT_OPC_SANDBOX_CATALOG_VERSION,
+    businessProfiles: process.env.STARTUPBOT_BUSINESS_PROFILES,
     opcOwners: process.env.STARTUPBOT_OPC_PILOT_OWNERS?.split(",").map(id => id.trim()).filter(Boolean),
     mobileReminderEditing: process.env.STARTUPBOT_MOBILE_REMINDER_EDITING === "1",
     mobileOrigin: process.env.STARTUPBOT_MOBILE_ORIGIN,

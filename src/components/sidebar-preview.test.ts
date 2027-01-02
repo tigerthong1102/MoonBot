@@ -11,6 +11,14 @@ const screen = () => message({ kind: "screen", png: "frame", mime: "image/jpeg" 
 const bot = { id: "ada", name: "Ada", messages: [], busy: false } as unknown as Bot;
 
 describe("sidebar previews", () => {
+  it("hides a legacy inventory report without hiding identical human text", () => {
+    const user = message({ role: "user", text: "Old report" });
+    const report = message({ text: user.text, helperFollowup: { ai: "own", apps: [], bots: 0, routines: 0 } });
+    expect(lastPreviewable([user, report])).toBe(user);
+    expect(botPreview(bot, [user, report], [], false)).toContain("Old report");
+    expect(botPreview(bot, [report], [], false)).not.toContain("Old report");
+  });
+
   it("says what a waiting bot waits for when it handed the person a step, and the plain wait otherwise", () => {
     const waiting = { ...bot, activity: "waiting-on-you" } as Bot;
     const step = (instruction: string, fields: object = {}) => message({ kind: "signin", signIn: { url: "", site: "", place: "browser", instruction, ...fields } } as Partial<Message>);
@@ -48,6 +56,14 @@ describe("sidebar previews", () => {
   });
 
   const step = (name: string) => message({ kind: "activity", tool: { name, ok: true } } as Partial<Message>);
+
+  it.each(["none", "backup"] as const)("never quotes old team setup text for %s", ai => {
+    const report = message({ text: "Old guidance", helperFollowup: { ai, apps: [], bots: 0, routines: 0, connects: "Olive" } });
+    const visible = [message({ text: "Team update" }), report];
+    expect(botPreview(bot, visible, [], false)).toBe("Team update");
+    expect(botPreview(bot, visible, [], true)).toBe("Team update");
+    expect(botPreview(bot, [...visible, step("Read")], [], false)).toBe("Team update");
+  });
 
   it("quotes the bot in Simple mode when its newest line is a step that went fine, and keeps the step in Advanced", () => {
     const visible = [message({ role: "user", text: "Tidy my inbox" }), message({ text: "Archived 31 newsletters." }), step("Bash")];

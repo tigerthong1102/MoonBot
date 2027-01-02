@@ -59,7 +59,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
-fun PairingScreen(onCancel: () -> Unit) {
+fun PairingScreen(hasWorkspaceDraft: () -> Boolean = { false }, onCancel: () -> Unit) {
     val environment = LocalCompanion.current
     val session = environment.session
     val scope = rememberCoroutineScope()
@@ -235,19 +235,36 @@ fun PairingScreen(onCancel: () -> Unit) {
 
         val selected = pending
         if (selected != null) {
+            val epoch = session.clientEpoch.collectAsState().value
+            var confirming by remember(selected.handle, epoch) { mutableStateOf(false) }
+            fun pairSelected() {
+                if (pairing || pending?.handle != selected.handle || session.clientEpoch.value != epoch ||
+                    session.pairingInvite.value != null) return
+                val credential = when (val step = PairingConfirmation.of(selected, secrets).step) {
+                    is PairingConfirmation.Step.Confirm -> step.credential
+                    PairingConfirmation.Step.EnterCode -> code.takeIf { PairingInvite.isPairingCode(it) } ?: return
+                    PairingConfirmation.Step.Rescan -> return
+                }
+                submit(selected.connection, credential, selected.fromScan)
+            }
+            if (confirming) DiscardEditsDialog(onCancel = { confirming = false }, onDiscard = {
+                confirming = false
+                pairSelected()
+            })
             CodeSection(
                 confirmation = PairingConfirmation.of(selected, secrets),
                 code = code,
                 onCodeChange = { value ->
+                    confirming = false
                     val normalized = value.uppercase(java.util.Locale.ROOT)
                         .filter { it in 'A'..'Z' || it in '0'..'9' }.take(12)
                     code = normalized
                     secrets.setCode(selected.handle, normalized)
                 },
                 pairing = pairing,
-                onSubmit = { credential ->
+                onSubmit = {
                     haptics.play(HapticCue.SELECT)
-                    submit(selected.connection, credential, selected.fromScan)
+                    if (hasWorkspaceDraft()) confirming = true else pairSelected()
                 },
                 onCancel = {
                     haptics.play(HapticCue.SELECT)
@@ -474,7 +491,7 @@ private fun CodeSection(
     code: String,
     onCodeChange: (String) -> Unit,
     pairing: Boolean,
-    onSubmit: (String) -> Unit,
+    onSubmit: () -> Unit,
     onCancel: () -> Unit,
 ) {
     SectionCard(title = stringResource(R.string.ui_confirm_computer)) {
@@ -491,9 +508,9 @@ private fun CodeSection(
         }
         Text(confirmation.notice, fontSize = CompanionType.detail, color = secondaryTint)
 
-        when (val step = confirmation.step) {
+        when (confirmation.step) {
             is PairingConfirmation.Step.Confirm -> Button(
-                onClick = { onSubmit(step.credential) },
+                onClick = onSubmit,
                 enabled = !pairing,
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -519,7 +536,7 @@ private fun CodeSection(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Button(
-                    onClick = { onSubmit(code) },
+                    onClick = onSubmit,
                     enabled = PairingInvite.isPairingCode(code) && !pairing,
                     modifier = Modifier.fillMaxWidth(),
                 ) {

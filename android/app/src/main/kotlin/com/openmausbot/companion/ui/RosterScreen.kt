@@ -127,7 +127,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun RosterScreen(navigator: CompanionNavigator, initialSearch: Boolean = false, onSearchHandled: () -> Unit = {},
                  agentsTab: Boolean = false, home: (@Composable (@Composable () -> Unit) -> Unit)? = null,
-                 companyEntry: (@Composable () -> Unit)? = null, hasHomeDraft: () -> Boolean = { false },
+                 planActions: (@Composable () -> Unit)? = null,
+                 hasHomeDraft: () -> Boolean = { false },
                  currentTab: () -> Boolean = { true }) {
     val environment = LocalCompanion.current
     val session = environment.session
@@ -484,7 +485,7 @@ fun RosterScreen(navigator: CompanionNavigator, initialSearch: Boolean = false, 
                     },
                 )
                 StatusBanner()
-                if (agentsTab) companyEntry?.invoke()
+                if (agentsTab) planActions?.invoke()
                 PullToRefreshBox(
                     isRefreshing = refreshing,
                     onRefresh = {

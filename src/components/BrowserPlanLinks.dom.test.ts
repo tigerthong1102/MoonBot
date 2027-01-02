@@ -36,6 +36,58 @@ it.each(["vi", "en"] as const)("opens the three %s menu links with no customer i
   expect(open.mock.calls).toEqual(expected(lang).map(url => [url, "_blank", "noopener,noreferrer"]));
 });
 
+it.each(["en", "vi"] as const)("shows the verified %s allowance and the reset in Settings before opening billing", async lang => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  await loadLocale(lang);
+  const plan = {ready:true, via:"app", plan:"pro", remaining:37, ends:Date.now()+86400000,
+    next:Date.now()+3600000, email:"account@example.org", models:["openrouter/auto"]};
+  vi.mocked(serverFetch).mockResolvedValueOnce(Response.json(plan));
+  root = createRoot(document.body.appendChild(document.createElement("div")));
+  await act(async () => root!.render(createElement(StartupBotPlan, {detail:true})));
+  const summary = document.querySelector('[data-startupbot-plan="pro"]')!;
+  expect(summary.querySelector("progress")?.value).toBe(37);
+  expect(summary.textContent).toContain(t("paidChat.resets"));
+  expect(summary.textContent).toContain(t("settings.plan.thisWeek"));
+  expect(summary.querySelector("progress")?.getAttribute("aria-label")).toBe(t("paidChat.remaining"));
+  expect(summary.querySelector("progress")?.getAttribute("aria-valuetext")).toBe(t("planUsage.left", {remaining:"37"}));
+  expect(summary.textContent).not.toContain(plan.email);
+  expect(document.querySelector("dialog")).toBeNull();
+  expect(serverFetch).toHaveBeenCalledTimes(1);
+});
+
+it("retries a failed first check in Usage without exposing a stale allowance", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  await loadLocale("en");
+  let complete!: (result: Response) => void;
+  vi.mocked(serverFetch)
+    .mockResolvedValueOnce(new Response(null, {status:503}))
+    .mockReturnValueOnce(new Promise<Response>(resolve => { complete = resolve; }));
+  root = createRoot(document.body.appendChild(document.createElement("div")));
+  await act(async () => root!.render(createElement(StartupBotPlan, {detail:true})));
+  expect(document.querySelector("progress")).toBeNull();
+  expect(document.querySelector('[role="status"]')?.textContent).toBe(t("planUsage.fetchError"));
+  const retry = document.querySelector("button")!;
+  expect(retry.textContent).toBe(t("common.tryAgain"));
+  await act(async () => retry.click());
+  expect(retry.disabled).toBe(true);
+  expect(document.querySelector('[role="status"]')?.textContent).toBe(t("planUsage.loading"));
+  await act(async () => complete(Response.json({ready:true, via:"app", plan:"pro", remaining:0,
+    ends:Date.now()+86400000, email:"account@example.org", models:["openrouter/auto"]})));
+  expect(serverFetch).toHaveBeenCalledTimes(2);
+  expect(document.querySelector("progress")?.getAttribute("value")).toBe("0");
+  expect(document.body.textContent).not.toContain(t("planUsage.fetchError"));
+});
+
+it.each([401,403,200])("keeps the plan hidden when no usable membership is returned (%i)", async status => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  await loadLocale("en");
+  vi.mocked(serverFetch).mockResolvedValueOnce(Response.json({ready:false}, {status}));
+  root = createRoot(document.body.appendChild(document.createElement("div")));
+  await act(async () => root!.render(createElement(StartupBotPlan, {detail:true})));
+  expect(document.body.textContent).toBe("");
+  expect(document.querySelector("progress,button")).toBeNull();
+});
+
 it.each(["purchase", "app"])("shows the prepaid Pro name and portal links via %s", async via => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   await loadLocale("en");
@@ -53,6 +105,18 @@ it.each(["purchase", "app"])("shows the prepaid Pro name and portal links via %s
   expect(dialog.textContent).toContain("Startup AI Pro");
   expect(dialog.textContent).toContain(t("settings.plan.noRenewal"));
   expect(dialog.textContent).not.toContain("Plus");
+  const settingsShortcut = vi.fn();
+  window.addEventListener("keydown", settingsShortcut);
+  try {
+    for (const key of ["Tab", "Escape"]) {
+      const event = new KeyboardEvent("keydown", {key, shiftKey:key === "Tab", bubbles:true, cancelable:true});
+      dialog.querySelector("button")!.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+    }
+    expect(settingsShortcut).not.toHaveBeenCalled();
+  } finally {
+    window.removeEventListener("keydown", settingsShortcut);
+  }
   const links = [...dialog.querySelectorAll("a")];
   expect(links.map(a => a.href)).toEqual([...expected("en"), "https://app.startupbot.ai/?chat=startupbot"]);
   expect(links[2].textContent).toBe("Buy Startup AI Credit ↗");

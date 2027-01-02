@@ -1,14 +1,18 @@
+import {memoryActions} from "./opc-memory.mjs";
 import {Fault} from "./ledger.mjs";
 import {isCompanyDraft,readyFor,workKinds} from "./opc-roles.js";
 
 export function nativeCompany(company,owner,body) {
   const {action}=body;
-  if (!["list","read","visit","create","draft","accept","reject","kenOutcome","competitorArea","competitorAdd","competitorNote","competitorRemove","pause","resume"].includes(action))
+  if (memoryActions.has(action) || action==="registrationRead" || action==="registrationSave") return company(owner,body);
+  if (!["list","read","visit","create","rename","draft","accept","reject","kenOutcome","competitorArea","competitorAdd","competitorNote","competitorRemove","pause","resume"].includes(action))
     throw new Fault(400,"opc_invalid");
   const result=company(owner,body,{freshDraft:true});
   if (action==="list") return result;
   const view=nativeRecord(result);
   if (!view.revoked) {
+    if (result.renameAvailable) view.renameAvailable=true;
+    if (result.registrationAvailable) view.registrationAvailable=true;
     if (result.marketArea) view.marketArea=result.marketArea;
     view.competitors=result.competitors??[];
     view.competitorIdeas=result.competitorIdeas??[];

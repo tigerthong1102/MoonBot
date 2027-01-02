@@ -3,11 +3,15 @@ package com.openmausbot.companion.ui
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
+import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -24,6 +28,8 @@ internal fun EditableSheet(
     busy: Boolean,
     edited: Boolean,
     onClose: () -> Unit,
+    skipPartiallyExpanded: Boolean = false,
+    secure: Boolean = false,
     content: @Composable (requestClose: () -> Unit) -> Unit,
 ) {
     var confirming by remember { mutableStateOf(false) }
@@ -36,10 +42,14 @@ internal fun EditableSheet(
     }
     val requestClose: () -> Unit = { if (canClose()) onClose() }
     val sheet = rememberModalBottomSheetState(
+        skipPartiallyExpanded = skipPartiallyExpanded,
         confirmValueChange = { it != SheetValue.Hidden || canClose() },
     )
-    ModalBottomSheet(onDismissRequest = requestClose, sheetState = sheet) {
-        content(requestClose)
+    val security = if (secure) SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit
+    ModalBottomSheet(onDismissRequest = requestClose, sheetState = sheet,
+        properties = ModalBottomSheetProperties(securePolicy = security)) {
+        if (secure) CompositionLocalProvider(LocalSaveableStateRegistry provides null) { content(requestClose) }
+        else content(requestClose)
     }
     if (confirming && !busy && edited) {
         DiscardEditsDialog(onCancel = { confirming = false }, onDiscard = { if (!isSaving) onClose() })
@@ -57,7 +67,9 @@ internal fun DiscardEditsDialog(onCancel: () -> Unit, onDiscard: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(onClick = onDiscard) { Text(stringResource(R.string.ui_discard_edits)) }
+            TextButton(onClick = onDiscard, modifier = Modifier.testTag("discard-edits-confirm")) {
+                Text(stringResource(R.string.ui_discard_edits))
+            }
         },
     )
 }

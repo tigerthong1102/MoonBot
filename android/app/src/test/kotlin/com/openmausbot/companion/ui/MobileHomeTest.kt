@@ -11,6 +11,10 @@ import com.openmausbot.companion.core.BotTask
 import com.openmausbot.companion.core.Chat
 import com.openmausbot.companion.core.CompanionJson
 import com.openmausbot.companion.core.CompanionState
+import com.openmausbot.companion.core.BusinessRegistration
+import com.openmausbot.companion.core.CompanyIndex
+import com.openmausbot.companion.core.CompanyProfileInput
+import com.openmausbot.companion.core.CompanyRegistration
 import com.openmausbot.companion.core.Connection
 import com.openmausbot.companion.core.Fleet
 import com.openmausbot.companion.core.GroupResponder
@@ -43,6 +47,55 @@ class MobileHomeTest {
         assertFalse(companyEntryAllowed(true, false, Session.Status.Offline("offline"), "verified"))
         assertFalse(companyEntryAllowed(true, false, Session.Status.Live, null))
         assertFalse(companyEntryAllowed(true, false, Session.Status.Live, " "))
+    }
+
+    @Test fun companyEntryLabelsStayDistinctWhenAnActualNameLooksNumbered() {
+        val entries = listOf(CompanyIndex.Entry("id-z", "Studio"), CompanyIndex.Entry("id-a", "Studio"),
+            CompanyIndex.Entry("id-b", "#1 · Studio"), CompanyIndex.Entry("id-c", "#1 · Studio · #2"))
+        val labels = NewGroupRules.companyLabels(entries)
+        assertEquals(entries.size, labels.values.toSet().size)
+        assertEquals(labels, NewGroupRules.companyLabels(entries.reversed()))
+        assertTrue(labels.values.none { "id-" in it })
+    }
+
+    @Test fun companyEntryRetainsPrivateDraftsOnlyInMemoryForTheSameVerifiedAccountAfterRecreation() {
+        val session = WiringScene().session
+        val index = CompanyIndex(8, listOf(CompanyIndex.Entry("id", "Studio")), false)
+        val profile = CompanyProfileInput(name = "Draft studio")
+        val legal = CompanyRegistration("id", 3, BusinessRegistration("Private legal name"))
+        ActivityScenario.launch(ComponentActivity::class.java).use { activity ->
+            activity.onActivity {
+                val model = ViewModelProvider(it)[CompanyDraftModel::class.java]
+                val draft = model.forConnection(session, "account", 1)
+                draft.authorize("owner", index)
+                draft.input = profile
+                draft.registrations["id"] = legal
+                draft.beginCreate(profile, index)
+            }
+            activity.recreate()
+            activity.onActivity {
+                val model = ViewModelProvider(it)[CompanyDraftModel::class.java]
+                val draft = model.forConnection(session, "account", 1)
+                draft.authorize("owner", index)
+                assertEquals(profile, draft.input)
+                assertEquals(legal, draft.registrations["id"])
+                assertTrue(draft.uncertain)
+                draft.authorize("owner", index.copy(companies = emptyList()))
+                assertTrue(draft.registrations.isEmpty())
+                assertEquals(profile, draft.input)
+                draft.authorize("other", index)
+                assertFalse(draft.edited)
+                assertFalse(draft.uncertain)
+                draft.registrations["id"] = legal
+                draft.authorize("other", index.copy(reviewOnly = true))
+                assertFalse(draft.edited)
+                draft.input = profile
+                assertFalse(model.forConnection(session, "account", 2).edited)
+                assertFalse(draft.edited)
+                model.clear()
+                assertFalse(model.edited)
+            }
+        }
     }
 
     @Test fun cancelledProviderVerificationCannotPersistAndCancelledCommitStillBindsOnce() = runBlocking {

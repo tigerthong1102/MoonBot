@@ -18,13 +18,14 @@ struct HomeChats: View {
     @State private var showingComputers = false
     let store: ThreadShortcuts
     var canSwitch: () -> Bool = { true }
-    let openCompany: (AccountWorkspaceScope) -> Void
 
     private var allowsSwitch: Bool {
         canSwitch() && !enteringKey && !showingComputers && scenePhase == .active
     }
 
-    private var allowsComputerSwitch: Bool { allowsSwitch && session.mobilePlusDraft?.hasUnsentContent != true }
+    private var allowsComputerSwitch: Bool {
+        allowsSwitch && !session.hasUnsavedHomeChanges(text: "", provider: home)
+    }
 
     private struct Lookup: Hashable {
         let owner: PhoneTwinScope
@@ -56,34 +57,6 @@ struct HomeChats: View {
                 .buttonStyle(.bordered)
                 .disabled(!allowsSwitch || openingComputer != nil)
                 .padding(.horizontal, CompanionLayout.listInset)
-        }
-    }
-
-    @ViewBuilder private var companyRow: some View {
-        if let scope = session.homeCompanyScope {
-            Button {
-                guard scenePhase == .active, openingComputer == nil, !enteringKey, !showingComputers,
-                      session.homeCompanyScope == scope else { return }
-                openCompany(scope)
-            } label: {
-                HStack(spacing: CompanionSpacing.small) {
-                    Image(systemName: "building.2").foregroundStyle(Color.accentColor).accessibilityHidden(true)
-                    Text("Business profiles").multilineTextAlignment(.leading)
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.forward").font(CompanionType.detail)
-                        .foregroundStyle(.secondary).accessibilityHidden(true)
-                }
-                .font(CompanionType.content.weight(.medium))
-                .padding(.horizontal, CompanionSpacing.row)
-                .padding(.vertical, CompanionSpacing.tight)
-                .frame(minHeight: CompanionSpacing.tapTarget)
-                .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: CompanionSpacing.row))
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("home-company")
-            .disabled(openingComputer != nil || enteringKey || showingComputers)
-            .padding(.horizontal, CompanionLayout.listInset)
         }
     }
 
@@ -157,7 +130,6 @@ struct HomeChats: View {
                         HomeChiefWelcome(needsAI: needsAI)
                             .disabled(openingComputer != nil)
                         planRow
-                        companyRow
                         if offerPersonalKey {
                             HomeAIChoices(enteringKey: $enteringKey, showingComputers: $showingComputers, showsHint: current == nil && needsAI)
                         }
@@ -170,7 +142,6 @@ struct HomeChats: View {
                         HomeChiefWelcome(compact: true)
                             .disabled(openingComputer != nil)
                         planRow
-                        companyRow
                             .padding(.bottom, CompanionSpacing.small)
                         if let current { pairedSource(current) }
                         if entries.count > 1 {

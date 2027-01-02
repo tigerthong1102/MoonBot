@@ -11,7 +11,7 @@ async function withDraft(check,skill,locale="en") {
   const company={id:"studio",revision:1,profile:{locale,name:"Studio",goal:"Saved goal",audience:"Local",product:"Test",source:"File",consent:true},tasks:[],history:[]};
   const rows=[{id:"org/first",available:true},{id:"org/second",available:true}];
   const api=vi.fn(async(_,body)=>({json:async()=>({
-    list:{companies:[{id:"studio",name:"Studio"}]},visit:company,localModels:rows,kenSkillFind:skill?[skill]:[],
+    list:{companies:[{id:"studio",name:"Studio"}]},read:company,localModels:rows,kenSkillFind:skill?[skill]:[],
   })[body.action]}));
   const content=el("opcContent");
   const button=text=>[...content.querySelectorAll("button")].find(b=>b.textContent===text);

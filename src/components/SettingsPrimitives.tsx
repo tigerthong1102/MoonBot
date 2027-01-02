@@ -258,15 +258,15 @@ export function SettingsFoldRow({ id, panelId, title, subtitle, value, leading, 
   return <>
     <div data-settings-disclosure={id} data-settings-fold="">
       <button type="button" aria-expanded={open} aria-controls={panelId} onClick={onToggle}
-        className="group flex min-h-11 w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-menu-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none">
+        className="group flex min-h-11 w-full cursor-pointer items-center gap-3 px-4 py-3 text-start transition-colors hover:bg-menu-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none">
         {leading !== undefined && <span data-settings-slot="" className={SLOT}>{leading}</span>}
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="text-[14px] leading-5 text-ink">{title}</span>
           {subtitle && <span className="text-[13px] leading-[18px] text-pretty text-ink-secondary">{subtitle}</span>}
         </span>
-        <span className="ml-3 flex shrink-0 items-center gap-1.5 text-[13px] leading-5 text-ink-secondary">
+        <span className="ms-3 flex shrink-0 items-center gap-1.5 text-[13px] leading-5 text-ink-secondary">
           {value}
-          <ChevronRight size={14} aria-hidden="true" className={cn("-mr-1 text-ink-tertiary transition-transform duration-150 motion-reduce:transition-none rtl:-scale-x-100", open && "rotate-90")} />
+          <ChevronRight size={14} aria-hidden="true" className={cn("-me-1 text-ink-tertiary transition-transform duration-150 motion-reduce:transition-none", open ? "rotate-90" : "rtl:-scale-x-100")} />
         </span>
       </button>
     </div>

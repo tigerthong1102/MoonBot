@@ -30,7 +30,10 @@ function workspace(locale,sample) {
   el("location").textContent = sample ? t("localNote") : t("privateNote");
   async function api(_path,body) {
     const result = await window.company.run(body);
-    if (result.error) throw Object.assign(new Error(), {code:result.error});
+    if (result.error) {
+      const status=result.error.startsWith("opc_") ? 409 : 500;
+      throw Object.assign(new Error(), {code:result.error,status});
+    }
     return {json:async () => result.data};
   }
   const reset = installCompany({el,api,locale,languageNames,companySelect,owner:()=>"desktop",localOnly:true,privateProfile:!sample,goalView,goalText,localModelPicker,reading});

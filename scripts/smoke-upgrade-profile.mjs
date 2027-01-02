@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { archiveFor, installedAccount } from "./desktop-account-smoke.mjs";
 import { smokeDesktopRestart } from "./smoke-desktop-restart.mjs";
 
 const { values } = parseArgs({ options: { fixture: { type: "string" }, app: { type: "string" }, output: { type: "string" } } });
@@ -58,7 +59,8 @@ try {
   const firstEvidence = path.join(evidence, "first"), secondEvidence = path.join(evidence, "second");
   mkdirSync(firstEvidence); mkdirSync(secondEvidence);
   const executable = process.platform === "darwin" ? path.join(path.resolve(values.app), "Contents", "MacOS", "StartupBot") : path.resolve(values.app);
-  const options = { executable, profile, fixture, env, helper: { id: expected.botId }, workBot: { id: expected.botId, threadId: expected.threadId }, workMessage: expected.oldText,
+  const account = await installedAccount(archiveFor(path.resolve(values.app)));
+  const options = { account, executable, profile, fixture, env, helper: { id: expected.botId }, workBot: { id: expected.botId, threadId: expected.threadId }, workMessage: expected.oldText,
     workRequestId: expected.messageId, replyText: expected.oldReply, prompts: config.instances.claude.environment.FAKE_CLAUDE_PROMPTS, workspaceFile: path.join(home, "synthetic-old-file.txt"),
     fileContents: "baseline fixture file", botIds: bots.map(bot => bot.id), evidence: firstEvidence, lifecycle, routineId: expected.routineId, expectedSkin: expected.expectedSkin, expectedWorkspace: expected.expectedWorkspace === "home" ? home : undefined, stablePort: expected.stablePort, usernameGroup: expected.usernameGroup };
   const first = await smokeDesktopRestart({ ...options, legacyOffer: expected.legacyOffer, routedOffer: expected.routedOffer });

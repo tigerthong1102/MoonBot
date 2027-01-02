@@ -572,6 +572,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const connects = auth.scopes.includes("admin") ? undefined : deps.teamAiOwnerName?.();
       const next = helperFollowup(store.messagesFor(threadId), () => followupFacts(bot, parsed.data, store.bots, routines?.listRoutines() ?? [], connects));
       if (!next) return json(res, 409, { ...userError("serverError.setup.noIntroToFollowUp") });
+      if ("skipped" in next) return json(res, 200, { skipped: true });
       if ("existing" in next) return json(res, 200, { message: next.existing });
       return json(res, 201, { message: store.appendMessage(threadId, next.append) });
     }

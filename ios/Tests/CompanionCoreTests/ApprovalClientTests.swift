@@ -1,4 +1,5 @@
 // Modified for StartupBot; original copyright and license retained.
+import CryptoKit
 import Foundation
 import XCTest
 @testable import CompanionCore
@@ -9,6 +10,7 @@ private final class ApprovalRequestStub: URLProtocol {
     static var capturedRequest: URLRequest?
     static var capturedBody: Data?
     static var responseBody = Data()
+    static var memoryReply: ((URLRequest, Data) -> (Int, Data))?
     static var status = 200
     static var routerStatus: Int?
     static var paths: [String] = []
@@ -21,7 +23,8 @@ private final class ApprovalRequestStub: URLProtocol {
         Self.capturedRequest = request
         Self.capturedBody = Self.readBody(from: request)
         let environment = request.url?.path == "/.well-known/openmausbot/environment"
-        let status = request.url?.path == "/api/mobile-openrouter" ? Self.routerStatus ?? Self.status : Self.status
+        let memory = request.url?.path == "/api/opc" ? Self.memoryReply?(request, Self.capturedBody ?? Data()) : nil
+        let status = memory?.0 ?? (request.url?.path == "/api/mobile-openrouter" ? Self.routerStatus ?? Self.status : Self.status)
         let response = HTTPURLResponse(
             url: request.url!,
             statusCode: environment ? Self.environmentStatus ?? status : status,
@@ -29,7 +32,7 @@ private final class ApprovalRequestStub: URLProtocol {
             headerFields: ["Content-Type": "application/json"]
         )!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: environment ? Self.environmentBody ?? Self.responseBody : Self.responseBody)
+        client?.urlProtocol(self, didLoad: environment ? Self.environmentBody ?? Self.responseBody : memory?.1 ?? Self.responseBody)
         client?.urlProtocolDidFinishLoading(self)
     }
 
@@ -65,6 +68,7 @@ final class ApprovalClientTests: XCTestCase {
         ApprovalRequestStub.capturedRequest = nil
         ApprovalRequestStub.capturedBody = nil
         ApprovalRequestStub.responseBody = Data()
+        ApprovalRequestStub.memoryReply = nil
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [ApprovalRequestStub.self]
         session = URLSession(configuration: configuration)
@@ -114,7 +118,7 @@ final class ApprovalClientTests: XCTestCase {
              "providerCostMicros":4,"after":"\(parent)","question":"\(text)","output":"Try it.","status":"review"}\(keep ? "," + prior : "")]}
             """.utf8)
             do {
-                let result = try await mobile.company(account: "alice", action: action)
+                let result = try await mobile.company(account: "alice", historyGeneration: 7, action: action)
                 XCTAssertTrue(valid)
                 XCTAssertEqual(result.tasks.map(\.id), ["second", "first"])
             } catch let error as URLError {
@@ -220,6 +224,34 @@ final class ApprovalClientTests: XCTestCase {
         XCTAssertEqual(body["retryOf"] as? String, "refused-request")
     }
 
+    func testKenSendsOnlyTheMemoryRevisionOfTheSelectedOffer() throws {
+        let previous = #"{"id":"draft","kind":"ken","ken":true,"output":"Private","outcome":"Done","status":"accepted"}"#
+        func record(previousDraft: Bool) throws -> CompanyRecord {
+            try JSONDecoder().decode(CompanyRecord.self, from: Data("""
+            {"id":"studio","name":"Studio","revision":2,"goal":"Launch","paused":false,"revoked":false,"stale":false,
+             "tasks":[\(previousDraft ? previous : "")],"available":[],
+             "ken":{"period":"p","models":["chosen"],"limit":10000,"available":10000,"windows":[],"slots":6,
+                    "memoryRevision":"First/+=="},
+             "kenNext":{"period":"p","models":["chosen"],"limit":10000,"available":10000,"windows":[],"slots":5,
+                        "after":"draft","outcomeFrom":"draft","memoryRevision":"Next-ABC:3"}}
+            """.utf8))
+        }
+        for (action, prior, question, expected) in [
+            ("kenPlan", false, nil, "First/+=="), ("kenAsk", false, "Next?", "First/+=="),
+            ("kenAsk", true, "Next?", "Next-ABC:3"), ("kenAdapt", true, "Next?", "Next-ABC:3")
+        ] as [(String, Bool, String?, String)] {
+            let request = CompanyAction.kenPlan(try record(previousDraft: prior), model: "chosen",
+                                                question: question, includeOutcome: action == "kenAdapt")
+            let body = try request.body(account: "alice")
+            XCTAssertEqual(body["action"] as? String, action)
+            XCTAssertEqual(body["memoryRevision"] as? String, expected)
+            XCTAssertNil(body["memory"])
+            XCTAssertNil(body["note"])
+            XCTAssertNil(body["location"])
+        }
+        XCTAssertNil(try CompanyAction.read("studio").body(account: "alice")["memoryRevision"])
+    }
+
     func testKenUsesOnlyApprovedModelAndDisplayedQuote() throws {
         let record = try JSONDecoder().decode(CompanyRecord.self, from: Data("""
         {"id":"studio","revision":5,"name":"Studio","paused":false,"revoked":false,"stale":false,
@@ -273,7 +305,7 @@ final class ApprovalClientTests: XCTestCase {
              "status":"\(status)","incomplete":\(incomplete),"output":"Review result"}]}
             """.utf8)
             do {
-                let result = try await mobile.company(account: "alice", action: .kenPlan(source, model: "chosen"))
+                let result = try await mobile.company(account: "alice", historyGeneration: 7, action: .kenPlan(source, model: "chosen"))
                 XCTAssertTrue(valid)
                 XCTAssertEqual(result.tasks.first?.providerCostMicros, 4)
                 XCTAssertEqual(result.tasks.first?.status, status)
@@ -296,11 +328,704 @@ final class ApprovalClientTests: XCTestCase {
         ApprovalRequestStub.responseBody = try JSONSerialization.data(withJSONObject: [
             "version": 100, "companies": entries, "reviewOnly": true
         ])
-        let index = try await mobile.companies(account: "alice")
+        let index = try await mobile.companies(account: "alice", historyGeneration: 7)
         XCTAssertEqual(index.version, 100)
         XCTAssertEqual(index.reviewOnly, true)
+        XCTAssertNil(index.profilesOnly)
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.value(forHTTPHeaderField: "X-StartupBot-History-Generation"), "7")
         XCTAssertEqual(index.companies.map(\.id), entries.compactMap { $0["id"] })
         XCTAssertEqual(index.companies.last?.name, "Công ty 100")
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(ApprovalRequestStub.capturedBody)) as? [String: String])
+        XCTAssertEqual(body, ["action": "list", "account": "alice"])
+    }
+
+    func testCompanyMemoryListingPinsEachPageAndRejectsInconsistentSnapshots() async throws {
+        let company = try registrationCompany()
+        let keys = (0..<128).map { _ in UUID().uuidString.lowercased() }
+        func page(_ i: Int, next: String? = nil, version: String = "v1", title: String = "Plan") -> [String: Any] {
+            let scope: [String: Any] = ["id":"one", "name":"River", "paused":false, "work":[["id":"a", "title":title]]]
+            let item: [String: Any] = ["key":keys[i], "revision":1, "kind":"note", "title":"Item \(i)",
+                                       "note":"Note", "location":"", "approved":false, "companyIds":["one"], "workIds":["a"]]
+            var result: [String: Any] = ["id":"one", "companies":[scope], "items":[item]]
+            if let next { result["next"] = next; result["version"] = version }
+            return result
+        }
+        let first = page(0, next: "one")
+        let second = page(1, next: "two")
+        let last = page(2)
+        var pages = [first, second, last]
+        var requests = [[String: Any]]()
+        ApprovalRequestStub.memoryReply = { request, data in
+            guard let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  requests.count < pages.count else { return (400, Data()) }
+            XCTAssertEqual(request.value(forHTTPHeaderField: "X-StartupBot-History-Generation"), "9")
+            XCTAssertEqual(body["id"] as? String, "one")
+            XCTAssertEqual(body["account"] as? String, "owner")
+            XCTAssertEqual(body["action"] as? String, "memoryList")
+            requests.append(body)
+            return (200, (try? JSONSerialization.data(withJSONObject: pages[requests.count - 1])) ?? Data())
+        }
+        defer { ApprovalRequestStub.memoryReply = nil }
+        func list() async throws -> CompanyMemoryResult {
+            requests.removeAll()
+            return try await client.companyMemory(account: "owner", historyGeneration: 9, company: company, action: .list)
+        }
+        guard case let .list(snapshot) = try await list() else { return XCTFail() }
+        XCTAssertEqual(snapshot.items.map(\.key), Array(keys.prefix(3)))
+        XCTAssertEqual(snapshot.companies.count, 1)
+        XCTAssertEqual(requests.map(\.count), [3, 5, 5])
+        XCTAssertEqual(requests.compactMap { $0["after"] as? String }, ["one", "two"])
+        XCTAssertEqual(requests.compactMap { $0["version"] as? String }, ["v1", "v1"])
+
+        var incomplete = first
+        incomplete["version"] = nil
+        let tooLong = String(repeating: "à", count: 129)
+        for invalid in [[first, page(0)], [first, page(1, title: "Different")],
+                        [first, page(1, next: "one"), last], [first, page(1, next: "two", version: "v2"), last],
+                        [page(0, next: ""), last], [page(0, next: tooLong), last],
+                        [page(0, next: "one", version: tooLong), last], [incomplete, last]] {
+            pages = invalid
+            do {
+                _ = try await list()
+                XCTFail("An inconsistent memory page must fail the entire listing")
+            } catch let error as URLError { XCTAssertEqual(error.code, .cannotParseResponse) }
+            catch APIError.transport { XCTAssertEqual(pages.count, 2) }
+            XCTAssertLessThanOrEqual(requests.count, 2)
+        }
+
+        pages = keys.indices.map { page($0, next: "next-\($0)") }
+        do {
+            _ = try await list()
+            XCTFail("An endless sequence of unique cursors must stop")
+        } catch let error as URLError { XCTAssertEqual(error.code, .cannotParseResponse) }
+        XCTAssertEqual(requests.count, 128)
+
+        pages = [first, last]
+        requests.removeAll()
+        ApprovalRequestStub.paths = []
+        let activeClient = try XCTUnwrap(client)
+        let cancelled = Task {
+            try await activeClient.companyMemory(account: "owner", historyGeneration: 9, company: company, action: .list,
+                beforeDispatch: {
+                    if !ApprovalRequestStub.paths.isEmpty { withUnsafeCurrentTask { $0?.cancel() } }
+                })
+        }
+        do {
+            _ = try await cancelled.value
+            XCTFail("A cancelled listing must not return partial results")
+        } catch is CancellationError {}
+        XCTAssertEqual(requests.count, 1)
+    }
+
+    func testCompanyMemoryScopesChunkUploadsAndChecksEveryResponse() async throws {
+        let company = try JSONDecoder().decode(CompanyRecord.self, from: Data("""
+        {"id":"one","revision":2,"name":"River","paused":false,"revoked":false,"stale":false,
+         "registrationAvailable":true,"available":[],"tasks":[]}
+        """.utf8))
+        let key = UUID().uuidString.lowercased()
+        var records = [[String: Any]]()
+        var actions = [String]()
+        var parts = [Data]()
+        var upload = ""
+        var badReceipt = ""
+        var alteredDownload = [String: Any]()
+        var stale = false
+        ApprovalRequestStub.memoryReply = { request, data in
+            XCTAssertEqual(request.httpMethod, "POST")
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Cache-Control"), "no-store")
+            XCTAssertEqual(request.value(forHTTPHeaderField: "X-StartupBot-History-Generation"), "9")
+            guard let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let action = body["action"] as? String, body["account"] as? String == "owner",
+                  body["id"] as? String == "one" else { return (400, Data()) }
+            actions.append(body["discard"] as? Bool == true ? "discard" : action)
+            if stale { return (409, Data(#"{"error":"history_changed"}"#.utf8)) }
+            let reply: [String: Any]
+            switch action {
+            case "memoryList":
+                XCTAssertEqual(body.count, 3)
+                let companies: [[String: Any]] = [
+                    ["id":"one","name":"River","paused":false,"work":[["id":"a","title":"A"]]],
+                    ["id":"two","name":"River","paused":false,"work":[["id":"b","title":"B"]]],
+                    ["id":"three","name":"Lake","paused":true,"work":[]]
+                ]
+                reply = ["id":"one","companies":companies,"items":records]
+            case "memoryPart":
+                if body["discard"] as? Bool == true {
+                    XCTAssertEqual(Set(body.keys), ["account", "id", "action", "upload", "discard"])
+                    XCTAssertEqual(body["upload"] as? String, upload)
+                    parts.removeAll()
+                    reply = ["id":"one","upload":upload,"discarded":true]
+                    break
+                }
+                XCTAssertEqual(body.count, 7)
+                XCTAssertEqual(body["count"] as? Int, 2)
+                guard let part = body["part"] as? Int, let nonce = body["upload"] as? String,
+                      let encoded = body["data"] as? String, let bytes = Data(base64Encoded: encoded)
+                else { return (400, Data()) }
+                if part == 0 {
+                    XCTAssertNotEqual(nonce, upload)
+                    XCTAssertTrue(CompanyMemoryItem.validKey(nonce))
+                    upload = nonce
+                    parts.removeAll()
+                }
+                XCTAssertEqual(nonce, upload)
+                XCTAssertEqual(part, parts.count)
+                XCTAssertEqual(bytes.base64EncodedString(), encoded)
+                parts.append(bytes)
+                reply = ["id":"one","upload":nonce,"part":badReceipt == "part" ? part + 1 : part,
+                         "count":badReceipt == "count" ? 1 : 2]
+            case "memorySave":
+                guard var item = body["item"] as? [String: Any], let revision = item["revision"] as? Int else {
+                    return (400, Data())
+                }
+                XCTAssertEqual(item.count, 9)
+                XCTAssertNil(item["file"])
+                XCTAssertNil(item["upload"])
+                if let file = body["file"] as? [String: Any] {
+                    XCTAssertEqual(body.count, 6)
+                    XCTAssertEqual(body["upload"] as? String, upload)
+                    XCTAssertEqual(file["size"] as? Int, 12_289)
+                    XCTAssertEqual(file["type"] as? String, "text/markdown")
+                    item["file"] = file
+                } else {
+                    XCTAssertEqual(body.count, 4)
+                    item["file"] = records.first?["file"]
+                }
+                item["revision"] = revision + 1
+                item["key"] = key
+                records = [item]
+                reply = item
+            case "memoryFile":
+                guard let part = body["part"] as? Int, parts.indices.contains(part) else { return (400, Data()) }
+                XCTAssertEqual(body["key"] as? String, key)
+                XCTAssertEqual(body["revision"] as? Int, 1)
+                XCTAssertEqual(body["count"] as? Int, 2)
+                reply = ["id":"one","key":key,"revision":1,"part":part,"count":2,"data":parts[part].base64EncodedString()]
+                    .merging(alteredDownload) { _, altered in altered }
+            case "memoryDelete":
+                XCTAssertEqual(body.count, 5)
+                XCTAssertEqual(body["key"] as? String, key)
+                XCTAssertEqual(body["revision"] as? Int, 2)
+                records = []
+                reply = ["id":"one","key":key,"deleted":true]
+            default: return (400, Data())
+            }
+            return (200, (try? JSONSerialization.data(withJSONObject: reply)) ?? Data())
+        }
+        defer { ApprovalRequestStub.memoryReply = nil }
+        func perform(_ action: CompanyMemoryRequest) async throws -> CompanyMemoryResult {
+            try await client.companyMemory(account: "owner", historyGeneration: 9, company: company, action: action)
+        }
+        guard case let .list(index) = try await perform(.list) else { return XCTFail() }
+        let attachment = try CompanyMemoryAttachment(name: "Reference.md", bytes: Data(repeating: 65, count: 12_289))
+        var original = CompanyMemoryItem(companyID: "one")
+        original.companyIds.append("two")
+        original.kind = .skill
+        original.title = "Guide"
+        original.approved = true
+        XCTAssertNil(index.prepared(original, attachment: attachment))
+        original.note = "Owner reviewed"
+        original.workIds = ["a"]
+        XCTAssertNil(index.prepared(original, attachment: attachment))
+        original.workIds = ["a", "b", "removed"]
+        XCTAssertNil(index.prepared(original, attachment: attachment))
+        original.workIds = ["a", "b"]
+        var blocked = original
+        blocked.note = "OTP: 123456"
+        XCTAssertTrue(blocked.blocksSharing)
+        XCTAssertNil(index.prepared(blocked, attachment: attachment))
+        blocked.approved = false
+        XCTAssertNotNil(index.prepared(blocked, attachment: attachment))
+        blocked.note = "Private\u{2028}note"
+        XCTAssertNil(index.prepared(blocked, attachment: attachment))
+        var paused = original
+        paused.companyIds.append("three")
+        XCTAssertNil(index.prepared(paused, attachment: attachment))
+        for field in ["part", "count"] {
+            badReceipt = field
+            do {
+                _ = try await perform(.save(index, original, attachment))
+                XCTFail("An incorrect part receipt cannot commit the item")
+            } catch let error as URLError { XCTAssertEqual(error.code, .cannotParseResponse) }
+            XCTAssertTrue(parts.isEmpty)
+        }
+        XCTAssertEqual(actions, ["memoryList", "memoryPart", "discard", "memoryPart", "discard"])
+        badReceipt = ""
+        let activeClient = try XCTUnwrap(client)
+        let saving = CompanyMemoryRequest.save(index, original, attachment)
+        let cancelled = Task {
+            try await activeClient.companyMemory(account: "owner", historyGeneration: 9, company: company,
+                action: saving, beforeSave: {
+                    withUnsafeCurrentTask { $0?.cancel() }
+                    try Task.checkCancellation()
+                }, beforeDispatch: { try Task.checkCancellation() })
+        }
+        do {
+            _ = try await cancelled.value
+            XCTFail("A cancellation immediately before the final save must leave the source uncommitted")
+        } catch is CancellationError {}
+        XCTAssertTrue(cancelled.isCancelled)
+        XCTAssertEqual(actions, ["memoryList", "memoryPart", "discard", "memoryPart", "discard", "memoryPart", "discard"])
+        XCTAssertTrue(parts.isEmpty)
+        XCTAssertTrue(records.isEmpty)
+        guard case let .saved(saved) = try await perform(.save(index, original, attachment)),
+              case let .list(snapshot) = try await perform(.list),
+              case let .file(download) = try await perform(.file(snapshot, saved)) else { return XCTFail() }
+        XCTAssertEqual(parts.map(\.count), [12_289])
+        XCTAssertEqual(download, attachment)
+        XCTAssertEqual(actions.filter { $0 == "discard" }.count, 3)
+        let prefix = String(attachment.bytes.base64EncodedString().dropLast(4))
+        let invalid: [[String: Any]] = [["part":1], ["count":1], ["revision":2], ["key":"wrong"], ["id":"wrong"],
+                                         ["data":prefix], ["data":prefix + "QR=="], ["data":prefix + "QUE="]]
+        for change in invalid {
+            alteredDownload = change
+            do {
+                _ = try await perform(.file(snapshot, saved))
+                XCTFail("An invalid download receipt or payload must fail the transfer")
+            } catch let error as URLError { XCTAssertEqual(error.code, .cannotParseResponse) }
+        }
+        var edit = saved
+        edit.location = "Branch A"
+        edit.approved = false
+        guard case let .saved(updated) = try await perform(.save(snapshot, edit, nil)),
+              case let .list(fresh) = try await perform(.list) else { return XCTFail() }
+        XCTAssertEqual(updated.file, saved.file)
+        XCTAssertEqual(updated.revision, 2)
+        stale = true
+        do {
+            _ = try await perform(.delete(fresh, updated))
+            XCTFail("A stale delete must not be replayed")
+        } catch APIError.status(code: 409, message: "history_changed") {}
+        XCTAssertEqual(actions.filter { $0 == "memoryDelete" }.count, 1)
+        stale = false
+        guard case .deleted = try await perform(.delete(fresh, updated)) else { return XCTFail() }
+        XCTAssertTrue(records.isEmpty)
+    }
+
+    func testCompanyMemoryDiscardPreservesUploadAndSaveErrorsWithoutReplayingWrites() async throws {
+        let company = try registrationCompany()
+        let index = try JSONDecoder().decode(CompanyMemoryIndex.self, from: Data("""
+        {"id":"one","companies":[{"id":"one","name":"River","paused":false,"work":[]}],"items":[]}
+        """.utf8))
+        var item = CompanyMemoryItem(companyID: "one")
+        item.title = "Draft"
+        item.kind = .file
+        let attachment = try CompanyMemoryAttachment(name: "test.txt", bytes: Data(repeating: 65, count: 7 * 12_288 + 1))
+        enum Failure: Equatable { case cancelled, secondPart, rejected, lostReceipt, historyChanged }
+        let activeClient = try XCTUnwrap(client)
+        let saving = CompanyMemoryRequest.save(index, item, attachment)
+        var uploads = Set<String>()
+        for failure in [Failure.cancelled, .secondPart, .rejected, .lostReceipt, .historyChanged] {
+            ApprovalRequestStub.paths = []
+            var actions = [String]()
+            var upload = ""
+            ApprovalRequestStub.memoryReply = { request, data in
+                guard let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                      let action = body["action"] as? String, let nonce = body["upload"] as? String else {
+                    XCTFail("Unexpected company request")
+                    return (400, Data())
+                }
+                XCTAssertEqual(request.value(forHTTPHeaderField: "X-StartupBot-History-Generation"), "7")
+                XCTAssertEqual(body["account"] as? String, "owner")
+                XCTAssertEqual(body["id"] as? String, "one")
+                if action == "memoryPart", let part = body["part"] as? Int {
+                    actions.append("part")
+                    if part == 0 {
+                        XCTAssertTrue(uploads.insert(nonce).inserted)
+                        upload = nonce
+                    }
+                    XCTAssertEqual(nonce, upload)
+                    XCTAssertEqual(part, actions.count == 1 ? 0 : 7)
+                    XCTAssertEqual(body["count"] as? Int, part == 0 ? 7 : nil)
+                    if part == 7 && failure == .secondPart { return (503, Data(#"{"error":"busy"}"#.utf8)) }
+                    var reply: [String: Any] = ["id":"one", "upload":upload, "part":part]
+                    reply["count"] = body["count"]
+                    return (200, (try? JSONSerialization.data(withJSONObject: reply)) ?? Data())
+                }
+                XCTAssertEqual(nonce, upload)
+                if action == "memorySave" {
+                    actions.append("save")
+                    if failure == .lostReceipt { return (200, Data("{}".utf8)) }
+                    if failure == .historyChanged { return (409, Data(#"{"error":"history_changed"}"#.utf8)) }
+                    return (409, Data(#"{"error":"opc_limit"}"#.utf8))
+                }
+                XCTAssertEqual(action, "memoryPart")
+                XCTAssertEqual(body["discard"] as? Bool, true)
+                XCTAssertEqual(Set(body.keys), ["action","account","id","upload","discard"])
+                actions.append("discard")
+                if failure == .rejected { return (503, Data()) }
+                return (200, Data("""
+                {"id":"one","upload":"\(upload)","discarded":true}
+                """.utf8))
+            }
+            defer { ApprovalRequestStub.memoryReply = nil }
+            let transfer = Task {
+                try await activeClient.companyMemory(account: "owner", historyGeneration: 7, company: company,
+                    action: saving, beforeDiscard: {}, beforeDispatch: {
+                        if failure == .cancelled && !ApprovalRequestStub.paths.isEmpty {
+                            withUnsafeCurrentTask { $0?.cancel() }
+                        }
+                    })
+            }
+            do {
+                _ = try await transfer.value
+                XCTFail("Cleanup is not a save receipt")
+            } catch APIError.status(code: 503, message: "busy") { XCTAssertEqual(failure, .secondPart) }
+            catch is CancellationError { XCTAssertEqual(failure, .cancelled) }
+            catch APIError.status(code: 409, message: "opc_limit") { XCTAssertEqual(failure, .rejected) }
+            catch APIError.status(code: 409, message: "history_changed") { XCTAssertEqual(failure, .historyChanged) }
+            catch APIError.transport { XCTAssertEqual(failure, .lostReceipt) }
+            switch failure {
+            case .cancelled: XCTAssertEqual(actions, ["part", "discard"])
+            case .secondPart: XCTAssertEqual(actions, ["part", "part", "discard"])
+            case .historyChanged: XCTAssertEqual(actions, ["part", "part", "save"])
+            case .rejected, .lostReceipt: XCTAssertEqual(actions, ["part", "part", "save", "discard"])
+            }
+        }
+    }
+
+    func testCompanyMemoryMaximumAttachmentUsesBoundedBatches() async throws {
+        let company = try registrationCompany()
+        let index = try JSONDecoder().decode(CompanyMemoryIndex.self, from: Data("""
+        {"id":"one","companies":[{"id":"one","name":"River","paused":false,"work":[]}],"items":[]}
+        """.utf8))
+        let key = UUID().uuidString.lowercased()
+        var item = CompanyMemoryItem(companyID: "one")
+        item.title = "Original"
+        item.kind = .file
+        let partSize = 12_288
+        var source = Data(repeating: 255, count: CompanyMemoryFile.maximumBytes)
+        source.replaceSubrange(0..<5, with: "%PDF-".utf8)
+        for offset in stride(from: partSize, to: source.count, by: partSize) {
+            source[offset] = UInt8(truncatingIfNeeded: offset / partSize)
+        }
+        let attachment = try CompanyMemoryAttachment(name: "proof.pdf", bytes: source)
+        let hash = SHA256.hash(data: source)
+        var upload = ""
+        var stored = Data()
+        var writes = 0, reads = 0
+        ApprovalRequestStub.memoryReply = { request, data in
+            guard let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let action = body["action"] as? String else { return (400, Data()) }
+            XCTAssertEqual(request.value(forHTTPHeaderField: "X-StartupBot-History-Generation"), "9")
+            XCTAssertEqual(body["account"] as? String, "owner")
+            XCTAssertEqual(body["id"] as? String, "one")
+            XCTAssertLessThanOrEqual(data.count, 131_072)
+            var reply: [String: Any]
+            if action == "memorySave", var saved = body["item"] as? [String: Any] {
+                XCTAssertEqual(body["upload"] as? String, upload)
+                XCTAssertEqual(SHA256.hash(data: stored), hash)
+                saved["key"] = key
+                saved["revision"] = 1
+                saved["file"] = body["file"]
+                reply = saved
+            } else {
+                guard let part = body["part"] as? Int, let count = body["count"] as? Int,
+                      (1...7).contains(count), (0..<342).contains(part) else { return (400, Data()) }
+                let start = part * partSize
+                let length = min(7 * partSize, source.count - start)
+                XCTAssertEqual(count, (length + partSize - 1) / partSize)
+                if action == "memoryPart", let encoded = body["data"] as? String,
+                   let chunk = Data(base64Encoded: encoded), let nonce = body["upload"] as? String {
+                    if part == 0 { upload = nonce }
+                    XCTAssertEqual(nonce, upload)
+                    XCTAssertEqual(part, writes * 7)
+                    XCTAssertEqual(chunk.count, length)
+                    XCTAssertEqual(start, stored.count)
+                    stored.append(chunk)
+                    writes += 1
+                    reply = ["id":"one", "upload":upload, "part":part, "count":count]
+                } else if action == "memoryFile" {
+                    XCTAssertEqual(part, reads * 7)
+                    XCTAssertEqual(body["key"] as? String, key)
+                    XCTAssertEqual(body["revision"] as? Int, 1)
+                    reads += 1
+                    reply = ["id":"one", "key":key, "revision":1, "part":part, "count":count,
+                             "data":stored.dropFirst(start).prefix(length).base64EncodedString()]
+                } else { return (400, Data()) }
+            }
+            return (200, (try? JSONSerialization.data(withJSONObject: reply, options: .withoutEscapingSlashes)) ?? Data())
+        }
+        defer { ApprovalRequestStub.memoryReply = nil }
+        let result = try await client.companyMemory(account: "owner", historyGeneration: 9, company: company,
+                                                    action: .save(index, item, attachment))
+        guard case let .saved(saved) = result else { return XCTFail() }
+        let current = CompanyMemoryIndex(id: "one", companies: index.companies, items: [saved])
+        let download = try await client.companyMemory(account: "owner", historyGeneration: 9, company: company,
+                                                      action: .file(current, saved))
+        guard case let .file(received) = download else { return XCTFail() }
+        XCTAssertEqual(received, attachment)
+        XCTAssertEqual(SHA256.hash(data: received.bytes), hash)
+        XCTAssertEqual(writes, 49)
+        XCTAssertEqual(reads, 49)
+    }
+
+    func testCompanyMemoryFileRejectsInvalidTypesContentAndLimits() throws {
+        for name in ["a.txt", "a.pdf", "a.png", "a.jpeg", "a.webp", "a.md", "a.exe", "../a.txt"] {
+            XCTAssertThrowsError(try CompanyMemoryAttachment(name: name, bytes: Data([0, 255])))
+        }
+        XCTAssertThrowsError(try CompanyMemoryAttachment(name: "a.txt", bytes: Data()))
+        let maximum = CompanyMemoryFile.maximumBytes
+        XCTAssertNoThrow(try CompanyMemoryAttachment(name: "a.txt", bytes: Data(repeating: 65, count: maximum)))
+        XCTAssertThrowsError(try CompanyMemoryAttachment(name: "a.txt", bytes: Data(repeating: 65, count: maximum + 1)))
+    }
+
+    func testCompanyReadOptsInToKenRecoveryWithoutVisiting() async throws {
+        ApprovalRequestStub.responseBody = Data("""
+        {"id":"one","revision":1,"name":"River","paused":false,"revoked":false,"stale":false,"available":[],"tasks":[]}
+        """.utf8)
+        for recover in [false, true] {
+            let action = recover ? CompanyAction.read("one", recoverKen: true) : .read("one")
+            _ = try await client.company(account: "alice", historyGeneration: 7, action: action)
+            let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(ApprovalRequestStub.capturedBody)) as? [String: Any])
+            XCTAssertEqual(body["action"] as? String, "read")
+            XCTAssertEqual(body["id"] as? String, "one")
+            XCTAssertEqual(body["recoverKen"] as? Bool, recover ? true : nil)
+            XCTAssertEqual(ApprovalRequestStub.capturedRequest?.value(forHTTPHeaderField: "X-StartupBot-History-Generation"), "7")
+        }
+    }
+
+    func testCompanyDirectoryRejectsAmbiguousEntriesAndOtherRecords() async throws {
+        for response in [
+            #"{"version":-1,"companies":[]}"#,
+            #"{"version":1,"companies":[{"id":"","name":"Maple"}]}"#,
+            #"{"version":1,"companies":[{"id":" ","name":"Maple"}]}"#,
+            #"{"version":1,"companies":[{"id":"one","name":" "}]}"#,
+            #"{"version":2,"companies":[{"id":"one","name":"Maple"},{"id":"one","name":"River"}]}"#
+        ] {
+            ApprovalRequestStub.responseBody = Data(response.utf8)
+            do {
+                _ = try await client.companies(account: "alice", historyGeneration: 7)
+                XCTFail("An invalid index must not become selectable")
+            } catch let error as URLError { XCTAssertEqual(error.code, .cannotParseResponse) }
+        }
+        ApprovalRequestStub.responseBody = Data("""
+        {"id":"two","revision":1,"name":"River","paused":false,"revoked":false,"stale":false,"available":[],"tasks":[]}
+        """.utf8)
+        for action in [CompanyAction.read("one"), .visit("one")] {
+            do {
+                _ = try await client.company(account: "alice", historyGeneration: 7, action: action)
+                XCTFail("An unrelated record must not replace the selected company")
+            } catch let error as URLError { XCTAssertEqual(error.code, .cannotParseResponse) }
+        }
+    }
+
+    private func registrationCompany(enabled: Bool = true, paused: Bool = false, revoked: Bool = false) throws -> CompanyRecord {
+        try JSONDecoder().decode(CompanyRecord.self, from: Data("""
+        {"id":"one","revision":7,"name":"Mây","paused":\(paused),"revoked":\(revoked),
+         "stale":false,"registrationAvailable":\(enabled),"available":[],"tasks":[]}
+        """.utf8))
+    }
+
+    func testCompanyReviewOnlyRequiresExplicitIndependentProfileAccess() async throws {
+        for (extra, access) in [("", false), (#","profileAccess":false"#, false), (#","profileAccess":true"#, true)] {
+            ApprovalRequestStub.responseBody = Data("""
+            {"version":2,"reviewOnly":true,"companies":[{"id":"one","name":"Mây"}]\(extra)}
+            """.utf8)
+            let directory = try await client.companies(account: "alice", historyGeneration: 13)
+            XCTAssertEqual(directory.reviewOnly, true)
+            XCTAssertNil(directory.profilesOnly)
+            XCTAssertEqual(directory.canManageProfiles, access)
+            XCTAssertEqual(ApprovalRequestStub.capturedRequest?.value(forHTTPHeaderField: "X-StartupBot-History-Generation"), "13")
+        }
+    }
+
+    func testCompanyProfilesOnlyAllowsNarrowRenameAndProtectsLivePlans() async throws {
+        ApprovalRequestStub.responseBody = Data(#"{"version":2,"profilesOnly":true,"companies":[{"id":"one","name":"Mây"}]}"#.utf8)
+        let directory = try await client.companies(account: "alice", historyGeneration: 13)
+        XCTAssertEqual(directory.profilesOnly, true)
+        XCTAssertTrue(directory.canManageProfiles)
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.value(forHTTPHeaderField: "X-StartupBot-History-Generation"), "13")
+        func row(_ id: String, _ name: String, _ revision: Int, locked: Bool = false) -> Data {
+            Data("""
+            {"id":"\(id)","revision":\(revision),"name":"\(name)","paused":false,"revoked":false,
+             "stale":false,"profilesOnly":true,"registrationAvailable":true,"renameAvailable":\(!locked),
+             "pauseAvailable":\(!locked),"available":[],"tasks":[],"hasRemaining":false,"competitors":[]}
+            """.utf8)
+        }
+        ApprovalRequestStub.responseBody = row("one", "Mây", 8)
+        let current = try await client.company(account: "alice", historyGeneration: 13, action: .read("one"))
+        XCTAssertEqual(current.profilesOnly, true)
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.value(forHTTPHeaderField: "X-StartupBot-History-Generation"), "13")
+        XCTAssertNoThrow(try CompanyAction.pause(current, paused: true).body(account: "alice"))
+        XCTAssertNoThrow(try CompanyRegistrationRequest.read.body(account: "alice", company: current))
+        XCTAssertThrowsError(try CompanyAction.track(current, name: "River").body(account: "alice"))
+        XCTAssertThrowsError(try CompanyAction.draft(current, kind: "brief").body(account: "alice"))
+        XCTAssertThrowsError(try CompanyAction.decide(current, task: "old", accept: true).body(account: "alice"))
+        let locked = try JSONDecoder().decode(CompanyRecord.self, from: row("one", "Mây", 8, locked: true))
+        XCTAssertThrowsError(try CompanyAction.pause(locked, paused: true).body(account: "alice"))
+        XCTAssertThrowsError(try CompanyAction.rename(locked, name: "River").body(account: "alice"))
+        XCTAssertNil(try registrationCompany().correctedName("River"))
+        XCTAssertEqual(current.correctedName("شرکت نرم‌افزاری"), "شرکت نرم‌افزاری")
+        for bad in ["", " ", "  Mây ", "a\nb", "a\u{200c}2", String(repeating: "😀", count: 51)] {
+            XCTAssertNil(current.correctedName(bad))
+        }
+        let rename = CompanyAction.rename(current, name: "  Mây Studio  ")
+        ApprovalRequestStub.responseBody = row("one", "Mây Studio", 9)
+        let updated = try await client.company(account: "alice", historyGeneration: 13, action: rename)
+        XCTAssertEqual(updated.id, "one")
+        XCTAssertEqual(updated.name, "Mây Studio")
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.value(forHTTPHeaderField: "X-StartupBot-History-Generation"), "13")
+        let data = try XCTUnwrap(ApprovalRequestStub.capturedBody)
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(Set(body.keys), ["account","action","id","name","revision"])
+        XCTAssertEqual(body["account"] as? String, "alice")
+        XCTAssertEqual(body["id"] as? String, "one")
+        XCTAssertEqual(body["action"] as? String, "rename")
+        XCTAssertEqual(body["revision"] as? Int, 8)
+        XCTAssertEqual(body["name"] as? String, "Mây Studio")
+        for wrong in [row("two", "Mây Studio", 9), row("one", "Mây Studio", 8), row("one", "Mây", 9)] {
+            ApprovalRequestStub.responseBody = wrong
+            do {
+                _ = try await client.company(account: "alice", historyGeneration: 13, action: rename)
+                XCTFail("A different company, name or revision cannot confirm a correction")
+            } catch let error as URLError { XCTAssertEqual(error.code, .cannotParseResponse) }
+        }
+    }
+
+    func testCompanyRegistrationReadSaveAndClearUseOnlyThePrivateRevision() async throws {
+        let company = try registrationCompany()
+        func body() throws -> [String: Any] {
+            let request = try XCTUnwrap(ApprovalRequestStub.capturedRequest)
+            XCTAssertEqual(request.url?.path, "/api/opc")
+            XCTAssertNil(request.url?.query)
+            XCTAssertEqual(request.httpMethod, "POST")
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Cache-Control"), "no-store")
+            XCTAssertEqual(request.value(forHTTPHeaderField: "X-StartupBot-History-Generation"), "7")
+            let data = try XCTUnwrap(ApprovalRequestStub.capturedBody)
+            return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        }
+        ApprovalRequestStub.responseBody = Data(#"{"id":"one","revision":0,"registration":null}"#.utf8)
+        let empty = try await client.companyRegistration(account: "alice", historyGeneration: 7, company: company, action: .read)
+        XCTAssertEqual(try body() as? [String: String], ["action": "registrationRead", "account": "alice", "id": "one"])
+        XCTAssertEqual(empty.revision, 0)
+        XCTAssertNil(empty.registration)
+        let value = CompanyRegistration(legalName: "Mây", number: "024", authority: "Fixture", issuedOn: "2024-02-29")
+        ApprovalRequestStub.responseBody = Data("""
+        {"id":"one","revision":1,"registration":{"legalName":"Mây","number":"024","authority":"Fixture","issuedOn":"2024-02-29"}}
+        """.utf8)
+        let saved = try await client.companyRegistration(account: "alice", historyGeneration: 7, company: company, action: .save(empty, value))
+        let write = try body()
+        XCTAssertEqual(Set(write.keys), ["action", "account", "id", "revision", "registration"])
+        XCTAssertEqual(write["action"] as? String, "registrationSave")
+        XCTAssertEqual(write["revision"] as? Int, 0)
+        XCTAssertEqual(write["id"] as? String, company.id)
+        XCTAssertEqual(write["account"] as? String, "alice")
+        XCTAssertEqual(write["registration"] as? [String: String],
+                       ["legalName": "Mây", "number": "024", "authority": "Fixture", "issuedOn": "2024-02-29"])
+        XCTAssertEqual(saved.registration, value)
+        XCTAssertThrowsError(try CompanyRegistrationRequest.save(saved, value).body(account: "alice", company: company))
+        ApprovalRequestStub.responseBody = Data(#"{"id":"one","revision":2,"registration":null}"#.utf8)
+        let cleared = try await client.companyRegistration(account: "alice", historyGeneration: 7, company: company, action: .save(saved, nil))
+        let remove = try body()
+        XCTAssertEqual(remove["action"] as? String, "registrationSave")
+        XCTAssertEqual(remove["revision"] as? Int, 1)
+        XCTAssertTrue(remove["registration"] is NSNull)
+        XCTAssertEqual(cleared.revision, 2)
+        XCTAssertNil(cleared.registration)
+        XCTAssertThrowsError(try CompanyRegistrationRequest.save(cleared, nil).body(account: "alice", company: company))
+        XCTAssertEqual(ApprovalRequestStub.paths, Array(repeating: "/api/opc", count: 3))
+    }
+
+    func testCompanyRegistrationRejectsMismatchedReceiptsAndNeverRetriesConflict() async throws {
+        let company = try registrationCompany()
+        let prior = try JSONDecoder().decode(CompanyRegistrationSnapshot.self,
+            from: Data(#"{"id":"one","revision":0,"registration":null}"#.utf8))
+        let action = CompanyRegistrationRequest.save(prior, CompanyRegistration(legalName: "Mây"))
+        for (id, revision, name) in [("two", 1, "Mây"), ("one", 2, "Mây"), ("one", 1, "River")] {
+            ApprovalRequestStub.responseBody = Data("""
+            {"id":"\(id)","revision":\(revision),"registration":{"legalName":"\(name)","number":"","authority":"","issuedOn":""}}
+            """.utf8)
+            do {
+                _ = try await client.companyRegistration(account: "alice", historyGeneration: 7, company: company, action: action)
+                XCTFail("The company, private revision and saved data must all match")
+            } catch let error as URLError { XCTAssertEqual(error.code, .cannotParseResponse) }
+        }
+        ApprovalRequestStub.paths = []
+        ApprovalRequestStub.status = 409
+        ApprovalRequestStub.responseBody = Data(#"{"error":"opc_changed"}"#.utf8)
+        do {
+            _ = try await client.companyRegistration(account: "alice", historyGeneration: 7, company: company, action: action)
+            XCTFail("A changed profile must be reviewed before another write")
+        } catch APIError.status(code: 409, message: "opc_changed") {}
+        XCTAssertEqual(ApprovalRequestStub.paths, ["/api/opc"])
+        ApprovalRequestStub.responseBody = Data(#"{"error":"history_changed"}"#.utf8)
+        do {
+            _ = try await client.companyRegistration(account: "alice", historyGeneration: 0, company: company, action: action)
+            XCTFail("The original history generation must stay bound to the write")
+        } catch APIError.status(code: 409, message: "history_changed") {}
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.value(forHTTPHeaderField: "X-StartupBot-History-Generation"), "0")
+        do {
+            _ = try await client.companyRegistration(account: "alice", historyGeneration: -1, company: company, action: action)
+            XCTFail("Negative history generation cannot dispatch")
+        } catch APIError.badURL {}
+        XCTAssertEqual(ApprovalRequestStub.paths, ["/api/opc", "/api/opc"])
+    }
+
+    func testCompanyRegistrationValidatesBoundsCalendarAndPermissionsBeforeDispatch() throws {
+        for date in ["", "0001-01-01", "2000-02-29", "2024-02-29", "9999-12-31"] {
+            XCTAssertNotNil(CompanyRegistration(legalName: "Mây", issuedOn: date).normalized)
+        }
+        for date in ["2024-2-29", "2024-02-00", "1900-02-29", "2023-02-29", "0000-01-01", "2024-04-31",
+                     "2024-13-01", "2024-00-01", "２０２４-02-29", "2024-02-29\n"] {
+            XCTAssertNil(CompanyRegistration(legalName: "Mây", issuedOn: date).normalized)
+        }
+        let maxName = String(repeating: "😀", count: 80)
+        let maxNumber = String(repeating: "😀", count: 40)
+        XCTAssertNotNil(CompanyRegistration(legalName: maxName, number: maxNumber, authority: maxName).normalized)
+        XCTAssertEqual(CompanyRegistration(legalName: " Mây ", number: " 024 ", authority: " Lab ").normalized,
+                       CompanyRegistration(legalName: "Mây", number: "024", authority: "Lab"))
+        let company = try registrationCompany()
+        let prior = try JSONDecoder().decode(CompanyRegistrationSnapshot.self,
+            from: Data(#"{"id":"one","revision":0,"registration":null}"#.utf8))
+        for value in [CompanyRegistration(legalName: maxName + "a"), .init(legalName: " "),
+                      .init(legalName: "Mây", number: maxNumber + "a"), .init(legalName: "Mây", authority: maxName + "a"),
+                      .init(legalName: "Mây", authority: "a\u{2028}b"), .init(legalName: "a\nb"),
+                      .init(legalName: "Mây", number: "a\u{202e}b"), .init(legalName: "Mây", issuedOn: "2021-11-31")] {
+            XCTAssertNil(value.normalized)
+            XCTAssertThrowsError(try CompanyRegistrationRequest.save(prior, value).body(account: "alice", company: company))
+        }
+        let write = CompanyRegistrationRequest.save(prior, CompanyRegistration(legalName: "Mây"))
+        for restricted in [try registrationCompany(enabled: false), try registrationCompany(revoked: true)] {
+            XCTAssertThrowsError(try CompanyRegistrationRequest.read.body(account: "alice", company: restricted))
+            XCTAssertThrowsError(try write.body(account: "alice", company: restricted))
+        }
+        let paused = try registrationCompany(paused: true)
+        XCTAssertNoThrow(try CompanyRegistrationRequest.read.body(account: "alice", company: paused))
+        XCTAssertThrowsError(try write.body(account: "alice", company: paused))
+        XCTAssertThrowsError(try write.body(account: " ", company: company))
+        for invalid in [#"{"id":"one","revision":0}"#, #"{"id":"one","revision":-1,"registration":null}"#,
+                        #"{"id":"one","revision":1,"registration":{"legalName":"Mây"}}"#,
+                        #"{"id":"one","revision":0,"registration":{"legalName":"Mây","number":"","authority":"","issuedOn":""}}"#] {
+            XCTAssertThrowsError(try JSONDecoder().decode(CompanyRegistrationSnapshot.self, from: Data(invalid.utf8)))
+        }
+    }
+
+    func testCompanyCreateUsesTheUnpagedVersionAndApprovedVietnameseDraft() async throws {
+        ApprovalRequestStub.responseBody = Data(#"{"version":7,"companies":[]}"#.utf8)
+        let index = try await client.companies(account: "alice", historyGeneration: 7)
+        var setup = CompanySetup()
+        setup.name = "Mây"
+        setup.stage = "existing"
+        setup.goal = "Ra mắt"
+        setup.product = "Sách"
+        setup.audience = "Độc giả"
+        setup.source = "Danh mục"
+        ApprovalRequestStub.responseBody = Data("""
+        {"id":"new","revision":1,"name":"Mây","paused":false,"revoked":false,"stale":false,"available":[],"tasks":[]}
+        """.utf8)
+        let record = try await client.company(account: "alice", historyGeneration: 7, action: .create(setup, version: index.version, language: "vi"))
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.value(forHTTPHeaderField: "X-StartupBot-History-Generation"), "7")
+        XCTAssertEqual(record.name, setup.name)
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(ApprovalRequestStub.capturedBody)) as? [String: Any])
+        XCTAssertEqual(body["action"] as? String, "create")
+        XCTAssertEqual(body["account"] as? String, "alice")
+        XCTAssertEqual(body["version"] as? Int, 7)
+        let profile = try XCTUnwrap(body["profile"] as? [String: Any])
+        XCTAssertEqual(profile["locale"] as? String, "vi")
+        XCTAssertEqual(profile["name"] as? String, setup.name)
+        XCTAssertEqual(profile["approved"] as? Bool, true)
+        XCTAssertEqual(profile["consent"] as? Bool, false)
     }
 
     func testNativeTodayCompanyReviewBindsTheDisplayedRecord() async throws {
@@ -312,18 +1037,18 @@ final class ApprovalClientTests: XCTestCase {
         {"environmentId":"startupbot-mobile:\(origin)","label":"Studio"}
         """.utf8)
         ApprovalRequestStub.responseBody = Data(#"{"version":7,"companies":[{"id":"studio","name":"Studio"}]}"#.utf8)
-        let index = try await mobile.companies(account: "alice")
+        let index = try await mobile.companies(account: "alice", historyGeneration: 7)
         XCTAssertEqual(index.version, 7)
         XCTAssertEqual(index.companies.first?.name, "Studio")
         ApprovalRequestStub.responseBody = Data("""
         {"id":"studio","revision":3,"name":"Studio","paused":false,"revoked":false,"stale":false,
          "available":[],"tasks":[{"id":"task","kind":"brief","output":"Draft","status":"review","modelCalls":0,"providerCostMicros":0}]}
         """.utf8)
-        let record = try await mobile.company(account: "alice", action: .visit("studio"))
+        let record = try await mobile.company(account: "alice", historyGeneration: 7, action: .visit("studio"))
         let draft = try XCTUnwrap(record.tasks.first)
         XCTAssertEqual(draft.modelCalls, 0)
         XCTAssertEqual(draft.providerCostMicros, 0)
-        _ = try await mobile.company(account: "alice", action: .decide(record, task: draft.id, accept: false))
+        _ = try await mobile.company(account: "alice", historyGeneration: 7, action: .decide(record, task: draft.id, accept: false))
         XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.path, "/api/opc")
         let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(ApprovalRequestStub.capturedBody)) as? [String: Any])
         XCTAssertEqual(body["account"] as? String, "alice")
@@ -342,6 +1067,39 @@ final class ApprovalClientTests: XCTestCase {
             XCTAssertFalse(CompanySetup.validField(invalid, limit: 100))
             XCTAssertFalse(CompanyAction.validQuestion(invalid))
         }
+    }
+
+    func testPersianCompanyTextPreservesLetterBoundNonJoinersOnly() throws {
+        let label = "شرکت نرم‌افزاری"
+        let registration = CompanyRegistration(legalName: label, authority: label)
+        XCTAssertEqual(registration.normalized, registration)
+        XCTAssertNil(CompanyRegistration(legalName: label, number: label).normalized)
+        XCTAssertThrowsError(try CompanyMemoryAttachment(name: label + ".txt", bytes: Data([65])))
+        let index = try JSONDecoder().decode(CompanyMemoryIndex.self, from: Data("""
+        {"id":"one","companies":[{"id":"one","name":"Studio","paused":false,"work":[]}],"items":[]}
+        """.utf8))
+        var item = CompanyMemoryItem(companyID: "one")
+        item.title = label
+        item.location = label
+        item.note = label + "\n" + label
+        XCTAssertEqual(index.prepared(item, attachment: nil), item)
+        for bad in ["\u{200C}a", "a\u{200C}", "a\u{200C}1", "a\u{200C}\u{200C}b", "a\u{200B}b",
+                    "a\u{200D}b", "a\u{202E}b", "a\u{2029}b"] {
+            XCTAssertNil(CompanyRegistration(legalName: bad).normalized)
+            XCTAssertNil(CompanyRegistration(legalName: label, authority: bad).normalized)
+            var other = item
+            other.note = bad
+            XCTAssertNil(index.prepared(other, attachment: nil))
+        }
+        func padded(_ size: Int) -> String { label + String(repeating: "س", count: size - label.utf16.count) }
+        XCTAssertNotNil(CompanyRegistration(legalName: padded(160), authority: padded(160)).normalized)
+        XCTAssertNil(CompanyRegistration(legalName: padded(161)).normalized)
+        item.title = padded(120)
+        item.location = padded(180)
+        item.note = padded(3000)
+        XCTAssertEqual(index.prepared(item, attachment: nil), item)
+        item.note += "س"
+        XCTAssertNil(index.prepared(item, attachment: nil))
     }
 
     func testNativeTodaySetupRequiresAnExplicitBusinessTypeAndStage() throws {

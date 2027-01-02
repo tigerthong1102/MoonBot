@@ -1138,6 +1138,22 @@ class Session(
         return requestCurrent(origin, quietly = true, request = operation)
     }
 
+    suspend fun <T> mobileUsageRequest(connectionId: String, operation: suspend (CompanionClient) -> T): T? {
+        val origin = mobileClient(connectionId) ?: return null
+        return usageRead(origin, operation)
+    }
+
+    private suspend fun <T> usageRead(origin: CompanionClient, operation: suspend (CompanionClient) -> T): T? {
+        // Reconnects can keep both the client and Live status while replacing the stream.
+        val (boundary, greeting) = synchronized(pairedReadLock) { attemptBoundary to _workspaceLiveEpoch.value }
+        fun current() = synchronized(pairedReadLock) {
+            client === origin && _status.value != Status.Unauthorized &&
+                attemptBoundary === boundary && _workspaceLiveEpoch.value == greeting &&
+                (activeStreamAttempt?.let(::attemptIsCurrentLocked) ?: (streamJob?.isActive != true))
+        }
+        return boundAccountRequest(origin, ::current) { active, _ -> operation(active) }
+    }
+
     val accountWorkspaceScope: AccountWorkspaceScope?
         get() = synchronized(pairedReadLock) {
             val attempt = activeStreamAttempt ?: return@synchronized null
@@ -1155,7 +1171,14 @@ class Session(
         operation: suspend (CompanionClient, suspend () -> Unit) -> T?,
     ): T? {
         val origin = mobileClient(scope.connectionId) ?: return null
-        fun current() = client === origin && accountWorkspaceScope == scope
+        return boundAccountRequest(origin, { client === origin && accountWorkspaceScope == scope }, operation)
+    }
+
+    private suspend fun <T> boundAccountRequest(
+        origin: CompanionClient,
+        current: () -> Boolean,
+        operation: suspend (CompanionClient, suspend () -> Unit) -> T?,
+    ): T? {
         if (!current()) return null
         return try {
             val result = operation(origin) {
@@ -1511,8 +1534,9 @@ class Session(
     suspend fun engineQuota(connectionId: String, refresh: Boolean): EngineQuota? {
         val origin = client?.takeIf { it.connection.id == connectionId } ?: return null
         val current = origin.connection
-        if (current.pairedWithServer && !current.isMobileAccount && current.serverScopes?.contains("admin") != true) return null
-        return requestCurrent(origin, quietly = true) { it.engineQuota(current.isMobileAccount, refresh) }
+        if (current.isMobileAccount) return usageRead(origin) { it.engineQuota(true, refresh) }
+        if (current.pairedWithServer && current.serverScopes?.contains("admin") != true) return null
+        return requestCurrent(origin, quietly = true) { it.engineQuota(false, refresh) }
     }
 
     suspend fun dailyTokens(connectionId: String, day: String): DailyTokens? {
@@ -1595,7 +1619,9 @@ class Session(
             currentCoroutineContext().ensureActive()
             if (!gate.withLock { current() }) return null
             // A detached account cannot authorize a list request after gateway verification.
-            val value = origin.mobileCompanyIndex(account) { gate.withLock { current() } }
+            val owner = origin.mobileHistoryScope { require(gate.withLock { current() }) }
+            if (owner.account != account) return null
+            val value = origin.mobileCompanyIndex(owner) { gate.withLock { current() } }
             currentCoroutineContext().ensureActive()
             gate.withLock { value.takeIf { current() } }
         } catch (error: CancellationException) {
@@ -1612,6 +1638,98 @@ class Session(
             }
             null
         }
+    }
+
+    suspend fun companyWorkspace(
+        connectionId: String, attempt: String, expectedScope: String? = null, presented: () -> Boolean,
+    ): CompanyWorkspace {
+        val origin = checkNotNull(mobileClient(connectionId))
+        require(origin.hasCompanySession)
+        val epoch = clientEpoch.value
+        fun sessionIsCurrent() = !state.value.planOnly && companyScopeCurrent(origin, connectionId, epoch, attempt)
+        fun current() = presented() && sessionIsCurrent()
+        suspend fun confirmSession() {
+            currentCoroutineContext().ensureActive()
+            if (!sessionIsCurrent()) throw CancellationException("Company session changed")
+        }
+        suspend fun confirm() {
+            confirmSession()
+            if (!presented()) throw CancellationException("Company view closed")
+        }
+        suspend fun <T> guarded(request: suspend () -> T): T {
+            confirm()
+            try {
+                val result = request()
+                confirm()
+                return result
+            } catch (error: APIError) {
+                confirm()
+                if (error.isUnauthorized) gate.withLock {
+                    synchronized(companyReadLock) {
+                        if (current()) markUnauthorized(activeStreamAttempt)
+                    }
+                }
+                throw error
+            }
+        }
+        // The authenticated history scope supplies identity only. The OPC service authorizes every action.
+        val owner = guarded { origin.mobileHistoryScope(::confirm) }
+        require(validCompanyAccount(owner.account) && owner.historyGeneration in 0..9_007_199_254_740_991L)
+        suspend fun checkOwner() {
+            val active = origin.mobileHistoryScope(::confirm)
+            confirm()
+            if (active.account != owner.account || active.historyGeneration != owner.historyGeneration)
+                throw CompanyWorkspace.ScopeChanged()
+        }
+        val key = UUID.nameUUIDFromBytes(listOf(connectionId, epoch.toString(), owner.account, owner.historyGeneration.toString())
+            .joinToString("\u0000").toByteArray(Charsets.UTF_8)).toString()
+        if (expectedScope != null && expectedScope != key) throw CompanyWorkspace.ScopeChanged()
+        val index = guarded { origin.mobileCompanyIndex(owner) { current() }.also { checkOwner() } }
+        var record: CompanyRecord? = null
+        var registration: CompanyRegistration? = null
+        var memory: CompanyMemory? = null
+        val operations = Mutex()
+        suspend fun <T> operate(commit: (T) -> Unit, block: suspend () -> T): T {
+            check(operations.tryLock())
+            try {
+                return guarded {
+                    checkOwner()
+                    block().also { checkOwner() }
+                }.also(commit)
+            } finally {
+                operations.unlock()
+            }
+        }
+        return CompanyWorkspace(key, index, perform = { operation ->
+            operate({ record = it }) {
+                val prior = record
+                record = null
+                registration = null
+                memory = null
+                origin.companyOperation(owner, index, prior, operation, ::confirm)
+            }
+        }, registration = { id, change, beforeSave ->
+            operate({ registration = it }) {
+                val selected = requireNotNull(record)
+                require(index.canManageProfiles && selected.id == id && selected.registrationAvailable)
+                if (change != null) {
+                    val prior = requireNotNull(registration)
+                    require(change.id == id && prior.id == id && change.revision == prior.revision)
+                    require(change.registration?.normalized != prior.registration)
+                }
+                registration = null
+                origin.companyRegistration(owner, selected, change, beforeSave, ::confirm)
+            }
+        }, memory = { id, request ->
+            operate({ if (it is CompanyMemory) memory = it }) {
+                val selected = requireNotNull(record)
+                require(index.canManageProfiles && selected.id == id && selected.registrationAvailable)
+                val page = memory
+                if (request !is MemoryRequest.Download) memory = null
+                // Only a scoped discard may finish after the editor closes.
+                origin.companyMemory(owner, selected, page, request, confirmDiscard = ::confirmSession, confirm = ::confirm)
+            }
+        })
     }
 
     fun mobileDraftGuard(connectionId: String): (() -> Boolean)? {

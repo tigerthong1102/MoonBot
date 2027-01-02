@@ -46,12 +46,13 @@ internal fun SignInSecretField(
     label: String,
     enabled: Boolean,
     options: KeyboardOptions,
+    modifier: Modifier = Modifier,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val mask = remember { PasswordVisualTransformation() }
     BasicTextField(
         value = value, onValueChange = onChange, enabled = enabled, singleLine = true,
-        modifier = Modifier.fillMaxWidth(), keyboardOptions = options,
+        modifier = modifier.fillMaxWidth(), keyboardOptions = options,
         textStyle = MaterialTheme.typography.bodyLarge.copy(
             color = MaterialTheme.colorScheme.onSurface, textDirection = TextDirection.Ltr,
         ),

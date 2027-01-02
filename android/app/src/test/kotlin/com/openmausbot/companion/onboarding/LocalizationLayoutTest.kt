@@ -485,11 +485,21 @@ class LocalizationLayoutTest {
         fun assertCompleteText(id: Int) = checkText(tag, localized.getString(id), scroll = id != signIn && id != terms)
         val actions = mutableListOf(R.string.ui_onboardingcopy_unpaired_home_connect, R.string.ui_not_now)
         val mobile = localized.getString(R.string.startupbot_mobile_origin).isNotEmpty()
+        fun checkLoginOrder(email: Int) {
+            val fields = listOf(email, R.string.mobile_send_code, R.string.mobile_native_password, signIn)
+                .map { compose.onNodeWithText(localized.getString(it)).getUnclippedBoundsInRoot() }
+            assertTrue(fields.zipWithNext().all { (above, below) -> above.bottom <= below.top }, "$tag $fields")
+            compose.onNodeWithText(localized.getString(R.string.mobile_native_factor)).assertDoesNotExist()
+            compose.onNodeWithText(localized.getString(R.string.mobile_otp)).assertDoesNotExist()
+        }
         if (mobile) {
-            listOf(R.string.ui_language, R.string.ui_onboardingcopy_welcome_subtitle, R.string.ui_login_signup_email,
-                R.string.ui_login_your_email, R.string.mobile_device_login,
+            checkLoginOrder(R.string.ui_login_your_email)
+            checkText(tag, localized.getString(signIn))
+            listOf(R.string.ui_language, R.string.ui_onboardingcopy_welcome_subtitle, R.string.mobile_device_login,
+                R.string.ui_login_your_email, R.string.mobile_send_code, R.string.mobile_native_password,
                 R.string.ui_login_see_more, R.string.provider_subscription_hint,
                 R.string.ui_onboardingcopy_unpaired_home_connect).forEach(::assertCompleteText)
+            compose.onNodeWithText(localized.getString(R.string.mobile_send_code)).assertIsNotEnabled()
             checkText(tag, "API")
             listOf("ChatGPT", "SuperGrok").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
             val tiles = listOf("OpenAI", "Claude", "Gemini", "OpenRouter", "Grok", "DeepSeek").map { name ->
@@ -522,14 +532,14 @@ class LocalizationLayoutTest {
                 assertTrue(row.sortedBy { it.left }.zipWithNext().all { (a, b) -> a.right <= b.left }, "$tag $row")
             }
             if (tag == "vi") compose.runOnIdle { compose.activity.renderFixture("welcome-vi-narrow-large") }
-            for (id in listOf(R.string.mobile_device_login, R.string.ui_onboardingcopy_unpaired_home_connect)) {
+            for (id in listOf(signIn, R.string.ui_onboardingcopy_unpaired_home_connect)) {
                 val button = compose.onNodeWithText(localized.getString(id))
                 button.performScrollTo().assertIsDisplayed()
-                if (id == R.string.mobile_device_login) button.assertIsNotEnabled()
+                if (id == signIn) button.assertIsNotEnabled()
                 val bounds = button.getUnclippedBoundsInRoot()
                 assertEquals(29f, bounds.left.value, 1f, tag)
                 assertEquals(291f, bounds.right.value, 1f, tag)
-                val minimum = if (id == R.string.mobile_device_login) 55.dp else 56.dp
+                val minimum = if (id == signIn) 55.dp else 56.dp
                 assertTrue(bounds.bottom - bounds.top >= minimum, "$tag touch target $bounds")
                 val labels = mutableListOf<TextLayoutResult>()
                 compose.onNodeWithText(localized.getString(id), useUnmergedTree = true)
@@ -573,18 +583,26 @@ class LocalizationLayoutTest {
             if (id != signIn && id != terms) performScrollTo()
         }.assertIsDisplayed()
         compose.onNodeWithText(localized.getString(R.string.mobile_device_login)).assertIsDisplayed().performClick()
-        listOf(R.string.mobile_device_login, android.R.string.cancel).forEach(::assertCompleteText)
-        action(R.string.mobile_device_login).assertIsNotEnabled()
+        checkLoginOrder(R.string.mobile_email)
+        listOf(R.string.mobile_email, R.string.mobile_send_code, R.string.mobile_native_password, android.R.string.cancel)
+            .forEach(::assertCompleteText)
+        checkText(tag, localized.getString(signIn))
+        compose.onNodeWithText(localized.getString(signIn)).assertIsNotEnabled()
+        action(R.string.mobile_send_code).assertIsNotEnabled()
         action(R.string.mobile_email).performTextInput("layout@example.invalid")
-        action(R.string.mobile_device_login).assertIsEnabled().performClick()
-        for (id in listOf(R.string.mobile_otp, R.string.mobile_native_password, android.R.string.cancel)) {
-            assertCompleteText(id)
-            val bounds = action(id).getUnclippedBoundsInRoot()
+        compose.onNodeWithText(localized.getString(signIn)).assertIsNotEnabled()
+        action(R.string.mobile_native_password).performTextInput("fixture")
+        compose.onNodeWithText(localized.getString(signIn)).assertIsEnabled()
+        action(R.string.mobile_native_password).performTextClearance()
+        for (id in listOf(R.string.mobile_send_code, R.string.mobile_native_password, signIn, android.R.string.cancel)) {
+            checkText(tag, localized.getString(id))
+            val bounds = compose.onNodeWithText(localized.getString(id)).performScrollTo().assertIsDisplayed().getUnclippedBoundsInRoot()
             assertEquals(24f, bounds.left.value, 1f, tag)
             assertEquals(296f, bounds.right.value, 1f, tag)
             assertTrue(bounds.bottom - bounds.top >= 48.dp, "$tag $bounds")
         }
-        action(R.string.mobile_otp).performClick()
+        assertEquals(0, requests, tag)
+        action(R.string.mobile_send_code).assertIsEnabled().performClick()
         compose.waitForIdle()
         assertEquals(1, requests, tag)
         compose.onNodeWithText(localized.getString(R.string.startupbot_sign_in_without_ai)).assertDoesNotExist()

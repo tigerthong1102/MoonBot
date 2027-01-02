@@ -61,3 +61,15 @@ it("on a server's own page, once lent, Choose what it can use opens This compute
   await act(async () => { (choose as HTMLButtonElement).click(); });
   expect(lendComputer.choose).toHaveBeenCalledWith(null);
 });
+
+it.each([false, true])("opens the local company once from Settings, advanced=%s", async (mode) => {
+  advanced = mode;
+  const openLocalCompany = vi.fn(async () => {});
+  Object.assign(window, { ogb: { environments: { state: vi.fn() }, openLocalCompany } });
+  await mount();
+  const links = Array.from(host.querySelectorAll("button")).filter(button => button.textContent?.includes("Business profiles"));
+  expect(links).toHaveLength(1);
+  expect(openLocalCompany).not.toHaveBeenCalled();
+  await act(async () => links[0]!.click());
+  expect(openLocalCompany).toHaveBeenCalledOnce();
+});

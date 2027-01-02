@@ -10,6 +10,7 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import kotlinx.serialization.json.Json
 
 class CompanyIndexTest {
+    private val owner = CompanionClient.MobileHistoryScope("owner", 7)
     private val id = "a1234567-1234-4abc-9abc-123456789abc"
     private fun json(name:String = "Công ty", version:Long = 2): String =
         """{"version":$version,"companies":[{"id":"$id","revision":1,"name":"$name"}],"reviewOnly":true}"""
@@ -20,6 +21,19 @@ class CompanyIndexTest {
         for ((a,b) in listOf(null to "owner","owner" to null,"owner" to "other","" to "","owner\n" to "owner\n")) assertNull(advertisedCompanyAccount(a,b))
         assertEquals("شرکت‌من",decodeCompanyIndex(json("شرکت‌من").toByteArray()).companies.single().name)
         assertFalse(decodeCompanyIndex("""{"version":0,"companies":[]}""".toByteArray()).reviewOnly)
+    }
+    @Test fun profileOnlyDirectoryIsExplicitAndCannotContradictReviewAccess() {
+        fun directory(flags: String) = decodeCompanyIndex("""{"version":0,"companies":[],$flags}""".toByteArray())
+        assertTrue(directory("\"profilesOnly\":true").profilesOnly)
+        assertFalse(directory("\"reviewOnly\":true").profilesOnly)
+        assertFails { directory("\"profilesOnly\":true,\"reviewOnly\":true") }
+        assertFails { directory("\"profilesOnly\":1") }
+        assertFails { directory("\"profilesOnly\":\"true\"") }
+        assertFalse(directory("\"reviewOnly\":true").profileAccess)
+        assertFalse(directory("\"reviewOnly\":true,\"profileAccess\":false").profileAccess)
+        assertTrue(directory("\"reviewOnly\":true,\"profileAccess\":true").profileAccess)
+        assertFails { directory("\"reviewOnly\":true,\"profileAccess\":\"true\"") }
+        assertFails { directory("\"reviewOnly\":true,\"profileAccess\":1") }
     }
     @Test fun readsEveryCompanyWithinTheResponseBudgetAndValidatesTheLastRow() {
         val entries = (1..100).map { n ->
@@ -89,6 +103,7 @@ class CompanyIndexTest {
                 val body = when (request.url.encodedPath) {
                     "/.well-known/openmausbot/environment" -> """{"environmentId":"$env","label":"Fixture"}"""
                     "/api/opc" -> {
+                        assertEquals("7", request.header("X-StartupBot-History-Generation"))
                         val buffer = okio.Buffer()
                         request.body!!.writeTo(buffer)
                         requested.add(buffer.readUtf8())
@@ -102,7 +117,7 @@ class CompanyIndexTest {
             }.build()
             return CompanionClient(connection, token, http)
         }
-        val value = client { pages[it] }.mobileCompanyIndex("owner") { true }
+        val value = client { pages[it] }.mobileCompanyIndex(owner) { true }
         assertEquals(keys, value.companies.map { it.id })
         assertTrue(value.reviewOnly)
         assertEquals(101L, value.version)
@@ -112,14 +127,19 @@ class CompanyIndexTest {
             val expected = """{"action":"list","account":"owner","paged":true,"after":"$after","version":101}"""
             assertEquals(Json.parseToJsonElement(expected), Json.parseToJsonElement(requested[i]))
         }
-        for (invalid in listOf(pages[0], pages[1].replace("\"version\":101", "\"version\":102"),
+        fun combined(text: String) = text.replace("\"reviewOnly\":true", "\"reviewOnly\":true,\"profileAccess\":true")
+        requested.clear()
+        val both = client { combined(pages[it]) }.mobileCompanyIndex(owner) { true }
+        assertTrue(both.canManageProfiles && both.reviewOnly)
+        assertEquals(keys, both.companies.map { it.id })
+        for (invalid in listOf(pages[0], combined(pages[1]), pages[1].replace("\"version\":101", "\"version\":102"),
             pages[1].replace("\"reviewOnly\":true", "\"reviewOnly\":false"), pages[1].padEnd(16_385))) {
             requested.clear()
-            assertFails { client { if (it == 0) pages[0] else invalid }.mobileCompanyIndex("owner") { true } }
+            assertFails { client { if (it == 0) pages[0] else invalid }.mobileCompanyIndex(owner) { true } }
             assertEquals(2, requested.size)
         }
         requested.clear()
-        assertFails { client { pages[it] }.mobileCompanyIndex("owner") { requested.isEmpty() } }
+        assertFails { client { pages[it] }.mobileCompanyIndex(owner) { requested.isEmpty() } }
         assertEquals(1, requested.size)
     }
 
@@ -135,6 +155,7 @@ class CompanyIndexTest {
             val payload=when(req.url.encodedPath){
                 "/.well-known/openmausbot/environment"->{ assertNull(req.header("Authorization")); """{"environmentId":"$env","label":"Fixture"}""" }
                 "/api/opc"->{
+                    assertEquals("7", req.header("X-StartupBot-History-Generation"))
                     assertEquals("POST",req.method);assertEquals("Bearer $token",req.header("Authorization"))
                     val bytes=okio.Buffer();req.body!!.writeTo(bytes)
                     assertEquals(Json.parseToJsonElement("""{"action":"list","account":"owner","paged":true}"""),Json.parseToJsonElement(bytes.readUtf8()))
@@ -144,13 +165,14 @@ class CompanyIndexTest {
             }
             Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(200).message("Fixture").header("Content-Type","application/json").body(payload.toResponseBody("application/json".toMediaType())).build()
         }.build()
-        assertEquals("Công ty",CompanionClient(c,token,http).mobileCompanyIndex("owner", { true }).companies.single().name)
+        assertEquals("Công ty",CompanionClient(c,token,http).mobileCompanyIndex(owner, { true }).companies.single().name)
         val before=requests.size
-        assertFails { CompanionClient(c.copy(serverEnvironmentId=null),token,http).mobileCompanyIndex("owner") { true } }
-        assertFails { CompanionClient(c,"paired-token",http).mobileCompanyIndex("owner") { true } }
-        assertFails { CompanionClient(c,token,http).mobileCompanyIndex("bad\naccount") { true } }
+        assertFails { CompanionClient(c.copy(serverEnvironmentId=null),token,http).mobileCompanyIndex(owner) { true } }
+        assertFails { CompanionClient(c,"paired-token",http).mobileCompanyIndex(owner) { true } }
+        assertFails { CompanionClient(c,token,http).mobileCompanyIndex(owner.copy(account = "bad\naccount")) { true } }
+        assertFails { CompanionClient(c,token,http).mobileCompanyIndex(owner.copy(historyGeneration = -1)) { true } }
         assertEquals(before,requests.size)
-        assertFails { CompanionClient(c,token,http).mobileCompanyIndex("owner") { false } }
+        assertFails { CompanionClient(c,token,http).mobileCompanyIndex(owner) { false } }
         assertEquals(1,requests.count { it == "/api/opc" })
         val active = CompanionClient(c, token, http)
         val list = CompanionClient.ReminderList("owner", 42, emptyList())

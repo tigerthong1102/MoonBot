@@ -1,4 +1,5 @@
-import { planEndLabel, planNames, planRemaining, popularModels } from "./paid-models";
+import { PlanAllowanceMeter } from "./PlanAllowanceMeter";
+import { planEndLabel, planNames, popularModels } from "./paid-models";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Sparkles, RefreshCw } from "lucide-react";
 import { intlLocale, t } from "@/lib/i18n";
@@ -158,11 +159,11 @@ export function StartupBotPlanStatus({ state, openAccount }: {state: ReturnType<
       <div className="flex min-w-0 items-center gap-3">
         <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent/10 text-accent-text"><Sparkles aria-hidden size={18}/></span>
         <div className="min-w-0"><h3 className="text-[15px] font-semibold">{title}</h3>
-          {plan?.email && <bdi className="block truncate text-[13px] text-ink-secondary">{plan.email}</bdi>}
+          {plan?.email && <bdi title={plan.email} className="block text-[13px] text-ink-secondary [overflow-wrap:anywhere]">{plan.email}</bdi>}
         </div>
       </div>
       <button type="button" aria-label={t("planUsage.refresh")} title={t("planUsage.refresh")} disabled={busy}
-        className="grid size-10 shrink-0 place-items-center rounded-full hover:bg-ink/5 disabled:opacity-50" onClick={refresh}>
+        className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-ink/5 disabled:opacity-50" onClick={refresh}>
         <RefreshCw aria-hidden size={16} className={busy ? "motion-safe:animate-spin" : ""}/>
       </button>
     </div>
@@ -172,12 +173,8 @@ export function StartupBotPlanStatus({ state, openAccount }: {state: ReturnType<
     {state.requiresSignIn && <div className="mt-3"><PlanSignInAgain openAccount={openAccount} /></div>}
     {failed && <p role="status" className="mt-3 text-sm text-ink-secondary">{t("planUsage.fetchError")}</p>}
     {balancePending(plan) ? <p role="status" className="mt-3 text-sm text-ink-secondary">{plan?.receiptReview ? t("paidChat.usageReview") : t("planUsage.loading")}</p>
-      : typeof left === "number" && <div className="mt-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-[13px]">
-        <span>{t("settings.plan.thisWeek")}</span>
-        <strong>{planRemaining(left, intlLocale(), "left")}</strong>
-      </div>
-      <progress className="mt-2 block h-2 w-full overflow-hidden rounded-full accent-accent" aria-label={t("planUsage.weekly")} max={100} value={left}/>
+      : typeof left === "number" && <div className="mt-4 flex min-w-0 flex-col gap-2">
+        <PlanAllowanceMeter remaining={left}/>
     </div>}
     {plan?.next && plan.ends && plan.next < plan.ends && <p className="mt-2 text-xs text-ink-secondary">{t("paidChat.resets")} · {time(plan.next)}</p>}
     {plan?.ends && <p className="mt-1 text-xs text-ink-secondary">{t(planEndLabel(plan.autoRenew))} · {time(plan.ends)}</p>}

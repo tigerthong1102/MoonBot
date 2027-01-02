@@ -7,15 +7,29 @@ final class VietnameseOnboardingTests: XCTestCase {
     private func checkAccountOptions(_ app: XCUIApplication) {
         let next = app.buttons["mobile-login-send"]
         XCTAssertTrue(next.waitForExistence(timeout: 5))
-        XCTAssertEqual(next.label, "Đăng ký hoặc đăng nhập")
+        XCTAssertEqual(next.label, "Đăng nhập")
         XCTAssertFalse(next.isEnabled)
         XCTAssertTrue(app.textFields["mobile-login-email"].exists)
-        XCTAssertFalse(app.secureTextFields["mobile-login-password"].exists)
-        XCTAssertFalse(app.buttons["Gửi mã qua email"].exists)
+        let password = app.secureTextFields["mobile-login-password"]
+        XCTAssertTrue(password.exists)
+        XCTAssertEqual(password.label, "Mật khẩu")
+        let send = app.buttons["mobile-login-request-code"]
+        XCTAssertEqual(send.label, "Gửi mã qua email")
+        XCTAssertFalse(send.isEnabled)
+        XCTAssertLessThanOrEqual(app.textFields["mobile-login-email"].frame.maxY, send.frame.minY)
+        XCTAssertLessThanOrEqual(send.frame.maxY, password.frame.minY)
+        XCTAssertLessThanOrEqual(password.frame.maxY, next.frame.minY)
+        XCTAssertEqual(app.buttons.matching(identifier: "mobile-login-send").count, 1)
+        XCTAssertEqual(app.buttons.matching(identifier: "mobile-login-request-code").count, 1)
+        XCTAssertFalse(app.secureTextFields["mobile-login-code"].exists)
+        XCTAssertFalse(app.secureTextFields["mobile-login-factor"].exists)
+        XCTAssertFalse(app.buttons["login-use-password"].exists)
+        XCTAssertFalse(app.buttons["login-use-email-code"].exists)
     }
 
     @MainActor
     func testOptionalInviteAcceptsPastedShortLinkBeforeRequestingEmail() async throws {
+        continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = [
             "-startupbot.ga4.optIn", "NO",
@@ -26,11 +40,14 @@ final class VietnameseOnboardingTests: XCTestCase {
         let open = app.buttons["Đăng ký hoặc đăng nhập"]
         XCTAssertTrue(open.waitForExistence(timeout: 12))
         open.tap()
+        checkAccountOptions(app)
         let email = app.textFields["mobile-login-email"]
-        XCTAssertTrue(email.waitForExistence(timeout: 5))
+        guard try await app.hasStableVisibleFrame(email, requireHitTarget: true) else {
+            return XCTFail("Email field is not ready")
+        }
         email.tap()
         email.typeText("tester@example.invalid")
-        let next = app.buttons["mobile-login-send"]
+        let next = app.buttons["mobile-login-request-code"]
         // On iPad, typeText can temporarily hide the keyboard and move the sheet.
         let deadline = ContinuousClock.now.advanced(by: .seconds(5))
         var frame = next.frame
@@ -44,16 +61,25 @@ final class VietnameseOnboardingTests: XCTestCase {
                 stableSince = .now
             }
         }
-        next.tap()
         let field = app.textFields["mobile-login-invitation"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         XCTAssertTrue(next.isEnabled)
+        let signIn = app.buttons["mobile-login-send"]
+        XCTAssertFalse(signIn.isEnabled)
+        XCTAssertLessThanOrEqual(signIn.frame.maxY, field.frame.minY)
+        for _ in 0..<3 where !field.isHittable { app.swipeUp(velocity: .slow) }
+        guard try await app.hasStableVisibleFrame(field, requireHitTarget: true) else {
+            return XCTFail("The invitation field is not ready")
+        }
         field.tap()
         field.typeText("https://app.startupbot.ai/")
-        XCTAssertFalse(next.isEnabled)
+        XCTAssertTrue(next.wait(for: \.isEnabled, toEqual: false, timeout: 5))
         field.typeText("K7N3Q8TX52")
-        XCTAssertTrue(next.isEnabled)
-        XCTAssertFalse(app.secureTextFields["mobile-login-password"].exists)
+        XCTAssertTrue(next.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        XCTAssertTrue(app.secureTextFields["mobile-login-password"].exists)
+        XCTAssertFalse(signIn.isEnabled)
+        XCTAssertFalse(app.secureTextFields["mobile-login-code"].exists)
+        XCTAssertFalse(app.secureTextFields["mobile-login-factor"].exists)
     }
 
     @MainActor

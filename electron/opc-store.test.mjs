@@ -174,3 +174,86 @@ it("rechecks chat capabilities before releasing any draft fields to a selected l
   expect((await store.run(body)).error).toBe("opc_local_failed");
   expect(requests.map(url=>url.split("/").at(-1))).toEqual(["tags","show"]);
 });
+
+it("retains separate company registrations and work links only in the private vault",async()=>{
+  const dir=directory();
+  const store=openLocalCompany(dir);
+  stores.add(store);
+  const credentials={action:"unlock",name:"Work",create:true,passphrase:"test vault password only"};
+  expect((await store.run(credentials)).data.unlocked).toBe(true);
+  const first=(await store.run(create)).data;
+  const second=(await store.run({...create,version:1})).data;
+  const {id}=first;
+  expect(first.registrationAvailable).toBe(true);
+  const registration={legalName:"Studio",number:"PRIVATE-TEST",authority:"",issuedOn:""};
+  const save={action:"registrationSave",id,registration,revision:0};
+  expect((await store.run(save)).data.registration).toEqual(registration);
+  const target=JSON.stringify(["bot","ken","project-1"]);
+  expect(store.work.assign("space-a",target,id)).toBe(true);
+  expect(store.work.assign("space-b",target,second.id)).toBe(true);
+  expect(store.work.assign("space-a","invalid",second.id)).toBe(false);
+  for (const place of ["cloud:", "s123abcde:"]) {
+    expect(store.work.assign("space-a",JSON.stringify(["bot",place+"ken","one"]),second.id)).toBe(false);
+    expect(store.work.assign("space-a",JSON.stringify(["group","sales",place+"one"]),second.id)).toBe(false);
+  }
+  expect(store.work.assign("space-a",target,"absent")).toBe(false);
+  expect(store.work.list("space-a").links).toEqual([{target,companyId:id}]);
+  expect(JSON.stringify(store.work.list("space-a"))).not.toContain(registration.number);
+  const backup=(await store.run({action:"backup"})).data;
+  expect(backup).not.toContain(registration.number);
+  const snapshot=JSON.parse(backup);
+  expect(snapshot.format).toBe("opc-private-v2");
+  const invalid=openLocalCompany(directory());
+  stores.add(invalid);
+  const mislabeled=JSON.stringify({...snapshot,format:"opc-private-v1"});
+  expect(await invalid.run({...credentials,backup:mislabeled})).toEqual({error:"opc_locked"});
+  store.close();
+  stores.delete(store);
+  expect(store.work).toBeFalsy();
+  const restored=openLocalCompany(directory());
+  stores.add(restored);
+  expect((await restored.run({...credentials,backup})).data.unlocked).toBe(true);
+  expect((await restored.run({id,action:"registrationRead"})).data.registration).toEqual(registration);
+  expect(restored.work.list("space-b").links).toEqual([{target,companyId:second.id}]);
+  expect(restored.work.assign("space-a",target,null)).toBe(true);
+  expect(restored.work.list("space-a").links).toEqual([]);
+  const sample=open(directory());
+  const demo=sample.run(create).data;
+  expect(demo.registrationAvailable).toBeUndefined();
+  expect(sample.run({...save,id:demo.id}).error).toBe("opc_disabled");
+  expect(sample.work).toBeFalsy();
+});
+
+it("preserves multiple assignments in encrypted backups and rejects stale vault mutations",async()=>{
+  const dir=directory();
+  const credentials={action:"unlock",name:"Shared work",create:true,passphrase:"test vault password only"};
+  const session=async (path,options={})=>{
+    const store=openLocalCompany(path);
+    stores.add(store);
+    expect((await store.run({...credentials,...options})).data?.unlocked).toBe(true);
+    return store;
+  };
+  const store=await session(dir);
+  const first=(await store.run(create)).data;
+  const second=(await store.run({...create,version:1})).data;
+  const target=JSON.stringify(["group","retail","private-job"]);
+  const ids=[first.id,second.id].sort();
+  const stale=await session(dir,{create:false});
+  expect(store.work.assign("scope",target,ids)).toBe(true);
+  expect(stale.work.list("scope")).toBeNull();
+  expect(stale.work.assign("scope",target,null)).toBe(false);
+  const {data:backup}=await store.run({action:"backup"});
+  expect(backup).not.toContain("private-job");
+  const reopened=await session(dir,{create:false});
+  const restored=await session(directory(),{backup});
+  for (const vault of [reopened,restored]) {
+    expect(vault.work.list("scope").links).toEqual(ids.map(companyId=>({target,companyId})));
+    expect(vault.work.list("different").links).toEqual([]);
+  }
+  expect(restored.work.list("scope").companies.every(c=>c.paused)).toBe(true);
+  expect(restored.work.assign("scope",target,first.id)).toBe(true);
+  expect(restored.work.assign("scope",target,ids)).toBe(false);
+  expect(restored.work.list("scope").links).toEqual([{target,companyId:first.id}]);
+  expect((await reopened.run({id:first.id,action:"revoke",revision:first.revision,confirm:first.id})).data.paused).toBe(true);
+  expect(reopened.work.list("scope").links).toEqual([{target,companyId:second.id}]);
+});

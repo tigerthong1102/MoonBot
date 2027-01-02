@@ -7,13 +7,28 @@ public struct CompanyIndex: Decodable, Sendable {
     public let version: Int
     public let companies: [Entry]
     public let reviewOnly: Bool?
+    public let profileAccess: Bool?
+    public let profilesOnly: Bool?
+    public var canManageProfiles: Bool { reviewOnly != true || profileAccess == true }
 }
 
 public struct CompanyRecord: Decodable, Sendable, Identifiable {
+    public let registrationAvailable: Bool?
+    public let profilesOnly, renameAvailable, pauseAvailable: Bool?
+
+    public func correctedName(_ proposed: String) -> String? {
+        guard renameAvailable == true, !revoked, revision >= 0, revision < Int.max,
+              !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              CompanySetup.validField(proposed, limit: 100) else { return nil }
+        let trimmed = proposed.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty || trimmed == name ? nil : trimmed
+    }
+
     public struct KenOffer: Decodable, Sendable {
         public let after, contextFrom, outcomeFrom: String?
         public let slots: Int?
         public let retryOf: String?
+        public let memoryRevision: String?
         public let period: String
         public let limit, available: Int64
         public let models: [String]
@@ -169,7 +184,9 @@ public enum CompanyAction: Sendable {
     case track(CompanyRecord, name: String)
     case observe(CompanyRecord, entry: String, note: String, source: String)
     case removeCompetitor(CompanyRecord, entry: String)
+    case read(String, recoverKen: Bool = false)
     case visit(String)
+    case rename(CompanyRecord, name: String)
     case create(CompanySetup, version: Int, language: String)
     case draft(CompanyRecord, kind: String)
     case decide(CompanyRecord, task: String, accept: Bool)
@@ -199,7 +216,7 @@ public enum CompanyAction: Sendable {
             body["action"] = "competitorRemove"
             body["confirm"] = entry
         case let .kenOutcome(record, task, text):
-            guard record.kenReportFor == task, !task.isEmpty, !record.paused, !record.revoked, !record.stale,
+            guard record.profilesOnly != true, record.kenReportFor == task, !task.isEmpty, !record.paused, !record.revoked, !record.stale,
                   let draft = record.tasks.first(where: { $0.ken == true }), draft.kind == "ken", draft.id == task,
                   draft.status == "accepted", draft.incomplete != true, draft.outcome == nil, Self.validQuestion(text)
             else { throw CocoaError(.coderInvalidValue) }
@@ -216,7 +233,7 @@ public enum CompanyAction: Sendable {
             }
             let business = includeBusinessType ? record.businessType : nil
             let prior = record.tasks.filter { $0.ken == true }
-            guard let offer = prior.isEmpty ? record.ken : record.kenNext,
+            guard record.profilesOnly != true, let offer = prior.isEmpty ? record.ken : record.kenNext,
                   !record.paused, !record.revoked, !record.stale, record.kenFull != true,
                   offer.after == prior.first?.id, offer.models.contains(model), !model.isEmpty,
                   offer.ceiling(for: model) > 0, offer.available >= offer.ceiling(for: model)
@@ -254,12 +271,23 @@ public enum CompanyAction: Sendable {
             body["confirm"] = record.id
             body["revision"] = record.revision
             body["period"] = offer.period
+            if let revision = offer.memoryRevision { body["memoryRevision"] = revision }
             if let retryOf = offer.retryOf { body["retryOf"] = retryOf }
             body["limit"] = offer.ceiling(for: model)
             body["model"] = model
+        case let .read(id, recoverKen):
+            body["action"] = "read"
+            body["id"] = id
+            if recoverKen { body["recoverKen"] = true }
         case let .visit(id):
             body["action"] = "visit"
             body["id"] = id
+        case let .rename(record, name):
+            guard let corrected = record.correctedName(name) else { throw CocoaError(.coderInvalidValue) }
+            body["action"] = "rename"
+            body["id"] = record.id
+            body["revision"] = record.revision
+            body["name"] = corrected
         case let .create(setup, version, language):
             guard setup.complete else { throw CocoaError(.coderInvalidValue) }
             body["action"] = "create"
@@ -273,16 +301,20 @@ public enum CompanyAction: Sendable {
             }
             body["profile"] = profile
         case let .draft(record, kind):
+            guard record.profilesOnly != true else { throw CocoaError(.coderInvalidValue) }
             body["action"] = "draft"
             body["kind"] = kind
             body["id"] = record.id
             body["revision"] = record.revision
         case let .decide(record, task, accept):
+            guard record.profilesOnly != true else { throw CocoaError(.coderInvalidValue) }
             body["action"] = accept ? "accept" : "reject"
             body["task"] = task
             body["id"] = record.id
             body["revision"] = record.revision
         case let .pause(record, paused):
+            guard record.pauseAvailable != false, !record.revoked, !(record.profilesOnly == true && record.hasRemaining == true)
+            else { throw CocoaError(.coderInvalidValue) }
             body["action"] = paused ? "pause" : "resume"
             body["id"] = record.id
             body["revision"] = record.revision
@@ -293,7 +325,7 @@ public enum CompanyAction: Sendable {
 
 extension CompanyRecord {
     fileprivate func prepareMarketChange(_ body: inout [String: Any], entry: String?) throws {
-        guard !paused, !revoked, let competitors else { throw CocoaError(.coderInvalidValue) }
+        guard profilesOnly != true, !paused, !revoked, let competitors else { throw CocoaError(.coderInvalidValue) }
         if let entry {
             guard !entry.isEmpty, competitors.contains(where: { $0.id == entry }) else { throw CocoaError(.coderInvalidValue) }
             body["entry"] = entry

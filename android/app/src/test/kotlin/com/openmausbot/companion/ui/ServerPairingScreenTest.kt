@@ -32,6 +32,7 @@ class ServerPairingScreenTest {
     private val requests = CopyOnWriteArrayList<RecordedRequest>()
     private var failFirstPair = false
     private var failureStatus = 503
+    private var hasWorkspaceDraft = false
 
     @Before
     fun start() {
@@ -53,7 +54,9 @@ class ServerPairingScreenTest {
         scene = WiringScene(connection = null, token = null)
         compose.setContent {
             CompositionLocalProvider(LocalCompanion provides scene.environment) {
-                CompanionTheme(darkTheme = false) { PairingScreen(onCancel = {}) }
+                CompanionTheme(darkTheme = false) {
+                    PairingScreen(hasWorkspaceDraft = { hasWorkspaceDraft }, onCancel = {})
+                }
             }
         }
     }
@@ -80,6 +83,30 @@ class ServerPairingScreenTest {
         assertEquals("Pixel", sent["label"]?.jsonPrimitive?.content)
         assertNotNull(sent["attemptId"])
         assertTrue(requests.none { it.path == "/api/pair" })
+    }
+
+    @Test
+    fun aCompanyDraftRequiresDiscardBeforeRedeemingAnInvitationOrAManualCode() {
+        hasWorkspaceDraft = true
+        acceptScan()
+        compose.onNodeWithText("Pair with this computer").performClick()
+        compose.onNodeWithTag("discard-edits-cancel").performClick()
+        assertTrue(requests.isEmpty())
+        compose.onNodeWithText("Choose a different computer").performScrollTo().performClick()
+        compose.onNodeWithText("Other ways to connect").performClick()
+        compose.onAllNodes(hasSetTextAction())[0].performTextInput(server.url("/").toString().trimEnd('/'))
+        compose.onNodeWithText("Continue").performScrollTo().performClick()
+        val input = compose.onNode(hasSetTextAction())
+        input.performTextInput("abcd-efgh-jklm")
+        val connect = compose.onNodeWithText("Connect")
+        connect.performClick()
+        compose.onNodeWithTag("discard-edits-cancel").performClick()
+        input.assertTextContains("ABCDEFGHJKLM")
+        assertTrue(requests.isEmpty())
+        connect.performClick()
+        compose.onNodeWithTag("discard-edits-confirm").performClick()
+        awaitPairing()
+        assertEquals(1, requests.count { it.path == "/api/auth/pair" })
     }
 
     @Test

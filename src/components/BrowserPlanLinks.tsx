@@ -5,6 +5,7 @@ import type { SidebarMenuItem } from "./SidebarPopoverMenu";
 
 export interface BrowserPlanEntry {
   title: string;
+  allowance?: import("react").ReactNode;
   open(): void;
 }
 

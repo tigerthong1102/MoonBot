@@ -6,6 +6,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from urllib.parse import urlsplit
 from zipfile import ZipFile
 
 
@@ -24,6 +25,18 @@ def expected_origin(mode, origin):
             or host in {"example.com", "example.net", "example.org"}):
         raise ValueError()
     return origin
+
+
+def ios_inbox_host(origin, override=""):
+    host = "inbox.invalid"
+    if origin:
+        parsed = urlsplit(expected_origin("standalone", origin))
+        if parsed.port == 443:
+            raise ValueError()
+        host = parsed.hostname
+    if override and override != host:
+        raise ValueError()
+    return host
 
 
 def unique_entry(archive, name):
@@ -90,7 +103,7 @@ def verify(directory, suffix, expected, aapt2, inbox=""):
         raise ValueError()
 
 
-def qualify(target, root, mode, origin, aapt2, inbox=""):
+def qualify(target, root, mode, origin, aapt2, inbox="", inbox_host=""):
     if target == "config":
         expected_origin(mode, origin)
         return
@@ -104,8 +117,16 @@ def qualify(target, root, mode, origin, aapt2, inbox=""):
     for directory, _ in packages:
         (directory / "mobile-mode.json").unlink(missing_ok=True)
     expected = expected_origin(mode, origin)
+    if target in ("ios", "ios-device"):
+        host = ios_inbox_host(inbox, inbox_host)
     for directory, suffix in packages:
         verify(directory, suffix, expected, aapt2, inbox)
+        if target == "ios" and inbox:
+            arch = directory.name.removeprefix("ios-")
+            evidence = directory / f"ai.startupbot.ios.{arch}.simulated-entitlements.plist"
+            domains = plistlib.loads(evidence.read_bytes()).get("com.apple.developer.associated-domains")
+            if domains != ["applinks:" + host]:
+                raise ValueError()
     for directory, _ in packages:
         (directory / "mobile-mode.json").write_text(json.dumps({"mode": mode, "embeddedOriginMatches": True}) + "\n")
 
@@ -113,8 +134,12 @@ def qualify(target, root, mode, origin, aapt2, inbox=""):
 if __name__ == "__main__":
     try:
         _, target = sys.argv
-        qualify(target, Path("mobile-artifacts"), os.environ["MOBILE_MODE"],
-                os.environ["STARTUPBOT_MOBILE_ORIGIN"], os.environ.get("AAPT2", "aapt2"),
-                os.environ.get("STARTUPBOT_INBOX_ORIGIN", ""))
+        inbox = os.environ.get("STARTUPBOT_INBOX_ORIGIN", "")
+        host = os.environ.get("STARTUPBOT_INBOX_HOST", "")
+        if target == "ios-inbox-host":
+            print(ios_inbox_host(inbox, host))
+        else:
+            qualify(target, Path("mobile-artifacts"), os.environ["MOBILE_MODE"],
+                    os.environ["STARTUPBOT_MOBILE_ORIGIN"], os.environ.get("AAPT2", "aapt2"), inbox, host)
     except Exception:
         sys.exit("Mobile mode or embedded origin could not be verified. Check configuration, artifacts and SDK tools.")

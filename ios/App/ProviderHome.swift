@@ -20,7 +20,9 @@ final class ProviderHome: ObservableObject {
     @Published private(set) var opening: UUID?
     @Published private var draftText = ""
     @Published private var hasLocalChanges = false
-    private var dirtyEditor: UUID?
+    @Published private var dirtyEditors: [UUID] = []
+    private var presentedEditors: [UUID] = []
+    private var pairingEditor: UUID? { presentedEditors.last ?? dirtyEditors.last }
     @Published private(set) var pairingPrompt: PairingPrompt?
     private let preference = "startupbot.localProviderHome"
     private let defaults: UserDefaults
@@ -146,13 +148,14 @@ final class ProviderHome: ObservableObject {
     }
 
     func hasUnsavedChanges(in scope: Scope?) -> Bool {
+        if scope != nil && !dirtyEditors.isEmpty { return true }
         if fallback?.hasUnsavedChanges(in: scope) == true { return true }
         guard let active, active.scope == scope else { return false }
         return !draftText.isEmpty || hasLocalChanges
     }
 
     func pairingWouldDiscardChanges(in scope: Scope?, paidChanges: Bool = false) -> Bool {
-        if paidChanges, scope != nil { return true }
+        if scope != nil && (paidChanges || !dirtyEditors.isEmpty) { return true }
         guard let active, active.scope == scope else { return false }
         return hasLocalChanges || (transient && !draftText.isEmpty)
     }
@@ -177,21 +180,27 @@ final class ProviderHome: ObservableObject {
     }
 
     func setEditorDirty(_ dirty: Bool, editorID: UUID) {
-        if dirty { dirtyEditor = editorID }
-        else if dirtyEditor == editorID {
-            dirtyEditor = nil
-            if pairingPrompt?.editorID == editorID { pairingPrompt = nil }
-        }
+        guard dirtyEditors.contains(editorID) != dirty else { return }
+        if dirty { dirtyEditors.append(editorID) }
+        else { dirtyEditors.removeAll { $0 == editorID } }
+        if pairingPrompt != nil { pairingPrompt = nil }
+    }
+
+    func setEditorPresented(_ presented: Bool, editorID: UUID) {
+        guard presentedEditors.contains(editorID) != presented else { return }
+        if presented { presentedEditors.append(editorID) }
+        else { presentedEditors.removeAll { $0 == editorID } }
+        if let prompt = pairingPrompt, prompt.editorID != pairingEditor { pairingPrompt = nil }
     }
 
     func deferPairing(_ invite: PairingInvite, in scope: Scope?, paidChanges: Bool = false) -> Bool {
         if let scope, fallbackScope == scope, fallback?.active?.scope == scope,
            fallback?.deferPairing(invite, in: scope, paidChanges: paidChanges) == true { return true }
-        guard let scope, dirtyEditor != nil || pairingWouldDiscardChanges(in: scope, paidChanges: paidChanges) else { return false }
-        if let pending = pairingPrompt, pending.scope == scope, pending.source == active, pending.editorID == dirtyEditor {
+        guard let scope, pairingWouldDiscardChanges(in: scope, paidChanges: paidChanges) else { return false }
+        if let pending = pairingPrompt, pending.scope == scope, pending.source == active, pending.editorID == pairingEditor {
             pairingPrompt?.invite = invite
         } else {
-            pairingPrompt = PairingPrompt(invite: invite, scope: scope, source: active, editorID: dirtyEditor)
+            pairingPrompt = PairingPrompt(invite: invite, scope: scope, source: active, editorID: pairingEditor)
         }
         return true
     }
@@ -199,7 +208,7 @@ final class ProviderHome: ObservableObject {
     func resolvePairing(_ prompt: PairingPrompt, discard: Bool, in scope: Scope?) -> PairingInvite? {
         guard let pending = pairingPrompt, pending.id == prompt.id else { return nil }
         pairingPrompt = nil
-        guard discard, scope == prompt.scope, active == prompt.source, dirtyEditor == prompt.editorID else { return nil }
+        guard discard, scope == prompt.scope, active == prompt.source, pairingEditor == prompt.editorID else { return nil }
         return pending.invite
     }
 
@@ -237,6 +246,8 @@ struct PairingLinkConfirmation: ViewModifier {
                 _ = home.resolvePairing(request, discard: false, in: session.providerHomeScope)
             }
         }
+        .onAppear { if let editorID { home.setEditorPresented(true, editorID: editorID) } }
+        .onDisappear { if let editorID { home.setEditorPresented(false, editorID: editorID) } }
     }
 }
 

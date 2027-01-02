@@ -43,6 +43,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -65,7 +66,15 @@ import com.openmausbot.companion.core.Bot
 import com.openmausbot.companion.core.BotTask
 import com.openmausbot.companion.core.Chat
 import com.openmausbot.companion.core.ChatTarget
+import com.openmausbot.companion.core.APIError
+import com.openmausbot.companion.core.BusinessRegistration
+import com.openmausbot.companion.core.CompanyProfileInput
 import com.openmausbot.companion.core.CompanyIndex
+import com.openmausbot.companion.core.CompanyOperation
+import com.openmausbot.companion.core.CompanyRecord
+import com.openmausbot.companion.core.CompanyRegistration
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.ResponseBody.Companion.toResponseBody
 import com.openmausbot.companion.core.CompanionEndpoint
 import com.openmausbot.companion.core.CompanionJson
 import com.openmausbot.companion.core.Connection
@@ -327,6 +336,74 @@ class AndroidThreadNavigationTest {
         use.performClick()
         compose.onNodeWithText("Discard changes").performClick()
         compose.waitUntil(5_000) { scene.session.connection.value?.id == office.id }
+    }
+
+    @Test fun agentsWorkspaceSwitchProtectsAnUnsentCompanyDraftWithoutAHomeDraft() {
+        val office = Connection(id = "other", name = "Other office", host = "127.0.0.1", port = server.port)
+        val home = HomeDraftModel()
+        lateinit var profiles: CompanyDraftModel
+        mount(bot = fixture.copy(chiefOfStaff = false), mobile = true, startStream = true,
+            additionalConnections = mapOf(office to "second-fixture")) {
+            profiles = androidx.lifecycle.viewmodel.compose.viewModel()
+            PairedScreen(null, 1, home) { _, _ -> }
+        }
+        val session = scene.session
+        val draft = compose.runOnIdle {
+            profiles.forConnection(session, session.connection.value?.id, session.clientEpoch.value).also {
+                it.input = CompanyProfileInput(name = "Unsent company")
+            }
+        }
+        assertFalse(home.hasUnsentContent())
+        val agentsHeading = hasText(AI_AGENTS_TITLE) and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(
+            androidx.compose.ui.semantics.SemanticsProperties.Heading,
+        )
+        compose.waitUntil(5_000) { compose.onAllNodes(agentsHeading).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(agentsHeading).performClick()
+        compose.onNodeWithText(office.name).performScrollTo().performClick()
+        val use = compose.onNodeWithText(compose.activity.getString(R.string.ui_use, office.name))
+        use.performClick()
+        compose.onNodeWithTag("discard-edits-cancel").performClick()
+        assertEquals("thread-fixture", session.connection.value?.id)
+        assertEquals("Unsent company", draft.input?.name)
+        use.performClick()
+        compose.onNodeWithTag("discard-edits-confirm").performClick()
+        compose.waitUntil(5_000) { session.connection.value?.id == office.id }
+        compose.runOnIdle { assertFalse(draft.edited) }
+    }
+
+    @Test @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun settingsSwitchProtectsAClosedPlanChatAndCancelRestoresTheMessage() {
+        val office = Connection(id = "other", name = "Other office", host = "127.0.0.1", port = server.port)
+        val home = HomeDraftModel()
+        answerAction = { planUsage("period") }
+        mount(mobile = true, startStream = true, planOnly = true, additionalConnections = mapOf(office to "second-fixture")) {
+            PairedScreen(null, 1, home) { _, _ -> }
+        }
+        val chat = compose.onNodeWithText(compose.activity.getString(R.string.ui_chat))
+        val close = compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_close))
+        val settings = compose.onNodeWithText(compose.activity.getString(R.string.ui_settings))
+        val use = compose.onNodeWithText(compose.activity.getString(R.string.ui_use, office.name))
+        chat.performClick()
+        awaitUsage("Message")
+        compose.onNodeWithText("Message").performScrollTo().performTextInput("Keep this plan message")
+        close.performScrollTo().performClick()
+        assertFalse(home.hasUnsentContent())
+        settings.performClick()
+        use.performScrollTo().performClick()
+        compose.onNodeWithTag("discard-edits-cancel").performClick()
+        assertEquals("thread-fixture", scene.session.connection.value?.id)
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_back)).performClick()
+        chat.performClick()
+        awaitUsage("Keep this plan message")
+        close.performScrollTo().performClick()
+        settings.performClick()
+        use.performScrollTo().performClick()
+        compose.onNodeWithTag("discard-edits-confirm").performClick()
+        compose.waitUntil(5_000) {
+            compose.waitForIdle()
+            scene.session.connection.value?.id == office.id
+        }
+        assertTrue(requests.none { it.path?.startsWith("/api/commercial-") == true })
     }
 
     @Test @Config(qualifiers = "vi-rVN")
@@ -659,6 +736,271 @@ class AndroidThreadNavigationTest {
         assertEquals("thread-fixture", scene.session.connection.value?.id)
     }
 
+    private fun quotaResponse(name: String = "Fixture API") = json("""{"account":"alice","unit":"microUSD","checkedAt":${System.currentTimeMillis()},
+        "engines":[{"engine":"fixture","name":"$name","driver":"api","blocked":false,"usedPercent":25,
+        "available":1500000,"cap":2000000,"reserved":50000,"input":10,"output":5}]}""")
+
+    @Test @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun accountUsagePlacesApiLimitsAfterTheBalanceAndDropsBothOnClientReplacement() {
+        answerAction = { request ->
+            if (request.getHeader("X-StartupBot-Usage") == "quota-v1") quotaResponse()
+            else json("""{"account":"alice","unit":"microUSD","available":42,"expires":null,"byokTodayUTC":{"settled":0,"pending":0}}""")
+        }
+        mount(mobile = true, startStream = true) { SettingsScreen(onBack = {}) }
+        val api = "API key · Usage and limits"
+        compose.onNodeWithText("Balance and usage").assertDoesNotExist()
+        compose.onNodeWithText(api).assertDoesNotExist()
+        assertTrue(requests.none { it.getHeader("X-StartupBot-Usage") == "quota-v1" })
+        compose.onNodeWithText("Usage and limits").performScrollTo().performClick()
+        compose.onNode(hasText("Balance and usage") and !hasClickAction()).assertExists()
+        awaitUsage("USD 0.000042")
+        awaitUsage("Fixture API")
+        val quota = compose.onNode(hasText(api) and !hasClickAction()).performScrollTo().assertIsDisplayed()
+        assertTrue(quota.getUnclippedBoundsInRoot().top > compose.onNodeWithText("USD 0.000042").getUnclippedBoundsInRoot().bottom)
+        compose.onNodeWithText("Remaining 75%").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Remaining · USD 1.5 / USD 2").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Pending reservation · USD 0.05").assertExists()
+        compose.onNodeWithText("Total tokens · 15").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Input · 10").assertExists()
+        compose.onNodeWithText("Output · 5").assertExists()
+        assertEquals(1, requests.count { it.getHeader("X-StartupBot-Usage") == "quota-v1" })
+        val session = scene.session
+        val epoch = session.clientEpoch.value
+        compose.runOnIdle { assertTrue(session.updateAddress(requireNotNull(session.connection.value?.baseUrl).toString())) }
+        compose.waitUntil(5_000) { compose.waitForIdle(); session.clientEpoch.value != epoch }
+        assertEquals("thread-fixture", session.connection.value?.id)
+        compose.onNodeWithText(api).assertDoesNotExist()
+        compose.onNodeWithText("Fixture API").assertDoesNotExist()
+        compose.onNodeWithText("USD 0.000042").assertDoesNotExist()
+    }
+
+    @Test @Config(qualifiers = "vi-w390dp-h844dp-mdpi")
+    fun accountUsageKeepsApiLimitsOnBalanceFailureButRemovesThemWhenAccessIsRevoked() {
+        val revoked = AtomicBoolean(false)
+        answerAction = { request ->
+            when {
+                request.getHeader("X-StartupBot-Usage") == "quota-v1" ->
+                    if (revoked.get()) MockResponse().setResponseCode(401) else quotaResponse()
+                else -> MockResponse().setResponseCode(503)
+            }
+        }
+        mount(mobile = true, startStream = true) { SettingsScreen(onBack = {}) }
+        val title = compose.onNodeWithText("Mức sử dụng và giới hạn")
+        val api = "Khóa API · Mức sử dụng và giới hạn"
+        compose.onNodeWithText("Số dư và mức sử dụng").assertDoesNotExist()
+        title.performScrollTo().performClick()
+        compose.onNode(hasText("Số dư và mức sử dụng") and !hasClickAction()).assertExists()
+        awaitUsage(compose.activity.getString(R.string.usage_failed))
+        awaitUsage("Fixture API")
+        compose.onNode(hasText(api) and !hasClickAction()).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Còn lại 75%").performScrollTo().assertIsDisplayed()
+        assertEquals(1, requests.count { it.getHeader("X-StartupBot-Usage") == "quota-v1" })
+        revoked.set(true)
+        compose.onNodeWithText(compose.activity.getString(R.string.usage_refresh)).performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.waitForIdle(); scene.session.status.value == Session.Status.Unauthorized }
+        compose.onNodeWithText(api).assertDoesNotExist()
+        compose.onNodeWithText("Fixture API").assertDoesNotExist()
+        title.performScrollTo().performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.usage_failed)).assertExists()
+        compose.onNodeWithText(api).assertDoesNotExist()
+        assertEquals(2, requests.count { it.getHeader("X-StartupBot-Usage") == "quota-v1" })
+    }
+
+    @Test @Config(qualifiers = "w320dp-h568dp-mdpi")
+    fun accountUsageKeepsBalanceOnQuotaFailureAndRefreshesBothInline() {
+        val ready = AtomicBoolean(false)
+        answerAction = { request ->
+            if (request.getHeader("X-StartupBot-Usage") == "quota-v1") {
+                if (ready.get()) quotaResponse() else MockResponse().setResponseCode(503)
+            } else json("""{"account":"alice","unit":"microUSD","available":42,"expires":null,"byokTodayUTC":{"settled":0,"pending":0}}""")
+        }
+        mount(mobile = true, startStream = true) { SettingsScreen(onBack = {}) }
+        compose.onNodeWithText("Usage and limits").performScrollTo().performClick()
+        awaitUsage("USD 0.000042")
+        compose.waitUntil(5_000) {
+            compose.waitForIdle()
+            requests.any { it.getHeader("X-StartupBot-Usage") == "quota-v1" } && scene.httpIdle
+        }
+        compose.onNodeWithText("Provider · Data unavailable").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Fixture API").assertDoesNotExist()
+        ready.set(true)
+        refreshUsage()
+        awaitUsage("Fixture API")
+        compose.onNodeWithText("Remaining 75%").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Provider · Data unavailable").assertDoesNotExist()
+        compose.onNodeWithText("USD 0.000042").assertExists()
+        for (header in listOf("models-v1", "quota-v1")) {
+            assertEquals(2, requests.count { it.getHeader("X-StartupBot-Usage") == header })
+        }
+    }
+
+    @Test fun accountUsageRefreshesBothReadsInTheOpenSheetOnSameClientReconnect() {
+        val newer = AtomicBoolean(false)
+        answerAction = { request ->
+            if (request.getHeader("X-StartupBot-Usage") == "quota-v1") {
+                quotaResponse(if (newer.get()) "New API" else "Fixture API")
+            } else json("""{"account":"alice","unit":"microUSD","available":${if (newer.get()) 76 else 42},
+                "expires":null,"byokTodayUTC":{"settled":0,"pending":0}}""")
+        }
+        mount(mobile = true, startStream = true) { SettingsScreen(onBack = {}) }
+        compose.onNodeWithText("Usage and limits").performScrollTo().performClick()
+        awaitUsage("USD 0.000042")
+        awaitUsage("Fixture API")
+        val session = scene.session
+        val epoch = session.clientEpoch.value
+        val greeting = session.workspaceLiveEpoch.value
+        compose.runOnIdle {
+            newer.set(true)
+            session.disconnect()
+            session.connect()
+        }
+        awaitTodayStream(2)
+        assertEquals(epoch, session.clientEpoch.value)
+        assertTrue(session.workspaceLiveEpoch.value > greeting)
+        awaitUsage("USD 0.000076")
+        awaitUsage("New API")
+        compose.onNodeWithText("USD 0.000042").assertDoesNotExist()
+        compose.onNodeWithText("Fixture API").assertDoesNotExist()
+        assertTrue(requests.none { it.method == "POST" })
+    }
+
+    @Test fun accountUsagePlanOnlyKeepsModelUsageWithoutWalletOrProviderPlaceholders() {
+        val entitled = AtomicBoolean(true)
+        answerAction = {
+            val report = if (entitled.get()) ""","commercial":${plan("period")},"breakdown":[
+                {"source":"plan","cost":345,"input":3,"output":4,"tokens":7,"models":[]}]""" else ""
+            json("""{"account":"alice","unit":"microUSD","available":0,"expires":null,
+                "byokTodayUTC":{"settled":0,"pending":0},"byokPendingBeforeTodayUTC":0$report}""")
+        }
+        mount(mobile = true, startStream = true, planOnly = true) { SettingsScreen(onBack = {}) }
+        compose.onNodeWithText("Usage and limits").performScrollTo().performClick()
+        awaitUsage("Plus · Current period")
+        compose.onNodeWithText("USD 0.000345").assertExists()
+        compose.onNodeWithText("Pending reservation").assertExists()
+        compose.onNodeWithText("OpenRouter", substring = true).assertDoesNotExist()
+        entitled.set(false)
+        refreshUsage()
+        awaitUsage(compose.activity.getString(R.string.usage_detail_models))
+        compose.onNodeWithText("Available for AI").assertDoesNotExist()
+        compose.onNodeWithText("StartupBot · Pilot").assertDoesNotExist()
+        compose.onNodeWithText("OpenRouter", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("USD 0").assertDoesNotExist()
+        assertTrue(requests.none { it.getHeader("X-StartupBot-Usage") == "quota-v1" })
+    }
+
+    @Test fun accountUsageEmptyPlanOnlyWithoutWorkspaceScopeShowsUnavailable() {
+        answerAction = { json("""{"account":"alice","unit":"microUSD","available":0,"expires":null,
+            "byokTodayUTC":{"settled":0,"pending":0},"byokPendingBeforeTodayUTC":0,"breakdown":[]}""") }
+        mount(mobile = true, startStream = true, planOnly = true) { SettingsScreen(onBack = {}) }
+        assertNull(scene.session.accountWorkspaceScope)
+        compose.onNodeWithText("Usage and limits").performScrollTo().performClick()
+        val unavailable = compose.activity.getString(R.string.usage_missing)
+        awaitUsage(unavailable)
+        compose.onNodeWithText(unavailable).assertExists()
+        compose.onNodeWithText(compose.activity.getString(R.string.usage_loading)).assertDoesNotExist()
+        compose.onNodeWithText(compose.activity.getString(R.string.billing_inactive)).assertDoesNotExist()
+    }
+
+    @Test fun accountUsageEmptyPlanOnlyWaitsForConfirmedInactiveStatus() {
+        val origin = "https://mobile.example.invalid"
+        val account = requireNotNull(Connection.parse(origin)).copy(
+            id = "mobile-" + "a".repeat(64), serverEnvironmentId = "startupbot-mobile:$origin",
+        )
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val status = java.util.concurrent.atomic.AtomicReference<String?>("""{"ready":false}""")
+        val http = okhttp3.OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            val body = when (request.url.encodedPath) {
+                "/.well-known/openmausbot/environment" -> """{"environmentId":"${account.serverEnvironmentId}","label":"Fixture"}"""
+                "/api/instances" -> """{"instances":[]}"""
+                "/api/mobile-history" -> """{"account":"alice","historyGeneration":4}"""
+                "/api/account-usage" -> """{"account":"alice","unit":"microUSD","available":0,"expires":null,
+                    "byokTodayUTC":{"settled":0,"pending":0},"byokPendingBeforeTodayUTC":0,"breakdown":[]}"""
+                "/api/mobile-plan/status" -> {
+                    entered.countDown()
+                    check(release.await(15, TimeUnit.SECONDS))
+                    status.get()
+                }
+                else -> error("Unexpected plan operation")
+            }
+            okhttp3.Response.Builder().request(request).protocol(okhttp3.Protocol.HTTP_1_1)
+                .code(if (body == null) 503 else 200).message("Fixture").header("Content-Type", "application/json")
+                .body((body ?: "{}").toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        scene = WiringScene(account, "sb_mobile_fixture", Fleet(emptyList(), emptyList(), planOnly = true), http = http) {
+            flow {
+                emit(StreamFrame(Frame.Hello(cursor = "fixture:1", resumed = false)))
+                awaitCancellation()
+            }
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalCompanion provides scene.environment) {
+                CompanionTheme(darkTheme = false) { AccountUsageButton(scene.session, account.id) }
+            }
+        }
+        compose.runOnIdle { scene.session.connect() }
+        compose.waitUntil(10_000) { compose.runOnIdle { scene.session.accountWorkspaceScope != null } }
+        val inactive = compose.activity.getString(R.string.billing_inactive)
+        val loading = compose.activity.getString(R.string.usage_loading)
+        val refreshReady = hasText(compose.activity.getString(R.string.usage_refresh)) and isEnabled()
+        try {
+            compose.onNodeWithText("Balance and usage").performClick()
+            compose.waitUntil(10_000) {
+                entered.count == 0L && compose.onAllNodes(refreshReady).fetchSemanticsNodes().size == 1
+            }
+            compose.onNodeWithText(loading).assertExists()
+            compose.onNodeWithText(inactive).assertDoesNotExist()
+        } finally { release.countDown() }
+        awaitUsage(inactive)
+        compose.onNodeWithText(loading).assertDoesNotExist()
+        compose.onNodeWithText("USD 0").assertDoesNotExist()
+        status.set(null)
+        refreshUsage()
+        awaitUsage("Startup AI Plan")
+        compose.waitUntil(10_000) { compose.onAllNodes(refreshReady).fetchSemanticsNodes().size == 1 }
+        compose.onNodeWithText(loading).assertDoesNotExist()
+        compose.onNodeWithText(inactive).assertDoesNotExist()
+        status.set("""{"ready":true,"plan":"plus","ends":2100000000000,"remaining":98,"models":["example/small"]}""")
+        refreshUsage()
+        awaitUsage("Startup AI Plus")
+        compose.onNodeWithText(loading).assertDoesNotExist()
+        compose.onNodeWithText(inactive).assertDoesNotExist()
+    }
+
+    @Test fun accountUsageKeepsEarlierOpenRouterReservationsAfterSwitchToLocalModel() {
+        answerAction = { json("""{"account":"alice","unit":"microUSD","available":0,"expires":null,
+            "byokTodayUTC":{"settled":0,"pending":0},"byokPendingBeforeTodayUTC":45,"commercial":${plan("period")}}""") }
+        mount(mobile = true, startStream = true,
+            bot = fixture.copy(modelSelection = ModelSelection("desktopOllama", "ollama::local"))) { SettingsScreen(onBack = {}) }
+        compose.onNodeWithText("Usage and limits").performScrollTo().performClick()
+        awaitUsage("USD 0.000045")
+        compose.onNodeWithText(compose.activity.getString(R.string.usage_prior)).assertExists()
+        compose.onNodeWithText("OpenRouter · " + compose.activity.getString(R.string.usage_byok)).assertExists()
+        assertTrue(requests.none { it.getHeader("X-StartupBot-Usage") == "quota-v1" })
+    }
+
+    @Test fun accountUsageHidesApiLimitsForPlanOnlyAccounts() = checkNoApiLimits(planOnly = true, bot = fixture)
+
+    @Test fun accountUsageHidesApiLimitsForLocalModels() =
+        checkNoApiLimits(planOnly = false, bot = fixture.copy(modelSelection = ModelSelection("desktopOllama", "ollama::local")))
+
+    private fun checkNoApiLimits(planOnly: Boolean, bot: Bot) {
+        mount(bot = bot, mobile = true, startStream = true, planOnly = planOnly) { SettingsScreen(onBack = {}) }
+        compose.onNodeWithText("Balance and usage").assertDoesNotExist()
+        compose.onNodeWithText("Usage and limits").performScrollTo().performClick()
+        awaitUsage(compose.activity.getString(R.string.usage_failed))
+        compose.onNodeWithText("API key · Usage and limits").assertDoesNotExist()
+        assertTrue(requests.none { it.getHeader("X-StartupBot-Usage") == "quota-v1" })
+    }
+
+    @Test fun accountUsageLeavesPairedComputerLimitsInSettings() {
+        mount { SettingsScreen(onBack = {}) }
+        compose.onNodeWithText("Balance and usage").assertDoesNotExist()
+        compose.onNodeWithText("API key · Usage and limits").assertDoesNotExist()
+        compose.onNodeWithText("Usage and limits").performScrollTo().assertIsEnabled()
+    }
+
     @Test
     fun planChatRequiresFreshVerificationAfterPollFailureAndPauseWithoutReplaying() {
         val owner = object : LifecycleOwner {
@@ -685,6 +1027,8 @@ class AndroidThreadNavigationTest {
         setPlanSharing(true)
         compose.onNodeWithText("Chat").performClick()
         awaitUsage("Model · —")
+        compose.onNodeWithText("Usage and limits", substring = true).assertDoesNotExist()
+        assertTrue(requests.none { it.getHeader("X-StartupBot-Usage") == "quota-v1" })
         choosePlanModel("mini")
         compose.onNodeWithText("Message").performScrollTo().performTextInput("First question")
         compose.onNodeWithText("Chat · Plus", substring = true).performScrollTo().performClick()
@@ -2032,21 +2376,417 @@ class AndroidThreadNavigationTest {
     }
 
     @Test @Config(qualifiers = "w390dp-h844dp-mdpi")
-    fun companyAtHomeWithNoRecentChatsOffersRetryOnlyForTransientErrors() {
+    fun businessProfilesOpenOnlyFromSettingsAndRestoreHomeDraftWithoutToday() {
+        val origin = "https://mobile.example.invalid"
+        val env = "startupbot-mobile:$origin"
+        val calls = ConcurrentLinkedQueue<String>()
+        val http = okhttp3.OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            val path = request.url.encodedPath
+            calls.add(path)
+            val response = when (path) {
+                "/.well-known/openmausbot/environment" -> """{"environmentId":"$env","label":"Fixture"}"""
+                "/api/mobile-history" -> """{"account":"alice","historyGeneration":4}"""
+                "/api/opc" -> {
+                    check(request.header("X-StartupBot-History-Generation") == "4")
+                    """{"version":4,"companies":[{"id":"11111111-1111-4111-8111-111111111111","name":"Orchard HQ","revision":1}]}"""
+                }
+                else -> null
+            }
+            okhttp3.Response.Builder().request(request).protocol(okhttp3.Protocol.HTTP_1_1)
+                .code(if (response == null) 503 else 200).message("Fixture")
+                .header("Content-Type", "application/json")
+                .body((response ?: """{"error":"unavailable"}""").toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        val chief = fixture.copy(name = "Ken", chiefOfStaff = true, section = null)
+        val account = requireNotNull(Connection.parse(origin)).copy(id = "thread-fixture", serverEnvironmentId = env)
+        val drafts = HomeDraftModel()
+        scene = WiringScene(connection = account, token = "sb_mobile_owned1_" + "A".repeat(43),
+            fleet = Fleet(listOf(chief), emptyList()), http = http) {
+            flow {
+                emit(StreamFrame(Frame.Hello(cursor = "fixture:1", resumed = false), seq = 1))
+                awaitCancellation()
+            }
+        }
+        compose.runOnIdle { scene.session.connect() }
+        awaitTodayStream(1)
+        compose.setContent {
+            CompositionLocalProvider(LocalCompanion provides scene.environment) {
+                CompanionTheme(darkTheme = false) { PairedScreen(null, 1, drafts) { _, _ -> } }
+            }
+        }
+        val row = compose.onNodeWithTag("my-company")
+        row.assertDoesNotExist()
+        compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+        val input = compose.onNode(hasSetTextAction())
+        input.performTextInput("Unsent message")
+        val settings = compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_settings))
+        settings.performClick()
+        row.performScrollTo().assertIsDisplayed()
+        assertFalse("/api/opc" in calls)
+        row.performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Orchard HQ").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(1, calls.count { it == "/api/opc" })
+        compose.onNodeWithTag("company-create").assertIsDisplayed()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_close)).performClick()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_back)).performClick()
+        row.assertDoesNotExist()
+        input.assertTextContains("Unsent message")
+        compose.onNodeWithText(AI_AGENTS_TITLE).performClick()
+        row.assertDoesNotExist()
+        settings.performClick()
+        row.performScrollTo().assertIsDisplayed()
+        assertEquals(1, calls.count { it == "/api/opc" })
+    }
+
+    @Test @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun companyInSettingsSupportsPreviewDiscardAndFirstDraft() {
+        val actions = mutableListOf<CompanyOperation>()
+        val record = CompanyRecord("id", "Orchard", 1, false, false, false, listOf("brief"), emptyList())
+        mount(mobile = true, startStream = true) {
+            SettingsScreen(onBack = {}, companyEntry = {
+                CompanySummaryPanel(current = { true }) {
+                    CompanyAccess.Granted("owner", perform = { action ->
+                        actions.add(action)
+                        if (action is CompanyOperation.Create) record else record.copy(revision = 2, available = emptyList(),
+                            tasks = listOf(CompanyRecord.Draft("task", "brief", "Synthetic brief", "review")))
+                    }) { CompanyIndex(0, emptyList(), false) }
+                }
+            })
+        }
+        compose.onNodeWithTag("my-company").performScrollTo().performClick()
+        compose.onNodeWithTag("company-create").performClick()
+        compose.onNodeWithTag("company-name").performTextInput("Orchard")
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_close)).performClick()
+        compose.onNodeWithTag("discard-edits-cancel").performClick()
+        compose.onNodeWithTag("company-name").assertTextContains("Orchard")
+        compose.onNodeWithTag("company-stage-new").performScrollTo().performClick()
+        for ((key, value) in listOf("goal" to "Grow", "product" to "Books", "audience" to "Readers", "source" to "Owner")) {
+            compose.onNodeWithTag("company-" + key).performScrollTo().performTextInput(value)
+        }
+        compose.onNodeWithTag("company-preview").performScrollTo().performClick()
+        compose.onNodeWithTag("company-save").performScrollTo().assertIsDisplayed()
+        assertTrue(actions.isEmpty())
+        compose.onNodeWithTag("company-save").performClick()
+        compose.onNodeWithTag("company-detail").assertIsDisplayed()
+        val create = actions.single() as CompanyOperation.Create
+        assertEquals("Orchard", create.profile.name)
+        assertTrue(create.profile.complete)
+        compose.onNodeWithTag("company-draft-brief").performScrollTo().performClick()
+        compose.onNodeWithText("Synthetic brief").assertIsDisplayed()
+        assertEquals(CompanyOperation.Draft("brief"), actions.last())
+        assertEquals(2, actions.size)
+    }
+
+    @Test @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun companyInSettingsReviewOnlyAllowsReadingButNoChanges() {
+        val actions = mutableListOf<CompanyOperation>()
+        mount(mobile = true, startStream = true) {
+            SettingsScreen(onBack = {}, companyEntry = {
+                CompanySummaryPanel(current = { true }) {
+                    CompanyAccess.Granted("owner", perform = { action ->
+                        actions.add(action)
+                        CompanyRecord("id", "Orchard", 2, false, false, false, listOf("week"),
+                            listOf(CompanyRecord.Draft("task", "week", "Prepared text", "review")))
+                    }) { CompanyIndex(3, listOf(CompanyIndex.Entry("id", "Orchard")), true) }
+                }
+            })
+        }
+        compose.onNodeWithTag("my-company").performScrollTo().performClick()
+        compose.onNodeWithTag("company-create").assertDoesNotExist()
+        compose.onNodeWithText("Orchard").performClick()
+        compose.onNodeWithText("Prepared text").assertIsDisplayed()
+        compose.onNodeWithTag("company-pause").assertDoesNotExist()
+        compose.onNodeWithTag("company-draft-week").assertDoesNotExist()
+        compose.onNodeWithText(compose.activity.getString(R.string.company_accept)).assertDoesNotExist()
+        assertEquals(CompanyOperation.Read("id"), actions.single())
+    }
+
+    @Test @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun companyInSettingsRegistrationRequiresOptInAndConfirmedDeletion() {
+        val changes = mutableListOf<CompanyRegistration?>()
+        mount(mobile = true, startStream = true) {
+            SettingsScreen(onBack = {}, companyEntry = {
+                CompanySummaryPanel(current = { true }) {
+                    CompanyAccess.Granted("owner", perform = {
+                        CompanyRecord("id", "Orchard", 15, false, false, true, emptyList(), emptyList(),
+                            registrationAvailable = true)
+                    }, registration = { id, change, beforeSave ->
+                        if (change != null) beforeSave()
+                        changes.add(change)
+                        CompanyRegistration(id, (changes.size - 1).toLong(), change?.registration)
+                    }) { CompanyIndex(3, listOf(CompanyIndex.Entry("id", "Orchard")), false) }
+                }
+            })
+        }
+        compose.onNodeWithTag("my-company").performScrollTo().performClick()
+        compose.onNodeWithText("Orchard").performClick()
+        assertTrue(changes.isEmpty())
+        compose.onNodeWithTag("company-registration").performClick()
+        compose.onNodeWithTag("registration-name").performTextInput("Orchard Legal")
+        compose.onNodeWithTag("registration-date").performScrollTo().performTextInput("2025-02-29")
+        val save = compose.onNodeWithTag("registration-save")
+        save.performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("registration-date").performTextReplacement("2024-02-29")
+        save.performScrollTo().performClick()
+        compose.onNodeWithTag("registration-delete").performScrollTo().performClick()
+        assertEquals(2, changes.size)
+        assertNull(changes.first())
+        assertEquals(0L, changes[1]?.revision)
+        assertEquals("Orchard Legal", changes[1]?.registration?.legalName)
+        compose.onNodeWithTag("registration-delete-confirm").performClick()
+        compose.onNodeWithTag("registration-delete").assertDoesNotExist()
+        assertEquals(CompanyRegistration("id", 1, null), changes.last())
+    }
+
+    @Test @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun companyProfilesOnlyCanRenameTheSelectedIdWithoutTouchingPaidWorkOrRegistration() {
+        val actions = mutableListOf<CompanyOperation>()
+        val selected = CompanyRecord("b", "Studio", 8, false, false, true, listOf("week"),
+            listOf(CompanyRecord.Draft("task", "week", "Hidden draft", "review")),
+            registrationAvailable = true, pauseAvailable = false, renameAvailable = true)
+        mount(mobile = true, startStream = true) {
+            CompanySummaryPanel(current = { true }) {
+                CompanyAccess.Granted("owner", perform = { action ->
+                    actions.add(action)
+                    when (action) {
+                        is CompanyOperation.Read -> selected
+                        is CompanyOperation.Rename -> selected.copy(name = action.name, revision = 9, pauseAvailable = true)
+                        else -> error("Unexpected action")
+                    }
+                }, registration = { _, _, _ -> error("No implicit registration read") }) {
+                    CompanyIndex(2, listOf(CompanyIndex.Entry("a", "Studio"), CompanyIndex.Entry("b", "Studio")),
+                        reviewOnly = false, profilesOnly = true)
+                }
+            }
+        }
+        compose.onNodeWithTag("my-company").performClick()
+        compose.onNodeWithText("#2 · Studio").performClick()
+        compose.onNodeWithText("Hidden draft").assertDoesNotExist()
+        compose.onNodeWithTag("company-pause").assertDoesNotExist()
+        compose.onNodeWithTag("company-draft-week").assertDoesNotExist()
+        compose.onNodeWithTag("company-registration").assertIsDisplayed()
+        compose.onNodeWithTag("company-rename").performClick()
+        val name = compose.onNodeWithTag("company-rename-name")
+        val save = compose.onNodeWithTag("company-rename-save")
+        name.assertTextContains("Studio")
+        save.assertIsNotEnabled()
+        name.performTextReplacement(" ")
+        save.assertIsNotEnabled()
+        name.performTextReplacement("Studio South")
+        save.performClick()
+        compose.onNodeWithText("Studio South").assertIsDisplayed()
+        compose.onNodeWithTag("company-pause").assertExists()
+        compose.onNodeWithTag("company-draft-week").assertDoesNotExist()
+        assertEquals(listOf<CompanyOperation>(CompanyOperation.Read("b"), CompanyOperation.Rename("b", 8, "Studio South")), actions)
+    }
+
+    @Test @Config(qualifiers = "w320dp-h568dp-mdpi")
+    fun companyHistoryResetClearsAllPrivateDraftsAndRequiresFreshDiscoveryOnTap() {
+        val drafts = CompanyDraftBuffer()
+        val row = CompanyIndex.Entry("id", "Orchard")
+        var discoveries = 0
+        var reads = 0
+        var writes = 0
+        mount(mobile = true, startStream = true) {
+            CompanySummaryPanel(current = { true }, draft = drafts) {
+                val number = ++discoveries
+                CompanyAccess.Granted("owner-generation-$number", perform = {
+                    CompanyRecord(row.id, row.name, 8, false, false, false, emptyList(), emptyList(),
+                        registrationAvailable = true)
+                }, registration = { id, change, beforeSave ->
+                    if (change != null) {
+                        beforeSave()
+                        writes++
+                        throw APIError.Status(409, "history_changed")
+                    }
+                    reads++
+                    CompanyRegistration(id, 3, BusinessRegistration("Orchard Legal"))
+                }) { CompanyIndex(1, if (number == 1) listOf(row) else emptyList(), false) }
+            }
+        }
+        val entry = compose.onNodeWithTag("my-company")
+        entry.performClick()
+        compose.onNodeWithText(row.name).performClick()
+        compose.onNodeWithTag("company-registration").performScrollTo().performClick()
+        compose.onNodeWithTag("registration-name").performScrollTo().performTextReplacement("My draft")
+        compose.runOnIdle {
+            assertTrue(drafts.registrations.containsKey(row.id))
+            drafts.registrations["other"] = CompanyRegistration("other", 3, BusinessRegistration("Second draft"))
+        }
+        compose.onNodeWithTag("registration-save").performScrollTo().performClick()
+        compose.onNodeWithTag("companySummary").assertDoesNotExist()
+        compose.onNodeWithText("My draft", substring = true).assertDoesNotExist()
+        compose.runOnIdle {
+            assertFalse(drafts.edited)
+            assertNull(drafts.scopeKey)
+            assertEquals(1, discoveries)
+        }
+        entry.performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.company_index_empty)).assertExists()
+        compose.onNodeWithText(row.name).assertDoesNotExist()
+        assertEquals(2, discoveries)
+        assertEquals(1, reads)
+        assertEquals(1, writes)
+    }
+
+    @Test @Config(qualifiers = "w320dp-h568dp-mdpi")
+    fun companyRegistrationConflictKeepsBothCopiesWithoutReplayingTheSave() {
+        val changes = mutableListOf<CompanyRegistration?>()
+        val initial = CompanyRegistration("id", 3, BusinessRegistration("Orchard Legal", "AB-1"))
+        val newer = CompanyRegistration("id", 4, BusinessRegistration("Orchard Updated", "AB-2"))
+        mount(mobile = true, startStream = true) {
+            CompanySummaryPanel(current = { true }) {
+                CompanyAccess.Granted("owner", perform = {
+                    CompanyRecord("id", "Orchard", 8, false, false, false, emptyList(), emptyList(),
+                        registrationAvailable = true)
+                }, registration = { _, change, beforeSave ->
+                    if (change != null) beforeSave()
+                    changes.add(change)
+                    when (changes.size) {
+                        1 -> initial
+                        2 -> throw APIError.Status(409, "opc_changed")
+                        3 -> newer
+                        else -> error("Unexpected request")
+                    }
+                }) { CompanyIndex(1, listOf(CompanyIndex.Entry("id", "Orchard")), false) }
+            }
+        }
+        compose.onNodeWithTag("my-company").performClick()
+        compose.onNodeWithText("Orchard").performClick()
+        compose.onNodeWithTag("company-registration").performScrollTo().performClick()
+        val name = compose.onNodeWithTag("registration-name")
+        val save = compose.onNodeWithTag("registration-save")
+        name.performScrollTo().performTextReplacement(" Orchard Legal ")
+        save.performScrollTo().assertIsNotEnabled()
+        name.performScrollTo().performTextReplacement("My draft")
+        save.performScrollTo().performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.company_registration_changed)).assertExists()
+        assertEquals(2, changes.size)
+        compose.onNodeWithTag("registration-refresh").performScrollTo().performClick()
+        name.assertTextContains("Orchard Updated")
+        compose.onNodeWithText("My draft", substring = true).performScrollTo().assertIsDisplayed()
+        save.assertDoesNotExist()
+        compose.onNodeWithTag("registration-delete").assertDoesNotExist()
+        compose.onNodeWithTag("registration-discard").performScrollTo().performClick()
+        compose.onNodeWithTag("discard-edits-cancel").performClick()
+        compose.onNodeWithText("My draft", substring = true).assertExists()
+        compose.onNodeWithTag("registration-discard").performScrollTo().performClick()
+        compose.onNodeWithTag("discard-edits-confirm").performClick()
+        name.assertTextContains("Orchard Updated")
+        save.assertIsNotEnabled()
+        assertEquals(listOf(null, initial.copy(registration = BusinessRegistration("My draft", "AB-1")), null), changes)
+    }
+
+    @Test @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun companyDuplicateLabelsAndPrivateDraftsFollowTheOwnerAndIdAcrossPauseAndRecomposition() {
+        val owner = object : LifecycleOwner { override val lifecycle = LifecycleRegistry.createUnsafe(this) }
+        compose.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+        val recreated = androidx.compose.runtime.mutableIntStateOf(0)
+        var account = "owner"
+        val rows = listOf(CompanyIndex.Entry("b", "Studio"), CompanyIndex.Entry("a", "Studio"))
+        val requests = mutableListOf<String>()
+        mount(mobile = true, startStream = true) {
+            CompositionLocalProvider(LocalLifecycleOwner provides owner) {
+                androidx.compose.runtime.key(recreated.intValue) {
+                    val model: CompanyDraftModel = androidx.lifecycle.viewmodel.compose.viewModel()
+                    val draft = model.forConnection(scene.session, "thread-fixture", 1)
+                    CompanySummaryPanel(current = { true }, draft = draft) {
+                        CompanyAccess.Granted(account, perform = {
+                            val id = (it as CompanyOperation.Read).id
+                            CompanyRecord(id, "Studio", 3, false, false, false, emptyList(), emptyList(),
+                                registrationAvailable = true)
+                        }, registration = { id, change, _ ->
+                            check(change == null)
+                            requests.add(id)
+                            CompanyRegistration(id, 0, null)
+                        }) { CompanyIndex(3, rows, false) }
+                    }
+                }
+            }
+        }
+        fun reopen(label: String) {
+            compose.onNodeWithTag("my-company").performClick()
+            compose.onNodeWithText(label).performClick()
+            compose.onNodeWithText(label).assertExists()
+            compose.onNodeWithTag("company-registration").performScrollTo().performClick()
+        }
+        fun recreate() {
+            compose.runOnIdle {
+                owner.lifecycle.currentState = Lifecycle.State.STARTED
+                owner.lifecycle.currentState = Lifecycle.State.RESUMED
+                recreated.intValue++
+            }
+            compose.onNodeWithTag("companySummary").assertDoesNotExist()
+            compose.onNodeWithTag("registration-name").assertDoesNotExist()
+        }
+        val name = compose.onNodeWithTag("registration-name")
+        reopen("#2 · Studio")
+        name.performTextInput("Private B")
+        recreate()
+        reopen("#1 · Studio")
+        compose.onNodeWithText("Private B").assertDoesNotExist()
+        name.performTextInput("Private A")
+        recreate()
+        reopen("#2 · Studio")
+        name.assertTextContains("Private B")
+        recreate()
+        reopen("#1 · Studio")
+        name.assertTextContains("Private A")
+        recreate()
+        account = "different"
+        reopen("#1 · Studio")
+        compose.onNodeWithText("Private A").assertDoesNotExist()
+        compose.onNodeWithTag("registration-save").assertIsNotEnabled()
+        assertEquals(listOf("b", "a", "b", "a", "a"), requests)
+    }
+
+    @Test @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun companyCreationWithLostReceiptRequiresReconciliationBeforeRetry() {
+        val draft = CompanyDraftBuffer()
+        val existing = CompanyIndex(1, listOf(CompanyIndex.Entry("a", "Orchard")), false)
+        val after = CompanyIndex(2, existing.companies + CompanyIndex.Entry("b", "Orchard"), false)
+        draft.authorize("owner", existing)
+        draft.input = CompanyProfileInput("Orchard", "Grow", "Books", "Readers", "Owner", stage = "new")
+        var writes = 0
+        mount(mobile = true, startStream = true) {
+            CompanySummaryPanel(current = { true }, draft = draft) {
+                CompanyAccess.Granted("owner", perform = {
+                    check(it is CompanyOperation.Create)
+                    writes++
+                    throw java.io.IOException("Receipt unavailable")
+                }) { if (writes == 0) existing else after }
+            }
+        }
+        compose.onNodeWithTag("my-company").performClick()
+        val create = compose.onNodeWithTag("company-create")
+        val preview = compose.onNodeWithTag("company-preview")
+        create.performClick()
+        preview.performScrollTo().performClick()
+        compose.onNodeWithTag("company-save").performScrollTo().performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.company_index_refresh)).performClick()
+        compose.onNodeWithText("#2 · Orchard").assertExists()
+        create.performClick()
+        compose.onNodeWithTag("company-name").assertTextContains("Orchard")
+        preview.performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("company-name").performScrollTo().performTextReplacement("Different business")
+        preview.performScrollTo().assertIsEnabled()
+        assertEquals(1, writes)
+    }
+
+    @Test @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun companyInSettingsOffersRetryOnlyForTransientErrors() {
         val chief = fixture.copy(name = "Ken", chiefOfStaff = true, threadId = fixture.id,
             tasks = listOf(BotTask(fixture.id, "StartupBot", 1.0)), messages = emptyList())
         var attempts = 0
         mount(bot = chief, mobile = true, startStream = true) {
-            HomeWelcome(chief, null, choices = { Text("Choose a provider") }, onProvider = null, onSearch = {},
-                onOpen = {}, onOpenChat = {}, onSettings = {}, companyEntry = {
-                    CompanySummaryPanel(current = { true }) {
-                        if (++attempts == 1) CompanyAccess.Failed else CompanyAccess.NotEnabled
-                    }
-                })
+            SettingsScreen(onBack = {}, companyEntry = {
+                CompanySummaryPanel(current = { true }) {
+                    if (++attempts == 1) CompanyAccess.Failed else CompanyAccess.NotEnabled
+                }
+            })
         }
-        compose.onNodeWithTag("home-thread." + chief.id).assertDoesNotExist()
-        val row = compose.onNodeWithTag("my-company").assertIsDisplayed()
-        assertTrue(row.getUnclippedBoundsInRoot().bottom <= compose.onNodeWithText("Choose a provider").getUnclippedBoundsInRoot().top)
+        val row = compose.onNodeWithTag("my-company").performScrollTo().assertIsDisplayed()
         assertEquals(0, attempts)
         row.performClick()
         compose.onNodeWithText(compose.activity.getString(R.string.company_index_unavailable)).assertIsDisplayed()
@@ -2059,24 +2799,21 @@ class AndroidThreadNavigationTest {
     }
 
     @Test @Config(qualifiers = "w390dp-h844dp-mdpi")
-    fun companyAtHomeWithOneChatClosesBeforeReadingADifferentAccount() {
+    fun companyInSettingsClosesBeforeReadingADifferentAccount() {
         val chief = fixture.copy(name = "Ken", chiefOfStaff = true, tasks = fixture.tasks!!.take(1))
         var scope = "first"
         var reads = 0
         mount(bot = chief, mobile = true, startStream = true) {
-            HomeWelcome(chief, null, choices = null, onProvider = null, onSearch = {}, onOpen = {},
-                onOpenChat = {}, onSettings = {}, companyEntry = {
-                    CompanySummaryPanel(current = { true }) {
-                        CompanyAccess.Granted(scope) {
-                            reads++
-                            CompanyIndex(1L, listOf(CompanyIndex.Entry("a", "Orchard")), false)
-                        }
+            SettingsScreen(onBack = {}, companyEntry = {
+                CompanySummaryPanel(current = { true }) {
+                    CompanyAccess.Granted(scope) {
+                        reads++
+                        CompanyIndex(1L, listOf(CompanyIndex.Entry("a", "Orchard")), false)
                     }
-                })
+                }
+            })
         }
-        val row = compose.onNodeWithTag("my-company").assertIsDisplayed()
-        assertTrue(row.getUnclippedBoundsInRoot().bottom <= compose.onNodeWithTag("home-thread.first").getUnclippedBoundsInRoot().top)
-        compose.onNodeWithText(compose.activity.getString(R.string.home_recent_chats)).assertDoesNotExist()
+        val row = compose.onNodeWithTag("my-company").performScrollTo().assertIsDisplayed()
         row.performClick()
         compose.onNodeWithText("Orchard").assertIsDisplayed()
         compose.onNode(hasSetTextAction()).assertDoesNotExist()
@@ -2088,22 +2825,21 @@ class AndroidThreadNavigationTest {
     }
 
     @Test @Config(qualifiers = "w390dp-h844dp-mdpi")
-    fun companyFallbackOnAgentsNeedsNoWorkspaceDirectoryAndRejectsLateAuthorization() {
-        val navigator = CompanionNavigator()
+    fun companyInSettingsRejectsLateAuthorization() {
+        val navigator = CompanionNavigator().apply { push(Destination.Settings) }
         val presented = androidx.compose.runtime.mutableStateOf(true)
         val pending = CompletableDeferred<CompanyAccess>()
         var attempts = 0
         var reads = 0
         mount(bot = fixture.copy(chiefOfStaff = false, section = null), mobile = true, startStream = true) {
-            RosterScreen(navigator, agentsTab = true, companyEntry = {
+            SettingsScreen(onBack = navigator::pop, companyEntry = {
                 CompanySummaryPanel(current = { presented.value }) {
                     attempts++
                     pending.await()
                 }
             })
         }
-        compose.onNode(hasText(AI_AGENTS_TITLE) and hasClickAction()).assertDoesNotExist()
-        val row = compose.onNodeWithTag("my-company").assertIsDisplayed()
+        val row = compose.onNodeWithTag("my-company").performScrollTo().assertIsDisplayed()
         row.assertTextContains(compose.activity.getString(R.string.company_index_title))
         assertEquals(0, attempts)
         row.performClick()
@@ -2117,12 +2853,12 @@ class AndroidThreadNavigationTest {
         compose.onNodeWithTag("companySummary").assertDoesNotExist()
         assertEquals(0, reads)
         assertEquals(1, attempts)
-        assertEquals(Destination.Roster, navigator.current)
+        assertEquals(Destination.Settings, navigator.current)
     }
 
     @Test @Config(qualifiers = "w390dp-h844dp-mdpi")
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
-    fun companyAtHomeOpensOnlyOnTapStopsDictationAndKeepsSearchUntilCleared() {
+    fun companyInSettingsOpensOnlyOnTapStopsDictationAndKeepsSearchUntilCleared() {
         val chief = fixture.copy(name = "Ken", chiefOfStaff = true)
         val listeners = mutableListOf<SpeechEngine.Listener>()
         val microphone = fixtureMicrophone(listeners)
@@ -2131,24 +2867,19 @@ class AndroidThreadNavigationTest {
         var visits = 0
         var loads = 0
         mount(bot = chief, mobile = true, startStream = true, dictation = microphone) {
-            HomeWelcome(chief, null, choices = null, onProvider = null, onSearch = {}, onOpen = { visits++ },
-                onOpenChat = { visits++ }, onSettings = {}, desktop = HomeDesktopAction("Studio", true, false) { visits++ },
-                companyEntry = {
-                    CompanySummaryPanel(current = { true }) {
-                        check(!microphone.isListening.value && !microphone.isStarting.value)
-                        loads++
-                        CompanyAccess.Granted("owner") {
-                            CompanyIndex(loads.toLong(), if (loads == 1) companies else companies.take(1), false)
-                        }
+            SettingsScreen(onBack = { visits++ }, companyEntry = {
+                CompanySummaryPanel(current = { true }) {
+                    check(!microphone.isListening.value && !microphone.isStarting.value)
+                    loads++
+                    CompanyAccess.Granted("owner") {
+                        CompanyIndex(loads.toLong(), if (loads == 1) companies else companies.take(1), false)
                     }
-                })
+                }
+            })
         }
-        val row = compose.onNodeWithTag("my-company").assertIsDisplayed()
+        val row = compose.onNodeWithTag("my-company").performScrollTo().assertIsDisplayed()
         val bounds = row.getUnclippedBoundsInRoot()
         assertTrue(bounds.bottom - bounds.top >= 48.dp)
-        assertTrue(compose.onNodeWithText(compose.activity.getString(R.string.hub_home_slogan)).getUnclippedBoundsInRoot().bottom <= bounds.top)
-        assertTrue(bounds.bottom <= compose.onNodeWithText(compose.activity.getString(R.string.ui_computer) + " · Studio").getUnclippedBoundsInRoot().top)
-        assertTrue(bounds.bottom <= compose.onNodeWithTag("home-thread.second").getUnclippedBoundsInRoot().top)
         compose.runOnIdle {
             assertEquals(0, loads)
             microphone.bind(compose.activity)
@@ -2164,7 +2895,7 @@ class AndroidThreadNavigationTest {
             microphone.unbind(compose.activity)
         }
         val list = compose.onNodeWithTag("company-list")
-        list.performScrollToIndex(companies.size + 2)
+        list.performScrollToIndex(companies.size + 1)
         compose.onNodeWithText("Studio #200").assertIsDisplayed()
         compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_close)).assertIsDisplayed()
         list.performScrollToIndex(0)

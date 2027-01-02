@@ -164,6 +164,7 @@ internal fun SettingsScreen(
     onOpenRoutines: (() -> Unit)? = null,
     onOpenConnectedApps: (() -> Unit)? = null,
     onOpenVoice: (() -> Unit)? = null,
+    companyEntry: (@Composable () -> Unit)? = null,
     onConnect: (() -> Unit)? = null,
 ) {
     val resources = androidx.compose.ui.platform.LocalResources.current
@@ -277,7 +278,16 @@ internal fun SettingsScreen(
                         if (status != Session.Status.Unauthorized) {
                             AiPlansButton(session, account.id)
                         }
-                        if (retainedPlan != null) AccountUsageButton(session, account.id, retained = retainedPlan)
+                        if (retainedPlan != null) AccountUsageButton(
+                            session, account.id, retained = retainedPlan, entryLabel = stringResource(R.string.quota_title),
+                        ) {
+                            if (!accountState.planOnly && status != Session.Status.Unauthorized) {
+                                key(account.id, account.serverEnvironmentId, account.localPairingId, epoch) {
+                                    EngineQuotaButton(session, account.id, mobile = true, state = accountState)
+                                }
+                            }
+                        }
+                        if (!accountState.planOnly) companyEntry?.invoke()
                         MobileSecurityButton(account)
                     }
                 }
@@ -285,13 +295,9 @@ internal fun SettingsScreen(
 
             SettingsSection(null) {
                 if (!mobileAccount && accountKey != null) ConnectAIRow { showingProvider = true }
-                connection?.let { current ->
-                    val allowed = if (current.isMobileAccount) !accountState.planOnly
-                        else !current.pairedWithServer || current.serverScopes?.contains("admin") == true
-                    if (allowed && status != Session.Status.Unauthorized) {
-                        key(current.id, current.serverEnvironmentId, current.localPairingId, epoch) {
-                            EngineQuotaButton(session, current.id, current.isMobileAccount, accountState)
-                        }
+                connection?.takeIf { it.canAdministerComputer && status != Session.Status.Unauthorized }?.let { current ->
+                    key(current.id, current.serverEnvironmentId, current.localPairingId, epoch) {
+                        EngineQuotaButton(session, current.id, mobile = false, state = accountState)
                     }
                 }
                 val context = LocalContext.current

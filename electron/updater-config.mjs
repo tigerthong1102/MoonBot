@@ -6,8 +6,12 @@ import { promisify } from "node:util";
 import source from "./desktop-update-source.cjs";
 const exec = promisify(execFile);
 
+export function onBeforeQuitForUpdate(electron, listener) {
+  if (!process.mas) electron.autoUpdater.on("before-quit-for-update", listener);
+}
+
 export function desktopUpdatePolicy(app, platform = process.platform, arch = process.arch) {
-  if (!app.isPackaged || !["darwin", "win32"].includes(platform) || !["arm64", "x64"].includes(arch)) return null;
+  if (process.mas || !app.isPackaged || !["darwin", "win32"].includes(platform) || !["arm64", "x64"].includes(arch)) return null;
   try {
     const { startupbotUpdate } = JSON.parse(readFileSync(join(app.getAppPath(), "package.json"), "utf8"));
     if (startupbotUpdate?.target !== `${platform}-${arch}`) return null;

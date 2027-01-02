@@ -610,7 +610,7 @@ final class Session: ObservableObject {
             }
             connection = preview
 #if MOBILE_CHAT_FIXTURE
-            if standalone && (arguments.contains("-deletion-preview") || arguments.contains("-history-preview") ||
+            if standalone && (arguments.contains("-deletion-preview") || arguments.contains("-history-preview") || arguments.contains("-usage-preview") ||
                               arguments.contains("-consent-preview") || arguments.contains("-company-preview")) {
                 let config = URLSessionConfiguration.ephemeral
                 config.protocolClasses = [DeletionPreviewProtocol.self]
@@ -1109,7 +1109,20 @@ final class Session: ObservableObject {
         persistRegistry()
     }
 
+#if DEBUG && MOBILE_CHAT_FIXTURE
+    private var suspendedCompanyPreview: AccountWorkspaceIdentity?
+#endif
+
     func connectOnActivation() {
+#if DEBUG && MOBILE_CHAT_FIXTURE
+        let preview = suspendedCompanyPreview
+        suspendedCompanyPreview = nil
+        if let preview, case .offline = status, accountWorkspaceIdentity == preview {
+            status = .live
+            workspaceAccessSuspended = false
+            return
+        }
+#endif
         guard status != .unauthorized else { return }
 #if DEBUG && AI_PLAN_FIXTURE && targetEnvironment(simulator)
         if AIPlanPreview.current?.scenario == "allowed", client == nil,
@@ -1211,34 +1224,30 @@ final class Session: ObservableObject {
         return result
     }
 
-    func accountUsage(connectionID: String, revision: UUID) async throws -> ScopedAccountUsage {
-        guard isMobileAccount, connection?.id == connectionID, revision == clientRevision, let client else {
-            throw CancellationError()
-        }
-        let scope = try await client.mobileHistoryScope()
-        try Task.checkCancellation()
-        guard revision == clientRevision else { throw CancellationError() }
-        let result = try await client.accountUsage(scope.account)
-        try Task.checkCancellation()
-        guard revision == clientRevision, scope.historyGeneration >= 0 else { throw CancellationError() }
-        if result.commercial != nil {
-            let current = try await client.mobileHistoryScope()
-            try Task.checkCancellation()
-            guard revision == clientRevision, connection?.id == connectionID,
-                  current.account == scope.account, current.historyGeneration == scope.historyGeneration else {
-                throw CancellationError()
-            }
-        }
-        return ScopedAccountUsage(usage: result, historyGeneration: scope.historyGeneration)
-    }
-
     func readQuota<T: Sendable>(connectionID: String, operation: (CompanionClient) async throws -> T) async throws -> T {
         guard connection?.id == connectionID, let client, isMobileAccount || canAdminister else { throw CancellationError() }
         let generation = runtimeGeneration
-        let result = try await operation(client)
-        try requireCurrent(client, generation: generation)
+        if !isMobileAccount {
+            let result = try await operation(client)
+            try requireCurrent(client, generation: generation)
+            try Task.checkCancellation()
+            return result
+        }
+        guard let owner = accountWorkspaceIdentity else { throw CancellationError() }
+        let live = workspaceLiveRevision
+        @MainActor func current() -> Bool {
+            isCurrent(client, generation: generation) && accountWorkspaceIdentity == owner && workspaceLiveRevision == live
+        }
         try Task.checkCancellation()
-        return result
+        do {
+            let result = try await operation(client)
+            guard current() else { throw CancellationError() }
+            return result
+        } catch let error as APIError where error.isUnauthorized {
+            guard current() else { throw CancellationError() }
+            rejectCurrentSession(owner.clientRevision)
+            throw error
+        }
     }
 
     func workspaceReview(connectionID: String, change: WorkspaceReview? = nil) async throws -> WorkspaceReview {
@@ -1368,6 +1377,13 @@ final class Session: ObservableObject {
     private var lingerSleep: Task<Void, Never>?
 
     func linger() {
+#if DEBUG && MOBILE_CHAT_FIXTURE
+        if connection?.id == "preview-current", connection?.host == "mobile.example.invalid",
+           ProcessInfo.processInfo.arguments.contains("-store-preview"),
+           ProcessInfo.processInfo.arguments.contains("-company-preview") {
+            suspendedCompanyPreview = accountWorkspaceScope?.identity
+        }
+#endif
         guard streamTask != nil, lingerTask == .invalid else { disconnect(); return }
         lingerSleep?.cancel()
         lingerSleep = nil

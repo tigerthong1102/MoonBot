@@ -39,6 +39,32 @@ private enum PDFSandboxGate {
     static func poison() { poisoned = true }
 }
 
+struct PDFHostStartup {
+    let deadline: ContinuousClock.Instant
+    private(set) var recoveryAt: ContinuousClock.Instant?
+
+    static func loadingHost(at now: ContinuousClock.Instant) -> Self {
+        Self(now: now, initialRecoveryDelay: .seconds(45))
+    }
+
+    init(now: ContinuousClock.Instant, initialRecoveryDelay: Duration = .seconds(60)) {
+        deadline = now.advanced(by: .seconds(120))
+        recoveryAt = now.advanced(by: initialRecoveryDelay)
+    }
+
+    mutating func committed(at now: ContinuousClock.Instant) {
+        guard recoveryAt != nil else { return }
+        let next = now.advanced(by: .seconds(60))
+        recoveryAt = next < deadline ? next : nil
+    }
+
+    mutating func claimRecovery(at now: ContinuousClock.Instant) -> Bool {
+        guard let recoveryAt, now >= recoveryAt, now < deadline else { return false }
+        self.recoveryAt = nil
+        return true
+    }
+}
+
 // Each operation has its own WebKit worker. The PDF engine is a WebAssembly
 // module with a hard 128 MiB linear-memory maximum, not an in-process PDF parser.
 @MainActor
@@ -53,6 +79,7 @@ final class PDFSandboxRunner: NSObject, WKURLSchemeHandler, WKNavigationDelegate
     private var web: WKWebView?
     private var pending: CheckedContinuation<Output, Error>?
     private var timer: Task<Void, Never>?
+    private var startup: PDFHostStartup?
     private var startupWatch: Task<Void, Never>?
     private var deadline: ContinuousClock.Instant?
     private var stopTimer: Task<Void, Never>?
@@ -84,17 +111,23 @@ final class PDFSandboxRunner: NSObject, WKURLSchemeHandler, WKNavigationDelegate
                       let host = try? String(contentsOf: file, encoding: .utf8), !host.isEmpty else {
                     finish(.failure(MobilePDFPage.Problem.invalid)); return
                 }
-                armTimer(nanoseconds: 120_000_000_000)
+                let startup = PDFHostStartup.loadingHost(at: .now)
+                self.startup = startup
+                armTimer(until: startup.deadline)
                 loadHost(host)
                 // Only replace an inert page. No worker, PDF bytes or independent second deadline.
                 guard pending != nil, phase == .loading else { return }
                 startupWatch = Task { [weak self] in
-                    do { try await Task.sleep(nanoseconds: 45_000_000_000) } catch { return }
-                    guard !Task.isCancelled, let self, self.pending != nil, !self.finishing,
-                          self.phase == .loading, self.checkDeadline() else { return }
-                    self.logger.notice("Replacing stalled PDF host during \(self.operation, privacy: .public) at \(self.loadStage, privacy: .public)")
-                    self.detach()
-                    self.loadHost(host)
+                    while let next = self?.startup?.recoveryAt {
+                        do { try await Task.sleep(until: next, clock: .continuous) } catch { return }
+                        guard !Task.isCancelled, let self, self.pending != nil, !self.finishing,
+                              self.phase == .loading, self.checkDeadline() else { return }
+                        guard self.startup?.claimRecovery(at: .now) == true else { continue }
+                        self.logger.notice("Replacing stalled PDF host during \(self.operation, privacy: .public) at \(self.loadStage, privacy: .public)")
+                        self.detach()
+                        self.loadHost(host)
+                        return
+                    }
                 }
             }
         } onCancel: {
@@ -116,16 +149,17 @@ final class PDFSandboxRunner: NSObject, WKURLSchemeHandler, WKNavigationDelegate
         view.navigationDelegate = self
         web = view
         loadStage = "requested"
+        guard checkDeadline() else { return }
         guard view.load(URLRequest(url: Self.entry)) != nil else {
             finish(.failure(MobilePDFPage.Problem.invalid)); return
         }
     }
 
-    private func armTimer(nanoseconds: UInt64) {
+    private func armTimer(until limit: ContinuousClock.Instant) {
         timer?.cancel()
-        deadline = ContinuousClock.now.advanced(by: .nanoseconds(Int64(nanoseconds)))
+        deadline = limit
         timer = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: nanoseconds)
+            try? await Task.sleep(until: limit, clock: .continuous)
             guard !Task.isCancelled else { return }
             self?.expire()
         }
@@ -170,6 +204,7 @@ final class PDFSandboxRunner: NSObject, WKURLSchemeHandler, WKNavigationDelegate
         pending = nil
         stopTimer?.cancel(); stopTimer = nil
         startupWatch?.cancel(); startupWatch = nil
+        startup = nil
         detach()
         continuation.resume(with: result)
     }
@@ -183,8 +218,9 @@ final class PDFSandboxRunner: NSObject, WKURLSchemeHandler, WKNavigationDelegate
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
-        guard webView === web, phase == .loading else { return }
+        guard webView === web, phase == .loading, !finishing else { return }
         loadStage = "committed"
+        startup?.committed(at: .now)
     }
 
     private func dispatchPDF(_ view: WKWebView) {
@@ -194,7 +230,7 @@ final class PDFSandboxRunner: NSObject, WKURLSchemeHandler, WKNavigationDelegate
             finish(.failure(MobilePDFPage.Problem.invalid)); return
         }
         phase = .processing
-        armTimer(nanoseconds: 20_000_000_000)
+        armTimer(until: .now.advanced(by: .seconds(20)))
         view.evaluateJavaScript("window.run(\(argument))") { [weak self] _, error in
             if error != nil { self?.finish(.failure(MobilePDFPage.Problem.invalid)) }
         }
@@ -213,6 +249,7 @@ final class PDFSandboxRunner: NSObject, WKURLSchemeHandler, WKNavigationDelegate
                 finish(.failure(MobilePDFPage.Problem.invalid)); return
             }
             startupWatch?.cancel(); startupWatch = nil
+            startup = nil
             phase = .startingWorker
             loadStage = "hostReady"
             view.evaluateJavaScript("window.prepare()") { [weak self] _, error in

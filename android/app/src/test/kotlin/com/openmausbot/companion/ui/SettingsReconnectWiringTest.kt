@@ -136,7 +136,8 @@ class SettingsReconnectWiringTest {
     fun `only direct distribution compares plans in the app and an offline session cannot buy`() {
         showAccount("com.android.packageinstaller")
         compose.onNodeWithText("TÀI KHOẢN").assertIsDisplayed()
-        val usage = compose.onNodeWithText("Số dư và mức sử dụng").assertIsEnabled()
+        compose.onNodeWithText("Số dư và mức sử dụng").assertDoesNotExist()
+        val usage = compose.onNodeWithText("Mức sử dụng và giới hạn").assertIsEnabled()
         val plans = compose.onNodeWithText("Gói và thanh toán")
         if (BuildConfig.BUILD_TYPE == "direct") {
             plans.assertIsDisplayed().assertIsEnabled().performClick()
@@ -154,6 +155,7 @@ class SettingsReconnectWiringTest {
             compose.onNodeWithText("Mua thêm Startup AI Credit").assertDoesNotExist()
         }
         usage.performScrollTo().performClick()
+        compose.onNodeWithText("Số dư và mức sử dụng").assertExists()
         compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_close)).performScrollTo().performClick()
     }
 
@@ -163,7 +165,8 @@ class SettingsReconnectWiringTest {
         compose.onNodeWithText("Plan and billing").assertDoesNotExist()
         compose.onNodeWithText("View invoices").assertDoesNotExist()
         compose.onNodeWithText("Buy Startup AI Credit").assertDoesNotExist()
-        compose.onNodeWithText("Balance and usage").assertExists()
+        compose.onNodeWithText("Usage and limits").assertExists()
+        compose.onNodeWithText("Balance and usage").assertDoesNotExist()
     }
 
     @Test

@@ -1,6 +1,11 @@
 import languageNames from "../../shared/app-language-names.json" with {type:"json"};
+import { leaveBusinessProfile } from "../../src/lib/leave-business-profile.ts";
 import { Window } from "happy-dom";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
+import { Ledger } from "../../apps/ai-pilot/ledger.mjs";
+import { companyStore } from "../../apps/ai-pilot/opc.mjs";
+import { companyProfiles } from "../../apps/ai-pilot/opc-profiles.mjs";
+import { kenMemory } from "../../apps/ai-pilot/opc-memory.mjs";
 import { installCompany } from "../../apps/ai-pilot/opc-ui.js";
 import { companyText } from "../../apps/ai-pilot/opc-copy.js";
 import { kenLabels } from "../../electron/native-text.cjs";
@@ -32,6 +37,12 @@ it.each(["vi","en"])("creates a reviewed company, accepts a draft and revokes it
   const reset = installCompany({el,api,locale,languageNames,owner:()=>"alice"});
   expect(el("opc").hidden).toBe(true);
   reset("pilot");
+  const settings = el("tools");
+  expect(settings.querySelector("summary").dataset.t).toBe("settings");
+  expect(el("opc").parentElement).toBe(settings);
+  expect(settings.open).toBe(false);
+  expect(el("opc").open).toBe(false);
+  settings.open = true;
   el("opc").open = true;
   el("opc").ontoggle();
   const click = async key => {
@@ -200,7 +211,7 @@ it.each(["plan","work"])("does not send new requests after closing while awaitin
   const api=async (_path,body)=>{
     calls.push(body.action);
     if(body.action===waitFor)await gate.promise;
-    return Response.json({list:{companies:[{id:"one",name:"Studio"}]},visit:data,
+    return Response.json({list:{companies:[{id:"one",name:"Studio"}]},read:data,
       plan:{...data,remaining:kinds,workLimit:1,plan:{id:"run",kinds}},work:{kind:body.kind}}[body.action]);
   };
   const reset=installCompany({el,api,locale:"en",owner:()=>"alice"});
@@ -217,6 +228,8 @@ it.each(["plan","work"])("does not send new requests after closing while awaitin
   };
   await click("Studio");
   await click(t("startWork"));
+  expect(calls).toContain("read");
+  expect(calls).not.toContain("visit");
   await vi.waitFor(()=>expect(calls.at(-1)).toBe(waitFor));
   const close=panel.ontoggle;
   panel.ontoggle=null;
@@ -262,7 +275,7 @@ it.each(["revoke", "delete"])("names the desktop %s action and restores focus on
   const panel=el("opc"),writes=[];
   const api=async (_,body)=>{
     if(body.action==="list") return Response.json({companies:[{id:"one",name:"Studio"}]});
-    if(body.action!=="visit") writes.push(body);
+    if(body.action!=="read") writes.push(body);
     return Response.json({id:"one",revision:1,profile:{name:"Studio",goal:"Test",source:"File",consent:false},tasks:[],history:[]});
   };
   setGoalLabels(kenLabels("fr"));
@@ -306,8 +319,19 @@ it.each(["vi","en"])("keeps creation available after twelve companies only for p
     return Array.from(el("opcContent").querySelectorAll("button"),b=>b.textContent);
   };
   const names=companies.map(c=>c.name);
-  expect(await open("pilot","add")).toEqual([...names,t("add")]);
-  el("opcContent").querySelectorAll("button")[names.length].click();
+  expect(await open("pilot","add")).toEqual([t("add"),...names]);
+  const search=el("opcContent").querySelector('input[type="search"]');
+  expect(search.getAttribute("aria-label")).toBe(t("search"));
+  const filter=query=>{
+    search.value=query;
+    search.oninput();
+    return Array.from(el("opcContent").querySelectorAll("button"),b=>b.textContent);
+  };
+  expect(filter("  sTUDio 12 ")).toEqual([t("add"),names.at(-1)]);
+  expect(filter("No match")).toEqual([t("add")]);
+  expect(el("opcContent").querySelector("output").textContent).toBe("0 / 12");
+  expect(filter("")).toEqual([t("add"),...names]);
+  el("opcContent").querySelector("button").click();
   expect(el("opcContent").querySelector("form[data-setup]")).not.toBeNull();
   expect(await open("export","limited")).toEqual(names);
   expect(el("opcContent").querySelector("form[data-setup]")).toBeNull();
@@ -386,4 +410,454 @@ it.each([["en","."],["vi",","],["en",".",true],["vi",",",true]])(
   expect(prior.textContent).toContain(tasks[1].outcome);
   expect(current.textContent).toContain(t("usedReport"));
   expect(current.textContent).toContain(tasks[1].outcome);
+});
+
+it("exports the complete company after expiry while keeping ordinary reads and work restricted",async()=>{
+  f=await startMobileFixture();
+  f.settings.opcOwners=["alice"];
+  f.settings.businessProfiles="verified-owners";
+  const cookie=await f.login("alice");
+  const post=body=>f.call("/opc",cookie,{account:"alice",historyGeneration:0,...body});
+  const run=async body=>{
+    const response=await post(body);
+    expect(response.status,body.action).toBe(200);
+    return response.json();
+  };
+  const profile={version:1,approved:true,locale:"en",stage:"existing",template:"agency",name:"Studio",
+    goal:"Plan",product:"Design",audience:"Shops",source:"Brief",consent:false};
+  const {id}=await run({action:"create",version:0,profile});
+  const prior=await run({action:"draft",id,revision:1,kind:"brief"});
+  const edited=await run({action:"replace",id,revision:prior.revision,clearTasks:true,profile:{...profile,goal:"Launch"}});
+  const draft=await run({action:"draft",id,revision:edited.revision,kind:"marketing"});
+  await run({action:"schedule",id,revision:draft.revision,confirm:id,time:"09:00",timeZone:"UTC"});
+  const registration={legalName:"Private Studio",number:"Secret",authority:"",issuedOn:""};
+  await run({action:"registrationSave",id,revision:0,registration});
+  const full=await run({action:"read",id});
+  expect(full).toMatchObject({history:[{goal:"Plan"}],tasks:[{kind:"marketing"}],schedule:{time:"09:00"},pastOutcomes:{total:1}});
+  expect(await run({action:"export",id})).toEqual(full);
+  f.settings.opcOwners=[];
+  for (const canRestore of [true,false]) {
+    f.settings.commercial={usage:()=>({active:false,canRestore})};
+    const limited=await run({action:"read",id});
+    expect(limited).toMatchObject({profilesOnly:true,tasks:[]});
+    expect(limited).not.toHaveProperty("schedule");
+    expect(limited).not.toHaveProperty("pastOutcomes");
+    const exported=await run({action:"export",id});
+    expect(exported).toEqual(full);
+    expect(JSON.stringify(exported)).not.toContain("Private Studio");
+    expect((await post({action:"draft",id,revision:full.revision,kind:"week"})).status).toBe(403);
+  }
+  expect((await post({action:"export",id,account:"bob"})).status).toBe(409);
+  expect((await post({action:"export",id,historyGeneration:1})).status).toBe(409);
+  expect((await f.call("/opc",cookie,{action:"export",id,account:"alice"})).status).toBe(409);
+  expect((await post({action:"export",id,kind:"week"})).status).toBe(400);
+  const other=await f.login("bob");
+  expect((await f.call("/opc",other,{action:"export",id,account:"bob",historyGeneration:0})).status).toBe(404);
+  expect(f.generations).toHaveLength(0);
+});
+
+it("disambiguates company names and clears private fields on loss of access or change of account", async()=>{
+  vi.stubGlobal("document",new Window().document);
+  document.body.innerHTML='<details id="tools" open><summary>Settings</summary><details id="opc"><summary id="opcTitle"></summary><div id="opcStatus"></div><div id="opcContent"></div></details></details>';
+  const panel=el("opc"),t=companyText("en"),id="12345678a-first";
+  const companies=[{name:"Studio",id},{name:"STUDIO",id:"12345678b-second"}];
+  let owner="alice",denied=false;
+  const api=vi.fn(async (_path,body)=>{
+    if (denied) throw Object.assign(Error(),{status:403,code:"opc_disabled"});
+    if (body.action==="list") return Response.json({companies});
+    expect(body.id).toBe(id);
+    if (body.action==="read") return Response.json({id,revision:1,profile:{name:"Studio",goal:"Test",source:"File"},history:[],tasks:[],registrationAvailable:true});
+    if (body.action==="registrationRead") return Response.json({id,revision:2,registration:{legalName:"Studio",number:"TEST-ONLY",authority:"",issuedOn:""}});
+    throw Error("unexpected request");
+  });
+  const reset=installCompany({el,api,locale:"en",owner:()=>owner});
+  const click=async name=>{
+    const control=await vi.waitFor(()=>{
+      const button=Array.from(panel.querySelectorAll("button")).find(x=>x.textContent===name);
+      expect(button,el("opcStatus").textContent).toBeTruthy();
+      return button;
+    });
+    control.click();
+  };
+  reset("pilot");
+  const open=async()=>{
+    el("tools").open=true;
+    panel.open=true;
+    panel.ontoggle();
+    await click("Studio · 12345678a");
+    await click(t("registration"));
+    await vi.waitFor(()=>expect(panel.querySelector('[name="number"]')?.value).toBe("TEST-ONLY"));
+  };
+  await open();
+  const remove=[...panel.querySelectorAll("button")].find(b=>b.textContent===t("registrationClear"));
+  remove.focus();
+  remove.click();
+  expect(document.activeElement.textContent).toBe(t("cancel"));
+  document.activeElement.click();
+  expect(document.activeElement).toBe(remove);
+  el("tools").open=false;
+  el("tools").dispatchEvent(new document.defaultView.Event("toggle"));
+  expect(panel.querySelector("input")).toBeNull();
+  await open();
+  denied=true;
+  await click(t("registrationSave"));
+  await vi.waitFor(()=>expect(panel.querySelector("input")).toBeNull());
+  expect(api.mock.calls.at(-1)[1]).toMatchObject({action:"registrationSave",id,revision:2});
+  denied=false;
+  panel.open=false;
+  panel.ontoggle();
+  await open();
+  owner="bob";
+  reset("pilot");
+  expect(panel.open).toBe(false);
+  expect(panel.querySelector("input")).toBeNull();
+});
+
+it.each(["unsaved","committed","conflict"])("reconciles a lost registration receipt by reading once, %s",async outcome=>{
+  vi.stubGlobal("document",new Window().document);
+  document.body.innerHTML='<details id="opc"><summary id="opcTitle"></summary><div id="opcStatus"></div><div id="opcContent"></div></details>';
+  const panel=el("opc"), t=companyText("en"), id="acme";
+  let writes=0;
+  const api=vi.fn(async (_path,body)=>{
+    if(body.action==="list") return Response.json({companies:[{name:"Acme",id}]});
+    if(body.action==="read") return Response.json({id,revision:1,profile:{name:"Acme"},registrationAvailable:true,remaining:["brief"],tasks:[{status:"review"}],history:[]});
+    if(body.action==="registrationRead") {
+      const updated=writes>0 && outcome!=="unsaved";
+      const legalName=updated ? outcome==="committed" ? "Draft" : "Elsewhere" : "Original";
+      return Response.json({id,revision:updated?3:2,registration:{legalName,number:"",authority:"",issuedOn:""}});
+    }
+    if(body.action==="registrationSave") {
+      writes++;
+      throw Object.assign(Error(),{status:503,code:"opc_unavailable"});
+    }
+    throw Error();
+  });
+  const setup=installCompany({el,api,locale:"en",owner:()=>"alice",profilesOnly:true});
+  setup("pilot");
+  panel.open=true;
+  panel.ontoggle();
+  const press=async selector=>{
+    await vi.waitFor(()=>expect(panel.querySelector(selector)).toBeTruthy());
+    panel.querySelector(selector).click();
+  };
+  await press("#opcContent button");
+  await press("[data-registration-open]");
+  await vi.waitFor(()=>expect(panel.querySelector('[name="legalName"]')?.value).toBe("Original"));
+  const field=()=>panel.querySelector('[name="legalName"]');
+  vi.stubGlobal("CustomEvent",document.defaultView.CustomEvent);
+  const exit=vi.fn();
+  leaveBusinessProfile(panel,exit);
+  expect(exit).toHaveBeenCalledTimes(1);
+  exit.mockClear();
+  field().value="Draft";
+  leaveBusinessProfile(panel,exit);
+  await press("[data-discard] button:first-child");
+  expect(exit).not.toHaveBeenCalled();
+  expect(field().value).toBe("Draft");
+  await press("button[type=submit]");
+  await vi.waitFor(()=>expect(field().readOnly).toBe(true));
+  expect(field().value).toBe("Draft");
+  await press("#opcStatus button");
+  await vi.waitFor(()=>expect(el("opcStatus").textContent).toBe(""));
+  if (outcome==="conflict") {
+    expect(panel.querySelector("[data-registration-saved] bdi").textContent).toBe("Elsewhere");
+    expect(field().closest("label").textContent).toContain(t("registrationDraft"));
+  }
+  expect(field().value).toBe("Draft");
+  expect(field().readOnly).toBe(outcome==="conflict");
+  leaveBusinessProfile(panel,exit);
+  if(outcome!=="committed"){
+    expect(exit).not.toHaveBeenCalled();
+    await press("[data-discard] button:last-child");
+  }
+  expect(exit).toHaveBeenCalledTimes(1);
+  expect(writes).toBe(1);
+  expect(api.mock.calls.map(([,body])=>body.action)).toEqual(["list","read","registrationRead","registrationSave","registrationRead",
+    ...(outcome==="conflict" ? [] : ["read"])]);
+});
+
+it("keeps literal company names distinct from generated labels regardless of list order",async()=>{
+  const {companySuffixes}=await import("../../apps/ai-pilot/opc-copy.js");
+  const records=[{id:"aaaaaaaab",name:"Ken"},{id:"bbbbbbbbc",name:"Ｋｅｎ"},{id:"third",name:"Ken · aaaaaaaa"}];
+  const labels=companySuffixes(records);
+  expect(labels).toEqual(new Map([["aaaaaaaab","aaaaaaaab"],["bbbbbbbbc","bbbbbbbb"]]));
+  expect(companySuffixes(records.reverse())).toEqual(labels);
+});
+
+it.each(["registration","rename","create","replace"])("keeps the %s draft until the user agrees to reload after an error",async action=>{
+  vi.stubGlobal("document",new Window().document);
+  document.body.innerHTML='<details id="tools" open><summary>Settings</summary><details id="opc"><summary id="opcTitle"></summary><div id="opcStatus"></div><div id="opcContent"></div></details></details>';
+  const tools=el("tools");
+  tools.getBoundingClientRect=()=>({top:80});
+  el("opcStatus").getBoundingClientRect=()=>({top:80+300-tools.scrollTop});
+  el("opcContent").getBoundingClientRect=()=>({top:80+350-tools.scrollTop});
+  const panel=el("opc"),t=companyText("en"),id="company",pilot=action==="replace";
+  const api=vi.fn(async(_,body)=>{
+    if (body.action==="list") return Response.json({version:1,companies:[{name:"Studio",id}]});
+    if (body.action==="read") return Response.json({id,revision:1,profile:{name:"Studio"},registrationAvailable:true,
+      profilesOnly:!pilot,renameAvailable:true,editAvailable:true,history:[],tasks:[]});
+    if (body.action==="registrationRead") return Response.json({id,revision:0,registration:null});
+    if (body.action==="rename") throw Object.assign(Error(),{status:409,code:"opc_locked"});
+    if (pilot && body.action==="replace") throw Object.assign(Error(),{status:409,code:"opc_changed"});
+    throw Object.assign(Error(),{status:action==="registration"?429:503});
+  });
+  installCompany({el,api,locale:"en",owner:()=>"alice",profilesOnly:!pilot})(pilot?"pilot":"profiles");
+  panel.open=true;
+  panel.ontoggle();
+  const press=async label=>{
+    const button=await vi.waitFor(()=>{
+      const match=[...panel.querySelectorAll("button")].find(item=>item.textContent===label);
+      expect(match).toBeDefined();
+      return match;
+    });
+    button.click();
+  };
+  if(action==="create" || pilot){
+    if (pilot) await press("Studio");
+    await press(t(pilot?"edit":"add"));
+    for (const field of panel.querySelectorAll("input[required]")) field.value="Studio draft";
+    tools.scrollTop=900;
+    await press(t("preview"));
+    expect(tools.scrollTop).toBe(350);
+    tools.scrollTop=800;
+    await press(t("save"));
+  } else {
+    await press("Studio");
+    await press(t(action));
+    await vi.waitFor(()=>expect(panel.querySelector("input")).toBeTruthy());
+    panel.querySelector("input").value="Studio draft";
+    tools.scrollTop=700;
+    panel.querySelector("button[type=submit]").click();
+  }
+  await vi.waitFor(()=>expect(el("opcStatus").querySelector("button")).toBeTruthy());
+  expect(tools.scrollTop).toBe(300);
+  const editor=panel.querySelector("[data-profile-editor]");
+  panel.open=false;
+  panel.ontoggle();
+  panel.open=true;
+  panel.ontoggle();
+  await press(t("retry"));
+  await press(t("cancel"));
+  expect(editor.isConnected).toBe(true);
+  if (action==="create" || pilot) expect(editor.textContent).toContain("Studio draft");
+  else expect(panel.querySelector("input").value).toBe("Studio draft");
+  expect(api.mock.calls.filter(([,body])=>body.action==="list")).toHaveLength(1);
+  await press(t("retry"));
+  await press(t("discard"));
+  await vi.waitFor(()=>expect(editor.isConnected).toBe(false));
+  expect(api.mock.calls.filter(([,body])=>body.action==="list")).toHaveLength(2);
+});
+
+it("requires a deliberate work scope and renewed approval when sharing a company source", async()=>{
+  vi.stubGlobal("document",new Window().document);
+  document.body.innerHTML='<details id="tools" open><summary>Settings</summary><details id="opc"><summary id="opcTitle"></summary><div id="opcStatus"></div><div id="opcContent"></div></details></details>';
+  const panel=el("opc"),t=companyText("en"),id="studio";
+  const companies=[{name:"East",id,work:[{id:"east",title:"East goal"}]},
+    {name:"West",id:"second",work:[{id:"west",title:"West goal"}]}];
+  const saves=[];
+  const api=async (_,body)=>{
+    switch(body.action) {
+      case "list": return Response.json({companies});
+      case "read": return Response.json({id,revision:1,profile:{name:"East",goal:"Test",source:"File"},
+        history:[],tasks:[],registrationAvailable:true});
+      case "memoryList":
+        if (saves.length) throw Object.assign(Error(),{code:"opc_changed",status:409});
+        return Response.json({id,companies,items:[]});
+      case "memorySave": saves.push(body.item);return Response.json({...body.item,key:crypto.randomUUID(),revision:1,workIds:["west","east"]});
+      default: throw Error(body.action);
+    }
+  };
+  const reset=installCompany({el,api,locale:"en",owner:()=>"alice"});
+  reset("pilot");
+  panel.open=true;
+  panel.ontoggle();
+  for (const name of ["East",t("memoryLibrary"),t("memoryAdd")]) {
+    const find=()=>Array.from(panel.querySelectorAll("button")).find(x=>x.textContent===name);
+    await vi.waitFor(()=>expect(find()).toBeTruthy());
+    find().click();
+  }
+  const form=panel.querySelector("[data-memory-editor]");
+  const input=name=>form.querySelector('[name="'+name+'"]');
+  const toggle=value=>form.querySelector('input[value="'+value+'"]').click();
+  input("title").value="Shared steps";
+  input("noteText").value="Check the storyboard";
+  input("noteText").dispatchEvent(new document.defaultView.Event("input",{bubbles:true}));
+  reset("profiles");
+  expect(form.isConnected).toBe(true);
+  reset("pilot");
+  expect(input("noteText").value).toBe("Check the storyboard");
+  expect(form.isConnected).toBe(true);
+  expect(input("allWork").checked).toBe(true);
+  input("approved").click();
+  toggle("second");
+  expect(input("approved").checked).toBe(false);
+  toggle("east");
+  expect(input("allWork").checked).toBe(false);
+  const save=form.querySelector("button[type=submit]");
+  save.click();
+  expect(saves).toHaveLength(0);
+  toggle("east");
+  save.click();
+  expect(saves).toHaveLength(0);
+  expect(form.textContent).toContain(t("memoryWorkHelp"));
+  toggle("east");
+  toggle("west");
+  expect(form.textContent).not.toContain(t("memoryWorkHelp"));
+  input("approved").click();
+  save.click();
+  await vi.waitFor(()=>expect(save.disabled).toBe(true));
+  await vi.waitFor(()=>expect(el("opcStatus").textContent).toContain(t("memoryUpdated")));
+  expect(saves).toEqual([expect.objectContaining({companyIds:[id,"second"],workIds:["east","west"],approved:true})]);
+  form.requestSubmit();
+  expect(saves).toHaveLength(1);
+});
+
+it.each(["en","vi"])("distinguishes private vault passwords from irreversible confirmations in %s",async locale=>{
+  vi.stubGlobal("document",new Window().document);
+  document.body.innerHTML='<details id="tools" open><summary>Settings</summary><details id="opc"><summary id="opcTitle"></summary><div id="opcStatus"></div><div id="opcContent"></div></details></details>';
+  const panel=el("opc"),t=companyText(locale),id="studio";
+  const companies=[{name:"Film",id,work:[]}];
+  const api=async (_,body)=>{
+    if (body.action==="list") return Response.json({companies});
+    if (body.action==="read") return Response.json({id,revision:1,profile:{name:"Film",goal:"Test",source:"File"},
+      history:[],tasks:[],registrationAvailable:true});
+    if (body.action==="memoryList") return Response.json({id,companies,items:[{title:"License",kind:"license",
+      companyIds:[id],workIds:[],approved:false,key:"source",revision:1}]});
+    throw Error(body.action);
+  };
+  const reset=installCompany({el,api,locale,localOnly:true,privateProfile:true,owner:()=>"desktop",
+    goalText:(_,key)=>key==="kenGoal.company.confirm"?"PASSWORD LABEL":undefined});
+  const click=async name=>{
+    const find=()=>Array.from(panel.querySelectorAll("button")).find(x=>x.textContent===name);
+    await vi.waitFor(()=>expect(find()).toBeTruthy());
+    find().click();
+  };
+  reset("pilot");
+  panel.open=true;
+  panel.ontoggle();
+  await click("Film");
+  await click(t("memoryLibrary"));
+  await click(t("memoryRemove"));
+  expect(panel.textContent).toContain(t("memoryConfirm"));
+  expect(document.activeElement.textContent).toBe(t("cancel"));
+  expect(panel.textContent).toContain(t("memoryRemove"));
+  expect(panel.textContent).not.toContain("PASSWORD LABEL");
+  await click(t("memoryBack"));
+  for (const action of ["revoke","delete"]) {
+    await click(t(action));
+    expect(panel.textContent).toContain(t("clearScope"));
+    expect(panel.textContent).toContain(t("confirm"));
+    expect(panel.textContent).not.toContain("PASSWORD LABEL");
+    await click(t("cancel"));
+  }
+});
+
+it("keeps a busy memory draft until the local profile locks",async()=>{
+  vi.stubGlobal("document",new Window().document);
+  document.body.innerHTML='<details id="tools" open><summary>Settings</summary><details id="opc"><summary id="opcTitle"></summary><div id="opcStatus"></div><div id="opcContent"></div></details></details>';
+  const panel=el("opc"),t=companyText("en"),id="studio",companies=[{name:"Film",id,work:[]}];
+  const errors=["opc_busy","opc_locked"];
+  const api=async (_,body)=>{
+    if (body.action==="list") return Response.json({companies});
+    if (body.action==="read") return Response.json({id,revision:1,profile:{name:"Film",goal:"Test",source:"File"},
+      history:[],tasks:[],registrationAvailable:true});
+    if (body.action==="memoryList") return Response.json({id,companies,items:[]});
+    if (body.action==="memorySave") throw Object.assign(Error(),{code:errors.shift(),status:409});
+    throw Error(body.action);
+  };
+  const reset=installCompany({el,api,locale:"en",localOnly:true,privateProfile:true,owner:()=>"desktop"});
+  reset("pilot");
+  panel.open=true;
+  panel.ontoggle();
+  for (const label of ["Film",t("memoryLibrary"),t("memoryAdd")]) {
+    const find=()=>Array.from(panel.querySelectorAll("button")).find(b=>b.textContent===label);
+    await vi.waitFor(()=>expect(find()).toBeTruthy());
+    find().click();
+  }
+  const form=panel.querySelector("[data-memory-editor]");
+  form.querySelector('[name="title"]').value="Work";
+  form.querySelector('[name="noteText"]').value="Studio notes";
+  form.requestSubmit();
+  await vi.waitFor(()=>expect(el("opcStatus").textContent).toContain(t("opc_busy")));
+  expect(form.isConnected).toBe(true);
+  expect(form.querySelector('[name="noteText"]').value).toBe("Studio notes");
+  form.requestSubmit();
+  await vi.waitFor(()=>expect(el("opcContent").children).toHaveLength(0));
+  expect(errors).toHaveLength(0);
+});
+
+it.each([false,true])("retries an interrupted file from the current draft without replaying an uncertain save, localOnly=%s",async localOnly=>{
+  const window=new Window();
+  vi.stubGlobal("document",window.document);
+  document.body.innerHTML='<details id="tools" open><summary>Settings</summary><details id="opc"><summary id="opcTitle"></summary><div id="opcStatus"></div><div id="opcContent"></div></details></details>';
+  const panel=el("opc"),t=companyText("en"),ledger=new Ledger(":memory:");
+  onTestFinished(()=>ledger.db.close());
+  const company=companyStore(ledger.db,{localOnly,privateProfile:localOnly});
+  const handle=localOnly ? company : companyProfiles(ledger.db,company);
+  const send=body=>ledger.tx(()=>handle("alice",body));
+  const {id}=send({action:"create",version:0,profile:{version:1,approved:true,locale:"en",template:"agency",
+    stage:"new",consent:false,name:"Film",goal:"Design",product:"Studio",audience:"Teams",source:"QA"}});
+  const uploads=[],discarded=[],saves=[];
+  const api=async (_,body)=>{
+    const result=send(body);
+    if (body.action==="memoryPart") {
+      if (body.discard) discarded.push(body.upload);
+      else uploads.push(body.upload);
+    }
+    if (body.action==="memorySave") saves.push(body.item);
+    if (body.action==="memorySave" || (body.action==="memoryPart" && !body.discard && uploads.length===1))
+      throw Object.assign(Error(),{code:"opc_unavailable",status:503});
+    return Response.json(result);
+  };
+  const reset=installCompany({el,api,locale:"en",localOnly,privateProfile:localOnly,owner:()=>"alice"});
+  reset(localOnly?"pilot":"profiles");
+  panel.open=true;
+  panel.ontoggle();
+  for (const label of ["Film",t("memoryLibrary"),t("memoryAdd")]) {
+    const find=()=>Array.from(panel.querySelectorAll("button")).find(b=>b.textContent===label);
+    await vi.waitFor(()=>expect(find()).toBeTruthy());
+    find().click();
+  }
+  const form=panel.querySelector("[data-memory-editor]");
+  const file=form.querySelector('[name="file"]');
+  expect(file.parentElement.dataset.memoryFile).toBe(t("chooseFile"));
+  const choose=async(name,note)=>{
+    Object.defineProperty(file,"files",{configurable:true,value:[new File([note.padEnd(13000)],name)]});
+    file.dispatchEvent(new window.Event("change",{bubbles:true}));
+    await vi.waitFor(()=>expect(form.querySelector('[name="noteText"]').value).toBe(note));
+    expect(file.parentElement.dataset.memoryFile).toBe(name);
+    expect(file.disabled).toBe(false);
+  };
+  await choose("one.txt","First source");
+  const approved=form.querySelector('[name="approved"]');
+  approved.click();
+  const submit=form.querySelector("button[type=submit]");
+  form.requestSubmit();
+  await vi.waitFor(()=>expect(discarded).toHaveLength(1));
+  expect(uploads).toEqual(discarded);
+  expect(submit.disabled).toBe(false);
+  expect(saves).toHaveLength(0);
+  form.requestSubmit();
+  await vi.waitFor(()=>expect(submit.disabled).toBe(true));
+  expect(new Set(uploads).size).toBe(2);
+  expect(saves).toHaveLength(1);
+  await choose("two.txt","Second source");
+  expect(approved.checked).toBe(false);
+  expect(submit.disabled).toBe(true);
+  submit.disabled=false;
+  form.requestSubmit();
+  expect(el("opcContent").inert).toBe(false);
+  const retry=el("opcStatus").querySelector("button");
+  retry.click();
+  panel.querySelector("[data-discard] button").click();
+  expect(form.isConnected).toBe(true);
+  expect(form.querySelector('[name="noteText"]').value).toBe("Second source");
+  retry.click();
+  panel.querySelector("[data-discard] button:last-child").click();
+  await vi.waitFor(()=>expect(form.isConnected).toBe(false));
+  expect(uploads).toHaveLength(2);
+  expect(saves).toHaveLength(1);
+  expect(send({action:"memoryList",id}).items).toEqual([
+    expect.objectContaining({approved:true,note:"First source",file:expect.objectContaining({name:"one.txt"})})]);
+  expect(kenMemory(ledger.db,"alice",id).context().references.map(row=>row.note)).toEqual(["First source"]);
 });

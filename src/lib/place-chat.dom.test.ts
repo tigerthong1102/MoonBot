@@ -7,7 +7,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { StoreProvider, useStore } from "@/state/store";
 import { PlaceChatKeeper } from "@/components/PlacedBotMenu";
-import { openPlaceBot, openPlacedBotThere, placedWords, resetPlaceChatForTest } from "./place-chat";
+import { closePlaceBot, openPlaceBot, openPlacedBotThere, placedWords, resetPlaceChatForTest } from "./place-chat";
 import { resetPlacesTogetherForTest, usePlacesTogether } from "./places-together";
 import { liveReplies, resetLiveReplies } from "@/state/live-reply";
 
@@ -260,6 +260,25 @@ it("renews through the listed source when the work bot is newer than the Place r
   expect(lookup).toHaveBeenCalledTimes(2);
   expect(onSettled).toHaveBeenCalledExactlyOnceWith(true);
   expect(store.state.selectedId).toBe(target.id);
+  expect(bots()).not.toContain(scout.id);
+});
+
+it("does not open a recovered bot if the source was removed before the lookup finished", async () => {
+  await act(async () => { await openPlaceBot("scout", store.dispatch); });
+  await settle();
+  const original = fetch, pending = Promise.withResolvers<Response>(), onSettled = vi.fn();
+  const target = { ...scout, id: "cloud:atlas", threadId: "cloud:next", tasks: [], messages: [] };
+  vi.stubGlobal("fetch", (path: string, init?: RequestInit) =>
+    path.startsWith("/api/bots/cloud%3Aatlas?") ? pending.promise : original(path, init));
+  await act(async () => store.dispatch({ type: "openCreatedWorkBot", threadId: scout.threadId, id: target.id,
+    targetThreadId: target.threadId, signal: new AbortController().signal, onSettled }));
+  await act(async () => closePlaceBot(scout.id));
+  expect(bots()).not.toContain(scout.id);
+  await act(async () => pending.resolve(Response.json({ bot: target })));
+  await settle();
+  expect(onSettled).toHaveBeenCalledExactlyOnceWith(false, "overtaken");
+  expect(bots()).not.toContain(target.id);
+  expect(asked).not.toContain("/api/bots/cloud%3Aatlas/read");
 });
 
 it.each(["cancelled", "overtaken", "refused"])("stops after a %s session renewal without a second read or native fallback", async cause => {

@@ -24,7 +24,7 @@ struct AccountUsageView: View {
                 Text("Balance and usage are unavailable. Try refreshing.", tableName: "StartupBotMobile")
             }
         }
-        .navigationTitle(fromChat ? Text("Chat") : Text("Balance and usage", tableName: "StartupBotMobile"))
+        .navigationTitle(fromChat ? Text("Chat") : Text("Usage and limits", tableName: "StartupBotMobile"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -38,6 +38,19 @@ struct ScopedAccountUsage {
 
     let usage: CompanionClient.AccountUsage
     let historyGeneration: Int
+
+    struct Sections {
+        let pilotBalance: Bool
+        let personalKey: Bool
+        let needsPlanStatus: Bool
+    }
+
+    func sections(planOnly: Bool) -> Sections {
+        Sections(pilotBalance: !planOnly && (usage.commercial == nil || usage.available != 0 || usage.expires != nil),
+                 personalKey: !planOnly,
+                 needsPlanStatus: planOnly && usage.commercial == nil && usage.breakdown?.isEmpty == true &&
+                     usage.openaiPending?.isEmpty != false)
+    }
 
     var conversationID: ConversationID? {
         usage.commercial.map {
@@ -137,6 +150,31 @@ final class PlanVerification: ObservableObject {
 }
 
 extension Session {
+    func accountUsage(connectionID: String, revision: UUID) async throws -> ScopedAccountUsage {
+        guard let owner = accountWorkspaceIdentity, owner.connectionID == connectionID,
+              owner.clientRevision == revision else { throw CancellationError() }
+        let scope = try await readQuota(connectionID: connectionID) { try await $0.mobileHistoryScope() }
+        guard accountWorkspaceIdentity == owner, scope.historyGeneration >= 0 else { throw CancellationError() }
+        let result = try await readQuota(connectionID: connectionID) { try await $0.accountUsage(scope.account) }
+        guard accountWorkspaceIdentity == owner else { throw CancellationError() }
+        if result.commercial != nil {
+            let current = try await readQuota(connectionID: connectionID) { try await $0.mobileHistoryScope() }
+            guard accountWorkspaceIdentity == owner, current.account == scope.account,
+                  current.historyGeneration == scope.historyGeneration else { throw CancellationError() }
+        }
+        return ScopedAccountUsage(usage: result, historyGeneration: scope.historyGeneration)
+    }
+
+    func accountQuota(connectionID: String, revision: UUID) async throws -> EngineQuota {
+        guard let scope = accountWorkspaceScope, scope.identity.connectionID == connectionID,
+              scope.identity.clientRevision == revision else { throw CancellationError() }
+        let history = try await readQuota(connectionID: connectionID) { try await $0.mobileHistoryScope() }
+        guard scope == accountWorkspaceScope, history.historyGeneration >= 0 else { throw CancellationError() }
+        return try await readQuota(connectionID: connectionID) {
+            try await $0.engineQuota(account: history.account, refresh: false)
+        }
+    }
+
     func requirePlanPermission(requiresAI: Bool) throws {
         if requiresAI && !allowsAI { throw CancellationError() }
     }
@@ -197,6 +235,11 @@ struct PaidBalanceLookup {
         guard scope == current, case .unavailable = result else { return false }
         return true
     }
+
+    func inactive(in current: AccountWorkspaceScope?) -> Bool {
+        guard scope == current, case .inactive = result else { return false }
+        return true
+    }
 }
 
 private struct UsageSnapshot: View {
@@ -215,6 +258,12 @@ private struct UsageSnapshot: View {
     @State private var refresh = UUID()
     @State private var loaded: UUID?
     @State private var lookup: PaidBalanceLookup?
+    @State private var quota: (poll: PlusPoll, report: EngineQuota?)?
+    private var quotaPoll: PlusPoll? {
+        guard !session.state.planOnly, let scope = plusScope,
+              EngineQuota.settingsSelections(session.state.bots) != nil else { return nil }
+        return PlusPoll(scope: scope, refresh: refresh)
+    }
     private var plusScope: AccountWorkspaceScope? {
         guard phase == .active, !fromChat, let scope = session.accountWorkspaceScope,
               scope.identity.connectionID == connectionID, scope.identity.clientRevision == revision else { return nil }
@@ -237,9 +286,10 @@ private struct UsageSnapshot: View {
     private var usage: some View {
         let currentPlus = lookup?.plan(in: plusScope)
         let expiration = lookup?.expiration(in: plusScope)
-        let hidden = phase != .active || (!verified && currentPlus == nil)
+        let hidden = phase != .active || (!verified && currentPlus == nil && quotaPoll == nil)
         let retry = Button {
             guard !loading else { return }
+            if lookup?.inactive(in: plusScope) == true { lookup = nil }
             loading = true
             refresh = UUID()
         } label: { Text("Refresh balance and usage", tableName: "StartupBotMobile") }
@@ -251,7 +301,7 @@ private struct UsageSnapshot: View {
                     Text("Data unavailable", tableName: "StartupBotMobile")
                 } header: { Text(verbatim: "Startup AI Plan") }
             }
-            if let snapshot = verification.snapshot, verified || currentPlus == nil {
+            if let snapshot = verification.snapshot, verified || (fromChat && currentPlus == nil) {
                 let usage = snapshot.usage
                 if fromChat {
                     if let plan = usage.commercial {
@@ -284,13 +334,23 @@ private struct UsageSnapshot: View {
                         Text("Balance and usage are unavailable. Try refreshing.", tableName: "StartupBotMobile")
                     }
                 } else {
+                    let sections = snapshot.sections(planOnly: session.state.planOnly)
                     if let plan = usage.commercial {
                         Section {
                             PlanBalance(current: plan)
                             PlanBreakdown(current: plan)
                         } header: { Text(verbatim: plan.name) }
+                    } else if sections.needsPlanStatus, currentPlus == nil, !plusUnavailable,
+                              lookup?.unavailable(in: plusScope) != true {
+                        if lookup?.inactive(in: plusScope) == true {
+                            Text("No active plan", tableName: "StartupBotMobile")
+                        } else if plusScope != nil {
+                            ProgressView { Text("Loading balance and usage", tableName: "StartupBotMobile") }
+                        } else {
+                            Text("Data unavailable", tableName: "StartupBotMobile")
+                        }
                     }
-                    if usage.commercial == nil || usage.available != 0 || usage.expires != nil {
+                    if sections.pilotBalance {
                         Section {
                             LabeledContent {
                                 Text(verbatim: usageAmount(usage.available, locale: locale))
@@ -304,7 +364,20 @@ private struct UsageSnapshot: View {
                             Text(verbatim: usage.commercial == nil && !isPlanGateway ? "StartupBot" : "StartupBot · Pilot")
                         }
                     }
-                    AccountModelUsage(usage: usage)
+                }
+            } else if loading {
+                ProgressView { Text("Loading balance and usage", tableName: "StartupBotMobile") }
+            } else {
+                Text("Balance and usage are unavailable. Try refreshing.", tableName: "StartupBotMobile")
+            }
+            if let poll = quotaPoll {
+                let loaded = quota?.poll == poll
+                MobileQuotaSection(report: loaded ? quota?.report : nil, checking: !loaded)
+            }
+            if !fromChat, verified, let snapshot = verification.snapshot {
+                let usage = snapshot.usage
+                AccountModelUsage(usage: usage)
+                if snapshot.sections(planOnly: session.state.planOnly).personalKey {
                     Section {
                         if usage.breakdown?.contains(where: { $0.source == .openrouter }) != true {
                             LabeledContent {
@@ -328,10 +401,6 @@ private struct UsageSnapshot: View {
                         }
                     } label: { Text("Earlier OpenRouter reservations still pending (before today, UTC)", tableName: "StartupBotMobile") }
                 }
-            } else if loading {
-                ProgressView { Text("Loading balance and usage", tableName: "StartupBotMobile") }
-            } else {
-                Text("Balance and usage are unavailable. Try refreshing.", tableName: "StartupBotMobile")
             }
             if !fromChat || verification.snapshot?.usage.commercial == nil { retry.disabled(loading) }
         }
@@ -356,7 +425,17 @@ private struct UsageSnapshot: View {
         }
         .onDisappear {
             lookup = nil
+            quota = nil
             verification.invalidate()
+        }
+        .task(id: quotaPoll) {
+            guard let poll = quotaPoll else { quota = nil; return }
+            while !Task.isCancelled {
+                let report = try? await session.accountQuota(connectionID: connectionID, revision: revision)
+                guard !Task.isCancelled, poll == quotaPoll else { return }
+                quota = (poll, report)
+                try? await Task.sleep(for: .seconds(60))
+            }
         }
         .task(id: expiration) {
             guard let expiration, let scope = plusScope else { return }

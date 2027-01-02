@@ -3,7 +3,6 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { ChevronLeft, Loader2, Menu } from "lucide-react";
 import { CLOUD_LINK_SETTINGS, openBot, StoreProvider } from "@/state/store";
 import { useStoreRef } from "@/state/store-ref";
-import { connectorLinkTarget, shopSearchFromLink } from "@/lib/business-link";
 import { sameFields, useStoreSelector } from "@/state/store-select";
 import { nextShortcutBot, shortcutBots, shownBotIds } from "@/lib/sidebar-shortcut-order";
 import { useShowThreads } from "@/lib/thread-preferences";
@@ -94,6 +93,7 @@ import { useSwitchHold } from "@/hooks/use-switch-hold";
 import { usePrefetchedSwitch, useReadAhead } from "@/state/use-thread-prefetch";
 import { usePhoneBack } from "@/hooks/use-phone-back";
 import { useRememberedSidePanel } from "@/hooks/use-remembered-side-panel";
+import { useStableCallback } from "@/hooks/use-stable-callback";
 import { closeSidePanels } from "@/lib/page-open";
 import { phoneBackStep, phoneBackSteps } from "@/lib/phone-back";
 import { useDesktopNotificationOpens, useExternalChatLinks } from "@/hooks/use-external-chat-links"; import { useNewBotFromOtherPlace } from "@/lib/places-together"; import { isPlaceId } from "@/lib/place-chat"; import { PlaceChatKeeper, PlacedBotPanel } from "@/components/PlacedBotMenu";
@@ -206,21 +206,11 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   useConnectLink(dispatch, Boolean(config?.team));
   const [shopLinkVersion,setShopLinkVersion] = useState(0);
   const linksReady = hydrated && (import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1" || config != null);
-  useEffect(() => {
-    if (!linksReady || remoteClient || import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1") return;
-    const enter = () => {
-      const { pathname, hash } = window.location;
-      const search = shopSearchFromLink(hash) ?? (pathname === "/" && connectorLinkTarget(hash) ? hash : undefined);
-      if (!search) return;
-      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
-      setShopLinkVersion(version=>version+1);
-      dispatch({ type: "togglePlugins", open: true, surface: "apps", search });
-    };
-    enter();
-    window.addEventListener("hashchange", enter);
-    return () => window.removeEventListener("hashchange", enter);
-  }, [dispatch, linksReady, remoteClient]);
-  useExternalChatLinks({ hydrated: linksReady, read: store.state }, dispatch);
+  const openLinkedApp = useStableCallback((search: string) => {
+    setShopLinkVersion(version => version + 1);
+    dispatch({ type: "togglePlugins", open: true, surface: "apps", search });
+  });
+  useExternalChatLinks({ hydrated: linksReady, read: store.state }, dispatch, remoteClient ? undefined : openLinkedApp);
   useDesktopNotificationOpens({ hydrated, read: store.state }, dispatch);
   useNewBotFromOtherPlace(hydrated === true, useCallback(() => dispatch({ type: "newBot" }), [dispatch]));
   usePresence({ hydrated, language: config?.language, read: store.state }, dispatch);

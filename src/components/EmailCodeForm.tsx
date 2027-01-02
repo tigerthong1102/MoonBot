@@ -26,6 +26,7 @@ export function EmailCodeForm(props: EmailProps) {
 function LegacyEmailForm({ sendCode, verifyCode, complete, inlineSignup = false, browser, browserOnly = false }: EmailProps) {
   const emailId = useId();
   const codeHelpId = useId();
+  const codeEdited = useRef(false);
   const codeField = useRef<HTMLInputElement>(null);
   const mounted = useRef(false);
   const [email, setEmail] = useState("");
@@ -33,6 +34,7 @@ function LegacyEmailForm({ sendCode, verifyCode, complete, inlineSignup = false,
   const [deviceCode, setDeviceCode] = useState<string>();
   const [pending, setPending] = useState(false);
   const [sent, setSent] = useState(false);
+  const [sending, setSending] = useState(false);
   const [busy, setBusy] = useState(false);
   const [resendAt, setResendAt] = useState(0);
   const [error, setError] = useState<LocaleKey | null>(null);
@@ -73,19 +75,36 @@ function LegacyEmailForm({ sendCode, verifyCode, complete, inlineSignup = false,
     if (busy) return;
     setBusy(true);
     setError(null);
+    const firstSend = !verify && !sent;
+    let previousCode = !verify && sent ? code : "";
+    codeEdited.current = false;
+    if (previousCode) setCode("");
+    if (firstSend) setSent(true);
+    setSending(!verify);
     try {
       const result = verify ? await verifyCode(email.trim(), code) : await sendCode(email.trim());
       if (!mounted.current) return;
       if (result === "ok") {
         if (verify) complete();
-        else { setSent(true); setCode(""); setResendAt(Date.now() + 60_000); }
+        else {
+          previousCode = "";
+          setResendAt(Date.now() + 60_000);
+        }
       } else {
+        if (firstSend) { setSent(false); setCode(""); }
         setError(result === "limited" ? "personalInbox.rateLimit" : result === "unavailable" ? "settings.account.connectionFailed" : verify ? "personalInbox.invalidCode" : "cloudBuy.signIn.invalidEmail");
       }
     } catch {
-      if (mounted.current) setError("settings.account.connectionFailed");
+      if (mounted.current) {
+        if (firstSend) { setSent(false); setCode(""); }
+        setError("settings.account.connectionFailed");
+      }
     } finally {
-      if (mounted.current) setBusy(false);
+      if (mounted.current) {
+        if (previousCode && !codeEdited.current) setCode(previousCode);
+        setSending(false);
+        setBusy(false);
+      }
     }
   }
   if (deviceCode) return <div className="grid gap-3 text-sm">
@@ -100,8 +119,8 @@ function LegacyEmailForm({ sendCode, verifyCode, complete, inlineSignup = false,
   const inline = inlineSignup && !sent;
   return <form className={inline && browserOnly ? "web-email-signin" : inline ? "grid w-full min-[480px]:grid-cols-[minmax(0,1fr)_auto] items-end gap-2" : "flex w-full flex-col gap-4"} onSubmit={event => { event.preventDefault(); if (browser && !sent) void device("start"); else void submit(sent); }}>
     {sent ? <>
-      <label className="grid min-w-0 gap-2 text-sm [overflow-wrap:anywhere]">{t("cloudBuy.signIn.codeLabel", { email: isolateLtr(email) })}
-        <input className={FIELD} ref={codeField} aria-describedby={codeHelpId} autoComplete="one-time-code" inputMode="numeric" dir="ltr" name="otp" pattern="[0-9]{8}" required value={code} onChange={event => { setCode(decimalDigits(event.target.value, 8)); setError(null); }} />
+      <label className="grid min-w-0 gap-2 text-sm [overflow-wrap:anywhere]">{t("native.accountChat.codeLabel")} · {isolateLtr(email)}
+        <input className={FIELD} ref={codeField} aria-describedby={codeHelpId} autoComplete="one-time-code" inputMode="numeric" dir="ltr" name="otp" pattern="[0-9]{8}" required value={code} onChange={event => { codeEdited.current = true; setCode(decimalDigits(event.target.value, 8)); setError(null); }} />
       </label>
       <p id={codeHelpId} className="text-[13px] leading-5 text-ink-secondary">{t("personalInbox.codeHelp")}</p>
     </> : <>
@@ -112,7 +131,7 @@ function LegacyEmailForm({ sendCode, verifyCode, complete, inlineSignup = false,
         type="email" name="email" dir="ltr" maxLength={254} autoComplete="email" required readOnly={busy}
         value={email} onChange={event => { setEmail(event.target.value); setError(null); }} />
     </>}
-    <button type="submit" disabled={busy || (sent && code.length !== 8)} data-primary={inlineSignup ? "" : undefined} className={inline ? "ui-button ui-button-primary ui-button-lg" : PRIMARY_WIDE}>{t(sent ? "personalInbox.signIn" : browser ? "native.accountChat.deviceLogin" : inline ? "onboarding.meet.sendCode" : "personalInbox.sendCode")}</button>
+    <button type="submit" disabled={busy || (sent && code.length !== 8)} data-primary={inlineSignup ? "" : undefined} className={inline ? "ui-button ui-button-primary ui-button-lg" : PRIMARY_WIDE}>{sending ? <span role="status">{t("personalInbox.sending")}</span> : t(sent ? "personalInbox.signIn" : browser ? "native.accountChat.deviceLogin" : inline ? "onboarding.meet.sendCode" : "personalInbox.sendCode")}</button>
     {browser && !browserOnly && !sent && <button type="button" className={LINK + " col-span-full justify-self-start"} disabled={busy}
       onClick={event => { if (event.currentTarget.form?.reportValidity()) void submit(false); }}>{t("native.accountChat.legacyCode")}</button>}
     {error && <p role="alert" className="col-span-full text-sm text-danger">{t(error)}</p>}

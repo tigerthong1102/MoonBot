@@ -77,12 +77,17 @@ await screenshot("chat");
 const snap = await snapshot();
 for (const gone of ["Meet OpenMausBot", "Introducing your Chief of Staff", "Create Chief of Staff"]) assert.equal(snap.includes(gone), false, gone);
 assert.equal(await evaluate("document.querySelectorAll('[data-welcome]').length"), 0, "no welcome screen");
-const met = await evaluate("fetch('/api/bots').then(r => r.json()).then(data => data.bots.find(bot => bot.defaultBot && !bot.hidden))");
-assert.equal(met?.welcomed, true, "MausBot is introduced, so its old first-launch card never comes");
-const followups = await evaluate(`fetch('/api/threads/${first.threadId}/messages?limit=20').then(r => r.json()).then(data => data.messages.filter(message => message.helperFollowup).length)`);
-assert.equal(followups, 0, "the CEO introduction has no automated report in the transcript");
-assert.equal((await config()).profile.email, "", "the welcome saves no email");
 await poll(async () => Boolean((await config()).onboarding.completedAt), true, "welcome completion saved");
+await poll(() => evaluate(`fetch('/api/bots').then(r => r.json()).then(data => data.bots.find(bot => bot.id === ${JSON.stringify(first.id)})?.welcomed)`),
+  true, "the current Chief is marked as introduced");
+const verifyGreeting = async () => {
+  assert.equal(await evaluate("document.querySelectorAll('[data-helper-line]').length"), 2);
+  assert.equal(await evaluate("document.querySelectorAll('[data-helper-typing], [data-helper-followup]').length"), 0);
+  const followups = await evaluate(`fetch('/api/threads/${first.threadId}/messages?limit=20').then(r => r.json()).then(data => data.messages.filter(message => message.helperFollowup).length)`);
+  assert.equal(followups, 0, "the CEO introduction has no automated report in the transcript");
+};
+await verifyGreeting();
+assert.equal((await config()).profile.email, "", "the welcome saves no email");
 const hints: string[] = (await config()).onboarding.hintsSeen;
 assert.ok(hints.includes("met-chief-v1"), "the first chat is marked to stay quiet");
 assert.ok(hints.includes("whats-new-2026-12") && hints.includes("teams-2026-11b"), "someone new has no What's new to catch up on");
@@ -100,6 +105,7 @@ assert.equal(await evaluate("document.querySelectorAll('[data-welcome], [data-to
 await evaluate("setTimeout(() => location.reload(), 0); true");
 await textVisible(composer);
 await delay(1500);
+await verifyGreeting();
 assert.equal(await evaluate("document.querySelectorAll('[data-welcome], [data-tour-card]').length"), 0, "no app tour after a reload");
 assert.equal((await config()).onboarding.hintsSeen.filter((id: string) => id.startsWith("tour.")).length, 0, "no tour step was shown");
 console.log("PASS the app tour never starts by itself, nor after a reload");

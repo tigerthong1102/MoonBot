@@ -19,8 +19,8 @@ export interface SidebarMenuItem {
   note?: string;
   icon?: React.ReactNode;
   active?: boolean;
-  /** one choice of several: announced as chosen or not; the row draws its own mark */
   checked?: boolean;
+  multiple?: boolean;
   attention?: boolean;
   attentionTone?: "danger" | "accent";
   disabled?: boolean;
@@ -129,7 +129,7 @@ function MenuRows({
           {import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && item.desktopOnly ? <DesktopMenuEntry item={item}/> :
           <BrowserToolButton hint={item.desktopHint ? item.label : undefined}
             type="button"
-            role={item.checked === undefined ? "menuitem" : "menuitemradio"}
+            role={item.checked === undefined ? "menuitem" : item.multiple ? "menuitemcheckbox" : "menuitemradio"}
             aria-checked={item.checked}
             data-tour={item.tourId}
             data-menu-key={item.key}
@@ -342,10 +342,10 @@ export function SidebarPopoverMenu({
 
   // Focus waits until the anchored sheet is placed: a hidden sheet cannot take focus.
   useEffect(() => {
-    if (!open || !focusFirst.current || (anchored && !position)) return;
+    if (!open || !focusFirst.current || (anchored && !position) || !items.length) return;
     focusFirst.current = false;
     menuItems(menuRef.current)[0]?.focus();
-  }, [open, anchored, position]);
+  }, [open, anchored, position, items.length]);
 
   const openSub = (item: SidebarMenuItem, row: HTMLElement, focus = false) => {
     rowsByKey.current.set(item.key, row);

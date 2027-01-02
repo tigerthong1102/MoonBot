@@ -57,15 +57,32 @@ async function fixture(person?: string, teamAiOwnerName?: () => string) {
 }
 
 describe("StartupBot's follow-up", () => {
+  it("ignores inventory reports from older clients for empty and connected workspaces", async () => {
+    const { store, maus, post } = await fixture();
+    for (const apps of [[], ["Gmail"]]) {
+      expect(await post({ ai: "own", apps })).toEqual({ status: 200, body: { skipped: true } });
+    }
+    expect(store.messagesFor(maus.threadId)).toHaveLength(1);
+  });
+
+  it("keeps an old report in storage without returning it to a new setup request", async () => {
+    const { store, maus, post } = await fixture();
+    store.appendMessage(maus.threadId, { role: "bot", kind: "text", text: "Old report",
+      helperFollowup: { ai: "own", apps: [], bots: 0, routines: 0 } });
+    const previous = [...store.messagesFor(maus.threadId)];
+    expect(await post({ ai: "own" })).toEqual({ status: 200, body: { skipped: true } });
+    expect(store.messagesFor(maus.threadId)).toEqual(previous);
+  });
+
   it("is written once under the intro, as a bot message the model reads, with the server's own counts", async () => {
     const { store, maus, post } = await fixture();
     store.createBot({ name: "Scout" });
     store.createBot({ name: "Gone" });
     store.patchBot(store.bots.find((bot) => bot.name === "Gone")!.id, { hidden: true });
-    const first = await post({ ai: "own", apps: ["Gmail", " GitHub\n"] });
+    const first = await post({ ai: "backup", apps: ["Gmail", " GitHub\n"] });
     expect(first.status).toBe(201);
-    expect(first.body.message?.helperFollowup).toEqual({ ai: "own", apps: ["Gmail", "GitHub"], bots: 1, routines: 1 });
-    expect(first.body.message?.text).toBe(englishFollowup({ ai: "own", apps: ["Gmail", "GitHub"], bots: 1, routines: 1 }));
+    expect(first.body.message?.helperFollowup).toEqual({ ai: "backup", apps: ["Gmail", "GitHub"], bots: 1, routines: 1 });
+    expect(first.body.message?.text).toBe(englishFollowup({ ai: "backup", apps: ["Gmail", "GitHub"], bots: 1, routines: 1 }));
     const thread = store.messagesFor(maus.threadId);
     expect(thread.map((message) => [message.role, message.kind, Boolean(message.helperIntro), Boolean(message.helperFollowup)]))
       .toEqual([["bot", "options", true, false], ["bot", "text", false, true]]);
@@ -85,19 +102,20 @@ describe("StartupBot's follow-up", () => {
 
     const team = await fixture("ada@example.com");
     expect((await team.post({ ai: "own" }, session("bob@example.com", true))).status, "not even an admin").toBe(403);
-    expect((await team.post({ ai: "own" }, session("Ada@Example.com"))).status).toBe(201);
+    expect(await team.post({ ai: "own" }, session("Ada@Example.com"))).toEqual({ status: 200, body: { skipped: true } });
+    expect((await team.post({ ai: "none" }, session("Ada@Example.com"))).status).toBe(201);
   });
 
   it("tells a User on a team that the owner connects the AI, in what it stores and what the model reads", async () => {
     const { post } = await fixture("ada@example.com", () => "Olive");
     const written = (await post({ ai: "none" }, session("ada@example.com"))).body.message;
     expect(written?.helperFollowup).toMatchObject({ ai: "none", connects: "Olive" });
-    expect(written?.text).toBe("I looked around. Before I can do real work, I need an AI to think with. Olive connects that for the team, and I'll take it from there.");
+    expect(written?.text).toBe("Before I can do real work, I need an AI to think with. Olive connects that for the team, and I'll take it from there.");
     expect(written?.text).not.toMatch(/sign in/i);
     const unknown = await fixture("ada@example.com", () => "");
     expect((await unknown.post({ ai: "none" }, session("ada@example.com"))).body.message?.text).toContain("The team's owner connects that");
     const helped = await fixture("ada@example.com", () => "Olive");
-    expect((await helped.post({ ai: "backup" }, session("ada@example.com"))).body.message?.text).toBe("I looked around. For now I'm thinking with a free backup model. Olive can connect a better one for the team.");
+    expect((await helped.post({ ai: "backup" }, session("ada@example.com"))).body.message?.text).toBe("For now I'm thinking with a free backup model. Olive can connect a better one for the team.");
   });
 
   it("still asks someone who can connect an AI to sign in: an admin of the team, and everyone off a team", async () => {

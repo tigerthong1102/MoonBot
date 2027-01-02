@@ -526,6 +526,7 @@ export function PluginsPanel() {
   const ownServers = mcpServers.filter((server) => ownMcpServer(server));
   const ownServerShown = (server: McpServerListing) => matchesCatalogSearch(`${server.name} ${isRemoteMcpListing(server) ? server.url : [server.command, ...server.args].join(" ")}`, search);
   const business = useBusinessApps({
+    refreshKey: cardsRefresh,
     web, search, category: searching ? null : category, connected: listing === "connected", initial: pluginsSearch,
     enabled: !selected && allowZalo && !remoteClient && filter !== "mcp" && !(typeof error === "object" && error?.key === "connectors.adminOnly"),
   });

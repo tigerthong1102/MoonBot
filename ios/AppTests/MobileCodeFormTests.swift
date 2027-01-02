@@ -3,6 +3,75 @@ import CompanionCore
 @testable import StartupBot
 
 final class MobileCodeFormTests: XCTestCase {
+    func testDirectPasswordSignInAndEmailDeliveryHaveSeparateReadiness() {
+        var form = MobileCodeForm()
+        func ready(_ length: Int, factor: Bool? = nil, approved: Bool = false) -> Bool {
+            form.canSignIn(passwordLength: length, needsFactor: factor != nil,
+                           hasFactor: factor == true, hasDeviceApproval: approved)
+        }
+        XCTAssertFalse(form.usingEmailCode)
+        XCTAssertFalse(ready(0))
+        XCTAssertTrue(ready(1))
+        XCTAssertTrue(ready(128))
+        XCTAssertFalse(ready(129))
+        XCTAssertFalse(ready(8, factor: false))
+        XCTAssertTrue(ready(8, factor: true))
+        XCTAssertTrue(ready(0, approved: true))
+        form.beginCodeRequest()
+        form.code = "01234567"
+        XCTAssertTrue(form.usingEmailCode)
+        XCTAssertFalse(ready(0))
+        XCTAssertFalse(ready(8))
+        XCTAssertFalse(ready(8, factor: true))
+        XCTAssertFalse(ready(8, approved: true))
+        form.receivedCodeResponse(desktopHandoff: false)
+        XCTAssertTrue(form.usingEmailCode)
+        XCTAssertTrue(ready(0))
+        XCTAssertEqual(form.emailCode, "01234567")
+        XCTAssertFalse(ready(0, factor: false))
+        XCTAssertTrue(ready(0, factor: true))
+        form.code = ""
+        XCTAssertFalse(ready(8))
+        XCTAssertTrue(ready(0, approved: true))
+        form.failedCodeRequest(.codeDenied)
+        XCTAssertFalse(form.usingEmailCode)
+        XCTAssertFalse(ready(0))
+        XCTAssertTrue(ready(8))
+    }
+
+    func testCodeEnteredDuringDeliveryIsReadyOnlyAfterResponse() {
+        var form = MobileCodeForm()
+        form.beginCodeRequest()
+        form.code = "０１２３４５６７"
+        XCTAssertTrue(form.requestingCode)
+        XCTAssertFalse(form.acceptsCode)
+        XCTAssertFalse(form.canSubmit(hasDeviceApproval: false))
+        form.receivedCodeResponse(desktopHandoff: true)
+        XCTAssertFalse(form.requestingCode)
+        XCTAssertEqual(form.emailCode, "01234567")
+        XCTAssertTrue(form.handoffAvailable)
+        XCTAssertTrue(form.canSubmit(hasDeviceApproval: false))
+        form.beginCodeRequest()
+        XCTAssertTrue(form.code.isEmpty)
+        XCTAssertFalse(form.handoffAvailable)
+    }
+
+    func testPendingCodeSurvivesUncertainDeliveryButNotARejectedRequest() {
+        var form = MobileCodeForm()
+        form.beginCodeRequest()
+        form.code = "12345678"
+        form.failedCodeRequest(.sendUnconfirmed)
+        XCTAssertEqual(form.emailCode, "12345678")
+        XCTAssertFalse(form.requestingCode)
+        XCTAssertTrue(form.acceptsCode)
+        form.beginCodeRequest()
+        form.code = "87654321"
+        form.failedCodeRequest(.rateLimited)
+        XCTAssertFalse(form.requestingCode)
+        XCTAssertFalse(form.acceptsCode)
+        XCTAssertTrue(form.code.isEmpty)
+    }
+
     func testEmailCodeReadinessTracksEditsAndPastedValues() {
         var form = MobileCodeForm()
         form.receivedCodeResponse(desktopHandoff: false)

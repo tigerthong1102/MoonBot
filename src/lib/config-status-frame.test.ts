@@ -22,3 +22,11 @@ it("leaves older servers' missing pause fields absent and keeps plan pauses sepa
   expect(config).not.toHaveProperty("heldBots");
   expect(config).toMatchObject({ awakeLimit: 3, pausedBots: ["plan-limited"] });
 });
+
+it("keeps the last room limit when a frame omits room settings and accepts an explicit reset", () => {
+  const held = configStatusFromFrame(baseFrame);
+  const partial = configStatusFromFrame({ ...baseFrame, rooms: undefined }, held);
+  expect(partial.rooms).toEqual({ turnTimeoutMinutes: 10 });
+  expect(configStatusFromFrame({ ...baseFrame, rooms: { turnTimeoutMinutes: 5 } }, partial).rooms)
+    .toEqual({ turnTimeoutMinutes: 5 });
+});

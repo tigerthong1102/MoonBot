@@ -1,8 +1,10 @@
+import { recordRendererError } from "./smoke-desktop-renderer.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createConnection, createServer } from "node:net";
 import path from "node:path";
+import { blockExternalHosts, waitForChatFrame, checkAccountBridge, checkSmokeNetwork } from "./desktop-account-smoke.mjs";
 import { smokeWindowsQuit } from "./smoke-windows-quit.mjs";
 
 async function freePort() {
@@ -25,7 +27,7 @@ async function until(read, label, timeout = 90_000) {
   const deadline = Date.now() + timeout;
   let last;
   while (Date.now() < deadline) {
-    try { const result = await read(); if (result) return result; } catch (error) { last = error; }
+    try { const result = await read(); if (result) return result; last = undefined; } catch (error) { last = error; }
     await new Promise(resolve => setTimeout(resolve, 250));
   }
   throw new Error(`Timed out waiting for ${label}${last ? `: ${last.message}` : ""}`);
@@ -41,7 +43,7 @@ export async function waitPortClosed(port, label) {
   }), label, 15_000);
 }
 
-export async function smokeDesktopRestart({ executable, profile, fixture, env, helper, workBot, workMessage, workRequestId, replyText, followupText, followupReply, prompts, workspaceFile, fileContents = "synthetic report", botIds, evidence, lifecycle, routineId, legacyOffer, routedOffer, blockedWork, canceledHandoff, expectedSkin, expectedWorkspace, stablePort, usernameGroup, expectedPhoneKey }) {
+export async function smokeDesktopRestart({ account, executable, profile, fixture, env, helper, workBot, workMessage, workRequestId, replyText, followupText, followupReply, prompts, workspaceFile, fileContents = "synthetic report", botIds, evidence, lifecycle, routineId, legacyOffer, routedOffer, blockedWork, canceledHandoff, expectedSkin, expectedWorkspace, stablePort, usernameGroup, expectedPhoneKey }) {
   if (canceledHandoff && followupText) throw new Error("The handoff and upgrade follow-ups need separate fixtures");
   if (stablePort !== undefined && (!Number.isInteger(stablePort) || stablePort < 1024 || stablePort > 65535)) throw new Error("Invalid saved renderer port");
   if (expectedSkin && stablePort === undefined) throw new Error("Saved renderer port required for appearance verification");
@@ -53,6 +55,10 @@ export async function smokeDesktopRestart({ executable, profile, fixture, env, h
   const promptsBeforeRestart = readFileSync(prompts, "utf8");
   assert(promptsBeforeRestart.split("\n").filter(Boolean).map(line => JSON.parse(line)).some(prompt => JSON.stringify(prompt).includes(workMessage)), "The original work must have reached the provider");
   const args = [`--user-data-dir=${profile}`, `--remote-debugging-port=${debug}`, "--remote-debugging-address=127.0.0.1", "--no-first-run"];
+  args.push(blockExternalHosts);
+  const netLog = path.join(fixture, `chromium-restart-${debug}.json`);
+  const capture = process.platform === "darwin" || account?.issuer;
+  if (capture) args.push(`--log-net-log=${netLog}`);
   if (inspect) args.push(`--inspect=127.0.0.1:${inspect}`);
   lifecycle.started = true;
   lifecycle.stopped = false;
@@ -77,8 +83,7 @@ export async function smokeDesktopRestart({ executable, profile, fixture, env, h
     const pending = new Map();
     socket.addEventListener("message", event => {
       const message = JSON.parse(String(event.data));
-      if (message.method === "Runtime.exceptionThrown") rendererErrors.push({ kind: "exception", detail: message.params?.exceptionDetails?.text ?? "unknown" });
-      if (message.method === "Inspector.targetCrashed") rendererErrors.push({ kind: "renderer-crash" });
+      recordRendererError(rendererErrors, message);
       const entry = pending.get(message.id);
       if (!entry) return;
       pending.delete(message.id); clearTimeout(entry.timer);
@@ -90,13 +95,16 @@ export async function smokeDesktopRestart({ executable, profile, fixture, env, h
       pending.set(id, { resolve, reject, timer }); socket.send(JSON.stringify({ id, method, params }));
     });
     const evaluate = async expression => {
-      const result = await cdp("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+      const source = new Error().stack?.split("\n")[2]?.match(/((?:smoke-[a-z-]+|desktop-account-smoke)\.mjs:\d+:\d+)/)?.[1];
+      const result = await cdp("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true })
+        .catch(error => { throw new Error("Renderer evaluation at " + (source ?? "unknown step") + ": " + error.message, { cause: error }); });
       if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
       return result.result.value;
     };
     await cdp("Runtime.enable");
     await cdp("Inspector.enable");
-    await until(() => evaluate("Boolean(window.ogb?.getCapabilities && document.readyState === 'complete')"), "the restarted preload");
+    await waitForChatFrame(until, cdp, evaluate);
+    const accountCheck = account ? await checkAccountBridge(account, evaluate) : {};
     if (expectedPhoneKey) {
       const state = await evaluate("window.ogb.companion.start([])");
       assert.equal(state.secretPublicKey, expectedPhoneKey, "The restarted app must recover the same phone identity");
@@ -227,7 +235,9 @@ export async function smokeDesktopRestart({ executable, profile, fixture, env, h
     assert.equal(child.exitCode, 0, "The restarted application must exit cleanly"); assert.equal(child.signalCode, null);
     await waitPortClosed(port, "the restarted server to stop");
     assert.deepEqual(rendererErrors, [], "The restarted renderer reported an uncaught exception or crash");
-    return { status: "PASS", phoneKeyRecovery: expectedPhoneKey ? "PASS" : "NOT RUN", sameBotAndThread: true, workRequestId, noReplayObservedMs: 3000, fileRetained: true, fullAccessRetained: true, theme: expectedSkin ? "PASS" : "NOT RUN", workspace: expectedWorkspace ? "PASS" : "NOT RUN" };
+    const network = { account: accountCheck };
+    if (capture) checkSmokeNetwork(account, network, netLog, evidence, "restart");
+    return { status: "PASS", ...network.account, phoneKeyRecovery: expectedPhoneKey ? "PASS" : "NOT RUN", sameBotAndThread: true, workRequestId, noReplayObservedMs: 3000, fileRetained: true, fullAccessRetained: true, theme: expectedSkin ? "PASS" : "NOT RUN", workspace: expectedWorkspace ? "PASS" : "NOT RUN" };
   } finally {
     socket?.close();
     try {

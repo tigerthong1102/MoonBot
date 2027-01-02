@@ -10,6 +10,8 @@ struct SettingsView: View {
     @State private var showingEraseConfirmation = false
     @State private var erasing = false
     @State private var showingPrivacy = false
+    @State private var companyWorkspace: AccountWorkspaceScope?
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.friendInvite) private var friendInvite
     @AppStorage(PrefKey.activityDetail) private var activityDetail = ActivityDetail.full.rawValue
     @AppStorage(PrefKey.islandIntro) private var islandIntro = IslandIntro.defaultValue.rawValue
@@ -36,10 +38,33 @@ struct SettingsView: View {
                 .id(session.clientRevision)
             }
             AIConnectionsLink()
-            if let connection = session.connection, session.status != .unauthorized,
-               session.isMobileAccount ? !session.state.planOnly : session.canAdminister {
-                EngineQuotaButton(connectionID: connection.id)
-                    .id(session.clientRevision)
+            if let scope = session.companyWorkspaceScope {
+                Button {
+                    guard scenePhase == .active, session.companyWorkspaceScope == scope else { return }
+                    companyWorkspace = scope
+                } label: {
+                    HStack {
+                        Label("Business profiles", systemImage: "building.2")
+                        Spacer()
+                        Image(systemName: "chevron.forward").font(.footnote.weight(.semibold))
+                            .foregroundStyle(.tertiary).accessibilityHidden(true)
+                    }
+                    .frame(minHeight: CompanionSpacing.tapTarget)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("settings-company")
+            }
+            if let connection = session.connection {
+                if session.isMobileAccount {
+                    NavigationLink { AccountUsageView(connectionID: connection.id) } label: {
+                        Label { Text("Usage and limits", tableName: "StartupBotMobile") } icon: { Image(systemName: "chart.bar") }
+                    }
+                    .accessibilityIdentifier("settings-account-usage")
+                } else if session.status != .unauthorized, session.canAdminister {
+                    EngineQuotaButton(connectionID: connection.id)
+                        .id(session.clientRevision)
+                }
             }
             if let ui = FriendInvitation.resolve(locale.identifier) {
                 Button { friendInvite.wrappedValue = ui } label: {
@@ -93,9 +118,6 @@ struct SettingsView: View {
                     if let gateway = MobileChatButton.connection, gateway.activeEndpoint?.url == session.connection?.activeEndpoint?.url {
                         MobileSecurityButton(connection: gateway)
                             .tint(ComputerHelp.actionTint)
-                    }
-                    NavigationLink { AccountUsageView(connectionID: id) } label: {
-                        Label { Text("Balance and usage", tableName: "StartupBotMobile") } icon: { Image(systemName: "chart.bar") }
                     }
                     if !session.state.planOnly {
                         NavigationLink { ManagedAiSchedulesView(connectionID: id) } label: {
@@ -326,6 +348,14 @@ struct SettingsView: View {
         }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: session.companyWorkspaceIdentity) { _, identity in
+            if companyWorkspace?.identity != identity { companyWorkspace = nil }
+        }
+        .sheet(item: $companyWorkspace) { scope in
+            if scope.identity == session.companyWorkspaceIdentity {
+                CompanyWorkspaceView(identity: scope.identity)
+            }
+        }
         .sheet(isPresented: $showingPrivacy) {
             NavigationStack {
                 PrivacySettingsView()

@@ -11,10 +11,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.openmausbot.companion.R
+import com.openmausbot.companion.core.CompanionClient
+import com.openmausbot.companion.core.Connection
 import com.openmausbot.companion.core.NativeAccountLogin
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
+
+internal class MobileLoginIssuer(
+    val discover: suspend (Connection) -> String = { CompanionClient(it, null).mobileSecurityURL() },
+    val check: @Composable (CompletableDeferred<String>) -> Unit = { HumanCheck(it) },
+    val send: suspend (String, CompanionClient.MobileDevice, String, String) -> NativeAccountLogin.Delivery =
+        { address, grant, proof, ref -> NativeAccountLogin().send(address, grant, proof, ref) },
+    val confirm: suspend (String, CompanionClient.MobileDevice, String, String, String, String?, String) -> NativeAccountLogin.Challenge =
+        { address, grant, code, password, factor, proof, ref ->
+            NativeAccountLogin().confirm(address, grant, code, password, factor, proof, ref)
+        },
+)
 
 // Use elapsed time including deep sleep. An old proof is never submitted even
 // if the app resumes after a long pause with its dialog still open.
@@ -30,6 +43,12 @@ internal class AccountPasswordForm {
     var confirmation by mutableStateOf<NativeAccountLogin.Challenge?>(null)
     var pending by mutableStateOf<CompletableDeferred<String>?>(null)
         private set
+
+    suspend fun freshProof(): String {
+        val started = android.os.SystemClock.elapsedRealtime()
+        val prepared = PreparedAccountProof(proof(), started)
+        return prepared.resolve(android.os.SystemClock.elapsedRealtime()) { proof() }
+    }
 
     // An attempt is scoped to the active dialog. Cancellation invalidates its
     // completion handle, so a late callback cannot satisfy another attempt.

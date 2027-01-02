@@ -118,7 +118,7 @@ it.each(["en","vi"])("lists the full local inventory, retains the explicit pick 
     expect(api).toHaveBeenNthCalledWith(2,"opc",expect.objectContaining({
       action:"kenSkillFind",term:profile.goal,share:false,id:"company",
     }));
-    expect(inventory).toHaveBeenCalledTimes(1);
+    expect(inventory).toHaveBeenCalledExactlyOnceWith("opc",{action:"localModels"});
     expect(select.value).toBe("");
     expect(select.options[1].disabled).toBe(true);
     expect(select.options[1].textContent).toContain(goalText(locale,"kenGoal.localUnavailable"));

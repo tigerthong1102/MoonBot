@@ -1,3 +1,4 @@
+import {workBridge} from "./opc-work-links.mjs";
 import nativeText from "./native-text.cjs";
 import {companionAccountCleanupPending,storedAccount} from "./companion-account-documents.mjs";
 import { app, BrowserWindow, ipcMain } from "electron";
@@ -10,8 +11,18 @@ import { randomUUID } from "node:crypto";
 const windows = new WeakSet();
 export const isCompanyWindow = window => windows.has(window);
 
-export function localCompanyWindow({ powerMonitor, language, unavailable, toolsWindow, skin = () => undefined, t = key => key }) {
+export function localCompanyWindow({ powerMonitor, localOnly, requireMainWindowSender, workspace, language, unavailable, toolsWindow, skin = () => undefined, t = key => key }) {
   let current;
+  const changed=workBridge({ipcMain,localOnly,requireMainWindowSender,toolsWindow,current:()=>current,workspace});
+  ipcMain.handle("opc:open-settings", localOnly("opc:open-settings", event => {
+    requireMainWindowSender(event);
+    const win = toolsWindow();
+    if (!win || win.webContents !== event.sender || win.webContents.isLoadingMainFrame()) {
+      unavailable();
+      return;
+    }
+    return display();
+  }));
   ipcMain.handle("opc:local", (event, body) => {
     const frame = event.senderFrame;
     if (!current?.store || current.window.isDestroyed() || event.sender !== current.window.webContents ||
@@ -29,7 +40,15 @@ export function localCompanyWindow({ powerMonitor, language, unavailable, toolsW
       win.focus();
       return {opened:true};
     }
-    return current.store.run(body);
+    const entry=current;
+    const result=entry.store.run(body);
+    if (["unlock","create","replace","rename","pause","resume","revoke","delete"].includes(body?.action)) {
+      return Promise.resolve(result).then(response=>{
+        if (entry===current && response?.data && entry.store.work) changed();
+        return response;
+      });
+    }
+    return result;
   });
   async function display() {
     if (current) {
@@ -41,6 +60,7 @@ export function localCompanyWindow({ powerMonitor, language, unavailable, toolsW
     function failed() {
       if (current !== entry) return;
       current = undefined;
+      changed();
       entry.window?.destroy();
       unavailable();
     }
@@ -72,7 +92,7 @@ export function localCompanyWindow({ powerMonitor, language, unavailable, toolsW
       entry.window = window;
       windows.add(window);
       window.once("closed", () => {
-        if (current === entry) current = undefined;
+        if (current === entry) { current=undefined;changed(); }
         entry.store?.close();
       });
       const contents = window.webContents;
@@ -101,6 +121,7 @@ export function localCompanyWindow({ powerMonitor, language, unavailable, toolsW
     const entry=current;
     if (!entry) return;
     current=undefined;
+    changed();
     entry.window?.destroy();
   };
   let lastAccount=null;

@@ -7,6 +7,7 @@ import com.openmausbot.companion.audio.VoicePreviewPlayer
 import com.openmausbot.companion.audio.VoiceNotePlayer
 import com.openmausbot.companion.avatar.AvatarImageStore
 import com.openmausbot.companion.core.APIError
+import com.openmausbot.companion.core.AccountDesktopLink
 import com.openmausbot.companion.core.Connection
 import com.openmausbot.companion.core.ConnectionRegistry
 import com.openmausbot.companion.core.ConnectionRegistryRestore
@@ -45,6 +46,7 @@ internal class WiringScene(
     beforeConnectionSave: suspend () -> Unit = {},
     dictation: SpeechDictation? = null,
     private val http: OkHttpClient = OkHttpClient(),
+    accountDesktops: List<AccountDesktopLink> = emptyList(),
     private val events: (Int) -> Flow<StreamFrame> = { flow { awaitCancellation() } },
 ) {
     private val context: Context = RuntimeEnvironment.getApplication() as Application
@@ -64,7 +66,7 @@ internal class WiringScene(
 
     val session = Session(
         scope = scope,
-        connectionStore = FakeConnectionStore(connection, additionalConnections.keys, beforeConnectionSave),
+        connectionStore = FakeConnectionStore(connection, additionalConnections.keys, beforeConnectionSave, accountDesktops),
         tokenStore = FakeTokenStore(connection?.id, token, additionalConnections.mapKeys { it.key.id }),
         onboardingStore = onboarding,
         deviceNameProvider = { "Pixel" },
@@ -113,8 +115,9 @@ internal class WiringScene(
         override fun discover(): Flow<DiscoveryState> = emptyFlow()
     }
 
-    private class FakeConnectionStore(private var saved: Connection?, others: Set<Connection>, private val beforeSave: suspend () -> Unit) : ConnectionStore {
-        private var registry = ConnectionRegistry(listOfNotNull(saved) + others, saved?.id)
+    private class FakeConnectionStore(private var saved: Connection?, others: Set<Connection>,
+                                      private val beforeSave: suspend () -> Unit, links: List<AccountDesktopLink>) : ConnectionStore {
+        private var registry = ConnectionRegistry(listOfNotNull(saved) + others, saved?.id, links)
         override suspend fun loadRegistry() = ConnectionRegistryRestore(registry, false)
         override suspend fun saveRegistry(registry: ConnectionRegistry) {
             beforeSave()

@@ -21,7 +21,7 @@ export function verifyDesktopRuntime(archive, sourceRoot) {
     "shared/localization/registry.json",
     ...registry.filter(row => row.shipping).map(row => `src/locales/${row.id}.json`),
     "electron/native-text.cjs", "electron/opc.html", "electron/opc.css", "electron/opc-preload.cjs", "electron/opc-renderer.js",
-    "electron/opc-window.mjs", "electron/opc-goal-view.js", "dist-electron/opc-store.mjs", "dist-electron/opc-renderer.js",
+    "electron/opc-window.mjs", "electron/opc-work-links.mjs", "electron/opc-goal-view.js", "dist-electron/opc-store.mjs", "dist-electron/opc-renderer.js",
     ...["ui","today","roles","plan","cash","copy","objective"].map(name => "apps/ai-pilot/opc-" + name + ".js"),
   ]) {
     // ASAR walks nested directories using the host OS path separator.

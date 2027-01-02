@@ -67,6 +67,18 @@ internal class PlanConversation(private val owner: CompanionClient.MobileHistory
 
     var pending by mutableStateOf<PlanSubmission?>(null)
 
+    val needsDiscardConfirmation: Boolean
+        get() = pending != null || team.job.value?.needsResume == true || text.value.isNotBlank() ||
+            team.amendment.value.isNotBlank()
+
+    fun unchangedSinceSelection(): () -> Boolean {
+        val submission = pending
+        val message = text.value
+        val job = team.job.value
+        val amendment = team.amendment.value
+        return { pending === submission && text.value == message && team.job.value === job && team.amendment.value == amendment }
+    }
+
     fun submission(model: String, text: String, chat: Boolean): PlanSubmission =
         pending?.takeIf { it.model == model && it.text == text && it.chat == chat } ?: PlanSubmission(model, text, chat)
 
@@ -116,6 +128,8 @@ internal fun AccountUsageButton(
     label: String = stringResource(R.string.usage_title),
     retained: MutableState<PlanConversation?> = rememberPlanDraft(session, connectionId),
     fromChat: Boolean = false,
+    entryLabel: String = label,
+    apiQuota: (@Composable () -> Unit)? = null,
 ) {
     val epoch by session.clientEpoch.collectAsState()
     val status by session.status.collectAsState()
@@ -126,10 +140,11 @@ internal fun AccountUsageButton(
         open = false
         if (!fromChat) return
         val chat = retained.value ?: return
-        if (chat.pending == null && chat.team.job.value?.needsResume != true && chat.text.value.isBlank()) retained.value = null
+        if (!chat.needsDiscardConfirmation) retained.value = null
     }
-    SettingsButton(label) { open = true }
+    SettingsButton(entryLabel) { open = true }
     if (!open) return
+    val greeting = session.workspaceLiveEpoch.collectAsState().value
     DisposableEffect(lifecycle, epoch, connectionId) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_PAUSE) open = false
@@ -138,16 +153,17 @@ internal fun AccountUsageButton(
         if (lifecycle.currentState != Lifecycle.State.RESUMED) open = false
         onDispose { lifecycle.removeObserver(observer) }
     }
-    ModalBottomSheet(onDismissRequest = ::dismiss) {
+    ModalBottomSheet(onDismissRequest = ::dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             DismissibleSheetTitle(label, ::dismiss)
             if (revoked) Text(stringResource(R.string.usage_failed))
-            else key(session, connectionId, epoch) {
-                UsageSnapshot(session, connectionId, lifecycle, retained, fromChat) {
-                    open && session.clientEpoch.value == epoch && session.status.value != Session.Status.Unauthorized
+            else key(session, connectionId, epoch, greeting) {
+                UsageSnapshot(session, connectionId, lifecycle, retained, fromChat, apiQuota) {
+                    open && session.clientEpoch.value == epoch && session.workspaceLiveEpoch.value == greeting &&
+                        session.status.value != Session.Status.Unauthorized
                 }
             }
         }
@@ -155,7 +171,7 @@ internal fun AccountUsageButton(
 }
 
 private suspend fun Session.verifiedUsage(connectionId: String) =
-    mobileAccountRequest(connectionId) { client ->
+    mobileUsageRequest(connectionId) { client ->
         val owner = client.mobileHistoryScope()
         val snapshot = client.accountUsage(owner.account)
         val verified = snapshot.commercial == null || owner.sameHistory(client.mobileHistoryScope())
@@ -187,7 +203,8 @@ internal fun rememberHomePlan(session: Session, connectionId: String): String? {
 @Composable
 private fun UsageSnapshot(
     session: Session, connectionId: String, lifecycle: Lifecycle,
-    retained: MutableState<PlanConversation?>, fromChat: Boolean, isOpen: () -> Boolean,
+    retained: MutableState<PlanConversation?>, fromChat: Boolean,
+    apiQuota: (@Composable () -> Unit)?, isOpen: () -> Boolean,
 ) {
     var refresh by remember { mutableIntStateOf(0) }
     var usage by remember { mutableStateOf<CompanionClient.AccountUsage?>(null) }
@@ -219,7 +236,10 @@ private fun UsageSnapshot(
         }
     }
     val locale = LocalConfiguration.current.locales[0]
-    val plus = if (fromChat) null else rememberMobilePlus(session, connectionId, refresh)
+    val account by session.state.collectAsState()
+    val plus = if (fromChat) null else key(if (account.planOnly) refresh else 0) {
+        rememberMobilePlus(session, connectionId, refresh)
+    }
     when (plus) {
         is MobilePlusCheck.Active -> PlusBalance(plus.plan)
         MobilePlusCheck.Unavailable -> {
@@ -244,11 +264,20 @@ private fun UsageSnapshot(
                 }
             } else Text(stringResource(R.string.usage_failed))
         } else {
+            if (account.planOnly && current.commercial == null &&
+                current.breakdown?.isEmpty() == true && current.openaiPending.isEmpty()) {
+                when (plus) {
+                    null -> Text(stringResource(if (session.accountWorkspaceScope?.connectionId == connectionId)
+                        R.string.usage_loading else R.string.usage_missing))
+                    MobilePlusCheck.Inactive -> Text(stringResource(if (loading) R.string.usage_loading else R.string.billing_inactive))
+                    else -> Unit
+                }
+            }
             current.commercial?.let { plan ->
                 PlanBalance(plan, locale)
                 PlanBreakdown(plan, locale)
             }
-            if (current.commercial == null || current.available != 0L || current.expires != null) {
+            if (!account.planOnly && (current.commercial == null || current.available != 0L || current.expires != null)) {
                 val separatePlan = current.commercial != null || plus is MobilePlusCheck.Active || plus == MobilePlusCheck.Unavailable
                 Text(if (separatePlan) "StartupBot · Pilot" else "StartupBot", Modifier.semantics { heading() })
                 UsageValue(R.string.usage_available, usageAmount(current.available, locale))
@@ -258,15 +287,19 @@ private fun UsageSnapshot(
                 }
             }
             AccountModelUsage(current, locale)
-            Text("OpenRouter · " + stringResource(R.string.usage_byok), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-            if (current.breakdown?.none { it.source == "openrouter" } != false) {
-                UsageValue(R.string.usage_settled, usageAmount(current.settled, locale))
+            if (!account.planOnly) {
+                Text("OpenRouter · " + stringResource(R.string.usage_byok), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                if (current.breakdown?.none { it.source == "openrouter" } != false) {
+                    UsageValue(R.string.usage_settled, usageAmount(current.settled, locale))
+                }
+                UsageValue(R.string.usage_pending, usageAmount(current.pending, locale))
+                UsageValue(R.string.usage_prior, current.pendingBeforeToday?.let { usageAmount(it, locale) }
+                    ?: stringResource(R.string.usage_missing))
             }
-            UsageValue(R.string.usage_pending, usageAmount(current.pending, locale))
-            UsageValue(R.string.usage_prior, current.pendingBeforeToday?.let { usageAmount(it, locale) }
-                ?: stringResource(R.string.usage_missing))
         }
     } else Text(stringResource(if (loading) R.string.usage_loading else R.string.usage_failed))
+    // Quota and balance can fail independently. One refresh restarts both reads.
+    if (!fromChat && apiQuota != null) key(refresh) { apiQuota() }
     TextButton(onClick = { refresh++ }, enabled = !loading) { Text(stringResource(R.string.usage_refresh)) }
 }
 

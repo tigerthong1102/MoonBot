@@ -1,3 +1,4 @@
+import { leaveBusinessProfile } from "@/lib/leave-business-profile";
 import { billingReturn } from "@/lib/web-billing";
 import { StartupBotPlan } from "./StartupBotPlan";
 import type { BrowserPlanEntry } from "./BrowserPlanLinks";
@@ -19,11 +20,13 @@ import { bindBrowserSession, serverFetch } from "@/lib/relay-server";
 import type { WebAccount } from "./BrowserEmail";
 import { BrowserAccount, watchSession } from "./BrowserAccount";
 import { LayerContainer } from "./Layer";
+import { SettingsDisclosureRow } from "./SettingsPrimitives";
 
+const AccountCompanySettings = lazy(() => import("./BrowserCompanySettings").then(module => ({ default: module.AccountCompanySettings })));
 const BrowserProfileMenu = lazy(() => import("./BrowserProfileMenu"));
 const initialModel = providers.find(p => p.id === "openai")!.featuredModel!;
 const circle = "grid size-9 shrink-0 place-items-center rounded-full text-ink-secondary hover:bg-ink/10";
-function AccountDialog({ children, dismiss, saving }: { children: ReactNode; dismiss(): void; saving: boolean }) {
+function AccountDialog({ children, dismiss, saving = false, label }: { children: ReactNode; dismiss(): void; saving?: boolean; label?: string }) {
   const [dialog, setDialog] = useState<HTMLDialogElement | null>(null);
   useEffect(() => {
     if (!dialog) return;
@@ -32,13 +35,23 @@ function AccountDialog({ children, dismiss, saving }: { children: ReactNode; dis
     dialog.focus({ preventScroll: true });
     return () => dialog.close();
   }, [dialog]);
+  const close = () => leaveBusinessProfile(dialog, dismiss);
   return <dialog ref={setDialog} className="web-account-dialog fixed inset-0 m-auto max-h-[90dvh] max-w-[95vw] w-[min(630px,95vw)] overflow-y-auto rounded-2xl bg-app outline-none p-4 max-[359px]:px-3 sm:p-6 text-ink shadow-xl backdrop:bg-black/40"
-    aria-label={t("personalInbox.signIn")} aria-busy={saving} onCancel={e => { e.preventDefault(); if (!saving) dismiss(); }}>
+    aria-label={label ?? t("personalInbox.signIn")} aria-busy={saving} onCancel={e => { e.preventDefault(); if (!saving) close(); }}>
     <button className="absolute end-2 top-2 grid size-11 place-items-center rounded-full hover:bg-ink/10"
-      type="button" aria-label={t("common.close")} disabled={saving} onClick={dismiss}><X size={18} /></button>
+      type="button" aria-label={t("common.close")} disabled={saving} onClick={close}><X size={18} /></button>
     <LayerContainer.Provider value={dialog}>{children}</LayerContainer.Provider>
   </dialog>;
 }
+function AccountAllowance({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  if (!children) return null;
+  return <SettingsDisclosureRow block="usage" id="usage" panelId="account-allowance"
+    title={t("settings.page.spending")} open={open} onToggle={() => setOpen(!open)}>
+    {open && <div className="px-4 pb-4">{children}</div>}
+  </SettingsDisclosureRow>;
+}
+
 function GuestKen({ size, fallback }: { size: number; fallback: string }) {
   const icons = useAccountIcons()?.icons;
   const selected = icons?.mascot || (icons?.mascotRevision ? "animal-cat" : undefined);
@@ -93,27 +106,57 @@ export function GuestChat({ account, offline = false }: { account?: WebAccount; 
   }, [account]);
   const [dialog,setDialog] = useState(Boolean(target) || location.pathname === "/connect" || (!account && location.pathname === "/sign-in"));
   const [savingProvider, setSavingProvider] = useState(false);
+  const [settings, setSettings] = useState(false);
+  const companyPanel = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const navigate = () => {
+    let navigation = 0;
+    let handledURL = "";
+    const navigate = (event: HashChangeEvent) => {
+      if (event.newURL && (event.newURL !== location.href || event.newURL === handledURL)) return;
+      handledURL = location.href;
+      const ticket = ++navigation;
       const next = linkedApp();
+      const path = location.pathname + location.search;
+      const replaceHash = (hash: string) => {
+        handledURL = new URL(path + hash, location.href).href;
+        history.replaceState(history.state, "", path + hash);
+      };
       if (savingProvider) {
-        if (next !== target) history.replaceState(history.state, "", location.pathname + location.search + target);
+        if (next !== target) replaceHash(target);
         return;
       }
-      if (next && user && shopLinkTarget(next)) {
-        if (confirmPlanExit.current?.() === false) {
-          history.replaceState(history.state, "", location.pathname + location.search);
+      if (!next) {
+        setTarget("");
+        return;
+      }
+      const panel = companyPanel.current;
+      if (panel) replaceHash(event.oldURL ? new URL(event.oldURL).hash : target);
+      const returnTo = location.href;
+      leaveBusinessProfile(panel, () => {
+        if (ticket !== navigation || panel !== companyPanel.current || location.href !== returnTo) return;
+        const shop = user && shopLinkTarget(next);
+        if (shop && confirmPlanExit.current?.() === false) {
+          if (!panel) replaceHash("");
           return;
         }
-        keepGuestDraft(user.id, text);
-        location.reload();
-        return;
-      }
-      setTarget(next);
-      if (next) setDialog(true);
+        if (panel) {
+          replaceHash(next);
+          setSettings(false);
+        }
+        if (user && shop) {
+          keepGuestDraft(user.id, text);
+          location.reload();
+          return;
+        }
+        setTarget(next);
+        setDialog(true);
+      });
     };
     window.addEventListener("hashchange", navigate);
-    return () => window.removeEventListener("hashchange", navigate);
+    return () => {
+      navigation++;
+      window.removeEventListener("hashchange", navigate);
+    };
   }, [user, text, savingProvider, target]);
   const [drawer,setDrawer] = useState(false);
   const [menuPlan, setMenuPlan] = useState<BrowserPlanEntry>();
@@ -210,6 +253,7 @@ export function GuestChat({ account, offline = false }: { account?: WebAccount; 
         <div className="flex min-h-[68px] items-center justify-between gap-2 px-4 pb-[env(safe-area-inset-bottom)]">
           {user?.email || menuPlan ? <Suspense fallback={profileButton}>
             <BrowserProfileMenu key={user?.id ?? "guest"} email={user?.email} plan={menuPlan} openAccount={requireAccount}
+              openSettings={user?.email ? () => { setDrawer(false); setSettings(true); } : undefined}
               closeDrawerForMenu={() => { if (drawer) closeDrawer(); }} />
           </Suspense> : profileButton}
           <button type="button" className="flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-full border border-hairline bg-app px-4 text-sm" onClick={requireAccount}>
@@ -264,6 +308,13 @@ export function GuestChat({ account, offline = false }: { account?: WebAccount; 
         </StartupBotPlan>
       </main>
     </div>
+    {settings && user?.email && <AccountDialog key={user.id} dismiss={() => setSettings(false)} label={t("settings.title")}>
+      <h2 className="mb-4 pe-10 text-lg font-semibold">{t("settings.title")}</h2>
+      <div ref={companyPanel} data-settings-look="simple" className="flex min-w-0 flex-col gap-3">
+        <AccountAllowance>{menuPlan?.allowance}</AccountAllowance>
+        <Suspense fallback={<span role="status">{t("history.loading")}</span>}><AccountCompanySettings /></Suspense>
+      </div>
+    </AccountDialog>}
     {dialog && <AccountDialog dismiss={dismiss} saving={savingProvider}>
       <BrowserAccount key={target} emailOnly={Boolean((target || billingTarget) && !user)} connector={connector}
         confirmConnect={() => confirmPlanExit.current?.() !== false}

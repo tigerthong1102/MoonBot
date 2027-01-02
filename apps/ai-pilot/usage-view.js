@@ -4,7 +4,7 @@ export function showAccountUsage(root, data, t, locale, personalCurrency) {
   const usd = n => Number.isSafeInteger(n) ? "USD " + money.format(n / 1_000_000) : "—";
   const count = n => Number.isSafeInteger(n) ? total.format(n) : "—";
   const node = (parent, tag, text) => {
-    const el = document.createElement(tag);
+    const el = root.ownerDocument.createElement(tag);
     if (text != null) el.textContent = text;
     parent.append(el);
     return el;
@@ -29,14 +29,15 @@ export function showAccountUsage(root, data, t, locale, personalCurrency) {
   };
   root.replaceChildren();
   const plan = data.commercial;
+  const quota = data.apiQuota;
   if (plan) {
-    const panel = group(plan.name);
+    const panel = group(quota ? plan.name + " · " + t("reportTitle") : plan.name);
     field(panel,"reportAvailable",usd(plan.active ? plan.spendable ?? plan.remaining : 0));
     if (!data.breakdown?.some(row => row.source === "plan")) field(panel,"reportSettled",usd(plan.used));
     field(panel,"reportPending",usd(plan.pending));
   }
   if (!plan || data.available || data.expires) {
-    const wallet = group(plan ? "StartupBot · Pilot" : "StartupBot");
+    const wallet = group(plan ? "StartupBot · Pilot" : quota ? "StartupBot · " + t("reportTitle") : "StartupBot");
     field(wallet,"reportAvailable",usd(data.available));
     if (data.expires) field(wallet,"reportExpires",new Date(data.expires).toLocaleString(locale));
   }
@@ -45,8 +46,8 @@ export function showAccountUsage(root, data, t, locale, personalCurrency) {
     openrouter:["OpenRouter","reportToday"],"openai-direct":["OpenAI","reportToday"],
   };
   if (!data.breakdown) field(root,"reportModels",t("reportMissing"));
-  for (const section of data.breakdown ?? []) {
-    if (!Object.hasOwn(labels,section.source)) continue;
+  const breakdown = section => {
+    if (!Object.hasOwn(labels,section.source)) return;
     const [name, period] = labels[section.source];
     const panel = group(name + " · " + t(period));
     metrics(panel,section);
@@ -57,6 +58,32 @@ export function showAccountUsage(root, data, t, locale, personalCurrency) {
         node(details,"h4",row.model ?? "—").dir = "auto";
         metrics(details,row);
       }
+    }
+  };
+  const personalSource = source => source === "openrouter" || source === "openai-direct";
+  for (const section of data.breakdown ?? []) {
+    if (!quota || !personalSource(section.source)) breakdown(section);
+  }
+  if (quota) {
+    const panel = group(t("reportApi") + " · " + t("reportOwn"));
+    const utc = new Intl.DateTimeFormat(locale, {
+      timeZone:"UTC", timeZoneName:"short", year:"numeric", month:"short", day:"numeric", hour:"numeric", minute:"2-digit",
+    });
+    const validTime = value => Number.isSafeInteger(value) && value > 0 && value <= 8.64e15;
+    const rows = Array.isArray(quota.engines) && validTime(quota.checkedAt) ? quota.engines.filter(row =>
+      row && personalSource(row.engine) &&
+      Number.isSafeInteger(row.cap) && row.cap > 0 && Number.isSafeInteger(row.available) &&
+      row.available >= 0 && row.available <= row.cap && validTime(row.resetsAt) && row.resetsAt > quota.checkedAt) : [];
+    if (!rows.length) node(panel,"p",t("reportNoQuota"));
+    else node(panel,"p","StartupBot · " + t("reportChecked").replace("{when}",utc.format(quota.checkedAt)));
+    for (const row of rows) {
+      node(panel,"h4",labels[row.engine][0]).dir = "auto";
+      field(panel,"reportCaps",usd(row.cap));
+      field(panel,"commercialRemaining",usd(row.available));
+      field(panel,"reportReset",utc.format(row.resetsAt));
+    }
+    for (const section of data.breakdown ?? []) {
+      if (personalSource(section.source)) breakdown(section);
     }
   }
   if (data.openaiPending?.length) {

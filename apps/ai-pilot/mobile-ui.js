@@ -43,8 +43,10 @@ const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("s
 channel?.addEventListener("message", () => location.reload());
 window.addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
 let pageClosed = false;
+let sessionRequests = new AbortController();
 window.addEventListener("pagehide", () => {
   pageClosed = true;
+  sessionRequests.abort();
   shop.available(false);
   viewVersion++;
   clearTimeout(syncTimer);
@@ -62,10 +64,12 @@ function status(message = "", announcement = message) {
 const shop=installZaloShop({el,api,owner:()=>account});
 const picker = personalPicker({el,t,api,status});
 const clearAiRoutines=installAiRoutines({el,t,api,action,owner:()=>account,locale,status});
-const company = installCompany({el,api,owner:()=>account,locale,languageNames:catalog?.languageNames});
+const company = installCompany({el,api,owner:()=>account,locale,mobileMessages:catalog?.messages,languageNames:catalog?.languageNames});
 const clearReminders = installReminders({el,t,api,action,owner:()=>account,locale,status});
 const clearDeletion=installDeletion({el,t,api,action,status,signedOut,channel});
 function signedOut() {
+  sessionRequests.abort();
+  sessionRequests = new AbortController();
   shop.available(false);
   picker.clear();
   clearDeletion();
@@ -120,11 +124,37 @@ function signedOut() {
   updateLoginButton();
   el("compose").reset();
 }
+async function timedJson(path, init) {
+  const session = sessionRequests.signal, timeout = new AbortController();
+  const signal = AbortSignal.any([session, timeout.signal, ...(init.signal ? [init.signal] : [])]);
+  signal.throwIfAborted();
+  let response, data;
+  const read = async () => {
+    response = await fetch("/mobile/" + path, { ...init, signal });
+    signal.throwIfAborted();
+    if (path === "code" && response.ok) return;
+    return response.json();
+  };
+  const interrupted = new Promise((_, reject) => {
+    signal.onabort = () => reject(Error(t("error")));
+  });
+  const timer = setTimeout(() => timeout.abort(), 30_000);
+  try {
+    data = await Promise.race([read(), interrupted]);
+  } catch (error) {
+    if (!response || response.ok || session.aborted || init.signal?.aborted) throw error;
+  } finally {
+    clearTimeout(timer);
+    signal.onabort = null;
+  }
+  return { ok: response.ok, status: response.status, json: async () => data };
+}
 async function api(path, body, signal) {
-  const response = await fetch("/mobile/" + path, {
+  const init = {
     method: body ? "POST" : "GET", headers: body ? { "content-type":"application/json" } : {},
     body: body ? JSON.stringify({ historyGeneration, ...body, account }) : undefined, signal, redirect:"error", cache:"no-store"
-  });
+  };
+  const response = path === "opc" || path === "code" ? await timedJson(path, init) : await fetch("/mobile/" + path, init);
   if (!response.ok) {
     const code = (await response.json().catch(() => null))?.error?.code;
     if (path === "device/poll" && (response.status === 401 || response.status === 410)) {
@@ -136,10 +166,10 @@ async function api(path, body, signal) {
       el("otp").select();
       throw Object.assign(Error(t("invalidLoginCode")), { code });
     }
-    if (response.status === 401 && path !== "login") signedOut();
+    if (response.status === 401 && path !== "login" && path !== "code") signedOut();
     if (code === "account_changed" || code === "history_changed") location.reload();
     const message = code === "request_exists" ? t("interrupted") : t(code) || (code === "account_unavailable" ? t("unavailable") : t("error"));
-    throw Object.assign(Error(message), { code });
+    throw Object.assign(Error(message), { code, status:response.status });
   }
   return response;
 }
@@ -518,6 +548,15 @@ async function openChat() {
   try { await show(thread && newThread === thread ? "" : existing || ""); scheduleSync(); }
   catch (error) { el("retry").hidden = !account; throw error; }
 }
+function showChallenge(email,legacy) {
+  el("email").value = email;
+  el("legacyCode").hidden = el("email").readOnly = true;
+  el("changeEmail").hidden = false;
+  el("codeBox").hidden = !legacy;
+  el("deviceApproval").hidden = el("otp").required = legacy;
+  el("loginButton").textContent = t("login");
+  el(legacy ? "otp" : "browserOpen").focus();
+}
 el("login").onsubmit = event => {
   event.preventDefault();
   action(async () => {
@@ -525,7 +564,24 @@ el("login").onsubmit = event => {
     if (el("codeBox").hidden && !device) {
       const legacy = event.submitter === el("legacyCode");
       if (legacy) {
-        await api("code", { email });
+        const delivery = sessionRequests.signal;
+        showChallenge(email,true);
+        el("changeEmail").disabled = false;
+        status(t("sendingCode"));
+        try {
+          await api("code", { email });
+          if (!delivery.aborted) status(t("delivered"));
+        } catch (error) {
+          if (delivery.aborted) return;
+          if (!error.status || error.status === 408 || error.status >= 500) {
+            status(t("aiState_unconfirmed") + " · " + t("delivered"));
+            return;
+          }
+          signedOut();
+          el("email").value = email;
+          el("email").focus();
+          throw error;
+        }
       } else {
         const { issuer, code, secret } = await (await api("device/start", { email })).json();
         if (new URL(issuer).origin !== issuer || !issuer.startsWith("https://") ||
@@ -533,15 +589,8 @@ el("login").onsubmit = event => {
         device = { code, secret };
         el("deviceCode").textContent = code;
         el("browserOpen").href = issuer + "/account#code=" + code;
+        showChallenge(email,false);
       }
-      el("email").value = email;
-      el("legacyCode").hidden = el("email").readOnly = true;
-      el("changeEmail").hidden = false;
-      el("codeBox").hidden = !legacy;
-      el("deviceApproval").hidden = el("otp").required = legacy;
-      el("loginButton").textContent = t("login");
-      el(legacy ? "otp" : "browserOpen").focus();
-      if (legacy) status(t("delivered"));
     } else {
       if (device) {
         const response = await api("device/poll", { email, ...device });
@@ -665,7 +714,7 @@ if (el("useWallet")) el("useWallet").onclick = () => action(async () => {
   await list();
 });
 el("disconnectProvider").onclick = () => action(async () => { await api("provider/disconnect", {}); await list(); });
-el("changeEmail").onclick = signedOut;
+el("changeEmail").onclick = () => { signedOut(); el("email").focus(); };
 el("logout").onclick = () => action(async () => { await api("logout", {}); signedOut(); channel?.postMessage("changed"); });
 el("threads").onchange = () => action(async () => { await show(el("threads").value); el("tools").open = false; });
 el("older").onclick = () => action(loadHistory);

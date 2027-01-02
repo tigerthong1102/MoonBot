@@ -1,4 +1,6 @@
 import { useSyncExternalStore } from "react";
+import { withEarlyHints } from "./config-status-frame";
+export { withEarlyHints };
 import type { CloudPlanSnapshot } from "../../electron/cloud-account.mjs";
 import { CLOUD_SETUP_HIDDEN, CLOUD_WELCOME_DONE, cloudWelcomeStage } from "@/lib/cloud-setup";
 import type { OnboardingStatus, WelcomeViewer } from "@/lib/onboarding";
@@ -32,8 +34,10 @@ function store(key: string, value: string | null): void {
   } catch {}
 }
 const initial = (): Snapshot => {
-  const doneHere = stored(DONE_HERE) !== null;
-  return { aside: false, ended: doneHere, early: doneHere ? [CLOUD_WELCOME_DONE] : [], requested: null, seen: false, doneHere, finishing: false };
+  const receipt = stored(DONE_HERE);
+  const doneHere = receipt !== null;
+  const end = receipt === CLOUD_SETUP_HIDDEN ? CLOUD_SETUP_HIDDEN : CLOUD_WELCOME_DONE;
+  return { aside: false, ended: doneHere, early: doneHere ? [end] : [], requested: null, seen: false, doneHere, finishing: false };
 };
 let snapshot: Snapshot = initial();
 const listeners = new Set<() => void>();
@@ -68,11 +72,6 @@ export function noteWelcomeHints(ids: readonly string[]): void {
 /** Only for tests: the store is module state. */
 export function resetCloudWelcome(): void { update(initial()); }
 
-export function withEarlyHints(record: OnboardingStatus | undefined, early: readonly string[]): OnboardingStatus | undefined {
-  if (!record || early.every((id) => record.hintsSeen.includes(id))) return record;
-  return { ...record, hintsSeen: [...new Set([...record.hintsSeen, ...early])] };
-}
-
 export function cloudWelcomeShown(stage: string, welcome: Pick<Snapshot, "aside" | "ended" | "seen"> & { finishing?: boolean }): boolean {
   return (stage === "pending" || (stage === "waiting" && welcome.seen) || (stage === "ended" && welcome.finishing === true)) && !welcome.aside && !welcome.ended;
 }
@@ -86,8 +85,9 @@ export function cloudWelcomeVisible(
 }
 
 export function keepWelcomeDoneHere(): void {
-  store(DONE_HERE, "1");
-  update({ doneHere: true, ended: true, early: [...new Set([...snapshot.early, CLOUD_WELCOME_DONE])] });
+  const hidden = snapshot.early.includes(CLOUD_SETUP_HIDDEN);
+  store(DONE_HERE, hidden ? CLOUD_SETUP_HIDDEN : "1");
+  update({ doneHere: true, ended: true });
 }
 export function forgetWelcomeDoneHere(): void {
   store(DONE_HERE, null);
@@ -106,11 +106,24 @@ export async function saveWelcomeHints(
   wait: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 ): Promise<boolean> {
   noteWelcomeHints(ids);
-  const hintsSeen = [...new Set([...(record?.hintsSeen ?? []), ...snapshot.early, ...ids])];
-  const put = () => api<ConfigStatus>("/api/config", { method: "PUT", body: JSON.stringify({ onboarding: { hintsSeen } }) });
+  const pending = snapshot.early;
+  const put = (seen: readonly string[]) => {
+    const hintsSeen = [...new Set([...seen, ...pending])];
+    return api<ConfigStatus>("/api/config", { method: "PUT", body: JSON.stringify({ onboarding: { hintsSeen } }) });
+  };
   try {
-    const config = await put().catch(async () => { await wait(WELCOME_SAVE_RETRY_MS); return put(); });
-    dispatch({ type: "configStatus", config });
+    const config = await put(record?.hintsSeen ?? []).catch(async (error: unknown) => {
+      if (!(error instanceof Error && "status" in error && error.status === 409)) throw error;
+      await wait(WELCOME_SAVE_RETRY_MS);
+      const current = await api<ConfigStatus>("/api/config");
+      const saved = current.onboarding;
+      if (!saved || !Array.isArray(saved.hintsSeen)) throw error;
+      if (pending.every((id) => saved.hintsSeen.includes(id))) return current;
+      return put(saved.hintsSeen);
+    });
+    const confirmed = config?.onboarding?.hintsSeen;
+    if (!Array.isArray(confirmed) || !pending.every((id) => confirmed.includes(id))) throw new Error("Unconfirmed welcome hints");
+    dispatch({ type: "welcomeHintsSaved", ids: pending });
     return true;
   } catch {
     if (ids.some((id) => ENDING.has(id))) keepWelcomeDoneHere();

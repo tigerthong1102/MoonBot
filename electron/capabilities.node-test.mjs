@@ -21,3 +21,15 @@ test("a remote server's page is told this computer offers no screen, voice or lo
   assert.equal(remote.host.homeDir, "");
   assert.notEqual(local.host.homeDir, "");
 });
+
+test("Mac App Store hides unsupported helpers and stays a local workspace", t => {
+  process.mas = true;
+  t.after(() => { delete process.mas; });
+  const capabilities = desktopCapabilities({ platform: "darwin", env: {}, packaged: true,
+    localConnection: { status: "ready", enabled: true } });
+  assert.equal(capabilities.remote, false);
+  for (const item of [capabilities.screenPreview, capabilities.dictation, capabilities.localComputer]) {
+    assert.equal(item.available, false);
+    assert.equal(item.reasonCode, "unsupported-platform");
+  }
+});

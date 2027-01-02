@@ -85,6 +85,19 @@ it("discards the polling grant on Change and never hides expiry", async () => {
   expect(await app.run("login", login)).toEqual({error:"deviceExpired"});
 });
 
+it.each(["email","password"])("allows manual %s re-entry only after an unconfirmed operation stays pending", async method => {
+  const {app,begin,requests}=setup([grant,...(method==="email"?[{success:true}]:[]),
+    Error("lost response"),{pending:true},{pending:true},{ok:true},approved]);
+  const input=method==="email"?login:{value:"fixture password",save:true};
+  await begin(method);
+  expect(await app.run("login",input)).toEqual({step:"pending"});
+  expect(await app.run("login",{save:true})).toEqual({step:"reenter"});
+  expect(requests.filter(r=>r.body.otp || r.body.password)).toHaveLength(1);
+  expect(await app.run("login",{save:true})).toEqual({error:"invalid"});
+  expect(await app.run("login",input)).toEqual({ok:true});
+  expect(requests.filter(r=>r.body.otp || r.body.password)).toHaveLength(2);
+});
+
 it("only rechecks the same grant after a dropped confirmation", async () => {
   const {app,begin,requests} = setup([grant,{success:true},Error("lost response"),{pending:true},approved]);
   await begin();

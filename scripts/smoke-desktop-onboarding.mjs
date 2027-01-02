@@ -1,4 +1,15 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { parse } from "yaml";
+
+export function baselineBrowser(root) {
+  const builder = parse(readFileSync(join(root, "electron-builder.yml"), "utf8"));
+  const destinations = builder.win.extraResources.map(resource => resource.to)
+    .filter(name => name === "browser-engine" || name === "browser-automation");
+  assert.equal(destinations.length, 1, "Expected exactly one Windows browser resource in the baseline");
+  return destinations[0];
+}
 
 export async function openConfiguredChat({ baseline, evaluate, until }) {
   if (baseline) {

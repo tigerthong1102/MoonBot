@@ -41,7 +41,7 @@ import { patchedGroups, roomAnswers, snapshotPatch } from "./room-frames";
 import { createdBotSnapshot } from "./created-bot-snapshot";
 import { attachPlaceTranscripts, type PlaceTranscript } from "./place-transcript";
 import { submitDecision, updateWorkDecision, type WorkDecision, type WorkDecisionUpdate } from "./work-decisions";
-import { isRecoveredPlaceBot, openCreatedWorkBot } from "./open-created-work-bot";
+import { isRecoveredPlaceBot, openCreatedWorkBot, trackWorkSource } from "./open-created-work-bot";
 import { savedStateAction, type SavedOwner, type SavedSnapshot } from "./saved-state";
 import { hydratedSelectedId, keepBotNavigation, keepGroupNavigation, navigatedSince, switchBotBranch, visibleMessages } from "./snapshot-navigation";
 export { visibleMessages } from "./snapshot-navigation";
@@ -367,7 +367,7 @@ function openedUnreadDivider(state: AppState, threadId: string, unread: boolean,
 import type { BrowserEngineSummary, BrowserProfile, ConfigStatus, ManagedPolicySummary, OpenAiCompatCustomHeadersSummary } from "./config-status"; import type { EngineCliReason } from "../../shared/engine-cli-reason";
 export type { BrowserEngineSummary, BrowserProfile, ConfigStatus, ManagedPolicySummary, OpenAiCompatCustomHeadersSummary };
 
-import { configStatusFromFrame, type ConfigStatusFrame } from "@/lib/config-status-frame";
+import { configStatusFromFrame, confirmWelcomeHints, dropsConfig, type ConfigStatusFrame } from "@/lib/config-status-frame";
 export { configStatusFromFrame, type ConfigStatusFrame };
 
 export type { EngineInstall } from "./engine-install";
@@ -602,6 +602,7 @@ export type Action =
   | { type: "setGroupHold"; groupId: string; botId: string; held: boolean }
   | { type: "instances"; instances: InstanceInfo[]; claudeSignIn?: ClaudeSignInWay }
   | { type: "configStatus"; config: ConfigStatus }
+  | { type: "welcomeHintsSaved"; ids: readonly string[] }
   | { type: "liveCall"; call: LiveCallState | null }
   /** Applied only if no live.call frame landed and no later lookup answered while it was out. */
   | { type: "liveCallLookup"; call: LiveCallState | null; since: number; seq: number }
@@ -805,10 +806,6 @@ function dismissOnboardingCard(state: AppState, botId: string): AppState {
 }
 
 export const CLOUD_LINK_SETTINGS = { type: "toggleAppSettings", open: true, section: "cloudAccount", cloudLink: true } as const satisfies Action;
-function dropsConfig(held: ConfigStatus | null, next: ConfigStatus): boolean {
-  return held !== null && Object.keys(next).length === 0 && Object.keys(held).length > 0;
-}
-
 export function reducer(state: AppState, action: Action): AppState { return olderThanHeld(state, action) ? state : capHeldInBackground(reduceApp(state, action), action); }
 function reduceApp(state: AppState, action: Action): AppState {
   const [newChatState, newChatOnly] = reduceNewChat(state, action); if (newChatOnly) return newChatState; state = newChatState;
@@ -980,6 +977,7 @@ function reduceApp(state: AppState, action: Action): AppState {
       const modelVariantSessions = Object.fromEntries(Object.entries(state.modelVariantSessions).filter(([, session]) => supported.has(session.instanceId)));
       return { ...state, instances: action.instances, instancesLoaded: true, modelVariantSessions, ...(action.claudeSignIn ? { claudeSignIn: action.claudeSignIn } : {}) };
     }
+    case "welcomeHintsSaved": return confirmWelcomeHints(state, action.ids);
     case "configStatus":
       if (dropsConfig(state.config, action.config)) return state;
       return sameJson(state.config, action.config) ? state : { ...state, config: action.config };
@@ -2002,7 +2000,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   });
   const [store] = useState(() => createAppStore<AppState, Action, ServerFrame>(reducer, withRememberedTrayPin(restoreBotSettingsSection(initialState))));
   const rawDispatch = store.dispatch, state = useSyncExternalStore(store.subscribe, store.getState, store.getState);
-  const stateRef = useRef(state), selectionRevision = useRef(0);
+  const stateRef = useRef(state), selectionRevision = useRef(0), bufferedFrames = useRef<ServerFrame[]>([]);
   stateRef.current = state;
   const showThreads = useShowThreads();
   const showThreadsRef = useRef(showThreads);
@@ -2372,24 +2370,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             selectionRevision.current++;
           }
           const navigationAtDecision = selectionRevision.current;
+          const current = () => { store.flushFrames(); return store.getState(); };
           let placeCurrent = action.type === "openCreatedWorkBot" ? beginPlaceSelection() : undefined;
-          const isCurrent = () => selectionRevision.current === navigationAtDecision && (!placeCurrent || placeCurrent());
+          const { isCurrent, isOpen, finish } = trackWorkSource(current, action, bufferedFrames.current, threadOf, () => selectionRevision.current === navigationAtDecision && (!placeCurrent || placeCurrent()));
           const openCreated = (id: string, targetThreadId?: string, signal?: AbortSignal) => openCreatedWorkBot(id, {
-            sourceThreadId: action.threadId, targetThreadId, isCurrent, state: () => stateRef.current, current: store.getState,
+            sourceThreadId: action.threadId, targetThreadId, isCurrent, state: () => stateRef.current, current,
             dispatch: rawDispatch, withTaskWrites, signal,
           });
           if (action.type === "openCreatedWorkBot") {
-            const settle = (opened: boolean) => isCurrent() ? action.onSettled(opened) : action.onSettled(false, "overtaken");
-            void openCreated(action.id, action.targetThreadId, action.signal).then(
-              () => settle(!action.signal.aborted && store.getState().selectedId === action.id &&
-                (!action.targetThreadId || store.getState().bots.some(bot => bot.id === action.id && bot.threadId === action.targetThreadId))),
-              () => settle(false),
-            ).finally(() => placeCurrent?.finish());
+            const settle = (openedThread?: string) => {
+              if (openedThread ? isOpen(action.id, openedThread) : isCurrent()) action.onSettled(!!openedThread && !action.signal.aborted);
+              else action.onSettled(false, "overtaken");
+            };
+            void openCreated(action.id, action.targetThreadId, action.signal).then(settle, () => settle())
+              .finally(() => { finish(); placeCurrent?.finish(); });
             break;
           }
           void submitDecision(action, {
-            current: store.getState, dispatch: rawDispatch, showError,
-            openCreated,
+            current, dispatch: rawDispatch, showError, openCreated: async (id, thread) => { await openCreated(id, thread); },
             prepare: async () => {
               if (action.openCreatedBot && action.behavior === "allow") placeCurrent = beginPlaceSelection();
               await waitForExecutionSettings(executionBotsBeforeAction, action.threadId);
@@ -2403,7 +2401,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
                 });
               }
             },
-          }).finally(() => placeCurrent?.finish());
+          }).finally(() => { finish(); placeCurrent?.finish(); });
           break;
         }
         case "answerCard": {
@@ -2904,13 +2902,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
       const generation = ++refresh.generation;
       const version = refresh.version;
+      const configAtStart = part.key === "config" ? store.getState().config : undefined;
       refresh.updates = part.key === "config" || part.key === "instances" ? null : [];
       try {
         const apply = await part.request();
         if (!alive) return;
         store.flushFrames();
         if (!alive || refresh.generation !== generation) return;
-        if (refresh.version !== version && !refresh.updates) {
+        if ((refresh.version !== version && !refresh.updates) || (part.key === "config" && configAtStart !== store.getState().config)) {
           schedulePeripheralRetry(part);
           return;
         }
@@ -2967,7 +2966,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     let hydrated = false;
     let hydrationPromise: Promise<boolean> | null = null;
     let rehydrateRequested = false;
-    const pendingFrames: ServerFrame[] = [];
+    const pendingFrames: ServerFrame[] = bufferedFrames.current = [];
     let handleFrame: (frame: ServerFrame) => void;
     const hydrate = (): Promise<boolean> => {
       if (hydrationPromise) {

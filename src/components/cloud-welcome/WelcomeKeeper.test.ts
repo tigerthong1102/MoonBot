@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { createElement, Fragment } from "react";
+import { act, createElement, Fragment } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -36,7 +36,7 @@ vi.mock("@/components/EngineSetup", () => ({ EngineSetup: () => null }));
 vi.mock("@/components/TeamLibraryPanel", () => ({ TeamLibraryPanel: () => null }));
 import { CloudWelcome } from "./CloudWelcome";
 import { WelcomeKeeper } from "./WelcomeKeeper";
-import { resetCloudWelcome, useCloudWelcome } from "@/lib/cloud-welcome";
+import { resetCloudWelcome, saveWelcomeHints, useCloudWelcome } from "@/lib/cloud-welcome";
 
 const owner = { hosted: false, canSave: true, cloudHome: true };
 
@@ -89,6 +89,41 @@ afterEach(() => {
 });
 
 describe("an end of the welcome kept on this device", () => {
+  it.each(["cloud-welcome-done", "cloud-setup-hidden"])("checks %s before retrying after a lost write confirmation", async (end) => {
+    resetCloudWelcome();
+    fixture.api.mockImplementationOnce(async () => {
+      server.onboarding.hintsSeen = [end];
+      throw new Error("Interrupted response");
+    });
+    expect(await saveWelcomeHints(fixture.state.config.onboarding, [end], fixture.dispatch, async () => {})).toBe(false);
+    flushSync(() => root.render(createElement(Harness)));
+    await vi.waitFor(() => expect(localStorage.getItem("omb.cloudWelcome.done")).toBeNull());
+    expect(fixture.api.mock.calls.map(([, init]: [string, RequestInit?]) => init?.method ?? "GET")).toEqual(["PUT", "GET"]);
+  });
+
+  it.each([{}, { hintsSeen: ["cloud-welcome-done"] }])("retains Hide when a refresh or save lacks confirmation", async (onboarding) => {
+    localStorage.setItem("omb.cloudWelcome.done", "cloud-setup-hidden");
+    resetCloudWelcome();
+    fixture.api.mockResolvedValue({ onboarding });
+    await act(async () => root.render(createElement(Harness)));
+    expect(fixture.api.mock.calls.map(([, init]: [string, RequestInit?]) => init?.method ?? "GET"))
+      .toEqual("hintsSeen" in onboarding ? ["GET", "PUT"] : ["GET"]);
+    expect(localStorage.getItem("omb.cloudWelcome.done")).toBe("cloud-setup-hidden");
+  });
+
+  it("preserves Hide setup across a restart when only Done reached the Cloud", async () => {
+    resetCloudWelcome();
+    server.onboarding.hintsSeen = ["cloud-welcome-done"];
+    fixture.state.config = structuredClone(server);
+    fixture.api.mockRejectedValueOnce(new Error("offline"));
+    expect(await saveWelcomeHints(server.onboarding, ["cloud-setup-hidden"], fixture.dispatch, async () => {})).toBe(false);
+    resetCloudWelcome();
+    flushSync(() => root.render(createElement(Harness)));
+    await vi.waitFor(() => expect(localStorage.getItem("omb.cloudWelcome.done")).toBeNull());
+    expect(server.onboarding.hintsSeen).toContain("cloud-setup-hidden");
+    expect(server.onboarding.hintsSeen).toContain("cloud-welcome-done");
+  });
+
   it("keeps the welcome away, reaches the Cloud's record when it can, and is then let go", async () => {
     localStorage.setItem("omb.cloudWelcome.done", "1");
     resetCloudWelcome();

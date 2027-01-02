@@ -15,7 +15,7 @@ import { fileSha256 } from "./package-payload.mjs";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const blockExternalHosts = "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost";
 const read = file => JSON.parse(readFileSync(file, "utf8"));
-const archiveFor = app => process.platform === "darwin"
+export const archiveFor = app => process.platform === "darwin"
   ? path.join(app, "Contents", "Resources", "app.asar")
   : path.join(path.dirname(app), "resources", "app.asar");
 
@@ -32,6 +32,42 @@ export async function installedAccount(archive, env = process.env) {
     issuer,
     asarSha256: await fileSha256(archive),
   };
+}
+
+function chatStage() {
+  if (!window.ogb?.getCapabilities) return "preload";
+  if (document.readyState !== "complete") return "document";
+  if (document.querySelector("[data-welcome]")) return "welcome";
+  if (!document.querySelector("[data-startupbot-avatar]")) return "avatar";
+  if (![...document.querySelectorAll("textarea")].some(input => input.getClientRects().length && !input.disabled)) return "composer";
+  return document.fonts.status === "loaded" ? "ready" : "fonts";
+}
+
+const chatReadyExpression = "(" + chatStage.toString() + ")()";
+
+export async function chatFrameReady(cdp, evaluate, stage = () => {}) {
+  const ready = async phase => {
+    stage(phase + " evaluation");
+    const value = await evaluate(chatReadyExpression);
+    stage(phase + " " + value);
+    return value === "ready";
+  };
+  if (!await ready("before frame")) return false;
+  stage("focus");
+  await cdp("Page.bringToFront");
+  stage("capture");
+  await cdp("Page.captureScreenshot", { format: "png", clip: { x: 0, y: 0, width: 1, height: 1, scale: 1 } });
+  return ready("after frame");
+}
+
+export async function waitForChatFrame(until, cdp, evaluate, legacyWelcome = false) {
+  if (legacyWelcome) return until(() => evaluate("Boolean(window.ogb?.getCapabilities && document.readyState === 'complete')"), "the preload bridge");
+  let stage = "start";
+  try {
+    await until(() => chatFrameReady(cdp, evaluate, value => { stage = value; }), "a usable chat");
+  } catch (error) {
+    throw new Error(error.message + " (last stage: " + stage + ")", { cause: error });
+  }
 }
 
 export async function checkAccountBridge(account, evaluate) {
@@ -62,10 +98,10 @@ export async function checkAccountBridge(account, evaluate) {
   return { ...result, invalidEmailRejected: true, ...(account.direct && { cancellation: "cancelled" }) };
 }
 
-export function checkSmokeNetwork(account, report, netLog, evidence) {
+export function checkSmokeNetwork(account, report, netLog, evidence, phase = "launch") {
   const log = read(netLog);
   const network = desktopSmokeNetwork(log);
-  writeFileSync(path.join(evidence, "chromium-network.json"), JSON.stringify(network, null, 2) + "\n");
+  writeFileSync(path.join(evidence, phase === "restart" ? "chromium-restart-network.json" : "chromium-network.json"), JSON.stringify(network, null, 2) + "\n");
   if (process.platform === "darwin") assert.equal(network.faviconRequests, 0, "Service badges requested an external favicon");
   if (account?.issuer) {
     report.account.issuerRequests = log.events.filter(event =>

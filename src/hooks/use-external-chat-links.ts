@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { openChatLink } from "@/components/ThreadRefs";
 import { connectorLinkTarget, shopSearchFromLink } from "@/lib/business-link";
 import { watchProfileLinks } from "@/lib/leave-business-profile";
+import { replaceUrl } from "@/lib/replace-url";
 import { useShowThreads } from "@/lib/thread-preferences";
 import { takeThreadLinkFromLocation } from "@/lib/thread-refs";
 import { openThread, type Action, type AppState, type ThreadTarget } from "@/state/store";
@@ -21,34 +22,33 @@ export function useExternalChatLinks(source: ExternalLinkSource, dispatch: (acti
   const [link, setLink] = useState<string | null>(null);
   const showThreads = useShowThreads();
   const hydrated = source.hydrated === true;
-  const allowApps = !!openApp;
+  const enterApp = import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && hydrated ? openApp : undefined;
   useEffect(() => {
     const fromAddress = takeThreadLinkFromLocation();
     if (fromAddress) setLink(fromAddress);
     if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1") return window.ogb?.onChatLink?.(setLink);
-    return watchProfileLinks(hash => !!conversationId(hash) || (allowApps && !!appSearch(hash)), setLink);
-  }, [allowApps]);
+    return watchProfileLinks(hash => !!conversationId(hash) || !!(enterApp && appSearch(hash)), hash => {
+      const search = hash && enterApp && appSearch(hash);
+      if (!search || !enterApp) return setLink(hash);
+      replaceUrl(window.location.pathname + window.location.search);
+      setLink(null);
+      enterApp(search);
+    });
+  }, [enterApp]);
   useEffect(() => {
     if (!link || !hydrated) return;
     const state = readState(source);
     const conversation = import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && conversationId(link);
-    if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && link.startsWith("#")) {
-      if (window.location.hash !== link || (conversation && !state.config?.profile?.email)) return;
-      const search = openApp && appSearch(link);
-      if (!conversation && !search) return;
-      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
-      if (search && openApp) {
-        setLink(null);
-        openApp(search);
-        return;
-      }
+    if (conversation) {
+      if (!state.config?.profile?.email || window.location.hash !== link) return;
+      replaceUrl(window.location.pathname + window.location.search);
     }
     setLink(null);
     if (state.appSettingsOpen) dispatch({ type: "toggleAppSettings", open: false });
     if (state.shortcutsOpen) dispatch({ type: "toggleShortcuts", open: false });
     if (conversation) openThread(dispatch, { botId: "", threadId: conversation }, state, showThreads);
     else openChatLink(dispatch, link, state, showThreads);
-  }, [link, hydrated, source, showThreads, dispatch, openApp]);
+  }, [link, hydrated, source, showThreads, dispatch]);
 }
 
 /** A click on a notification main showed brought this page up, maybe a page just loaded for it. */

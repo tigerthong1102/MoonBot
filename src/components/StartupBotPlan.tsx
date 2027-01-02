@@ -1,8 +1,9 @@
+import { PlanAllowanceMeter } from "./PlanAllowanceMeter";
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
-import { autoRoute, modelMatcher, modelSearchHint, planEndLabel, planNames, planRemaining, popularModels, rankedModels } from "./paid-models";
+import { autoRoute, modelMatcher, modelSearchHint, planEndLabel, planNames, popularModels, rankedModels } from "./paid-models";
 import { BrowserPlanLinks, type BrowserPlanEntry } from "./BrowserPlanLinks";
 import { usePlanComposerFiles } from "./PlanComposerFiles";
-import { ArrowLeftRight, ArrowUp, Search, X, Plus, ChevronDown, Check, Clock3, Copy, Sparkles, Square } from "lucide-react";
+import { ArrowLeftRight, ArrowUp, Search, X, Plus, ChevronDown, ChevronRight, Check, Clock3, Copy, Sparkles, Square } from "lucide-react";
 import { createPortal } from "react-dom";
 import { randomUuid } from "@/lib/random-uuid";
 import { useCopyFeedback } from "@/lib/copy-text";
@@ -108,17 +109,15 @@ function AnswerTools({answer,first,total}:{answer:string;first:number;total:numb
   </div>;
 }
 
-function PlanAllowance({plan, reserved, showTitle = true}: {plan: Plan; reserved: boolean; showTitle?: boolean}) {
+function PlanAllowance({plan, reserved, showTitle = true, opensDialog = false}: {plan: Plan; reserved: boolean; showTitle?: boolean; opensDialog?: boolean}) {
   const locale = intlLocale();
   const date = (at: number) => new Date(at).toLocaleString(locale, {dateStyle:"medium", timeStyle:"short"});
-  const caption = t("paidChat.remaining");
   return <span className="flex min-w-0 flex-col gap-2 text-start text-sm [overflow-wrap:anywhere]">
-    {showTitle && <b>{t("paidChat.planTitle", {plan:planNames[plan.plan]})}</b>}
-    <span className="flex flex-wrap justify-between gap-x-3 gap-y-1">
-      <span>{caption}</span>
-      <bdi className="font-semibold tabular-nums">{reserved ? t("paidChat.updating") : planRemaining(plan.remaining, locale, "percent")}</bdi>
-    </span>
-    <progress className="block h-2 w-full accent-accent" max={100} value={reserved ? undefined : plan.remaining} aria-label={caption}/>
+    {showTitle && <span className="flex items-center justify-between gap-2">
+      <b>{t("paidChat.planTitle", {plan:planNames[plan.plan]})}</b>
+      {opensDialog && <ChevronRight aria-hidden size={16} className="shrink-0 text-ink-secondary rtl:rotate-180"/>}
+    </span>}
+    <PlanAllowanceMeter remaining={reserved ? undefined : plan.remaining}/>
     <span className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs text-ink-secondary">
       {!!plan.next && plan.next < plan.ends && <span>{t("paidChat.resets")} · {date(plan.next)}</span>}
       <span>{t(planEndLabel(plan.autoRenew))} · {date(plan.ends)}</span>
@@ -420,7 +419,7 @@ export function StartupBotPlan({detail=false,home=false,verifyOnSignIn=false,onM
   const badge=<button type="button" data-startupbot-plan={plan.plan} aria-label={detail ? undefined : t("paidChat.planLabel",{plan:title})} aria-haspopup="dialog"
       className={detail?"flex w-full min-w-0 flex-col items-stretch gap-2 rounded-xl border border-hairline bg-card p-4 text-start text-sm [overflow-wrap:anywhere]":"inline-flex min-h-11 md:min-h-8 shrink-0 items-center rounded-full bg-ink/[0.065] px-2.5 text-[13px] font-semibold text-ink hover:bg-ink/10"}
       onClick={openPlan}>
-      {detail ? <PlanAllowance plan={plan} reserved={reserved}/> : title}
+      {detail ? <PlanAllowance plan={plan} reserved={reserved} opensDialog/> : title}
     </button>;
   const waiting = reserved;
   const note = waiting?t("paidChat.reserved"):backup&&depleted&&plan.exhausted?t("paidChat.newWorkspace"):depleted?t("paidChat.exhausted"):"";

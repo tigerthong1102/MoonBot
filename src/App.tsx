@@ -93,6 +93,7 @@ import { useSwitchHold } from "@/hooks/use-switch-hold";
 import { usePrefetchedSwitch, useReadAhead } from "@/state/use-thread-prefetch";
 import { usePhoneBack } from "@/hooks/use-phone-back";
 import { useRememberedSidePanel } from "@/hooks/use-remembered-side-panel";
+import { useStableCallback } from "@/hooks/use-stable-callback";
 import { closeSidePanels } from "@/lib/page-open";
 import { phoneBackStep, phoneBackSteps } from "@/lib/phone-back";
 import { useDesktopNotificationOpens, useExternalChatLinks } from "@/hooks/use-external-chat-links"; import { useNewBotFromOtherPlace } from "@/lib/places-together"; import { isPlaceId } from "@/lib/place-chat"; import { PlaceChatKeeper, PlacedBotPanel } from "@/components/PlacedBotMenu";
@@ -205,10 +206,11 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   useConnectLink(dispatch, Boolean(config?.team));
   const [shopLinkVersion,setShopLinkVersion] = useState(0);
   const linksReady = hydrated && (import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1" || config != null);
-  useExternalChatLinks({ hydrated: linksReady, read: store.state }, dispatch, remoteClient ? undefined : search => {
+  const openLinkedApp = useStableCallback((search: string) => {
     setShopLinkVersion(version => version + 1);
     dispatch({ type: "togglePlugins", open: true, surface: "apps", search });
   });
+  useExternalChatLinks({ hydrated: linksReady, read: store.state }, dispatch, remoteClient ? undefined : openLinkedApp);
   useDesktopNotificationOpens({ hydrated, read: store.state }, dispatch);
   useNewBotFromOtherPlace(hydrated === true, useCallback(() => dispatch({ type: "newBot" }), [dispatch]));
   usePresence({ hydrated, language: config?.language, read: store.state }, dispatch);

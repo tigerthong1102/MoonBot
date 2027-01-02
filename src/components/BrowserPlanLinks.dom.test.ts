@@ -47,7 +47,9 @@ it.each(["en", "vi"] as const)("shows the verified %s allowance and the reset in
   const summary = document.querySelector('[data-startupbot-plan="pro"]')!;
   expect(summary.querySelector("progress")?.value).toBe(37);
   expect(summary.textContent).toContain(t("paidChat.resets"));
-  expect(summary.textContent).toContain(t("paidChat.remaining"));
+  expect(summary.textContent).toContain(t("settings.plan.thisWeek"));
+  expect(summary.querySelector("progress")?.getAttribute("aria-label")).toBe(t("paidChat.remaining"));
+  expect(summary.querySelector("progress")?.getAttribute("aria-valuetext")).toBe(t("planUsage.left", {remaining:"37"}));
   expect(summary.textContent).not.toContain(plan.email);
   expect(document.querySelector("dialog")).toBeNull();
   expect(serverFetch).toHaveBeenCalledTimes(1);

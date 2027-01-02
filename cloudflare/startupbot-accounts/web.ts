@@ -788,6 +788,7 @@ async function api(path, body, guard = true) {
   if (guard) current(epoch);
   if (portal && data?.error==="account_changed") { exitPortal();throw staleOperation; }
   if (!r.ok) {
+    data ??= {};
     if (data.error==="mail_unavailable")
       throw Error(t("We couldn't send the email. Try again in a minute.","Chưa gửi được email. Vui lòng thử lại sau một phút."));
     if (staffConsole && (body?.action==="unlock" || body?.action==="sendCode"))
@@ -819,6 +820,10 @@ async function api(path, body, guard = true) {
       const error = Error(t("Sign in again to make this change.", "Hãy đăng nhập lại để thực hiện thay đổi này."));
       error.reauthenticate = true;
       throw error;
+    }
+    if (portal && path==="/v1/referrals") {
+      const [retry,later]=portal.problems[body?.lang] ?? portal.problems[portal.lang];
+      throw Error(r.status===429 ? later : retry);
     }
     if (r.status === 429)
       throw Error(

@@ -1038,6 +1038,37 @@ test("personal and staff dashboards keep their route and localized sign out acro
   }
 });
 
+test("editor failures follow the selected dashboard language, including rate limits and reauthentication",async()=>{
+  let failure=500;
+  const f=await fixture((_,body)=>{
+    if(body.action==="enter") return {data:{proof:"fixture"}};
+    if(body.action==="editCopy") return {status:failure,data:{error:failure===409?"reauthenticate":"failed"}};
+    const id=body.lang as keyof typeof labels;
+    const {dir,tag}=editions.find(row=>row.id===id)!;
+    return {data:{role:"owner",permissions:Object.keys(rules),editor:editorLabels[id],rows:[],dir,tag,
+      labels:{...labels[id],staff:teamText[id],close:"Close"}}};
+  },"",{portal:true,linked:true,lang:"vi",browserLanguage:"vi"});
+  try {
+    const doc=f.window.document;
+    for(const {id} of editions) {
+      const key=id as keyof typeof methods;
+      const picker=doc.querySelector<HTMLSelectElement>("#ref-locale select")!;
+      picker.value=id;
+      picker.dispatchEvent(new f.window.Event("change"));
+      await f.window.happyDOM.waitUntilComplete();
+      const section=Array.from(doc.querySelectorAll("details")).find(el=>el.textContent.includes(editorLabels[key][0]))!;
+      for (const [status,text] of [[500,methods[key][4]],[429,factors[key][3]],[409,teamText[key].again]] as const) {
+        failure=status;
+        section.open=true;
+        await f.window.happyDOM.waitUntilComplete();
+        assert.equal(section.querySelector("[role=status]")?.textContent,text,id+" "+status);
+        section.open=false;
+        await f.window.happyDOM.waitUntilComplete();
+      }
+    }
+  } finally {await f.close();}
+});
+
 test("owners preview localized invitation text and explicitly publish or restore it",async()=>{
   assert.deepEqual(Object.keys(editorLabels).sort(),editions.map(e=>e.id).sort());
   for (const row of Object.values(editorLabels)) {

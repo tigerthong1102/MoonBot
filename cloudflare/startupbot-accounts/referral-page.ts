@@ -19,7 +19,9 @@ export function portalPage(view:Portal) {
     close:edition.strings.close,tag:edition.tag,dir:edition.dir,
     email:factors[language][4],factor:factors[language][5],method:methods[language]} : undefined;
   const signOut=view.linked ? logout : undefined;
-  const config=JSON.stringify({...view,lang:edition.id,prompt,signOut}).replaceAll("<","\\u003c");
+  const problems=Object.fromEntries(Object.entries(methods).map(([id,labels])=>
+    [id,[labels[4],factors[id as keyof typeof factors][3]]]));
+  const config=JSON.stringify({...view,lang:edition.id,prompt,signOut,problems}).replaceAll("<","\\u003c");
   const staff=view.admin ? controlScript+editorScript+"\nconst permissionRules="+JSON.stringify(rules)+";\n" : "";
   return accountPage({styles:view.admin ? controlStyles+editorStyles : "",script:
     "const portal="+config+";\n"+staff+portalScript});

@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
+import { baselineCommit, baselineImages, sanitizedUpgradeFailure, validateMacUpgradeHost, verifyUpgradeResult } from "./smoke-macos-upgrade.mjs";
+import { macUpgradeIsolation } from "./smoke-desktop-fixture.mjs";
 
 const read = (file: string) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
 
@@ -74,6 +76,81 @@ describe("StartupBot internal distribution boundary", () => {
     expect(uploads.map((step: { with: { path: string } }) => step.with.path)).toEqual(["release/downloads/arm64/", "release/downloads/x64/"]);
     expect(uploads.every((step: { with: { "compression-level": number } }) => step.with["compression-level"] === 0)).toBe(true);
     expect(workflow.jobs.windows.steps.find((step: { name?: string }) => step.name === "Install EXE and test the installed application").run).toContain("package-payload.mjs");
+  });
+
+  it("opts in to a native Mac upgrade without publishing a copied profile or changing existing gates", () => {
+    const workflow = parse(read(".github/workflows/package-linux.yml"));
+    expect(workflow.on.workflow_dispatch.inputs.macos_upgrade).toMatchObject({ type: "boolean", default: false, required: false });
+    const steps = workflow.jobs.macos.steps;
+    const checkout = steps.find((step: { with?: { path?: string } }) => step.with?.path === ".mac-upgrade-baseline");
+    expect(checkout.if).toBe("inputs.macos_upgrade");
+    expect(checkout.with).toMatchObject({ ref: baselineCommit, "persist-credentials": false });
+    const upgrade = steps.findIndex((step: { run?: string }) => step.run === "node scripts/smoke-macos-upgrade.mjs");
+    expect(steps[upgrade].if).toBe("inputs.macos_upgrade");
+    expect(steps[upgrade].env).toEqual({ MAC_UPGRADE_HEAD: "${{ steps.desktop_checkout.outputs.commit }}",
+      MAC_UPGRADE_REQUESTED_HEAD: "${{ inputs.ref }}", MAC_UPGRADE_WORKFLOW_HEAD: "${{ github.sha }}",
+      MAC_UPGRADE_DESKTOP: "${{ inputs.desktop }}", MAC_UPGRADE_DESKTOP_OS: "${{ inputs.desktop_os }}", MAC_UPGRADE_MOBILE: "${{ inputs.mobile }}" });
+    expect(upgrade).toBeGreaterThan(steps.findIndex((step: { run?: string }) => step.run?.includes("smoke-packaged-server.mjs")));
+    expect(upgrade).toBeLessThan(steps.findIndex((step: { run?: string }) => step.run?.includes("internal-build-metadata.mjs")));
+    expect(JSON.stringify(workflow.jobs["windows-upgrade"])).not.toContain("macos_upgrade");
+    const script = read("scripts/smoke-macos-upgrade.mjs");
+    expect(script).toContain("release/internal/smoke/macos-upgrade.json");
+    expect(script).not.toContain("--baseline-scratch");
+    expect(script).not.toContain("actions/upload-artifact");
+  });
+
+  it.each(["x64", "arm64"] as const)("requires exact hosted candidate, native architecture and a pinned baseline (%s)", arch => {
+    const head = "2".repeat(40);
+    const env = { GITHUB_ACTIONS: "true", RUNNER_ENVIRONMENT: "github-hosted", RUNNER_OS: "macOS", GITHUB_REPOSITORY: "tigerthong1102/MoonBot",
+      RUNNER_ARCH: arch === "x64" ? "X64" : "ARM64", MAC_UPGRADE_HEAD: head, MAC_UPGRADE_REQUESTED_HEAD: head, MAC_UPGRADE_WORKFLOW_HEAD: head,
+      MAC_UPGRADE_DESKTOP: "true", MAC_UPGRADE_DESKTOP_OS: "macos", MAC_UPGRADE_MOBILE: "false" };
+    expect(validateMacUpgradeHost(env, "darwin", arch, head)).toEqual(baselineImages[arch]);
+    expect(baselineImages[arch]).toEqual(arch === "x64" ? {
+      arch: "x86_64", bytes: 248455273, sha256: "37529d1b97c7ebe0be607d7d469de8d584babbccbcd20068a89b4b6a0e6be3ab",
+    } : { arch: "arm64", bytes: 233747088, sha256: "f9d495852733b9cc84ff6bde5d05dd98bbdafe982ad1ae2b2c7b1ff69731c080" });
+    for (const override of [{ RUNNER_ENVIRONMENT: "self-hosted" }, { GITHUB_REPOSITORY: "other/MoonBot" }, { MAC_UPGRADE_REQUESTED_HEAD: "" },
+      { MAC_UPGRADE_HEAD: "3".repeat(40) }, { MAC_UPGRADE_WORKFLOW_HEAD: "3".repeat(40) }, { RUNNER_ARCH: "X86" },
+      { MAC_UPGRADE_DESKTOP: "false" }, { MAC_UPGRADE_DESKTOP_OS: "all" }, { MAC_UPGRADE_MOBILE: "true" }]) {
+      expect(() => validateMacUpgradeHost({ ...env, ...override }, "darwin", arch, head)).toThrow();
+    }
+    expect(() => validateMacUpgradeHost(env, "linux", arch, head)).toThrow();
+  });
+
+  it("reports only allowlisted diagnostics without logging arbitrary profile or credential text", () => {
+    const secret = "untrusted credential text";
+    expect(sanitizedUpgradeFailure({ stderr: "Timed out waiting for the restored appearance choice: " + secret, status: 1, code: "ERR_ASSERTION" }))
+      .toEqual({ assertion: false, exitStatus: 1, code: "ERR_ASSERTION", signal: null, waiting: "the restored appearance choice" });
+    expect(JSON.stringify(sanitizedUpgradeFailure({ message: secret, stderr: secret, code: secret, signal: secret }))).not.toContain(secret);
+  });
+
+  it("requires both real restart receipts to preserve the baseline state", () => {
+    const expected = { messageId: "fixture-message" };
+    const restart = { status: "PASS", sameBotAndThread: true, workRequestId: expected.messageId, noReplayObservedMs: 3000,
+      fileRetained: true, fullAccessRetained: true, theme: "PASS", workspace: "PASS" };
+    const result = { status: "PASS", first: restart, second: restart };
+    expect(() => verifyUpgradeResult(result, expected)).not.toThrow();
+    for (const key of Object.keys(restart)) {
+      for (const phase of ["first", "second"]) {
+        expect(() => verifyUpgradeResult({ ...result, [phase]: { ...restart, [key]: null } }, expected)).toThrow();
+      }
+    }
+    expect(() => verifyUpgradeResult({ ...result, second: null }, expected)).toThrow();
+    expect(() => verifyUpgradeResult(result, { messageId: "" })).toThrow();
+  });
+
+  it("uses mocked Keychain and disables telemetry only for the isolated Mac upgrade", () => {
+    expect(macUpgradeIsolation({}, "darwin")).toEqual({ args: [], env: {} });
+    expect(() => macUpgradeIsolation({ OMB_MAC_UPGRADE_QA: "1" }, "darwin")).toThrow();
+    const env = { OMB_MAC_UPGRADE_QA: "1", GITHUB_ACTIONS: "true", RUNNER_ENVIRONMENT: "github-hosted", CI: "true",
+      OMB_MAC_UPGRADE_ROOT: "/fixture", HOME: "/fixture/home", TMPDIR: "/fixture/tmp", SECRET: "not forwarded" };
+    const isolated = macUpgradeIsolation(env, "darwin");
+    expect(isolated.args).toContain("--use-mock-keychain");
+    expect(isolated.stageRoot).toBe("/fixture/tmp");
+    expect(isolated.env).toMatchObject({ DO_NOT_TRACK: "1", OMB_TELEMETRY: "0", OMB_DAILY_CHECKIN: "0",
+      STARTUPBOT_ANALYTICS_EXCLUDE: "1", OMB_DISABLE_ANNOUNCEMENTS: "1", OMB_DISABLE_MODEL_MANIFEST_FETCH: "1" });
+    expect(isolated.env).not.toHaveProperty("SECRET");
+    expect(() => macUpgradeIsolation({ ...env, HOME: "/Users/runner" }, "darwin")).toThrow();
+    expect(() => macUpgradeIsolation(env, "win32")).toThrow();
   });
 
   it("uses independent identity and the supplied logo without changing upstream attribution", () => {

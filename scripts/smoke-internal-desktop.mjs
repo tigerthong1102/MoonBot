@@ -7,7 +7,7 @@ import { spawn, execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { createDesktopSmokeFixture, freePort, freePortExcept, removeDesktopSmokeFixture } from "./smoke-desktop-fixture.mjs";
+import { createDesktopSmokeFixture, freePort, freePortExcept, macUpgradeIsolation, removeDesktopSmokeFixture } from "./smoke-desktop-fixture.mjs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
@@ -53,7 +53,7 @@ assert.deepEqual(
   readFileSync(path.join(root, "third_party", "cua-driver", "LICENSE.md")),
   "The installed Cua Driver notice must match the pinned upstream license",
 );
-const fixture = createDesktopSmokeFixture(values);
+const isolation = macUpgradeIsolation(), fixture = createDesktopSmokeFixture(values);
 const home = path.join(fixture, "home");
 const data = path.join(home, ".startupbot");
 const profile = path.join(fixture, "electron-profile");
@@ -98,8 +98,8 @@ const env = { PATH: process.env.PATH, HOME: mac ? process.env.HOME : home, USERP
   APPDATA: path.join(home, "AppData", "Roaming"), LOCALAPPDATA: path.join(home, "AppData", "Local"),
   XDG_CONFIG_HOME: path.join(home, ".config"), XDG_CACHE_HOME: path.join(home, ".cache"),
   OMB_COMPANION_DIR: path.join(fixture, "phones"), OMB_COMPANION_BONJOUR: "0", OMB_DATA_DIR: data, OMB_SMOKE_HOME: home, OMB_PORT: String(port), OMB_WEBHOOK_PORT: String(webhook),
-  STARTUPBOT_CLAUDE_AGENT_SDK_DIR: legacyWelcome ? path.join(root, "node_modules", "@anthropic-ai", "claude-agent-sdk") : desktopSmokeClaudeSdk(root),
-  OMB_SMOKE_TEST: "1", OMB_SMOKE_KEEP_OPEN: "1", OMB_SMOKE_CUA: "0",
+  STARTUPBOT_CLAUDE_AGENT_SDK_DIR: legacyWelcome ? path.join(root, "node_modules", "@anthropic-ai", "claude-agent-sdk") : desktopSmokeClaudeSdk(root, isolation.stageRoot),
+  OMB_SMOKE_TEST: "1", OMB_SMOKE_KEEP_OPEN: "1", OMB_SMOKE_CUA: "0", ...isolation.env,
   ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot, WINDIR: process.env.SystemRoot } : {}),
   ...(process.env.TEMP ? { TEMP: process.env.TEMP, TMP: process.env.TEMP } : {}),
 };
@@ -108,7 +108,7 @@ const args = [`--user-data-dir=${profile}`, `--remote-debugging-port=${debug}`, 
 if (inspect) args.push(`--inspect=127.0.0.1:${inspect}`);
 const netLog = path.join(fixture, "chromium-netlog.json");
 if (mac || account?.issuer) args.push(`--log-net-log=${netLog}`);
-args.push(blockExternalHosts);
+args.push(blockExternalHosts, ...isolation.args);
 const child = spawn(executable, args, { cwd: fixture, env, stdio: ["ignore", "pipe", "pipe"] });
 let output = "";
 const launchLog = path.join(evidence, "desktop-smoke.log");

@@ -29,9 +29,9 @@ function installedClosure(root) {
   return packages;
 }
 
-export function desktopSmokeClaudeSdk(root) {
+export function desktopSmokeClaudeSdk(root, stageRoot = userInfo().homedir) {
   const spec = runtimes.claude;
-  const stage = mkdtempSync(join(userInfo().homedir, ".startupbot-package-sdk-"));
+  const stage = mkdtempSync(join(stageRoot, ".startupbot-package-sdk-"));
   process.once("exit", () => rmSync(stage, { recursive: true, force: true, maxRetries: 3 }));
   assertPrivateAncestors(stage);
   const packages = installedClosure(root);

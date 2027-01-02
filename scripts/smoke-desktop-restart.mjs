@@ -6,6 +6,7 @@ import { createConnection, createServer } from "node:net";
 import path from "node:path";
 import { blockExternalHosts, waitForChatFrame, checkAccountBridge, checkSmokeNetwork } from "./desktop-account-smoke.mjs";
 import { smokeWindowsQuit } from "./smoke-windows-quit.mjs";
+import { macUpgradeIsolation } from "./smoke-desktop-fixture.mjs";
 
 async function freePort() {
   const server = createServer();
@@ -55,7 +56,7 @@ export async function smokeDesktopRestart({ account, executable, profile, fixtur
   const promptsBeforeRestart = readFileSync(prompts, "utf8");
   assert(promptsBeforeRestart.split("\n").filter(Boolean).map(line => JSON.parse(line)).some(prompt => JSON.stringify(prompt).includes(workMessage)), "The original work must have reached the provider");
   const args = [`--user-data-dir=${profile}`, `--remote-debugging-port=${debug}`, "--remote-debugging-address=127.0.0.1", "--no-first-run"];
-  args.push(blockExternalHosts);
+  args.push(blockExternalHosts, ...macUpgradeIsolation().args);
   const netLog = path.join(fixture, `chromium-restart-${debug}.json`);
   const capture = process.platform === "darwin" || account?.issuer;
   if (capture) args.push(`--log-net-log=${netLog}`);

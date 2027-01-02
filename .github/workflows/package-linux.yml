@@ -42,6 +42,11 @@ on:
         type: choice
         options: [macos-26-intel, macos-26]
         default: macos-26-intel
+      macos_upgrade:
+        description: "Synthetic 1.0.2 profile upgrade (requires desktop=true, desktop_os=macos, mobile=false)"
+        required: false
+        type: boolean
+        default: false
       desktop_os:
         description: "Internal desktop platform to build"
         required: false
@@ -245,6 +250,30 @@ jobs:
           resources="$RUNNER_TEMP/StartupBotInstalled/StartupBot.app/Contents/Resources"
           node scripts/smoke-browser-bundle.mjs --resources "$resources"
           OMB_SMOKE_DIST="$resources/server" node scripts/smoke-packaged-server.mjs --browser-bundle "$resources/browser-automation" --template-evidence release/internal/smoke
+      - name: Check out the published 1.0.2 baseline source
+        if: inputs.macos_upgrade
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 080b73a2fc9b5bf3e6acec92ff581514c0a8618e
+          path: .mac-upgrade-baseline
+          persist-credentials: false
+      - name: Install the locked baseline fixture dependencies
+        if: inputs.macos_upgrade
+        working-directory: .mac-upgrade-baseline
+        run: |
+          test "$(git rev-parse HEAD)" = 080b73a2fc9b5bf3e6acec92ff581514c0a8618e
+          pnpm install --frozen-lockfile
+      - name: Verify an installed 1.0.2 synthetic profile upgrade and restart
+        if: inputs.macos_upgrade
+        timeout-minutes: 25
+        env:
+          MAC_UPGRADE_HEAD: ${{ steps.desktop_checkout.outputs.commit }}
+          MAC_UPGRADE_REQUESTED_HEAD: ${{ inputs.ref }}
+          MAC_UPGRADE_WORKFLOW_HEAD: ${{ github.sha }}
+          MAC_UPGRADE_DESKTOP: ${{ inputs.desktop }}
+          MAC_UPGRADE_DESKTOP_OS: ${{ inputs.desktop_os }}
+          MAC_UPGRADE_MOBILE: ${{ inputs.mobile }}
+        run: node scripts/smoke-macos-upgrade.mjs
       - run: node scripts/internal-build-metadata.mjs
       - name: Stage separate verified architecture downloads
         run: |

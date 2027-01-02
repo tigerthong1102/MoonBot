@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { archiveFor, installedAccount } from "./desktop-account-smoke.mjs";
 import { smokeDesktopRestart } from "./smoke-desktop-restart.mjs";
+import { macUpgradeIsolation } from "./smoke-desktop-fixture.mjs";
 
 const { values } = parseArgs({ options: { fixture: { type: "string" }, app: { type: "string" }, output: { type: "string" } } });
 assert(values.fixture && values.app && values.output, "--fixture, --app and --output are required");
@@ -23,6 +24,7 @@ function assertNoLinks(dir) {
   }
 }
 assertNoLinks(source);
+const isolation = macUpgradeIsolation();
 const fixture = mkdtempSync(path.join(tmpdir(), "startupbot-upgrade-"));
 const lifecycle = { started: false, stopped: false };
 try {
@@ -50,8 +52,8 @@ try {
   writeFileSync(config.instances.claude.environment.FAKE_CLAUDE_ROOM_PLAN, JSON.stringify({ [expected.botId]: { script: [...(expected.routedOffer ? [{ key: "resume-offer", match: [expected.routedOffer.text], reply: "Synthetic resumed work result." }] : []), { key: "followup", match: [followupText], reply: followupReply }] } }));
   const env = { PATH: process.env.PATH, HOME: process.platform === "darwin" ? process.env.HOME : home, USERPROFILE: home,
     APPDATA: path.join(home, "AppData", "Roaming"), LOCALAPPDATA: path.join(home, "AppData", "Local"), XDG_CONFIG_HOME: path.join(home, ".config"), XDG_CACHE_HOME: path.join(home, ".cache"),
-    STARTUPBOT_CLAUDE_AGENT_SDK_DIR: desktopSmokeClaudeSdk(fileURLToPath(new URL("..", import.meta.url))),
-    OMB_COMPANION_DIR: path.join(fixture, "phones"), OMB_COMPANION_BONJOUR: "0", OMB_DATA_DIR: data, OMB_SMOKE_HOME: home, OMB_SMOKE_TEST: "1", OMB_SMOKE_KEEP_OPEN: "1", OMB_SMOKE_CUA: "0",
+    STARTUPBOT_CLAUDE_AGENT_SDK_DIR: desktopSmokeClaudeSdk(fileURLToPath(new URL("..", import.meta.url)), isolation.stageRoot),
+    OMB_COMPANION_DIR: path.join(fixture, "phones"), OMB_COMPANION_BONJOUR: "0", OMB_DATA_DIR: data, OMB_SMOKE_HOME: home, OMB_SMOKE_TEST: "1", OMB_SMOKE_KEEP_OPEN: "1", OMB_SMOKE_CUA: "0", ...isolation.env,
     ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot, WINDIR: process.env.SystemRoot } : {}), ...(process.env.TEMP ? { TEMP: process.env.TEMP, TMP: process.env.TEMP } : {}) };
   if (process.platform === "win32") for (const folder of [env.APPDATA, env.LOCALAPPDATA]) mkdirSync(folder, { recursive: true });
   mkdirSync(output, { recursive: true });

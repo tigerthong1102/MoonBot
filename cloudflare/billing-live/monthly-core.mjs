@@ -366,7 +366,12 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
   // The ledger can still serve existing orders while AI is offline.
   const mayStartOrder = owner => account?.config.owners.canStartOrder(owner) === true;
   function replacementScope(owner,c,target) {
-    if (!mayStartOrder(owner) || !target || !plans.has(target) || !c?.url || c.state!=='pending' || c.sku===target ||
+    return mayStartOrder(owner) ? replacementIdentity(owner,c,target) : undefined;
+  }
+  // Correlate an existing form during an outage without granting permission
+  // to replace its order. Checkout always requires replacementScope above.
+  function replacementIdentity(owner,c,target) {
+    if (!target || !plans.has(target) || !c?.url || c.state!=='pending' || c.sku===target ||
         !plans.has(c.sku) || inReview(c.orderId) || c.subscription) return;
     return digest(JSON.stringify(['replace',owner,c.orderId,c.session,c.sku,target]));
   }
@@ -540,7 +545,10 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
   }
 
   async function offerStatus(owner,planId,prior,allowSwitch=false) {
-    if (env.MONTHLY_ENROLL !== 'open' || !account?.config.owners.canCheckout(owner) || retryAfter()) return {eligible:false};
+    if (env.MONTHLY_ENROLL !== 'open' || retryAfter()) return {eligible:false};
+    const unavailable = {eligible:false,offerUnavailable:true};
+    if (!account) return unavailable;
+    if (!account.config.owners.canCheckout(owner)) return {eligible:false};
     try {
       const enabled = () => {
         for (const flag of ['checkout','provision','inference']) s.enabled(flag,owner);
@@ -553,21 +561,24 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
       if (prior && !s.restartable(prior) && !resuming && !switching) return {eligible:false};
       const offer = s.catalog.read().plans.find(p=>p.id===planId && p.available);
       if (!offer) return {eligible:false};
-      await payments.refreshOffers();
-      const routes = await refreshRoutes();
+      // A service outage or an empty verified model set cannot invalidate
+      // a buyer's session. Recheck eligibility before any provider write.
+      let routes;
+      try {
+        await payments.refreshOffers();
+        routes = await refreshRoutes();
+      } catch { return unavailable; }
       enabled();
-      if (retryAfter() || !enabledModels(s,offer.models,routes).length) return {eligible:false};
-      // Preserve an existing identity only for a confirmed capacity change.
-      // Closed enrollment, different terms and unmatched orders remain conflicts.
+      if (retryAfter()) return {eligible:false};
+      if (!enabledModels(s,offer.models,routes).length) return unavailable;
       if (resuming) {
         try { s.funding.requireCoverage('resumeCheckout'); }
         catch (error) {
-          if (['funding_low','funding_unknown'].includes(error?.message))
-            return {eligible:false,offerUnavailable:true};
+          if (['funding_low','funding_unknown'].includes(error?.message)) return unavailable;
           throw error;
         }
       } else if (offer.allowance > payments.newOrderLimit(switching ? {owner,orderId:prior.orderId} : undefined)) {
-        return {eligible:false,offerUnavailable:true};
+        return unavailable;
       }
       return {eligible:true};
     } catch { return {eligible:false}; }
@@ -625,14 +636,14 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
             AND e.kind='payment' AND e.state='queued' AND e.attempts=0 LIMIT 1`, c.orderId))
         state.resumePlan=c.sku;
       if (allowSwitch && (state.resumePlan || state.offerUnavailable) && canResume && state.pending && !state.review && !state.retryAfter &&
-          mayStartOrder(owner) && !s.get('SELECT 1 FROM hosted_payment_notices WHERE orderId IS NULL AND observed>=(SELECT created FROM orders WHERE id=?)',c.orderId)) {
-        const scope=replacementScope(owner,c,planId);
-        if (state.resumePlan) {
+          !s.get('SELECT 1 FROM hosted_payment_notices WHERE orderId IS NULL AND observed>=(SELECT created FROM orders WHERE id=?)',c.orderId)) {
+        if (state.resumePlan && mayStartOrder(owner)) {
+          const scope=replacementScope(owner,c,planId);
           state.canReplace=true;
           if (scope) state.replaceScope=scope;
-        } else if (state.offerUnavailable && scope) {
-          // Internal correlation only. Never offer a replacement while sales are unavailable.
-          state.unavailableReplaceScope=scope;
+        } else if (state.offerUnavailable) {
+          const scope=replacementIdentity(owner,c,planId);
+          if (scope) state.unavailableReplaceScope=scope;
         }
       }
       if (c?.subscription && c.phase==='paid' && c.state==='active' && c.renew===1) {

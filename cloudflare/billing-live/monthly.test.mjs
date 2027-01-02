@@ -4617,6 +4617,8 @@ test('a matching replacement keeps the buyer signed in when funding drops, prese
 test('an AI outage keeps an existing checkout visible without offering a new or replacement order',async t=>{
   const f=await fixture(t);
   const original=await f.purchase();
+  const replaceScope=(await f.service.status(buyer,proPlan.id,true)).replaceScope;
+  assert.ok(replaceScope);
   const manager=f.env.MONTHLY_OR_MANAGER;
   delete f.env.MONTHLY_OR_MANAGER;
   const offline=await f.init();
@@ -4629,6 +4631,18 @@ test('an AI outage keeps an existing checkout visible without offering a new or 
     assert.equal(status.canPay,false);
     for (const k of ['canReplace','replaceScope','resumePlan']) assert.equal(status[k],undefined);
   }
+  const post=body=>customerForAccount(api,'checkout',buyer,body);
+  const resume={email:buyer.email,plan:starter.id,monthly:true,...terms(starter)};
+  const replace={email:buyer.email,plan:proPlan.id,monthly:true,replaceScope,...terms(proPlan)};
+  for(const body of [resume,replace]) {
+    const reply=await post(body);
+    assert.equal(reply.status,503);
+    assert.equal((await reply.json()).error,'offer_unavailable');
+    for(const change of [{email:'other@example.org'},{cents:1},{revision:'old'},{replaceScope:'old'}])
+      assert.equal((await post({...body,...change})).status,409);
+  }
+  assert.equal((await post({...replace,replaceScope:undefined})).status,409);
+  await assert.rejects(offline.checkout(buyer,proPlan.id,replace),/monthly_closed/);
   await assert.rejects(offline.checkout(buyer,starter.id,terms(starter)),/monthly_closed/);
   f.env.MONTHLY_OR_MANAGER=manager;
   const restored=await f.init();
@@ -4649,6 +4663,12 @@ test('explicit model admission uses only verified endpoints and the same cash ce
   };
   options.credits.total_credits=1.01;
   assert.equal((await f.service.status(buyer,starter.id)).eligible,false);
+  const api={...f.env,PRIVATE_CONFIG:'{}',MONTHLY:{getByName:()=>f.service}};
+  const body={email:buyer.email,plan:starter.id,monthly:true,...terms(starter)};
+  const result=await customerForAccount(api,'checkout',buyer,body);
+  assert.equal(result.status,503);
+  assert.equal((await result.json()).error,'offer_unavailable');
+  assert.equal((await customerForAccount(api,'checkout',buyer,{...body,cents:1})).status,409);
   await assert.rejects(f.purchase(),/model_unavailable/);
   completion='0.000002';
   now+=66000;

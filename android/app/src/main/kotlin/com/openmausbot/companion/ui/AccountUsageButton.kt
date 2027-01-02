@@ -264,9 +264,14 @@ private fun UsageSnapshot(
                 }
             } else Text(stringResource(R.string.usage_failed))
         } else {
-            if (account.planOnly && !loading && plus == MobilePlusCheck.Inactive &&
-                current.commercial == null && current.breakdown?.isEmpty() == true && current.openaiPending.isEmpty()) {
-                Text(stringResource(R.string.billing_inactive))
+            if (account.planOnly && current.commercial == null &&
+                current.breakdown?.isEmpty() == true && current.openaiPending.isEmpty()) {
+                when (plus) {
+                    null -> Text(stringResource(if (session.accountWorkspaceScope?.connectionId == connectionId)
+                        R.string.usage_loading else R.string.usage_missing))
+                    MobilePlusCheck.Inactive -> Text(stringResource(if (loading) R.string.usage_loading else R.string.billing_inactive))
+                    else -> Unit
+                }
             }
             current.commercial?.let { plan ->
                 PlanBalance(plan, locale)

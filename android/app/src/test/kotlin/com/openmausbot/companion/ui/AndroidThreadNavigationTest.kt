@@ -888,6 +888,19 @@ class AndroidThreadNavigationTest {
         assertTrue(requests.none { it.getHeader("X-StartupBot-Usage") == "quota-v1" })
     }
 
+    @Test fun accountUsageEmptyPlanOnlyWithoutWorkspaceScopeShowsUnavailable() {
+        answerAction = { json("""{"account":"alice","unit":"microUSD","available":0,"expires":null,
+            "byokTodayUTC":{"settled":0,"pending":0},"byokPendingBeforeTodayUTC":0,"breakdown":[]}""") }
+        mount(mobile = true, startStream = true, planOnly = true) { SettingsScreen(onBack = {}) }
+        assertNull(scene.session.accountWorkspaceScope)
+        compose.onNodeWithText("Usage and limits").performScrollTo().performClick()
+        val unavailable = compose.activity.getString(R.string.usage_missing)
+        awaitUsage(unavailable)
+        compose.onNodeWithText(unavailable).assertExists()
+        compose.onNodeWithText(compose.activity.getString(R.string.usage_loading)).assertDoesNotExist()
+        compose.onNodeWithText(compose.activity.getString(R.string.billing_inactive)).assertDoesNotExist()
+    }
+
     @Test fun accountUsageEmptyPlanOnlyWaitsForConfirmedInactiveStatus() {
         val origin = "https://mobile.example.invalid"
         val account = requireNotNull(Connection.parse(origin)).copy(
@@ -929,24 +942,29 @@ class AndroidThreadNavigationTest {
         compose.runOnIdle { scene.session.connect() }
         compose.waitUntil(10_000) { compose.runOnIdle { scene.session.accountWorkspaceScope != null } }
         val inactive = compose.activity.getString(R.string.billing_inactive)
+        val loading = compose.activity.getString(R.string.usage_loading)
         val refreshReady = hasText(compose.activity.getString(R.string.usage_refresh)) and isEnabled()
         try {
             compose.onNodeWithText("Balance and usage").performClick()
             compose.waitUntil(10_000) {
                 entered.count == 0L && compose.onAllNodes(refreshReady).fetchSemanticsNodes().size == 1
             }
+            compose.onNodeWithText(loading).assertExists()
             compose.onNodeWithText(inactive).assertDoesNotExist()
         } finally { release.countDown() }
         awaitUsage(inactive)
+        compose.onNodeWithText(loading).assertDoesNotExist()
         compose.onNodeWithText("USD 0").assertDoesNotExist()
         status.set(null)
         refreshUsage()
         awaitUsage("Startup AI Plan")
         compose.waitUntil(10_000) { compose.onAllNodes(refreshReady).fetchSemanticsNodes().size == 1 }
+        compose.onNodeWithText(loading).assertDoesNotExist()
         compose.onNodeWithText(inactive).assertDoesNotExist()
         status.set("""{"ready":true,"plan":"plus","ends":2100000000000,"remaining":98,"models":["example/small"]}""")
         refreshUsage()
         awaitUsage("Startup AI Plus")
+        compose.onNodeWithText(loading).assertDoesNotExist()
         compose.onNodeWithText(inactive).assertDoesNotExist()
     }
 

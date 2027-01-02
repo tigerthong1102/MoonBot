@@ -92,14 +92,19 @@ public struct CompanyMemoryItem: Decodable, Identifiable, Equatable, Sendable {
                   options: .regularExpression) != nil && key.utf8.count == 36
     }
 
-    fileprivate func normalized(companyID: String, replacing attachment: CompanyMemoryFile?) -> Self? {
-        func validIDs(_ ids: [String]) -> Bool {
-            Set(ids).count == ids.count && ids.allSatisfy { !$0.isEmpty && $0.utf16.count <= 100 }
-        }
+    public var trimmedText: Self {
         var value = self
         value.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         value.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
         value.location = location.trimmingCharacters(in: .whitespacesAndNewlines)
+        return value
+    }
+
+    fileprivate func normalized(companyID: String, replacing attachment: CompanyMemoryFile?) -> Self? {
+        func validIDs(_ ids: [String]) -> Bool {
+            Set(ids).count == ids.count && ids.allSatisfy { !$0.isEmpty && $0.utf16.count <= 100 }
+        }
+        var value = trimmedText
         value.file = attachment ?? file
         guard CompanyRegistration.validField(title, limit: 120, natural: true), !value.title.isEmpty,
               CompanyRegistration.validField(location, limit: 180, natural: true), note.utf16.count <= 3000,
@@ -125,8 +130,9 @@ public struct CompanyMemoryItem: Decodable, Identifiable, Equatable, Sendable {
             workIds.sorted() == submitted.workIds.sorted() && file == submitted.file
     }
 
-    public func confirmsCreatedText(_ draft: Self, companyID: String) -> Bool {
-        guard draft.key.isEmpty, draft.revision == 0, draft.file == nil, file == nil,
+    public func confirmsSavedText(_ draft: Self, companyID: String) -> Bool {
+        guard draft.key.isEmpty ? (draft.revision == 0 && draft.file == nil)
+                                : (draft.revision > 0 && draft.revision < Int.max),
               let value = draft.normalized(companyID: companyID, replacing: nil) else { return false }
         return confirms(value)
     }

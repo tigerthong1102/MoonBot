@@ -87,6 +87,7 @@ internal class HomeComposer(
 internal fun MobileHub(navigator: CompanionNavigator, tab: HubTab, select: (HubTab) -> Unit,
                        drafts: HomeDraftModel, generation: Int, owner: HomeOwner?, state: CompanionState,
                        retainedPlan: MutableState<PlanConversation?>?, currentTab: () -> Boolean = { true },
+                       hasWorkspaceDraft: () -> Boolean = drafts::hasUnsentContent,
                        homeSelected: () -> Boolean) {
     val session = LocalCompanion.current.session
     val chief = state.bots.homeChief()
@@ -168,7 +169,7 @@ internal fun MobileHub(navigator: CompanionNavigator, tab: HubTab, select: (HubT
                 }
                 else -> RosterScreen(navigator, initialSearch = search, onSearchHandled = { search = false },
                     agentsTab = true,
-                    hasHomeDraft = drafts::hasUnsentContent, currentTab = currentTab)
+                    hasHomeDraft = hasWorkspaceDraft, currentTab = currentTab)
             }
         }
         Row(Modifier.fillMaxWidth().selectableGroup().padding(vertical = 4.dp),

@@ -247,6 +247,10 @@ class CompanyWorkspaceTest {
         }
         fun decode(receipt: JsonObject) = registrationResponse(receipt.toString().toByteArray(), id, change)
         assertEquals(saved, decode(wire))
+        for (partial in listOf("", wire.toString().dropLast(1))) {
+            val lost = assertFailsWith<java.io.IOException> { registrationResponse(partial.toByteArray(), id, change) }
+            assertFalse(lost.toString().contains(data.number))
+        }
         assertFalse(data.toString().contains("AB-173"))
         for (field in wire.keys) assertFails { decode(JsonObject(wire - field)) }
         val values = wire.getValue("registration").jsonObject

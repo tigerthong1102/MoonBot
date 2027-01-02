@@ -6,11 +6,12 @@ import XCTest
 
 @MainActor
 final class CompanyMemoryDraftTests: XCTestCase {
+    private let scope = AccountWorkspaceScope(identity: .init(connectionID: "one", clientRevision: UUID(),
+                                                             historyRevision: UUID()), liveRevision: UUID())
+
     private func draft(_ item: CompanyMemoryItem? = nil) -> CompanyMemoryDraft {
-        let identity = AccountWorkspaceIdentity(connectionID: "one", clientRevision: UUID(), historyRevision: UUID())
-        return CompanyMemoryDraft(scope: AccountWorkspaceScope(identity: identity, liveRevision: UUID()),
-                                  owner: CompanyOwner(account: "owner", historyGeneration: 1),
-                                  companyID: "one", item: item)
+        CompanyMemoryDraft(scope: scope, owner: CompanyOwner(account: "owner", historyGeneration: 1),
+                           companyID: "one", item: item)
     }
 
     func testDuplicateFilesUseTheSameOrdinalInSearchAndDeletionWithOnlyAffectedCompanies() throws {
@@ -66,21 +67,21 @@ final class CompanyMemoryDraftTests: XCTestCase {
         XCTAssertEqual(form.attachment, file)
         XCTAssertTrue(form.ready(in: index))
 
-        try form.beginSave(in: index)
+        try form.beginSave(in: index, scope: scope)
         let saving = CompanyMemoryDraft.SaveStage.submitting(form.editID)
         XCTAssertNil(form.rejectedLimit(limit, during: uploading))
         XCTAssertNil(form.rejectedLimit(limit, during: .submitting(draft().editID)))
         XCTAssertNil(form.rejectedLimit(APIError.status(code: 503, message: "opc_limit"), during: saving))
         XCTAssertNil(form.rejectedLimit(APIError.status(code: 409, message: "opc_changed"), during: saving))
         XCTAssertFalse(form.ready(in: index))
-        XCTAssertThrowsError(try form.beginSave(in: index))
+        XCTAssertThrowsError(try form.beginSave(in: index, scope: scope))
 
         XCTAssertEqual(form.rejectedLimit(limit, during: saving), .text)
         XCTAssertEqual(form.value, submitted)
         XCTAssertEqual(form.attachment, file)
         XCTAssertTrue(form.ready(in: index))
         form.value.note = "Weekdays"
-        try form.beginSave(in: index)
+        try form.beginSave(in: index, scope: scope)
         XCTAssertFalse(form.ready(in: index))
     }
 
@@ -138,11 +139,23 @@ final class CompanyMemoryDraftTests: XCTestCase {
         let scope = AccountWorkspaceScope(identity: form.identity, liveRevision: UUID())
         form.value.note = "My typed change"
         XCTAssertNil(form.conflictText(in: before, scope: scope, owner: form.owner, companyID: "one"))
-        XCTAssertEqual(form.reconcile(in: fresh), .conflict)
+        XCTAssertEqual(form.reconcile(in: fresh, scope: scope), .conflict)
         let local = try XCTUnwrap(form.conflictText(in: fresh, scope: scope, owner: form.owner, companyID: "one"))
         XCTAssertEqual(local.note, "My typed change")
         XCTAssertNil(local.title)
         XCTAssertNil(local.location)
+        var spaced = form
+        spaced.value.title = " Private title "
+        spaced.value.location = " Address "
+        let comparison = try XCTUnwrap(spaced.conflictText(in: fresh, scope: scope, owner: spaced.owner, companyID: "one"))
+        XCTAssertNil(comparison.title)
+        XCTAssertNil(comparison.location)
+        XCTAssertEqual(comparison.note, "My typed change")
+        spaced.value.location = ""
+        XCTAssertEqual(spaced.conflictText(in: fresh, scope: scope, owner: spaced.owner, companyID: "one")?.location, "")
+        var unchanged = draft(try XCTUnwrap(before.items.first))
+        unchanged.value.title = " Private title "
+        XCTAssertFalse(unchanged.dirty)
         XCTAssertNil(form.conflictText(in: fresh, scope: scope, owner: form.owner, companyID: "two"))
         for owner in [CompanyOwner(account: "other", historyGeneration: 1), .init(account: "owner", historyGeneration: 2)] {
             XCTAssertNil(form.conflictText(in: fresh, scope: scope, owner: owner, companyID: "one"))
@@ -150,7 +163,7 @@ final class CompanyMemoryDraftTests: XCTestCase {
         let changed = AccountWorkspaceIdentity(connectionID: "one", clientRevision: UUID(), historyRevision: UUID())
         XCTAssertNil(form.conflictText(in: fresh, scope: .init(identity: changed, liveRevision: UUID()),
                                        owner: form.owner, companyID: "one"))
-        XCTAssertThrowsError(try form.beginSave(in: fresh))
+        XCTAssertThrowsError(try form.beginSave(in: fresh, scope: scope))
         XCTAssertFalse(form.ready(in: fresh))
         XCTAssertEqual(form.value.revision, 1)
 
@@ -160,10 +173,67 @@ final class CompanyMemoryDraftTests: XCTestCase {
         """.utf8))
         let importedScope = AccountWorkspaceScope(identity: imported.identity, liveRevision: UUID())
         imported.attach(try CompanyMemoryAttachment(name: "Private.txt", bytes: Data("Imported text".utf8)))
-        try imported.beginSave(in: initial)
-        XCTAssertEqual(imported.reconcile(in: fresh), .conflict)
+        var padded = imported
+        padded.value.title = " Private "
+        padded.value.note = "Imported text\n"
+        try padded.beginSave(in: initial, scope: importedScope)
+        XCTAssertEqual(padded.reconcile(in: fresh, scope: importedScope), .conflict)
+        XCTAssertNil(padded.conflictText(in: fresh, scope: importedScope, owner: padded.owner, companyID: "one"))
+        try imported.beginSave(in: initial, scope: importedScope)
+        XCTAssertEqual(imported.reconcile(in: fresh, scope: importedScope), .conflict)
         XCTAssertNil(imported.conflictText(in: fresh, scope: importedScope, owner: imported.owner, companyID: "one"))
         XCTAssertFalse(imported.ready(in: fresh))
+    }
+
+    func testLostMemoryEditRequiresExactNextRevisionAndAnUnrejectedDispatch() throws {
+        func page(_ revision: Int, note: String = "Weekends", paused: Bool = false,
+                  approved: Bool = true, companyIDs: String = #""two","one""#) throws -> CompanyMemoryIndex {
+            try JSONDecoder().decode(CompanyMemoryIndex.self, from: Data("""
+            {"id":"one","companies":[
+               {"id":"one","name":"Studio","paused":false,"work":[{"id":"stock","title":"Stock"}]},
+               {"id":"two","name":"Shop","paused":\(paused),"work":[{"id":"desk","title":"Desk"}]}],
+             "items":[{"key":"11111111-1111-4111-8111-111111111111","revision":\(revision),"kind":"file",
+               "title":"Hours","note":"\(note)","location":"HQ","approved":\(approved),
+               "companyIds":[\(companyIDs)],"workIds":["desk","stock"],
+               "file":{"name":"Hours.txt","type":"text/plain","size":3}}]}
+            """.utf8))
+        }
+        let before = try page(1, note: "Weekdays", approved: false, companyIDs: #""one","two""#)
+        let committed = try page(2)
+        var form = draft(try XCTUnwrap(before.items.first))
+        form.value.note = " Weekends\n"
+        form.value.approved = true
+        form.value.workIds.reverse()
+        XCTAssertEqual(form.reconcile(in: committed, scope: scope), .conflict)
+        let ticket = UUID()
+        try form.beginSave(in: before, scope: scope, ticket: ticket)
+        XCTAssertFalse(form.ready(in: before))
+        let rejection = APIError.status(code: 409, message: "opc_changed")
+        for code in [408, 503] {
+            var pending = form
+            pending.recordFailure(APIError.status(code: code, message: nil), ticket: ticket)
+            pending.recordFailure(rejection, ticket: UUID())
+            XCTAssertEqual(pending.reconcile(in: committed, scope: scope), .saved)
+        }
+        var refused = form
+        refused.recordFailure(rejection, ticket: ticket)
+        XCTAssertEqual(refused.reconcile(in: committed, scope: scope), .conflict)
+        XCTAssertEqual(form.reconcile(in: try page(2, note: "Other"), scope: scope), .conflict)
+        XCTAssertEqual(form.reconcile(in: try page(2, approved: false), scope: scope), .conflict)
+        XCTAssertEqual(form.reconcile(in: try page(2, paused: true), scope: scope), .conflict)
+        XCTAssertEqual(form.reconcile(in: try page(3), scope: scope), .conflict)
+        XCTAssertEqual(form.reconcile(in: committed, scope: .init(identity: scope.identity, liveRevision: UUID())), .conflict)
+        var edited = form
+        edited.value.note = "Newer draft"
+        XCTAssertEqual(edited.reconcile(in: committed, scope: scope), .conflict)
+        XCTAssertEqual(form.reconcile(in: before, scope: scope), .editable)
+        XCTAssertTrue(form.ready(in: before))
+        form.attach(try CompanyMemoryAttachment(name: "Hours.txt", bytes: Data("ABC".utf8)))
+        form.value.approved = true
+        XCTAssertTrue(try XCTUnwrap(committed.items.first).confirmsSavedText(form.value, companyID: "one"))
+        try form.beginSave(in: before, scope: scope)
+        XCTAssertEqual(form.reconcile(in: committed, scope: scope), .conflict)
+        XCTAssertNotNil(form.attachment)
     }
 
     func testUnavailableDraftCompaniesCanBeRemovedWithoutExpandingWorkOrSharing() throws {
@@ -197,7 +267,7 @@ final class CompanyMemoryDraftTests: XCTestCase {
         XCTAssertEqual(form.value.companyIds, ["one", "four"])
         XCTAssertEqual(form.value.workIds, ["stock", "gone", "bread"])
         XCTAssertFalse(form.ready(in: index))
-        XCTAssertThrowsError(try form.beginSave(in: index))
+        XCTAssertThrowsError(try form.beginSave(in: index, scope: scope))
         form.value.workIds.removeAll { $0 == "gone" }
         XCTAssertEqual(form.value.workIds, ["stock", "bread"])
         XCTAssertFalse(form.value.approved)
@@ -243,7 +313,7 @@ final class CompanyMemoryDraftTests: XCTestCase {
         XCTAssertFalse(form.value.approved)
         XCTAssertFalse(form.allWork)
         XCTAssertFalse(form.ready(in: index))
-        XCTAssertThrowsError(try form.beginSave(in: index))
+        XCTAssertThrowsError(try form.beginSave(in: index, scope: scope))
         form.value.workIds.removeAll { $0 == "hidden" }
         XCTAssertTrue(form.ready(in: index))
         XCTAssertFalse(form.value.approved)
@@ -267,17 +337,17 @@ final class CompanyMemoryDraftTests: XCTestCase {
             form.value.note = "Weekdays"
             form.value.companyIds.append("two")
             form.value.approved = true
-            try form.beginSave(in: start)
+            try form.beginSave(in: start, scope: scope)
             let stage = CompanyMemoryDraft.SaveStage.submitting(form.editID)
             let rejected = APIError.status(code: 409, message: reason)
             XCTAssertFalse(form.rejectedWhileLocked(rejected, during: .submitting(UUID())))
             XCTAssertFalse(form.rejectedWhileLocked(rejected, during: .uploading(form.editID)))
             XCTAssertFalse(form.rejectedWhileLocked(APIError.status(code: 503, message: reason), during: stage))
             XCTAssertFalse(form.rejectedWhileLocked(APIError.status(code: 409, message: "opc_changed"), during: stage))
-            XCTAssertEqual(form.reconcile(in: fresh), .conflict)
+            XCTAssertEqual(form.reconcile(in: fresh, scope: scope), .conflict)
             XCTAssertFalse(form.ready(in: fresh))
             XCTAssertTrue(form.rejectedWhileLocked(rejected, during: stage))
-            XCTAssertEqual(form.reconcile(in: fresh), .editable)
+            XCTAssertEqual(form.reconcile(in: fresh, scope: scope), .editable)
             XCTAssertFalse(form.ready(in: fresh))
             form.removeUnavailableCompanies(in: fresh)
             XCTAssertTrue(form.ready(in: fresh))

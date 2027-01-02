@@ -1505,21 +1505,26 @@ final class AccountWorkspaceSessionTests: XCTestCase {
         attempt.value.title = " Hours "
         attempt.value.note = "Weekdays"
         attempt.value.approved = true
-        try attempt.beginSave(in: before)
+        let ticket = UUID()
+        try attempt.beginSave(in: before, scope: scope, ticket: ticket)
         XCTAssertFalse(attempt.ready(in: before))
+        var rejected = attempt
+        rejected.recordFailure(APIError.status(code: 409, message: "opc_changed"), ticket: ticket)
+        XCTAssertEqual(rejected.reconcile(in: committed, scope: scope), .conflict)
+        XCTAssertFalse(rejected.ready(in: committed))
         var recognized = attempt
-        XCTAssertEqual(recognized.reconcile(in: committed), .saved)
+        XCTAssertEqual(recognized.reconcile(in: committed, scope: scope), .saved)
         XCTAssertFalse(recognized.ready(in: committed))
         var unknown = attempt
         let concurrent = try index(["Hours", "Another"])
-        XCTAssertEqual(unknown.reconcile(in: concurrent), .conflict)
+        XCTAssertEqual(unknown.reconcile(in: concurrent, scope: scope), .conflict)
         XCTAssertFalse(unknown.ready(in: concurrent))
-        XCTAssertThrowsError(try unknown.beginSave(in: concurrent))
-        XCTAssertEqual(attempt.reconcile(in: before), .editable)
+        XCTAssertThrowsError(try unknown.beginSave(in: concurrent, scope: scope))
+        XCTAssertEqual(attempt.reconcile(in: before, scope: scope), .editable)
         XCTAssertTrue(attempt.ready(in: before))
         attempt.attach(try CompanyMemoryAttachment(name: "hours.txt", bytes: Data("Weekdays".utf8)))
-        try attempt.beginSave(in: before)
-        XCTAssertEqual(attempt.reconcile(in: committed), .conflict)
+        try attempt.beginSave(in: before, scope: scope)
+        XCTAssertEqual(attempt.reconcile(in: committed, scope: scope), .conflict)
         XCTAssertFalse(attempt.ready(in: committed))
         attempt.rejectSave()
         XCTAssertTrue(attempt.ready(in: before))

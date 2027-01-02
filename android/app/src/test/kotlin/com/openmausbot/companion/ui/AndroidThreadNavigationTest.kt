@@ -336,6 +336,37 @@ class AndroidThreadNavigationTest {
         compose.waitUntil(5_000) { scene.session.connection.value?.id == office.id }
     }
 
+    @Test fun agentsWorkspaceSwitchProtectsAnUnsentCompanyDraftWithoutAHomeDraft() {
+        val office = Connection(id = "other", name = "Other office", host = "127.0.0.1", port = server.port)
+        val home = HomeDraftModel()
+        lateinit var profiles: CompanyDraftModel
+        mount(bot = fixture.copy(chiefOfStaff = false), mobile = true, startStream = true,
+            additionalConnections = mapOf(office to "second-fixture")) {
+            profiles = androidx.lifecycle.viewmodel.compose.viewModel()
+            PairedScreen(null, 1, home) { _, _ -> }
+        }
+        val session = scene.session
+        val draft = compose.runOnIdle {
+            profiles.forConnection(session, session.connection.value?.id, session.clientEpoch.value).also {
+                it.input = CompanyProfileInput(name = "Unsent company")
+            }
+        }
+        assertFalse(home.hasUnsentContent())
+        compose.onNode(hasText(AI_AGENTS_TITLE) and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(
+            androidx.compose.ui.semantics.SemanticsProperties.Heading,
+        )).performClick()
+        compose.onNodeWithText(office.name).performScrollTo().performClick()
+        val use = compose.onNodeWithText(compose.activity.getString(R.string.ui_use, office.name))
+        use.performClick()
+        compose.onNodeWithTag("discard-edits-cancel").performClick()
+        assertEquals("thread-fixture", session.connection.value?.id)
+        assertEquals("Unsent company", draft.input?.name)
+        use.performClick()
+        compose.onNodeWithTag("discard-edits-confirm").performClick()
+        compose.waitUntil(5_000) { session.connection.value?.id == office.id }
+        compose.runOnIdle { assertFalse(draft.edited) }
+    }
+
     @Test @Config(qualifiers = "vi-rVN")
     fun workspaceSearchFindsLocalizedUntitledThreadInOneLargeProject() {
         val navigator = CompanionNavigator()

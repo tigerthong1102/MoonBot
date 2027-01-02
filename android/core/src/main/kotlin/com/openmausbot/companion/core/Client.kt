@@ -1713,7 +1713,9 @@ class CompanionClient(
     private fun mobileRequest(path: String, body: JsonObject): Request {
         val origin = requireNotNull(connection.activeEndpoint?.url)
         require(token == null && origin.startsWith("https://"))
-        return makeRequest("POST", path, body = body).newBuilder().header("Origin", origin).header("X-StartupBot-Client", "companion").build()
+        val payload = LoginRequestBody(CompanionJson.encodeToString(JsonObject.serializer(), body))
+        return makeRequest("POST", path, rawBody = payload).newBuilder()
+            .header("Origin", origin).header("X-StartupBot-Client", "companion").build()
     }
 
     @Serializable
@@ -1776,7 +1778,8 @@ class CompanionClient(
         check(send<LogoutResponse>(request, mobileLoginClient()).ok)
     }
 
-    private fun mobileLoginClient() = actionClient.newBuilder().followRedirects(false).followSslRedirects(false).build()
+    private fun mobileLoginClient() = actionClient.newBuilder().retryOnConnectionFailure(false)
+        .followRedirects(false).followSslRedirects(false).build()
 
     fun events(since: String?, screens: Boolean = false): Flow<StreamFrame> {
         val query = buildList {

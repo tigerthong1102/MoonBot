@@ -129,6 +129,19 @@ class CompanyMemoryDraftTest {
         assertEquals(manual, third.removeAttachment().item)
     }
 
+    @Test fun paddingGeneratedTextDoesNotKeepOldFileContentOnReplacementOrRemoval() {
+        val empty = MemoryDraft(MemoryItem.new("hq"))
+        val first = empty.attach(text("A.txt", "Old prices"))
+        val padded = first.edit(first.item.copy(title = " A ", note = "\nOld prices\t"))
+        assertEquals(null, padded.editedTitle)
+        assertEquals(null, padded.editedNote)
+        assertEquals(empty, padded.removeAttachment())
+        val second = padded.attach(text("B.txt", "New prices"))
+        assertEquals("B", second.item.title)
+        assertEquals("New prices", second.item.note)
+        assertFalse(second.item.approved)
+    }
+
     @Test fun blockedOrManuallyClearedExcerptCannotLeaveOldFacts() {
         val initial = MemoryDraft(MemoryItem.new("hq").copy(title = "A"))
         val first = initial.attach(text("A.txt", "First"))

@@ -37,9 +37,9 @@ internal data class MemoryDraft(
     private val generatedKind: Boolean = false,
     private val original: MemoryItem = item,
 ) {
-    val editedTitle get() = item.title.takeIf { !generatedTitle && it != original.title }
-    val editedNote get() = item.note.takeIf { !generatedNote && it != original.note }
-    val editedLocation get() = item.location.takeIf { it != original.location }
+    val editedTitle get() = item.title.takeIf { !generatedTitle && it.trim() != original.title.trim() }
+    val editedNote get() = item.note.takeIf { !generatedNote && it.trim() != original.note.trim() }
+    val editedLocation get() = item.location.takeIf { it.trim() != original.location.trim() }
 
     fun sourceChanged(saved: MemoryItem?): Boolean =
         item.key.isNotEmpty() && (saved == null || !original.equivalent(saved))
@@ -48,8 +48,8 @@ internal data class MemoryDraft(
         val changed = next.note != item.note || next.location != item.location || next.kind != item.kind ||
             next.companyIds != item.companyIds || next.workIds != item.workIds || limited != scoped
         return copy(item = if (changed) next.copy(approved = false) else next, scoped = limited, attempted = null,
-            generatedTitle = generatedTitle && next.title == item.title,
-            generatedNote = generatedNote && next.note == item.note,
+            generatedTitle = generatedTitle && next.title.trim() == item.title.trim(),
+            generatedNote = generatedNote && next.note.trim() == item.note.trim(),
             generatedKind = generatedKind && next.kind == item.kind)
     }
 

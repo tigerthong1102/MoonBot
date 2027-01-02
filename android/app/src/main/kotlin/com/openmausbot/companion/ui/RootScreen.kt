@@ -345,6 +345,7 @@ internal fun PairedScreen(
     val owner = hubState.homeOwner(hubConnection?.id, hubEpoch)
     val companyDrafts: CompanyDraftModel = viewModel()
     val companyDraft = companyDrafts.forConnection(session, hubConnection?.id, hubEpoch)
+    val hasWorkspaceDraft = { homeDrafts.hasUnsentContent() || companyDraft.edited }
     LaunchedEffect(hubState.planOnly) {
         if (hubState.planOnly) companyDraft.discard()
     }
@@ -362,14 +363,14 @@ internal fun PairedScreen(
         Destination.Roster -> key(hubEpoch) {
             val shownTab = hubTab
             MobileHub(navigator, shownTab, { hubTab = it }, homeDrafts, bondGeneration, owner, hubState, planDraft,
-                currentTab = { hubTab == shownTab }) {
+                currentTab = { hubTab == shownTab }, hasWorkspaceDraft = hasWorkspaceDraft) {
                 hubTab == HubTab.HOME
             }
         }
         Destination.Settings -> SettingsScreen(
             accountDraft = planDraft,
             companyEntry = { CompanyEntry(session, companyDraft) { navigator.current == Destination.Settings } },
-            hasHomeDraft = { homeDrafts.hasUnsentContent() || companyDraft.edited },
+            hasHomeDraft = hasWorkspaceDraft,
             onBack = navigator::pop,
             onOpenRoutines = { navigator.push(Destination.Routines) },
             onOpenConnectedApps = { navigator.push(Destination.ConnectedApps) },

@@ -11,8 +11,12 @@ struct CompanyMemoryDraft {
     let original: CompanyMemoryItem
     var value: CompanyMemoryItem {
         didSet {
-            if value.title != oldValue.title { generated.title = false }
-            if value.note != oldValue.note { generated.note = false }
+            if generated.title || generated.note {
+                let before = oldValue.trimmedText
+                let after = value.trimmedText
+                if after.title != before.title { generated.title = false }
+                if after.note != before.note { generated.note = false }
+            }
             if value.kind != oldValue.kind { generated.kind = false }
         }
     }
@@ -20,7 +24,13 @@ struct CompanyMemoryDraft {
     private(set) var attachment: CompanyMemoryAttachment?
     private var generated = (title: false, note: false, kind: false)
     private var kindBeforeAttachment: CompanyMemoryItem.Kind = .note
-    private var keysBeforeCreate: Set<String>?
+    private struct Submission {
+        let ticket: UUID
+        let scope: AccountWorkspaceScope
+        let keysBeforeCreate: Set<String>?
+        var text: CompanyMemoryItem?
+    }
+    private var submission: Submission?
 
     enum Recovery: Equatable { case editable, saved, conflict }
 
@@ -34,7 +44,7 @@ struct CompanyMemoryDraft {
     }
 
     private func changed(_ item: CompanyMemoryItem) -> Bool {
-        !item.equivalent(to: original)
+        !item.trimmedText.equivalent(to: original)
     }
 
     var dirty: Bool { attachment != nil || allWork != original.workIds.isEmpty || changed(value) }
@@ -55,26 +65,40 @@ struct CompanyMemoryDraft {
     }
 
     func current(in index: CompanyMemoryIndex) -> Bool {
-        index.id == companyID && keysBeforeCreate == nil && (original.key.isEmpty || index.items.contains(original))
+        index.id == companyID && submission == nil && (original.key.isEmpty || index.items.contains(original))
     }
 
     func conflictText(in index: CompanyMemoryIndex, scope: AccountWorkspaceScope, owner: CompanyOwner,
                       companyID: String) -> (title: String?, note: String?, location: String?)? {
         guard index.id == companyID, index.companies.contains(where: { $0.id == companyID }),
               belongs(to: scope, owner: owner, companyID: companyID), dirty, !current(in: index) else { return nil }
-        let title = !generated.title && value.title != original.title && !value.title.isEmpty ? value.title : nil
-        let note = !generated.note && value.note != original.note && !value.note.isEmpty ? value.note : nil
-        let location = value.location != original.location && !value.location.isEmpty ? value.location : nil
+        let trimmed = value.trimmedText
+        func edited(_ key: KeyPath<CompanyMemoryItem, String>) -> String? {
+            let text = trimmed[keyPath: key]
+            guard text != original[keyPath: key] else { return nil }
+            return text.isEmpty ? "" : value[keyPath: key]
+        }
+        let title = generated.title ? nil : edited(\.title)
+        let note = generated.note ? nil : edited(\.note)
+        let location = edited(\.location)
         guard title != nil || note != nil || location != nil else { return nil }
         return (title, note, location)
     }
 
-    mutating func beginSave(in index: CompanyMemoryIndex) throws {
-        guard ready(in: index) else { throw CancellationError() }
-        if original.key.isEmpty { keysBeforeCreate = Set(index.items.map(\.key)) }
+    mutating func beginSave(in index: CompanyMemoryIndex, scope: AccountWorkspaceScope, ticket: UUID = UUID()) throws {
+        guard scope.identity == identity, ready(in: index) else { throw CancellationError() }
+        submission = Submission(ticket: ticket, scope: scope,
+                                keysBeforeCreate: original.key.isEmpty ? Set(index.items.map(\.key)) : nil,
+                                text: attachment == nil ? value : nil)
     }
 
-    mutating func rejectSave() { keysBeforeCreate = nil }
+    mutating func rejectSave() { submission = nil }
+
+    mutating func recordFailure(_ error: Error, ticket: UUID) {
+        guard submission?.ticket == ticket, case let APIError.status(code, _) = error,
+              (400..<500).contains(code), code != 408 else { return }
+        submission?.text = nil
+    }
 
     enum SaveStage { case uploading(UUID), submitting(UUID) }
     enum SaveLimit { case upload, text }
@@ -90,7 +114,7 @@ struct CompanyMemoryDraft {
     mutating func rejectedLimit(_ error: Error, during stage: SaveStage?) -> SaveLimit? {
         guard case APIError.status(code: 409, message: "opc_limit") = error else { return nil }
         switch stage {
-        case .uploading(let id) where id == editID && attachment != nil && keysBeforeCreate == nil: return .upload
+        case .uploading(let id) where id == editID && attachment != nil && submission == nil: return .upload
         case .submitting(let id) where id == editID:
             rejectSave()
             return .text
@@ -98,19 +122,25 @@ struct CompanyMemoryDraft {
         }
     }
 
-    mutating func reconcile(in index: CompanyMemoryIndex) -> Recovery {
-        guard index.id == companyID else { return .conflict }
-        guard let prior = keysBeforeCreate else { return current(in: index) ? .editable : .conflict }
-        let additions = index.items.filter { !prior.contains($0.key) }
-        if additions.isEmpty {
-            keysBeforeCreate = nil
+    mutating func reconcile(in index: CompanyMemoryIndex, scope: AccountWorkspaceScope) -> Recovery {
+        guard scope.identity == identity, index.id == companyID else { return .conflict }
+        guard let submission else { return current(in: index) ? .editable : .conflict }
+        let candidates: [CompanyMemoryItem]
+        if let prior = submission.keysBeforeCreate {
+            candidates = index.items.filter { !prior.contains($0.key) }
+        } else {
+            candidates = index.items.filter { $0.key == original.key }
+            guard !candidates.isEmpty else { return .conflict }
+        }
+        if candidates.isEmpty || candidates == [original] {
+            rejectSave()
             return .editable
         }
         // Matching metadata cannot establish that a file's contents are the same.
-        if attachment == nil, additions.count == 1, additions[0].confirmsCreatedText(value, companyID: companyID) {
-            return .saved
-        }
-        return .conflict
+        guard submission.scope == scope, let sent = submission.text, attachment == nil, sent == value,
+              allWork == value.workIds.isEmpty, index.writable(original), index.writable(value),
+              candidates.count == 1, candidates[0].confirmsSavedText(sent, companyID: companyID) else { return .conflict }
+        return .saved
     }
 
     func ready(in index: CompanyMemoryIndex) -> Bool {

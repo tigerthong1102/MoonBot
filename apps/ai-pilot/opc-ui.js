@@ -120,10 +120,10 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
         clearNames();
         content.replaceChildren();
       }
-      const uncertain=!denied && !confirmed && reconcile && (!error.status || error.status===408 || error.status>=500);
+      const uncertain=!denied && !confirmed && (!error.status || error.status===408 || error.status>=500);
       const registrationBlocked=!confirmed && !denied && action==="registrationSave" &&
         (error.code==="opc_changed" || error.code==="opc_paused");
-      if (uncertain || registrationBlocked) {
+      if ((uncertain && reconcile && action.startsWith("registration")) || registrationBlocked) {
         const editor=content.querySelector("form[data-registration]");
         if (editor) {
           editor.onsubmit=event=>event.preventDefault();
@@ -137,13 +137,21 @@ export function installCompany({el,api,owner,locale,mobileMessages,profileLocale
         return;
       }
       notice.textContent = confirmed && !denied ? copy("memoryUpdated") : errorText(error.code);
-      if (savingSource && !confirmed && !denied && (!error.status || error.status===408 || error.status>=500)) {
+      let verify=action==="memoryList" && !denied && reconcile;
+      if (savingSource && !confirmed && !denied) {
         const editor=content.querySelector("form[data-memory-editor]");
-        if (editor && !editor.hasAttribute("data-committed")) {
+        const rejected=error.code==="opc_changed" && error.status===409;
+        if (editor && (uncertain || rejected || editor.hasAttribute("data-committed"))) {
           editor.dataset.saveUncertain="";
           for (const control of editor.querySelectorAll("button[type=submit],[data-memory-undo-file]"))
             control.disabled=true;
+          verify=reconcile?.(rejected);
         }
+      }
+      if (verify) {
+        retryFocus=button("retry",verify);
+        notice.append(retryFocus);
+        return;
       }
       const reload=confirmed && !denied ? ()=>loadDirectory(true) :
         error.code === "opc_stale" && fields.id ? ()=>request("read",{id:fields.id}) : list;

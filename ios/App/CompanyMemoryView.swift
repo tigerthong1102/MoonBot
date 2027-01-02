@@ -249,7 +249,7 @@ struct CompanyMemoryView: View {
         if let value {
             VStack(alignment: .leading, spacing: 4) {
                 Text(label).font(.caption).foregroundStyle(.secondary)
-                Text(verbatim: value).textSelection(.enabled)
+                Text(verbatim: value.isEmpty ? "—" : value).textSelection(.enabled)
             }
         }
     }
@@ -312,8 +312,9 @@ struct CompanyMemoryView: View {
                         if stage == nil { stage = .uploading(draftID) }
                     },
                     beforeSave: {
-                        guard presented(), let index, let draftID else { throw CancellationError() }
-                        try pending?.beginSave(in: index)
+                        guard presented(), let draftID, case let .save(index, item, attachment) = action,
+                              pending?.value == item, pending?.attachment == attachment else { throw CancellationError() }
+                        try pending?.beginSave(in: index, scope: scope, ticket: nonce)
                         stage = .submitting(draftID)
                     }, whilePresented: presented)
                 guard presented() else { return }
@@ -334,6 +335,9 @@ struct CompanyMemoryView: View {
                     if presented(), case let .list(list) = refreshed { apply(list) }
                 }
             } catch {
+                if case .save = action, pending?.editID == draftID {
+                    pending?.recordFailure(error, ticket: nonce)
+                }
                 guard presented() else { return }
                 if case .save = action, saving, let limit = pending?.rejectedLimit(error, during: stage) {
                     tooLong = limit == .text
@@ -374,7 +378,7 @@ struct CompanyMemoryView: View {
                 pending = nil
                 editing = false
             } else {
-                switch current.reconcile(in: list) {
+                switch current.reconcile(in: list, scope: scope) {
                 case .editable: pending = current
                 case .saved:
                     pending = nil

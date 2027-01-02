@@ -699,6 +699,32 @@ class CompanyMemoryUiTest {
         assertFalse(drafts.edited)
     }
 
+    @Test fun removedSourceNeverRestoresFieldsEditedOnlyAroundTheirEdges() {
+        val previous = MemoryItem.new(hq.id).copy(key = "saved", revision = 1, title = "Former title",
+            note = "Former notes", location = "Former office", approved = true)
+        var current = page.copy(items = listOf(previous))
+        mount { _, request ->
+            assertEquals(MemoryRequest.Load, request)
+            current
+        }
+        compose.onNodeWithText(previous.title).performScrollTo().performClick()
+        node("title").performScrollTo().performTextReplacement(" ${previous.title} ")
+        node("note").performScrollTo().performTextReplacement("\n${previous.note} ")
+        node("location").performScrollTo().performTextReplacement(" ${previous.location} ")
+        compose.runOnIdle {
+            owner.lifecycle.currentState = Lifecycle.State.STARTED
+            current = page
+        }
+        compose.onNodeWithTag("companySummary").assertDoesNotExist()
+        compose.runOnIdle { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+        open()
+        node("cancel").assertExists()
+        for (tag in listOf("title", "note", "location", "save", "approve")) node(tag).assertDoesNotExist()
+        for (value in listOf(previous.title, previous.note, previous.location, compose.activity.getString(R.string.draft_block_title))) {
+            compose.onNodeWithText(value, substring = true).assertDoesNotExist()
+        }
+    }
+
     @Test fun lostSourcePreservesManualNotesAndLocationButNotARevertedTitle() {
         val previous = MemoryItem.new(hq.id).copy(key = "saved", revision = 1, title = "Original", note = "Prior note",
             location = "Prior address", approved = true)

@@ -14,7 +14,16 @@ import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.RequestBody
+
+// A 503 with Retry-After: 0 can otherwise replay a code or password even with connection retries off.
+internal class LoginRequestBody(json: String) : RequestBody() {
+    private val bytes = json.encodeToByteArray()
+    override fun contentType() = "application/json; charset=utf-8".toMediaType()
+    override fun contentLength() = bytes.size.toLong()
+    override fun isOneShot() = true
+    override fun writeTo(sink: okio.BufferedSink) { sink.write(bytes) }
+}
 
 class NativeAccountLogin internal constructor(private val http: OkHttpClient) {
     constructor() : this(isolated)
@@ -54,7 +63,7 @@ class NativeAccountLogin internal constructor(private val http: OkHttpClient) {
         val builder = Request.Builder().url(ISSUER + path)
             .header("Origin", ISSUER)
             .header("x-inbox-language", if (java.util.Locale.getDefault().language == "vi") "vi" else "en")
-            .post(payload.toRequestBody("application/json".toMediaType()))
+            .post(LoginRequestBody(payload))
         if (check != null) {
             require(check.length in 1..2048 && check.all { it.code in 33..126 })
             builder.header("x-startupbot-challenge", check)

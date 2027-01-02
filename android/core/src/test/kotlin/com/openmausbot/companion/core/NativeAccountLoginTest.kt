@@ -12,6 +12,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
 import okio.Buffer
 
 class NativeAccountLoginTest {
@@ -93,6 +95,42 @@ class NativeAccountLoginTest {
         val next = login("""{"challenge":"totp"}""").confirm(address, grant, "12345678")
         assertEquals(NativeAccountLogin.Challenge.AUTHENTICATOR, next)
         assertEquals(listOf("/api/auth/mobile/confirm"), paths)
+    }
+
+    @Test fun retryAfterZeroNeverRepeatsACodeRequestOrCredentialSubmission() = runBlocking {
+        val server = MockWebServer()
+        server.start()
+        try {
+            repeat(7) { server.enqueue(MockResponse().setResponseCode(503).addHeader("Retry-After", "0")) }
+            val http = OkHttpClient.Builder().retryOnConnectionFailure(false).addInterceptor { chain ->
+                val request = chain.request()
+                chain.proceed(request.newBuilder().url(server.url(request.url.encodedPath)).build())
+            }.build()
+            val issuer = NativeAccountLogin(http)
+            val gateway = CompanionClient(requireNotNull(Connection.parse("https://mobile.example.invalid")), null, http)
+            suspend fun once(path: String, action: suspend () -> Unit) {
+                val count = server.requestCount
+                action()
+                assertEquals(count + 1, server.requestCount)
+                assertEquals(path, server.takeRequest().path)
+            }
+            once("/api/auth/mobile/send-code") {
+                val failure = assertFailsWith<NativeAccountLogin.Failure> { issuer.send(address, grant, "test-check") }
+                assertEquals(NativeAccountLogin.Reason.UNAVAILABLE, failure.reason)
+            }
+            once("/api/auth/mobile/confirm") {
+                assertEquals(NativeAccountLogin.Challenge.UNCONFIRMED, issuer.confirm(address, grant, "12345678"))
+            }
+            once("/api/auth/mobile/password") {
+                assertEquals(NativeAccountLogin.Challenge.UNCONFIRMED,
+                    issuer.confirm(address, grant, "", "test-password", "123456", "test-check"))
+            }
+            once("/mobile/device/start") { assertFailsWith<MobileAuthError> { gateway.startMobileDevice(address) } }
+            once("/mobile/code") { assertFailsWith<MobileAuthError> { gateway.requestMobileCode(address) } }
+            once("/mobile/login") { assertFailsWith<MobileAuthError> { gateway.mobileLogin(address, "12345678", false) } }
+        } finally {
+            server.shutdown()
+        }
     }
 
     @Test fun lostConfirmationPollsWithoutReplayingCredentials() = runBlocking {

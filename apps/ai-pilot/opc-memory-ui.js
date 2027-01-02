@@ -17,13 +17,16 @@ function sameIds(actual,expected) {
   return ids.size===expected.length && expected.every(id=>ids.has(id));
 }
 
-function checkSavedSource(result,item,file,items) {
-  check(result && result.revision===item.revision+1);
-  check(item.key ? result.key===item.key :
-    typeof result.key==="string" && uuid.test(result.key) && !items.some(row=>row.key===result.key));
-  check(["kind","title","location","note","approved"].every(key=>result[key]===item[key]));
-  check(sameIds(result.companyIds,item.companyIds) && sameIds(result.workIds,item.workIds));
-  check(file ? ["name","type","size"].every(key=>result.file?.[key]===file[key]) : result.file===undefined);
+function sameSource(result,item,file) {
+  return ["kind","title","location","note","approved"].every(key=>result[key]===item[key]) &&
+    sameIds(result.companyIds,item.companyIds) && sameIds(result.workIds,item.workIds) &&
+    (file ? ["name","type","size"].every(key=>result.file?.[key]===file[key]) : result.file===undefined);
+}
+
+function savedSource(result,item,file,items) {
+  return result && result.revision===item.revision+1 && (item.key ? result.key===item.key :
+    typeof result.key==="string" && uuid.test(result.key) && !items.some(row=>row.key===result.key)) &&
+    sameSource(result,item,file);
 }
 
 export async function memoryPages(send,id,action="memoryList") {
@@ -293,14 +296,13 @@ export function memoryLibrary({id,content,node,t,button,request,guardEditor,pick
       save.type="submit";
       form.append(message,button("cancel",()=>leave(open)),save);
       let generatedTitle,generatedNote,kindBeforeFile;
+      const generated=(field,text)=>text!==undefined && field.value.trim()===text.trim();
       function setKind(value) {
         if (kind.update) kind.update(kindOptions,value);
         else kind.value=value;
       }
       form.oninput=event=>{
         dirty=true;
-        if (event.target===title) generatedTitle=undefined;
-        if (event.target===note) generatedNote=undefined;
         if ([note,location,file].includes(event.target) || kind.contains(event.target)) approved.checked=false;
       };
       form.onchange=event=>{
@@ -322,8 +324,8 @@ export function memoryLibrary({id,content,node,t,button,request,guardEditor,pick
         if (prior?.file) file.setAttribute("aria-description",initialFile);
         approved.checked=false;
         dirty=true;
-        if (title.value===generatedTitle) title.value="";
-        if (note.value===generatedNote) note.value="";
+        if (generated(title,generatedTitle)) title.value="";
+        if (generated(note,generatedNote)) note.value="";
         if (kindBeforeFile!==undefined) setKind(kindBeforeFile);
         generatedTitle=generatedNote=kindBeforeFile=undefined;
         message.textContent="";
@@ -373,9 +375,60 @@ export function memoryLibrary({id,content,node,t,button,request,guardEditor,pick
           save.disabled=undoFile.disabled=saveLocked();
         }
       };
+      function showConflict() {
+        const draft=node("section");
+        draft.dataset.memoryDraft="";
+        draft.append(node("p",t("opc_changed")));
+        const fields=[
+          [title,prior?.title,generatedTitle],
+          [note,displayedNote,generatedNote],
+          [location,prior?.location],
+        ].filter(([field,before,text])=>!generated(field,text) && field.value.trim()!==(before ?? "").trim());
+        if (fields.length) draft.append(node("h3",t("registrationDraft")+" · "+t("memoryPrivate")));
+        for (const [field] of fields) {
+          const value=node("pre",field.value.trim() ? field.value : "—");
+          value.dir="auto";
+          draft.append(node("strong",t("memory_"+field.name)),value);
+        }
+        const exit=guardEditor(draft,()=>fields.length>0);
+        draft.append(button("memoryLibrary",()=>exit(open)));
+        content.replaceChildren(draft);
+      }
+      function recover(item,source,rejected) {
+        // File metadata alone cannot confirm which bytes were stored.
+        if (source && !rejected) return;
+        dirty=true;
+        const controls=[...form.querySelectorAll('input[type=checkbox],input[type=file],select')].filter(control=>!control.disabled);
+        const lock=value=>{
+          for (const control of controls) control.disabled=value;
+          for (const control of [title,note,location]) control.readOnly=value;
+        };
+        lock(true);
+        kind.lock?.();
+        const previousKeys=new Set(items.map(row=>row.key));
+        const verify=()=>form.parentNode===content && request("memoryList",send=>memoryPages(send,id),fresh=>{
+          check(fresh.companies.some(company=>company.id===id));
+          const active=new Set(fresh.companies.filter(company=>!company.paused).map(company=>company.id));
+          const writable=[...originalCompanies,...item.companyIds].every(key=>active.has(key));
+          const candidates=prior ? fresh.items.filter(row=>row.key===prior.key) :
+            fresh.items.filter(row=>!previousKeys.has(row.key));
+          if (writable && !rejected && candidates.length===1 && savedSource(candidates[0],item,prior?.file,items))
+            return show(fresh);
+          const unchanged=prior ? candidates[0]?.revision===prior.revision && sameSource(candidates[0],prior,prior.file)
+            : !candidates.length;
+          if (!writable || !unchanged || JSON.stringify(companies)!==JSON.stringify(fresh.companies))
+            return showConflict();
+          delete form.dataset.saveUncertain;
+          delete form.dataset.committed;
+          lock(false);
+          if (kind.update) setKind(item.kind);
+          save.disabled=undoFile.disabled=false;
+        },verify);
+        return verify;
+      }
       form.onsubmit=event=>{
         event.preventDefault();
-        if (extracting || save.disabled || saveLocked()) return;
+        if (extracting || save.disabled || saveLocked() || form.parentNode!==content) return;
         const source=file.files[0];
         const editedNote=note.value.trim();
         const item={key:prior?.key ?? "",revision:prior?.revision ?? 0,kind:kind.value,title:title.value.trim(),
@@ -420,11 +473,11 @@ export function memoryLibrary({id,content,node,t,button,request,guardEditor,pick
           form.dataset.committed="";
           undoFile.disabled=true;
           save.disabled=true;
-          checkSavedSource(result,item,attachment.file ?? prior?.file,items);
+          check(savedSource(result,item,attachment.file ?? prior?.file,items));
           confirmWrite();
           if (form.parentNode===content) content.replaceChildren();
           return memoryPages(send,id);
-        },show);
+        },show,rejected=>recover(item,source,rejected));
       };
       content.replaceChildren(form);
       title.focus();

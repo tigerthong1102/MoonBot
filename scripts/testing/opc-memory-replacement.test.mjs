@@ -73,6 +73,17 @@ it("replaces the generated title and text together with the file, and requires f
   expect(saves[0]).toMatchObject({item:{title:"B.txt",note:"second",approved:false},file:{name:"B.txt"}});
 });
 
+it.each(["replace","undo"])("ignores whitespace edits to auto-filled fields on file %s",async change=>{
+  const {form,field,choose,write}=await editor();
+  await choose("First.txt","Old\r\nnotes");
+  write("title","  First.txt  ");
+  write("noteText","\n"+field("noteText").value+"  ");
+  if (change==="replace") await choose("Second.txt","New notes");
+  else form.querySelector("[data-memory-undo-file]").click();
+  expect(field("title").value).toBe(change==="replace" ? "Second.txt" : "");
+  expect(field("noteText").value).toBe(change==="replace" ? "New notes" : "");
+});
+
 it("keeps manually edited fields and drops a generated excerpt for a non-text replacement",async()=>{
   const {field,choose,write}=await editor();
   await choose("A.txt","first");

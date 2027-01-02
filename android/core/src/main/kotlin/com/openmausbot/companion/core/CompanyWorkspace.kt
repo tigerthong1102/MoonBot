@@ -1,6 +1,7 @@
 package com.openmausbot.companion.core
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -209,8 +210,13 @@ data class CompanyRegistration(val id: String, val revision: Long, val registrat
 }
 
 internal fun registrationResponse(bytes: ByteArray, id: String, change: CompanyRegistration?): CompanyRegistration {
-    val wire = CompanionJson.parseToJsonElement(bytes.decodeToString(throwOnInvalidSequence = true)) as? JsonObject
-        ?: error("Invalid registration response")
+    val wire = try {
+        CompanionJson.parseToJsonElement(bytes.decodeToString(throwOnInvalidSequence = true)) as? JsonObject
+            ?: error("Invalid registration response")
+    } catch (_: SerializationException) {
+        // A truncated receipt cannot establish that a dispatched write was rejected.
+        throw java.io.IOException("Unreadable registration response")
+    }
     require(wire.keys == setOf("id", "revision", "registration"))
     require((wire["revision"] as? JsonPrimitive)?.takeUnless { it.isString }?.longOrNull != null)
     val details = wire["registration"]

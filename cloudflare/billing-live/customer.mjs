@@ -234,8 +234,16 @@ export async function customerForAccount(env,action,user,body,again,beforeMutati
  if(action!=='checkout'||!selected||!monthly||body.cents!==cents||
    !(body.agree===true||(hosted&&body.atDodo===true&&body.agree===undefined))||body.revision!==managedTermsRevision||body.monthly!==monthly||body.email!==user.email)return json({error:'changed'},409);
  if(beforeMutation&&!await beforeMutation())return json({error:'expired'},401);
- const result=await stub.checkout(user,body.plan,body);
+ // The provider rechecks live capacity at submission even if the status
+ // read used a warm snapshot. Keep unrelated order conflicts distinct.
+ let result;
+ try { result=await stub.checkout(user,body.plan,body); }
+ catch (error) {
+   if (!['funding_low','funding_unknown','model_unavailable'].includes(error?.message)) throw error;
+   return json({error:'offer_unavailable'},503);
+ }
  if(result?.retryAfter>0)return waiting(result.retryAfter);
+ if(result?.offerUnavailable===true)return json({error:'offer_unavailable'},503);
  if(!/^https:\/\/checkout\.dodopayments\.com\/session\/cks_[\w-]+$/.test(result?.url))return json({error:'unavailable'},503);
  return json({url:result.url});
 }

@@ -454,7 +454,12 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
         // Validate the live product, webhook and coverage before retiring
         // the buyer's original order. Checkout validates again on creation.
         await payments.refreshReplacement();
-        check((await offerStatus(owner,planId,prior,true)).eligible, 'checkout_in_review');
+        const availability=await offerStatus(owner,planId,prior,true);
+        if (availability.offerUnavailable) {
+          const delay=retryAfter();
+          return delay ? {retryAfter:delay} : {offerUnavailable:true};
+        }
+        check(availability.eligible, 'checkout_in_review');
         // Reconcile promptly even if Dodo closes the old session but the response never arrives.
         s.run('UPDATE monthly_pending SET nextAt=min(nextAt,?) WHERE orderId=?',Date.now()+30000,prior.orderId);
         await payments.closeUnused(prior,async () => {

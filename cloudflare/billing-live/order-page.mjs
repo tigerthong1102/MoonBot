@@ -135,7 +135,7 @@ async function act(work){
   msg(temporaryId?t('Không thể xác nhận đăng xuất. Tải lại trang để kiểm tra phiên.','Could not confirm sign-out. Refresh the page to check your session.'):
   code==='offer_unavailable'?t('Tạm thời chưa thể thanh toán gói này. Vui lòng thử lại sau.',
     'Checkout is temporarily unavailable for this plan. Please try again later.'):
-  code==='changed'?t('Tài khoản hoặc giá đã thay đổi. Vui lòng kiểm tra lại.','Your account or price changed. Please check again.'):code==='login'?t('Đăng nhập bằng tài khoản StartupBot.','Sign in with your StartupBot account.'):
+  code==='changed'?t('Tài khoản, đơn hàng hoặc giá đã thay đổi. Vui lòng kiểm tra lại.','Your account, order or price has changed. Please check again.'):code==='login'?t('Đăng nhập bằng tài khoản StartupBot.','Sign in with your StartupBot account.'):
   code.startsWith('wait ')?waitText(code.slice(5)):
   code==='check_plan'?t('Hãy cập nhật trạng thái gói trước khi xác nhận lại.','Refresh your plan before confirming again.'):
   code==='missing'?t('Chưa có hóa đơn đã xác minh.','No verified invoice yet.'):

@@ -4683,3 +4683,37 @@ test('explicit model admission uses only verified endpoints and the same cash ce
   assert.equal(state.ready,true);
   assert.equal((await f.service.draft(buyer,{...bound(state),id:randomUUID(),model:state.defaultModel,text:'Hi'})).reply,'Draft');
 });
+
+for(const mode of ['new','resume','replace']) for(const change of ['model','funds'])
+test('warm checkout keeps the account on a first submission after a capacity change · '+mode+' · '+change,async t=>{
+  let now=Date.now();
+  t.mock.method(Date,'now',()=>now);
+  const f=await fixture(t,{MONTHLY_FUNDING_MODE:'seller-managed'});
+  const {options}=f.or;
+  options.credits.total_credits=1.02;
+  const old=mode==='new'?undefined:await f.purchase();
+  const target=mode==='replace'?proPlan:starter;
+  const api={...f.env,PRIVATE_CONFIG:'{}',MONTHLY:{getByName:()=>f.service}};
+  const call=(action,body)=>customerForAccount(api,action,buyer,body);
+  const offer=await (await call('session',{plan:target.id})).json();
+  assert.equal(offer.canPay,true);
+  if(mode==='replace')assert.ok(offer.replaceScope);
+  const body={email:buyer.email,plan:target.id,monthly:true,...terms(target),
+    ...(mode==='replace'&&{replaceScope:offer.replaceScope})};
+  if(change==='funds')options.credits.total_credits=1.0001;
+  else options.endpointFor=id=>{
+    const route=routeFixture(id);
+    route.endpoints[0].pricing.completion='0.000003';
+    return route;
+  };
+  now+=2000;
+  for(let i=0;i<2;i++){
+    const response=await call('checkout',body);
+    assert.equal(response.status,503);
+    assert.equal((await response.json()).error,'offer_unavailable');
+  }
+  assert.equal((await call('checkout',{...body,cents:1})).status,409);
+  assert.equal(f.calls.filter(p=>p==='/checkouts').length,old?1:0);
+  assert.equal(f.calls.some(p=>p.endsWith('/expire')),false);
+  if(old)assert.equal(f.query('SELECT retired FROM ai_contracts WHERE orderId=?',old.data.metadata.order).retired,0);
+});

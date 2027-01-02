@@ -78,7 +78,8 @@ describe("StartupBot distribution branding", () => {
     ["build/icon.icns", "build/startupbot.icns"],
     ["build/icon.ico", "build/startupbot.ico"],
   ])("keeps %s on the approved StartupBot logo", (distributed, approved) => {
-    expect(read(distributed)).toEqual(read(approved));
+    const actual = read(distributed), expected = read(approved);
+    expect(actual.equals(expected), `${distributed} (${actual.length} bytes) differs from ${approved} (${expected.length} bytes)`).toBe(true);
   });
 
   it.each(["public/app-icon.svg", "build/icon.svg"])("keeps the legacy SVG entry %s free of upstream mascot artwork", (file) => {

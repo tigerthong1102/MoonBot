@@ -142,7 +142,7 @@ describe("opening a newly created work bot", () => {
       expect(seen.workDecisions?.get(JSON.stringify(["thread", "late"]))).toMatchObject({
         phase: "applied", result, navigationError: expect.any(String),
       });
-      delayed.resolve(await json({ bot: { ...bot, id: "new-bot", threadId: "new-thread", messages: [] } }));
+      delayed.resolve(await json({ bot: { ...bot, id: "new-bot", threadId: "new-thread", tasks: [{ threadId: "new-thread", title: "Thread", createdAt: 1 }], messages: [] } }));
       await vi.advanceTimersByTimeAsync(10);
       expect(seen.selectedId).toBe("bot");
     } finally {
@@ -152,7 +152,7 @@ describe("opening a newly created work bot", () => {
 
   it("does not open a bot when its transcript snapshot is missing", async () => {
     decision = () => json({ routingState: "dispatched", result: { state: "applied", bots: [{ id: "new-bot", action: "created" }] } });
-    botRead = () => json({ bot: { ...bot, id: "new-bot", threadId: "new-thread", messages: undefined } });
+    botRead = () => json({ bot: { ...bot, id: "new-bot", threadId: "new-thread", tasks: [{ threadId: "new-thread", title: "Thread", createdAt: 1 }], messages: undefined } });
     const onError = vi.fn();
     flushSync(() => dispatch({ type: "select", id: "bot" }));
     flushSync(() => dispatch({ type: "decideRequest", threadId: "thread", requestId: "missing-transcript", behavior: "allow", openCreatedBot: true, onError }));
@@ -202,7 +202,8 @@ describe("opening a newly created work bot", () => {
       plugins: "togglePlugins", shortcuts: "toggleShortcuts", tour: "toggleTour", welcome: "toggleWelcome", cloudHelp: "cloudHowTo",
     } as const;
     it.each(["fork", "fork then close", "fork request", "stream", "empty close", "cloud plan",
-      "bot section", "app section", "plugin surface", "branch", "search hit", ...Object.keys(panels)])(
+      "bot section", "app section", "plugin surface", "branch", "search hit",
+      "data result", "sign in", "plugin search", "cloud link", "phone pairing", "main branch", "main stream", "main unchanged", ...Object.keys(panels)])(
       "respects %s without repeating the handoff", async surface => {
         const late = Promise.withResolvers<Response>();
         const fork = Promise.withResolvers<Response>();
@@ -218,9 +219,10 @@ describe("opening a newly created work bot", () => {
         const result = { state: "applied", bots: [{ id: "new-bot", name: "Jade", action: "created" }], newTeams: [] };
         const receipt = { ...workOffer, teamSetupRequest: { ...workOffer.teamSetupRequest, result } };
         const answer = { routingState: "dispatched", result };
-        const target = { bot: { ...bot, id: "new-bot", threadId: "new-thread", messages: [] } };
+        const target = { bot: { ...bot, id: "new-bot", threadId: "new-thread", tasks: [{ threadId: "new-thread", title: "Thread", createdAt: 1 }], messages: [] } };
         const panel = panels[surface as keyof typeof panels];
-        const allowOpen = surface === "stream" || surface === "empty close";
+        const allowOpen = ["stream", "empty close", "main stream", "main unchanged"].includes(surface);
+        const mainBranch = ["main branch", "main stream", "main unchanged"].includes(surface);
         const waitingOnDecision = phase === "decision";
         const openFork = () => flushSync(() => dispatch({ type: "openForkPanel", kind: "bot", ownerId: bot.id, threadId: "beside" }));
         decision = () => waitingOnDecision ? late.promise : json(answer);
@@ -229,10 +231,15 @@ describe("opening a newly created work bot", () => {
         forkRead = () => fork.promise;
         try {
           flushSync(() => dispatch({ type: "select", id: bot.id }));
+          if (mainBranch) flushSync(() => dispatch({ type: "botAdded", bot: { ...bot, activeLeafId: "approval",
+            messages: [approval, { id: "branch-alt", role: "user", kind: "text", text: "Other branch", at: 2 }] } }));
           if (surface === "stream" || surface === "branch" || surface === "search hit") openFork();
           if (surface === "bot section") flushSync(() => dispatch({ type: "toggleSettings", open: true, section: "overview" }));
           if (surface === "app section") flushSync(() => dispatch({ type: "toggleAppSettings", open: true, section: "overview" }));
-          if (surface === "plugin surface") flushSync(() => dispatch({ type: "togglePlugins", open: true, surface: "apps" }));
+          if (surface === "plugin surface" || surface === "plugin search") flushSync(() => dispatch({ type: "togglePlugins", open: true, surface: "apps" }));
+          if (surface === "data result" || surface === "sign in") flushSync(() => dispatch({ type: "toggleComputer", open: true }));
+          if (surface === "cloud link") flushSync(() => dispatch({ type: "toggleAppSettings", open: true, section: "cloudAccount" }));
+          if (surface === "phone pairing") flushSync(() => dispatch({ type: "toggleAppSettings", open: true, section: "phone" }));
           flushSync(() => dispatch({ type: "decideRequest", threadId: bot.threadId, requestId, workOffer, behavior: "allow", openCreatedBot: true }));
           await settle();
           expect(lookup).toHaveBeenCalledTimes(waitingOnDecision ? 0 : 1);
@@ -244,11 +251,25 @@ describe("opening a newly created work bot", () => {
           if (surface === "bot section") flushSync(() => dispatch({ type: "toggleSettings", open: true, section: "memory" }));
           if (surface === "app section") flushSync(() => dispatch({ type: "toggleAppSettings", open: true, section: "privacy" }));
           if (surface === "plugin surface") flushSync(() => dispatch({ type: "togglePlugins", open: true, surface: "mcp" }));
+          if (surface === "plugin search") flushSync(() => dispatch({ type: "togglePlugins", open: true, surface: "apps", search: "fixture app" }));
+          if (surface === "data result") flushSync(() => dispatch({ type: "openDataResult", botId: bot.id, cardId: "data-card" }));
+          if (surface === "sign in") flushSync(() => dispatch({ type: "openSignIn", botId: bot.id, messageId: "signin", url: "https://example.invalid/", site: "fixture", place: "local" }));
+          if (surface === "cloud link") flushSync(() => dispatch({ type: "toggleAppSettings", open: true, section: "cloudAccount", cloudLink: true }));
+          if (surface === "phone pairing") flushSync(() => dispatch({ type: "toggleAppSettings", open: true, section: "phone", phonePairing: true }));
           if (surface === "branch") flushSync(() => dispatch({ type: "forkPanelActive", threadId: "beside", activeLeafId: "updated" }));
           if (surface === "search hit") flushSync(() => dispatch({ type: "focusMessage", threadId: "beside", messageId: "hit" }));
           if (surface === "stream") {
             FixtureEventSource.opened[0].send({ kind: "thread", threadId: "beside", activeLeafId: "updated" });
             await vi.waitFor(() => expect(seen.forkPanel?.activeLeafId).toBe("updated"));
+          }
+          if (surface === "main branch" || surface === "main unchanged") {
+            flushSync(() => dispatch({ type: "switchBranch", botId: bot.id, threadId: bot.threadId,
+              messageId: surface === "main branch" ? "branch-alt" : "approval" }));
+            expect(seen.bots.find(item => item.id === bot.id)?.activeLeafId).toBe(surface === "main branch" ? "branch-alt" : "approval");
+          }
+          if (surface === "main stream") {
+            FixtureEventSource.opened[0].send({ kind: "thread", threadId: bot.threadId, activeLeafId: "branch-alt" });
+            await vi.waitFor(() => expect(seen.bots.find(item => item.id === bot.id)?.activeLeafId).toBe("branch-alt"));
           }
           if (surface === "fork request") {
             flushSync(() => dispatch({ type: "forkMessage", kind: "bot", ownerId: bot.id, threadId: bot.threadId }));
@@ -265,6 +286,12 @@ describe("opening a newly created work bot", () => {
           expect(seen.selectedId).toBe(allowOpen ? "new-bot" : bot.id);
           expect(writes.includes("/api/bots/new-bot/read")).toBe(allowOpen);
           if (surface === "fork") expect(seen.forkPanel).toMatchObject({ threadId: "beside", loadFailed: false });
+          if (surface === "data result") expect(seen.dataResultFocus).toMatchObject({ botId: bot.id, id: "data-card" });
+          if (surface === "sign in") expect(seen.signInFocus).toMatchObject({ botId: bot.id, messageId: "signin" });
+          if (surface === "plugin search") expect(seen.pluginsSearch).toBe("fixture app");
+          if (surface === "cloud link") expect(seen.appSettingsCloudLink).toBeGreaterThan(0);
+          if (surface === "phone pairing") expect(seen.appSettingsPhonePairing).toBeGreaterThan(0);
+          if (surface === "main branch") expect(seen.bots.find(item => item.id === bot.id)?.activeLeafId).toBe("branch-alt");
         } finally {
           late.resolve(await json(waitingOnDecision ? answer : target));
           fork.resolve(await json({ task: { threadId: "beside" } }));
@@ -274,7 +301,10 @@ describe("opening a newly created work bot", () => {
           if (panel) flushSync(() => dispatch({ type: panel, open: false }));
           if (surface === "bot section") flushSync(() => dispatch({ type: "toggleSettings", open: false, section: "overview" }));
           if (surface === "app section") flushSync(() => dispatch({ type: "toggleAppSettings", open: false, section: "overview" }));
-          if (surface === "plugin surface") flushSync(() => dispatch({ type: "togglePlugins", open: false, surface: "apps" }));
+          if (surface === "plugin surface" || surface === "plugin search") flushSync(() => dispatch({ type: "togglePlugins", open: false, surface: "apps" }));
+          if (surface === "data result" || surface === "sign in") flushSync(() => dispatch({ type: "toggleComputer", open: false }));
+          if (surface === "cloud link" || surface === "phone pairing") flushSync(() => dispatch({ type: "toggleAppSettings", open: false, section: "overview" }));
+          if (mainBranch) flushSync(() => dispatch({ type: "botAdded", bot: { ...bot, messages: [approval] } }));
           flushSync(() => dispatch({ type: "select", id: bot.id }));
         }
       },
@@ -291,11 +321,11 @@ describe("opening a newly created work bot", () => {
     expect(lookup).toHaveBeenCalledTimes(1);
     const id = action === "duplicate" ? "copy" : "other-group";
     flushSync(() => dispatch(action === "duplicate"
-      ? { type: "botAdded", bot: { ...bot, id, threadId: "copy-thread", messages: [] } }
+      ? { type: "botAdded", bot: { ...bot, id, threadId: "copy-thread", tasks: [{ threadId: "copy-thread", title: "Copy", createdAt: 1 }], messages: [] } }
       : { type: "createGroup", memberIds: [bot.id] }));
     await settle();
     expect(seen.selectedId).toBe(id);
-    read.resolve(await json({ bot: { ...bot, id: "new-bot", threadId: "new-thread", messages: [] } }));
+    read.resolve(await json({ bot: { ...bot, id: "new-bot", threadId: "new-thread", tasks: [{ threadId: "new-thread", title: "Thread", createdAt: 1 }], messages: [] } }));
     await settle();
     try {
       expect(seen.selectedId).toBe(id);

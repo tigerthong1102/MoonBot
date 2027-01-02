@@ -15,6 +15,8 @@ export interface StoreValue extends StoreActions {
 /** The app store for useSyncExternalStore: the value never changes, `getState` is the newest state. */
 export interface StoreSource extends StoreActions {
   getState(): AppState;
+  /** Event-only reader: applies live frames already queued before a user side effect. */
+  readForAction?(): AppState;
   subscribe(listener: () => void): () => void;
 }
 

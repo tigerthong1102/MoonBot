@@ -31,8 +31,13 @@ export function workPanelChanged(action: Action, previous: AppState, current: Ap
     || (action.type === "forkPanelActive" && previous.forkPanel?.activeLeafId !== current.forkPanel?.activeLeafId)
     || (current.settingsOpen && (previous.botSettingsSection !== current.botSettingsSection
       || previous.botSettingsExpandAccordion !== current.botSettingsExpandAccordion))
-    || (current.appSettingsOpen && previous.appSettingsSection !== current.appSettingsSection)
-    || (current.pluginsOpen && previous.pluginsSurface !== current.pluginsSurface)
+    || (action.type === "switchBranch" && (previous.bots.find(bot => bot.id === action.botId)?.activeLeafId !== current.bots.find(bot => bot.id === action.botId)?.activeLeafId
+      || previous.forkPanel?.activeLeafId !== current.forkPanel?.activeLeafId))
+    || (action.type === "openDataResult" && previous.dataResultFocus?.requestId !== current.dataResultFocus?.requestId)
+    || (action.type === "openSignIn" && previous.signInFocus?.requestId !== current.signInFocus?.requestId)
+    || (current.appSettingsOpen && (previous.appSettingsSection !== current.appSettingsSection
+      || previous.appSettingsCloudLink !== current.appSettingsCloudLink || previous.appSettingsPhonePairing !== current.appSettingsPhonePairing))
+    || (current.pluginsOpen && (previous.pluginsSurface !== current.pluginsSurface || previous.pluginsSearch !== current.pluginsSearch))
     || handoffPanels.some(key => previous[key] !== current[key]);
 }
 

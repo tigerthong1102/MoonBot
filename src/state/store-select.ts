@@ -69,6 +69,12 @@ export function useStoreDispatch(): StoreActions["dispatch"] {
   return useStoreSource().dispatch;
 }
 
+/** For event handlers which must check authoritative frames before a side effect, never for rendering. */
+export function useStoreStateReader(): StoreSource["getState"] {
+  const source = useStoreSource();
+  return source.readForAction ?? source.getState;
+}
+
 /** For a selector that builds an array: equal when every item is the same object. */
 export function sameItems<T>(a: readonly T[], b: readonly T[]): boolean {
   return a.length === b.length && a.every((item, index) => Object.is(item, b[index]));

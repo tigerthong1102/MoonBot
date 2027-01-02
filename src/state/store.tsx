@@ -2370,10 +2370,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             selectionRevision.current++;
           }
           const navigationAtDecision = selectionRevision.current;
+          const current = () => { store.flushFrames(); return store.getState(); };
           let placeCurrent = action.type === "openCreatedWorkBot" ? beginPlaceSelection() : undefined;
-          const isCurrent = trackWorkSource(store.getState, action.threadId, () => selectionRevision.current === navigationAtDecision && (!placeCurrent || placeCurrent()));
+          const isCurrent = trackWorkSource(current, action.threadId, () => selectionRevision.current === navigationAtDecision && (!placeCurrent || placeCurrent()));
           const openCreated = (id: string, targetThreadId?: string, signal?: AbortSignal) => openCreatedWorkBot(id, {
-            sourceThreadId: action.threadId, targetThreadId, isCurrent, state: () => stateRef.current, current: store.getState,
+            sourceThreadId: action.threadId, targetThreadId, isCurrent, state: () => stateRef.current, current,
             dispatch: rawDispatch, withTaskWrites, signal,
           });
           if (action.type === "openCreatedWorkBot") {
@@ -2386,8 +2387,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             break;
           }
           void submitDecision(action, {
-            current: store.getState, dispatch: rawDispatch, showError,
-            openCreated,
+            current, dispatch: rawDispatch, showError, openCreated,
             prepare: async () => {
               if (action.openCreatedBot && action.behavior === "allow") placeCurrent = beginPlaceSelection();
               await waitForExecutionSettings(executionBotsBeforeAction, action.threadId);

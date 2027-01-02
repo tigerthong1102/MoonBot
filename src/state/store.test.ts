@@ -1244,6 +1244,14 @@ describe("config status", () => {
     features: { skillAuthoring: true },
   });
 
+  it("allows first launch with defaults but does not lose confirmed settings on an empty reply", () => {
+    const empty = { type: "configStatus", config: {} as typeof config } as const;
+    const fresh = reducer(initialState, empty);
+    expect(fresh.config).toEqual({});
+    const confirmed = reducer(fresh, { type: "configStatus", config });
+    expect(reducer(confirmed, empty)).toBe(confirmed);
+  });
+
   it("replaces the config without moving the person off their current view", () => {
     const onRoutines = reducer(initialState, { type: "showRoutines" });
     expect(onRoutines.activeView).toBe("routines");

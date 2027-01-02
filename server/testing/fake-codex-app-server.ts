@@ -44,7 +44,7 @@
 //     person's configuration changed while the process ran (codex-cli 0.160.1 reads the files on every config/read)
 //   FAKE_CODEX_DIE_ON_TURN  this process is killed as its Nth turn/start arrives, before any reply
 //   FAKE_CODEX_STARTUP_DELAY_MS  hold the initialize reply this long, like a loaded host
-//   FAKE_CODEX_STARTUP_LOG  append {pid, at, event: "initialize" | "turn/start"} per launch
+//   FAKE_CODEX_STARTUP_LOG  records initialize, successful config/read responses and turn/start per process
 //   FAKE_CODEX_START_ERROR  JSON-RPC error rejecting thread/start
 //   FAKE_CODEX_MCP_FAILED  MCP server whose startup fails (`mcpServer/startupStatus/updated`) as thread/start begins
 //   FAKE_CODEX_RESTORED_USAGE  report 100/50/10 tokens used before turn/start, as a resumed thread can
@@ -736,7 +736,6 @@ process.stdin.on("data", (chunk) => {
         break;
       }
       case "config/read":
-        logStartup("config/read");
         if (process.env.FAKE_CODEX_CONFIG_HOLD_FILE && existsSync(process.env.FAKE_CODEX_CONFIG_HOLD_FILE) && !msg.released) {
           const held = process.env.FAKE_CODEX_CONFIG_HOLD_FILE;
           const timer = setInterval(() => {
@@ -792,6 +791,7 @@ process.stdin.on("data", (chunk) => {
             origins: {},
           },
         });
+        logStartup("config/read");
         break;
       case "thread/resume":
         dump();

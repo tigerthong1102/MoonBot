@@ -41,7 +41,7 @@ import { patchedGroups, roomAnswers, snapshotPatch } from "./room-frames";
 import { createdBotSnapshot } from "./created-bot-snapshot";
 import { attachPlaceTranscripts, type PlaceTranscript } from "./place-transcript";
 import { submitDecision, updateWorkDecision, type WorkDecision, type WorkDecisionUpdate } from "./work-decisions";
-import { isRecoveredPlaceBot, openCreatedWorkBot } from "./open-created-work-bot";
+import { activeThreadOf, isRecoveredPlaceBot, openCreatedWorkBot, recordWorkFocus, trackWorkSource } from "./open-created-work-bot";
 import { savedStateAction, type SavedOwner, type SavedSnapshot } from "./saved-state";
 import { hydratedSelectedId, keepBotNavigation, keepGroupNavigation, navigatedSince, switchBotBranch, visibleMessages } from "./snapshot-navigation";
 export { visibleMessages } from "./snapshot-navigation";
@@ -367,7 +367,7 @@ function openedUnreadDivider(state: AppState, threadId: string, unread: boolean,
 import type { BrowserEngineSummary, BrowserProfile, ConfigStatus, ManagedPolicySummary, OpenAiCompatCustomHeadersSummary } from "./config-status"; import type { EngineCliReason } from "../../shared/engine-cli-reason";
 export type { BrowserEngineSummary, BrowserProfile, ConfigStatus, ManagedPolicySummary, OpenAiCompatCustomHeadersSummary };
 
-import { configStatusFromFrame, type ConfigStatusFrame } from "@/lib/config-status-frame";
+import { configStatusFromFrame, confirmWelcomeHints, dropsConfig, applyConfigStatus, type ConfigStatusFrame, type ConfigStatusUpdate } from "@/lib/config-status-frame";
 export { configStatusFromFrame, type ConfigStatusFrame };
 
 export type { EngineInstall } from "./engine-install";
@@ -444,6 +444,7 @@ export interface AppState {
   instancesLoaded: boolean;
   modelVariantSessions: Record<string, ModelVariantSession>;
   config: ConfigStatus | null;
+  roomTimeoutRevision?: number;
   liveCall: LiveCallState | null;
   liveCallVersion: number;
   liveCallLookupSeq: number;
@@ -601,7 +602,8 @@ export type Action =
   | { type: "interruptGroup"; groupId: string; threadId?: string; onError?: () => void }
   | { type: "setGroupHold"; groupId: string; botId: string; held: boolean }
   | { type: "instances"; instances: InstanceInfo[]; claudeSignIn?: ClaudeSignInWay }
-  | { type: "configStatus"; config: ConfigStatus }
+  | ConfigStatusUpdate
+  | { type: "welcomeHintsSaved"; ids: readonly string[] }
   | { type: "liveCall"; call: LiveCallState | null }
   /** Applied only if no live.call frame landed and no later lookup answered while it was out. */
   | { type: "liveCallLookup"; call: LiveCallState | null; since: number; seq: number }
@@ -976,8 +978,9 @@ function reduceApp(state: AppState, action: Action): AppState {
       const modelVariantSessions = Object.fromEntries(Object.entries(state.modelVariantSessions).filter(([, session]) => supported.has(session.instanceId)));
       return { ...state, instances: action.instances, instancesLoaded: true, modelVariantSessions, ...(action.claudeSignIn ? { claudeSignIn: action.claudeSignIn } : {}) };
     }
-    case "configStatus":
-      return sameJson(state.config, action.config) ? state : { ...state, config: action.config };
+    case "welcomeHintsSaved": return confirmWelcomeHints(state, action.ids);
+    case "roomTurnTimeoutSaved":
+    case "configStatus": return applyConfigStatus(state, action);
     case "liveCall":
       return { ...state, liveCall: action.call, liveCallVersion: state.liveCallVersion + 1 };
     case "liveCallLookup":
@@ -1997,7 +2000,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   });
   const [store] = useState(() => createAppStore<AppState, Action, ServerFrame>(reducer, withRememberedTrayPin(restoreBotSettingsSection(initialState))));
   const rawDispatch = store.dispatch, state = useSyncExternalStore(store.subscribe, store.getState, store.getState);
-  const stateRef = useRef(state), selectionRevision = useRef(0);
+  const stateRef = useRef(state), selectionRevision = useRef(0), handoffRevision = useRef(0), bufferedFrames = useRef<ServerFrame[]>([]);
   stateRef.current = state;
   const showThreads = useShowThreads();
   const showThreadsRef = useRef(showThreads);
@@ -2186,14 +2189,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (action.type !== "send") return undefined;
         return botBeforeSend ? openOnboardingCard(botBeforeSend) : undefined;
       })();
-      const threadOf = (s: AppState) => { const bot = s.bots.find((b) => b.id === s.selectedId); return s.groups.find((g) => g.id === s.selectedId)?.threadId ?? bot?.switchingTo ?? bot?.threadId; }, previousOpened = threadOf(store.getState());
+      const previous = store.getState(), previousOpened = activeThreadOf(previous);
       if (action.type === "notice" && action.notice?.threadId !== undefined && action.notice.threadId !== previousOpened) return;
       if (
         action.type !== "cancelQueued" &&
         action.type !== "cancelGroupQueued" &&
         action.type !== "deleteBot"
       ) rawDispatch(action);
-      const cur = store.getState(), opened = threadOf(cur);
+      const cur = store.getState(), opened = activeThreadOf(cur);
+      const creationCurrent = recordWorkFocus(action, previous, cur, creatingBot, () => { store.flushFrames(); return store.getState(); }, selectionRevision, handoffRevision);
       if (previousOpened !== opened && cur.notice?.threadId && opened && cur.notice.threadId !== opened) rawDispatch({ type: "notice", notice: null });
       switch (action.type) {
         case "loadOlderMessages": {
@@ -2367,26 +2371,26 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             selectionRevision.current++;
           }
           const navigationAtDecision = selectionRevision.current;
-          let placeCurrent = action.type === "openCreatedWorkBot" ? beginPlaceSelection() : undefined;
-          const isCurrent = () => selectionRevision.current === navigationAtDecision && (!placeCurrent || placeCurrent());
+          const current = () => { store.flushFrames(); return store.getState(); };
+          let panelAtDecision = handoffRevision.current, placeCurrent = action.type === "openCreatedWorkBot" ? beginPlaceSelection() : undefined;
+          const { isCurrent, isOpen, finish } = trackWorkSource(current, action, bufferedFrames.current, () => selectionRevision.current === navigationAtDecision && handoffRevision.current === panelAtDecision && (!placeCurrent || placeCurrent()));
           const openCreated = (id: string, targetThreadId?: string, signal?: AbortSignal) => openCreatedWorkBot(id, {
-            sourceThreadId: action.threadId, targetThreadId, isCurrent, state: () => stateRef.current, current: store.getState,
+            sourceThreadId: action.threadId, targetThreadId, isCurrent, state: () => stateRef.current, current,
             dispatch: rawDispatch, withTaskWrites, signal,
           });
           if (action.type === "openCreatedWorkBot") {
-            const settle = (opened: boolean) => isCurrent() ? action.onSettled(opened) : action.onSettled(false, "overtaken");
-            void openCreated(action.id, action.targetThreadId, action.signal).then(
-              () => settle(!action.signal.aborted && store.getState().selectedId === action.id &&
-                (!action.targetThreadId || store.getState().bots.some(bot => bot.id === action.id && bot.threadId === action.targetThreadId))),
-              () => settle(false),
-            ).finally(() => placeCurrent?.finish());
+            const settle = (openedThread?: string) => {
+              if (openedThread ? isOpen(action.id, openedThread) : isCurrent()) action.onSettled(!!openedThread && !action.signal.aborted);
+              else action.onSettled(false, "overtaken");
+            };
+            void openCreated(action.id, action.targetThreadId, action.signal).then(settle, () => settle())
+              .finally(() => { finish(); placeCurrent?.finish(); });
             break;
           }
           void submitDecision(action, {
-            current: store.getState, dispatch: rawDispatch, showError,
-            openCreated,
+            current, dispatch: rawDispatch, showError, openCreated: async (id, thread) => { await openCreated(id, thread); },
             prepare: async () => {
-              if (action.openCreatedBot && action.behavior === "allow") placeCurrent = beginPlaceSelection();
+              if (action.openCreatedBot && action.behavior === "allow") { panelAtDecision = ++handoffRevision.current; placeCurrent = beginPlaceSelection(); }
               await waitForExecutionSettings(executionBotsBeforeAction, action.threadId);
               if (action.alwaysAllow) {
                 const bot = stateRef.current.bots.find((candidate) => candidate.id === action.alwaysAllow?.botId);
@@ -2398,7 +2402,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
                 });
               }
             },
-          }).finally(() => placeCurrent?.finish());
+          }).finally(() => { finish(); placeCurrent?.finish(); });
           break;
         }
         case "answerCard": {
@@ -2457,7 +2461,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           creatingBot = true;
           rawDispatch({ type: "botCreationPending", on: true });
           void import("@/lib/new-bot")
-            .then(({ makeNewBot }) => makeNewBot(action, stateRef.current.bots, wrapped, showThreadsRef.current))
+            .then(({ makeNewBot }) => makeNewBot(action, stateRef.current.bots, wrapped, showThreadsRef.current, api, creationCurrent))
             .catch(showError)
             .finally(() => {
               creatingBot = false;
@@ -2479,7 +2483,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
                 method: "PATCH",
                 body: JSON.stringify(duplicateProfile),
               }).then(({ bot: patched }) => {
-                rawDispatch({ type: "botAdded", bot: { ...bot, ...patched, messages: bot.messages } });
+                rawDispatch({ type: "botAdded", bot: { ...bot, ...patched, messages: bot.messages }, preserveSelection: !creationCurrent() });
                 if (paused) showCreatedPaused(bot.id);
               }),
             )
@@ -2531,7 +2535,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           })
             .then(({ group }) => {
               rawDispatch({ type: "groupPatched", group });
-              rawDispatch({ type: "select", id: group.id });
+              if (creationCurrent()) rawDispatch({ type: "select", id: group.id });
             })
             .catch(showError);
           break;
@@ -2843,8 +2847,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       {
         key: "config",
         request: async () => {
-          const config = await api("/api/config");
-          return () => rawDispatch({ type: "configStatus", config });
+          const config = await api<ConfigStatus>("/api/config");
+          return () => {
+            if (dropsConfig(store.getState().config, config)) throw new Error("Empty configuration snapshot");
+            rawDispatch({ type: "configStatus", config });
+          };
         },
       },
       {
@@ -2896,13 +2903,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
       const generation = ++refresh.generation;
       const version = refresh.version;
+      const configAtStart = part.key === "config" ? store.getState().config : undefined;
       refresh.updates = part.key === "config" || part.key === "instances" ? null : [];
       try {
         const apply = await part.request();
         if (!alive) return;
         store.flushFrames();
         if (!alive || refresh.generation !== generation) return;
-        if (refresh.version !== version && !refresh.updates) {
+        if ((refresh.version !== version && !refresh.updates) || (part.key === "config" && configAtStart !== store.getState().config)) {
           schedulePeripheralRetry(part);
           return;
         }
@@ -2959,7 +2967,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     let hydrated = false;
     let hydrationPromise: Promise<boolean> | null = null;
     let rehydrateRequested = false;
-    const pendingFrames: ServerFrame[] = [];
+    const pendingFrames: ServerFrame[] = bufferedFrames.current = [];
     let handleFrame: (frame: ServerFrame) => void;
     const hydrate = (): Promise<boolean> => {
       if (hydrationPromise) {
@@ -3217,7 +3225,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     () => ({ state, dispatch, flushBotPatches, refreshInstances, refreshModels }),
     [state, dispatch, flushBotPatches, refreshInstances, refreshModels],
   );
-  const ref = useMemo(() => ({ dispatch, state: () => stateRef.current }), [dispatch]), source = useMemo(() => ({ getState: store.getState, subscribe: store.subscribe, dispatch, flushBotPatches, refreshInstances, refreshModels }), [store, dispatch, flushBotPatches, refreshInstances, refreshModels]);
+  const ref = useMemo(() => ({ dispatch, state: () => stateRef.current }), [dispatch]), source = useMemo(() => ({ getState: store.getState, readForAction: () => { store.flushFrames(); return store.getState(); }, subscribe: store.subscribe, dispatch, flushBotPatches, refreshInstances, refreshModels }), [store, dispatch, flushBotPatches, refreshInstances, refreshModels]);
   return <StoreRefContext value={ref}><StoreSourceContext value={source}><StoreContext.Provider value={value}>{children}</StoreContext.Provider></StoreSourceContext></StoreRefContext>;
 }
 

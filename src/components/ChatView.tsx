@@ -411,7 +411,7 @@ const Bubble = memo(function Bubble({
         <div
           data-chat-bubble={simple ? "simple" : ""} data-look={user ? "user-bubble" : "bot-bubble"}
           className={cn(
-            tabled ? "w-full" : "w-fit",
+            "min-w-0", tabled ? "w-full" : "w-fit",
             simple ? !tabled && SIMPLE_BUBBLE_MAX : "max-w-[min(var(--chat-bubble-max),var(--chat-bubble-pct))] rounded-2xl text-[15px] leading-relaxed",
             emerging && !streamedReply(message.id) && "turn-answer",
             user && webhookView

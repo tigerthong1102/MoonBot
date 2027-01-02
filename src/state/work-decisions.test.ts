@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { api } from "./api";
+import { api, ApiError } from "./api";
 import type { AppState, Message, OptionCardData } from "./store";
 import { acknowledgedRouting, liveWorkOutcome, workSourceSnapshot, refreshWorkDecision, submitDecision, updateWorkDecision, workDecisionKey, type WorkDecisionUpdate } from "./work-decisions";
 
@@ -677,3 +677,91 @@ it.each([true, false])("patches only matching routes after a fork reload (model 
   await refreshWorkDecision("origin", "item", offer, read(), deps.dispatch, snapshot);
   expect(deps.current().forkPanel?.messages).toMatchObject([{ id: "source", text: "Refreshed", workBotRouting: same ? routing : reloaded }]);
 });
+
+it.each(["dispatched", "held_for_review", "dispatching", "different-target", "different-request", "cleared", "removed", "left", "no-receipt", "empty-body", "rejected", "refused"])(
+  "uses only a matching completed live handoff after a delayed decision (%s)", async condition => {
+    vi.useFakeTimers();
+    const { deps, read } = setup();
+    const planned = { action: "create", botId: "created", threadId: "target" };
+    const original = { ...offer, teamSetupRequest: { ...offer.teamSetupRequest, operations: [planned] } } as OptionCardData;
+    const result = { state: "applied", bots: [{ id: "created", action: "created", name: "Jade" }] };
+    const receipt = { ...original, teamSetupRequest: { ...original.teamSetupRequest, result } };
+    const routing = {
+      requestId: condition === "different-request" ? "earlier" : "request",
+      sourceBotId: "host", targetBotId: "created", targetThreadId: condition === "different-target" ? "other" : "target",
+      state: condition === "held_for_review" || condition === "dispatching" ? condition : "dispatched",
+    };
+    const owner = { id: "host", threadId: "origin", messages: [{ id: "source" }, { id: "item", card: original }] };
+    Object.assign(deps.current(), { selectedId: "host", activeView: "chat", bots: [owner] });
+    const submitted = { ...action, workOffer: original };
+    vi.mocked(api).mockImplementationOnce(async () => {
+      Object.assign(owner, { messages: [{ id: "source", workBotRouting: routing }, { id: "item", card: receipt }] });
+      if (condition === "cleared") Object.assign(deps.current(), { clearRevisions: { origin: 1 } });
+      if (condition === "removed") Object.assign(deps.current(), { botDeletionRevision: { host: 1 } });
+      if (condition === "left") Object.assign(deps.current(), { selectedId: "another" });
+      if (condition === "no-receipt") Object.assign(owner, { messages: [{ id: "source", workBotRouting: routing }] });
+      if (condition === "empty-body") return {};
+      if (condition === "rejected") return { outcome: "rejected" };
+      if (condition === "refused") throw Object.assign(new ApiError("refused", 409), { status: 409 });
+      return new Promise<never>(() => {});
+    });
+    const first = submitDecision(submitted, deps);
+    await submitDecision(submitted, deps);
+    await vi.advanceTimersByTimeAsync(15_001);
+    await first;
+    expect(api).toHaveBeenCalledTimes(1);
+    if (condition === "dispatched" || condition === "held_for_review" || condition === "empty-body") {
+      expect(deps.openCreated).toHaveBeenCalledExactlyOnceWith("created", "target");
+      expect(read()).toMatchObject({ phase: "applied", result, routing });
+    } else {
+      expect(deps.openCreated).not.toHaveBeenCalled();
+      expect(read()?.phase).toBe(condition === "refused" ? "failed" : "uncertain");
+    }
+  },
+);
+
+it.each(["dispatched", "held_for_review", "receipt-last", "left", "cleared", "removed", "replaced", "other-target", "other-thread", "expired"])(
+  "observes a live handoff settling after the approval POST times out (%s)", async condition => {
+    vi.useFakeTimers();
+    const { deps, read } = setup();
+    const workOffer = { ...offer, teamSetupRequest: { ...offer.teamSetupRequest!, operations: [
+      { action: "create" as const, botId: "created", threadId: "target", fields: {} },
+    ] } };
+    const result = { state: "applied", bots: [{ id: "created", action: "created", name: "Tin tức AI" }] };
+    const receipt = { ...workOffer, teamSetupRequest: { ...workOffer.teamSetupRequest, result } };
+    const source = { requestId: "request", sourceBotId: "host", state: "waiting_choice" };
+    const route = { ...source, targetBotId: "created", targetThreadId: "target" };
+    const owner = { id: "host", threadId: "origin", messages: [{ id: "source", workBotRouting: source }, { id: "item", card: workOffer }] };
+    Object.assign(deps.current(), { activeView: "chat", selectedId: "host", bots: [owner] });
+    vi.mocked(api).mockReturnValueOnce(new Promise<never>(() => {}));
+    const submitted = { ...action, workOffer };
+    const first = submitDecision(submitted, deps);
+    await submitDecision(submitted, deps);
+    await vi.advanceTimersByTimeAsync(10_000);
+    const status = condition === "receipt-last" ? "dispatched" : "dispatching";
+    Object.assign(owner, { messages: [{ id: "source", workBotRouting: { ...route, state: status } },
+      { id: "item", card: condition === "receipt-last" ? workOffer : receipt }] });
+    await vi.advanceTimersByTimeAsync(5_001);
+    expect(vi.mocked(api).mock.calls[0][1]?.signal?.aborted).toBe(true);
+    expect(deps.openCreated).not.toHaveBeenCalled();
+    if (condition === "left") Object.assign(deps.current(), { selectedId: "other-group" });
+    if (condition === "cleared") Object.assign(deps.current(), { clearRevisions: { origin: 1 } });
+    if (condition === "removed") Object.assign(deps.current(), { botDeletionRevision: { host: 1 } });
+    if (condition === "replaced") deps.dispatch({ type: "workDecision", key, decision: { phase: "pending" } });
+    await vi.advanceTimersByTimeAsync(condition === "expired" ? 16_000 : 6_000);
+    const completed = { ...route, state: condition === "held_for_review" ? condition : "dispatched" };
+    if (condition === "other-target") completed.targetBotId = "other";
+    if (condition === "other-thread") completed.targetThreadId = "other-thread";
+    Object.assign(owner, { messages: [{ id: "source", workBotRouting: completed }, { id: "item", card: receipt }] });
+    await vi.advanceTimersByTimeAsync(16_000);
+    await first;
+    expect(api).toHaveBeenCalledTimes(1);
+    if (["dispatched", "held_for_review", "receipt-last"].includes(condition)) {
+      expect(deps.openCreated).toHaveBeenCalledExactlyOnceWith("created", "target");
+      expect(read()).toMatchObject({ phase: "applied", result, routing: completed });
+    } else {
+      expect(deps.openCreated).not.toHaveBeenCalled();
+      expect(read()?.phase).toBe(condition === "replaced" ? "pending" : "uncertain");
+    }
+  },
+);

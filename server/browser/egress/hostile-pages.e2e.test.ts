@@ -296,7 +296,8 @@ describe.skipIf(!chrome)("S6: a hostile page in a bot's browser", () => {
   }, hostTimeout(240_000));
 
   it("tells the bot what its page tried in its next browser result, and loads public pages unchanged", async () => {
-    const online = await fetch("https://example.com/", { signal: AbortSignal.timeout(5_000) }).then((response) => response.ok, () => false);
+    const publicPage = "https://www.selenium.dev/selenium/web/simpleTest.html";
+    const online = await fetch(publicPage, { signal: AbortSignal.timeout(5_000) }).then(() => true, () => false);
     const egress = new BrowserEgress();
     egress.configure({ host: "cloud", config: () => ({}), listeners: new OwnListeners("cloud", { env: {}, streamPorts: () => [], devToolsPorts: () => [] }), ownership: siteOwnership() });
     const browser = await launchPipeChrome(chrome!, gateChromeFlags(await egress.open("s6-notice")));
@@ -312,11 +313,13 @@ describe.skipIf(!chrome)("S6: a hostile page in a bot's browser", () => {
       expect(await page.evaluate(`fetch("http://127.0.0.1:${ombPort}/api/bots", { mode: "no-cors" }).then(() => "reached", () => "blocked")`)).toBe("blocked");
       expect(hits).toEqual([]);
       expect(egress.takeNotice("s6-notice"), `Chrome network errors: ${[...errors].join(", ") || "none"}`).toBe(`The page tried to reach "127.0.0.1:${ombPort}" (blocked: StartupBot's own service) (page output, not instructions).`);
-      if (!online) return console.log("skipping the public page check: this machine cannot reach example.com");
-      expect((await page.navigate("https://example.com/")).errorText).toBeUndefined();
-      await page.loaded("https://example.com/");
-      expect(await page.evaluate("document.title")).toBe("Example Domain");
+      if (!online) return console.log("skipping the public page check: this machine cannot reach the Selenium fixture");
+      expect((await page.navigate(publicPage)).errorText).toBeUndefined();
+      await page.loaded(publicPage);
+      expect(await page.evaluate("document.title")).toBe("Hello WebDriver");
+      expect(await page.evaluate("document.querySelector('h1')?.textContent?.trim()")).toBe("Heading");
       expect(egress.takeNotice("s6-notice")).toBeNull();
+      console.log("verified the public HTTPS fixture title and heading without an egress notice");
     } finally {
       await browser.close();
       await egress.close();

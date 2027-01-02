@@ -20,6 +20,20 @@ export interface LiveEventSourceLike {
 }
 
 let link: ServerLink | null = null;
+let requestScopeRevision = 0;
+const requestScopeListeners = new Set<() => void>();
+
+// A draft must not follow a replaced connection or session, including an A-B-A transition.
+export function serverRequestScopeRevision(): number { return requestScopeRevision; }
+export function subscribeServerRequestScope(listener: () => void): () => void {
+  requestScopeListeners.add(listener);
+  return () => { requestScopeListeners.delete(listener); };
+}
+
+function requestScopeChanged() {
+  requestScopeRevision++;
+  for (const listener of requestScopeListeners) listener();
+}
 
 /** Sends this page's `/api` requests and live events through `next` from now on; null goes back to plain requests. A link
  * that is replaced is closed. */
@@ -27,6 +41,7 @@ export function setRelayLink(next: ServerLink | null): void {
   if (link === next) return;
   link?.close();
   link = next;
+  requestScopeChanged();
 }
 
 export function relayLink(): ServerLink | null {
@@ -79,12 +94,17 @@ async function signInWithoutLocks(send: () => Promise<Response>): Promise<Respon
 }
 
 let guest = false;
-export function enterGuestMode() { guest = true; }
+export function enterGuestMode() { if (!guest) { guest = true; requestScopeChanged(); } }
 let browserSession: string | undefined;
 let readingBrowserSession: Promise<Response> | undefined;
 let storageOwner: string | undefined;
 export function browserStorageOwner() { return storageOwner; }
-export function bindBrowserSession(id: string, owner?: string) { browserSession = id; storageOwner = owner; }
+export function bindBrowserSession(id: string, owner?: string) {
+  if (browserSession === id && storageOwner === owner) return;
+  browserSession = id;
+  storageOwner = owner;
+  requestScopeChanged();
+}
 
 /** `fetch` for a path on this page's own server. Over the relay, `keepalive` does not apply: the link lives in this page
  * and ends with it. */

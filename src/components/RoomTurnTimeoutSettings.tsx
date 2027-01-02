@@ -1,52 +1,116 @@
 import { SETTINGS_INLINE_INPUT, SettingRow } from "./SettingsPrimitives";
 import { cn } from "@/lib/cn";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import {
   MAX_ROOM_TURN_TIMEOUT_MINUTES,
   MIN_ROOM_TURN_TIMEOUT_MINUTES,
   parseRoomTurnTimeoutMinutes,
+  roomTurnTimeoutMinutes,
 } from "@/lib/room-turn-timeout";
 import { api, type ConfigStatus } from "@/state/store";
 import { t } from "@/lib/i18n";
-import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
+import { serverRequestScopeRevision, subscribeServerRequestScope } from "@/lib/relay-server";
+import { useStoreDispatch, useStoreSelector, useStoreStateReader } from "@/state/store-select";
+
+interface TimeoutDraft { value: string; since: number; transport: number }
+interface TimeoutSave { draft: TimeoutDraft; controller: AbortController }
+const currentScope = (draft: TimeoutDraft, since: number, transport: number) =>
+  draft.since === since && draft.transport === transport;
 
 export function RoomTurnTimeoutSettings() {
-  const state = useStoreSelector((s) => ({ config: s.config }), sameFields), dispatch = useStoreDispatch();
-  const confirmedMinutes = state.config?.rooms.turnTimeoutMinutes ?? 5;
-  const [value, setValue] = useState(String(confirmedMinutes));
-  const [dirty, setDirty] = useState(false);
+  const confirmedMinutes = useStoreSelector((s) => roomTurnTimeoutMinutes(s.config));
+  const since = useStoreSelector((s) => s.roomTimeoutRevision ?? 0);
+  const loaded = useStoreSelector((s) => s.config !== null);
+  const transport = useSyncExternalStore(subscribeServerRequestScope, serverRequestScopeRevision, serverRequestScopeRevision);
+  const dispatch = useStoreDispatch();
+  const readState = useStoreStateReader();
+  const reader = useRef(readState);
+  reader.current = readState;
+  const [draft, setDraft] = useState<TimeoutDraft | null>(null);
+  const draftRef = useRef<TimeoutDraft | null>(null);
   const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
-  const saveInFlight = useRef(false);
+  const [saving, setSaving] = useState<TimeoutSave | null>(null);
+  const saveInFlight = useRef<TimeoutSave | null>(null);
+
+  const value = loaded && draft && currentScope(draft, since, transport) ? draft.value : String(confirmedMinutes);
+  const savingHere = saving !== null && currentScope(saving.draft, since, transport);
+  function updateDraft(next: TimeoutDraft | null) {
+    draftRef.current = next;
+    setDraft(next);
+  }
+  function clearDraft() {
+    updateDraft(null);
+    setError("");
+  }
+  function stillCurrent(candidate: TimeoutDraft) {
+    const state = reader.current();
+    return state.config !== null && currentScope(candidate, state.roomTimeoutRevision ?? 0, serverRequestScopeRevision());
+  }
+  function retire(ticket: TimeoutSave) {
+    // Detach first: cancellation cannot promise rollback, and a reply from the previous scope must not unlock this one.
+    if (saveInFlight.current !== ticket) return;
+    saveInFlight.current = null;
+    setSaving(null);
+    ticket.controller.abort();
+  }
 
   useEffect(() => {
-    if (!dirty) setValue(String(confirmedMinutes));
-  }, [confirmedMinutes, dirty]);
+    const ticket = saveInFlight.current;
+    if (ticket && (!loaded || !currentScope(ticket.draft, since, transport))) {
+      saveInFlight.current = null;
+      setSaving(null);
+      ticket.controller.abort();
+    }
+    const held = draftRef.current;
+    if (held && (!loaded || !currentScope(held, since, transport))) {
+      draftRef.current = null;
+      setDraft(null);
+      setError("");
+    }
+  }, [loaded, since, transport]);
 
   const save = async () => {
-    if (!dirty || saveInFlight.current) return;
-    const parsed = parseRoomTurnTimeoutMinutes(value);
+    const pending = saveInFlight.current;
+    if (pending) {
+      if (stillCurrent(pending.draft)) return;
+      retire(pending);
+    }
+    const held = draftRef.current;
+    if (!held) return;
+    // The draft belongs to the settings shown when it was edited, not whatever workspace is open at blur.
+    if (!stillCurrent(held)) { clearDraft(); return; }
+    const parsed = parseRoomTurnTimeoutMinutes(held.value);
     if (!parsed.ok) {
       setError(t("settings.roomTurns.range"));
       return;
     }
-    saveInFlight.current = true;
-    setSaving(true);
+    const ticket = { draft: held, controller: new AbortController() };
+    saveInFlight.current = ticket;
+    setSaving(ticket);
     try {
       const config: ConfigStatus = await api("/api/config", {
         method: "PUT",
         body: JSON.stringify({ rooms: { turnTimeoutMinutes: parsed.minutes } }),
+        signal: ticket.controller.signal,
       });
-      dispatch({ type: "configStatus", config });
-      setValue(String(config.rooms.turnTimeoutMinutes));
-      setDirty(false);
-      setError("");
+      if (saveInFlight.current !== ticket) return;
+      if (!stillCurrent(held)) { if (draftRef.current === held) clearDraft(); return; }
+      if (config?.rooms?.turnTimeoutMinutes !== parsed.minutes) {
+        setError(t("settings.roomTurns.error"));
+        return;
+      }
+      dispatch({ type: "roomTurnTimeoutSaved", since: held.since, minutes: parsed.minutes });
+      if (draftRef.current === held) clearDraft();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t("settings.roomTurns.error"));
+      if (saveInFlight.current !== ticket) return;
+      if (stillCurrent(held)) setError(cause instanceof Error ? cause.message : t("settings.roomTurns.error"));
+      else if (draftRef.current === held) clearDraft();
     } finally {
-      saveInFlight.current = false;
-      setSaving(false);
+      if (saveInFlight.current === ticket) {
+        saveInFlight.current = null;
+        setSaving(null);
+      }
     }
   };
 
@@ -63,13 +127,18 @@ export function RoomTurnTimeoutSettings() {
           step={1}
           inputMode="numeric"
           value={value}
-          disabled={saving}
+          disabled={savingHere || !loaded}
           aria-label={t("settings.limits.groupTurn")}
           aria-invalid={Boolean(error)}
           title={t("settings.roomTurns.help")}
           onChange={(event) => {
-            setValue(event.target.value);
-            setDirty(true);
+            const next = { value: event.target.value, since, transport };
+            const pending = saveInFlight.current;
+            if (pending && !stillCurrent(pending.draft)) retire(pending);
+            if (saveInFlight.current) return;
+            // A coalesced frame may already have changed the store before this rendered input catches up.
+            if (!stillCurrent(next) || (draftRef.current && !stillCurrent(draftRef.current))) { clearDraft(); return; }
+            updateDraft(next);
             setError("");
           }}
           onBlur={() => void save()}

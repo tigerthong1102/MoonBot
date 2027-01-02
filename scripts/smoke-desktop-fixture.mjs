@@ -4,6 +4,22 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import path from "node:path";
 
+export function macUpgradeIsolation(env = process.env, platform = process.platform) {
+  if (env.OMB_MAC_UPGRADE_QA !== "1") return { env: {}, args: [] };
+  assert(platform === "darwin" && env.GITHUB_ACTIONS === "true" && env.RUNNER_ENVIRONMENT === "github-hosted" && env.CI === "true",
+    "The isolated upgrade requires a disposable hosted Mac");
+  const root = env.OMB_MAC_UPGRADE_ROOT;
+  assert(root && path.isAbsolute(root) && env.HOME === path.join(root, "home") && env.TMPDIR === path.join(root, "tmp"),
+    "Expected the isolated upgrade home and temporary directory");
+  return {
+    stageRoot: env.TMPDIR,
+    args: ["--use-mock-keychain", "--disable-background-networking"],
+    env: { TMPDIR: env.TMPDIR, CI: "true", DO_NOT_TRACK: "1", OMB_TELEMETRY: "0", OMB_DAILY_CHECKIN: "0",
+      OMB_DISABLE_MODEL_MANIFEST_FETCH: "1", OMB_DISABLE_MODEL_CATALOG_FETCH: "1", OMB_DISABLE_GUIDANCE_PRICE_FETCH: "1",
+      OMB_DISABLE_ANNOUNCEMENTS: "1", STARTUPBOT_KEN_WELCOME: "0", STARTUPBOT_ANALYTICS_EXCLUDE: "1" },
+  };
+}
+
 export function createDesktopSmokeFixture(options) {
   const scratch = options["baseline-scratch"];
   if (!scratch) return mkdtempSync(path.join(tmpdir(), "startupbot-package-"));

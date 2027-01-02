@@ -20,6 +20,7 @@ import com.openmausbot.companion.core.StreamFrame
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -51,7 +52,8 @@ class MobilePlusChatTest {
     private val home = HomeDraftModel()
     private var homePlan: MobilePlus? = null
     @Volatile private var homeStatus: MobilePlusCheck? = null
-    @Volatile private var statusReads = 0
+    private val statusReadCount = AtomicInteger(0)
+    private val statusReads: Int get() = statusReadCount.get()
     private val base = "https://mobile.example.invalid"
     private val connection = requireNotNull(Connection.parse(base)).copy(
         id = "mobile-" + "b".repeat(64), serverEnvironmentId = "startupbot-mobile:$base",
@@ -78,8 +80,9 @@ class MobilePlusChatTest {
             "/api/account-usage" -> """{"account":"fixture","unit":"microUSD","available":42,"expires":null,"byokTodayUTC":{"settled":0,"pending":0}}"""
             "/api/instances" -> """{"instances":[]}"""
             "/api/mobile-plan/status" -> {
-                statusReads++
-                waitForStatus?.await(15, TimeUnit.SECONDS)
+                val release = waitForStatus
+                statusReadCount.incrementAndGet()
+                release?.await(15, TimeUnit.SECONDS)
                 if (offline) throw java.net.SocketTimeoutException("Fixture status timed out")
                 if (tier.isEmpty()) """{"ready":false}""" else """{"ready":true,"plan":"$tier","ends":$end,$allowance,"attachments":$acceptsFiles,$imageRules,"models":$models}"""
             }
@@ -219,24 +222,67 @@ class MobilePlusChatTest {
         assertTrue(drafts.isEmpty())
     }
 
+    private fun retryTrace(step: String, expected: Int): String =
+        "$step expected=$expected actual=$statusReads clock=${compose.mainClock.currentTime} " +
+            "lifecycle=${compose.activityRule.scenario.state} httpIdle=${scene.httpIdle}"
+
+    private fun awaitStatusRead(step: String, expected: Int, idle: Boolean) {
+        try {
+            compose.waitUntil(10_000) { statusReads == expected && scene.httpIdle == idle }
+        } catch (timeout: ComposeTimeoutException) {
+            throw AssertionError(retryTrace(step, expected), timeout)
+        }
+    }
+
+    private fun awaitCompletedStatusRead(step: String, expected: Int): MobilePlusCheck? {
+        // Compose UI Test 1.9.4 drains current scheduler work on a zero-time advance.
+        awaitStatusRead(step, expected, idle = true)
+        compose.mainClock.advanceTimeBy(0L, ignoreFrameDuration = true)
+        compose.waitForIdle()
+        val (actual, settled, idle) = compose.runOnIdle { Triple(statusReads, homeStatus, scene.httpIdle) }
+        assertEquals(expected, actual, if (actual != expected) retryTrace(step, expected) else null)
+        assertTrue(idle, if (!idle) retryTrace(step, expected) else null)
+        return settled
+    }
+
+    private fun awaitInactiveCheck(step: String, expected: Int) {
+        val settled = awaitCompletedStatusRead(step, expected)
+        assertEquals(MobilePlusCheck.Inactive, settled, if (settled != MobilePlusCheck.Inactive) retryTrace(step, expected) else null)
+    }
+
     @Test fun inactiveChecksStopAfterFourRetriesAndRestartOnResume() {
         tier = ""
         mount()
+        awaitInactiveCheck("initial", 1)
         for ((index, wait) in listOf(5_100L, 15_100L, 40_100L, 60_100L).withIndex()) {
-            compose.mainClock.advanceTimeBy(wait)
-            compose.waitUntil(10_000) { compose.runOnIdle { statusReads == index + 2 } }
-            compose.waitForIdle()
+            val expected = index + 2
+            val step = "retry ${index + 1}"
+            val release = if (index == 0) CountDownLatch(1) else null
+            if (release != null) waitForStatus = release
+            try {
+                compose.mainClock.advanceTimeBy(wait)
+                if (release != null) {
+                    awaitStatusRead(step, expected, idle = false)
+                    val idle = scene.httpIdle
+                    assertFalse(idle, if (idle) retryTrace(step, expected) else null)
+                }
+            } finally {
+                if (release != null) {
+                    release.countDown()
+                    waitForStatus = null
+                }
+            }
+            awaitInactiveCheck(step, expected)
         }
         compose.mainClock.advanceTimeBy(180_000)
-        compose.waitForIdle()
-        assertEquals(5, statusReads)
+        awaitInactiveCheck("exhausted", 5)
         compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.STARTED)
         compose.mainClock.advanceTimeBy(60_000)
-        assertEquals(5, statusReads)
+        awaitCompletedStatusRead("paused", 5)
         tier = "max"
         compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
         await("Chat · Startup AI Max")
-        assertEquals(6, statusReads)
+        awaitCompletedStatusRead("resumed", 6)
         assertTrue(drafts.isEmpty())
     }
 

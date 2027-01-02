@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { createElement } from "react";
+import { configStatusFromFrame } from "@/lib/config-status-frame";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -34,7 +35,8 @@ let root: Root | undefined;
 const holds = new Map<string, ReturnType<typeof deferred<Response>>>();
 const queuedResponses = new Map<string, Promise<Response>[]>();
 const requests: string[] = [];
-function Probe() { state = useStore().state; return null; }
+let dispatch!: ReturnType<typeof useStore>["dispatch"];
+function Probe() { ({ state, dispatch } = useStore()); return null; }
 
 beforeEach(() => {
   holds.clear(); queuedResponses.clear(); requests.length = 0;
@@ -101,6 +103,20 @@ describe("chat hydration and slow peripheral requests", () => {
     }
   });
 
+  it("delivers privacy switches with the newest room duration before an older config read finishes", async () => {
+    const pending = deferred<Response>();
+    holds.set("/api/config", pending);
+    await mount();
+    await vi.waitFor(() => expect(requests).toContain("/api/config"));
+    const privacy = { usageData: false, dailyCheckin: false, offTheGrid: true };
+    FixtureSource.current.send({ kind: "config", privacy, rooms: { turnTimeoutMinutes: 60 } });
+    const old = json({ rooms: { turnTimeoutMinutes: 12 }, privacy: { usageData: true, dailyCheckin: true, offTheGrid: false } });
+    pending.resolve(old);
+    await vi.waitFor(() => expect(old.bodyUsed).toBe(true));
+    await vi.waitFor(() => expect(state.config?.rooms?.turnTimeoutMinutes).toBe(60));
+    expect(state.config?.privacy).toEqual(privacy);
+  });
+
   it("does not replace a live config frame with the initial late snapshot in the same paint", async () => {
     const config = deferred<Response>(); holds.set("/api/config", config);
     await mount();
@@ -108,6 +124,64 @@ describe("chat hydration and slow peripheral requests", () => {
     config.resolve(json({ profile: { name: "Stale profile", email: "" } }));
     await vi.waitFor(() => expect(state.config?.profile?.name).toBe("Live profile"));
     expect(requests.filter(path => path === "/api/instances").length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("does not undo a confirmed save when a prior settings read finishes without a live frame", async () => {
+    const late = deferred<Response>();
+    holds.set("/api/config", late);
+    await mount();
+    await vi.waitFor(() => expect(requests).toContain("/api/config"));
+    const confirmed = configStatusFromFrame({
+      composio: { configured: false }, box: { configured: false }, vps: { configured: false, sshAlias: "" },
+      rooms: { turnTimeoutMinutes: 45 }, localVm: { mode: "shared", maxInstances: 1 },
+      language: "vi", profile: { name: "Ken", email: "" },
+    });
+    flushSync(() => dispatch({ type: "configStatus", config: confirmed }));
+    const old = json({ ...confirmed, rooms: { turnTimeoutMinutes: 10 } });
+    late.resolve(old);
+    await vi.waitFor(() => expect(old.bodyUsed).toBe(true));
+    await new Promise<void>((done) => setTimeout(done, 0));
+    expect(state.config).toEqual(confirmed);
+  });
+
+  it("refetches settings if the profile changes during reconnect", async () => {
+    const late = deferred<Response>();
+    const saved = { rooms: { turnTimeoutMinutes: 10 }, profile: { name: "Old", email: "" } };
+    const fresh = { rooms: { turnTimeoutMinutes: 45 }, profile: { name: "New", email: "" } };
+    queuedResponses.set("/api/config", [Promise.resolve(json(saved)), late.promise, Promise.resolve(json(fresh))]);
+    await mount();
+    await vi.waitFor(() => expect(state.config?.rooms).toEqual(saved.rooms));
+    FixtureSource.current.send({ kind: "hello", resumed: false, cursor: "fixture:99" });
+    await vi.waitFor(() => expect(requests.filter(path => path === "/api/config")).toHaveLength(2));
+    flushSync(() => dispatch({ type: "profileSaved", profile: fresh.profile }));
+    late.resolve(json({ ...saved, rooms: fresh.rooms }));
+    await vi.waitFor(() => expect(state.config).toEqual(fresh), { timeout: 2_000 });
+    expect(requests.filter(path => path === "/api/config")).toHaveLength(3);
+  });
+
+  it("keeps the last settings while retrying an empty snapshot after reconnect", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const retry = deferred<Response>();
+    const saved = { rooms: { turnTimeoutMinutes: 17 } };
+    queuedResponses.set("/api/config", [Promise.resolve(json(saved)), Promise.resolve(json({})), retry.promise]);
+    await mount();
+    await vi.waitFor(() => expect(state.config?.rooms).toEqual(saved.rooms));
+    FixtureSource.current.send({ kind: "hello", resumed: false, cursor: "fixture:99" });
+    await vi.waitFor(() => expect(requests.filter(path => path === "/api/config")).toHaveLength(3), { timeout: 2_000 });
+    expect(state.config?.rooms).toEqual(saved.rooms);
+    retry.resolve(json({ rooms: { turnTimeoutMinutes: 26 } }));
+    await vi.waitFor(() => expect(state.config?.rooms?.turnTimeoutMinutes).toBe(26));
+    expect(requests.filter(path => path.startsWith("/api/bots?"))).toHaveLength(2);
+  });
+
+  it("retries a truncated config response without reloading the conversation", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const config = { rooms: { turnTimeoutMinutes: 17 } };
+    queuedResponses.set("/api/config", [Promise.resolve(new Response('{"rooms":')), Promise.resolve(json(config))]);
+    await mount();
+    await vi.waitFor(() => expect(state.config?.rooms).toEqual(config.rooms), { timeout: 2_000 });
+    expect(requests.filter(path => path === "/api/config")).toHaveLength(2);
+    expect(requests.filter(path => path.startsWith("/api/bots?"))).toHaveLength(1);
   });
 
   it("retries a peripheral that fails after chat has become usable", async () => {

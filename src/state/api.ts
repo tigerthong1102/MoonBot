@@ -2,7 +2,7 @@
 // The renderer's JSON request helper. A Cloud home that went to sleep is never woken by a background poll
 // (src/lib/cloud-power.ts), and a page out of sight sends none at all.
 import { asleepAnswer, BACKGROUND_HEADER, cloudAsleep, markCloudAsleep, markCloudAwake, pageHidden, pageShown } from "../lib/cloud-power";
-import { activeLocale } from "../lib/i18n";
+import { activeLocale, t } from "../lib/i18n";
 import { lacksAdminScope } from "../lib/admin-scope";
 import { isBotLimitRefusal, isBotPausedRefusal, showBotLimit } from "../lib/bot-limit";
 import { noteRefusedRequest } from "../lib/session-ended";
@@ -32,7 +32,15 @@ const heldReads = new Map<string, Promise<unknown>>();
 export async function api<T = any>(path: string, init?: ApiInit): Promise<T> {
   if (init?.background && pageHidden()) return heldUntilShown<T>(path, init);
   const res = await apiFetch(path, { ...init, headers: init?.headers ?? { "content-type": "application/json" } });
-  const body = await res.json().catch(() => ({}));
+  const expectsConfig = res.ok && path === "/api/config";
+  const body = await res.json().catch((cause: unknown) => {
+    if (!expectsConfig) return {};
+    if (cause instanceof Error && (cause.name === "AbortError" || cause.name === "TimeoutError")) throw cause;
+    return null;
+  });
+  if (expectsConfig && (!body || typeof body !== "object" || Array.isArray(body))) {
+    throw new Error(t("error.plain.server"));
+  }
   if (!res.ok) {
     const error = body?.error;
     const message = typeof error === "string" ? error : typeof error?.message === "string" ? error.message : `${res.status} ${res.statusText}`;

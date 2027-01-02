@@ -124,7 +124,7 @@ const failed = (action: Extract<Action, { type: "newBot" }>, dispatch: (action: 
  * the person names it first, since everyone it is shared with reads that name, and says who can use it: a bot shared
  * with others opens on the Team side, in the chat they all read. */
 export async function makeNewBot(action: Extract<Action, { type: "newBot" }>, bots: readonly Bot[], dispatch: (action: Action) => void,
-  showThreads: boolean, request: typeof api = api): Promise<void> {
+  showThreads: boolean, request: typeof api = api, selectionCurrent = () => true): Promise<void> {
   const team = currentTeamPeople();
   let asked: { name: string; chosen: Placement; template?: NewBotDefaults; shared: boolean } | undefined;
   if (team && nameAsker) {
@@ -154,8 +154,9 @@ export async function makeNewBot(action: Extract<Action, { type: "newBot" }>, bo
     failed(action, dispatch, cause);
     return;
   }
-  if (asked?.shared && !action.preserveSelection) setTeamSide("team");
-  announceNewBot(dispatch, made.bot, made.warnings, { preserveSelection: action.preserveSelection, showThreads, source: "blank", paused: made.paused });
+  const preserveSelection = action.preserveSelection || !selectionCurrent();
+  if (asked?.shared && !preserveSelection) setTeamSide("team");
+  announceNewBot(dispatch, made.bot, made.warnings, { preserveSelection, showThreads, source: "blank", paused: made.paused });
   if (made.startsOnAsk) dispatch({ type: "notice", notice: { kind: "note", botName: null, text: t("newBot.startsOnAsk", { name: made.bot.name }) } });
   action.onCreated?.(made.bot);
 }

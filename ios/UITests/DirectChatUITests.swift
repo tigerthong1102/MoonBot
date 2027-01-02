@@ -241,6 +241,7 @@ final class DirectChatUITests: XCTestCase {
 
     @MainActor
     func testCloseProviderSetupReturnsToWelcome() async throws {
+        continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-startupbot.ga4.optIn", "NO", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
                                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL",
@@ -287,9 +288,21 @@ final class DirectChatUITests: XCTestCase {
         shot.lifetime = .keepAlways
         add(shot)
         if !provider.isHittable { app.swipeUp() }
+        guard try await app.hasStableVisibleFrame(provider, requireHitTarget: true), provider.isEnabled else {
+            return XCTFail("Welcome OpenAI provider did not become a stable, enabled hit target")
+        }
         provider.tap()
         let close = app.buttons["direct-chat-close"]
-        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        guard close.waitForExistence(timeout: 5) else {
+            let failureShot = XCTAttachment(screenshot: app.screenshot())
+            failureShot.name = "Welcome provider did not open after one tap"
+            failureShot.lifetime = .keepAlways
+            add(failureShot)
+            let visible = provider.exists
+            let frame = visible ? String(describing: provider.frame) : "absent"
+            return XCTFail("OpenAI setup did not open after one tap; welcomeProviderExists=\(visible), " +
+                           "welcomeProviderFrame=\(frame), keyFieldExists=\(app.secureTextFields["direct-chat-key"].exists)")
+        }
         XCTAssertEqual(close.label, "Close")
         XCTAssertGreaterThanOrEqual(close.frame.width, 44)
         XCTAssertGreaterThanOrEqual(close.frame.height, 44)

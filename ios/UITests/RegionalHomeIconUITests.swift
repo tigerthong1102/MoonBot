@@ -15,11 +15,24 @@ final class RegionalHomeIconUITests: XCTestCase {
             app.primaryTab("Home").tap()
             app.buttons["Settings"].tap()
             let row = app.descendants(matching: .any).matching(identifier: "settings-home-icon").firstMatch
-            for _ in 0..<10 {
-                if row.exists && row.isHittable { break }
-                app.swipeUp()
+            // XCTest can report a hittable row with only its top edge on screen.
+            let viewport = app.frame
+            func readyToTap() -> Bool {
+                guard row.exists else { return false }
+                let frame = row.frame
+                return !frame.isEmpty && viewport.contains(frame) && row.isHittable
             }
-            XCTAssertTrue(row.isHittable)
+            for _ in 0..<10 {
+                if readyToTap() { break }
+                if row.exists && row.frame.midY < viewport.midY {
+                    app.swipeDown(velocity: .slow)
+                } else {
+                    app.swipeUp(velocity: .slow)
+                }
+            }
+            guard readyToTap() else {
+                return XCTFail("Home icon row did not become fully visible and interactive in Settings")
+            }
             row.tap()
             XCTAssertTrue(app.staticTexts["Architecture style"].waitForExistence(timeout: 5))
         }

@@ -10,18 +10,40 @@ function location(frame) {
   };
 }
 
-export function recordRendererError(errors, message) {
+function errorType(name) {
+  return /^(TypeError|ReferenceError|SyntaxError|RangeError|Error|DOMException)$/.test(name) ? name : "unknown";
+}
+
+async function recordCause(entry, objectId, cdp) {
+  const properties = await cdp("Runtime.getProperties", { objectId, ownProperties: true, generatePreview: false });
+  const cause = properties.result?.find(item => item.name === "cause" && item.isOwn !== false)?.value;
+  if (cause?.subtype !== "error") return;
+  const stack = [];
+  for (const frame of (cause.description ?? "").split("\n").slice(1, 24)) {
+    const match = frame.match(/^\s+at .*?\/assets\/([\w.-]+\.js):(\d+):(\d+)\)?$/);
+    if (!match) continue;
+    stack.push(location({ url: "/assets/" + match[1], lineNumber: Number(match[2])-1, columnNumber: Number(match[3])-1 }));
+    if (stack.length === 5) break;
+  }
+  entry.cause = { type: errorType(cause.className), stack };
+}
+
+export function recordRendererError(errors, message, cdp, step) {
   if (message.method === "Inspector.targetCrashed") errors.push({ kind: "renderer-crash" });
   if (message.method !== "Runtime.exceptionThrown") return;
   const details = message.params?.exceptionDetails ?? {};
-  const type = details.exception?.className;
-  errors.push({
+  const entry = {
     kind: "exception",
     at: message.params?.timestamp,
-    type: /^(TypeError|ReferenceError|SyntaxError|RangeError|Error|DOMException)$/.test(type) ? type : "unknown",
+    type: errorType(details.exception?.className),
     site: location(details),
     stack: details.stackTrace?.callFrames?.slice(0, 5).map(location),
-  });
+  };
+  if (/^(?:smoke-[a-z-]+|desktop-account-smoke)\.mjs:\d+:\d+$/.test(step)) entry.step = step;
+  errors.push(entry);
+  if (cdp && details.exception?.objectId) {
+    return recordCause(entry, details.exception.objectId, cdp).catch(() => { entry.causeUnavailable = true; });
+  }
 }
 
 export function messageLayout(messageId, filename) {

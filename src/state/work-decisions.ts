@@ -33,14 +33,17 @@ export function updateWorkDecision(state: AppState, { key, decision, expected, s
   return { ...state, workDecisions };
 }
 
+const decisionTimeoutMs = 15_000;
+class WorkDecisionTimeout extends Error {}
+
 export async function boundedWorkDecision<T>(start: (signal: AbortSignal) => Promise<T>): Promise<T> {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout>;
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
-      reject(new Error(t("error.plain.timeout")));
+      reject(new WorkDecisionTimeout(t("error.plain.timeout")));
       controller.abort();
-    }, 15_000);
+    }, decisionTimeoutMs);
   });
   try {
     return await Promise.race([start(controller.signal), timeout]);
@@ -349,15 +352,30 @@ export async function submitDecision(action: Extract<Action, { type: "decideRequ
       action.onError?.(navigationError);
     }
   };
-  const recoverHandoff = async () => {
+  const recoverHandoff = async (timedOut = false) => {
     if (!key || !offer || !before) return false;
-    const state = deps.current();
-    if (state.workDecisions?.get(key) !== pending) return false;
-    const handoff = confirmedHandoff(state, threadId, requestId, offer, before);
-    if (!handoff) return false;
-    decision = handoff.outcome;
-    await openCreated(handoff.id);
-    return true;
+    const owner = workIdInThread(threadId, offer.teamSetupRequest?.botId);
+    const deadline = Date.now() + decisionTimeoutMs;
+    do {
+      const state = deps.current();
+      if (state.workDecisions?.get(key) !== pending) return false;
+      const handoff = confirmedHandoff(state, threadId, requestId, offer, before);
+      if (handoff) {
+        decision = handoff.outcome;
+        await openCreated(handoff.id);
+        return true;
+      }
+      if (!timedOut || before.source?.requestId !== requestId || before.source.state !== "waiting_choice" ||
+          !owner || state.activeView !== "chat" || state.selectedId !== owner) return false;
+      const live = workSourceSnapshot(state, offer, threadId);
+      const route = live.source;
+      if (live.cleared !== before.cleared || live.deleted !== before.deleted || route?.requestId !== requestId ||
+          route.recoveryBlocked || (route.sourceBotId && workIdInThread(threadId, route.sourceBotId) !== owner) ||
+          !["waiting_choice", "dispatching", "dispatched", "held_for_review"].includes(route.state) ||
+          hasRoutingConflict(threadId, route, before) || hasRoutingConflict(threadId, route, live)) return false;
+      await new Promise(resolve => setTimeout(resolve, 250));
+    } while (Date.now() <= deadline);
+    return false;
   };
   const report = (error: unknown, expired = false) => {
     const text = error instanceof Error ? error.message : String(error);
@@ -421,7 +439,7 @@ export async function submitDecision(action: Extract<Action, { type: "decideRequ
   } catch (error) {
     const refused = error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 408;
     if (key && sent && !applied && !refused) {
-      if (!await recoverHandoff()) {
+      if (!await recoverHandoff(error instanceof WorkDecisionTimeout)) {
         decision = { phase: "uncertain", error: t("cloudWork.notSent") };
         action.onError?.(decision.error);
       }

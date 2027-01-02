@@ -27,3 +27,25 @@ it("keeps renderer crash and exception locations without messages, paths or argu
   expect(events[1]).toEqual({ kind: "renderer-crash" });
   expect(events[2].kind).toBe("exception");
 });
+
+it("keeps the failing step and sanitized cause locations when React wraps a renderer error", async () => {
+  const description = "TypeError: private\n    at prepare (http://localhost/assets/private-name.js:43:18)\n    at private.js:1:1";
+  const cdp = vi.fn().mockResolvedValue({result: [
+    { name: "message", value: { value: "private" } },
+    { name: "cause", value: { subtype: "error", className: "TypeError", description } },
+  ]});
+  const events = [];
+  const message = { method: "Runtime.exceptionThrown", params: { exceptionDetails: {
+    exception: { className: "Error", objectId: "private" },
+  } } };
+  const read = recordRendererError(events, message, cdp, "smoke-internal-desktop.mjs:225:7");
+  expect(events).toHaveLength(1);
+  await read;
+  expect(events[0]).toMatchObject({ kind: "exception", step: "smoke-internal-desktop.mjs:225:7",
+    cause: { type: "TypeError", stack: [{ asset: expect.stringMatching(/^[a-f0-9]{12}$/), line: 42, column: 17 }] } });
+  expect(JSON.stringify(events)).not.toContain("private");
+  cdp.mockRejectedValueOnce(new Error("private disconnect"));
+  await recordRendererError(events, message, cdp, "private");
+  expect(events[1]).toMatchObject({ kind: "exception", causeUnavailable: true });
+  expect(JSON.stringify(events)).not.toContain("private");
+});

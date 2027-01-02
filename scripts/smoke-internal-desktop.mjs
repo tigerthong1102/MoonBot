@@ -15,7 +15,6 @@ import { blockExternalHosts, waitForChatFrame, checkAccountBridge, checkSmokeNet
 import { smokeDesktopRestart, waitPortClosed } from "./smoke-desktop-restart.mjs";
 import { smokeGroupUsernames } from "./smoke-group-usernames.mjs";
 import { captureWindowsFixtureWindows, smokeWindowsQuit } from "./smoke-windows-quit.mjs";
-
 const { values } = parseArgs({ options: { app: { type: "string" }, output: { type: "string" }, "baseline-source": { type: "string" }, "baseline-scratch": { type: "string" }, "create-upgrade-fixture": { type: "string" }, "require-phone-key": { type: "boolean" } } });
 const baseline = values["baseline-source"];
 assert(!baseline || values["create-upgrade-fixture"], "--baseline-source requires fixture creation");
@@ -135,13 +134,13 @@ try {
   }, "the packaged renderer");
   socket = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((resolve, reject) => { socket.addEventListener("open", resolve, { once: true }); socket.addEventListener("error", reject, { once: true }); });
-  let sequence = 0;
+  let sequence = 0, rendererStep;
   const eventStreams = new Map();
   const pausedStreams = [];
   const pending = new Map();
   socket.addEventListener("message", event => {
     const message = JSON.parse(String(event.data));
-    recordRendererError(rendererErrors, message);
+    void recordRendererError(rendererErrors, message, cdp, rendererStep);
     if (message.method === "Network.requestWillBeSent") {
       const url = new URL(message.params.request.url);
       if (url.origin === `http://127.0.0.1:${port}` && url.pathname === "/api/events" && url.searchParams.get("window") === "1" && url.searchParams.get("frames") === "thread") eventStreams.set(message.params.requestId, { opened: false, closed: false, failed: false, frames: 0, hello: false });
@@ -171,7 +170,8 @@ try {
   });
   restoreNetwork = () => cdp("Fetch.disable");
   const evaluate = async expression => {
-    const source = new Error().stack?.split("\n")[2]?.match(/((?:smoke-[a-z-]+|desktop-account-smoke)\.mjs:\d+:\d+)/)?.[1];
+    rendererStep = new Error().stack?.split("\n")[2]?.match(/((?:smoke-[a-z-]+|desktop-account-smoke)\.mjs:\d+:\d+)/)?.[1];
+    const source = rendererStep;
     const result = await cdp("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true })
       .catch(error => { throw new Error("Renderer evaluation at " + (source ?? "unknown step") + ": " + error.message, { cause: error }); });
     if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);

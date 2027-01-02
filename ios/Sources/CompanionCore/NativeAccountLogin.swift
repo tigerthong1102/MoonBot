@@ -3,6 +3,21 @@ import Foundation
 /// The password and second factor only travel to the fixed account issuer.
 /// The existing gateway receives only its device grant, never an account session.
 public struct NativeAccountLogin: Sendable {
+    public static func invitationCode(_ input: String) -> String {
+        let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        let prefix = "https://app.startupbot.ai/"
+        var value = text
+        if text.lowercased().hasPrefix(prefix) {
+            value = String(text.dropFirst(prefix.count)).lowercased()
+            if value.hasSuffix("/") { value.removeLast() }
+            if value.range(of: #"\Ainvite/[a-f0-9]{24}/[a-z-]{2,10}\z"#, options: .regularExpression) != nil {
+                return String(value.split(separator: "/")[1])
+            }
+            guard value.count == 10 else { return text }
+        }
+        return value.count == 10 ? value.uppercased() : value.lowercased()
+    }
+
     public static let issuer = "https://startupbot-accounts.startupbot-pilot-038904.workers.dev"
     public static let checkURL = URL(string: issuer + "/account/mobile-check")!
     public enum Failure: Error { case unavailable, credentials, code, limited, expired }
@@ -72,12 +87,12 @@ public struct NativeAccountLogin: Sendable {
 
     public enum Delivery: Sendable, Equatable { case sent, unconfirmed }
 
-    public func send(email: String, device: CompanionClient.MobileDevice, check: String) async throws -> Delivery {
+    public func send(email: String, device: CompanionClient.MobileDevice, check: String, ref: String = "") async throws -> Delivery {
         _ = try device.browserURL()
         do {
-            let result = try await post("/api/auth/mobile/send-code", [
-                "email": email, "device": device.code, "secret": device.secret
-            ], check: check)
+            var data = ["email": email, "device": device.code, "secret": device.secret]
+            if !ref.isEmpty { data["ref"] = ref }
+            let result = try await post("/api/auth/mobile/send-code", data, check: check)
             guard result.success == true else { throw Failure.unavailable }
             return .sent
         } catch let error as URLError where [.timedOut, .networkConnectionLost].contains(error.code) {
@@ -87,11 +102,14 @@ public struct NativeAccountLogin: Sendable {
     }
 
     public func confirm(email: String, device: CompanionClient.MobileDevice,
-                        otp: String, password: String = "", factor: String = "", check: String? = nil) async throws -> Challenge {
+                        otp: String, password: String = "", factor: String = "", check: String? = nil,
+                        ref: String = "") async throws -> Challenge {
         _ = try device.browserURL()
         var data = ["email": email, "device": device.code, "secret": device.secret]
-        if password.isEmpty { data["otp"] = otp }
-        else {
+        if password.isEmpty {
+            data["otp"] = otp
+            if !ref.isEmpty { data["ref"] = ref }
+        } else {
             guard check != nil else { throw Failure.unavailable }
             data["password"] = password
         }

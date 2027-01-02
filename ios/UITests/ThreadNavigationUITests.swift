@@ -507,6 +507,7 @@ final class ThreadNavigationUITests: XCTestCase {
     func testCancellingPairingRestoresHomeDraftOnTheSameAccount() async throws {
         let app = launchPreview(standalone: true, computerHelp: true, home: true, chiefEmpty: true)
         let input = app.textFields["home-chat-input"]
+        XCTAssertTrue(input.waitForExistence(timeout: 6))
         let draft = "Keep this while I connect"
         try await enterDraft(draft, into: input, in: app)
         try await waitForDraft(draft, in: input)

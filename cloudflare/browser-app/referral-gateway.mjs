@@ -127,6 +127,8 @@ export async function referralGateway(request,env) {
     if (!admin && (post || (request.method==="HEAD" && !disconnected))) return serviceUnavailable();
     return unavailable();
   }
+  if (!admin && request.method==="GET" && url.searchParams.get("view")==="overview" &&
+      !request.headers.has("x-startupbot-connect")) return null;
   const jar=vault(env,request);
   const workspace=await jar.get("__Host-sb-web");
   if (request.headers.has("x-startupbot-connect")) {

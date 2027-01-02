@@ -78,6 +78,7 @@ test("Verified device required, no tokens in client JSON, wrong session and fore
         return Response.json({ sender:email, code:"a".repeat(24), privateInfo:"hidden" });
       case "/v1/friend-invites":
         sentMail++;
+        assert.equal(req.headers.get("x-inbox-language"),"vi");
         assert.equal(req.headers.get("Authorization"), "Bearer fixture-credential");
         assert.deepEqual(await req.json(), {sender:email,email:"friend@example.test",lang:"en"});
         return Response.json({accepted:true,private:"internal"},{status:202});
@@ -102,6 +103,8 @@ test("Verified device required, no tokens in client JSON, wrong session and fore
   const response=await poll();
   assert.equal(response.status,200);
   const approval = await response.json();
+  assert.equal(JSON.stringify(approval).includes("fixture-credential"),false);
+  assert.ok(response.headers.getSetCookie().some(c=>c.startsWith("__Host-sb-referrals=;")));
   const header=response.headers.getSetCookie().find(c=>c.startsWith("__Host-sb-web="));
   assert.match(header,/Secure; HttpOnly; SameSite=Strict/);
   assert.equal(header.includes("fixture-credential"),false);
@@ -114,7 +117,10 @@ test("Verified device required, no tokens in client JSON, wrong session and fore
   assert.equal((await run("/api/web/friend-invites",cookie,invite,"old")).status,401);
   assert.equal((await run("/api/web/friend-invites",cookie,undefined,"old")).status,401);
   assert.deepEqual(await (await run("/api/web/friend-invites",cookie,undefined,id)).json(), {sender:email,code:"a".repeat(24)});
-  const sent=await run("/api/web/friend-invites",cookie,invite,id);
+  const sent=await authorize(new Request(url("/api/web/friend-invites"),{
+    method:"POST",headers:{cookie,origin:url("/").origin,"x-startupbot-session":id,"x-startupbot-invite-locale":"vi"},
+    body:JSON.stringify(invite)
+  }),env,()=>Response.json({ok:true}));
   assert.equal(sent.status,202);
   assert.deepEqual(await sent.json(),{accepted:true});
   assert.ok(id);
@@ -122,7 +128,8 @@ test("Verified device required, no tokens in client JSON, wrong session and fore
   assert.equal((await run("/api/bots",cookie,{},id)).status,428);
   assert.equal((await run("/api/bots",cookie+"x")).status,401);
   now+=31*86400000;
-  const renewal=await run("/api/auth/session",cookie);
+  const renewal=await run("/api/auth/session",cookie+"; __Host-sb-referrals=linked");
+  assert.equal(renewal.headers.getSetCookie().some(c=>c.startsWith("__Host-sb-referrals=")),false);
   const updated=renewal.headers.getSetCookie()[0].split(";")[0];
   assert.equal((await renewal.json()).expiresAt,now+180*86400000);
   assert.equal((await (await run("/api/auth/session",updated)).json()).id,id);

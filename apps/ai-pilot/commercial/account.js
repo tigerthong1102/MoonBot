@@ -468,9 +468,20 @@ async function manage(action, account, plan) {
   if (url) location.assign(url);
   else await refresh();
 }
-function commissionRow(root, row) {
+function commissionRow(root, row, copy) {
   const card = node(root, "article", "");
   card.className = "receipt";
+  if (row.friend) {
+    const money = cents => copy.amounts[cents] ?? dollars(cents);
+    if (row.state === "approved") {
+      node(card, "strong", copy.balance + " · " + money(row.amount));
+      if (row.minimumCents) node(card, "p", copy.firstMinimum + " · " + money(row.minimumCents));
+      node(card, "small", copy.noMinimum);
+      node(card, "p", copy.payoutRequirements);
+    } else if (row.state === "paid") node(card, "strong", copy.settled + " · " + money(row.recorded ?? row.amount));
+    else node(card, "strong", copy.held);
+    return;
+  }
   const label = {
     approved: "Đã duyệt",
     pending: "Chờ duyệt",
@@ -867,7 +878,12 @@ async function refresh(checkedUpgrade) {
   stopUpgradeChecks();
   pendingUpgrade = undefined;
   const request = ++latestRefresh;
-  const a = await api("account");
+  const requested = new URL(location.href).searchParams.get("lang");
+  let referralLocale = requested || navigator.language || "en";
+  try {
+    if (!requested) referralLocale = sessionStorage.getItem("startupbot-billing-language") || referralLocale;
+  } catch { /* Private browsing can disable session storage. */ }
+  const a = await api("account", {referralLocale});
   if (request !== latestRefresh) return;
   picker.close();
   if (!a.upgradePending && [errors.upgrade_pending, errors.upgrade_review].includes(el("notice").textContent)) msg("");
@@ -1155,13 +1171,21 @@ async function refresh(checkedUpgrade) {
   }
   const ref = el("referral");
   ref.replaceChildren();
+  const copy = a.referralLabels;
+  if (copy) {
+    const heading = ref.parentElement.querySelector("h2");
+    heading.textContent = copy.dashboard;
+    heading.lang = ref.lang = copy.tag;
+    heading.dir = ref.dir = copy.dir;
+  }
   ref.parentElement.hidden = a.environment === "live" && !a.code && !a.referrals.length;
   if (a.code) node(ref, "p", /^(?:[A-Z][A-Z0-9]{8}[0-9]|[a-f0-9]{24})$/.test(a.friendCode)
     ? "https://app.startupbot.ai/" + (a.friendCode.length === 10 ? a.friendCode : "invite/" + a.friendCode + "/en")
     : location.origin + "/?ref=" + a.code);
   if (!a.code && a.referrals.length) node(ref, "p", t("Đang tạm dừng giới thiệu mới.", "New referrals are paused."));
   const terms = a.referralTerms;
-  if (a.code) node(
+  if (a.friendCode && copy) node(ref, "p", copy.freeNote);
+  else if (a.code) node(
     ref,
     "p",
     "Lượt giới thiệu mới · Chính sách " +
@@ -1176,8 +1200,8 @@ async function refresh(checkedUpgrade) {
       terms.minimumCents / 100 +
       " mỗi đợt. Không trả tiền tự động. Đơn payOS chưa áp dụng hoa hồng.",
   );
-  if (a.referrals.length) node(ref, "p", "Mỗi đợt chi chỉ cộng các khoản đã duyệt cùng phiên bản chính sách.");
-  for (const row of a.referrals) commissionRow(ref, row);
+  if (a.referrals.some(row => !row.friend)) node(ref, "p", "Mỗi đợt chi chỉ cộng các khoản đã duyệt cùng phiên bản chính sách.");
+  for (const row of a.commissionSummary ?? a.referrals) commissionRow(ref, row, copy);
   const code = new URLSearchParams(location.search).get("ref");
   if (a.code && code && !a.attributed && a.state === "none")
     action(ref, "Xác nhận người giới thiệu", async () => {

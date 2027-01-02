@@ -40,10 +40,6 @@ cloudflare/**
 !cloudflare/control-plane/package.json
 !cloudflare/billing-live/public-catalog.json
 !cloudflare/browser-app/featured-apps.json
-!cloudflare/browser-app/referral-entry.json
-!cloudflare/startupbot-accounts/referral-login.json
-!cloudflare/startupbot-accounts/referral-factor.json
-!cloudflare/startupbot-accounts/referral-dashboard.json
 # electron/ and companion/ stay: the server and the web app import many of their modules.
 electron/resources/cloudflared*
 ios/**

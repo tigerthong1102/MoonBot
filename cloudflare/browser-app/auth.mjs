@@ -317,7 +317,7 @@ export async function authorize(request, env, dispatch) {
     if (!res.ok) return fail(503, "Invitation unavailable");
     const profile = await res.json();
     if (profile.sender !== user.email || !await browserBinding(env, auth, auth.id)) return ended();
-    return json({sender:user.email,code:profile.code});
+    return json({sender:user.email,code:profile.code,title:profile.title});
   }
   if (post && path === "/api/web/friend-invites") {
     if (auth.temporary || !sid) return fail(403, "Sign in with your account");
@@ -325,7 +325,9 @@ export async function authorize(request, env, dispatch) {
     if (!data) return fail(400, "Invalid request");
     try {
       if (!await browserBinding(env, auth, auth.id)) return ended();
-      const res = await account("/v1/friend-invites", data, auth.token);
+      const locale = request.headers.get("x-startupbot-invite-locale");
+      const res = await account("/v1/friend-invites", data, auth.token,
+        locale && /^[a-zA-Z0-9-]{1,16}$/.test(locale) ? {"x-inbox-language":locale} : {});
       if (res.status === 202 && (await res.json())?.accepted === true) return json({accepted:true}, 202);
       return fail([400,401,403,429].includes(res.status) ? res.status : 503, "Invitation unavailable");
     } catch { return fail(503, "Invitation unavailable"); }

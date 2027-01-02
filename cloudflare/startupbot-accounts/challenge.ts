@@ -1,10 +1,12 @@
 import { sendOTPEmail } from "../control-plane/src/email";
+import factors from "../../shared/friend-invites/referral-factor.json";
 import { HTTPError } from "../control-plane/src/http";
 import { constantTimeEqual, digest, generateRandomString } from "../control-plane/src/standalone-crypto";
 
 const minute = 60_000;
 type EmailPurpose = "signup" | "reset" | "legacy" | "mobile";
-type Purpose = EmailPurpose | "email-otp" | "totp";
+type Purpose = EmailPurpose | "email-otp" | "totp" | "staff" | "ref-mail" | "ref-factor";
+export const staffWindow=120_000;
 export interface Challenge {
   subject: string;
   challengeId: string;
@@ -59,25 +61,41 @@ export async function cleanup(env: Env) {
 }
 
 export async function challenge(env: Env, ctx: ExecutionContext, purpose: Purpose,
-  email: string, revision: string | null, eligible = true, language = "vi") {
-  const mail = purpose !== "totp";
+  email: string, revision: string | null, eligible = true, language = "vi", prior: D1PreparedStatement[] = []) {
+  const mail = purpose !== "totp" && purpose !== "ref-factor";
+  const referral=purpose==="ref-mail" || purpose==="ref-factor";
   if (mail) {
-    const prefix = purpose === "legacy" ? "legacy-" : "";
+    const prefix = purpose === "legacy" ? "legacy-" : purpose==="staff" ? "staff-" : referral ? "referral-" : "";
     await limit(env, prefix + "send", email, 1);
     await limit(env, prefix + "mail", email, 3, 15 * minute);
     if (purpose === "signup" || purpose === "mobile") await reserveSignup(env);
   }
   const challengeId = generateRandomString(40);
   const id = await digest(env, "challenge", challengeId);
-  const subject = purpose === "signup" || purpose === "reset" || purpose === "legacy" || purpose === "mobile" ? await digest(env, purpose, email) : id;
+  const subject = purpose === "ref-mail" || purpose === "staff" || purpose === "signup" || purpose === "reset" || purpose === "legacy" || purpose === "mobile" ? await digest(env, purpose, email) : id;
   const otp = mail ? generateRandomString(8, "0-9") : "";
   const hash = mail ? await digest(env, "otp", subject, id, otp) : null;
   // Even ineligible addresses take the same path, with an unusable challenge.
-  const expires = Date.now() + (eligible ? 10 * minute : 0);
-  await env.DB.prepare(`INSERT OR REPLACE INTO sb_challenge
+  const expires = Date.now() + (eligible ? (purpose==="staff" || referral ? staffWindow : 10 * minute) : 0);
+  const insert=env.DB.prepare(`INSERT OR REPLACE INTO sb_challenge
     (subject, challengeId, purpose, email, revision, digest, expires) VALUES (?,?,?,?,?,?,?)`)
-    .bind(subject, id, purpose, email, revision, hash, expires).run();
-  if (mail && eligible) {
+    .bind(subject, id, purpose, email, revision, hash, expires);
+  if (prior.length) await commit(env,[...prior,insert]);
+  else await insert.run();
+  if ((purpose==="staff" || purpose==="ref-mail") && eligible) {
+    const tag=Object.hasOwn(factors,language) ? language as keyof typeof factors : "en";
+    const [subject,message]=factors[tag].slice(6);
+    const delivery=Promise.resolve().then(()=>env.EMAIL.send({to:email,from:{email:env.EMAIL_FROM,name:"StartupBot"},subject,
+        text:[subject,otp,message].join("\n\n"),
+        html:`<div dir="auto"><p>${subject}</p><p style="font-size:28px;font-weight:bold" dir="ltr">${otp}</p><p>${message}</p></div>`}));
+    const completion=delivery.catch(async()=>{
+      await env.DB.prepare("DELETE FROM sb_challenge WHERE challengeId=?").bind(id).run();
+      if (purpose==="staff") throw new HTTPError(503,"mail_unavailable");
+    });
+    // The public address step must respond identically regardless of delivery.
+    if (purpose==="ref-mail") ctx.waitUntil(completion);
+    else await completion;
+  } else if (mail && eligible) {
     const type = purpose === "reset" ? "forget-password" : "sign-in";
     const warning = language === "en" ? "Never share this code, even with support. Only enter it on the StartupBot page you opened." : "Không chia sẻ mã này với bất kỳ ai, kể cả người tự xưng là nhân viên StartupBot. Chỉ nhập mã trong ứng dụng hoặc trang đăng nhập do chính bạn mở. Never share this code, even with support.";
     ctx.waitUntil(sendOTPEmail({ async send(message) {
@@ -98,14 +116,15 @@ export function invalid(): never {
   throw new HTTPError(401, "invalid_credentials");
 }
 
-export async function attempt(env: Env, input: { purpose: EmailPurpose; email: string } | { challengeId: string }, code: string) {
+export async function attempt(env: Env, input: { purpose: EmailPurpose; email: string } | { challengeId: string; scope?: "staff" | "ref-mail" | "ref-factor" }, code: string) {
   const byId = "challengeId" in input;
   const key = byId ? await digest(env, "challenge", input.challengeId) : await digest(env, input.purpose, input.email);
   const row = await env.DB.prepare(`UPDATE sb_challenge SET attempts=attempts+1
     WHERE ${byId ? "challengeId" : "subject"}=? AND expires>? AND attempts<5 RETURNING *`)
     .bind(key, Date.now()).first<Challenge>();
-  if (!row || (byId && row.purpose !== "email-otp" && row.purpose !== "totp")) invalid();
-  if (row.purpose !== "totp") {
+  if (!row || (byId && (input.scope ? row.purpose!==input.scope :
+    row.purpose !== "email-otp" && row.purpose !== "totp"))) invalid();
+  if (row.purpose !== "totp" && row.purpose !== "ref-factor") {
     const hash = await digest(env, "otp", row.subject, row.challengeId, code);
     if (!row.digest || !constantTimeEqual(hash, row.digest)) invalid();
   }

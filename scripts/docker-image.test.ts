@@ -56,12 +56,9 @@ describe("container images", () => {
     const catalogs = [
       "cloudflare/billing-live/public-catalog.json",
       "cloudflare/browser-app/featured-apps.json",
-      "cloudflare/browser-app/referral-entry.json",
-      "cloudflare/startupbot-accounts/referral-login.json",
-      "cloudflare/startupbot-accounts/referral-factor.json",
-      "cloudflare/startupbot-accounts/referral-dashboard.json",
     ];
-    for (const catalog of catalogs) expect(existsSync(new URL("../" + catalog, import.meta.url))).toBe(true);
+    const shared = ["entry", "login", "factor", "dashboard"].map(name => `shared/friend-invites/referral-${name}.json`);
+    for (const catalog of [...catalogs, ...shared]) expect(existsSync(new URL("../" + catalog, import.meta.url))).toBe(true);
     expect(rules.filter(line => /^!?cloudflare(?:\/|$)/.test(line))).toEqual([
       "cloudflare/**",
       "!cloudflare/control-plane/package.json",

@@ -1224,6 +1224,7 @@ public struct CompanionClient: Sendable {
     public struct InvitationProfile: Decodable, Sendable {
         public let sender: String
         public let code: String?
+        public let title: String?
     }
 
     public func retailConnection(_ action: RetailRequest) async throws -> RetailConnection {

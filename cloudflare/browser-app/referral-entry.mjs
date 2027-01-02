@@ -1,4 +1,4 @@
-import labels from "./referral-entry.json" with {type:"json"};
+import labels from "../../shared/friend-invites/referral-entry.json" with {type:"json"};
 import languages from "../../shared/localization/registry.json" with {type:"json"};
 import {edition} from "../../shared/browser-edition.mjs";
 
@@ -13,6 +13,7 @@ export function accountEntry(request,connect=false) {
   const language=locale==="en" && !url.searchParams.has("lang") ? "" : "?lang="+encodeURIComponent(locale);
   const destination=(staff ? "/admin/ref" : "/referrals")+language;
   const href="/referrals"+language;
+  const signIn=href+(language ? "&" : "?")+"view=overview";
   return new Response(`<!doctype html><html lang="${tag}" dir="${dir}"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>StartupBot</title>
 <style nonce="${nonce}">
@@ -25,7 +26,7 @@ a{display:block;text-decoration:none;font-weight:600;padding:12px;border:1px sol
 a:first-of-type{color:white;border-color:transparent;background:linear-gradient(110deg,#305ee3,#6749eb);margin-bottom:12px}
 a:focus-visible{outline:3px solid #354eb4;outline-offset:3px}
 </style><main><img src="/startupbot-icon-192.png" width="62" height="62" alt="StartupBot">
-<h1>${title}</h1><a href="${connect ? "https://startupbot-accounts.startupbot-pilot-038904.workers.dev/account" : href}">${account}</a>
+<h1>${title}</h1><a href="${connect ? "https://startupbot-accounts.startupbot-pilot-038904.workers.dev/account" : signIn}">${account}</a>
 ${connect ? `<a href="${href}">${personal}</a>` : ""}</main>
 <script nonce="${nonce}">
 ${connect ? `(async()=>{

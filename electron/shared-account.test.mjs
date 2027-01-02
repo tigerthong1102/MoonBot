@@ -49,7 +49,7 @@ describe("StartupBot shared email account", () => {
 
   it("binds the invitation to the displayed account and never retries or forwards private responses", async () => {
     const { account, storage } = fixture();
-    const send = () => account.inviteFriend(email, "friend@example.test", "vi");
+    const send = () => account.inviteFriend(email, "friend@example.test", "vi", "en-US");
     expect(await send()).toBe(401);
     storage.cookies.get.mockResolvedValue([{}]);
     storage.fetch.mockImplementation(async url => url.endsWith("get-session")
@@ -59,6 +59,7 @@ describe("StartupBot shared email account", () => {
     expect(await Promise.all([send(), send()])).toEqual([202, 429]);
     expect(storage.fetch.mock.calls.at(-1)).toMatchObject([origin + "/v1/friend-invites", {
       credentials: "include", redirect: "error", method: "POST",
+      headers: { "x-inbox-language": "en-US" },
       body: JSON.stringify({ sender: email, email: "friend@example.test", lang: "vi" }),
     }]);
     storage.fetch.mockResolvedValueOnce(Response.json({ user, session: { userId: user.id } }))

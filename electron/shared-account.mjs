@@ -22,14 +22,15 @@ export function sharedAccount(issuer, partition, planCredentials) {
     store: planCredentials, readSession: () => readSession("plan"), fetchImpl: planCredentials.fetchImpl,
     revision: () => changingAccount || pending ? null : sessionRevision,
   }) : undefined;
-  async function request(path, body, idempotencyKey, signal) {
+  async function request(path, body, idempotencyKey, signal, locale) {
     const timeout = AbortSignal.timeout(path === "/v1/connections/business" ? 60000 : 20000);
     return partition().fetch(origin + (path.startsWith("/") ? path : "/api/auth/" + path), {
       credentials: "include", redirect: "error", cache: "no-store",
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       ...(body && {
         method: "POST",
-        headers: { Origin: origin, "Content-Type": "application/json", ...(idempotencyKey && { "Idempotency-Key": idempotencyKey }) },
+        headers: { Origin: origin, "Content-Type": "application/json", ...(idempotencyKey && { "Idempotency-Key": idempotencyKey }),
+          ...(locale && { "x-inbox-language": locale }) },
         body: JSON.stringify(body),
       }),
     });
@@ -199,15 +200,16 @@ export function sharedAccount(issuer, partition, planCredentials) {
     const response = await request("/v1/friend-referral", { locale });
     if (!response.ok) return null;
     const data = await response.json();
-    return data.sender === sender && /^(?:[A-Z][A-Z0-9]{8}[0-9]|[a-f0-9]{24})$/.test(data.code) ? data.code : null;
+    if (data.sender !== sender || !/^(?:[A-Z][A-Z0-9]{8}[0-9]|[a-f0-9]{24})$/.test(data.code)) return null;
+    return typeof data.title === "string" ? { code: data.code, title: data.title } : data.code;
   }
-  async function inviteFriend(sender, email, lang) {
+  async function inviteFriend(sender, email, lang, locale) {
     if (typeof lang !== "string" || lang.length > 16 || !cleanEmail(email) || !cleanEmail(sender)) return 400;
     if (busy) return 429;
     busy = true;
     try {
       if ((await profile())?.email !== sender) return 401;
-      const response = await request("/v1/friend-invites", { sender, email, lang });
+      const response = await request("/v1/friend-invites", { sender, email, lang }, undefined, undefined, locale);
       if (response.status === 202 && (await response.json())?.accepted === true) return 202;
       return [400, 401, 403, 429].includes(response.status) ? response.status : 503;
     } catch {

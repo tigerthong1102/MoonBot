@@ -5,15 +5,19 @@ import XCTest
 @testable import StartupBot
 
 extension AccountWorkspaceSessionTests {
-    func testUsageKeepsBalanceWithoutQueryingLocalOnlyModels() {
-        let local = ModelSelection(instanceId: "desktopOllama", model: "ollama::local")
-        let remote = ModelSelection(instanceId: "codex", model: "default")
-        var bot = Bot(id: "local", threadId: "local", name: "Offline", title: "", description: "",
-                      notifications: false, color: "green", unread: false, modelSelection: local, createdAt: 1)
+    func testUsageKeepsBalanceWithoutQueryingLocalOnlyModels() throws {
+        let decoder = JSONDecoder()
+        var bot = try decoder.decode(Bot.self, from: Data("""
+        {"id":"local","threadId":"local","name":"Offline","title":"","description":"",
+         "notifications":false,"color":"green","unread":false,"createdAt":1,
+         "modelSelection":{"instanceId":"desktopOllama","model":"ollama::local"}}
+        """.utf8))
         XCTAssertNil(EngineQuota.settingsSelections([bot]))
         XCTAssertEqual(EngineQuota.settingsSelections([]), [])
-        bot.tasks = [BotTask(threadId: "online", title: "", createdAt: 1, modelSelection: remote)]
-        XCTAssertEqual(EngineQuota.settingsSelections([bot]), [remote])
+        bot.tasks = [try decoder.decode(BotTask.self, from: Data("""
+        {"threadId":"online","title":"","createdAt":1,"modelSelection":{"instanceId":"codex","model":"default"}}
+        """.utf8))]
+        XCTAssertEqual(EngineQuota.settingsSelections([bot]), [ModelSelection(instanceId: "codex", model: "default")])
     }
 
     private enum UsageRead { case balance, quota }

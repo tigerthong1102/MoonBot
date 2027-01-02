@@ -289,6 +289,7 @@ private struct UsageSnapshot: View {
         let hidden = phase != .active || (!verified && currentPlus == nil && quotaPoll == nil)
         let retry = Button {
             guard !loading else { return }
+            if lookup?.inactive(in: plusScope) == true { lookup = nil }
             loading = true
             refresh = UUID()
         } label: { Text("Refresh balance and usage", tableName: "StartupBotMobile") }

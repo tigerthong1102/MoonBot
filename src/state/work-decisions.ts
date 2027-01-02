@@ -294,6 +294,29 @@ export async function refreshWorkDecision(threadId: string, messageId: string, o
   }
 }
 
+function confirmedHandoff(state: AppState, threadId: string, requestId: string, offer: OptionCardData, before: WorkSourceSnapshot) {
+  const plan = offer.teamSetupRequest;
+  const owner = workIdInThread(threadId, plan?.botId);
+  const sourceId = plan?.workBotOffer?.sourceMessageId;
+  if (!owner || !sourceId || plan?.requestId !== requestId || offer.requestId !== requestId ||
+      state.activeView !== "chat" || state.selectedId !== owner || before.threadId !== threadId) return;
+  const source = state.bots.find(bot => bot.id === owner && bot.threadId === threadId && !bot.hidden);
+  const card = source?.messages.find(row => row.card?.requestId === requestId)?.card;
+  const setup = card?.teamSetupRequest;
+  if (!card || setup?.workBotOffer?.sourceMessageId !== sourceId || workIdInThread(threadId, setup.botId) !== owner ||
+      !validResult(setup.result) || setup.result.state !== "applied") return;
+  const current = workSourceSnapshot(state, card, threadId);
+  if (current.cleared !== before.cleared || current.deleted !== before.deleted || !current.source ||
+      hasRoutingConflict(threadId, current.source, before) || hasRoutingConflict(threadId, current.source, current)) return;
+  const outcome = routingOutcome(threadId, card, current.source);
+  const route = outcome.routing;
+  if (setup.requestId !== requestId || outcome.error || !route || (route.state !== "dispatched" && route.state !== "held_for_review")) return;
+  const id = workIdInThread(threadId, route.targetBotId);
+  const target = id && createdWorkThread(threadId, offer, id);
+  if (!id || !target || workIdInThread(threadId, route.targetThreadId) !== target || createdWorkThread(threadId, card, id) !== target) return;
+  return { id, outcome };
+}
+
 export async function submitDecision(action: Extract<Action, { type: "decideRequest" }>, deps: {
   current(): AppState;
   dispatch(update: WorkDecisionUpdate): void;
@@ -309,9 +332,33 @@ export async function submitDecision(action: Extract<Action, { type: "decideRequ
     if (existing && existing.phase !== "failed") return;
     deps.dispatch({ type: "workDecision", key, decision: pending });
   }
+  const offer = openCreatedBot && action.behavior === "allow" ? action.workOffer : undefined;
+  const before = offer && workSourceSnapshot(deps.current(), offer, threadId);
   let sent = false;
   let applied = false, result: TeamSetupResult | undefined;
   let decision: WorkDecision | undefined;
+  const openCreated = async (id: string) => {
+    try {
+      const target = createdWorkThread(threadId, action.workOffer, id);
+      if (target === null) throw new Error(t("serverError.owner.unavailable"));
+      if (target) await deps.openCreated(id, target);
+      else await deps.openCreated(id);
+    } catch (error) {
+      const navigationError = error instanceof Error ? error.message : String(error);
+      decision = decision?.phase === "applied" ? { ...decision, navigationError } : { phase: "applied", result, navigationError };
+      action.onError?.(navigationError);
+    }
+  };
+  const recoverHandoff = async () => {
+    if (!key || !offer || !before) return false;
+    const state = deps.current();
+    if (state.workDecisions?.get(key) !== pending) return false;
+    const handoff = confirmedHandoff(state, threadId, requestId, offer, before);
+    if (!handoff) return false;
+    decision = handoff.outcome;
+    await openCreated(handoff.id);
+    return true;
+  };
   const report = (error: unknown, expired = false) => {
     const text = error instanceof Error ? error.message : String(error);
     if (key && applied) decision = { ...(decision?.phase === "applied" && decision), phase: "applied", result, error: text };
@@ -335,6 +382,7 @@ export async function submitDecision(action: Extract<Action, { type: "decideRequ
     const response = key ? await boundedWorkDecision(respond) : await respond();
     if (response?.outcome === "unavailable") return report(t("approval.status.expired"), true);
     if (key && !validResult(response?.result) && !response?.settlementPending && response?.routingState !== "interrupted") {
+      if (response && Object.keys(response).length === 0 && await recoverHandoff()) return;
       decision = { phase: "uncertain", error: t("cloudWork.notSent") };
       return;
     }
@@ -368,24 +416,15 @@ export async function submitDecision(action: Extract<Action, { type: "decideRequ
       && (response.routingState === "dispatched" || response.routingState === "held_for_review")) {
       const created = response.result.bots?.find((bot: { id?: unknown; action?: unknown }) => bot.action === "created" && typeof bot.id === "string");
       const createdId = workIdInThread(threadId, created?.id);
-      if (createdId) {
-        try {
-          const target = createdWorkThread(threadId, action.workOffer, createdId);
-          if (target === null) throw new Error(t("serverError.owner.unavailable"));
-          if (target) await deps.openCreated(createdId, target);
-          else await deps.openCreated(createdId);
-        } catch (error) {
-          const navigationError = error instanceof Error ? error.message : String(error);
-          decision = decision?.phase === "applied" ? { ...decision, navigationError } : { phase: "applied", result, navigationError };
-          action.onError?.(navigationError);
-        }
-      }
+      if (createdId) await openCreated(createdId);
     }
   } catch (error) {
     const refused = error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 408;
     if (key && sent && !applied && !refused) {
-      decision = { phase: "uncertain", error: t("cloudWork.notSent") };
-      action.onError?.(decision.error);
+      if (!await recoverHandoff()) {
+        decision = { phase: "uncertain", error: t("cloudWork.notSent") };
+        action.onError?.(decision.error);
+      }
     } else report(error);
   } finally {
     if (key) deps.dispatch({ type: "workDecision", key, expected: pending, decision });

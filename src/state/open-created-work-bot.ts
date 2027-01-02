@@ -12,6 +12,17 @@ export function isRecoveredPlaceBot(threadId: string, id: string): boolean {
   return !!place && placeKeyOf(id) === place && /^[\w-]+$/.test(ownId(id));
 }
 
+export function trackWorkSource(current: () => AppState, threadId: string, isCurrent: () => boolean) {
+  const start = current();
+  const owner = start.bots.find(bot => bot.threadId === threadId)?.id;
+  const cleared = start.clearRevisions[threadId];
+  const deleted = owner && start.botDeletionRevision[owner];
+  return () => {
+    const state = current();
+    return isCurrent() && state.clearRevisions[threadId] === cleared && (!owner || state.botDeletionRevision[owner] === deleted);
+  };
+}
+
 export async function openCreatedWorkBot(id: string, deps: {
   sourceThreadId: string;
   targetThreadId?: string;

@@ -1,3 +1,4 @@
+import { recordRendererError } from "./smoke-desktop-renderer.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -82,8 +83,7 @@ export async function smokeDesktopRestart({ account, executable, profile, fixtur
     const pending = new Map();
     socket.addEventListener("message", event => {
       const message = JSON.parse(String(event.data));
-      if (message.method === "Runtime.exceptionThrown") rendererErrors.push({ kind: "exception", detail: message.params?.exceptionDetails?.text ?? "unknown" });
-      if (message.method === "Inspector.targetCrashed") rendererErrors.push({ kind: "renderer-crash" });
+      recordRendererError(rendererErrors, message);
       const entry = pending.get(message.id);
       if (!entry) return;
       pending.delete(message.id); clearTimeout(entry.timer);

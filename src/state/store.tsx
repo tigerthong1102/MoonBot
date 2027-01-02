@@ -41,7 +41,7 @@ import { patchedGroups, roomAnswers, snapshotPatch } from "./room-frames";
 import { createdBotSnapshot } from "./created-bot-snapshot";
 import { attachPlaceTranscripts, type PlaceTranscript } from "./place-transcript";
 import { submitDecision, updateWorkDecision, type WorkDecision, type WorkDecisionUpdate } from "./work-decisions";
-import { isRecoveredPlaceBot, openCreatedWorkBot } from "./open-created-work-bot";
+import { isRecoveredPlaceBot, openCreatedWorkBot, trackWorkSource } from "./open-created-work-bot";
 import { savedStateAction, type SavedOwner, type SavedSnapshot } from "./saved-state";
 import { hydratedSelectedId, keepBotNavigation, keepGroupNavigation, navigatedSince, switchBotBranch, visibleMessages } from "./snapshot-navigation";
 export { visibleMessages } from "./snapshot-navigation";
@@ -2371,7 +2371,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           }
           const navigationAtDecision = selectionRevision.current;
           let placeCurrent = action.type === "openCreatedWorkBot" ? beginPlaceSelection() : undefined;
-          const isCurrent = () => selectionRevision.current === navigationAtDecision && (!placeCurrent || placeCurrent());
+          const isCurrent = trackWorkSource(store.getState, action.threadId, () => selectionRevision.current === navigationAtDecision && (!placeCurrent || placeCurrent()));
           const openCreated = (id: string, targetThreadId?: string, signal?: AbortSignal) => openCreatedWorkBot(id, {
             sourceThreadId: action.threadId, targetThreadId, isCurrent, state: () => stateRef.current, current: store.getState,
             dispatch: rawDispatch, withTaskWrites, signal,

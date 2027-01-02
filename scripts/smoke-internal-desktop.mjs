@@ -1,3 +1,4 @@
+import { captureHandoff, recordRendererError } from "./smoke-desktop-renderer.mjs";
 import { desktopSmokeClaudeSdk } from "./smoke-desktop-provider.mjs";
 import { baselineBrowser, openConfiguredChat, openNotificationSettings } from "./smoke-desktop-onboarding.mjs";
 import assert from "node:assert/strict";
@@ -140,8 +141,7 @@ try {
   const pending = new Map();
   socket.addEventListener("message", event => {
     const message = JSON.parse(String(event.data));
-    if (message.method === "Runtime.exceptionThrown") rendererErrors.push({ kind: "exception", detail: message.params?.exceptionDetails?.text ?? "unknown" });
-    if (message.method === "Inspector.targetCrashed") rendererErrors.push({ kind: "renderer-crash" });
+    recordRendererError(rendererErrors, message);
     if (message.method === "Network.requestWillBeSent") {
       const url = new URL(message.params.request.url);
       if (url.origin === `http://127.0.0.1:${port}` && url.pathname === "/api/events" && url.searchParams.get("window") === "1" && url.searchParams.get("frames") === "thread") eventStreams.set(message.params.requestId, { opened: false, closed: false, failed: false, frames: 0, hello: false });
@@ -478,7 +478,7 @@ try {
   assert.equal(finalSourceRows.filter(row => row.role === "user" && row.text === workMessage).length, 1);
   assert.equal(finalSourceRows.filter(row => row.card?.teamSetupRequest?.workBotOffer?.sourceMessageId === sourceInputs[0].id).length, 1);
   assert(!((await request("/api/bots?messages=0")).body.botQueuedMessages?.[helper.threadId] ?? []).some(row => row.text === workMessage));
-  const handedOffScreenshot = await cdp("Page.captureScreenshot", { format: "png" });
+  const handedOffScreenshot = await captureHandoff({ cdp, evaluate, until, messageId: fileRows[0].id, filename: fixtureFilename });
   writeFileSync(path.join(evidence, "work-bot-handoff.png"), Buffer.from(handedOffScreenshot.data, "base64"));
   assert(!readFileSync(path.join(data, "bots", workBot.id, "SOUL.md"), "utf8").includes(workMessage));
   assert(!workBot.description.includes(workMessage));

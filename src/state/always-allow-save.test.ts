@@ -158,21 +158,24 @@ describe("opening a newly created work bot", () => {
     });
   });
 
-  it.each(["navigates", "clears the source", "clears from another device", "clears during sync"])("does not change conversations after the user %s while the bot loads", async action => {
+  it.each(["navigates", "clears the source", "clears from another device", "clears during sync", "clears before another sync", "deletes the target during sync"])("does not change conversations after the user %s while the bot loads", async action => {
     let release!: (response: Response) => void;
     decision = () => json({ routingState: "dispatched", result: { state: "applied", bots: [{ id: "new-bot", action: "created" }] } });
     botRead = () => new Promise(resolve => { release = resolve; });
     flushSync(() => dispatch({ type: "decideRequest", threadId: "thread", requestId: action, behavior: "allow", openCreatedBot: true }));
     await settle();
     let restore: ((res: Response) => void) | undefined;
-    if (action === "clears during sync") {
+    if (action.endsWith("sync")) {
       listRead = () => new Promise(resolve => { restore = resolve; });
       FixtureEventSource.opened[0].send({ kind: "hello", resumed: false, cursor: "run:2" });
       await settle();
       expect(restore).toBeTypeOf("function");
     }
-    if (action === "clears from another device" || action === "clears during sync") FixtureEventSource.opened[0].send({ kind: "messages.cleared", threadId: "thread" }, restore ? "run:3" : "run:1");
+    const live = FixtureEventSource.opened[0];
+    if (action === "deletes the target during sync") live.send({ kind: "bot.deleted", botId: "new-bot" }, "run:3");
+    else if (action === "clears from another device" || restore) live.send({ kind: "messages.cleared", threadId: "thread" }, restore ? "run:3" : "run:1");
     else flushSync(() => dispatch(action === "navigates" ? { type: "select", id: "bot" } : { type: "messagesCleared", threadId: "thread" }));
+    if (action === "clears before another sync") live.send({ kind: "hello", resumed: false, cursor: "run:4" });
     const created = { ...bot, id: "new-bot", threadId: "new-thread", tasks: [{ threadId: "new-thread", title: "Thread", createdAt: 1 }], messages: [] };
     release(new Response(JSON.stringify({ bot: created }), { status: 200 }));
     await settle();

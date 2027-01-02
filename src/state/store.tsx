@@ -2372,7 +2372,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const navigationAtDecision = selectionRevision.current;
           const current = () => { store.flushFrames(); return store.getState(); };
           let placeCurrent = action.type === "openCreatedWorkBot" ? beginPlaceSelection() : undefined;
-          const isCurrent = trackWorkSource(current, action.threadId, bufferedFrames, () => selectionRevision.current === navigationAtDecision && (!placeCurrent || placeCurrent()));
+          const { isCurrent, finish } = trackWorkSource(current, action.threadId, bufferedFrames.current, () => selectionRevision.current === navigationAtDecision && (!placeCurrent || placeCurrent()));
           const openCreated = (id: string, targetThreadId?: string, signal?: AbortSignal) => openCreatedWorkBot(id, {
             sourceThreadId: action.threadId, targetThreadId, isCurrent, state: () => stateRef.current, current,
             dispatch: rawDispatch, withTaskWrites, signal,
@@ -2383,7 +2383,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               () => settle(!action.signal.aborted && store.getState().selectedId === action.id &&
                 (!action.targetThreadId || store.getState().bots.some(bot => bot.id === action.id && bot.threadId === action.targetThreadId))),
               () => settle(false),
-            ).finally(() => placeCurrent?.finish());
+            ).finally(() => { finish(); placeCurrent?.finish(); });
             break;
           }
           void submitDecision(action, {
@@ -2401,7 +2401,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
                 });
               }
             },
-          }).finally(() => placeCurrent?.finish());
+          }).finally(() => { finish(); placeCurrent?.finish(); });
           break;
         }
         case "answerCard": {

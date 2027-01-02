@@ -1,3 +1,4 @@
+import { listenLiveFrames } from "@/lib/live-events";
 import { t } from "@/lib/i18n";
 import { keepLive, noteChosen, openPlacedBotThere, placeBot, renewPlaceSession } from "@/lib/place-chat";
 import type { ServerFrame } from "../../shared/wire";
@@ -16,33 +17,40 @@ export function isRecoveredPlaceBot(threadId: string, id: string): boolean {
 export function trackWorkSource(
   current: () => AppState,
   threadId: string,
-  buffered: { readonly current: readonly ServerFrame[] },
-  isCurrent: () => boolean,
+  buffered: readonly ServerFrame[],
+  stillSelected: () => boolean,
 ) {
   const start = current();
   const owner = start.bots.find(bot => bot.threadId === threadId)?.id;
-  const cleared = start.clearRevisions[threadId];
-  const deleted = owner && start.botDeletionRevision[owner];
-  return () => {
-    const state = current();
-    if (!isCurrent() || state.clearRevisions[threadId] !== cleared || (owner && state.botDeletionRevision[owner] !== deleted)) return false;
-    return !buffered.current.some(frame =>
-      (frame.kind === "messages.cleared" && frame.threadId === threadId) ||
-      (frame.kind === "bot.deleted" && frame.botId === owner));
+  const cleared = new Set<string>();
+  const deleted = new Set<string>();
+  const onFrame = (frame: ServerFrame) => {
+    if (frame.kind === "messages.cleared") cleared.add(frame.threadId);
+    if (frame.kind === "bot.deleted") deleted.add(frame.botId);
   };
+  buffered.forEach(onFrame);
+  const finish = listenLiveFrames({ onFrame });
+  const isCurrent = (targetId?: string, targetThread?: string) => {
+    const state = current();
+    const removed = (id: string) => deleted.has(id) || state.botDeletionRevision[id] !== start.botDeletionRevision[id];
+    const erased = (id: string) => cleared.has(id) || state.clearRevisions[id] !== start.clearRevisions[id];
+    return stillSelected() && !erased(threadId) && (!owner || !removed(owner))
+      && (!targetId || !removed(targetId)) && (!targetThread || !erased(targetThread));
+  };
+  return { isCurrent, finish };
 }
 
 export async function openCreatedWorkBot(id: string, deps: {
   sourceThreadId: string;
   targetThreadId?: string;
-  isCurrent(): boolean;
+  isCurrent(targetId?: string, targetThread?: string): boolean;
   state(): AppState;
   current(): AppState;
   dispatch(action: Action): void;
   withTaskWrites(bot: BotAnnouncement): BotAnnouncement;
   signal?: AbortSignal;
 }): Promise<void> {
-  const cancelled = () => deps.signal?.aborted || !deps.isCurrent();
+  const cancelled = (thread = deps.targetThreadId) => deps.signal?.aborted || !deps.isCurrent(id, thread);
   if (cancelled()) return;
   const state = deps.state();
   const since = state.transcriptGeneration;
@@ -67,7 +75,7 @@ export async function openCreatedWorkBot(id: string, deps: {
     if (!cancelled()) throw error;
     return null;
   });
-  if (cancelled()) return;
+  if (cancelled(bot?.threadId)) return;
   if (!bot || bot.id !== id || bot.hidden || !Array.isArray(bot.messages) || placeKeyOf(bot.threadId) !== place ||
       (deps.targetThreadId && bot.threadId !== deps.targetThreadId)) {
     throw new Error(t("serverError.owner.unavailable"));

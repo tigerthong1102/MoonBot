@@ -512,7 +512,7 @@ final class UtilityHubUITests: XCTestCase {
         let destinations = [
             ("hub-today", "Today and reminders"),
             ("hub-schedules", "Scheduled AI"), ("hub-local-twin", "AI Twin"),
-            ("hub-computers", "Computers"), ("hub-usage", "Balance and usage"), ("hub-settings", "Settings")
+            ("hub-computers", "Computers"), ("hub-usage", "Usage and limits"), ("hub-settings", "Settings")
         ]
         for (id, title) in destinations {
             let row = app.buttons[id]

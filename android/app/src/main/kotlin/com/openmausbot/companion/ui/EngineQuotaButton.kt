@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -45,8 +46,10 @@ internal fun EngineQuotaButton(session: Session, id: String, mobile: Boolean, st
     var open by remember { mutableStateOf(false) }
     val limits = stringResource(R.string.quota_title)
     val title = if (mobile) stringResource(R.string.phone_provider_key) + " · " + limits else limits
-    SettingsButton(title) { open = true }
-    if (!open) return
+    if (!mobile) {
+        SettingsButton(title) { open = true }
+        if (!open) return
+    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val status by session.status.collectAsState()
     var lastForced by remember { mutableIntStateOf(0) }
@@ -92,11 +95,11 @@ internal fun EngineQuotaButton(session: Session, id: String, mobile: Boolean, st
     val engines = snapshot?.engines.orEmpty().filter { engine ->
         engine.driver != "claude" && (mobile || selections.any { it.instanceId == engine.engine && engine.covers(it.model) })
     }
-    AlertDialog(
-        onDismissRequest = { open = false },
-        title = { Text(title) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    QuotaPresentation(
+        title, mobile, checking, dismiss = { open = false }, refresh = { force++ },
+        details = {
+            val modifier = if (mobile) Modifier.fillMaxWidth() else Modifier.verticalScroll(rememberScrollState())
+            Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val today = daily?.takeIf { !mobile && day == LocalDate.now(ZoneOffset.UTC) }
                 val activeCaps = today?.caps?.caps.orEmpty().filter { it.tokensLeft(now) != null }
                 activeCaps.forEach { cap ->
@@ -144,7 +147,7 @@ internal fun EngineQuotaButton(session: Session, id: String, mobile: Boolean, st
                             val cap = engine.cap
                             engine.available?.let { if (cap != null && it in 0..cap) Text(stringResource(R.string.quota_left) + " · " + usdMicros(it) + " / " + usdMicros(cap)) }
                             engine.reserved?.let { if (it > 0) Text(stringResource(R.string.usage_pending) + " · " + usdMicros(it)) }
-                            key(engine.engine) { TokenRows(engine.input, engine.output, engine.partial) }
+                            key(engine.engine) { TokenRows(engine.input, engine.output, engine.partial, initiallyExpanded = true) }
                         }
                     }
                 }
@@ -157,8 +160,24 @@ internal fun EngineQuotaButton(session: Session, id: String, mobile: Boolean, st
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.usage_close)) } },
-        dismissButton = { TextButton(enabled = !checking, onClick = { force++ }) { Text(stringResource(R.string.ai_twin_refresh)) } },
+    )
+}
+
+@Composable
+private fun QuotaPresentation(
+    title: String, mobile: Boolean, checking: Boolean, dismiss: () -> Unit, refresh: () -> Unit,
+    details: @Composable () -> Unit,
+) {
+    if (mobile) {
+        HorizontalDivider()
+        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        details()
+    } else AlertDialog(
+        onDismissRequest = dismiss,
+        title = { Text(title) },
+        text = details,
+        confirmButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.usage_close)) } },
+        dismissButton = { TextButton(enabled = !checking, onClick = refresh) { Text(stringResource(R.string.ai_twin_refresh)) } },
     )
 }
 
@@ -176,17 +195,18 @@ private fun GroupTokens(row: DailyTokens.Counts, isBot: Boolean, currentName: St
     if (row.measuredSum == null) {
         Text(title + " · " + stringResource(R.string.usage_missing))
         children()
-    } else TokenRows(row.input, row.output, (row.unmeasuredTurns ?: 0) > 0, title, children)
+    } else TokenRows(row.input, row.output, (row.unmeasuredTurns ?: 0) > 0, title, children = children)
 }
 
 @Composable
 private fun TokenRows(
-    input: Long?, output: Long?, partial: Boolean = false, label: String? = null, children: @Composable () -> Unit = {},
+    input: Long?, output: Long?, partial: Boolean = false, label: String? = null,
+    initiallyExpanded: Boolean = false, children: @Composable () -> Unit = {},
 ) {
     if (input == null || output == null || input < 0 || output < 0 || input > Long.MAX_VALUE - output) return
     val format = NumberFormat.getIntegerInstance()
     val separator = if (partial) " · ≥ " else " · "
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf(initiallyExpanded) }
     TextButton(
         onClick = { expanded = !expanded },
         modifier = Modifier.fillMaxWidth().semantics {

@@ -141,6 +141,7 @@ internal fun MobileHub(navigator: CompanionNavigator, tab: HubTab, select: (HubT
     })
     val plusSources = PlusSources(
         saved = savedModel,
+        retainedPlan = retainedPlan,
         verify = { target, current ->
             accountId != null && verifyPhoneFallback(context, accountId, target, current)
         },
@@ -229,7 +230,7 @@ internal fun MobileHub(navigator: CompanionNavigator, tab: HubTab, select: (HubT
                             onOpenChat = navigator::open,
                             home = HomeComposer(holder, current, openApps = { select(HubTab.CONNECT) }) { idle ->
                                 val presented = { current() && !provider && !choosingAI }
-                                val desktop = if (accountId == null || !showAlternatives) null else rememberHomeDesktop(session, epoch, status, presented) {
+                                val desktop = if (accountId == null || !showAlternatives) null else rememberHomeDesktop(session, epoch, status, presented, retainedPlan) {
                                     idle() && !drafts.hasUnsentContent()
                                 }
                                 val choices: (@Composable () -> Unit)? = if (desktop == null || !fresh) null else ({
@@ -312,7 +313,8 @@ internal fun HomeProviderChoices(owner: HomeOwner, desktop: HomeDesktopAction, c
 
 @Composable
 internal fun rememberHomeDesktop(session: Session, epoch: Long, status: Session.Status,
-                                presented: () -> Boolean, idle: () -> Boolean): HomeDesktopAction {
+                                presented: () -> Boolean, retainedPlan: State<PlanConversation?>? = null,
+                                idle: () -> Boolean): HomeDesktopAction {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val phase by lifecycle.currentStateAsState()
     val window = LocalWindowInfo.current
@@ -369,8 +371,12 @@ internal fun rememberHomeDesktop(session: Session, epoch: Long, status: Session.
         if (source != null && current() && draftIdle() && !checking && selection == null) {
             val atTap = draftIdle
             val sameDraft = profiles.unchangedSinceSelection()
-            val choice = DesktopSelection(source) { atTap() && sameDraft() }
-            if (profiles.edited) selection = choice else select(choice)
+            val plan = retainedPlan?.value
+            val samePlan = plan?.unchangedSinceSelection()
+            val choice = DesktopSelection(source) {
+                atTap() && sameDraft() && retainedPlan?.value === plan && samePlan?.invoke() != false
+            }
+            if (profiles.edited || plan?.needsDiscardConfirmation == true) selection = choice else select(choice)
         }
     }
 }

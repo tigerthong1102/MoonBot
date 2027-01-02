@@ -37,6 +37,7 @@ class CompanyWorkspaceSwitchTest {
         .establishingRoutePolicyFromInvite().forNewPairing().copy(name = "Studio", serverEnvironmentId = "studio",
             serverScopes = listOf("admin"))
     private val focus = mutableStateOf(true)
+    private val plan = mutableStateOf<PlanConversation?>(null)
     private val window = object : WindowInfo { override val isWindowFocused get() = focus.value }
     private lateinit var scene: WiringScene
     private lateinit var drafts: CompanyDraftBuffer
@@ -83,7 +84,7 @@ class CompanyWorkspaceSwitchTest {
                     val profile = viewModel<CompanyDraftModel>().forConnection(session, id, epoch)
                     if (id == mobile.id) {
                         drafts = profile
-                        LinkedComputerButton(rememberHomeDesktop(session, epoch, status, { true }) { true })
+                        LinkedComputerButton(rememberHomeDesktop(session, epoch, status, { true }, plan) { true })
                     }
                 }
             }
@@ -135,5 +136,29 @@ class CompanyWorkspaceSwitchTest {
         compose.onNodeWithText("Retry").performClick()
         compose.onNodeWithTag("discard-edits-cancel").performClick()
         assertEquals("Newer edit", drafts.input?.name)
+    }
+
+    @Test fun linkedComputerChecksPendingPlanSubmissionsAndRejectsNewEditsAfterConfirmation() {
+        mount()
+        val chat = PlanConversation(CompanionClient.MobileHistoryScope("alice", 1), "period")
+        val pending = PlanSubmission("mini", "Waiting for reply", true)
+        compose.runOnIdle {
+            chat.pending = pending
+            plan.value = chat
+            beforeSwitch = {
+                beforeSwitch = null
+                chat.text.value = "Later edit"
+            }
+        }
+        val open = compose.onNodeWithText("Computer · Studio")
+        open.performClick()
+        compose.onNodeWithTag("discard-edits-cancel").performClick()
+        assertEquals(pending, chat.pending)
+        open.performClick()
+        compose.onNodeWithTag("discard-edits-confirm").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Retry").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(mobile.id, scene.session.connection.value?.id)
+        assertEquals("Later edit", chat.text.value)
+        assertEquals(pending, chat.pending)
     }
 }

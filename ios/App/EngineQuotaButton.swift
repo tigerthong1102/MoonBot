@@ -26,13 +26,13 @@ struct EngineQuotaButton: View {
     @State private var checking = false
     @State private var lastForced = 0
 
-    private var ready: Bool { phase == .active && session.status == .live }
+    private var ready: Bool { phase == .active && session.status == .live && !session.isMobileAccount }
     private var taskKey: String { "\(ready)-\(refresh)-\(open)" }
 
     var body: some View {
         let bots = session.state.bots
         let selections = EngineQuota.visibleSelections(bots)
-        if !selections.isEmpty || !bots.contains(where: { $0.hidden != true }) {
+        if !session.isMobileAccount, !selections.isEmpty || !bots.contains(where: { $0.hidden != true }) {
             usageButton(selections)
         }
     }
@@ -40,21 +40,11 @@ struct EngineQuotaButton: View {
     private func usageButton(_ selections: Set<ModelSelection>) -> some View {
         Button { open = true } label: {
             Label {
-                if session.isMobileAccount {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("API key", tableName: "DirectChat").font(CompanionType.detail).foregroundStyle(.secondary)
-                        Text("Usage and limits", tableName: "StartupBotMobile").font(CompanionType.content)
-                    }
-                    .multilineTextAlignment(.leading)
-                } else {
-                    Text("Usage and limits", tableName: "StartupBotMobile")
-                }
+                Text("Usage and limits", tableName: "StartupBotMobile")
             } icon: {
                 Image(systemName: "gauge.with.dots.needle.67percent")
             }
             .frame(maxWidth: .infinity, minHeight: CompanionSpacing.tapTarget, alignment: .leading)
-            .padding(.horizontal, session.isMobileAccount ? CompanionLayout.listInset : 0)
-            .padding(.vertical, session.isMobileAccount ? CompanionSpacing.tight : 0)
             .contentShape(Rectangle())
         }
         .accessibilityIdentifier("usage-and-limits")
@@ -79,22 +69,17 @@ struct EngineQuotaButton: View {
             if force { lastForced = ticket }
             while !Task.isCancelled {
                 checking = true
-                let mobile = session.isMobileAccount
                 let snapshot = try? await session.readQuota(connectionID: connectionID) { client in
-                    let account = mobile ? try await client.mobileHistoryScope().account : nil
-                    try Task.checkCancellation()
-                    return try await client.engineQuota(account: account, refresh: force)
+                    try await client.engineQuota(account: nil, refresh: force)
                 }
                 guard !Task.isCancelled, ticket == refresh else { return }
                 report = snapshot
                 force = false
-                if !mobile {
-                    let today = String(Date.now.ISO8601Format().prefix(10))
-                    let tokens = try? await session.readQuota(connectionID: connectionID) { try await $0.dailyTokens(day: today) }
-                    guard !Task.isCancelled, ticket == refresh else { return }
-                    daily = tokens
-                    day = today
-                } else { daily = nil }
+                let today = String(Date.now.ISO8601Format().prefix(10))
+                let tokens = try? await session.readQuota(connectionID: connectionID) { try await $0.dailyTokens(day: today) }
+                guard !Task.isCancelled, ticket == refresh else { return }
+                daily = tokens
+                day = today
                 checking = false
                 try? await Task.sleep(nanoseconds: 60_000_000_000)
             }
@@ -104,11 +89,11 @@ struct EngineQuotaButton: View {
     private func details(_ date: Date, selections: Set<ModelSelection>, names: [String: String]) -> some View {
         let now = Int64(date.timeIntervalSince1970 * 1000)
         let engines = report?.engines.filter { engine in
-            engine.driver != "claude" && (session.isMobileAccount || selections.contains {
+            engine.driver != "claude" && selections.contains {
                 $0.instanceId == engine.engine && engine.covers($0.model)
-            })
+            }
         } ?? []
-        let today = !session.isMobileAccount && day == String(date.ISO8601Format().prefix(10)) ? daily : nil
+        let today = day == String(date.ISO8601Format().prefix(10)) ? daily : nil
         let activeCaps = today?.caps?.caps.filter { $0.tokensLeft(now: now) != nil } ?? []
         return List {
             ForEach(activeCaps, id: \.id) { cap in
@@ -164,24 +149,10 @@ struct EngineQuotaButton: View {
             ForEach(engines, id: \.engine) { engine in
                 Section {
                     if let report, let left = report.left(engine, now: now) {
-                        if session.isMobileAccount {
-                            Text("StartupBot API spending limit today (UTC)", tableName: "StartupBotMobile")
-                                .font(.subheadline)
-                        }
-                        let showMeter = session.isMobileAccount || selections.contains {
+                        let showMeter = selections.contains {
                             $0.instanceId == engine.engine && engine.meterCovers($0.model)
                         }
-                        if engine.held == true || engine.windows?.isEmpty != false {
-                            quotaRow(showMeter ? windowName(engine.window) : nil, left, engine.resetsAt, engine.held == true)
-                        }
-                        ForEach(Array((showMeter ? engine.windows ?? [] : []).enumerated()), id: \.offset) { _, row in
-                            if let value = report.left(engine, now: now, row: row) {
-                                quotaRow(windowName(row.window), value, row.resetsAt, false)
-                            }
-                        }
-                        if session.isMobileAccount {
-                            DailyAllowance(engine: engine)
-                        }
+                        quotaMeters(report, engine: engine, now: now, left: left, showMeter: showMeter)
                     } else { Text("Data unavailable", tableName: "StartupBotMobile") }
                 } header: { Text(verbatim: [engine.name, engine.meter].compactMap { $0 }.joined(separator: " · ")) }
             }
@@ -195,35 +166,81 @@ struct EngineQuotaButton: View {
             }
         }
     }
+}
 
-    private func quotaRow(_ label: Text?, _ value: Double, _ at: Int64?, _ held: Bool, over: Double? = nil) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                if let label { label }
-                Spacer()
-                if held {
-                    Text("Paused", tableName: "StartupBotMobile").bold()
-                } else {
-                    Text("Remaining", tableName: "StartupBotMobile").foregroundStyle(.secondary)
-                    Text(verbatim: EngineQuota.percent(value)).bold().monospacedDigit().fixedSize()
+struct MobileQuotaSection: View {
+    let report: EngineQuota?
+    let checking: Bool
+
+    var body: some View {
+        let engines = report?.engines.filter { $0.driver != "claude" } ?? []
+        Section {
+            if checking {
+                ProgressView()
+            } else if let report, !engines.isEmpty {
+                ForEach(engines, id: \.engine) { engine in
+                    TimelineView(.periodic(from: .now, by: 1)) { time in
+                        let now = Int64(time.date.timeIntervalSince1970 * 1000)
+                        VStack(alignment: .leading, spacing: CompanionSpacing.tight) {
+                            Text(verbatim: [engine.name, engine.meter].compactMap { $0 }.joined(separator: " · "))
+                                .font(.headline)
+                            if let left = report.left(engine, now: now) {
+                                Text("StartupBot API spending limit today (UTC)", tableName: "StartupBotMobile")
+                                    .font(.subheadline)
+                                quotaMeters(report, engine: engine, now: now, left: left, showMeter: true)
+                                DailyAllowance(engine: engine)
+                            } else { Text("Data unavailable", tableName: "StartupBotMobile") }
+                        }
+                    }
                 }
+            } else {
+                Text("Data unavailable", tableName: "StartupBotMobile")
             }
-            if !held {
-                ProgressView(value: value, total: 100).tint(value <= 10 ? .orange : .accentColor)
-                HStack {
-                    Text("Used or reserved", tableName: "StartupBotMobile")
-                    let roundedLeft = (1...99).contains(value) ? value.rounded() : value
-                    Text(verbatim: EngineQuota.percent(over ?? (100 - roundedLeft))).monospacedDigit()
-                }.font(.caption)
+        } header: { Text("API key", tableName: "DirectChat").textCase(nil) }
+    }
+}
+
+@MainActor
+@ViewBuilder
+private func quotaMeters(_ report: EngineQuota, engine: EngineQuota.Engine, now: Int64, left: Double, showMeter: Bool) -> some View {
+    if engine.held == true || engine.windows?.isEmpty != false {
+        quotaRow(showMeter ? windowName(engine.window) : nil, left, engine.resetsAt, engine.held == true)
+    }
+    ForEach(Array((showMeter ? engine.windows ?? [] : []).enumerated()), id: \.offset) { _, row in
+        if let value = report.left(engine, now: now, row: row) {
+            quotaRow(windowName(row.window), value, row.resetsAt, false)
+        }
+    }
+}
+
+@MainActor
+private func quotaRow(_ label: Text?, _ value: Double, _ at: Int64?, _ held: Bool, over: Double? = nil) -> some View {
+    VStack(alignment: .leading, spacing: 6) {
+        HStack {
+            if let label { label }
+            Spacer()
+            if held {
+                Text("Paused", tableName: "StartupBotMobile").bold()
+            } else {
+                Text("Remaining", tableName: "StartupBotMobile").foregroundStyle(.secondary)
+                Text(verbatim: EngineQuota.percent(value)).bold().monospacedDigit().fixedSize()
             }
-            if let at {
-                let reset = Date(timeIntervalSince1970: Double(at) / 1000)
-                HStack {
-                    Image(systemName: "clock.arrow.circlepath")
-                    Text(reset, style: .relative)
-                    Text(reset, format: .dateTime.day().month().hour().minute())
-                }.font(.caption).foregroundStyle(.primary)
-            }
+        }
+        if !held {
+            ProgressView(value: value, total: 100).tint(value <= 10 ? .orange : .accentColor)
+            HStack {
+                Text("Used or reserved", tableName: "StartupBotMobile")
+                let roundedLeft = (1...99).contains(value) ? value.rounded() : value
+                Text(verbatim: EngineQuota.percent(over ?? (100 - roundedLeft))).monospacedDigit()
+            }.font(.caption)
+        }
+        if let at {
+            let reset = Date(timeIntervalSince1970: Double(at) / 1000)
+            HStack {
+                Image(systemName: "clock.arrow.circlepath")
+                Text(reset, style: .relative)
+                Text(reset, format: .dateTime.day().month().hour().minute())
+            }.font(.caption).foregroundStyle(.primary)
         }
     }
 }

@@ -370,6 +370,41 @@ class AndroidThreadNavigationTest {
         compose.runOnIdle { assertFalse(draft.edited) }
     }
 
+    @Test @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun settingsSwitchProtectsAClosedPlanChatAndCancelRestoresTheMessage() {
+        val office = Connection(id = "other", name = "Other office", host = "127.0.0.1", port = server.port)
+        val home = HomeDraftModel()
+        answerAction = { planUsage("period") }
+        mount(mobile = true, startStream = true, planOnly = true, additionalConnections = mapOf(office to "second-fixture")) {
+            PairedScreen(null, 1, home) { _, _ -> }
+        }
+        val chat = compose.onNodeWithText(compose.activity.getString(R.string.ui_chat))
+        val close = compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_close))
+        val settings = compose.onNodeWithText(compose.activity.getString(R.string.ui_settings))
+        val use = compose.onNodeWithText(compose.activity.getString(R.string.ui_use, office.name))
+        chat.performClick()
+        awaitUsage("Message")
+        compose.onNodeWithText("Message").performScrollTo().performTextInput("Keep this plan message")
+        close.performScrollTo().performClick()
+        assertFalse(home.hasUnsentContent())
+        settings.performClick()
+        use.performScrollTo().performClick()
+        compose.onNodeWithTag("discard-edits-cancel").performClick()
+        assertEquals("thread-fixture", scene.session.connection.value?.id)
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_back)).performClick()
+        chat.performClick()
+        awaitUsage("Keep this plan message")
+        close.performScrollTo().performClick()
+        settings.performClick()
+        use.performScrollTo().performClick()
+        compose.onNodeWithTag("discard-edits-confirm").performClick()
+        compose.waitUntil(5_000) {
+            compose.waitForIdle()
+            scene.session.connection.value?.id == office.id
+        }
+        assertTrue(requests.none { it.path?.startsWith("/api/commercial-") == true })
+    }
+
     @Test @Config(qualifiers = "vi-rVN")
     fun workspaceSearchFindsLocalizedUntitledThreadInOneLargeProject() {
         val navigator = CompanionNavigator()
@@ -701,7 +736,8 @@ class AndroidThreadNavigationTest {
     }
 
     private fun quotaResponse() = json("""{"account":"alice","unit":"microUSD","checkedAt":${System.currentTimeMillis()},
-        "engines":[{"engine":"fixture","name":"Fixture API","driver":"api","blocked":false,"usedPercent":25}]}""")
+        "engines":[{"engine":"fixture","name":"Fixture API","driver":"api","blocked":false,"usedPercent":25,
+        "available":1500000,"cap":2000000,"reserved":50000,"input":10,"output":5}]}""")
 
     @Test @Config(qualifiers = "w390dp-h844dp-mdpi")
     fun accountUsagePlacesApiLimitsAfterTheBalanceAndDropsBothOnClientReplacement() {
@@ -711,16 +747,21 @@ class AndroidThreadNavigationTest {
         }
         mount(mobile = true, startStream = true) { SettingsScreen(onBack = {}) }
         val api = "API key · Usage and limits"
-        compose.onNodeWithText("Usage and limits").assertDoesNotExist()
+        compose.onNodeWithText("Balance and usage").assertDoesNotExist()
         compose.onNodeWithText(api).assertDoesNotExist()
-        compose.onNodeWithText("Balance and usage").performScrollTo().performClick()
-        awaitUsage("USD 0.000042")
-        val quota = compose.onNodeWithText(api).performScrollTo().assertIsDisplayed()
-        assertTrue(quota.getUnclippedBoundsInRoot().top > compose.onNodeWithText("USD 0.000042").getUnclippedBoundsInRoot().bottom)
         assertTrue(requests.none { it.getHeader("X-StartupBot-Usage") == "quota-v1" })
-        quota.performClick()
+        compose.onNodeWithText("Usage and limits").performScrollTo().performClick()
+        compose.onNode(hasText("Balance and usage") and !hasClickAction()).assertExists()
+        awaitUsage("USD 0.000042")
         awaitUsage("Fixture API")
-        compose.onNodeWithText("Remaining 75%").assertExists()
+        val quota = compose.onNode(hasText(api) and !hasClickAction()).performScrollTo().assertIsDisplayed()
+        assertTrue(quota.getUnclippedBoundsInRoot().top > compose.onNodeWithText("USD 0.000042").getUnclippedBoundsInRoot().bottom)
+        compose.onNodeWithText("Remaining 75%").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Remaining · USD 1.5 / USD 2").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Pending reservation · USD 0.05").assertExists()
+        compose.onNodeWithText("Total tokens · 15").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Input · 10").assertExists()
+        compose.onNodeWithText("Output · 5").assertExists()
         assertEquals(1, requests.count { it.getHeader("X-StartupBot-Usage") == "quota-v1" })
         val session = scene.session
         val epoch = session.clientEpoch.value
@@ -737,28 +778,59 @@ class AndroidThreadNavigationTest {
         val revoked = AtomicBoolean(false)
         answerAction = { request ->
             when {
-                revoked.get() -> MockResponse().setResponseCode(401)
-                request.getHeader("X-StartupBot-Usage") == "quota-v1" -> quotaResponse()
+                request.getHeader("X-StartupBot-Usage") == "quota-v1" ->
+                    if (revoked.get()) MockResponse().setResponseCode(401) else quotaResponse()
                 else -> MockResponse().setResponseCode(503)
             }
         }
         mount(mobile = true, startStream = true) { SettingsScreen(onBack = {}) }
-        val title = compose.onNodeWithText("Số dư và mức sử dụng")
+        val title = compose.onNodeWithText("Mức sử dụng và giới hạn")
         val api = "Khóa API · Mức sử dụng và giới hạn"
-        compose.onNodeWithText("Mức sử dụng và giới hạn").assertDoesNotExist()
+        compose.onNodeWithText("Số dư và mức sử dụng").assertDoesNotExist()
         title.performScrollTo().performClick()
+        compose.onNode(hasText("Số dư và mức sử dụng") and !hasClickAction()).assertExists()
         awaitUsage(compose.activity.getString(R.string.usage_failed))
-        compose.onNodeWithText(api).performScrollTo().performClick()
         awaitUsage("Fixture API")
-        compose.onNodeWithText(compose.activity.getString(R.string.usage_close)).performClick()
+        compose.onNode(hasText(api) and !hasClickAction()).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Còn lại 75%").performScrollTo().assertIsDisplayed()
+        assertEquals(1, requests.count { it.getHeader("X-StartupBot-Usage") == "quota-v1" })
         revoked.set(true)
         compose.onNodeWithText(compose.activity.getString(R.string.usage_refresh)).performScrollTo().performClick()
         compose.waitUntil(5_000) { compose.waitForIdle(); scene.session.status.value == Session.Status.Unauthorized }
         compose.onNodeWithText(api).assertDoesNotExist()
+        compose.onNodeWithText("Fixture API").assertDoesNotExist()
         title.performScrollTo().performClick()
         compose.onNodeWithText(compose.activity.getString(R.string.usage_failed)).assertExists()
         compose.onNodeWithText(api).assertDoesNotExist()
-        assertEquals(1, requests.count { it.getHeader("X-StartupBot-Usage") == "quota-v1" })
+        assertEquals(2, requests.count { it.getHeader("X-StartupBot-Usage") == "quota-v1" })
+    }
+
+    @Test @Config(qualifiers = "w320dp-h568dp-mdpi")
+    fun accountUsageKeepsBalanceOnQuotaFailureAndRefreshesBothInline() {
+        val ready = AtomicBoolean(false)
+        answerAction = { request ->
+            if (request.getHeader("X-StartupBot-Usage") == "quota-v1") {
+                if (ready.get()) quotaResponse() else MockResponse().setResponseCode(503)
+            } else json("""{"account":"alice","unit":"microUSD","available":42,"expires":null,"byokTodayUTC":{"settled":0,"pending":0}}""")
+        }
+        mount(mobile = true, startStream = true) { SettingsScreen(onBack = {}) }
+        compose.onNodeWithText("Usage and limits").performScrollTo().performClick()
+        awaitUsage("USD 0.000042")
+        compose.waitUntil(5_000) {
+            compose.waitForIdle()
+            requests.any { it.getHeader("X-StartupBot-Usage") == "quota-v1" } && scene.httpIdle
+        }
+        compose.onNodeWithText("Provider · Data unavailable").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Fixture API").assertDoesNotExist()
+        ready.set(true)
+        refreshUsage()
+        awaitUsage("Fixture API")
+        compose.onNodeWithText("Remaining 75%").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Provider · Data unavailable").assertDoesNotExist()
+        compose.onNodeWithText("USD 0.000042").assertExists()
+        for (header in listOf("models-v1", "quota-v1")) {
+            assertEquals(2, requests.count { it.getHeader("X-StartupBot-Usage") == header })
+        }
     }
 
     @Test fun accountUsageHidesApiLimitsForPlanOnlyAccounts() = checkNoApiLimits(planOnly = true, bot = fixture)
@@ -768,8 +840,8 @@ class AndroidThreadNavigationTest {
 
     private fun checkNoApiLimits(planOnly: Boolean, bot: Bot) {
         mount(bot = bot, mobile = true, startStream = true, planOnly = planOnly) { SettingsScreen(onBack = {}) }
-        compose.onNodeWithText("Usage and limits").assertDoesNotExist()
-        compose.onNodeWithText("Balance and usage").performScrollTo().performClick()
+        compose.onNodeWithText("Balance and usage").assertDoesNotExist()
+        compose.onNodeWithText("Usage and limits").performScrollTo().performClick()
         awaitUsage(compose.activity.getString(R.string.usage_failed))
         compose.onNodeWithText("API key · Usage and limits").assertDoesNotExist()
         assertTrue(requests.none { it.getHeader("X-StartupBot-Usage") == "quota-v1" })
@@ -809,6 +881,7 @@ class AndroidThreadNavigationTest {
         compose.onNodeWithText("Chat").performClick()
         awaitUsage("Model · —")
         compose.onNodeWithText("Usage and limits", substring = true).assertDoesNotExist()
+        assertTrue(requests.none { it.getHeader("X-StartupBot-Usage") == "quota-v1" })
         choosePlanModel("mini")
         compose.onNodeWithText("Message").performScrollTo().performTextInput("First question")
         compose.onNodeWithText("Chat · Plus", substring = true).performScrollTo().performClick()

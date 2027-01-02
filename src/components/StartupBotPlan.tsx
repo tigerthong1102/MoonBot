@@ -108,6 +108,24 @@ function AnswerTools({answer,first,total}:{answer:string;first:number;total:numb
   </div>;
 }
 
+function PlanAllowance({plan, reserved, showTitle = true}: {plan: Plan; reserved: boolean; showTitle?: boolean}) {
+  const locale = intlLocale();
+  const date = (at: number) => new Date(at).toLocaleString(locale, {dateStyle:"medium", timeStyle:"short"});
+  const caption = t("paidChat.remaining");
+  return <span className="flex min-w-0 flex-col gap-2 text-start text-sm [overflow-wrap:anywhere]">
+    {showTitle && <b>{t("paidChat.planTitle", {plan:planNames[plan.plan]})}</b>}
+    <span className="flex flex-wrap justify-between gap-x-3 gap-y-1">
+      <span>{caption}</span>
+      <bdi className="font-semibold tabular-nums">{reserved ? t("paidChat.updating") : planRemaining(plan.remaining, locale, "percent")}</bdi>
+    </span>
+    <progress className="block h-2 w-full accent-accent" max={100} value={reserved ? undefined : plan.remaining} aria-label={caption}/>
+    <span className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs text-ink-secondary">
+      {!!plan.next && plan.next < plan.ends && <span>{t("paidChat.resets")} · {date(plan.next)}</span>}
+      <span>{t(planEndLabel(plan.autoRenew))} · {date(plan.ends)}</span>
+    </span>
+  </span>;
+}
+
 export function StartupBotPlan({detail=false,home=false,verifyOnSignIn=false,onMenuPlan,children,languagePicker,draft="",onDraftTaken,confirmExit,agent}:{
   detail?:boolean;home?:boolean;verifyOnSignIn?:boolean;children?:ReactNode;languagePicker?:ReactNode;draft?:string;agent?:ReactNode
   onMenuPlan?(entry?:BrowserPlanEntry):void;onDraftTaken?(draft:string):void;confirmExit?:Ref<()=>boolean>
@@ -198,7 +216,6 @@ export function StartupBotPlan({detail=false,home=false,verifyOnSignIn=false,onM
   const seq = useRef(0);
   const checking = useRef(false);
   const [checkingAccount,setCheckingAccount] = useState(false);
-  const locale=intlLocale();
   const files=usePlanComposerFiles({
     text, scope:home&&plan?.chatScope?previous.current:undefined,
     enabled:!!(home&&plan?.chatScope&&plan.attachments), images:plan?.images===true && (!plan.imageModels || plan.imageModels.includes(model)),
@@ -232,7 +249,6 @@ export function StartupBotPlan({detail=false,home=false,verifyOnSignIn=false,onM
       }).catch(()=>{if(!controller.signal.aborted){setOtherSource(undefined);setEligible(false);setBackup(undefined)}});
     return ()=>controller.abort();
   },[home,showModels,opened,plan?.via,plan?.chatScope,canSwitch,backup]);
-  const fmt = (n:number)=>new Date(n).toLocaleString(locale,{dateStyle:"medium",timeStyle:"short"});
   const draftRef=useRef<string|null>(draft);if(draftRef.current!==null)draftRef.current=draft;
   const refresh = useCallback(async()=>{
     const id=++seq.current;
@@ -310,9 +326,11 @@ export function StartupBotPlan({detail=false,home=false,verifyOnSignIn=false,onM
   const openPlan=useCallback(()=>{setOpened(true);void refresh()},[refresh]);
   useLayoutEffect(()=>{
     if(!onMenuPlan)return;
-    onMenuPlan(plan && !unverified && !concealed ? {title:planNames[plan.plan],open:openPlan} : undefined);
+    onMenuPlan(plan && !unverified && !concealed ? {
+      title:planNames[plan.plan], open:openPlan, allowance:<PlanAllowance plan={plan} reserved={reserved}/>
+    } : undefined);
     return ()=>onMenuPlan(undefined);
-  },[onMenuPlan,plan,unverified,concealed,openPlan]);
+  },[onMenuPlan,plan,unverified,concealed,openPlan,reserved]);
   if(onMenuPlan&&!home&&(!opened||unverified||concealed||!plan))return null;
   if(concealed)return <>{files.chooser}<div role="status" className="m-auto text-sm text-ink-secondary">{t("paidChat.checking")}</div></>;
   if(unverified)return <div className="m-auto max-w-sm p-4 text-center text-sm text-ink-secondary">
@@ -323,8 +341,6 @@ export function StartupBotPlan({detail=false,home=false,verifyOnSignIn=false,onM
   </div>;
   if(!plan&&loading)return <div role="status" className="m-auto text-sm text-ink-secondary">{t("paidChat.opening")}</div>;
   if(!plan)return <>{children}</>;
-  const pct=reserved?t("paidChat.updating"):planRemaining(plan.remaining,locale,"percent");
-  const caption=t("paidChat.remaining");
   const question=text.trim()||files.prompt;
   const settingsModel=lastReply && lastReply.scope===plan.chatScope && lastReply.ends===plan.ends && lastReply.plan===plan.plan ? lastReply.model : undefined;
   const disabled=busy||checkingAccount||!model||plan.ends<=Date.now()||blocked||files.pending||files.denied||!question||text.length>1000||noAllowance;
@@ -401,10 +417,10 @@ export function StartupBotPlan({detail=false,home=false,verifyOnSignIn=false,onM
   }
   const title=planNames[plan.plan];
   const planTitle=t("paidChat.planTitle",{plan:title});
-  const badge=<button type="button" data-startupbot-plan={plan.plan} aria-label={t("paidChat.planLabel",{plan:title})} aria-haspopup="dialog"
-      className={detail?"flex w-full items-center justify-between rounded-xl border border-hairline bg-card p-4 text-sm":"inline-flex min-h-11 md:min-h-8 shrink-0 items-center rounded-full bg-ink/[0.065] px-2.5 text-[13px] font-semibold text-ink hover:bg-ink/10"}
+  const badge=<button type="button" data-startupbot-plan={plan.plan} aria-label={detail ? undefined : t("paidChat.planLabel",{plan:title})} aria-haspopup="dialog"
+      className={detail?"flex w-full min-w-0 flex-col items-stretch gap-2 rounded-xl border border-hairline bg-card p-4 text-start text-sm [overflow-wrap:anywhere]":"inline-flex min-h-11 md:min-h-8 shrink-0 items-center rounded-full bg-ink/[0.065] px-2.5 text-[13px] font-semibold text-ink hover:bg-ink/10"}
       onClick={openPlan}>
-      {detail?<><b>{planTitle}</b><span>{caption} · {pct}</span></>:title}
+      {detail ? <PlanAllowance plan={plan} reserved={reserved}/> : title}
     </button>;
   const waiting = reserved;
   const note = waiting?t("paidChat.reserved"):backup&&depleted&&plan.exhausted?t("paidChat.newWorkspace"):depleted?t("paidChat.exhausted"):"";
@@ -518,10 +534,7 @@ export function StartupBotPlan({detail=false,home=false,verifyOnSignIn=false,onM
       <div className="flex items-center justify-between"><h2 className="text-xl font-semibold">{planTitle}</h2>
       <button type="button" className="size-11 md:size-9 rounded-full text-xl hover:bg-ink/10" onClick={()=>modal.current?.close()} aria-label={t("common.close")}>×</button></div>
       <div className="break-all text-sm text-ink-secondary">{plan.email}</div>
-      <div className="mt-5 flex justify-between text-sm"><span>{caption}</span><b>{pct}</b></div>
-      <progress className="my-2 block h-2 w-full accent-current" max={100} value={reserved?undefined:plan.remaining} aria-label={caption}/>
-      <div className="text-xs leading-5 text-ink-secondary">{plan.next&&plan.next<plan.ends&&<p>{t("paidChat.resets")} · {fmt(plan.next)}</p>}
-      <p>{t(planEndLabel(plan.autoRenew))} · {fmt(plan.ends)}</p></div>
+      <div className="mt-5"><PlanAllowance plan={plan} reserved={reserved} showTitle={false}/></div>
       <BrowserPlanLinks />
       {settingsModel&&<div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-3 text-sm">
         <span className="text-ink-secondary">{t("paidChat.lastModel")}</span>

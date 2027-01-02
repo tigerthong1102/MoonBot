@@ -88,7 +88,7 @@ private struct ConnectionUtilityHub: View {
                                 PersonalUpdatesView(connectionID: id)
                             }
                         }
-                        link(Text("Balance and usage", tableName: "StartupBotMobile"), "chart.bar", "usage") {
+                        link(Text("Usage and limits", tableName: "StartupBotMobile"), "chart.bar", "usage") {
                             AccountUsageView(connectionID: id)
                         }
                     }

@@ -278,7 +278,9 @@ internal fun SettingsScreen(
                         if (status != Session.Status.Unauthorized) {
                             AiPlansButton(session, account.id)
                         }
-                        if (retainedPlan != null) AccountUsageButton(session, account.id, retained = retainedPlan) {
+                        if (retainedPlan != null) AccountUsageButton(
+                            session, account.id, retained = retainedPlan, entryLabel = stringResource(R.string.quota_title),
+                        ) {
                             if (!accountState.planOnly && status != Session.Status.Unauthorized) {
                                 key(account.id, account.serverEnvironmentId, account.localPairingId, epoch) {
                                     EngineQuotaButton(session, account.id, mobile = true, state = accountState)

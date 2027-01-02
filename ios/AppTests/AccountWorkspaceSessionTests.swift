@@ -38,8 +38,8 @@ final class AccountWorkspaceFixture: URLProtocol {
     private static var pagedReceiptStatus: Int?
     private static var receiptLookups = [String]()
     private static var heldIdentity: AccountWorkspaceFixture?
-    private static var delayedCompanyPath: String?
-    private static var heldCompanyRead: AccountWorkspaceFixture?
+    private static var delayedReadPath: String?
+    private static var delayedRead: AccountWorkspaceFixture?
     private static var holdConsentRead = false
     private static var heldConsentRead: (AccountWorkspaceFixture, [String: Any])?
     private static var deferRoster = false
@@ -75,7 +75,7 @@ final class AccountWorkspaceFixture: URLProtocol {
         unboundConsent = unbound; wrongConsentGroup = false
         failRosterPath = nil; createdName = nil
         holdIdentity = false; heldIdentity = nil
-        delayedCompanyPath = nil; heldCompanyRead = nil
+        delayedReadPath = nil; delayedRead = nil
         delayGreeting = false; heldGreeting = nil
         eventFeed = nil; pagedReceiptStatus = nil; receiptLookups = []
         calls = []; oldGateway = old; legacyGroupContract = oldGroup; legacyConsentContract = oldConsent;
@@ -139,13 +139,13 @@ final class AccountWorkspaceFixture: URLProtocol {
     }
 
     static func delayIdentityCheck() { lock.lock(); holdIdentity = true; lock.unlock() }
-    static func delayCompanyRead(_ path: String) {
-        lock.lock(); delayedCompanyPath = path; lock.unlock()
+    static func delayRead(_ path: String) {
+        lock.lock(); delayedReadPath = path; lock.unlock()
     }
-    static func rejectCompanyRead() -> Bool {
-        lock.lock(); let held = heldCompanyRead; heldCompanyRead = nil; lock.unlock()
+    static func finishDelayedRead(_ status: Int, payload: [String: Any]) -> Bool {
+        lock.lock(); let held = delayedRead; delayedRead = nil; lock.unlock()
         guard let held else { return false }
-        held.respond(401, payload: ["error":"signed_out"])
+        held.respond(status, payload: payload)
         return true
     }
     static func identityPending() -> Bool { lock.lock(); defer { lock.unlock() }; return heldIdentity != nil }
@@ -277,9 +277,9 @@ final class AccountWorkspaceFixture: URLProtocol {
         Self.lock.lock()
         Self.calls.append(.init(method:method,path:url.path,body:body,authorized:authorized))
         guard authorized else { Self.lock.unlock(); respond(401,payload:["error":"signed_out"]); return }
-        if url.path == Self.delayedCompanyPath {
-            Self.delayedCompanyPath = nil
-            Self.heldCompanyRead = self
+        if url.path == Self.delayedReadPath {
+            Self.delayedReadPath = nil
+            Self.delayedRead = self
             Self.lock.unlock()
             return
         }
@@ -2135,7 +2135,7 @@ final class AccountWorkspaceSessionTests: XCTestCase {
                 }
                 let session = Session(fixtureClient: client, fixtureToken: "sb_mobile_fixture_synthetic")
                 let scope = try XCTUnwrap(session.companyWorkspaceScope)
-                AccountWorkspaceFixture.delayCompanyRead(path)
+                AccountWorkspaceFixture.delayRead(path)
                 let check = Task { try await session.verifiedCompanyDirectory(in: scope) }
                 let expected = path == "/api/opc" ? ["/api/mobile-history", "/api/opc"] : ["/api/mobile-history"]
                 for _ in 0..<150 where AccountWorkspaceFixture.captures().count < expected.count {
@@ -2148,7 +2148,7 @@ final class AccountWorkspaceSessionTests: XCTestCase {
                 if replace { session.replaceFixtureClient(client, restartRuntime: false) }
                 let active = try XCTUnwrap(session.companyWorkspaceScope)
                 XCTAssertEqual(active == scope, !replace)
-                XCTAssertTrue(AccountWorkspaceFixture.rejectCompanyRead())
+                XCTAssertTrue(AccountWorkspaceFixture.finishDelayedRead(401, payload: ["error":"signed_out"]))
                 do {
                     _ = try await check.value
                     XCTFail("An unauthorized account must not open business profiles")

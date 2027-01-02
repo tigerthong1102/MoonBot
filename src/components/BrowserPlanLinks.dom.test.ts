@@ -36,6 +36,23 @@ it.each(["vi", "en"] as const)("opens the three %s menu links with no customer i
   expect(open.mock.calls).toEqual(expected(lang).map(url => [url, "_blank", "noopener,noreferrer"]));
 });
 
+it.each(["en", "vi"] as const)("shows the verified %s allowance and the reset in Settings before opening billing", async lang => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  await loadLocale(lang);
+  const plan = {ready:true, via:"app", plan:"pro", remaining:37, ends:Date.now()+86400000,
+    next:Date.now()+3600000, email:"account@example.org", models:["openrouter/auto"]};
+  vi.mocked(serverFetch).mockResolvedValueOnce(Response.json(plan));
+  root = createRoot(document.body.appendChild(document.createElement("div")));
+  await act(async () => root!.render(createElement(StartupBotPlan, {detail:true})));
+  const summary = document.querySelector('[data-startupbot-plan="pro"]')!;
+  expect(summary.querySelector("progress")?.value).toBe(37);
+  expect(summary.textContent).toContain(t("paidChat.resets"));
+  expect(summary.textContent).toContain(t("paidChat.remaining"));
+  expect(summary.textContent).not.toContain(plan.email);
+  expect(document.querySelector("dialog")).toBeNull();
+  expect(serverFetch).toHaveBeenCalledTimes(1);
+});
+
 it.each(["purchase", "app"])("shows the prepaid Pro name and portal links via %s", async via => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   await loadLocale("en");

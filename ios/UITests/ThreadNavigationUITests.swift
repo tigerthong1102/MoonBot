@@ -907,7 +907,7 @@ final class ThreadNavigationUITests: XCTestCase {
 
     @MainActor
     func testUsageOpensFromSettingsAndStaysOffTheHomeBar() {
-        let app = launchPreview(standalone: true, computerHelp: true, home: true, chiefEmpty: true)
+        let app = launchPreview(standalone: true, computerHelp: true, home: true, chiefEmpty: true, usage: true)
         let settings = app.buttons["Settings"]
         XCTAssertTrue(settings.wait(for: \.isHittable, toEqual: true, timeout: 6))
         XCTAssertFalse(app.buttons["engine-quota"].exists)
@@ -915,28 +915,19 @@ final class ThreadNavigationUITests: XCTestCase {
         let usage = app.buttons["usage-and-limits"]
         let account = app.buttons["settings-account-usage"]
         XCTAssertTrue(account.wait(for: \.isHittable, toEqual: true, timeout: 5))
-        XCTAssertEqual(account.label, "Balance and usage")
+        XCTAssertEqual(account.label, "Usage and limits")
         XCTAssertEqual(app.buttons.matching(identifier: "settings-account-usage").count, 1)
         XCTAssertFalse(usage.exists)
-        XCTAssertFalse(app.buttons["Usage and limits"].exists)
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == %@", "Usage and limits")).count, 1)
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label == %@", "Balance and usage")).firstMatch.exists)
         recordScreenshot("Single account usage entry in Settings", in: app)
         account.tap()
-        XCTAssertTrue(app.navigationBars["Balance and usage"].waitForExistence(timeout: 5))
-        XCTAssertTrue(usage.wait(for: \.isHittable, toEqual: true, timeout: 5))
-        XCTAssertTrue(usage.label.contains("API key"))
-        XCTAssertTrue(usage.label.contains("Usage and limits"))
-        XCTAssertGreaterThanOrEqual(usage.frame.height, 44)
-        usage.tap()
-        XCTAssertTrue(app.buttons["Refresh"].firstMatch.waitForExistence(timeout: 5))
-        app.buttons["Close"].firstMatch.tap()
-        XCTAssertTrue(usage.wait(for: \.isHittable, toEqual: true, timeout: 5))
-        app.navigationBars["Balance and usage"].buttons.firstMatch.tap()
+        app.assertInlineAccountUsage()
+        recordScreenshot("Account balance and API limits", in: app)
+        app.navigationBars["Usage and limits"].buttons.firstMatch.tap()
         XCTAssertTrue(account.wait(for: \.isHittable, toEqual: true, timeout: 5))
         XCTAssertFalse(usage.exists)
-        let computer = launchPreview(home: true)
-        computer.buttons["Settings"].firstMatch.tap()
-        XCTAssertTrue(computer.buttons["usage-and-limits"].wait(for: \.isHittable, toEqual: true, timeout: 5))
-        XCTAssertFalse(computer.buttons["settings-account-usage"].exists)
+        launchPreview(home: true).assertPairedComputerUsage()
     }
 
     @MainActor
@@ -2047,7 +2038,7 @@ final class ThreadNavigationUITests: XCTestCase {
     #endif
 
     @MainActor
-    private func launchPreview(queue: Bool = false, standalone: Bool = false, computerHelp: Bool = false, home: Bool = false, deletion: Bool? = nil, quietHome: Bool = false, emptyHome: Bool = false, chiefEmpty: Bool = false, chiefLegacyTitle: Bool = false, fiveReplies: Bool = false, history: Bool = false, deepSeek: Bool = false, consent: Bool = false, companyCount: Int? = nil, workspaces: Bool = false, vietnamese: Bool = false, companyAccess: String? = nil) -> XCUIApplication {
+    private func launchPreview(queue: Bool = false, standalone: Bool = false, computerHelp: Bool = false, home: Bool = false, deletion: Bool? = nil, quietHome: Bool = false, emptyHome: Bool = false, chiefEmpty: Bool = false, chiefLegacyTitle: Bool = false, fiveReplies: Bool = false, history: Bool = false, deepSeek: Bool = false, consent: Bool = false, companyCount: Int? = nil, workspaces: Bool = false, vietnamese: Bool = false, companyAccess: String? = nil, usage: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         if app.state != .notRunning {
@@ -2064,6 +2055,7 @@ final class ThreadNavigationUITests: XCTestCase {
             "-companion.onboarding.notificationsSeen", "YES"
         ]
         if consent { app.launchArguments.append("-consent-preview") }
+        if usage { app.launchArguments.append("-usage-preview") }
         if let companyCount { app.launchArguments += ["-company-preview", "-company-count-\(companyCount)"] }
         if let companyAccess { app.launchArguments.append(companyAccess) }
         if history { app.launchArguments.append("-history-preview") }

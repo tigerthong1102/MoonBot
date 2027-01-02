@@ -308,9 +308,12 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     if (details && settings.commercial?.accountReport) return settings.commercial.accountReport(owner);
     return {commercial:settings.commercial?.usage(owner)};
   }
-  function accountUsage(owner, details) {
+  function accountQuota(owner, checkedAt) {
+    ledger.requireOpen(owner);
+    return personalQuota(db, owner, checkedAt, settings.commercialOnly || settings.reviewAccounts);
+  }
+  function accountUsage(owner, details, now = Date.now()) {
     const policy = catalog(settings.catalog);
-    const now = Date.now();
     const extras = db.prepare("SELECT spendExtras FROM users WHERE id=?").get(owner)?.spendExtras;
     const buckets = ledger.balances(owner,now,policy.managedLimits?.trialPaused)
       .filter(b => b.end || extras || b.available < 0);
@@ -648,10 +651,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       }
       if (companion && path === "/api/account-usage" && method === "GET" && req.headers["x-startupbot-usage"] === "quota-v1") {
         res.setHeader("Cache-Control", "private, no-store");
-        return json(200, withSession(() => {
-          ledger.requireOpen(owner);
-          return personalQuota(db, owner, Date.now(), settings.commercialOnly || settings.reviewAccounts);
-        }));
+        return json(200, withSession(() => accountQuota(owner, Date.now())));
       }
       if (settings.commercialOnly && method === "GET") {
         // This endpoint has no paired computers, wallet, or personal providers.
@@ -1129,8 +1129,19 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     if (path === "/mobile/provider/start") return json(200, withSession(() => personalAI.start(session)));
     if (path === "/mobile/provider/complete") return json(200, await personalAI.complete(session, body,withSession));
     if (path === "/mobile/provider/disconnect") return json(200, withSession(() => personalAI.disconnect(session)));
-    if (path === "/mobile/account-usage")
-      return json(200,withSession(() => ({...accountUsage(owner,body.details === "models-v1"),byokReview:reconciliation.list(session)})));
+    if (path === "/mobile/account-usage") {
+      res.setHeader("Cache-Control", "private, no-store");
+      return json(200, withSession(() => {
+        const details = body.details === "models-v1", now = Date.now();
+        const usage = accountUsage(owner, details, now);
+        if (details) {
+          const { checkedAt, engines } = accountQuota(owner, now);
+          usage.apiQuota = { checkedAt, engines: engines.map(({ engine, cap, available, resetsAt }) =>
+            ({ engine, cap, available, resetsAt })) };
+        }
+        return { ...usage, byokReview: reconciliation.list(session) };
+      }));
+    }
     if (!companion && path === "/mobile/send" && (body.historyGeneration ?? 0) !== historyGeneration(owner))
       throw new Fault(409,"history_changed");
     const thread = body.thread;

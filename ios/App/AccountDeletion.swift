@@ -50,6 +50,16 @@ final class DeletionPreviewProtocol: URLProtocol, @unchecked Sendable {
             body = #"{"ok":true,"threadId":"preview-icloud"}"#
         case ("GET", "/api/mobile-history"):
             body = #"{"account":"preview","historyGeneration":\#(CompanyPreview.shared.historyGeneration)}"#
+        case ("GET", "/api/account-usage") where arguments.contains("-usage-preview"):
+            switch request.value(forHTTPHeaderField: "X-StartupBot-Usage") {
+            case "models-v1":
+                body = #"{"account":"preview","unit":"microUSD","available":8250000,"expires":null,"byokTodayUTC":{"settled":500000,"pending":0},"byokPendingBeforeTodayUTC":0}"#
+            case "quota-v1":
+                let now = Int64(Date.now.timeIntervalSince1970 * 1000)
+                body = #"{"account":"preview","unit":"microUSD","checkedAt":\#(now),"engines":[{"engine":"openrouter","driver":"openrouter","name":"OpenRouter","blocked":false,"usedPercent":25,"available":3000000,"cap":4000000,"reserved":500000,"resetsAt":\#(now + 3600000)}]}"#
+            default:
+                body = ""
+            }
         case ("POST", "/api/opc") where arguments.contains("-company-preview"):
             if request.value(forHTTPHeaderField: "X-StartupBot-History-Generation") == String(CompanyPreview.shared.historyGeneration) {
                 (status, body) = CompanyPreview.shared.response(to: companyCommand ?? [:])

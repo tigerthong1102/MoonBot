@@ -58,7 +58,7 @@ struct SettingsView: View {
             if let connection = session.connection {
                 if session.isMobileAccount {
                     NavigationLink { AccountUsageView(connectionID: connection.id) } label: {
-                        Label { Text("Balance and usage", tableName: "StartupBotMobile") } icon: { Image(systemName: "chart.bar") }
+                        Label { Text("Usage and limits", tableName: "StartupBotMobile") } icon: { Image(systemName: "chart.bar") }
                     }
                     .accessibilityIdentifier("settings-account-usage")
                 } else if session.status != .unauthorized, session.canAdminister {

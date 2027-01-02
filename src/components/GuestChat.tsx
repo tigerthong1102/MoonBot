@@ -20,6 +20,7 @@ import { bindBrowserSession, serverFetch } from "@/lib/relay-server";
 import type { WebAccount } from "./BrowserEmail";
 import { BrowserAccount, watchSession } from "./BrowserAccount";
 import { LayerContainer } from "./Layer";
+import { SettingsDisclosureRow } from "./SettingsPrimitives";
 
 const AccountCompanySettings = lazy(() => import("./BrowserCompanySettings").then(module => ({ default: module.AccountCompanySettings })));
 const BrowserProfileMenu = lazy(() => import("./BrowserProfileMenu"));
@@ -42,6 +43,14 @@ function AccountDialog({ children, dismiss, saving = false, label }: { children:
     <LayerContainer.Provider value={dialog}>{children}</LayerContainer.Provider>
   </dialog>;
 }
+function AccountAllowance({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return <SettingsDisclosureRow block="usage" id="usage" panelId="account-allowance"
+    title={t("settings.page.spending")} open={open} onToggle={() => setOpen(!open)}>
+    {open && <div className="px-4 pb-4">{children}</div>}
+  </SettingsDisclosureRow>;
+}
+
 function GuestKen({ size, fallback }: { size: number; fallback: string }) {
   const icons = useAccountIcons()?.icons;
   const selected = icons?.mascot || (icons?.mascotRevision ? "animal-cat" : undefined);
@@ -300,7 +309,8 @@ export function GuestChat({ account, offline = false }: { account?: WebAccount; 
     </div>
     {settings && user?.email && <AccountDialog key={user.id} dismiss={() => setSettings(false)} label={t("settings.title")}>
       <h2 className="mb-4 pe-10 text-lg font-semibold">{t("settings.title")}</h2>
-      <div ref={companyPanel} data-settings-look="simple">
+      <div ref={companyPanel} data-settings-look="simple" className="flex min-w-0 flex-col gap-3">
+        {menuPlan?.allowance && <AccountAllowance>{menuPlan.allowance}</AccountAllowance>}
         <Suspense fallback={<span role="status">{t("history.loading")}</span>}><AccountCompanySettings /></Suspense>
       </div>
     </AccountDialog>}

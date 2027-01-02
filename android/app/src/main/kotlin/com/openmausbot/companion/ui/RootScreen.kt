@@ -20,6 +20,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.key
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -135,6 +136,11 @@ fun CompanionRoot(
     val homeDrafts: HomeDraftModel = viewModel()
     val companyDrafts: CompanyDraftModel = viewModel()
     val phoneDrafts: PhoneDraftModel = viewModel()
+    // The pairing route replaces PairedScreen before the user decides whether to switch.
+    val planDraft = connection?.takeIf { it.isMobileAccount }?.let { rememberPlanDraft(session, it.id) }
+    val hasWorkspaceDraft = {
+        homeDrafts.hasUnsentContent() || companyDrafts.edited || planDraft?.value?.needsDiscardConfirmation == true
+    }
 
     LaunchedEffect(status) {
         if (NotificationTapCoordinator.leavesBond(status)) {
@@ -187,7 +193,7 @@ fun CompanionRoot(
                 confirmButton = {
                     TextButton(onClick = {
                         val direct = phoneDrafts.active(session, session.connection.value?.id, epoch)
-                        if (homeDrafts.hasUnsentContent() || companyDrafts.edited || direct?.needsDiscardConfirmation == true) discarding = true else switch()
+                        if (hasWorkspaceDraft() || direct?.needsDiscardConfirmation == true) discarding = true else switch()
                     }) {
                         Text(workspaceLabels(connections)[otherComputer.id] ?: otherComputer.name)
                     }
@@ -215,7 +221,7 @@ fun CompanionRoot(
                                 session.beginPairing()
                             }
                             PairingScreen(
-                                hasWorkspaceDraft = { homeDrafts.hasUnsentContent() || companyDrafts.edited },
+                                hasWorkspaceDraft = hasWorkspaceDraft,
                                 onCancel = {
                                     scope.launch { onboarding.setWelcomeSeen(true) }
                                     session.endPairing()
@@ -268,6 +274,7 @@ fun CompanionRoot(
                                             resolution = resolution,
                                             bondGeneration = bondGeneration,
                                             homeDrafts = homeDrafts,
+                                            accountDraft = planDraft,
                                             onCommit = { held, navigator ->
                                                 tapCoordinator.commit(held, navigator, session.connection.value?.id, onPendingTargetConsumed)
                                             },
@@ -337,6 +344,7 @@ internal fun PairedScreen(
     resolution: NotificationTapCoordinator.Resolution?,
     bondGeneration: Int,
     homeDrafts: HomeDraftModel,
+    accountDraft: MutableState<PlanConversation?>? = null,
     onCommit: (NotificationTapCoordinator.Resolution, CompanionNavigator) -> Unit,
 ) {
     val navigator = rememberCompanionNavigator(bondGeneration)
@@ -348,11 +356,13 @@ internal fun PairedScreen(
     val owner = hubState.homeOwner(hubConnection?.id, hubEpoch)
     val companyDrafts: CompanyDraftModel = viewModel()
     val companyDraft = companyDrafts.forConnection(session, hubConnection?.id, hubEpoch)
-    val hasWorkspaceDraft = { homeDrafts.hasUnsentContent() || companyDraft.edited }
+    val planDraft = accountDraft ?: hubConnection?.takeIf { it.isMobileAccount }?.let { rememberPlanDraft(session, it.id) }
+    val hasWorkspaceDraft = {
+        homeDrafts.hasUnsentContent() || companyDraft.edited || planDraft?.value?.needsDiscardConfirmation == true
+    }
     LaunchedEffect(hubState.planOnly) {
         if (hubState.planOnly) companyDraft.discard()
     }
-    val planDraft = hubConnection?.takeIf { it.isMobileAccount }?.let { rememberPlanDraft(session, it.id) }
     var hubTab by rememberSaveable(bondGeneration, hubEpoch) { mutableStateOf(HubTab.HOME) }
 
     LaunchedEffect(resolution?.generation) {

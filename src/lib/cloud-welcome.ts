@@ -104,29 +104,35 @@ const ENDING = new Set([CLOUD_WELCOME_DONE, CLOUD_SETUP_HIDDEN]);
 export async function saveWelcomeHints(
   record: OnboardingStatus | undefined, ids: readonly string[], dispatch: (action: Action) => void,
   wait: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  isCurrent: () => boolean = () => true,
 ): Promise<boolean> {
+  if (!isCurrent()) return false;
   noteWelcomeHints(ids);
   const pending = snapshot.early;
   const put = (seen: readonly string[]) => {
+    if (!isCurrent()) return Promise.reject(new Error("Welcome is no longer current"));
     const hintsSeen = [...new Set([...seen, ...pending])];
     return api<ConfigStatus>("/api/config", { method: "PUT", body: JSON.stringify({ onboarding: { hintsSeen } }) });
   };
   try {
     const config = await put(record?.hintsSeen ?? []).catch(async (error: unknown) => {
-      if (!(error instanceof Error && "status" in error && error.status === 409)) throw error;
+      if (!isCurrent() || !(error instanceof Error && "status" in error && error.status === 409)) throw error;
       await wait(WELCOME_SAVE_RETRY_MS);
+      if (!isCurrent()) throw error;
       const current = await api<ConfigStatus>("/api/config");
+      if (!isCurrent()) throw error;
       const saved = current.onboarding;
       if (!saved || !Array.isArray(saved.hintsSeen)) throw error;
       if (pending.every((id) => saved.hintsSeen.includes(id))) return current;
       return put(saved.hintsSeen);
     });
+    if (!isCurrent()) return false;
     const confirmed = config?.onboarding?.hintsSeen;
     if (!Array.isArray(confirmed) || !pending.every((id) => confirmed.includes(id))) throw new Error("Unconfirmed welcome hints");
     dispatch({ type: "welcomeHintsSaved", ids: pending });
     return true;
   } catch {
-    if (ids.some((id) => ENDING.has(id))) keepWelcomeDoneHere();
+    if (isCurrent() && ids.some((id) => ENDING.has(id))) keepWelcomeDoneHere();
     return false;
   }
 }

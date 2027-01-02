@@ -1,5 +1,6 @@
 import { t } from "@/lib/i18n";
 import { keepLive, noteChosen, openPlacedBotThere, placeBot, renewPlaceSession } from "@/lib/place-chat";
+import type { ServerFrame } from "../../shared/wire";
 import { ownId, placeKeyOf } from "../../shared/place-ids";
 import { api } from "./api";
 import { readOneBot } from "./bot-read";
@@ -12,14 +13,22 @@ export function isRecoveredPlaceBot(threadId: string, id: string): boolean {
   return !!place && placeKeyOf(id) === place && /^[\w-]+$/.test(ownId(id));
 }
 
-export function trackWorkSource(current: () => AppState, threadId: string, isCurrent: () => boolean) {
+export function trackWorkSource(
+  current: () => AppState,
+  threadId: string,
+  buffered: { readonly current: readonly ServerFrame[] },
+  isCurrent: () => boolean,
+) {
   const start = current();
   const owner = start.bots.find(bot => bot.threadId === threadId)?.id;
   const cleared = start.clearRevisions[threadId];
   const deleted = owner && start.botDeletionRevision[owner];
   return () => {
     const state = current();
-    return isCurrent() && state.clearRevisions[threadId] === cleared && (!owner || state.botDeletionRevision[owner] === deleted);
+    if (!isCurrent() || state.clearRevisions[threadId] !== cleared || (owner && state.botDeletionRevision[owner] !== deleted)) return false;
+    return !buffered.current.some(frame =>
+      (frame.kind === "messages.cleared" && frame.threadId === threadId) ||
+      (frame.kind === "bot.deleted" && frame.botId === owner));
   };
 }
 

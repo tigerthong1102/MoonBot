@@ -2000,7 +2000,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   });
   const [store] = useState(() => createAppStore<AppState, Action, ServerFrame>(reducer, withRememberedTrayPin(restoreBotSettingsSection(initialState))));
   const rawDispatch = store.dispatch, state = useSyncExternalStore(store.subscribe, store.getState, store.getState);
-  const stateRef = useRef(state), selectionRevision = useRef(0);
+  const stateRef = useRef(state), selectionRevision = useRef(0), bufferedFrames = useRef<ServerFrame[]>([]);
   stateRef.current = state;
   const showThreads = useShowThreads();
   const showThreadsRef = useRef(showThreads);
@@ -2372,7 +2372,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const navigationAtDecision = selectionRevision.current;
           const current = () => { store.flushFrames(); return store.getState(); };
           let placeCurrent = action.type === "openCreatedWorkBot" ? beginPlaceSelection() : undefined;
-          const isCurrent = trackWorkSource(current, action.threadId, () => selectionRevision.current === navigationAtDecision && (!placeCurrent || placeCurrent()));
+          const isCurrent = trackWorkSource(current, action.threadId, bufferedFrames, () => selectionRevision.current === navigationAtDecision && (!placeCurrent || placeCurrent()));
           const openCreated = (id: string, targetThreadId?: string, signal?: AbortSignal) => openCreatedWorkBot(id, {
             sourceThreadId: action.threadId, targetThreadId, isCurrent, state: () => stateRef.current, current,
             dispatch: rawDispatch, withTaskWrites, signal,
@@ -2966,7 +2966,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     let hydrated = false;
     let hydrationPromise: Promise<boolean> | null = null;
     let rehydrateRequested = false;
-    const pendingFrames: ServerFrame[] = [];
+    const pendingFrames: ServerFrame[] = bufferedFrames.current = [];
     let handleFrame: (frame: ServerFrame) => void;
     const hydrate = (): Promise<boolean> => {
       if (hydrationPromise) {

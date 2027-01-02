@@ -31,6 +31,7 @@ const bot: BotAnnouncement = {
 
 let saveGrant: () => Promise<Response>;
 let decision: () => Promise<Response> = () => json({ ok: true });
+let listRead: (() => Promise<Response>) | undefined;
 let botRead: () => Promise<Response> = () => json({});
 const writes: string[] = [];
 const json = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status }));
@@ -50,7 +51,7 @@ beforeAll(async () => {
   vi.stubGlobal("EventSource", FixtureEventSource);
   vi.stubGlobal("fetch", (path: string, options?: RequestInit) => {
     if (options?.method && options.method !== "GET") writes.push(path);
-    if (path.startsWith("/api/bots?")) return json({ bots: [bot], groups: [] });
+    if (path.startsWith("/api/bots?")) return listRead?.() ?? json({ bots: [bot], groups: [] });
     if (path === "/api/bots/bot/always-allow") return saveGrant();
     if (path.endsWith("/respond")) return decision();
     if (path.startsWith("/api/bots/new-bot?")) return botRead();
@@ -157,17 +158,31 @@ describe("opening a newly created work bot", () => {
     });
   });
 
-  it.each(["navigates", "clears the source", "clears from another device"])("does not change conversations after the user %s while the bot loads", async action => {
+  it.each(["navigates", "clears the source", "clears from another device", "clears during sync"])("does not change conversations after the user %s while the bot loads", async action => {
     let release!: (response: Response) => void;
     decision = () => json({ routingState: "dispatched", result: { state: "applied", bots: [{ id: "new-bot", action: "created" }] } });
     botRead = () => new Promise(resolve => { release = resolve; });
     flushSync(() => dispatch({ type: "decideRequest", threadId: "thread", requestId: action, behavior: "allow", openCreatedBot: true }));
     await settle();
-    if (action === "clears from another device") FixtureEventSource.opened[0].send({ kind: "messages.cleared", threadId: "thread" }, "run:1");
+    let restore: ((res: Response) => void) | undefined;
+    if (action === "clears during sync") {
+      listRead = () => new Promise(resolve => { restore = resolve; });
+      FixtureEventSource.opened[0].send({ kind: "hello", resumed: false, cursor: "run:2" });
+      await settle();
+      expect(restore).toBeTypeOf("function");
+    }
+    if (action === "clears from another device" || action === "clears during sync") FixtureEventSource.opened[0].send({ kind: "messages.cleared", threadId: "thread" }, restore ? "run:3" : "run:1");
     else flushSync(() => dispatch(action === "navigates" ? { type: "select", id: "bot" } : { type: "messagesCleared", threadId: "thread" }));
     const created = { ...bot, id: "new-bot", threadId: "new-thread", tasks: [{ threadId: "new-thread", title: "Thread", createdAt: 1 }], messages: [] };
     release(new Response(JSON.stringify({ bot: created }), { status: 200 }));
     await settle();
+    const selected = seen.selectedId;
+    const opened = writes.some(path => path === "/api/bots/new-bot/read");
+    listRead = undefined;
+    restore?.(new Response(JSON.stringify({ bots: [bot], groups: [] }), { status: 200 }));
+    await settle();
+    expect(selected).toBe("bot");
+    expect(opened).toBe(false);
     expect(seen.selectedId).toBe("bot");
   });
 

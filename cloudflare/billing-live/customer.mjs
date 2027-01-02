@@ -190,6 +190,15 @@ export async function customerForAccount(env,action,user,body,again,beforeMutati
  if(action==='checkout'&&s.retryAfter>0)return waiting(s.retryAfter);
  const canResume=!restricted&&kind==='subscription'&&env.MONTHLY_ENROLL==='open'&&resumable(s);
  const replacing=canResume&&s.canReplace===true&&!!selected&&s.plan!==planId&&typeof s.replaceScope==='string'&&!!s.replaceScope;
+ // A previously offered replacement may still match the same pending order
+ // even though it can no longer be purchased. It must never be submitted.
+ const sameReplacement=s.pending&&s.plan!==planId&&typeof s.unavailableReplaceScope==='string'&&
+   !!s.unavailableReplaceScope&&body.replaceScope===s.unavailableReplaceScope&&body.agree===true&&body.atDodo===undefined;
+ if(action==='checkout'&&!restricted&&kind==='subscription'&&selected&&s.eligible===false&&!s.paid&&!s.ready&&
+    body.monthly===true&&body.email===user.email&&body.cents===selected.cents&&body.revision===managedTermsRevision&&
+    (sameReplacement||(body.replaceScope===undefined&&(!s.pending||s.plan===planId)&&
+      (body.agree===true||(!priorPass&&!s.pending&&env.MONTHLY_HOSTED_TERMS==='enabled'&&body.atDodo===true&&body.agree===undefined)))))
+   return json({error:'offer_unavailable'},503);
  if(action==='checkout'&&(replacing?body.replaceScope!==s.replaceScope||body.agree!==true:body.replaceScope!==undefined))return json({error:'changed'},409);
  const monthly=!reconfirm&&!restricted&&!(s.retryAfter>0)&&kind==='subscription'&&env.MONTHLY_ENROLL==='open'&&s.eligible===true&&!!selected&&(!s.pending||replacing||(canResume&&s.plan===body.plan))&&!s.paid&&!s.ready;
  const cents=monthly?selected.cents:null;
@@ -220,13 +229,6 @@ export async function customerForAccount(env,action,user,body,again,beforeMutati
    ...(kind==='subscription'&&s.review&&s.renewalReview&&!s.paid&&{renewalReview:true}),
    retryAfter:s.retryAfter||0,invoiceScope:binding(user,receipt),invoicePlan:receipt?.plan,pass:kind!=='subscription'&&s.paid&&s.cents===50?s.kind:null,email:user.email,plan:s.plan,ready:s.ready===true,paid:s.paid===true,pending:!!s.pending&&!replacing,review:!!s.review&&!reconfirm,ends:s.ends,canPay:monthly,cents,monthly,revision:managedTermsRevision});
  }
- // Availability can change between showing the price and submitting it.
- // Preserve the authenticated session only for an otherwise matching offer.
- if(action==='checkout'&&selected&&!monthly&&kind==='subscription'&&!restricted&&(!s.pending||s.plan===planId)&&!s.paid&&!s.ready&&
-    s.eligible===false&&body.monthly===true&&body.email===user.email&&body.cents===selected.cents&&
-    body.revision===managedTermsRevision&&(body.agree===true||
-      (!priorPass&&env.MONTHLY_HOSTED_TERMS==='enabled'&&body.atDodo===true&&body.agree===undefined)))
-   return s.retryAfter>0?waiting(s.retryAfter):json({error:'offer_unavailable'},503);
  if(action!=='checkout'||!selected||!monthly||body.cents!==cents||
    !(body.agree===true||(hosted&&body.atDodo===true&&body.agree===undefined))||body.revision!==managedTermsRevision||body.monthly!==monthly||body.email!==user.email)return json({error:'changed'},409);
  if(beforeMutation&&!await beforeMutation())return json({error:'expired'},401);

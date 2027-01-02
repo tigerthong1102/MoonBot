@@ -4584,3 +4584,32 @@ test('a pending upgrade only advertises its link while another first turn is aff
   assert.equal((await cold.status(buyer,proPlan.id)).management.resumeUrl,f.flags.link);
   assert.equal(f.writes.length,1);
 });
+
+test('a matching replacement keeps the buyer signed in when funding drops, preserving the original order',async t=>{
+  let now=Date.now();
+  t.mock.method(Date,'now',()=>now);
+  const f=await fixture(t,{MONTHLY_FUNDING_MODE:'seller-managed'});
+  const api={...f.env,PRIVATE_CONFIG:'{}',MONTHLY:{getByName:()=>f.service}};
+  const {url}=await f.service.checkout(buyer,starter.id,terms(starter));
+  const call=(action,body)=>customerForAccount(api,action,buyer,body);
+  const offer=await (await call('session',{plan:proPlan.id})).json();
+  assert.ok(offer.replaceScope);
+  const intent={email:buyer.email,plan:proPlan.id,monthly:true,replaceScope:offer.replaceScope,...terms(proPlan)};
+  f.or.options.credits.total_credits=1;
+  now+=66000;
+  f.service=await f.init();
+  const result=await call('checkout',intent);
+  assert.equal(result.status,503);
+  assert.equal((await result.json()).error,'offer_unavailable');
+  const held=await (await call('session',{plan:proPlan.id})).json();
+  assert.equal(held.canPay,false);
+  assert.equal(held.replaceScope,undefined);
+  assert.equal(held.unavailableReplaceScope,undefined);
+  for(const changed of [{replaceScope:'old'},{email:'other@example.test'},{plan:ultra.id,cents:ultra.amount},
+      {cents:99},{agree:false},{revision:'old'},{replaceScope:undefined}])
+    assert.equal((await call('checkout',{...intent,...changed})).status,409);
+  f.or.options.credits.total_credits=2;
+  now+=31000;
+  assert.equal((await f.service.checkout(buyer,starter.id,terms(starter))).url,url);
+  assert.equal(f.sessions.size,1);
+});

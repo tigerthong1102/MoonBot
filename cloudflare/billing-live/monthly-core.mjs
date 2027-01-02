@@ -605,10 +605,16 @@ export async function monthlyService(ledger, env, wake, transport = (url,init) =
             WHERE n.orderId IS NULL AND n.observed>=(SELECT created FROM orders WHERE id=?)
             AND e.kind='payment' AND e.state='queued' AND e.attempts=0 LIMIT 1`, c.orderId))
         state.resumePlan=c.sku;
-      if (allowSwitch && state.resumePlan && account.config.owners.canStartOrder(owner) && !s.get('SELECT 1 FROM hosted_payment_notices WHERE orderId IS NULL AND observed>=(SELECT created FROM orders WHERE id=?)',c.orderId)) {
-        state.canReplace=true;
+      if (allowSwitch && canResume && state.pending && !state.review && !state.retryAfter &&
+          account.config.owners.canStartOrder(owner) && !s.get('SELECT 1 FROM hosted_payment_notices WHERE orderId IS NULL AND observed>=(SELECT created FROM orders WHERE id=?)',c.orderId)) {
         const scope=replacementScope(owner,c,planId);
-        if(scope) state.replaceScope=scope;
+        if (state.resumePlan) {
+          state.canReplace=true;
+          if (scope) state.replaceScope=scope;
+        } else if (!state.eligible && scope) {
+          // Internal correlation only. Never offer a replacement while sales are unavailable.
+          state.unavailableReplaceScope=scope;
+        }
       }
       if (c?.subscription && c.phase==='paid' && c.state==='active' && c.renew===1) {
         const last=s.get(`SELECT p.plan,g.end FROM grants g JOIN ai_periods p ON p.grantId=g.id

@@ -23,7 +23,7 @@ import { CloudSetup } from "./CloudSetup";
 import { markIntentSent, reopenCloudIntent } from "@/lib/cloud-intent";
 import { CLOUD_INTENT_ASKED, CLOUD_INTENT_GIVEN, CLOUD_SETUP_HIDDEN, CLOUD_SETUP_MOVE_SKIPPED, CLOUD_WELCOME_DONE, welcomeStepHint } from "@/lib/cloud-setup";
 import { cloudWelcomeShown, resetCloudWelcome, takeWelcomeRequest, useCloudWelcome } from "@/lib/cloud-welcome";
-import { api } from "@/state/store";
+import { api, initialState, reducer, type Action } from "@/state/store";
 
 type Node = ReactElement<{ children?: ReactNode; onClick?: () => void; "data-status"?: string; "data-cloud-setup-step"?: string }>;
 function nodes(value: ReactNode): Node[] {
@@ -210,9 +210,13 @@ it("Hide setup is one click, kept in the Cloud's own settings", async () => {
   await mount();
   button("Hide setup")!.props.onClick!(); await flush();
   expect(api).toHaveBeenCalledWith("/api/config", { method: "PUT", body: JSON.stringify({ onboarding: { hintsSeen: [CLOUD_SETUP_HIDDEN] } }) });
-  expect(dispatched).toContainEqual({ type: "configStatus", config: expect.objectContaining({ onboarding: expect.objectContaining({ hintsSeen: [CLOUD_SETUP_HIDDEN] }) }) });
+  expect(dispatched).toContainEqual({ type: "welcomeHintsSaved", ids: [CLOUD_SETUP_HIDDEN] });
+  const saved = dispatched.reduce<typeof initialState>((state, action) => reducer(state, action as Action),
+    { ...initialState, config: f.state.config });
+  expect(saved.config?.onboarding?.hintsSeen).toEqual([CLOUD_SETUP_HIDDEN]);
   expect(render().html).not.toContain("data-cloud-setup");
-  f.values = []; f.state.config.onboarding = { ...EMPTY_ONBOARDING, hintsSeen: [CLOUD_SETUP_HIDDEN] };
+  f.values = []; f.state.config = saved.config;
+  resetCloudWelcome();
   await mount();
   expect(render().html).toBe("");
 });
